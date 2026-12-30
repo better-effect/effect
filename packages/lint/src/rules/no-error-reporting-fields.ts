@@ -94,10 +94,14 @@ export const noErrorReportingFieldsRule: YagniRule = Object.freeze(
       schema: [
         {
           type: 'object',
-          properties: {
-            fieldNames: { type: 'array', items: { type: 'string', minLength: 1 } },
-          },
           additionalProperties: false,
+          properties: {
+            fieldNames: {
+              type: 'array',
+              items: { type: 'string', minLength: 1 },
+              description: 'The field names to report. The list replaces the default names.',
+            },
+          },
         },
       ],
       docs: { description: 'Report reporting-policy fields on a NamedError class.' },

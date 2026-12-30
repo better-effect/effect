@@ -50,12 +50,15 @@ function implementationOf(cls: NodeRecord): NodeRecord | undefined {
     .find((fn) => isRecord(fn['body']));
 }
 
+function identifierSites(key: unknown): readonly ReportingSite[] {
+  const field = identifierName(key);
+  return isRecord(key) && field !== undefined ? [{ key, field }] : [];
+}
+
 function parameterSites(param: NodeRecord): readonly ReportingSite[] {
   const parameter = param['parameter'];
   if (param['type'] !== 'TSParameterProperty' || !isRecord(parameter)) return [];
-  const key = parameter['type'] === 'AssignmentPattern' ? parameter['left'] : parameter;
-  const field = identifierName(key);
-  return isRecord(key) && field !== undefined ? [{ key, field }] : [];
+  return identifierSites(parameter['type'] === 'AssignmentPattern' ? parameter['left'] : parameter);
 }
 
 function assignedSites(node: NodeRecord): readonly ReportingSite[] {
@@ -63,9 +66,7 @@ function assignedSites(node: NodeRecord): readonly ReportingSite[] {
   const target = unwrapped(node['left']);
   if (target?.['type'] !== 'MemberExpression' || target['computed'] === true) return [];
   if (unwrapped(target['object'])?.['type'] !== 'ThisExpression') return [];
-  const key = target['property'];
-  const field = identifierName(key);
-  return isRecord(key) && field !== undefined ? [{ key, field }] : [];
+  return identifierSites(target['property']);
 }
 
 function writeSites(body: unknown): readonly ReportingSite[] {
