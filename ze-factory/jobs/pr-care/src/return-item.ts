@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { oneLineOf } from '@better-effect/zf-job-contract';
 import type { JobFault, JobPassPorts } from '@better-effect/zf-job-contract';
+import { tried } from '@better-effect/zf-model';
 import { moveOf } from './move.ts';
 import type { Move } from './move.ts';
 import { markerForHead, pullFactsOf, stageOf } from './pull-facts.ts';
@@ -45,6 +46,7 @@ function freshFacts(ports: JobPassPorts, facts: PullFacts): Op<PullFacts | undef
     if (pull.body !== input.pull.body) return undefined;
     return pullFactsOf({
       ...input,
+      pull: { ...input.pull, branch: pull.branch, trusted: pull.trusted },
       issue: { ...input.issue, labels: issue.labels, body: issue.body },
       comments,
       checks: pull.checks,
@@ -68,9 +70,10 @@ function swapStage(
     const claimRefs = await ctx.use(claimRefsOf(ports));
     if (pullFactsOf({ ...fresh.input, claimRefs }).held) return 'changed';
     await ctx.use(ports.tracker.swapLabel(issue, `stage:${move.from}`, `stage:${move.to}`));
-    const after = await ctx.use(ports.tracker.issue(issue));
-    if (stageOf(after.labels) === undefined) {
-      ports.log.event({ event: 'pr-care-conflict', issue, detail: { labels: [...after.labels] } });
+    const after = await ctx.use(tried(ports.tracker.issue(issue)));
+    if (after.ok && stageOf(after.value.labels) === undefined) {
+      const detail = { labels: [...after.value.labels] };
+      ports.log.event({ event: 'pr-care-conflict', issue, detail });
     }
     return 'moved';
   });

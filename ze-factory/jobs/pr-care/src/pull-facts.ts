@@ -113,11 +113,21 @@ function isRed(check: PullCheck): boolean {
   );
 }
 
+function timeOf({ at }: PullCheck): number {
+  const time = Date.parse(at ?? '');
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+}
+
+function isLater(check: PullCheck, known: PullCheck): boolean {
+  const runs = (check.runId ?? 0) - (known.runId ?? 0);
+  return runs === 0 ? timeOf(check) > timeOf(known) : runs > 0;
+}
+
 function lastRunsOf(checks: readonly PullCheck[]): readonly PullCheck[] {
   const newest = new Map<string, PullCheck>();
   for (const check of checks) {
     const known = newest.get(check.name);
-    if (known === undefined || (check.runId ?? 0) > (known.runId ?? 0)) {
+    if (known === undefined || isLater(check, known)) {
       newest.set(check.name, check);
     }
   }

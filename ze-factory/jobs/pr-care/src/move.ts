@@ -1,4 +1,4 @@
-import { PERSON_BUILT_LABEL, WAIT_LABEL } from '@better-effect/tools-pick';
+import { PERSON_BUILT_LABEL, WAIT_LABEL, issueOfPull } from '@better-effect/tools-pick';
 import type { MarkerKey } from '@better-effect/zf-process-rules';
 import { isSyncPull, markerForHead } from './pull-facts.ts';
 import type { NewestKey, PullFacts } from './pull-facts.ts';
@@ -20,9 +20,9 @@ const PLAN_LISTENS: readonly NewestKey[] = Object.freeze([
   'verdict-changes-requested',
 ]);
 
-function isOwnPull({ input: { pull, baseRef } }: PullFacts): boolean {
+function isOwnPull({ input: { pull, baseRef, issue } }: PullFacts): boolean {
   return (
-    pull.sameRepository &&
+    issueOfPull(pull) === issue?.number &&
     !isSyncPull(pull) &&
     pull.baseBranch === baseRef.replace(REMOTE_PREFIX, '')
   );
