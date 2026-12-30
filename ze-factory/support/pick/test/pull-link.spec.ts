@@ -34,6 +34,23 @@ describe('how a PR is linked to its issue: unit tests generated from this BDD de
       kind: 'other-form',
       issues: [5, 6],
     });
+    const words = [
+      'close',
+      'closed',
+      'fix',
+      'fixes',
+      'fixed',
+      'resolve',
+      'resolves',
+      'resolved',
+      'Resolves',
+    ];
+    for (const word of words) {
+      expect(pullLinkOf(`${word} #7`, isOpen)).toStrictEqual({
+        kind: 'other-form',
+        issues: [7],
+      });
+    }
     const listed = pullLinkOf('fixes #3 and #4', isOpen);
     expect(listed.kind).toBe('other-form');
     expect(listed.kind === 'other-form' ? listed.issues[0] : undefined).toBe(3);

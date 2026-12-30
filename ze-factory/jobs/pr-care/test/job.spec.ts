@@ -31,6 +31,9 @@ const RULE =
 
 const headOf = (pr: number): string => pr.toString(16).padStart(40, '0');
 
+const branchOf = (pull: PullSeed): string =>
+  pull.branch ?? `issue-${String(pull.issue ?? pull.number)}`;
+
 interface PullSeed {
   readonly number: number;
   readonly body: string;
@@ -43,6 +46,9 @@ interface PullSeed {
   readonly updatedAt?: string;
   readonly fork?: boolean;
   readonly failed?: string;
+  readonly issue?: number;
+  readonly checkStatus?: string;
+  readonly noSignals?: boolean;
 }
 
 interface IssueSeed {
@@ -50,6 +56,10 @@ interface IssueSeed {
   readonly labels?: readonly string[];
   readonly trackerLabels?: readonly string[];
   readonly state?: 'open' | 'closed';
+  readonly offBoard?: boolean;
+  readonly trackerState?: 'open' | 'closed';
+  readonly body?: string;
+  readonly trackerBody?: string;
 }
 
 interface Seed {
@@ -59,6 +69,7 @@ interface Seed {
   readonly refs?: readonly string[];
   readonly rights?: readonly string[];
   readonly gitSeed?: GitSeed;
+  readonly limits?: string;
 }
 
 function commentOf(body: string): TrackerComment {
@@ -73,20 +84,27 @@ function commentOf(body: string): TrackerComment {
   };
 }
 
+const signalsOf = (pull: PullSeed) => ({
+  failed: pull.failed !== undefined,
+  running: false,
+  approved: false,
+  conflict: pull.conflict !== undefined,
+});
+
 function rig(seed: Seed) {
   const kit = jobPortsKit({
     job: 'pr-care',
     rights: seed.rights ?? [RIGHT],
     config: CONFIG,
-    limitsText: LIMITS,
+    limitsText: seed.limits ?? LIMITS,
   });
   const issues = seed.issues ?? [];
   const snapshots: readonly IssueSnapshot[] = issues.map((issue) =>
     sampleIssue({
       number: issue.number,
       labels: issue.trackerLabels ?? issue.labels ?? ['stage:code-review'],
-      state: issue.state ?? 'open',
-      body: '',
+      state: issue.trackerState ?? issue.state ?? 'open',
+      body: issue.trackerBody ?? issue.body ?? '',
     }),
   );
   const tracker: FakeTracker = fakeTracker(
@@ -99,14 +117,14 @@ function rig(seed: Seed) {
           body: pull.trackerBody ?? pull.body,
           state: pull.trackerState ?? 'open',
           headSha: pull.trackerHead ?? headOf(pull.number),
-          branch: pull.branch ?? `issue-${String(pull.number)}`,
+          branch: branchOf(pull),
           checks:
             pull.failed === undefined
               ? []
               : [
                   {
                     name: pull.failed,
-                    status: 'failure',
+                    status: pull.checkStatus ?? 'failure',
                     link: 'https://github.com/o/r',
                     runId: 1,
                   },
@@ -142,28 +160,23 @@ function rig(seed: Seed) {
     ...seed.gitSeed,
   });
   kit.board.pulls = seed.pulls.map((pull): BoardPull => ({
-    ...boardPull(pull.number, pull.number),
-    branch: pull.branch ?? `issue-${String(pull.number)}`,
+    ...boardPull(pull.number, pull.issue ?? pull.number),
+    branch: branchOf(pull),
     headSha: headOf(pull.number),
     body: pull.body,
     updatedAt: pull.updatedAt ?? NOW,
     sameRepository: pull.fork !== true,
     baseBranch: 'main',
-    signals: {
-      failed: pull.failed !== undefined,
-      running: false,
-      approved: false,
-      conflict: pull.conflict !== undefined,
-    },
+    ...(pull.noSignals === true ? {} : { signals: signalsOf(pull) }),
   }));
   kit.board.issues = issues
-    .filter((issue) => issue.state !== 'closed')
+    .filter((issue) => issue.state !== 'closed' && issue.offBoard !== true)
     .map((issue): BoardIssue => ({
       number: issue.number,
       title: 'An item',
       labels: issue.labels ?? ['stage:code-review'],
       createdAt: NOW,
-      body: '',
+      body: issue.body ?? '',
       blockedBy: 0,
       blocking: 0,
     }));
@@ -220,6 +233,15 @@ const WRITES = Object.freeze([
   'updateBranch',
   'postReview',
   'setVerdictStatus',
+  'assign',
+  'createRef',
+  'deleteRef',
+  'addSubIssue',
+  'addDependency',
+  'removeDependency',
+  'rerunVerdict',
+  'rerunFailedJobs',
+  'dismissReview',
 ]);
 
 const writesOf = (tracker: FakeTracker) =>
@@ -240,7 +262,8 @@ const conflictMarker = (pr: number, files: string): readonly string[] => [
 ];
 
 const CONFLICTED_PULL: PullSeed = {
-  number: 7,
+  number: 70,
+  issue: 7,
   body: 'Closes #7',
   conflict: ['src/a.ts', 'src/b.ts'],
 };
@@ -261,6 +284,22 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     expect(rowFor(plan, 10)?.facts).toStrictEqual(['no-issue']);
     expect(summary(plan)).toContain('1 lost');
     expect(r.log.events.filter((e) => e.event === 'pr-care-list')).toHaveLength(1);
+    const many = rig({
+      pulls: [
+        ...[6, 7, 8, 9].map((issue) => ({
+          number: issue * 10,
+          issue,
+          body: `Closes #${String(issue)}`,
+          conflict: ['src/a.ts'],
+        })),
+        { number: 11, body: 'Text.' },
+        { number: 12, body: 'Text.' },
+      ],
+      issues: [{ number: 6, labels: ['stage:merge'] }, { number: 7 }, { number: 8 }, { number: 9 }],
+    });
+    await passOf(many);
+    const [event] = many.log.events.filter((e) => e.event === 'pr-care-list');
+    expect(Object.values(event?.detail ?? {})).toContain(3);
   });
 
   it('[PCJ-02] a PR of a closed issue gets one comment that names it, as #4490 (valid)', async () => {
@@ -283,6 +322,22 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     const fork = rig({ pulls: [{ number: 20, body: 'Text.', fork: true }] });
     await passOf(fork);
     expect(writesOf(fork.tracker)).toStrictEqual([]);
+    for (const guard of [{ fork: true }, { branch: 'sync/specs' }]) {
+      for (const body of ['Text.', 'Closes #2910']) {
+        const kept = rig({
+          pulls: [{ number: 20, body, ...guard }],
+          issues: [{ number: 2910, state: 'closed' }],
+        });
+        await passOf(kept);
+        expect(writesOf(kept.tracker)).toStrictEqual([]);
+      }
+    }
+    const closed = rig({
+      pulls: [{ number: 3560, body: 'Closes #2910', files: ['AGENTS.md'] }],
+      issues: [{ number: 2910, state: 'closed' }],
+    });
+    await passOf(closed);
+    expect(writesOf(closed.tracker)).toStrictEqual([]);
   });
 
   it('[PCJ-16] another form of the closing line gets the comment about the form, and a sync PR gets none (valid, invalid)', async () => {
@@ -311,11 +366,13 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
       pulls: [
         { number: 13, body: 'Text.', trackerState: 'merged' },
         { number: 14, body: 'Text.', trackerBody: 'Closes #9' },
+        { number: 16, body: 'Closes #2910' },
       ],
+      issues: [{ number: 2910, offBoard: true }],
     });
     await passOf(r);
     expect(writesOf(r.tracker)).toStrictEqual([]);
-    expect(r.tracker.calls.filter((call) => call.method === 'pullLabels')).toHaveLength(2);
+    expect(r.tracker.calls.filter((call) => call.method === 'pullLabels')).toHaveLength(3);
   });
 
   it('[PCJ-18] a claim ref with no CLAIM marker in the fresh read stops the marker and the swap (exceptional)', async () => {
@@ -348,7 +405,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     expect(reads.indexOf('fetch')).toBeGreaterThanOrEqual(0);
     expect(reads.indexOf('fetch')).toBeLessThan(reads.indexOf('mergeCheck'));
     const checked = r.git.calls.filter((call) => call.method === 'mergeCheck');
-    expect(checked.map((call) => call.args)).toContainEqual(['origin/main', headOf(7)]);
+    expect(checked.map((call) => call.args)).toContainEqual(['origin/main', headOf(70)]);
     const asked = r.git.calls.filter((call) => call.method === 'changedFiles');
     expect(asked.map((call) => call.args)).toContainEqual(['origin/main', FAKE_TREE, []]);
     expect(r.git.calls.filter((call) => call.method === 'mergeBase')).toStrictEqual([]);
@@ -357,7 +414,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
   it('[PCJ-21] a PR that changes only a page of a job package gets no write, and the same PRs with its code do (invalid, valid)', async () => {
     const seed = (file: string): Seed => ({
       pulls: [
-        { number: 7, body: 'Closes #7', conflict: ['src/a.ts'], files: [file] },
+        { number: 70, issue: 7, body: 'Closes #7', conflict: ['src/a.ts'], files: [file] },
         { number: 8, body: 'Text.', files: [file] },
       ],
       issues: [{ number: 7 }],
@@ -366,7 +423,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     const page = rig(seed('ze-factory/jobs/heal/docs/task.md'));
     const plan = await passOf(page);
     expect(writesOf(page.tracker)).toStrictEqual([]);
-    expect(rowFor(plan, 7)?.facts).toContain('process');
+    expect(rowFor(plan, 70)?.facts).toContain('process');
     expect(rowFor(plan, 8)?.facts).toContain('process');
     const code = rig(seed('ze-factory/jobs/heal/src/job.ts'));
     await passOf(code);
@@ -387,26 +444,26 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
   });
 
   it('[PCJ-05] a PR whose files cannot be read is handled as a process PR (exceptional)', async () => {
-    for (const seed of [conflicted, { pulls: [{ number: 7, body: 'Text.' }] }]) {
+    for (const seed of [conflicted, { pulls: [{ number: 70, body: 'Text.' }] }]) {
       const r = rig(seed);
       r.git.failNext('changedFiles', 'no such tree');
       const plan = await passOf(r);
       expect(writesOf(r.tracker)).toStrictEqual([]);
-      expect(rowFor(plan, 7)?.facts).toContain('not-read');
+      expect(rowFor(plan, 70)?.facts).toContain('not-read');
     }
   });
 
   it('[PCJ-06] a conflict in code review posts the marker with head, main and files and then swaps the label, as #2757 (valid)', async () => {
     const r = rig(conflicted);
     const plan = await passOf(r);
-    expect(linesOf(r.tracker, 7)).toStrictEqual([conflictMarker(7, 'src/a.ts, src/b.ts')]);
+    expect(linesOf(r.tracker, 7)).toStrictEqual([conflictMarker(70, 'src/a.ts, src/b.ts')]);
     expect(writesOf(r.tracker).map((write) => write.method)).toStrictEqual([
       'postComment',
       'swapLabel',
     ]);
     expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
-    expect(rowFor(plan, 7)).toStrictEqual({
-      number: 7,
+    expect(rowFor(plan, 70)).toMatchObject({
+      number: 70,
       issue: 7,
       stage: 'code-review',
       facts: ['conflict'],
@@ -419,32 +476,60 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     const r = rig({ ...conflicted, rights: [] });
     const plan = await passOf(r);
     expect(writesOf(r.tracker)).toStrictEqual([]);
-    expect(rowFor(plan, 7)?.facts).toStrictEqual(['conflict']);
+    expect(rowFor(plan, 70)?.facts).toStrictEqual(['conflict']);
   });
 
   it('[PCJ-08] a second pass writes nothing (valid)', async () => {
     const r = rig({
-      pulls: [...conflicted.pulls, { number: 10, body: 'Text.' }],
-      issues: conflicted.issues ?? [],
+      pulls: [
+        ...conflicted.pulls,
+        { number: 10, body: 'Text.' },
+        { number: 11, body: 'Closes #5. Refs #6.' },
+        { number: 12, body: 'Closes #2910' },
+        { number: 80, issue: 8, body: 'Closes #8', conflict: ['src/a.ts'] },
+        { number: 90, issue: 9, body: 'Closes #9', failed: 'Unit tests' },
+      ],
+      issues: [
+        { number: 7 },
+        { number: 8, labels: ['stage:plan'] },
+        { number: 9, labels: ['stage:plan'] },
+        { number: 2910, state: 'closed' },
+      ],
     });
-    await passOf(r);
+    const moved = await passOf(r);
     const first = writesOf(r.tracker);
-    expect(first).toHaveLength(3);
-    await passOf(r);
+    expect(first).toHaveLength(7);
+    expect(summary(moved)).toContain('3 returned');
+    const again = await passOf(r);
     expect(writesOf(r.tracker)).toStrictEqual(first);
+    expect(summary(again)).toContain('0 returned');
   });
 
   it('[PCJ-09] after a cut between the marker and the swap the next pass swaps and posts no marker, and a marker of an older head counts for nothing (exceptional, valid)', async () => {
-    const marker = conflictMarker(7, 'src/a.ts, src/b.ts').join('\n');
+    const marker = conflictMarker(70, 'src/a.ts, src/b.ts').join('\n');
     const r = rig({ ...conflicted, comments: { 7: [commentOf(marker)] } });
     await passOf(r);
     expect(r.tracker.commentsOf(7)).toHaveLength(1);
     expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
-    const older = conflictMarker(6, 'src/a.ts, src/b.ts').join('\n');
+    const older = conflictMarker(69, 'src/a.ts, src/b.ts').join('\n');
     const next = rig({ ...conflicted, comments: { 7: [commentOf(older)] } });
     await passOf(next);
-    expect(linesOf(next.tracker, 7).at(-1)).toStrictEqual(conflictMarker(7, 'src/a.ts, src/b.ts'));
+    expect(linesOf(next.tracker, 7).at(-1)).toStrictEqual(conflictMarker(70, 'src/a.ts, src/b.ts'));
     expect(next.tracker.commentsOf(7)).toHaveLength(2);
+    const red = (head: number): string => `CI RED Unit tests\nHead: ${headOf(head)}`;
+    for (const { head, comments } of [
+      { head: 70, comments: 1 },
+      { head: 69, comments: 2 },
+    ]) {
+      const cut = rig({
+        pulls: [{ number: 70, issue: 7, body: 'Closes #7', failed: 'Unit tests' }],
+        issues: [{ number: 7, labels: ['stage:plan-review'] }],
+        comments: { 7: [commentOf(red(head))] },
+      });
+      await passOf(cut);
+      expect(cut.tracker.commentsOf(7)).toHaveLength(comments);
+      expect(cut.tracker.labelsOf(7)).toStrictEqual(['stage:plan']);
+    }
   });
 
   it('[PCJ-10] a new head, a new stage or a new claim in the fresh read writes nothing (exceptional)', async () => {
@@ -460,6 +545,19 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
         pulls: conflicted.pulls,
         issues: [{ number: 7, trackerLabels: ['stage:green'] }],
       },
+      ...['wait:owner', 'system-change', 'kind:person-built', 'stage:green'].map((label) => ({
+        pulls: conflicted.pulls,
+        issues: [{ number: 7, trackerLabels: ['stage:code-review', label] }],
+      })),
+      { pulls: conflicted.pulls, issues: [{ number: 7, trackerState: 'closed' as const }] },
+      {
+        pulls: [{ ...CONFLICTED_PULL, trackerState: 'merged' }],
+        issues: conflicted.issues ?? [],
+      },
+      {
+        pulls: [{ ...CONFLICTED_PULL, trackerBody: 'Closes #8' }],
+        issues: conflicted.issues ?? [],
+      },
     ];
     for (const seed of seeds) {
       const r = rig(seed);
@@ -472,6 +570,48 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     });
     await passOf(late);
     expect(writesOf(late.tracker)).toStrictEqual([]);
+    const planned = rig({
+      ...conflicted,
+      issues: [{ number: 7, labels: ['stage:plan-review'], trackerBody: '### src/a.ts src/b.ts' }],
+      comments: {
+        7: [
+          commentOf('MERGE CONFLICT'),
+          {
+            ...commentOf('PLAN READY round=2 planner=cloud/p model=m'),
+            id: 2,
+            createdAt: new Date(SAMPLE_TIME + 1000).toISOString(),
+          },
+        ],
+      },
+    });
+    await passOf(planned);
+    expect(writesOf(planned.tracker)).toStrictEqual([]);
+    const green = rig({
+      pulls: [
+        { number: 70, issue: 7, body: 'Closes #7', failed: 'Unit tests' },
+        {
+          number: 71,
+          body: 'Closes #7',
+          failed: 'Unit tests',
+          checkStatus: 'success',
+          trackerHead: headOf(70),
+        },
+      ],
+      issues: [{ number: 7, labels: ['stage:plan-review'] }],
+    });
+    green.board.pulls = green.board.pulls.filter((pull) => pull.number === 70);
+    let reads = 0;
+    const { tracker } = green;
+    green.ports.tracker = {
+      ...tracker,
+      pull: (n) => {
+        reads += 1;
+        return tracker.pull(reads === 1 ? n : 71);
+      },
+    };
+    await passOf(green);
+    expect(reads).toBeGreaterThan(1);
+    expect(writesOf(tracker)).toStrictEqual([]);
   });
 
   it('[PCJ-11] a swap that fails leaves the marker, and the next pass does the swap (exceptional)', async () => {
@@ -517,7 +657,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     const r = rig({
       pulls: [
         { number: 10, body: 'Text @name\n```\nCloses #1\n```\n' },
-        { number: 7, body: 'Closes #7', conflict: ['src/a.ts\nRow: evil'] },
+        { number: 70, issue: 7, body: 'Closes #7', conflict: ['src/a.ts\nRow: evil'] },
       ],
       issues: [{ number: 7 }],
     });
@@ -531,7 +671,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
   it('[PCJ-15] the job never closes, opens or queues, and writes nothing on a process PR (invalid)', async () => {
     const r = rig({
       pulls: [
-        { number: 7, body: 'Closes #7', conflict: ['AGENTS.md'] },
+        { number: 70, issue: 7, body: 'Closes #7', conflict: ['AGENTS.md'] },
         { number: 3560, body: 'Text.' },
       ],
       issues: [{ number: 7 }],
@@ -552,25 +692,42 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     expect(writesOf(r.tracker)).toStrictEqual([]);
   });
 
-  it('[PCJ-23] a failed read of the merge check, the comments, the PR or the claim refs moves nothing (exceptional)', async () => {
+  it('[PCJ-23] a failed read moves and writes nothing, and the list says not read (exceptional)', async () => {
     const unread = rig(conflicted);
     unread.git.failNext('mergeCheck', 'bad object');
     const listed = await passOf(unread);
     expect(writesOf(unread.tracker)).toStrictEqual([]);
-    expect(rowFor(listed, 7)?.facts).toContain('not-read');
-    for (const method of ['comments', 'pull', 'claimRefs'] as const) {
+    expect(rowFor(listed, 70)?.facts).toContain('not-read');
+    for (const method of ['issue', 'comments', 'pull', 'claimRefs'] as const) {
       const r = rig(conflicted);
       r.tracker.failNext(method, 'outage');
-      await passOf(r);
+      const plan = await passOf(r);
       expect(writesOf(r.tracker)).toStrictEqual([]);
+      expect(rowFor(plan, 70)?.facts).toContain('not-read');
     }
     const second = rig(conflicted);
     second.tracker.before('postComment', () => {
       second.tracker.failNext('claimRefs', 'outage');
     });
-    await passOf(second);
+    const cut = await passOf(second);
     expect(second.tracker.commentsOf(7)).toHaveLength(1);
     expect(second.tracker.labelsOf(7)).toStrictEqual(['stage:code-review']);
+    expect(rowFor(cut, 70)?.facts).toContain('not-read');
+    for (const method of ['pullLabels', 'comments'] as const) {
+      const lost = rig({ pulls: [{ number: 10, body: 'Text.' }] });
+      lost.tracker.failNext(method, 'outage');
+      const plan = await passOf(lost);
+      expect(writesOf(lost.tracker)).toStrictEqual([]);
+      expect(rowFor(plan, 10)?.facts).toContain('not-read');
+    }
+    const checks = rig({
+      pulls: [{ number: 70, issue: 7, body: 'Closes #7', failed: 'Unit tests' }],
+      issues: [{ number: 7, labels: ['stage:plan-review'] }],
+    });
+    checks.tracker.failNext('pull', 'outage');
+    const plan = await passOf(checks);
+    expect(writesOf(checks.tracker)).toStrictEqual([]);
+    expect(rowFor(plan, 70)?.facts).toContain('not-read');
   });
 
   it('[PCJ-24] a broken PR in plan review, red review or plan gets its marker with no right, and only a review stage swaps the label (valid)', async () => {
@@ -581,7 +738,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     ];
     for (const { stage, after } of cases) {
       const r = rig({
-        pulls: [{ number: 7, body: 'Closes #7', conflict: ['src/a.ts'] }],
+        pulls: [{ number: 70, issue: 7, body: 'Closes #7', conflict: ['src/a.ts'] }],
         issues: [{ number: 7, labels: [`stage:${stage}`] }],
         rights: [],
       });
@@ -589,7 +746,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
       expect(linesOf(r.tracker, 7)).toStrictEqual([
         [
           'MERGE CONFLICT',
-          `Head: ${headOf(7)}`,
+          `Head: ${headOf(70)}`,
           `Main: ${MAIN}`,
           'Files: src/a.ts',
           'Row: broken-pr-return',
@@ -602,17 +759,37 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
       );
     }
     const failed = rig({
-      pulls: [{ number: 7, body: 'Closes #7', failed: 'Unit tests' }],
+      pulls: [{ number: 70, issue: 7, body: 'Closes #7', failed: 'Unit tests' }],
       issues: [{ number: 7, labels: ['stage:plan-review'] }],
       rights: [],
     });
     const plan = await passOf(failed);
     const [marker] = linesOf(failed.tracker, 7);
     expect(marker?.[0]).toBe('CI RED Unit tests');
-    expect(marker).toContain(`Head: ${headOf(7)}`);
+    expect(marker).toContain(`Head: ${headOf(70)}`);
     expect(marker).toContain('Row: broken-pr-return');
     expect(failed.tracker.labelsOf(7)).toStrictEqual(['stage:plan']);
-    expect(rowFor(plan, 7)?.facts).toStrictEqual(['failed-check']);
+    expect(rowFor(plan, 70)?.facts).toStrictEqual(['failed-check']);
+    for (const stage of ['plan', 'plan-review']) {
+      const unsignalled = rig({
+        pulls: [{ number: 70, issue: 7, body: 'Closes #7', failed: 'Unit tests', noSignals: true }],
+        issues: [{ number: 7, labels: [`stage:${stage}`] }],
+      });
+      await passOf(unsignalled);
+      expect(linesOf(unsignalled.tracker, 7).map((lines) => lines[0])).toStrictEqual([
+        'CI RED Unit tests',
+      ]);
+    }
+    const two = rig(conflicted);
+    const added: Promise<unknown>[] = [];
+    two.tracker.before('swapLabel', () => {
+      added.push(two.tracker.addLabel(7, 'stage:red')({}));
+    });
+    await passOf(two);
+    await Promise.all(added);
+    const [logged] = two.log.events.filter((e) => e.event === 'pr-care-conflict');
+    expect(logged?.issue).toBe(7);
+    expect(two.tracker.labelsOf(7).toSorted()).toStrictEqual(['stage:green', 'stage:red']);
   });
 
   it('[PCJ-25] the process PRs stand oldest first on the list (valid)', async () => {
@@ -632,45 +809,75 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
   it('[PCJ-26] a PR with no activity for more than the stale-pr time is stale, and an item with wait:owner is listed and not moved (valid, invalid)', async () => {
     const r = rig({
       pulls: [
-        { number: 7, body: 'Closes #7', conflict: ['src/a.ts'], updatedAt: hoursAgo(3) },
-        { number: 8, body: 'Closes #8', updatedAt: hoursAgo(1) },
+        { number: 70, issue: 7, body: 'Closes #7', conflict: ['src/a.ts'], updatedAt: hoursAgo(3) },
+        { number: 80, issue: 8, body: 'Closes #8', updatedAt: hoursAgo(1) },
       ],
       issues: [{ number: 7, labels: ['stage:code-review', 'wait:owner'] }, { number: 8 }],
     });
     const plan = await passOf(r);
     expect(writesOf(r.tracker)).toStrictEqual([]);
-    expect(rowFor(plan, 7)?.facts.toSorted()).toStrictEqual([
+    expect(rowFor(plan, 70)?.facts.toSorted()).toStrictEqual([
       'conflict',
       'stale',
       'waits-for-owner',
     ]);
-    expect(rowFor(plan, 8)).toBeUndefined();
+    expect(rowFor(plan, 80)).toBeUndefined();
     expect(summary(plan)).toContain('1 stale');
+    const slow = rig({
+      pulls: [
+        { number: 10, body: 'Text.', updatedAt: hoursAgo(3) },
+        { number: 11, body: 'Text.', updatedAt: hoursAgo(6) },
+      ],
+      limits: '- `stale-pr`: A PR is stale after 5 hours without activity.',
+    });
+    const later = await passOf(slow);
+    expect(rowFor(later, 10)?.facts).toStrictEqual(['no-issue']);
+    expect(rowFor(later, 11)?.facts).toContain('stale');
   });
 
-  it('[PCJ-27] one pass moves at most ten items (valid, exceptional)', async () => {
-    const numbers = Array.from({ length: 11 }, (_, at) => 100 + at);
-    const r = rig({
-      pulls: numbers.map((number) => ({
-        number,
-        body: `Closes #${String(number)}`,
+  it('[PCJ-27] one pass moves at most ten items, in the order code review, red review, plan review, plan (valid, exceptional)', async () => {
+    const seedOf = (stages: readonly string[]): Seed => ({
+      pulls: stages.map((_, at) => ({
+        number: 200 + at,
+        issue: 100 + at,
+        body: `Closes #${String(100 + at)}`,
         conflict: ['src/a.ts'],
       })),
-      issues: numbers.map((number) => ({ number })),
+      issues: stages.map((stage, at) => ({ number: 100 + at, labels: [`stage:${stage}`] })),
     });
-    const plan = await passOf(r);
+    const full = (first: readonly string[]): readonly string[] => [
+      ...first,
+      ...Array.from({ length: 11 - first.length }, () => 'code-review'),
+    ];
+    for (const first of [
+      ['plan', 'plan-review', 'red-review'],
+      ['plan-review', 'red-review'],
+      ['red-review'],
+    ]) {
+      const r = rig(seedOf(full(first)));
+      const plan = await passOf(r);
+      expect(summary(plan)).toContain('10 returned');
+      const marked = first.map((_, at) => r.tracker.commentsOf(100 + at).length);
+      expect(marked).toStrictEqual(first.map((_, at) => (at === 0 ? 0 : 1)));
+    }
+    const r = rig(seedOf(full([])));
+    await passOf(r);
     expect(writesOf(r.tracker).filter((write) => write.method === 'swapLabel')).toHaveLength(10);
     expect(writesOf(r.tracker)).toHaveLength(20);
-    expect(summary(plan)).toContain('10 returned');
+    const next = await passOf(r);
+    expect(summary(next)).toContain('1 returned');
+    expect(writesOf(r.tracker)).toHaveLength(22);
   });
 
   it('[PCJ-28] the marker names at most twenty files (exceptional)', async () => {
     const files = Array.from({ length: 21 }, (_, at) => `src/f${String(at)}.ts`);
     const r = rig({
-      pulls: [{ number: 7, body: 'Closes #7', conflict: files }],
+      pulls: [{ number: 70, issue: 7, body: 'Closes #7', conflict: files }],
       issues: [{ number: 7 }],
     });
     await passOf(r);
-    expect(linesOf(r.tracker, 7)).toStrictEqual([conflictMarker(7, files.slice(0, 20).join(', '))]);
+    expect(linesOf(r.tracker, 7)).toStrictEqual([
+      conflictMarker(70, files.slice(0, 20).join(', ')),
+    ]);
   });
 });

@@ -164,6 +164,30 @@ function inputOf(given: Given): PullFactsInput {
 
 const moved = (given: Given): Move | undefined => moveOf(pullFactsOf(inputOf(given)));
 
+const BROKEN: readonly Given[] = [
+  { labels: ['stage:code-review'] },
+  { labels: ['stage:red-review'] },
+  { labels: ['stage:plan-review'] },
+  { labels: ['stage:plan'] },
+  { labels: ['stage:plan-review'], merge: CLEAN, checks: [failing('Unit tests')] },
+  { labels: ['stage:plan'], merge: CLEAN, checks: [failing('Unit tests')] },
+];
+
+const everywhere = (given: Given, extra: readonly string[] = []): readonly (Move | undefined)[] =>
+  BROKEN.map((broken) =>
+    moved({ ...broken, ...given, labels: [...(broken.labels ?? []), ...extra] }),
+  );
+
+const NOWHERE = Object.freeze(BROKEN.map(() => undefined));
+const ALL = Object.freeze([
+  TO_GREEN,
+  back('red-review', 'red', 'conflict'),
+  back('plan-review', 'plan', 'conflict'),
+  back('plan', 'plan', 'conflict'),
+  back('plan-review', 'plan', 'failed-check'),
+  back('plan', 'plan', 'failed-check'),
+]);
+
 describe('the move that the table gives for a broken PR: unit tests generated from this BDD description: Given the facts of one PR, When the job asks for its move, Then only a conflict in code review, a conflict in plan, plan review or red review and a failed check in plan or plan review move an item, and a process PR, a fork, a foreign base, a sync PR, a held item and a claimed item never move', () => {
   it('[PCF-01] a conflict in code review gives the row code-conflict to green (valid)', () => {
     expect(moved({})).toStrictEqual(TO_GREEN);
@@ -188,9 +212,12 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
       comments: [conflictMarker(-2 * HOUR), planReady(-HOUR)],
     };
     expect(moved({ ...given, body: '### src/a.ts\n### src/b.ts\n' })).toBeUndefined();
-    expect(moved({ ...given, body: '### src/a.ts\n' })).toStrictEqual(
-      back('plan-review', 'plan', 'conflict'),
-    );
+    for (const body of ['### src/a.ts\n', '### src/a.tsx\n### src/b.ts\n']) {
+      expect(moved({ ...given, body })).toStrictEqual(back('plan-review', 'plan', 'conflict'));
+    }
+    for (const body of ['Change src/a.ts, then src/b.ts.', 'src/a.ts src/b.ts']) {
+      expect(moved({ ...given, body })).toBeUndefined();
+    }
   });
 
   it('[PCF-05] a conflict in red review goes back to red, and a failed check there gives no move (valid, invalid)', () => {
@@ -199,23 +226,26 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
     expect(moved({ labels, merge: CLEAN, checks: [failing('Unit tests')] })).toBeUndefined();
   });
 
-  it('[PCF-06] a failed check in plan review goes back to plan, and not with a RED READY or a PLAN READY newer than the CI RED (valid, invalid)', () => {
-    const given = {
-      labels: ['stage:plan-review'],
-      merge: CLEAN,
-      checks: [failing('Unit tests')],
-    };
-    expect(moved({ ...given, comments: [planReady(-HOUR)] })).toStrictEqual(
-      back('plan-review', 'plan', 'failed-check'),
-    );
-    expect(moved({ ...given, comments: [redReady(-HOUR)] })).toBeUndefined();
-    expect(
-      moved({
-        ...given,
-        comments: [failedMarker(-2 * HOUR), planReady(-HOUR)],
-      }),
-    ).toBeUndefined();
-    expect(moved({ ...given, checks: [failing('review/verdict')] })).toBeUndefined();
+  it('[PCF-06] only a failed check moves in plan and plan review, and not with a RED READY or a PLAN READY newer than the CI RED (valid, invalid)', () => {
+    for (const stage of ['plan', 'plan-review']) {
+      const given = {
+        labels: [`stage:${stage}`],
+        merge: CLEAN,
+        checks: [failing('Unit tests')],
+      };
+      const due = back(stage, 'plan', 'failed-check');
+      expect(moved({ ...given, comments: [planReady(-HOUR)] })).toStrictEqual(due);
+      expect(moved({ ...given, comments: [redReady(-HOUR)] })).toBeUndefined();
+      expect(
+        moved({ ...given, comments: [failedMarker(-2 * HOUR), planReady(-HOUR)] }),
+      ).toBeUndefined();
+      expect(moved({ ...given, checks: [failing('review/verdict')] })).toBeUndefined();
+      for (const status of ['success', 'in_progress', 'queued', 'skipped']) {
+        expect(moved({ ...given, checks: [{ ...failing('Unit tests'), status }] })).toBeUndefined();
+      }
+      const passed = { ...failing('Lint'), status: 'success' };
+      expect(moved({ ...given, checks: [passed, failing('Unit tests')] })).toStrictEqual(due);
+    }
   });
 
   it('[PCF-07] in plan only the marker is due, and none when a MERGE CONFLICT is newer than the plan (valid, invalid)', () => {
@@ -237,7 +267,7 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
     }
   });
 
-  it('[PCF-09] a process path as an old or a new path, AGENTS.md, CLAUDE.md, .claude/ and .gemini/ gives no move, and docs/ai-sdlc-notes.md does (invalid, valid)', () => {
+  it('[PCF-09] a process path as an old or a new path, AGENTS.md, CLAUDE.md, README.md, .claude/ and .gemini/ gives no move, and docs/ai-sdlc-notes.md does (invalid, valid)', () => {
     const lists = [
       ['ai-sdlc/tasks/old.md', 'docs/new.md'],
       ['docs/old.md', 'ai-sdlc/tasks/new.md'],
@@ -249,21 +279,18 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
     ];
     for (const files of lists) {
       expect(isProcessPull(files, LAYOUT)).toBe(true);
-      expect(moved({ files })).toBeUndefined();
+      expect(everywhere({ files })).toStrictEqual(NOWHERE);
     }
+    expect(everywhere({})).toStrictEqual(ALL);
     expect(isProcessPull(['docs/ai-sdlc-notes.md'], LAYOUT)).toBe(false);
     expect(moved({ files: ['docs/ai-sdlc-notes.md'] })).toStrictEqual(TO_GREEN);
   });
 
   it('[PCF-10] wait:owner, system-change, kind:person-built, no stage and two stages give no move (invalid)', () => {
-    const lists = [
-      ['stage:code-review', 'wait:owner'],
-      ['stage:code-review', 'system-change'],
-      ['stage:code-review', 'kind:person-built'],
-      ['priority:P1'],
-      ['stage:code-review', 'stage:green'],
-    ];
-    for (const labels of lists) expect(moved({ labels })).toBeUndefined();
+    for (const label of ['wait:owner', 'system-change', 'kind:person-built', 'stage:green']) {
+      expect(everywhere({}, [label])).toStrictEqual(NOWHERE);
+    }
+    expect(moved({ labels: ['priority:P1'] })).toBeUndefined();
   });
 
   it('[PCF-11] a live claim and a claim ref give no move, and an expired or a released claim does not stop it (invalid, valid)', () => {
@@ -271,14 +298,17 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
     expect(moved({ claimRefs: ['claim/red-7'] })).toBeUndefined();
     expect(moved({ claimRefs: ['claim/red-8'] })).toStrictEqual(TO_GREEN);
     expect(moved({ claimRefs: ['claim/red-17'] })).toStrictEqual(TO_GREEN);
+    expect(moved({ claimRefs: ['claim/red-70'] })).toStrictEqual(TO_GREEN);
+    expect(everywhere({ claimRefs: ['claim/red-7'] })).toStrictEqual(NOWHERE);
+    expect(everywhere({ comments: [claim(HOUR, -60_000)] })).toStrictEqual(NOWHERE);
     expect(moved({ comments: [claim(-HOUR, -3 * HOUR)] })).toStrictEqual(TO_GREEN);
     expect(moved({ comments: [claim(HOUR, -2 * HOUR), released(-HOUR)] })).toStrictEqual(TO_GREEN);
   });
 
   it('[PCF-12] a fork, a PR to another base and a PR with no base give no move (invalid, exceptional)', () => {
-    expect(moved({ pull: { sameRepository: false } })).toBeUndefined();
-    expect(moved({ baseBranch: 'sync-target' })).toBeUndefined();
-    expect(moved({ baseBranch: null })).toBeUndefined();
+    expect(everywhere({ pull: { sameRepository: false } })).toStrictEqual(NOWHERE);
+    expect(everywhere({ baseBranch: 'sync-target' })).toStrictEqual(NOWHERE);
+    expect(everywhere({ baseBranch: null })).toStrictEqual(NOWHERE);
     expect(moved({ baseBranch: 'release', baseRef: 'origin/release' })).toStrictEqual(TO_GREEN);
   });
 
@@ -292,6 +322,7 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
       conflict: true,
     };
     expect(moved({ signals: old, merge: CLEAN })).toBeUndefined();
+    expect(moved({ signals: { ...old, conflict: false } })).toBeUndefined();
   });
 
   it('[PCF-14] a conflict and a failed check together give the conflict (valid)', () => {
@@ -319,7 +350,7 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
     const sync = { ...inputOf({}).pull, branch: 'sync/specs' };
     expect(isSyncPull(sync)).toBe(true);
     expect(isSyncPull(inputOf({}).pull)).toBe(false);
-    expect(moved({ pull: { branch: 'sync/specs' } })).toBeUndefined();
+    expect(everywhere({ pull: { branch: 'sync/specs' } })).toStrictEqual(NOWHERE);
   });
 
   it('[PCF-17] the files of the merge tree decide: a head behind main by a process change is no process PR, as #3999 (invalid)', () => {
