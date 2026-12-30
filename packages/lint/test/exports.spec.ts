@@ -160,7 +160,6 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unlisted-secret': true,
   'no-undeclared-use': true,
   'no-unmapped-failure': true,
-  'no-error-reporting-fields': true,
   'no-untyped-failure': true,
   'no-unused-deps': true,
   'no-unwrap-as-throw': true,
