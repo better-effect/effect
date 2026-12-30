@@ -1,10 +1,19 @@
 import { err, ok, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { jobPortsKit } from '@better-effect/zf-job-contract/testkit';
+import { boardIssue, boardPull, jobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import type { JobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import type { JobPass, JobPassPorts } from '@better-effect/zf-job-contract';
 import { TrackerError, isoOf } from '@better-effect/zf-model';
-import type { IssueSnapshot, PullSnapshot, TrackerComment } from '@better-effect/zf-model';
+import type {
+  BoardIssue,
+  BoardPull,
+  IssueSnapshot,
+  JSONValue,
+  PullSnapshot,
+  QueueEvent,
+  QueueState,
+  TrackerComment,
+} from '@better-effect/zf-model';
 import type { MergeGroupRun } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, SAMPLE_TIME, fakeTracker } from '@better-effect/zf-testkit';
 import type { FakeTracker, TrackerSeed } from '@better-effect/zf-testkit';
@@ -91,6 +100,10 @@ export interface RigOver {
   readonly seed?: Partial<TrackerSeed>;
   readonly stored?: unknown;
   readonly noCi?: boolean;
+  readonly options?: JSONValue | undefined;
+  readonly autoOnly?: boolean;
+  readonly missingHeads?: readonly string[];
+  readonly patches?: Readonly<Record<number, string>>;
 }
 
 export interface MainCareKit {
@@ -101,6 +114,40 @@ export interface MainCareKit {
   readonly logReads: number[];
   readonly ranges: string[];
   readonly broken: Set<number>;
+  readonly queues: Record<number, QueueState>;
+  readonly fetches: string[];
+}
+
+export function patchOf(files: readonly string[]): string {
+  return files.map((file) => `diff --git a/${file} b/${file}\n@@ -1 +1 @@\n-a\n+b`).join('\n');
+}
+
+function withAdded(queue: QueueState, at: string, entry: string | null): QueueState {
+  const added = { kind: 'added', at, reason: null, beforeSha: null } as const;
+  return { ...queue, entry, events: [...queue.events, added] };
+}
+
+function queueWrites(
+  tracker: FakeTracker,
+  queues: Record<number, QueueState>,
+  over: { readonly autoOnly: boolean; readonly now: () => string },
+): Pick<JobPassPorts['tracker'], 'queuePull' | 'enqueuePull'> {
+  const entered = (pr: number, entry: string | null): void => {
+    const queue = queues[pr] ?? { state: 'OPEN', headSha: sha(pr), entry: null, events: [] };
+    queues[pr] = withAdded(queue, over.now(), entry);
+  };
+  return {
+    queuePull: (pr, head) => async (env) => {
+      const done = await tracker.queuePull(pr, head)(env);
+      if (done.kind === 'ok' && !over.autoOnly) entered(pr, 'QUEUED');
+      return done;
+    },
+    enqueuePull: (pr, head) => async (env) => {
+      const done = await tracker.enqueuePull(pr, head)(env);
+      if (done.kind === 'ok') entered(pr, 'QUEUED');
+      return done;
+    },
+  };
 }
 
 const unread = (): TrackerError =>
@@ -108,7 +155,9 @@ const unread = (): TrackerError =>
 
 export function mainCareKit(over: RigOver = {}): MainCareKit {
   const { runs = THREE, logs = {}, files = {}, rights = ['file-p0'], seed = {} } = over;
-  const kit = jobPortsKit({ job: 'main-care', rights, stored: over.stored });
+  const options = over.options === undefined ? {} : { options: over.options };
+  const kit = jobPortsKit({ job: 'main-care', rights, stored: over.stored, ...options });
+  const queues: Record<number, QueueState> = { ...seed.queues };
   const tracker = fakeTracker(
     {
       repository: SAMPLE_REPOSITORY,
@@ -116,12 +165,14 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
       mergeGroupRuns: runs,
       pulls: runs.map((run) => pullOf(run.pull)),
       ...seed,
+      queues,
     },
     kit.clock,
   );
   const logReads: number[] = [];
   const ranges: string[] = [];
   const broken = new Set<number>();
+  const fetches: string[] = [];
   const ciRuns: NonNullable<JobPassPorts['tracker']['ciRuns']> = {
     runsOf: () => async () => Promise.resolve(ok([])),
     jobsOf: (runID) => async () =>
@@ -145,20 +196,31 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
   };
   const git: JobPassPorts['git'] = {
     ...kit.ports.git,
-    revParse: (ref) => async () => Promise.resolve(ok(ref)),
-    diff: (_cwd, range) => async () => {
+    fetch: () => async () => {
+      fetches.push('origin');
+      return Promise.resolve(ok(undefined));
+    },
+    revParse: (ref) => async () =>
+      Promise.resolve(ok(over.missingHeads?.includes(ref) === true ? undefined : ref)),
+    diff: (_cwd, range, namesOnly) => async () => {
       ranges.push(range);
-      const head = range.split('...')[1] ?? '';
-      const changed = files[Number.parseInt(head, 16)] ?? ['src/other.ts'];
-      return Promise.resolve(ok(changed.join('\n')));
+      const head = Number.parseInt(range.split('...')[1] ?? '', 16);
+      const changed = files[head] ?? ['src/other.ts'];
+      if (namesOnly) return Promise.resolve(ok(changed.join('\n')));
+      return Promise.resolve(ok(over.patches?.[head] ?? patchOf(changed)));
     },
   };
+  const written = queueWrites(tracker, queues, {
+    autoOnly: over.autoOnly === true,
+    now: () => isoOf(kit.clock.now()),
+  });
+  const served = { ...tracker, ...written };
   const ports: JobPassPorts = {
     ...kit.ports,
     git,
-    tracker: over.noCi === true ? tracker : { ...tracker, ciRuns },
+    tracker: over.noCi === true ? served : { ...served, ciRuns },
   };
-  return { ports, pass: kit.pass, tracker, kit, logReads, ranges, broken };
+  return { ports, pass: kit.pass, tracker, kit, logReads, ranges, broken, queues, fetches };
 }
 
 export const filedIn = (tracker: FakeTracker): readonly unknown[] =>
@@ -166,3 +228,110 @@ export const filedIn = (tracker: FakeTracker): readonly unknown[] =>
 
 export const postedIn = (tracker: FakeTracker): readonly unknown[] =>
   tracker.calls.filter(({ method }) => method === 'postComment');
+
+export const CAUSE = 5;
+export const ADDED_AT = isoOf(SAMPLE_TIME - 4 * HOUR);
+export const REMOVED_AT = isoOf(SAMPLE_TIME - 3 * HOUR);
+export const MERGED_AT = isoOf(SAMPLE_TIME - 2 * HOUR);
+
+export function queueEvent(
+  kind: 'added' | 'removed',
+  at: string,
+  reason: string | null = null,
+): QueueEvent {
+  return { kind, at, reason, beforeSha: null };
+}
+
+export function ejected(
+  pr: number,
+  removedAt = REMOVED_AT,
+  addedAt = ADDED_AT,
+  reason: string | null = 'failed_checks',
+): QueueState {
+  const events = [queueEvent('added', addedAt), queueEvent('removed', removedAt, reason)];
+  return { state: 'OPEN', headSha: sha(pr), entry: null, events };
+}
+
+export const linkText = (cause: number, at: string): string =>
+  `This pull request left the merge queue at ${at} for a cause on main: #${String(cause)}.`;
+
+export const verdictText = (head: string, word = 'APPROVED', stage = 'code-review'): string =>
+  `VERDICT: ${word}\nstage=${stage} sha=${head} by=cloud/rev-9`;
+
+export const approvedPull = (number: number, over: Partial<PullSnapshot> = {}): PullSnapshot =>
+  pullOf(number, {
+    branch: `issue-${String(number)}`,
+    checks: [{ name: 'review/verdict', status: 'success', link: '', runId: null }],
+    ...over,
+  });
+
+export interface Waiting {
+  readonly pr: number;
+  readonly issue: number;
+  readonly priority?: string;
+}
+
+export interface World {
+  readonly seed: {
+    readonly issues: readonly IssueSnapshot[];
+    readonly pulls: readonly PullSnapshot[];
+  } & Partial<TrackerSeed>;
+  readonly board: { readonly issues: readonly BoardIssue[]; readonly pulls: readonly BoardPull[] };
+}
+
+export function waitingSeed(items: readonly Waiting[]): World {
+  const pulls = items.map(({ pr, issue }) =>
+    approvedPull(pr, {
+      branch: `issue-${String(issue)}`,
+      body: `Closes #${String(issue)}`,
+    }),
+  );
+  const repair = pullOf(50, {
+    branch: `issue-${String(CAUSE)}`,
+    state: 'merged',
+    mergedAt: MERGED_AT,
+  });
+  const comments: Record<number, readonly TrackerComment[]> = {};
+  const queues: Record<number, QueueState> = {};
+  for (const [at, { pr, issue }] of items.entries()) {
+    comments[pr] = [commentOf(200 + at, linkText(CAUSE, REMOVED_AT))];
+    comments[issue] = [commentOf(300 + at, verdictText(sha(pr)))];
+    queues[pr] = ejected(pr);
+  }
+  const labelsOf = ({ priority = 'priority:P2' }: Waiting) => ['stage:merge', priority];
+  return {
+    seed: {
+      issues: [
+        issueOf(CAUSE, { state: 'closed' }),
+        ...items.map((item) => issueOf(item.issue, { labels: labelsOf(item) })),
+      ],
+      closedAt: { [CAUSE]: MERGED_AT },
+      pulls: [repair, ...pulls],
+      comments,
+      queues,
+    },
+    board: {
+      issues: items.map((item) => boardIssue(item.issue, labelsOf(item))),
+      pulls: items.map(({ pr, issue }) => ({
+        ...boardPull(pr, issue),
+        headSha: sha(pr),
+      })),
+    },
+  };
+}
+
+export function waitingKit(world: World, over: RigOver = {}): MainCareKit {
+  const rig = mainCareKit({
+    runs: [],
+    rights: ['queue-again'],
+    options: { personMerges: ['^ai-sdlc/'] },
+    ...over,
+    seed: { ...world.seed, ...over.seed },
+  });
+  rig.kit.board.issues = world.board.issues;
+  rig.kit.board.pulls = world.board.pulls;
+  return rig;
+}
+
+export const callsOf = (tracker: FakeTracker, method: string): readonly unknown[] =>
+  tracker.calls.filter((call) => call.method === method).map(({ args }) => args);

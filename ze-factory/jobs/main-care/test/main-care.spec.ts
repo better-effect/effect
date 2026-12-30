@@ -112,6 +112,13 @@ describe('a pass of the main-care job: unit tests generated from this BDD descri
       'pull',
       'fileIssue',
       'postComment',
+      'queueState',
+      'claimRefs',
+      'issue',
+      'unresolvedThreads',
+      'reviewDecision',
+      'queuePull',
+      'enqueuePull',
     ];
     expect(methods(rig).filter((method) => !allowed.includes(method))).toStrictEqual([]);
   });

@@ -1,0 +1,360 @@
+import { describe, expect, it } from '@rstest/core';
+import { ok } from '@better-effect/kernel';
+import { isoOf } from '@better-effect/zf-model';
+import { mainCareJob } from '../src/job.ts';
+import {
+  CAUSE,
+  MERGED_AT,
+  REMOVED_AT,
+  approvedPull,
+  callsOf,
+  commentOf,
+  ejected,
+  issueOf,
+  linkText,
+  postedIn,
+  queueEvent,
+  sha,
+  value,
+  waitingKit,
+  waitingSeed,
+} from './support/main-care-rig.ts';
+import type { MainCareKit, RigOver, World } from './support/main-care-rig.ts';
+
+const QUIET = 'no failed queue run';
+const ONE = { pr: 70, issue: 7 };
+const TWO = { pr: 90, issue: 9 };
+const MARKER = 'QUEUE RETRY the repair of #5 is on main';
+const ONCE = `${QUIET}; queued 1 again after #5`;
+
+const pass = async (rig: MainCareKit, mayGoOn = rig.pass.mayGoOn): Promise<string> => {
+  const plan = await value(mainCareJob.prepare(rig.ports, { ...rig.pass, mayGoOn }));
+  return plan.kind === 'done' ? plan.summary : plan.kind;
+};
+
+const queuedIn = (rig: MainCareKit): readonly unknown[] => callsOf(rig.tracker, 'queuePull');
+
+const writesIn = (rig: MainCareKit): number =>
+  queuedIn(rig).length + callsOf(rig.tracker, 'enqueuePull').length + postedIn(rig.tracker).length;
+
+const run = async (world: World, over: RigOver = {}): Promise<[MainCareKit, string]> => {
+  const rig = waitingKit(world, over);
+  return [rig, await pass(rig)];
+};
+
+const ran = async (world: World, over: RigOver = {}): Promise<[string, number]> => {
+  const [rig, said] = await run(world, over);
+  return [said, writesIn(rig)];
+};
+
+const causeAs = (world: World, cause: ReturnType<typeof issueOf>, merged = true): World => ({
+  ...world,
+  seed: {
+    ...world.seed,
+    issues: [cause, ...world.seed.issues.filter(({ number }) => number !== CAUSE)],
+    pulls: merged ? world.seed.pulls : world.seed.pulls.filter(({ number }) => number !== 50),
+  },
+});
+
+describe('the queue of a repaired pull request: unit tests generated from this BDD description: Given a repaired cause and linked pull requests in merge, When the job runs, Then each one that meets all conditions is queued again, once', () => {
+  it('[RQS-01] a closed cause with a merged pull request queues the linked pull requests by priority, then the older number (valid)', async () => {
+    const world = waitingSeed([{ pr: 80, issue: 8 }, { ...TWO, priority: 'priority:P1' }, ONE]);
+    const [rig, said] = await run(world);
+    expect(said).toBe(`${QUIET}; queued 3 again after #5`);
+    expect(queuedIn(rig)).toStrictEqual([
+      [90, sha(90)],
+      [70, sha(70)],
+      [80, sha(80)],
+    ]);
+    expect(callsOf(rig.tracker, 'enqueuePull')).toStrictEqual([]);
+    expect(rig.tracker.commentsOf(7).at(-1)?.body).toBe(MARKER);
+    expect(rig.tracker.commentsOf(9).at(-1)?.body).toBe(MARKER);
+    expect(postedIn(rig.tracker)).toHaveLength(3);
+    expect(callsOf(rig.tracker, 'endedPullOf')).toStrictEqual([['issue-5']]);
+    expect(rig.fetches).toStrictEqual(['origin']);
+    expect(rig.ranges[0]).toBe(`origin/main...${sha(90)}`);
+
+    const noCi = waitingKit(waitingSeed([ONE]), {
+      noCi: true,
+      runs: [
+        { id: 1, pull: 1, baseSha: sha(1), headSha: sha(2), state: 'failed', startedAt: MERGED_AT },
+      ],
+    });
+    expect(await pass(noCi)).toBe(
+      'the tracker has no CI runs, so no log was read; queued 1 again after #5',
+    );
+  });
+
+  it('[RQS-02] a second pass, and a pass with no store, queue nothing again (valid)', async () => {
+    const [rig] = await run(waitingSeed([ONE]));
+    const done = writesIn(rig);
+    expect(await pass(rig)).toBe(QUIET);
+    rig.kit.stored.value = undefined;
+    expect(await pass(rig)).toBe(QUIET);
+    expect(writesIn(rig)).toBe(done);
+    expect(queuedIn(rig)).toHaveLength(1);
+  });
+
+  it('[RQS-03] an open cause and a cause that closed with no merged pull request queue nothing (invalid)', async () => {
+    const world = waitingSeed([ONE]);
+    expect(await ran(causeAs(world, issueOf(CAUSE)))).toStrictEqual([QUIET, 0]);
+    const unmerged = `${QUIET}; 1 with a cause closed with no merged pull request`;
+    const closed = causeAs(world, issueOf(CAUSE, { state: 'closed' }), false);
+    expect(await ran(closed)).toStrictEqual([unmerged, 0]);
+    const dropped = approvedPull(50, { branch: 'issue-5', state: 'closed' });
+    expect(
+      await ran({
+        ...closed,
+        seed: { ...closed.seed, pulls: [...closed.seed.pulls, dropped] },
+      }),
+    ).toStrictEqual([unmerged, 0]);
+  });
+
+  it('[RQS-04] no entry after queuePull gives one enqueuePull for the same head (valid)', async () => {
+    const [rig, said] = await run(waitingSeed([ONE]), { autoOnly: true });
+    expect(said).toBe(ONCE);
+    expect(callsOf(rig.tracker, 'enqueuePull')).toStrictEqual([[70, sha(70)]]);
+    expect(rig.tracker.commentsOf(7).at(-1)?.body).toBe(MARKER);
+
+    const refused = waitingKit(waitingSeed([ONE]), { autoOnly: true });
+    refused.tracker.failNext('enqueuePull', 'invalid-transition');
+    expect(await pass(refused)).toBe(`${QUIET}; 1 refused by the queue`);
+    expect(postedIn(refused.tracker)).toStrictEqual([]);
+
+    const late = waitingKit(waitingSeed([ONE]), { autoOnly: true });
+    late.tracker.before('enqueuePull', () => {
+      late.queues[70] = { ...ejected(70), entry: 'QUEUED' };
+    });
+    late.tracker.failNext('enqueuePull', 'outage');
+    expect(await pass(late)).toBe(ONCE);
+  });
+
+  it('[RQS-05] a cut after queuePull queues nothing again and posts no second marker (exceptional)', async () => {
+    const rig = waitingKit(waitingSeed([ONE]));
+    rig.tracker.failNext('postComment', 'outage');
+    expect(await pass(rig)).toBe(ONCE);
+    expect(await pass(rig)).toBe(QUIET);
+    expect(queuedIn(rig)).toHaveLength(1);
+    expect(postedIn(rig.tracker)).toHaveLength(1);
+
+    const cut = waitingKit(waitingSeed([ONE]));
+    cut.tracker.before('queuePull', () => {
+      cut.tracker.failNext('queueState', 'outage');
+    });
+    expect(await pass(cut)).toBe(`${QUIET}; 1 not read`);
+    expect(await pass(cut)).toBe(QUIET);
+    expect(queuedIn(cut)).toHaveLength(1);
+    expect(postedIn(cut.tracker)).toStrictEqual([]);
+  });
+
+  it('[RQS-06] a failed read of the threads leaves this pull request out, and the next one goes on (exceptional)', async () => {
+    const rig = waitingKit(waitingSeed([ONE, TWO]));
+    rig.tracker.failNext('unresolvedThreads', 'outage');
+    expect(await pass(rig)).toBe(`${ONCE}; 1 not read`);
+    expect(queuedIn(rig)).toStrictEqual([[90, sha(90)]]);
+  });
+
+  it('[RQS-07] with no block or an empty personMerges nothing is queued, and the summary says why (invalid)', async () => {
+    const why = `${QUIET}; 2 not queued: no jobOptions.main-care.personMerges`;
+    expect(await ran(waitingSeed([ONE, TWO]), { options: undefined })).toStrictEqual([why, 0]);
+    expect(
+      await ran(waitingSeed([ONE, TWO]), {
+        options: { personMerges: [] },
+      }),
+    ).toStrictEqual([why, 0]);
+    expect(
+      await ran(waitingSeed([ONE, TWO]), {
+        options: { personMerges: '^ai-sdlc/' },
+      }),
+    ).toStrictEqual([why, 0]);
+    expect(await ran(waitingSeed([]), { options: undefined })).toStrictEqual([QUIET, 0]);
+  });
+
+  it('[RQS-08] a time that is over after the first pull request leaves the second one (exceptional)', async () => {
+    const rig = waitingKit(waitingSeed([ONE, TWO]));
+    expect(await pass(rig, () => queuedIn(rig).length === 0)).toBe(ONCE);
+    expect(queuedIn(rig)).toStrictEqual([[70, sha(70)]]);
+    expect(await pass(rig)).toBe(ONCE);
+    expect(queuedIn(rig)).toStrictEqual([
+      [70, sha(70)],
+      [90, sha(90)],
+    ]);
+  });
+
+  it('[RQS-09] with no right queue-again nothing is queued and no marker is posted, and the summary counts the ready ones (invalid)', async () => {
+    expect(await ran(waitingSeed([ONE, TWO]), { rights: ['file-p0'] })).toStrictEqual([
+      `${QUIET}; 2 ready after #5, no right queue-again`,
+      0,
+    ]);
+  });
+
+  it('[RQS-10] a queuePull that fails counts as queued only when the queue holds the head, and the next one goes on (valid, exceptional)', async () => {
+    const there = waitingKit(waitingSeed([ONE]));
+    there.tracker.before('queuePull', () => {
+      there.queues[70] = { ...ejected(70), entry: 'QUEUED' };
+    });
+    there.tracker.failNext('queuePull', 'invalid-transition');
+    expect(await pass(there)).toBe(ONCE);
+    expect(there.tracker.commentsOf(7).at(-1)?.body).toBe(MARKER);
+
+    const moved = waitingKit(waitingSeed([ONE]));
+    moved.tracker.before('queuePull', () => {
+      moved.queues[70] = { ...ejected(70), headSha: sha(71), entry: 'QUEUED' };
+    });
+    moved.tracker.failNext('queuePull', 'invalid-transition');
+    expect(await pass(moved)).toBe(`${QUIET}; 1 refused by the queue`);
+    expect(postedIn(moved.tracker)).toStrictEqual([]);
+
+    const rig = waitingKit(waitingSeed([ONE, TWO]));
+    rig.tracker.failNext('queuePull', 'invalid-transition');
+    expect(await pass(rig)).toBe(`${ONCE}; 1 refused by the queue`);
+    expect(callsOf(rig.tracker, 'enqueuePull')).toStrictEqual([]);
+    expect(rig.tracker.commentsOf(9).at(-1)?.body).toBe(MARKER);
+  });
+
+  it('[RQS-11] each read before a write is fresh: the head, the stage, the claim, wait:owner and a second stage label (invalid)', async () => {
+    const skipped = `${QUIET}; 1 not ready`;
+    const world = waitingSeed([ONE]);
+    const held = (...labels: readonly string[]): World => ({
+      ...world,
+      seed: {
+        ...world.seed,
+        issues: [issueOf(CAUSE, { state: 'closed' }), issueOf(7, { labels })],
+      },
+    });
+    expect(await ran(held('stage:green'))).toStrictEqual([skipped, 0]);
+    expect(await ran(held('stage:merge', 'wait:owner'))).toStrictEqual([skipped, 0]);
+    expect(await ran(held('stage:merge', 'stage:green'))).toStrictEqual([skipped, 0]);
+    expect(
+      await ran(world, {
+        seed: { refs: ['refs/heads/claim/merge-7'] },
+      }),
+    ).toStrictEqual([skipped, 0]);
+    const pushed = approvedPull(70, { branch: 'issue-7', headSha: sha(71) });
+    expect(
+      await ran(world, {
+        seed: { pulls: [...world.seed.pulls, pushed] },
+      }),
+    ).toStrictEqual([skipped, 0]);
+    expect(await ran(world, { seed: { threads: { 70: 1 } } })).toStrictEqual([skipped, 0]);
+    expect(
+      await ran(world, {
+        seed: { decisions: { 70: 'CHANGES_REQUESTED' } },
+      }),
+    ).toStrictEqual([skipped, 0]);
+  });
+
+  it('[RQS-12] a path of a person, a missing head and a head that is no sha are counted and not queued (invalid, exceptional)', async () => {
+    const world = waitingSeed([ONE]);
+    expect(
+      await ran(world, {
+        files: { 70: ['ai-sdlc/x.md'] },
+      }),
+    ).toStrictEqual([`${QUIET}; 1 for a person`, 0]);
+    expect(await ran(world, { missingHeads: [sha(70)] })).toStrictEqual([
+      `${QUIET}; 1 not read`,
+      0,
+    ]);
+    const odd = approvedPull(70, { branch: 'issue-7', headSha: '--output=x' });
+    const moved = { ...ejected(70), headSha: '--output=x' };
+    const [rig, said] = await run(world, {
+      seed: {
+        pulls: [...world.seed.pulls, odd],
+        queues: { 70: moved },
+        comments: {
+          ...world.seed.comments,
+          7: [commentOf(9, 'VERDICT: APPROVED\nstage=code-review sha=--output=x')],
+        },
+      },
+    });
+    expect(said).toBe(`${QUIET}; 1 not read`);
+    expect(rig.ranges).toStrictEqual([]);
+    expect(writesIn(rig)).toBe(0);
+  });
+
+  it('[RQS-13] an ejection that is spent, a pull request with no link and an issue that is not in merge are not counted (valid)', async () => {
+    const world = waitingSeed([ONE]);
+    const newer = isoOf(Date.parse(REMOVED_AT) + 60_000);
+    const out = ejected(70);
+    const events = [...out.events, queueEvent('added', newer), queueEvent('removed', newer)];
+    expect(
+      await ran(world, {
+        seed: { queues: { 70: { ...out, events } } },
+      }),
+    ).toStrictEqual([QUIET, 0]);
+    expect(
+      await ran(world, {
+        seed: { queues: { 70: { ...out, entry: 'QUEUED' } } },
+      }),
+    ).toStrictEqual([QUIET, 0]);
+    expect(await ran(world, { seed: { comments: {} } })).toStrictEqual([QUIET, 0]);
+    expect(
+      await ran(world, {
+        seed: {
+          comments: { 70: [commentOf(1, linkText(CAUSE, REMOVED_AT), false)] },
+        },
+      }),
+    ).toStrictEqual([QUIET, 0]);
+    const green = waitingKit(world);
+    green.kit.board.issues = world.board.issues.map((issue) => ({
+      ...issue,
+      labels: ['stage:green'],
+    }));
+    expect(await pass(green)).toBe(QUIET);
+    expect(green.tracker.calls.map(({ method }) => method)).toStrictEqual(['mergeGroupRuns']);
+    const addedLast = { ...out, events: [...out.events, queueEvent('added', newer)] };
+    expect(await ran(world, { seed: { queues: { 70: addedLast } } })).toStrictEqual([QUIET, 0]);
+    expect(await ran(world)).toStrictEqual([ONCE, 2]);
+    const tie = { ...out, events: [...out.events, queueEvent('added', REMOVED_AT)] };
+    expect(await ran(world, { seed: { queues: { 70: tie } } })).toStrictEqual([QUIET, 0]);
+  });
+
+  it('[RQS-14] the shared read of the comments picks the candidates, and a fresh read decides (valid, invalid)', async () => {
+    const world = waitingSeed([ONE]);
+    const viewed = async (shared: boolean): Promise<[string, number]> => {
+      const rig = waitingKit(shared ? { ...world, seed: { ...world.seed, comments: {} } } : world);
+      const { tracker } = rig.ports;
+      const linked = commentOf(1, linkText(CAUSE, REMOVED_AT));
+      const may: typeof tracker = {
+        ...tracker,
+        comments: () => async () => Promise.resolve(ok(shared ? [linked] : [])),
+      };
+      const ports = { ...rig.ports, tracker: { ...tracker, may } };
+      const plan = await value(mainCareJob.prepare(ports, rig.pass));
+      return [plan.kind === 'done' ? plan.summary : plan.kind, writesIn(rig)];
+    };
+    expect(await viewed(true)).toStrictEqual([QUIET, 0]);
+    expect(await viewed(false)).toStrictEqual([QUIET, 0]);
+    expect(await ran(world)).toStrictEqual([ONCE, 2]);
+  });
+
+  it('[RQS-15] two repaired causes are both named, and a pass with a failed run still queues (valid)', async () => {
+    const world = waitingSeed([ONE, TWO]);
+    const merged = approvedPull(51, { branch: 'issue-6', state: 'merged', mergedAt: MERGED_AT });
+    const two: World = {
+      ...world,
+      seed: {
+        ...world.seed,
+        issues: [...world.seed.issues, issueOf(6, { state: 'closed' })],
+        pulls: [...world.seed.pulls, merged],
+        comments: { ...world.seed.comments, 90: [commentOf(3, linkText(6, REMOVED_AT))] },
+      },
+    };
+    const [, said] = await run(two);
+    expect(said).toBe(`${QUIET}; queued 2 again after #5, #6`);
+
+    const failed = {
+      id: 1,
+      pull: 70,
+      baseSha: sha(1),
+      headSha: sha(2),
+      state: 'failed',
+      startedAt: MERGED_AT,
+    } as const;
+    const [rig, summary] = await run(waitingSeed([ONE]), { runs: [failed] });
+    expect(summary).toBe(
+      'read 1 failed queue runs; 1 outside their pull request; no shared cause; queued 1 again after #5',
+    );
+    expect(queuedIn(rig)).toHaveLength(1);
+  });
+});

@@ -10,6 +10,7 @@ import { causeRows, fileCause, openIssueOf, repairOf } from './cause-issue.ts';
 import type { Filed } from './cause-issue.ts';
 import { failedKeysOf } from './failed-run.ts';
 import type { FailedKey } from './failed-run.ts';
+import { optionProblems } from './options.ts';
 import { isOutsidePull } from './outside-cause.ts';
 import type { PullFacts } from './outside-cause.ts';
 import { missedOf, notesOf, storedNotes } from './run-notes.ts';
@@ -165,5 +166,6 @@ function mainCarePass(ports: JobPassPorts, pass: JobPass): Op<ReturnType<typeof 
 export const mainCareJob: JobPlugin = Object.freeze({
   name: 'main-care',
   fallbackMinutes: 10,
+  optionProblems,
   prepare: mainCarePass,
 });
