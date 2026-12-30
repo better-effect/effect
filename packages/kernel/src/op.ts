@@ -48,20 +48,31 @@ function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
   }
 }
 
+function markAbort(entry: HookEntry, reason: unknown): void {
+  if (entry !== DIRECT) entry.abort(reason);
+}
+
+function classifyAbort(entry: HookEntry, reason: unknown, defect: unknown, lost: unknown[]): void {
+  if (defect !== reason) noteAbort(defect, reason, lost);
+  else markAbort(entry, reason);
+}
+
 function rejectEscaped(
   error: unknown,
   name: string,
   raised: readonly FailSignal[],
   ctx: ResolvedContext,
+  entry: HookEntry,
 ): never {
   const escaped = isFailSignal(error) ? foreignFailure(error, name) : error;
-  return panic(boundaryDefect(escaped, raised.at(-1), ctx));
+  return panic(boundaryDefect(escaped, raised.at(-1), ctx, entry));
 }
 
 function boundaryDefect(
   thrown: unknown,
   failed: FailSignal | undefined,
   ctx: ResolvedContext,
+  entry: HookEntry,
 ): unknown {
   const { signal } = ctx;
   const reason: unknown = signal.reason;
@@ -79,15 +90,18 @@ function boundaryDefect(
   } else if (failed !== undefined) {
     lost.push(failed.error);
   }
-  if (signal.aborted && defect !== reason) {
-    noteAbort(defect, reason, lost);
-  }
+  if (signal.aborted) classifyAbort(entry, reason, defect, lost);
   if (lost.length > 0) {
     reportEnding(ctx, { kind: 'defect', value: defect, errors: lost });
   }
   return defect;
 }
 
+/**
+ * Creates a named operation from its body.
+ *
+ * @see https://better-effect.dev/api/core/op
+ */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function op<Spec extends OpSpec = {}>(
   name: string,
@@ -109,7 +123,9 @@ export function op<Spec extends OpSpec = {}>(
       const hooked = throughHook(run, deps, ctx, resolved, entry);
       if (hooked !== undefined) return hooked;
       if (resolved.signal.aborted) {
-        return panic(resolved.signal.reason);
+        const reason: unknown = resolved.signal.reason;
+        markAbort(entry, reason);
+        return panic(reason);
       }
       const { attempt } = resolved;
       const raised: FailSignal<E>[] = [];
@@ -195,7 +211,7 @@ export function op<Spec extends OpSpec = {}>(
         if (own !== undefined) {
           return failure(own.error);
         }
-        return rejectEscaped(error, name, raised, resolved);
+        return rejectEscaped(error, name, raised, resolved, entry);
       }
       const last = raised.at(-1);
       if (last !== undefined) {

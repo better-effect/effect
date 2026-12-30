@@ -2,7 +2,7 @@
 
 ## `op`
 
-No summary yet.
+Creates a named operation from its body.
 
 ```dts
 export declare function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;

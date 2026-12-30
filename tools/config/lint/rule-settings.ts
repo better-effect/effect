@@ -2,7 +2,16 @@ import path from 'node:path';
 import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { publicExportsOf } from '../../scripts/changed-lint-public.ts';
-import { CHANGED_SOURCES, KERNEL, PACKAGE_SRC, SRC, TS, ref } from './scope-names.ts';
+import {
+  CHANGED_SOURCES,
+  KERNEL,
+  NODE_LIBRARY_SRC,
+  PACKAGE_SRC,
+  SRC,
+  TOOLING_PACKAGES,
+  TS,
+  ref,
+} from './scope-names.ts';
 import {
   CHANGED_ON,
   ROOT_ERROR,
@@ -81,7 +90,10 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'see-link-resolves': [ROOT_ERROR],
   'suggest-extract': [ROOT_WARN_ALL, CHANGED_ON],
   'no-effect-import': [ROOT_ERROR],
-  'core-mcwa-only': bothGates(RUNTIME_SOURCES_ONLY),
+  'core-mcwa-only': bothGates([
+    ...SOURCES_ONLY,
+    { gate: 'changed', level: 'off', files: [...TOOLING_PACKAGES, ...NODE_LIBRARY_SRC] },
+  ]),
   'no-top-level-await': bothGates(SOURCES_ONLY),
   'no-runtime-sniffing': bothGates(RUNTIME_SOURCES_ONLY),
   'no-magic-option-values': [ROOT_WARN, CHANGED_ON],
