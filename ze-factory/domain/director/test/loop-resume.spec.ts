@@ -1,16 +1,19 @@
 import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
-import { op, run, settle } from '@better-effect/kernel';
+import { op, run, scope, settle } from '@better-effect/kernel';
 import type { BeatHandle } from '@better-effect/zf-claims';
 import { DEFAULT_ROOM_POOL, HOME_FILES, isoOf } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import {
+  sampleKnowledge,
   sampleConfig,
   sampleRun,
   sampleSlot,
   sampleState,
   SAMPLE_TIME,
 } from '@better-effect/zf-testkit';
+import { watchResume } from '../src/loop-resume.ts';
+import { newMemory } from '../src/loop-context.ts';
 import type { LoopMemory } from '../src/loop-context.ts';
 import { parseResume } from '../src/resume-file.ts';
 import type { Steps } from '../src/steps.ts';
@@ -148,6 +151,51 @@ async function resumed(parts: TestDeps, driven: Driven): Promise<void> {
 }
 
 describe('loop resume stop', () => {
+  it('[RSM-89] the guard keeps a resume consumed by the reader while its own read is pending', async () => {
+    const parts = build({ stopKind });
+    let reads = 0;
+    let ticks = 0;
+    const removed = Promise.withResolvers<undefined>();
+    const stop = {
+      ...parts.files.stop,
+      read: () =>
+        op('guard-read')(async () => {
+          reads += 1;
+          if (reads === 1) return 'resume';
+          await removed.promise;
+          await flushed(parts);
+          return undefined;
+        }),
+      remove: () =>
+        op('reader-remove')(async () => {
+          removed.resolve(undefined);
+          await Promise.resolve();
+        }),
+    };
+    const context = {
+      ...parts,
+      knowledge: sampleKnowledge(),
+      deps: { ...parts.deps, files: { ...parts.files, stop } },
+    };
+    const result = await run(
+      scope(async (tasks) => {
+        const watch = watchResume(context, newMemory(), tasks);
+        const tick = op('unexpected-tick')(async () => {
+          ticks += 1;
+          return Promise.resolve(undefined);
+        });
+        const ended = await tasks.spawn(watch.guard(tick)).done;
+        watch.close();
+        return ended;
+      }),
+    );
+    expect(ticks).toBe(0);
+    expect(result).toMatchObject({
+      kind: 'ok',
+      value: { kind: 'ok', value: { kind: 'ok', value: { exit: 76, reason: 'resume' } } },
+    });
+  });
+
   it('[RSM-13] two signals end with 76 and name each claim; only the claim near its lease end gets a beat, and nothing is released (valid)', async () => {
     const state = sampleState({ slots: [slotOf('w-1', 7, FRESH), slotOf('w-2', 8, LATE)] });
     const { parts, driven, seen } = worldOf(state);

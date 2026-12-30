@@ -17,6 +17,12 @@
       "import": "./dist/cache.js",
       "default": "./dist/cache.js"
     },
+    "./config": {
+      "@better-effect/source": "./src/config.ts",
+      "types": "./dist/config.d.ts",
+      "import": "./dist/config.js",
+      "default": "./dist/config.js"
+    },
     "./core": {
       "@better-effect/source": "./src/core.ts",
       "types": "./dist/core.d.ts",
@@ -74,6 +80,11 @@
         "import": "./dist/cache.js",
         "default": "./dist/cache.js"
       },
+      "./config": {
+        "types": "./dist/config.d.ts",
+        "import": "./dist/config.js",
+        "default": "./dist/config.js"
+      },
       "./core": {
         "types": "./dist/core.d.ts",
         "import": "./dist/core.js",
@@ -119,6 +130,7 @@
   },
   "dependencies": {
     "@better-effect/cache": "workspace:^",
+    "@better-effect/config": "workspace:^",
     "@better-effect/core": "workspace:^",
     "@better-effect/schedule": "workspace:^",
     "@better-effect/schema": "workspace:^",

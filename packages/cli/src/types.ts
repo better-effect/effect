@@ -35,6 +35,8 @@ export type GeneratedModuleId =
   | 'src/migrated/log.ts'
   | 'src/migrated/hash-ring.ts'
   | 'src/migrated/event-log.ts'
+  | 'src/migrated/bun-sqlite.ts'
+  | 'src/migrated/entity-registry.ts'
   | 'airlocks/lambda.ts'
   | 'airlocks/main.ts'
   | 'airlocks/http.ts'
@@ -42,6 +44,7 @@ export type GeneratedModuleId =
   | 'airlocks/pg.ts'
   | 'airlocks/mysql.ts'
   | 'airlocks/sqlite.ts'
+  | 'airlocks/mssql.ts'
   | 'airlocks/kysely.ts'
   | 'airlocks/drizzle.ts'
   | 'airlocks/fs.ts';

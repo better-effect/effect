@@ -8,7 +8,9 @@ import type { FactoryContext } from '../src/index.ts';
 import { deferred, early, flushAll, gate } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
 import type { VirtualClock } from './support/clock.ts';
-import { defectOf, failureOf, suppressedOf } from './support/outcomes.ts';
+import { defectOf, suppressedOf } from './support/outcomes.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
+import { onAbort } from '../../kernel/test/support/ops.ts';
 import { tolerate } from './support/provisional-log.ts';
 import { failingRelease } from './support/resources.ts';
 import { ConfigInvalid, TlsUnavailable, invalidUrl } from './support/typed-failures.ts';
@@ -61,13 +63,9 @@ async function expectEndsWithoutSlowSibling(
     {
       z: () => releasable(log, 'z'),
       slow: async (_deps, { signal }) => {
-        signal.addEventListener(
-          'abort',
-          () => {
-            seen = signal.reason;
-          },
-          { once: true },
-        );
+        onAbort(signal, () => {
+          seen = signal.reason;
+        });
         return late.promise;
       },
     },
@@ -81,7 +79,7 @@ async function expectEndsWithoutSlowSibling(
     expect(log).toEqual(['release z', 'outcome']);
     const outcome = await pending;
     expect(outcome.kind).toBe(kind);
-    expect(kind === 'failure' ? failureOf(outcome) : defectOf(outcome)).toBe(ending);
+    expect(kind === 'failure' ? assertFailure(outcome) : defectOf(outcome)).toBe(ending);
     expect(suppressedOf(outcome)).toEqual([]);
     expect(seen).toBe(ending);
     late.resolve(releasable(log, 'late'));
@@ -124,7 +122,10 @@ describe('wire/typed-failures', () => {
     await expectEndsWithoutSlowSibling('defect', boom, ({ z, slow }, clock) => {
       const app = wire({
         z,
-        a: async () => clock.sleep(10).then((): never => assert.fail(boom)),
+        a: async () => {
+          await clock.sleep(10);
+          return assert.fail(boom);
+        },
         slow,
       });
       return app;
@@ -174,11 +175,15 @@ describe('wire/typed-failures', () => {
       },
     };
     const app = wire({
-      failing: async () => arrival.promise.then((): never => assert.fail(lateBoom)),
+      failing: async () => {
+        await arrival.promise;
+        return assert.fail(lateBoom);
+      },
       consumer: async (deps: { readonly config: Url }) => {
         calls += 1;
         await tolerate(() => deps.config);
-        return arrival.promise.then(() => abandoned);
+        await arrival.promise;
+        return abandoned;
       },
       config: () => ({ url: 'https://x' }),
     });
@@ -239,7 +244,7 @@ describe('wire/typed-failures', () => {
       expect(log).toEqual(['drain start', 'dispose abandoned']);
       draining.resolve();
       const outcome = await pending;
-      expect(failureOf(outcome)).toBe(failure);
+      expect(assertFailure(outcome)).toBe(failure);
       expect(suppressedOf(outcome)).toEqual([]);
     });
     expect(log).toEqual(['drain start', 'dispose abandoned', 'drain end', 'outcome']);

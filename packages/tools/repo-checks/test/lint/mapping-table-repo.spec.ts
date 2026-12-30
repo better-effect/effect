@@ -12,6 +12,7 @@ const OTHER_PACKAGE_NAMES: ReadonlySet<string> = new Set([
   'exponential',
   'repeat',
   'memo',
+  'batch',
   'wire',
   'WireErrors',
   'lazy',

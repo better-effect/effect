@@ -44,16 +44,58 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
   },
   {
     packageName: 'schedule',
+    exportName: 'breaker',
+    parameter: 'failureThreshold',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
+  },
+  {
+    packageName: 'schedule',
+    exportName: 'breaker',
+    parameter: 'halfOpenTrials',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
+  },
+  {
+    packageName: 'schedule',
     exportName: 'retry',
     parameter: 'times',
     provedIn: 'packages/schedule/test/counts.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'channel',
+    parameter: 'capacity',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'Channel.tryReceiveAll',
+    parameter: 'max',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'semaphore',
+    parameter: 'capacity',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'Semaphore.acquire',
+    parameter: 'permits',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'Semaphore.resize',
+    parameter: 'capacity',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
+  },
 ]);
 
 const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
+  'config',
   'schema',
   'sql-pg',
-  'sync',
   'test',
   'tracing-channel',
   'wire',

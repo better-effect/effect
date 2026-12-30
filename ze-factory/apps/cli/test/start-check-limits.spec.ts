@@ -29,10 +29,11 @@ async function driven(w: World, step: Op<MachineReport>, seconds: number): Promi
 async function elapsed(w: World, step: Op<MachineReport>, most: number): Promise<number> {
   const state = { done: false };
   const finished = (): boolean => state.done;
-  const pending = run(step, {}, { clock: w.clock }).then((result) => {
+  const watchRun = async (): Promise<void> => {
+    await run(step, {}, { clock: w.clock });
     state.done = true;
-    return result;
-  });
+  };
+  const pending = watchRun();
   let seconds = 0;
   while (!finished() && seconds < most) {
     for (let count = 0; count < FLUSHES; count += 1) await w.clock.advance(0);

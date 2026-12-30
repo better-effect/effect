@@ -1,5 +1,5 @@
-import { causeOf, op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { causeOf, err, ok, op, panic } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
@@ -36,13 +36,14 @@ import {
   agentNameOf,
   dogfoodLine,
   runFixSteps,
-  scopeFixes,
   scopedCount,
 } from './check/fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
-import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
+import { leftOutLines, resolveScope, scopeFixes } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
 import { lintSources } from './check/lint.ts';
+import { airlockPlacementOf } from './init/placement.ts';
+import type { AirlockPlacement } from './init/placement.ts';
 import { choosePresets, scopeOf } from './check/presets.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { readReport } from './check/migration-report.ts';
@@ -50,6 +51,7 @@ import { checkPackageJson } from './check/package-json.ts';
 import { autofixableCount, withCatalogueCheck } from './check/catalogue.ts';
 import type { CatalogueLookup } from './check/catalogue.ts';
 import { removedExportFindings } from './check/removed-exports.ts';
+import { unlistedMarkFindings } from './check/unlisted-marks.ts';
 import {
   effectStillImported,
   filesImportingEffect,
@@ -78,9 +80,7 @@ export interface CheckOptions {
   readonly presets?: readonly CheckPreset[];
 }
 
-export type ParsedCheckArgs =
-  | { readonly ok: true; readonly options: CheckOptions }
-  | { readonly ok: false; readonly message: string };
+export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 export interface CheckCommandOutcome {
   readonly exitCode: 0 | 1 | 2 | 7;
@@ -114,11 +114,12 @@ const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: 
       readonly findings: readonly CheckFinding[];
       readonly notes: readonly CheckFinding[];
     }> => {
-      const findings = await removedExportFindings(project.cwd, files, ports);
-      const fallbacks = fallbackNotes(await ctx.use(readReport(project.cwd, ports)));
+      const removed = await removedExportFindings(project.cwd, files, ports);
+      const report = await ctx.use(readReport(project.cwd, ports));
+      const unlisted = await ctx.use(unlistedMarkFindings(project.cwd, files, report, ports));
       return {
-        findings,
-        notes: [...fallbacks, ...(await ctx.use(docMentions(project.cwd, ports)))],
+        findings: [...removed, ...unlisted],
+        notes: [...fallbackNotes(report), ...(await ctx.use(docMentions(project.cwd, ports)))],
       };
     },
   );
@@ -145,7 +146,8 @@ export const checkWithLookup = (
     const effectFiles = await ctx.use(filesImportingEffect(project.cwd, lintable, ports));
     const presets =
       options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
-    const source = await lintSources(project.cwd, presets);
+    const placement = await ctx.use(airlockPlacementOf(project, ports));
+    const source = await lintSources(project.cwd, presets, lintAirlockFolder(placement));
     const files = await ctx.use(listSourceFiles(project.cwd, ports));
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
     const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
@@ -390,24 +392,21 @@ function conflictOf(scanned: ScannedArgs, format: CheckFormat): string | undefin
 
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   const scanned = scanCheckArgs(args);
-  if (typeof scanned === 'string') return { ok: false, message: scanned };
+  if (typeof scanned === 'string') return err(scanned);
   const { strict, batchSize, fix, yes, fixAgent, files } = scanned;
   const format = scanned.format ?? DEFAULT_CHECK_FORMAT;
   const conflict = conflictOf(scanned, format);
-  if (conflict !== undefined) return { ok: false, message: conflict };
-  return {
-    ok: true,
-    options: {
-      strict,
-      json: format === 'json',
-      ...(format === 'agent' ? { agent: true } : {}),
-      ...(batchSize === undefined ? {} : { batchSize }),
-      ...(fix ? { fix: true } : {}),
-      ...(yes ? { yes: true } : {}),
-      ...(fixAgent === undefined ? {} : { fixAgent }),
-      ...(files.length === 0 ? {} : { files }),
-    },
-  };
+  if (conflict !== undefined) return err(conflict);
+  return ok({
+    strict,
+    json: format === 'json',
+    ...(format === 'agent' ? { agent: true } : {}),
+    ...(batchSize === undefined ? {} : { batchSize }),
+    ...(fix ? { fix: true } : {}),
+    ...(yes ? { yes: true } : {}),
+    ...(fixAgent === undefined ? {} : { fixAgent }),
+    ...(files.length === 0 ? {} : { files }),
+  });
 }
 
 function rerunCommand(options: CheckOptions): string {
@@ -467,8 +466,12 @@ const withSites =
       return { ...result, findings: [...result.findings, ...sites], exitCode: 1 };
     });
 
-async function realAirlocksDir(cwd: string, ports: Ports): Promise<string> {
-  const path = join(cwd, AIRLOCK_DIR);
+function lintAirlockFolder(placement: AirlockPlacement): string | undefined {
+  return placement.kind === 'library' ? placement.folder : undefined;
+}
+
+async function realAirlocksDir(cwd: string, folder: string, ports: Ports): Promise<string> {
+  const path = join(cwd, folder);
   if (!(await ports.fs.exists(path))) return path;
   return (await ports.fs.realpath?.(path)) ?? path;
 }
@@ -481,10 +484,18 @@ const applyFixes = (
   scope: readonly string[],
 ) =>
   op('applyFixes')(async (ctx): Promise<StepOne> => {
+    const placement = await ctx.use(airlockPlacementOf(project, ports));
     const collected = await ctx.use(
       collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     );
-    const held = holdAirlocks(collected, await realAirlocksDir(project.cwd, ports));
+    const held = holdAirlocks(
+      collected,
+      await realAirlocksDir(project.cwd, placement.folder, ports),
+      placement.moduleFolder,
+      placement.folder === AIRLOCK_DIR
+        ? undefined
+        : await realAirlocksDir(project.cwd, AIRLOCK_DIR, ports),
+    );
     const fixes = scopeFixes(held.fixes, scope);
     const siteLines = (held.fixes.sites ?? []).map(siteLine);
     const leftOut = [...leftOutLines(held.fixes, scope), ...held.lines];
@@ -593,9 +604,10 @@ export const runCheckCommand = (
 ): Op<CheckCommandOutcome> =>
   op('runCheckCommand')(async (ctx): Promise<CheckCommandOutcome> => {
     const parsed = parseCheckArgs(args);
-    if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
+    if (parsed.kind === 'failure') return { exitCode: 2, lines: [parsed.error] };
+    if (parsed.kind !== 'ok') return panic(causeOf(parsed));
     const outcome = await attempt(async () =>
-      ctx.use(runParsed(parsed.options, project, ports, hooks)),
+      ctx.use(runParsed(parsed.value, project, ports, hooks)),
     );
     if (outcome.kind === 'ok') return outcome.value;
     const message = errorMessage(causeOf(outcome));

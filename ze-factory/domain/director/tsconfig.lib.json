@@ -15,6 +15,9 @@
       "path": "../work-order/tsconfig.lib.json"
     },
     {
+      "path": "../team-log/tsconfig.lib.json"
+    },
+    {
       "path": "../state/tsconfig.lib.json"
     },
     {
@@ -70,6 +73,9 @@
     },
     {
       "path": "../../support/testkit/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/job/tsconfig.lib.json"
     }
   ]
 }

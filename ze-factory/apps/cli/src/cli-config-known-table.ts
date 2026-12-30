@@ -1,5 +1,7 @@
 import type { DirectorConfig } from '@better-effect/zf-model';
+import { JOBS } from '@better-effect/zf-registry';
 import type { KnownKeys } from './cli-config-known-keys.ts';
+import { QUEUE_AGE, QUEUE_LIMITS, ROOT_SECTIONS, STALL, UNBLOCK } from './cli-config-sections.ts';
 
 type KnownKeyEntry =
   | 'own-reader'
@@ -99,8 +101,12 @@ export function knownKeys(): KeyTable {
     attemptsFolder: 'value',
     questionQueue: 'value',
     jobTasks: {
-      keys: { sweep: 'value', watch: 'value', polish: 'value', heal: 'value', triage: 'value' },
+      keys: Object.fromEntries(
+        JOBS.filter((job) => job.model !== undefined).map(({ name }) => [name, 'value' as const]),
+      ),
     },
+    jobRights: 'own-reader',
+    jobOptions: 'own-reader',
     selfPaths: 'value',
     harnesses: 'value',
     heavyQueue: {
@@ -111,8 +117,7 @@ export function knownKeys(): KeyTable {
         slowWaitMinutes: 'value',
         loadLimit: 'value',
         staggerSeconds: 'value',
-        followWindowSeconds: 'value',
-        prepareWidth: 'value',
+        ...QUEUE_LIMITS.keys,
         shortByCores: {
           keys: {
             loadPerCore: 'value',
@@ -132,7 +137,7 @@ export function knownKeys(): KeyTable {
             eventEverySeconds: 'value',
           },
         },
-        backgroundAgeSeconds: 'value',
+        ...QUEUE_AGE.keys,
         sharedLook: 'value',
         upkeepLane: 'value',
         keepPlacesMinutes: 'value',
@@ -155,86 +160,11 @@ export function knownKeys(): KeyTable {
         numberQuestions: 'value',
       },
     },
-    claimWalk: {
-      keys: {
-        freshReads: 'value',
-        queueWaitMinutes: 'value',
-        findPull: 'value',
-        warmWidth: 'value',
-        stopOnLimit: 'value',
-        writeWidth: 'value',
-        laneWaitSeconds: 'value',
-        shareNewWork: 'value',
-        listSlots: 'value',
-      },
-    },
-    stageViews: { keys: { perPass: 'value' } },
+    ...ROOT_SECTIONS,
     claims: { keys: { refsBy: 'value', createBy: 'value' } },
-    finishTail: { keys: { detach: 'value', scratches: 'value' } },
     finish: { keys: { holdSlot: 'value', poolSize: 'value', carryFacts: 'value' } },
-    faults: {
-      keys: {
-        retryWaitsSeconds: 'value',
-        requeues: 'value',
-        requeueSeconds: 'value',
-        requeueUntilRepeat: 'value',
-        generateTries: 'value',
-        keepMainOutputs: 'value',
-        mergeMainInRun: 'value',
-        waitForLimit: 'value',
-        testsAfterMain: 'value',
-      },
-    },
-    cleanup: { keys: { removeMerged: 'value', passSeconds: 'value' } },
-    detachedJobs: { keys: { enabled: 'value' } },
-    intake: {
-      keys: {
-        runnerTakes: 'value',
-        skipIdlePass: 'value',
-        batch: 'value',
-        setsKinds: 'value',
-        readsOnce: 'value',
-        clearsEvents: 'value',
-      },
-    },
-    jobs: { keys: { fromAnswer: 'value' } },
     cloneCare: {
       keys: { everyHours: 'value', mergedBranches: 'value', mergedBranchDays: 'value' },
-    },
-    startChecks: {
-      keys: {
-        limitSeconds: 'value',
-        fetchSeconds: 'value',
-        telemetrySeconds: 'value',
-        retries: 'value',
-        rateLimitMinutes: 'value',
-      },
-    },
-    start: {
-      keys: {
-        claimFirst: 'value',
-        claimOnReady: 'value',
-        boardMaxAgeMinutes: 'value',
-        savedLogin: 'value',
-        renewSupervisor: 'value',
-        healthyMinutes: 'value',
-      },
-    },
-    ghBudget: {
-      keys: {
-        cacheEntries: 'value',
-        reservePercent: 'value',
-        shareMs: 'value',
-        heldEveryMs: 'value',
-        etagSaveMs: 'value',
-        writeGapMs: 'value',
-        createsPerHour: 'value',
-        claimPercent: 'value',
-        firstPercent: 'value',
-        claimCreates: 'value',
-        batchMs: 'value',
-        beatGridMs: 'value',
-      },
     },
     github: {
       keys: {
@@ -256,15 +186,6 @@ export function knownKeys(): KeyTable {
         actsFor: 'own-reader',
       },
     },
-    prepareAhead: {
-      keys: {
-        count: 'value',
-        states: 'value',
-        everySeconds: 'value',
-        maxAgeMinutes: 'value',
-        minFreeGb: 'value',
-      },
-    },
     roomPool: {
       keys: {
         size: 'value',
@@ -283,16 +204,6 @@ export function knownKeys(): KeyTable {
     leanPnpm: 'value',
     dropEmptyHooks: 'value',
     skipMatchedInstall: 'value',
-    readyBuffer: {
-      keys: {
-        size: 'value',
-        parallel: 'value',
-        trees: 'value',
-        everySeconds: 'value',
-        maxAgeMinutes: 'value',
-        keepForRun: 'value',
-      },
-    },
     orderSpeed: {
       keys: {
         nextQuestionCacheMs: 'value',
@@ -305,17 +216,6 @@ export function knownKeys(): KeyTable {
         keepUntouchedBuild: 'value',
       },
     },
-    flow: {
-      keys: {
-        maxOpenPrs: 'value',
-        softOpenPrs: 'value',
-        planBuffer: 'value',
-        readyPlansPerPriority: 'value',
-        latestFirst: 'value',
-        startedFirst: 'value',
-      },
-    },
-    changeFeed: { keys: { enabled: 'value', everySeconds: 'value', maxAgeSeconds: 'value' } },
     otel: {
       keys: {
         enabled: 'value',
@@ -327,20 +227,8 @@ export function knownKeys(): KeyTable {
         removeFilesAfterDays: 'value',
       },
     },
-    gauges: { keys: { everySeconds: 'value' } },
     stateFile: { keys: { offLoop: 'value' } },
-    stall: {
-      keys: {
-        afterMinutes: 'value',
-        maxRuns: 'value',
-        withoutLimit: 'value',
-        rootsFirst: 'value',
-        unblock: { keys: { enabled: 'value', perPass: 'value' } },
-        ownerWaits: 'value',
-      },
-    },
-    prLines: { keys: { everyMinutes: 'value' } },
-    sessionChecks: { keys: { enabled: 'value', width: 'value', command: 'value' } },
+    stall: { keys: { ...STALL.keys, unblock: { keys: UNBLOCK.keys } } },
     trustedLogins: 'value',
     wipPush: 'value',
     preflight: 'value',
@@ -393,11 +281,9 @@ export function knownKeys(): KeyTable {
       each: { when: 'value', repairs: 'value', writes: 'value', command: 'value' },
     },
     gateReuse: { keys: { key: 'value', ignores: 'own-reader' } },
-    gateJudge: { keys: { exact: 'value' } },
     codeReview: { keys: { redChecks: 'value' } },
     redCaseJudge: { keys: { sharedIds: 'value' } },
     gateLanes: 'value',
-    earlyGates: { keys: { enabled: 'value' } },
     lintParts: { keys: { beside: 'value', alone: 'value' } },
     commitAllow: 'own-reader',
     chatBridge: 'own-reader',

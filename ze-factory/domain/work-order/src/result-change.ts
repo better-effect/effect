@@ -11,6 +11,9 @@ interface ChangeProblem {
   readonly message: string;
 }
 
+const FORMATTER_LINE = 'Formatter-only: true';
+const RENAME_KEY = 'Rename-only: ';
+
 export const CHANGE_HANDOFF_KINDS: readonly EffectKind[] = Object.freeze([
   'push',
   'open-pr',
@@ -28,9 +31,10 @@ export function isChangeHandoff(result: ResultFile): boolean {
 }
 
 export function changeDigest(change: NonNullable<ResultFile['change']>): string {
-  const { base, message, patch = null, remove = [] } = change;
+  const { base, message, patch = null, remove = [], trailers = [] } = change;
+  const parts = [base, message, patch, remove];
   return createHash('sha256')
-    .update(JSON.stringify([base, message, patch, remove]))
+    .update(JSON.stringify(trailers.length === 0 ? parts : [...parts, trailers]))
     .digest('hex');
 }
 
@@ -38,7 +42,8 @@ export function isSettledHandoff(result: ResultFile, settled: SettledChange): bo
   const { change } = result;
   if (change === undefined || !isChangeHandoff(result)) return false;
   const { settledBase, settledDigest } = settled;
-  return change.base === settledBase || changeDigest(change) === settledDigest;
+  const plain = (change.trailers?.length ?? 0) === 0;
+  return (plain && change.base === settledBase) || changeDigest(change) === settledDigest;
 }
 
 export function changeScopeProblems(
@@ -98,8 +103,30 @@ export function changeShapeProblems(
       ];
 }
 
-export function changeBodyProblems(result: ResultFile): readonly ChangeProblem[] {
-  return result.change?.patch === ''
+function trailerProblems(trailers: readonly string[]): readonly ChangeProblem[] {
+  const formatter = trailers[0] === FORMATTER_LINE;
+  const seen = new Set<string>();
+  const index = trailers.findIndex((line, at) => {
+    if (formatter) return at > 0;
+    if (line === FORMATTER_LINE) return true;
+    const [from = '', to] = line.slice(RENAME_KEY.length).split(' -> ');
+    const bad = from === to || seen.has(from);
+    seen.add(from);
+    return bad;
+  });
+  return index === -1
+    ? []
+    : [
+        {
+          path: `/change/trailers/${String(index)}`,
+          message:
+            'Send one rename line per distinct old name, each with a new name that differs, or the formatter line alone.',
+        },
+      ];
+}
+
+function patchProblems(patch: string | undefined): readonly ChangeProblem[] {
+  return patch === ''
     ? [
         {
           path: '/change/patch',
@@ -108,4 +135,9 @@ export function changeBodyProblems(result: ResultFile): readonly ChangeProblem[]
         },
       ]
     : [];
+}
+
+export function changeBodyProblems(result: ResultFile): readonly ChangeProblem[] {
+  const { change } = result;
+  return [...trailerProblems(change?.trailers ?? []), ...patchProblems(change?.patch)];
 }

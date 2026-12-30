@@ -1,7 +1,7 @@
 import { isBoolean, isRecord } from '@better-effect/kernel/guards';
 import { AUTO_SIZE, DEFAULT_FINISH_POOL } from '@better-effect/zf-model';
 import type { FinishPoolConfig, PoolSize } from '@better-effect/zf-model';
-import { poolSizeIn } from './cli-config-tuning.ts';
+import { poolSizeIn } from './cli-config-section.ts';
 
 export const MAX_POOL_SIZE = 64;
 

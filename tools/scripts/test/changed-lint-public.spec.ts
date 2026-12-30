@@ -10,6 +10,7 @@ import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 const ENTRY = 'packages/kernel/src/index.ts';
 const INTERNAL_ENTRY = 'packages/kernel/src/internal/index.ts';
 const CACHE_ENTRY = 'packages/cache/src/index.ts';
+const CONFIG_ENTRY = 'packages/config/src/index.ts';
 const CORE_ENTRY = 'packages/core/src/index.ts';
 const LINT_ENTRY = 'packages/lint/src/lint.plugin.ts';
 const SCHEDULE_ENTRY = 'packages/schedule/src/index.ts';
@@ -496,6 +497,7 @@ describe('[changed-lint-public] the public exports of this repository', () => {
   it('[CLP-5] [regression] the default entries match the repository and an unrelated root has no public exports', () => {
     expect(PUBLIC_ENTRIES).toEqual([
       CACHE_ENTRY,
+      CONFIG_ENTRY,
       CORE_ENTRY,
       ENTRY,
       INTERNAL_ENTRY,
