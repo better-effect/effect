@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261230T010602Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Files record 6 (G19 group comment), posts G19 progress for 12 more pairs (29 pending) and table batch 55. G02, G11 and G19 stay open. No repository change.",
+  "verification": "inputs/test-report-r1.md: the copy check on bodies/record-6.md, exit 0, 2 tests, 0 failed. inputs/search-1.json lists records 1 to 5 and no record 6. Pairs 710, 712-716, 719-720 and 722-725 were read on both sides in the worktree at cf51ffd9636f2b3a79d88efc7effecf12176366d.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record6",
+      "title": "Research record 6 of #2812: G19",
+      "bodyFile": "bodies/record-6.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/progress-g19.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-55.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
