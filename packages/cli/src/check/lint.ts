@@ -6,6 +6,7 @@ import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { toRelative } from '../codemod-rules.ts';
 import { loadDefaultPlugin } from '../codemod.ts';
+import { ROOT_AIRLOCKS } from '../init/placement.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
 import { detectPresets, mergedLevels, mergedOptions } from './presets.ts';
@@ -42,10 +43,47 @@ export interface LintOutcome {
   readonly filesWithEffect: number;
 }
 
+export interface LintLibrary {
+  readonly folder: string;
+  readonly moduleFolder: string;
+}
+
+const EDGE_MODULES: readonly string[] = Object.freeze(['lambda', 'workers', 'main']);
+
+function edgesIn(moduleFolder: string): readonly string[] {
+  return EDGE_MODULES.map((module) => `${moduleFolder}/${module}`);
+}
+
+function textsIn(value: unknown): readonly string[] | undefined {
+  return isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : undefined;
+}
+
+function libraryOptions(
+  name: string,
+  configured: readonly unknown[],
+  library: LintLibrary | undefined,
+): readonly unknown[] {
+  if (library === undefined) return configured;
+  const given = configured[0];
+  const first: Readonly<Record<string, unknown>> = isRecord(given) ? given : {};
+  const rest = configured.slice(1);
+  if (name === 'airlock-at-edges' || name === 'fallible-returns-result') {
+    const airlockDirs = [...(textsIn(first['airlockDirs']) ?? []), library.folder];
+    return [{ ...first, airlockDirs }, ...rest];
+  }
+  if (name === 'bound-hard-deadlines') {
+    const prior = textsIn(first['edgeFiles']) ?? edgesIn(ROOT_AIRLOCKS.moduleFolder);
+    return [{ ...first, edgeFiles: [...prior, ...edgesIn(library.moduleFolder)] }, ...rest];
+  }
+  return configured;
+}
+
 function sourceRules(
   plugin: ESLint.Plugin,
   presets: readonly CheckPreset[],
-  airlockFolder?: string,
+  library?: LintLibrary,
 ): Linter.RulesRecord {
   const available = Object.keys(plugin.rules ?? {});
   const fromPreset = [...mergedLevels({ ...plugin }, presets)]
@@ -58,22 +96,7 @@ function sourceRules(
   const rules: Linter.RulesRecord = {};
   for (const name of wanted) {
     if (!available.includes(name)) continue;
-    const configured = options.get(name) ?? [];
-    const args =
-      (name === 'airlock-at-edges' || name === 'fallible-returns-result') &&
-      airlockFolder !== undefined
-        ? (() => {
-            const first = configured[0];
-            const prior =
-              isRecord(first) && isArray(first['airlockDirs'])
-                ? first['airlockDirs'].filter((item): item is string => typeof item === 'string')
-                : [];
-            return [
-              { ...(isRecord(first) ? first : {}), airlockDirs: [...prior, airlockFolder] },
-              ...configured.slice(1),
-            ];
-          })()
-        : configured;
+    const args = libraryOptions(name, options.get(name) ?? [], library);
     rules[`${NAMESPACE}/${name}`] = ['error', ...args];
   }
   return rules;
@@ -111,10 +134,10 @@ async function sourceLinter(
   fix: boolean,
   scoped: boolean,
   presets: readonly CheckPreset[],
-  airlockFolder?: string,
+  library?: LintLibrary,
 ): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
-  const rules = sourceRules(plugin, presets, airlockFolder);
+  const rules = sourceRules(plugin, presets, library);
   return new ESLint({
     cwd,
     overrideConfigFile: true,
@@ -187,9 +210,9 @@ export const lintFixes = (
 export async function lintSources(
   cwd: string,
   presets: readonly CheckPreset[],
-  airlockFolder?: string,
+  library?: LintLibrary,
 ): Promise<LintOutcome> {
-  const eslint = await sourceLinter(cwd, false, false, presets, airlockFolder);
+  const eslint = await sourceLinter(cwd, false, false, presets, library);
   const linted = await lintedRules(presets);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
