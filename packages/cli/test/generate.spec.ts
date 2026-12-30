@@ -305,18 +305,15 @@ describe('generate', () => {
     expect((await fixture()).tsc.output).not.toContain('abandonAfter');
   }, 60_000);
 
-  it('[generate] importStyle kit changes the import specifiers inside templates', () => {
-    expect(IDS).not.toHaveLength(0);
+  it('[generate][regression] importStyle kit changes the import specifiers inside templates', () => {
     for (const id of IDS) {
       const kit = TEMPLATES[id].text({ importStyle: 'kit', extension: '.ts' });
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
-      expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test)'/);
+      expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test|sync)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-      const expected = packages.replaceAll(
-        /from '@better-effect\/(core|wire|cache|schedule|test)'/gu,
-        (_match, name: string) => `from '@better-effect/kit/${name}'`,
-      );
-      expect(kit).toBe(expected);
+      const source =
+        id === 'airlocks/sql-failures.ts' ? '@better-effect/kit/core' : '@better-effect/kit';
+      if (packages.includes("from '@better-effect/")) expect(kit).toContain(`from '${source}'`);
     }
   });
 

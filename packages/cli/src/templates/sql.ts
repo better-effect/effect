@@ -3,7 +3,7 @@ import type { ImportExtension, ImportStyle } from '../types.ts';
 import { importLines } from './imports.ts';
 import { sqlFailuresText } from './sql-failures.ts';
 
-type SQLModule = 'sql-failures' | 'pg' | 'mysql' | 'sqlite';
+export type SQLModule = 'sql-failures' | 'pg' | 'mysql' | 'sqlite' | 'mssql';
 
 type Driver = Exclude<SQLModule, 'sql-failures'>;
 

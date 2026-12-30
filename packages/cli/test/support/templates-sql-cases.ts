@@ -1,12 +1,11 @@
 import { ok as assert } from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import type { sqlTemplate } from '../../src/templates/sql.ts';
 import { TEMPLATES } from '../../src/generate.ts';
+import type { sqlTemplate } from '../../src/templates/sql.ts';
 import type { ImportStyle, ImportExtension, GeneratedFile } from '../../src/types.ts';
 
-type SQLModule = Parameters<typeof sqlTemplate>[0];
-
 export const FAILURES_ID = 'airlocks/sql-failures.ts';
+type SQLModule = Parameters<typeof sqlTemplate>[0];
 export const DRIVER_MODULES: readonly SQLModule[] = ['pg', 'mysql', 'sqlite'];
 export const ALL_MODULES: readonly SQLModule[] = ['sql-failures', ...DRIVER_MODULES];
 export const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
