@@ -13,6 +13,15 @@ The tests of the recipes. The package is private and is never published.
 5. Run `pnpm install` to refresh the lockfile.
 6. Run `pnpm nx run recipes:test`.
 
+## Follow the conventions
+
+`pnpm nx run tools-repo-checks:test` checks these rules.
+
+1. Run the op with `fakeClock` of `@better-effect/test`, and leave out its option `sleep`. Use no timer, no `Date.now` and no `DEFAULT_CLOCK`.
+2. Put the id of the S-rule in the title of its test, such as `[S-http-01]`. The `it` with the id stands in a file that ends with `.spec.ts`.
+3. Write a test for each S-rule of an area. The first test of an area starts it.
+4. Import retry numbers from the policies module. Write none in a recipe.
+
 ## Run the gate
 
 ```sh
