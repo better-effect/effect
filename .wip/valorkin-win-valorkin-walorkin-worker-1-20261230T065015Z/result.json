@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261230T065015Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan replaces the fixed list of merge conflicts with rules, and resolves the six files that conflict on 7ea046993. It also adds one RED edit that the verdict does not name: tracing-channel in the list of [HSS-01] in handle-state.spec.ts. The design and the GREEN part did not change.",
+  "verification": "Read: the issue, the verdict of plan review round 11, inputs/plan-base-check.txt (exit 1 on the old body, 12 listed files), inputs/changed-lint.txt (exit 1, 13 files, the 2 findings that the plan already converts), the diff of the branch, and the planned places of the changed files on 7ea046993. Runs of the director for this round on 7ea046993: inputs/test-report-r1.md, handle-state.spec.ts with the new entry, exit 0, 25 tests, 0 failed; inputs/target-runs/r1-2-tools-changed-lint.log, exit 0, 1 file, 0 findings. Criteria: the scenario, the expected result and the evidence of each one stand in the table under Measurements of the plan. AC 1 to 7 and 11: 17 tracing, 5 observer and 7 reader cases, from the earlier commit 30d2103b. AC 8: tag and runtime specs of earlier rounds. AC 9: 118 of 118 cases on the merge of 7ea046993, as the reviewer of round 11 reports. AC 10: entry points 17 of 17 and Nx inputs 20 of 21 with only [TCC941-01] failing, as the same reviewer reports, and the 25 cases above. Not run in this round: the merge itself, changed-lint of the whole proposal on 7ea046993, the tracing, reader, declaration and clone runs, and the GREEN part. The plan names the commit of each older run. The plan-base check on the new body is open: the runner runs it at the hand-off.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
