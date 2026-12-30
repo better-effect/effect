@@ -65,7 +65,7 @@ const STRICT_RULES = Object.fromEntries(
   ]),
 );
 const OXLINT_PRESETS = [
-  ['recommended', 66],
+  ['recommended', 67],
   ['migrate-from-effect', 79],
 ] as const;
 
@@ -420,7 +420,7 @@ describe('DL-166 generated presets', () => {
     });
   });
 
-  it("[DL-166] [regression] the oxlint presets switch the rule on under oxlint's own id", () => {
+  it("[DL-166] the oxlint presets switch the rule on under oxlint's own id", () => {
     for (const [name, count] of OXLINT_PRESETS) {
       const shipped = readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8');
       for (const text of [shipped, renderOxlintPreset(name)]) {
