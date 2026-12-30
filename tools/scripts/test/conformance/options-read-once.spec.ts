@@ -58,7 +58,7 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   {
     packageName: 'schedule',
     exportName: 'breaker',
-    field: 'failureThreshold, open, halfOpenTrials, store, key',
+    field: 'failureThreshold, cooldown, halfOpenTrials, store, key',
     provedIn: 'packages/schedule/test/breaker-options.spec.ts',
   },
   {
