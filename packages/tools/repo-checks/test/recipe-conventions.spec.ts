@@ -13,6 +13,8 @@ const SPEC_FILE = 'docs/specs/api-spec-all.md';
 const DEMO_SPEC =
   '- **S-demo-01** First.\n- **S-demo-02 Second.** Text.\n- **S-other-01** Third.\n';
 
+const tag = (id: string): string => `[${id}]`;
+
 const repoText = (file: string): string => readFileSync(path.join(REPOSITORY_ROOT, file), 'utf8');
 
 function codesOf(problems: readonly string[]): readonly string[] {
@@ -321,13 +323,14 @@ describe('the retry numbers of a recipe', () => {
 
 describe('the S-rules of a started area', () => {
   it('[RTC-07] a rule with no recipe test is reported by its id', () => {
-    expect(untestedRules(DEMO_SPEC, [demoTest(`it('[S-demo-01] first', run);`)])).toStrictEqual([
+    const first = demoTest(`it('${tag('S-demo-01')} first', run);`);
+    expect(untestedRules(DEMO_SPEC, [first])).toStrictEqual([
       'S-demo-02 has no recipe test; put the id in the title of its test',
     ]);
   });
 
   it('[RTC-08] a folder or a title starts an area, and no test starts none', () => {
-    const cited = demoTest(`it('[S-other-01] third', run);`, 'shared');
+    const cited = demoTest(`it('${tag('S-other-01')} third', run);`, 'shared');
     expect(untestedRules(DEMO_SPEC, [])).toStrictEqual([]);
     expect(idsIn(untestedRules(DEMO_SPEC, [demoTest('')]))).toStrictEqual([
       'S-demo-01',
@@ -338,15 +341,15 @@ describe('the S-rules of a started area', () => {
 
   it('[RTC-09] a skipped test, a comment and a longer number give no credit', () => {
     const text = `
-      it.skip('[S-demo-01] first', run);
-      it.todo('[S-demo-01] first');
-      it.skipIf(slow)('[S-demo-01] first', run);
-      it.runIf(slow)('[S-demo-01] first', run);
-      it.fails('[S-demo-01] first', run);
-      describe.skip('later', () => { it('[S-demo-01] first', run); });
-      // it('[S-demo-01] first', run);
-      it('[S-demo-011] longer', run);
-      it('[S-demo-02] second', run);
+      it.skip('${tag('S-demo-01')} first', run);
+      it.todo('${tag('S-demo-01')} first');
+      it.skipIf(slow)('${tag('S-demo-01')} first', run);
+      it.runIf(slow)('${tag('S-demo-01')} first', run);
+      it.fails('${tag('S-demo-01')} first', run);
+      describe.skip('later', () => { it('${tag('S-demo-01')} first', run); });
+      // it('${tag('S-demo-01')} first', run);
+      it('${tag('S-demo-011')} longer', run);
+      it('${tag('S-demo-02')} second', run);
     `;
     expect(idsIn(untestedRules(DEMO_SPEC, [demoTest(text)]))).toStrictEqual([
       'S-demo-01',
@@ -355,13 +358,14 @@ describe('the S-rules of a started area', () => {
   });
 
   it('[RTC-10] a spec with no rule and an unknown id are reported', () => {
-    const unknown = demoTest(`it('[S-gone-01] gone', run);`, 'shared');
+    const unknown = demoTest(`it('${tag('S-gone-01')} gone', run);`, 'shared');
     expect(untestedRules('# No rules\n', [])).toStrictEqual(['the spec holds no S-rule']);
     expect(idsIn(untestedRules(DEMO_SPEC, [unknown]))).toStrictEqual(['S-gone-01']);
   });
 
   it('[RTC-17] template titles, two ids, it.each and Windows line ends give credit', () => {
-    const table = demoTest("it.each(rows)(`[S-demo-01] [S-demo-02] ${'row'}`, run);");
+    const title = `${tag('S-demo-01')} ${tag('S-demo-02')} \${'row'}`;
+    const table = demoTest(`it.each(rows)(\`${title}\`, run);`);
     const hidden = demoTest(`const TITLE = '[S-demo-01]'; it(TITLE, run); check('S-demo-02');`);
     const spec = DEMO_SPEC.replaceAll('\n', '\r\n');
     expect(untestedRules(spec, [table])).toStrictEqual([]);
