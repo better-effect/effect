@@ -1,3 +1,5 @@
+import { settledProbe } from './unhandled.ts';
+
 export type Settled<T> =
   | { readonly state: 'pending' }
   | { readonly state: 'resolved'; readonly value: T }
@@ -5,14 +7,15 @@ export type Settled<T> =
 
 export function observe<T>(pending: Promise<T>): () => Settled<T> {
   let seen: Settled<T> = { state: 'pending' };
-  pending.then(
-    (value) => {
+  const watch = async (): Promise<void> => {
+    try {
+      const value = await pending;
       seen = { state: 'resolved', value };
-    },
-    (error: unknown) => {
+    } catch (error) {
       seen = { state: 'rejected', reason: error };
-    },
-  );
+    }
+  };
+  settledProbe(watch());
   return () => seen;
 }
 

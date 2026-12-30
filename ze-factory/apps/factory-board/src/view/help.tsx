@@ -5,6 +5,12 @@ import type { TabName } from './route.ts';
 export type Topic = Exclude<TabName, 'how-it-works'>;
 type Lesson = readonly [question: string, explanation: string, next: string, page: string];
 export const lessons: Readonly<Record<Topic, Lesson>> = Object.freeze({
+  architecture: Object.freeze([
+    'Why are there two Node processes?',
+    'The supervisor waits while the runner works. If the runner crashes, the supervisor can launch a replacement.',
+    'Open Factory startup to explore the two branches of step 4.',
+    'Factory startup',
+  ] as const),
   journey: Object.freeze([
     'What happens after I open an issue?',
     'Follow a change from the first report to a merge. Choose an outcome to see the next step.',
@@ -132,7 +138,15 @@ export const chapters: readonly (readonly [string, readonly Topic[]])[] = Object
   ] as const),
   Object.freeze([
     'Meet the workers',
-    Object.freeze(['contributors', 'runners', 'director', 'picker', 'claims', 'jobs'] as const),
+    Object.freeze([
+      'architecture',
+      'contributors',
+      'runners',
+      'director',
+      'picker',
+      'claims',
+      'jobs',
+    ] as const),
   ] as const),
   Object.freeze([
     'Look back',

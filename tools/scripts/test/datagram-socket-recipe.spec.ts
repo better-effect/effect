@@ -145,7 +145,9 @@ function linesUnder(page: string, heading: RegExp, end: RegExp): readonly string
 
 function classificationFences(page: string): readonly string[] {
   const body = linesUnder(page, CLASSIFICATION_HEADING, HEADING).join('\n');
-  return [...body.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
+  return [...body.matchAll(/^```ts(?: reference)?\n([\s\S]*?)^```$/gm)].map(
+    (match) => match[1] ?? '',
+  );
 }
 
 interface StepLimits {
@@ -274,7 +276,7 @@ describe('the DatagramSocket recipe example', () => {
     return observed.report;
   };
 
-  it('[DS-01] type-checks and builds read and write errors under the decided class names', () => {
+  it('[DS-4169-16] type-checks and builds read and write errors under the decided class names', () => {
     const { read, write } = builtFor(report().errno, 'EMSGSIZE');
     expect(read).toMatchObject({
       className: 'DatagramSocketReadError',
@@ -288,7 +290,7 @@ describe('the DatagramSocket recipe example', () => {
     });
   });
 
-  it('[DS-01] declares the open and closed errors as classes of their own', () => {
+  it('[DS-4169-17] declares the open and closed errors as classes of their own', () => {
     const { open } = builtFor(report().errno, OPEN_ERRNO);
     expect(open).toMatchObject({
       className: 'DatagramSocketOpenError',
@@ -303,21 +305,21 @@ describe('the DatagramSocket recipe example', () => {
   });
 
   for (const [code, kind] of ERRNO_KINDS) {
-    it(`[DS-02] maps ${code} to ${kind} and keeps the cause, the code and the destination`, () => {
+    it(`[DS-4169-18] maps ${code} to ${kind} and keeps the cause, the code and the destination`, () => {
       const { read, write } = builtFor(report().errno, code);
       expect(read).toMatchObject({ kind, code, keepsCause: true });
       expect(write).toMatchObject({ kind, code, keepsCause: true, host: HOST, port: PORT });
     });
   }
 
-  it('[DS-03] keeps an unlisted errno as the code of an Unknown failure', () => {
+  it('[DS-4169-19] keeps an unlisted errno as the code of an Unknown failure', () => {
     const { read, write } = builtFor(report().errno, UNLISTED_ERRNO);
     expect(read).toMatchObject({ kind: 'Unknown', code: UNLISTED_ERRNO, keepsCause: true });
     expect(write).toMatchObject({ kind: 'Unknown', code: UNLISTED_ERRNO, keepsCause: true });
   });
 
   for (const [label] of BARE_CAUSES) {
-    it(`[DS-04] adds no code property for ${label}`, () => {
+    it(`[DS-4169-20] adds no code property for ${label}`, () => {
       const { read, write, open } = builtFor(report().bare, label);
       expect(read).toMatchObject({ kind: 'Unknown', hasOwnCode: false, keepsCause: true });
       expect(write).toMatchObject({ kind: 'Unknown', hasOwnCode: false, keepsCause: true });
@@ -325,7 +327,7 @@ describe('the DatagramSocket recipe example', () => {
     });
   }
 
-  it('[DS-04] keeps the errno and the cause of an open failure', () => {
+  it('[DS-4169-21] keeps the errno and the cause of an open failure', () => {
     const { open } = builtFor(report().errno, OPEN_ERRNO);
     expect(open).toMatchObject({ hasOwnCode: true, code: OPEN_ERRNO, keepsCause: true });
   });
@@ -451,17 +453,17 @@ const DECIDED_ROWS: readonly (readonly [string, string, string])[] = Object.free
 
 describe('the rendered DatagramSocket page', () => {
   for (const [name, kind, decided] of DECIDED_ROWS) {
-    it(`[DS-05] the ${name} ${kind} row writes ${decided}`, () => {
+    it(`[DS-4169-22] the ${name} ${kind} row writes ${decided}`, () => {
       expect(apiRow(name, kind).instead).toMatch(new RegExp(`\\b${decided}\\b`));
     });
   }
 
-  it('[DS-05] the error guard row narrows by a decided class name', () => {
+  it('[DS-4169-23] the error guard row narrows by a decided class name', () => {
     const guard = apiRow('isDatagramSocketError', 'const').instead;
     expect(GUARD_NAME_FIRST.test(guard) || GUARD_CLASS_FIRST.test(guard), guard).toBe(true);
   });
 
-  it('[DS-05] the notes say an op lists the open or closed class in its errors', () => {
+  it('[DS-4169-24] the notes say an op lists the open or closed class in its errors', () => {
     const notes = linesUnder(readPage(), /^## Notes and gaps$/, /^## /).join('\n');
     for (const name of LIFECYCLE_NAMES) {
       expect(
@@ -472,20 +474,20 @@ describe('the rendered DatagramSocket page', () => {
   });
 
   for (const [statement, accepted] of LIFECYCLE_STATEMENTS) {
-    it(`[DS-05] [regression] lifecycle guidance check ${accepted ? 'accepts' : 'rejects'}: ${statement}`, () => {
+    it(`[DS-4169-25] [regression] lifecycle guidance check ${accepted ? 'accepts' : 'rejects'}: ${statement}`, () => {
       expect(isLifecycleGuidance(statement, 'DatagramSocketClosedError')).toBe(accepted);
     });
   }
 
-  it('[DS-05] no replaced recipe identifier is left on the page', () => {
+  it('[DS-4169-26] no replaced recipe identifier is left on the page', () => {
     expect(readPage().match(OLD_IDENTIFIERS) ?? []).toStrictEqual([]);
   });
 
-  it('[DS-05] [regression] a close caused by the caller abort stays aborted', () => {
+  it('[DS-4169-27] [regression] a close caused by the caller abort stays aborted', () => {
     expect(apiRow('DatagramSocketClosedError', 'class').why).toContain('`aborted`');
   });
 
-  it('[DS-05] [regression] the platform recipe still opens a native socket', () => {
+  it('[DS-4169-28] [regression] the platform recipe still opens a native socket', () => {
     const socket = apiRow(
       'DatagramSocket',
       'interface',

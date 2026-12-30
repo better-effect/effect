@@ -13,6 +13,7 @@ import {
   UNKNOWN_GROUP,
   compare,
 } from './report-model.ts';
+import { bundleSizeLines } from './report-workers.ts';
 import type {
   Confidence,
   FileRecord,
@@ -23,20 +24,7 @@ import type {
   SiteRecord,
 } from './report-model.ts';
 import type { ToolingChange } from './types.ts';
-
-export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
-export type {
-  Confidence,
-  DependencyRecord,
-  FileRecord,
-  MappingRow,
-  MigrationReport,
-  ReportParts,
-  SiteInput,
-  SiteOutcome,
-  SiteRecord,
-  TargetKind,
-} from './report-model.ts';
+import { projectBenchLines } from './report-project-benches.ts';
 
 const firstDifference = (...orders: readonly number[]): number =>
   orders.find((order) => order !== 0) ?? 0;
@@ -87,6 +75,11 @@ function siteProblems(
   return problems;
 }
 
+function callsBeforeOf(entry: ReportParts['files'][number] | undefined): Partial<FileRecord> {
+  const count = entry?.idempotentCallsBefore;
+  return count === undefined ? {} : { idempotentCallsBefore: count };
+}
+
 function fileRecords(
   scanned: ReportParts['files'],
   byFile: ReadonlyMap<string, SiteRecord[]>,
@@ -100,6 +93,7 @@ function fileRecords(
     changed: (hashes.get(file)?.sha256Before ?? '') !== (hashes.get(file)?.sha256After ?? ''),
     sha256Before: hashes.get(file)?.sha256Before ?? '',
     sha256After: hashes.get(file)?.sha256After ?? '',
+    ...callsBeforeOf(hashes.get(file)),
     sites: byFile.get(file) ?? [],
   }));
 }
@@ -236,6 +230,7 @@ function summaryLines(report: MigrationReport): string[] {
     ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',
+    ...bundleSizeLines(report.harness),
   ];
 }
 
@@ -335,6 +330,7 @@ export function renderMarkdown(report: MigrationReport): string {
   return [
     ...summaryLines(report),
     ...benchmarkLines(report.harness),
+    ...projectBenchLines(report.harness),
     ...dependencyLines(report),
     ...generatedLines(report),
     ...fileLines(report),

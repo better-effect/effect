@@ -50,7 +50,7 @@ A durable-execution engine as a subfolder of a utility library. Durable executio
 
 Recipe (Temporal shown; the shape is the same on the other platforms). The activity file is the only place where ops meet the platform:
 
-```ts
+```ts reference
 // activities.ts
 import { ApplicationFailure, cancellationSignal } from '@temporalio/activity';
 import { run } from '@better-effect/core';
@@ -75,7 +75,7 @@ export const makeActivities = (deps: Deps) => {
 };
 ```
 
-```ts
+```ts reference
 // workflows.ts: deterministic orchestration only, no ops and no I/O in here
 import { ApplicationFailure, CancellationScope, condition, defineSignal, proxyActivities, setHandler } from '@temporalio/workflow';
 import type { makeActivities } from './activities.ts';
@@ -102,7 +102,7 @@ export async function order(input: OrderInput): Promise<string> {
 }
 ```
 
-```ts
+```ts reference
 // main.ts
 import { Worker } from '@temporalio/worker';
 import { makeActivities } from './activities.ts';

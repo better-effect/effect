@@ -7,8 +7,7 @@ import {
 } from '@better-effect/zf-model';
 import type { RoomPoolConfig, RoomPoolSetting } from '@better-effect/zf-model';
 import { boundIn } from './cli-config-machine-load.ts';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { poolSizeIn, wholeIn } from './cli-config-tuning.ts';
+import { poolSizeIn, sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 const KEY = 'roomPool';
 

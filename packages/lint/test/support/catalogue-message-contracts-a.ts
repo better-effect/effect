@@ -57,6 +57,32 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'return the failure with `fail` in an op',
     ],
   },
+  'no-settled-as-catch': {
+    settledAsCatch: [
+      '`Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'put the call in an `airlock` in `src/airlocks/`, start the op that it returns with `run`, and read the `kind` of the result',
+    ],
+    settledCallInOp: [
+      '`Promise.allSettled` with one item in an op body is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'put the call in an `airlock` in `src/airlocks/`, await `use(settle(load))` with `load` as the op that it returns, and read the `kind` of the result',
+    ],
+    settledInAirlock: [
+      '`Promise.allSettled` with one item in an `airlock` callback hides the error: `classify` never sees it, and no retry starts',
+      'await the call itself in the callback of the `airlock`, and map its error in the `classify` option',
+    ],
+    settledUse: [
+      '`Promise.allSettled` around one `use` call is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'wrap the op in `settle`, as in `await use(settle(load))`, and read the `kind` of the result',
+    ],
+    settledRun: [
+      '`Promise.allSettled` around one `run` call hides its result: `run` already resolves to a result for a failure, an abort and a defect',
+      'await the `run` call itself and read the `kind` of its result',
+    ],
+    settledSyncCall: [
+      '`Promise.allSettled` around a `new Promise` that only resolves with a synchronous call is a hidden `catch`',
+      'call `settleSync` with a function that makes the call, as in `settleSync(() => JSON.parse(text))`, and read the `kind` of the result',
+    ],
+  },
   'no-weakmap-side-table': {
     sideTable: [
       'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
@@ -206,8 +232,12 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)',
     ],
     docShape: [
-      'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
-      'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
+      'This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}',
+      'Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page',
+    ],
+    mirrorsShape: [
+      'The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}',
+      'Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`',
     ],
   },
   'no-wildcard-module-syntax': {

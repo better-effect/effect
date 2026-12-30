@@ -6,7 +6,7 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 9 (DL-356; no export budget). Type-only exports: 16.
+ * Runtime exports: 15 (no export limit, DL-356). Type-only exports: 20.
  *
  * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
  * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20
@@ -106,7 +106,7 @@ export declare function maxElapsed<E, A>(policy: Policy<E, A>, ms: number): Poli
 // 2. Attempt events (observability hook shared by retry, repeat and fallback)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Position of a run. All counters start at 1 except `step`, which is an index (⚑ D-52 / Q-B-coreother02-07). */
+/** Position of a run. All counters start at 1 except `step`, which is an index (DL-375). */
 export interface AttemptPosition {
   /** Run number across the whole call (1 for the first run). */
   readonly attempt: number;
@@ -119,15 +119,15 @@ export interface AttemptPosition {
 /**
  * One event per run start and exactly one end event per started run, in order.
  * A data union, so the discriminant is `kind` (D-29). End kinds mirror `Result` (D-01).
- * `duration`: ms that the run took. `delay`: ms until the next run, or `undefined` when no run follows (⚑ D-52 / Q-C01-03).
- * An abort is its own event, never a failure (⚑ D-52 / Q-B-coreother02-09).
+ * `duration`: ms that the run took. `delay`: ms until the next run, or `undefined` when no run follows (DL-375).
+ * An abort is its own event, never a failure (DL-375).
  */
 export type AttemptEvent<A, E> =
-  | (AttemptPosition & { readonly kind: "start" })
-  | (AttemptPosition & { readonly kind: "ok"; readonly value: A; readonly duration: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "failure"; readonly error: E; readonly duration: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "defect"; readonly defect: unknown; readonly duration: number })
-  | (AttemptPosition & { readonly kind: "aborted"; readonly reason: unknown; readonly duration: number });
+  | { readonly kind: "start"; readonly position: AttemptPosition }
+  | { readonly kind: "ok"; readonly position: AttemptPosition; readonly value: A; readonly duration: number; readonly delay: number | undefined }
+  | { readonly kind: "failure"; readonly position: AttemptPosition; readonly error: E; readonly duration: number; readonly delay: number | undefined }
+  | { readonly kind: "defect"; readonly position: AttemptPosition; readonly defect: unknown; readonly duration: number }
+  | { readonly kind: "aborted"; readonly position: AttemptPosition; readonly reason: unknown; readonly duration: number };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. retry
@@ -164,6 +164,12 @@ export type Spacing<E, A> =
   | { readonly delay?: number; readonly policy?: never }
   | { readonly delay?: never; readonly policy?: Policy<E, A> };
 
+/**
+ * The default reader of the `retryAfter` option of `retry` (CC-15: a named default): the failure's
+ * own `retryAfter` field, in ms, when it is a non-negative finite number, else `undefined`.
+ */
+export declare const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
+
 /** Options of `retry` (the `RetryOptions` type of the conversion ledger). */
 export type RetryOptions<A, E> = Spacing<E, A> & {
   /**
@@ -187,9 +193,10 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Reads a "do not try again before" hint, in ms, from the failure of the run just finished
    * (DL-33: `Retry-After` is honoured). The wait before the next try is the larger of this hint
    * and the delay from `delay` / `policy` (or 0 when neither is given), so a hint applies even
-   * to a retry with no policy. Default: the failure's own `retryAfter` field when it is a
-   * non-negative finite number, else no hint. `false` turns the hint off.
-   * ⚑ Q-API-schedule-08 (new, open): the field name `retryAfter`, and whether a hint is capped.
+   * to a retry with no policy. Default: `DEFAULT_RETRY_AFTER`, which reads the failure's own
+   * `retryAfter` field when it is a non-negative finite number, else gives no hint.
+   * `false` turns the hint off.
+   * ⚑ Q-API-schedule-08: DL-168 decided the field name `retryAfter`; whether a hint is capped is open.
    */
   readonly retryAfter?: false | ((error: E) => number | undefined);
   /** Called synchronously for every event. A throw is ignored (⚑ Q-API-schedule-05). */

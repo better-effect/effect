@@ -36,6 +36,8 @@ const BEHAVIOURS = {
   'NC-22': 'a doc block above a destructured public name is allowed',
   'NC-23': '[regression] a doc block above a default export is allowed, with or without a name',
   'NC-24': '[regression] a doc block above a destructured name that is not public is reported',
+  'NC-5320-1': '[regression] a banned @param is reported before a missing @mirrors target',
+  'NC-5320-2': '[regression] a long summary is reported before a missing @mirrors target',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -86,6 +88,7 @@ const reason = (line: number, column: number) => reportAt('directiveReason', lin
 const notPublic = (line: number, column: number) => reportAt('docNotPublic', line, column);
 const shape = (problem: string, line = 1, column = 1) =>
   reportAt('docShape', line, column, { problem });
+const mirrorsShape = (problem: string) => reportAt('mirrorsShape', 1, 1, { problem });
 
 const NO_SUMMARY = 'it has no summary sentence';
 const MANY_SENTENCES = 'its summary is more than one sentence';
@@ -303,10 +306,10 @@ const invalid: readonly InvalidCase[] = [
     name: '[NC-20] [regression] a doc block with @todo is reported once as a banned tag (invalid)',
   },
 
-  reported('NC-17', lines('/** @mirrors */', RUN), [shape(NO_TARGET)]),
-  reported('NC-17', lines(`/** @mirrors @see ${SEE} */`, RUN), [shape(NO_TARGET)]),
-  reported('NC-17', lines(`/** ${MIRRORS} and more prose */`, RUN), [shape(AFTER_TARGET)]),
-  reported('NC-17', lines(`/** ${MIRRORS} @mirrors node:fs */`, RUN), [shape(TWO_MIRRORS)]),
+  reported('NC-17', lines('/** @mirrors */', RUN), [mirrorsShape(NO_TARGET)]),
+  reported('NC-17', lines(`/** @mirrors @see ${SEE} */`, RUN), [mirrorsShape(NO_TARGET)]),
+  reported('NC-17', lines(`/** ${MIRRORS} and more prose */`, RUN), [mirrorsShape(AFTER_TARGET)]),
+  reported('NC-17', lines(`/** ${MIRRORS} @mirrors node:fs */`, RUN), [mirrorsShape(TWO_MIRRORS)]),
   reported('NC-17', lines(`/** ${MIRRORS} @param x The value. */`, RUN), [
     shape(tagNotAllowed('param')),
   ]),
@@ -314,6 +317,11 @@ const invalid: readonly InvalidCase[] = [
   reported('NC-18', lines(`/** ${MIRRORS} */`, 'function helper() {}'), [notPublic(1, 1)]),
   reported('NC-18', lines(`/** One. Two. ${MIRRORS} */`, RUN), [shape(MANY_SENTENCES)]),
   reported('NC-18', lines('/** @mirrorsx node:fs */', RUN), [shape(NO_SUMMARY)]),
+
+  reported('NC-5320-1', lines('/** @mirrors @param x The value. */', RUN), [
+    shape(tagNotAllowed('param')),
+  ]),
+  reported('NC-5320-2', lines('/** One. Two. @mirrors */', RUN), [shape(MANY_SENTENCES)]),
 
   ...['export const { run: hidden } = { run: 1 };', 'const { a: [hidden] } = { a: [1] };'].map(
     (code) => reported('NC-24', lines(DOC, code), [notPublic(1, 1)], { output: code }),
@@ -331,7 +339,9 @@ const invalid: readonly InvalidCase[] = [
     `/** Runs. @deprecated Use {@link run}@internal \` ${MIRRORS} */`,
     lines('/** Runs. @deprecated Old.', ` * \u2028@internal \` ${MIRRORS} */`),
   ].map((block) => reported('NC-19', lines(block, RUN), [shape(NO_SEE)])),
-  reported('NC-19', lines('/** See {@link demo', ` * ${MIRRORS} } */`, RUN), [shape(AFTER_TARGET)]),
+  reported('NC-19', lines('/** See {@link demo', ` * ${MIRRORS} } */`, RUN), [
+    mirrorsShape(AFTER_TARGET),
+  ]),
 ];
 
 runRuleCases('no-comments', noCommentsRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });

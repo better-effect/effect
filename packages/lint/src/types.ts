@@ -49,6 +49,7 @@ export type RuleName =
   | 'no-foreign-fail'
   | 'no-floating-spawn'
   | 'no-generator-ops'
+  | 'no-generic-airlock'
   | 'no-generic-error'
   | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
@@ -58,6 +59,7 @@ export type RuleName =
   | 'no-leaked-secret'
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
+  | 'no-manual-cause'
   | 'no-manual-release'
   | 'no-mixed-breakers'
   | 'no-mixed-rate-limiters'
@@ -70,10 +72,12 @@ export type RuleName =
   | 'no-promise-all-in-op'
   | 'no-raw-library-call'
   | 'no-raw-throw'
+  | 'no-unchecked-path'
   | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-retry-if'
   | 'no-runtime-sniffing'
+  | 'no-settled-as-catch'
   | 'airlock-at-edges'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
@@ -101,6 +105,7 @@ export type RuleName =
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
   | 'race-semantics'
+  | 'no-race-with-sleep'
   | 'bound-hard-deadlines'
   | 'no-undisposed-handle'
   | 'see-link-resolves'
@@ -147,6 +152,10 @@ export interface RuleOptions {
     readonly airlockModules?: readonly string[];
   };
   'fallible-returns-result': {
+    readonly airlockDirs?: readonly string[];
+    readonly airlockModules?: readonly string[];
+  };
+  'no-generic-airlock': {
     readonly airlockDirs?: readonly string[];
     readonly airlockModules?: readonly string[];
   };

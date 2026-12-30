@@ -16,12 +16,12 @@ import {
   reportOf,
   reported,
   useApiReportSandbox,
-  write,
 } from './support/api-report-fixtures.ts';
 import {
   commitAll,
   fixtureGit,
   isolatedGitEnvironment,
+  writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
 
 const DOCUMENTED_FUNCTION =
@@ -180,6 +180,26 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     expect(
       declarationPositions.map(([line, column]) => declarationKindAt(declarations, line, column)),
     ).toEqual(declarationPositions.map(([, , kind]) => kind));
+  });
+
+  it('[DC-15] [regression] exported declarations in a namespace are exports and interface properties are members', () => {
+    const declarations = [
+      'export interface Registry {',
+      '  readonly value: string;',
+      '}',
+      'export namespace Registry {',
+      "  export const value = 'ready';",
+      '}',
+    ].join('\n');
+    const positions = [
+      [1, 1, 'export'],
+      [2, 3, 'member'],
+      [4, 1, 'export'],
+      [5, 3, 'export'],
+    ] as const;
+    expect(
+      positions.map(([line, column]) => declarationKindAt(declarations, line, column)),
+    ).toEqual(positions.map(([, , kind]) => kind));
   });
 
   const LAYOUT = { distDir: 'packages/kernel/dist', sourceDir: 'packages/kernel/src' };
@@ -423,7 +443,7 @@ describe('api-report judges a package by its listed public exports (DL-268)', ()
     fixtureGit(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD'], environment);
     await reportOf(root, 'demo', 'write');
     expect(read(root, REPORT)).toContain('inc');
-    write(root, {
+    writeTree(root, {
       [SOURCE]: 'export function inc(value: number): number { return value + 1; }\n',
     });
     return root;

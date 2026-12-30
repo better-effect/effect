@@ -1,5 +1,7 @@
 import { ALL_ROWS } from './catalogue/generated.ts';
 import type { CatalogueRow, PresetName } from './catalogue/row-types.ts';
+import { borrowed } from './presets/borrowed.ts';
+import type { BorrowedRule } from './presets/borrowed.ts';
 
 export interface Finding {
   readonly severity: 'error' | 'warn';
@@ -38,9 +40,21 @@ export function presetMembers(preset: PresetName): readonly string[] {
   ).map((row) => row.id);
 }
 
+const BORROWED_RULES: readonly BorrowedRule[] = Object.freeze([
+  ...borrowed.recommended,
+  ...borrowed.typed,
+  ...borrowed.unicorn,
+]);
+
+const BORROWED_NOTES: ReadonlyMap<string, string> = new Map(
+  BORROWED_RULES.map((rule) => [rule.id, rule.note]),
+);
+
 export function formatFinding(finding: Finding): string {
-  const head = `${finding.severity} ${finding.rule} ${finding.file}:${String(finding.line)}:${String(finding.col)}`;
-  return `${head} ${finding.what} | fix: ${finding.fix}${finding.autofix ? AUTOFIX_SUFFIX : ''}`;
+  const { severity, rule, file, line, col } = finding;
+  const head = `${severity} ${rule} ${file}:${String(line)}:${String(col)}`;
+  const message = BORROWED_NOTES.get(rule) ?? `${finding.what} | fix: ${finding.fix}`;
+  return `${head} ${message}${finding.autofix ? AUTOFIX_SUFFIX : ''}`;
 }
 
 /**
@@ -76,10 +90,6 @@ function hasFixPart(text: unknown): boolean {
   return at >= 0 && /[\p{L}\p{N}]/u.test(text.slice(at + 4));
 }
 
-/**
- * Lists each rule message of a plugin that does not say how to fix the problem.
- * @see https://better-effect.dev/api/lint/checkFixMessages
- */
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[] {
   const found: FixMessageFinding[] = [];
   for (const [rule, definition] of Object.entries(plugin.rules)) {

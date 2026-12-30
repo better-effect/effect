@@ -21,6 +21,8 @@ export interface Commit {
   readonly sha: string;
   readonly merge: boolean;
   readonly green: boolean;
+  readonly title: string;
+  readonly untypedGreen: boolean;
 }
 
 export interface Ownership {
@@ -45,9 +47,10 @@ function parseCommits(output: string): readonly Commit[] {
     const [sha = '', parents = '', ...subject] = record.trim().split('\t');
     const title = subject.join('\t');
     const merge = parents.includes(' ');
-    const green = !merge && seenTest && GREEN_SUBJECT.test(title);
-    if (!merge && TEST_SUBJECT.test(title)) seenTest = true;
-    commits.push({ sha, merge, green });
+    const isTest = TEST_SUBJECT.test(title);
+    const green = !merge && seenTest && !isTest;
+    if (!merge && isTest) seenTest = true;
+    commits.push({ sha, merge, green, title, untypedGreen: green && !GREEN_SUBJECT.test(title) });
   }
   return commits;
 }

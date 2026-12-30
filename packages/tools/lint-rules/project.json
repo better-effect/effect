@@ -1,0 +1,58 @@
+{
+  "name": "tools-lint-rules",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/lint-rules/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "rows": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/lint-rules/src/check-lint-rule-rows.ts --files 'packages/*.ts' --files 'tools/*.ts' --catalogue packages/lint/src/catalogue.ts --rows tools/config/lint/borrowed.ts --config tools/config/lint/index.ts",
+        "cwd": "{workspaceRoot}",
+        "env": {
+          "ESLINT_FLAGS": "unstable_native_nodejs_ts_config",
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
+    },
+    "module-state": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "rules-page": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/lint-rules/src/render-rules-page.ts --root . --catalogue packages/lint/src/catalogue.ts --config tools/config/lint/index.ts --page docs/rules/lint-rules.md --write",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "rules-page-check": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/lint-rules/src/render-rules-page.ts --root . --catalogue packages/lint/src/catalogue.ts --config tools/config/lint/index.ts --page docs/rules/lint-rules.md --check",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "rstest run", "cwd": "{projectRoot}" }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"], "parallel": false }
+    }
+  }
+}
