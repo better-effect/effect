@@ -46,6 +46,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/unreachable.ts`           | `unreachable`                     | a          |
 | `src/yield-now.ts`             | `yieldNow`                        | c          |
 | `src/fake-clock.ts`            | fake clock                        | a, b, c, f |
+| `src/shim.ts`                  | missing abort members             | b, c, e    |
 
 ## Raw sites
 
@@ -120,6 +121,18 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/scope.ts`                 | `runScope`         | `Promise.resolve`       | 1     | b      | the task of a child spawned after the scope has ended is already aborted                                  |
 | `src/scope.ts`                 | `runScope`         | `try`                   | 2     | a      | catches throws of the scope body and ends the scope in every case                                         |
 | `src/settle-sync.ts`           | `settleSync`       | `try`                   | 1     | e      | catches whatever a synchronous foreign call throws and returns it as a defect result                      |
+| `src/shim.ts`                  | `notify`           | `try`                   | 1     | e      | catches a throw of a foreign listener so the other listeners still run                                    |
+| `src/shim.ts`                  | `notify`           | `queueMicrotask`        | 1     | c      | rethrows that error on the host scheduler, so it surfaces as uncaught                                     |
+| `src/shim.ts`                  | `ShimAbortSignal`  | `.addEventListener`     | 1     | b      | removes a listener when its owner signal aborts                                                           |
+| `src/shim.ts`                  | `ShimAbortSignal`  | `.removeEventListener`  | 1     | b      | unlinks a listener from its owner signal once the listener is removed or done                             |
+| `src/shim.ts`                  | `abortedSignal`    | `new AbortController`   | 1     | b      | the platform `AbortSignal.abort` that is missing can only be built from a controller                      |
+| `src/shim.ts`                  | `createAny`        | `new AbortController`   | 1     | b      | the controller behind the joined signal of the missing `AbortSignal.any`                                  |
+| `src/shim.ts`                  | `createSubscribe`  | `.addEventListener`     | 2     | b      | hears the abort of a source, and unsubscribes when the private cleanup signal aborts                      |
+| `src/shim.ts`                  | `createSubscribe`  | `.removeEventListener`  | 2     | b      | releases the listeners of a source once no live joined signal waits for it                                |
+| `src/shim.ts`                  | `watch`            | `new AbortController`   | 1     | b      | the private cleanup signal, which no holder of the joined signal can reach                                |
+| `src/shim.ts`                  | `timeoutSignal`    | `new AbortController`   | 1     | b      | the controller behind the signal of the missing `AbortSignal.timeout`                                     |
+| `src/shim.ts`                  | `timeoutSignal`    | `setTimeout`            | 1     | c      | the host timer that aborts that signal; no kernel clock exists for a platform member                      |
+| `src/shim.ts`                  | `install`          | `new AbortController`   | 1     | b      | reads the signal class of the host from one of its own controllers                                        |
 
 ## Entry points
 
@@ -127,6 +140,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | -------------------------------- | ------------------------------------------------------------------------------ |
 | `@better-effect/kernel`          | the API only: ops, results, errors, scopes, airlocks and the fake clock        |
 | `@better-effect/kernel/internal` | the plumbing that core builds on, from the `src/internal` files; not for users |
+| `@better-effect/kernel/shim`     | installs the missing abort members on import, for core's shim; not for users   |
 
 ## RED placeholders
 

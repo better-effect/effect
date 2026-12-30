@@ -3,6 +3,7 @@ import { panic } from './panic.ts';
 import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
 import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
+import { requireFeature } from './internal/platform.ts';
 import { settle } from './outcome.ts';
 import { ok, unwrap } from './result.ts';
 import type { Ok, OpResult, Result } from './result.ts';
@@ -76,6 +77,7 @@ async function runScope<A, E, R>(
 ): Promise<OpResult<A, E>> {
   const caller = ctx?.signal;
   caller?.throwIfAborted();
+  requireFeature('AbortSignal.any', 'scope');
   const { clock } = resolveContext(ctx);
   const controller = new AbortController();
   const scopeSignal = controller.signal;

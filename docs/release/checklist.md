@@ -17,10 +17,8 @@ The releaser runs the vendor checks using their own vendor accounts. The project
 
 ### Fastly Compute and Akamai: the shim
 
-1. Check the candidate's `packages/core/package.json` for `./shim` under `exports`.
-2. If present, make `@better-effect/core/shim` the handler's first import, before importing anything from core. A missing `AbortController` or `AbortSignal` is then a `fail`.
-3. If absent, build without the shim and run the probe. If the run fails because `AbortController` or `AbortSignal` is missing, record `blocked` with [#468](https://github.com/better-effect/effect/issues/468) and the error text. Record any other failure as `fail`.
-4. In either case, state whether the shim was loaded in each Fastly or Akamai evidence cell.
+1. Make `@better-effect/core/shim` the handler's first import, before importing anything from core. A missing `AbortController` or `AbortSignal` is then a `fail`.
+2. State in each Fastly or Akamai evidence cell that the shim was loaded.
 
 ## Akamai sandbox run
 

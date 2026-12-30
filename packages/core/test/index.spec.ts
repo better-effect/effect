@@ -315,8 +315,8 @@ describe('core/index', () => {
     expect(listed.stdout).toBe(String(ENTRY_NAME_COUNT));
   });
 
-  it('[new] the built entry has no side effects either', () => {
-    expect(readJson(PACKAGE_PATH)['sideEffects']).toBe(false);
+  it('[regression] the built entry has no side effects either', () => {
+    expect(readJson(PACKAGE_PATH)['sideEffects']).toStrictEqual(['./dist/shim.js']);
     if (!pathExists(DIST_PATH)) return;
     const child = runNode([
       '--input-type=module',
@@ -348,14 +348,13 @@ describe('core/index', () => {
     expect(outcome).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
-  it('[new] the package has only the root entry', () => {
+  it('[regression] the package has the root entry and the shim entry', () => {
     const exportsMap = readJson(PACKAGE_PATH)['exports'];
     expect(typeof exportsMap).toBe('object');
     const keys = (
       typeof exportsMap === 'object' && exportsMap !== null ? Object.keys(exportsMap) : []
     ).filter((key) => key !== './package.json');
-    expect(keys).toStrictEqual(['.']);
-    expect(keys.some((key) => key.startsWith('./'))).toBe(false);
+    expect(keys).toStrictEqual(['.', './shim']);
   });
 
   it('[new] the package runs under native type stripping with no loader and no build', () => {

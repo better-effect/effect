@@ -3,6 +3,7 @@ import { panic } from '../panic.ts';
 import type { RunContext, Work } from '../types.ts';
 import { DEFAULT_CLOCK } from '../clock.ts';
 import { DEFAULT_DETACH_GRACE, DEFAULT_SIGNAL } from '../defaults.ts';
+import { requireFeature } from './platform.ts';
 
 export const JOIN_LIST: unique symbol = Symbol.for('@better-effect/core/join');
 
@@ -72,6 +73,7 @@ function startGrace(ctx: RunContext | undefined, controller: AbortController): (
     return () => {
       stop.abort();
     };
+  requireFeature('AbortSignal.any', 'waitUntil');
   const owner = AbortSignal.any(owners);
   const begin = (): void => {
     // eslint-disable-next-line promise/prefer-await-to-then -- the grace timer settles with no caller to await it

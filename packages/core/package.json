@@ -9,13 +9,21 @@
     "README.md"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/shim.js"
+  ],
   "exports": {
     ".": {
       "@better-effect/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./shim": {
+      "@better-effect/source": "./src/shim.ts",
+      "types": "./dist/shim.d.ts",
+      "import": "./dist/shim.js",
+      "default": "./dist/shim.js"
     },
     "./package.json": "./package.json"
   },
@@ -25,6 +33,11 @@
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js",
         "default": "./dist/index.js"
+      },
+      "./shim": {
+        "types": "./dist/shim.d.ts",
+        "import": "./dist/shim.js",
+        "default": "./dist/shim.js"
       },
       "./package.json": "./package.json"
     }
