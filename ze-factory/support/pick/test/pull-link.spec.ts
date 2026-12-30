@@ -1,0 +1,59 @@
+import { describe, expect, it } from '@rstest/core';
+import { pullLinkOf } from '../src/pull-link.ts';
+import { NO_TRUSTED_LOGINS } from '../src/acting-login.ts';
+import { PULL_FIELDS, toPull } from '../src/tracker-rows.ts';
+
+const OPEN = new Set([7, 5274]);
+const isOpen = (issue: number): boolean => OPEN.has(issue);
+
+const row = {
+  number: 9,
+  draft: false,
+  branch: 'issue-7',
+  sha: 'a',
+  body: 'Closes #7',
+  labels: [],
+  updated_at: '2026-12-21T10:00:00Z',
+  login: 'octo',
+  author_association: 'OWNER',
+  head_repo: 'o/r',
+};
+
+describe('how a PR is linked to its issue: unit tests generated from this BDD description: Given the body of a PR and the open issues, When the link is read, Then a closing line gives the issue as open or closed, another form of a closing word gives other-form, and no closing word outside of code gives no-issue, and a row of the board holds the base of the PR', () => {
+  it('[PLK-01] Closes #7 gives linked for an open issue and not-open for a closed one (valid)', () => {
+    expect(pullLinkOf('Closes #7', isOpen)).toStrictEqual({ kind: 'linked', issue: 7 });
+    expect(pullLinkOf('Closes #2910', isOpen)).toStrictEqual({ kind: 'not-open', issue: 2910 });
+  });
+
+  it('[PLK-02] a closing word in another form gives other-form with the numbers (invalid)', () => {
+    expect(pullLinkOf('Closes #5274. Refs #5273.', isOpen)).toStrictEqual({
+      kind: 'other-form',
+      issues: [5274],
+    });
+    expect(pullLinkOf('Text\nCloses #5\nCloses #6', isOpen)).toStrictEqual({
+      kind: 'other-form',
+      issues: [5, 6],
+    });
+    const listed = pullLinkOf('fixes #3 and #4', isOpen);
+    expect(listed.kind).toBe('other-form');
+    expect(listed.kind === 'other-form' ? listed.issues[0] : undefined).toBe(3);
+  });
+
+  it('[PLK-03] See #7, a closing line in a code block and an empty body give no-issue (invalid)', () => {
+    for (const body of ['See #7', 'Text\n```\nCloses #7\n```\n', '']) {
+      expect(pullLinkOf(body, isOpen)).toStrictEqual({ kind: 'no-issue' });
+    }
+  });
+
+  it('[PLK-04] toPull gives baseBranch for a row with a base and leaves it out for a row with none (valid, exceptional)', () => {
+    expect(toPull({ ...row, base: 'release' }, NO_TRUSTED_LOGINS, 'o/r').baseBranch).toBe(
+      'release',
+    );
+    expect('baseBranch' in toPull(row, NO_TRUSTED_LOGINS, 'o/r')).toBe(false);
+    expect('baseBranch' in toPull({ ...row, base: '' }, NO_TRUSTED_LOGINS, 'o/r')).toBe(false);
+  });
+
+  it('[PLK-05] the board asks GitHub for the base of each PR (valid)', () => {
+    expect(PULL_FIELDS).toContain('base: .base.ref');
+  });
+});

@@ -1,0 +1,676 @@
+import { describe, expect, it } from '@rstest/core';
+import { panic, run } from '@better-effect/kernel';
+import { cancellation } from '@better-effect/kernel/internal';
+import type { BoardIssue, BoardPull, IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
+import type { PassPlan } from '@better-effect/zf-job-contract';
+import { boardPull, jobPortsKit } from '@better-effect/zf-job-contract/testkit';
+import {
+  FAKE_TREE,
+  SAMPLE_REPOSITORY,
+  SAMPLE_TIME,
+  fakeGit,
+  fakeTracker,
+  sampleIssue,
+  samplePull,
+} from '@better-effect/zf-testkit';
+import type { FakeGit, FakeTracker, GitSeed } from '@better-effect/zf-testkit';
+import { prCareJob } from '../src/job.ts';
+
+const MAIN = 'f'.repeat(40);
+const NOW = new Date(SAMPLE_TIME).toISOString();
+const CONFIG = {
+  processFolder: 'ai-sdlc',
+  processEntry: 'AGENTS.md',
+  jobsFolder: 'ze-factory/jobs',
+};
+const RIGHT = 'return-code-review';
+const LIMITS = '- `stale-pr`: A PR is stale after 2 hours without activity.';
+const hoursAgo = (hours: number): string => new Date(SAMPLE_TIME - hours * 3_600_000).toISOString();
+const RULE =
+  'Put `Closes #<n>` with an open issue alone on the first line of the body, or close the PR. The runner gives no work to a PR with no open issue. Written by the job `pr-care` of the runner.';
+
+const headOf = (pr: number): string => pr.toString(16).padStart(40, '0');
+
+interface PullSeed {
+  readonly number: number;
+  readonly body: string;
+  readonly files?: readonly string[];
+  readonly conflict?: readonly string[];
+  readonly branch?: string;
+  readonly trackerBody?: string;
+  readonly trackerState?: 'open' | 'merged';
+  readonly trackerHead?: string;
+  readonly updatedAt?: string;
+  readonly fork?: boolean;
+  readonly failed?: string;
+}
+
+interface IssueSeed {
+  readonly number: number;
+  readonly labels?: readonly string[];
+  readonly trackerLabels?: readonly string[];
+  readonly state?: 'open' | 'closed';
+}
+
+interface Seed {
+  readonly pulls: readonly PullSeed[];
+  readonly issues?: readonly IssueSeed[];
+  readonly comments?: Readonly<Record<number, readonly TrackerComment[]>>;
+  readonly refs?: readonly string[];
+  readonly rights?: readonly string[];
+  readonly gitSeed?: GitSeed;
+}
+
+function commentOf(body: string): TrackerComment {
+  return {
+    id: 1,
+    url: `https://github.com/${SAMPLE_REPOSITORY}/issues/7#issuecomment-1`,
+    author: 'octo',
+    createdAt: NOW,
+    updatedAt: NOW,
+    body,
+    trusted: true,
+  };
+}
+
+function rig(seed: Seed) {
+  const kit = jobPortsKit({
+    job: 'pr-care',
+    rights: seed.rights ?? [RIGHT],
+    config: CONFIG,
+    limitsText: LIMITS,
+  });
+  const issues = seed.issues ?? [];
+  const snapshots: readonly IssueSnapshot[] = issues.map((issue) =>
+    sampleIssue({
+      number: issue.number,
+      labels: issue.trackerLabels ?? issue.labels ?? ['stage:code-review'],
+      state: issue.state ?? 'open',
+      body: '',
+    }),
+  );
+  const tracker: FakeTracker = fakeTracker(
+    {
+      repository: SAMPLE_REPOSITORY,
+      login: 'octo',
+      issues: snapshots,
+      pulls: seed.pulls.map((pull) =>
+        samplePull(pull.number, {
+          body: pull.trackerBody ?? pull.body,
+          state: pull.trackerState ?? 'open',
+          headSha: pull.trackerHead ?? headOf(pull.number),
+          branch: pull.branch ?? `issue-${String(pull.number)}`,
+          checks:
+            pull.failed === undefined
+              ? []
+              : [
+                  {
+                    name: pull.failed,
+                    status: 'failure',
+                    link: 'https://github.com/o/r',
+                    runId: 1,
+                  },
+                ],
+        }),
+      ),
+      ...(seed.comments === undefined ? {} : { comments: seed.comments }),
+      ...(seed.refs === undefined ? {} : { refs: seed.refs }),
+    },
+    kit.clock,
+  );
+  const git: FakeGit = fakeGit({
+    remote: { 'origin/main': MAIN },
+    mergeChecks: Object.fromEntries(
+      seed.pulls.flatMap((pull) =>
+        pull.conflict === undefined
+          ? []
+          : [
+              [
+                `origin/main|${headOf(pull.number)}`,
+                {
+                  kind: 'conflict' as const,
+                  tree: FAKE_TREE,
+                  files: pull.conflict,
+                },
+              ],
+            ],
+      ),
+    ),
+    changedBy: Object.fromEntries(
+      seed.pulls.map((pull) => [`origin/main..${FAKE_TREE}`, pull.files ?? ['src/a.ts']]),
+    ),
+    ...seed.gitSeed,
+  });
+  kit.board.pulls = seed.pulls.map((pull): BoardPull => ({
+    ...boardPull(pull.number, pull.number),
+    branch: pull.branch ?? `issue-${String(pull.number)}`,
+    headSha: headOf(pull.number),
+    body: pull.body,
+    updatedAt: pull.updatedAt ?? NOW,
+    sameRepository: pull.fork !== true,
+    baseBranch: 'main',
+    signals: {
+      failed: pull.failed !== undefined,
+      running: false,
+      approved: false,
+      conflict: pull.conflict !== undefined,
+    },
+  }));
+  kit.board.issues = issues
+    .filter((issue) => issue.state !== 'closed')
+    .map((issue): BoardIssue => ({
+      number: issue.number,
+      title: 'An item',
+      labels: issue.labels ?? ['stage:code-review'],
+      createdAt: NOW,
+      body: '',
+      blockedBy: 0,
+      blocking: 0,
+    }));
+  const ports = { ...kit.ports, tracker, git };
+  return { ...kit, ports, tracker, git };
+}
+
+type Rig = ReturnType<typeof rig>;
+
+async function passOf(r: Rig, pass = r.pass): Promise<PassPlan> {
+  const done = await run(prCareJob.prepare(r.ports, pass), {});
+  if (done.kind !== 'ok') return panic(done);
+  return done.value;
+}
+
+interface Row {
+  readonly number: number;
+  readonly issue?: number;
+  readonly stage?: string;
+  readonly facts: readonly string[];
+}
+
+const isRows = (value: unknown): value is readonly Row[] => Array.isArray(value);
+
+function rowsOf(plan: PassPlan): readonly Row[] {
+  if (plan.kind !== 'done') return panic(plan);
+  const [file] = plan.files ?? [];
+  expect(file?.name).toBe('pulls.json');
+  return isRows(file?.value) ? file.value : panic(file);
+}
+
+const summary = (plan: PassPlan): string => (plan.kind === 'done' ? plan.summary : '');
+
+const rowFor = (plan: PassPlan, pr: number): Row | undefined =>
+  rowsOf(plan).find((row) => row.number === pr);
+
+const WRITES = Object.freeze([
+  'postComment',
+  'editComment',
+  'deleteComment',
+  'swapLabel',
+  'addLabel',
+  'removeLabel',
+  'labelPull',
+  'closeIssue',
+  'fileIssue',
+  'editIssueBody',
+  'editPullBody',
+  'openPull',
+  'queuePull',
+  'enqueuePull',
+  'convertToDraft',
+  'markReady',
+  'updateBranch',
+  'postReview',
+  'setVerdictStatus',
+]);
+
+const writesOf = (tracker: FakeTracker) =>
+  tracker.calls
+    .filter((call) => WRITES.includes(call.method))
+    .map((call) => ({ method: call.method, args: call.args }));
+
+const linesOf = (tracker: FakeTracker, n: number): readonly (readonly string[])[] =>
+  tracker.commentsOf(n).map((comment) => comment.body.split('\n').filter((line) => line !== ''));
+
+const conflictMarker = (pr: number, files: string): readonly string[] => [
+  'MERGE CONFLICT',
+  `Head: ${headOf(pr)}`,
+  `Main: ${MAIN}`,
+  `Files: ${files}`,
+  'Row: code-conflict',
+  'Written by the job `pr-care` of the runner.',
+];
+
+const CONFLICTED_PULL: PullSeed = {
+  number: 7,
+  body: 'Closes #7',
+  conflict: ['src/a.ts', 'src/b.ts'],
+};
+
+const conflicted: Seed = {
+  pulls: [CONFLICTED_PULL],
+  issues: [{ number: 7 }],
+};
+
+const LOST = 'This PR has no open issue: its body names no issue.';
+const BAD_FORM = 'The runner cannot read the issue of this PR: its closing line has another form.';
+
+describe('the job pr-care: unit tests generated from this BDD description: Given the open PRs and the open issues, When a pass runs, Then a lost PR gets one comment, a conflict in code review goes back to green with the marker MERGE CONFLICT when the right is on, a process PR gets no write, a second pass writes nothing, and every PR with a fact stands on the list', () => {
+  it('[PCJ-01] a body with no issue gets one comment and a row on the list (valid)', async () => {
+    const r = rig({ pulls: [{ number: 10, body: 'Adds the thing.' }] });
+    const plan = await passOf(r);
+    expect(linesOf(r.tracker, 10)).toStrictEqual([[LOST, RULE]]);
+    expect(rowFor(plan, 10)?.facts).toStrictEqual(['no-issue']);
+    expect(summary(plan)).toContain('1 lost');
+    expect(r.log.events.filter((e) => e.event === 'pr-care-list')).toHaveLength(1);
+  });
+
+  it('[PCJ-02] a PR of a closed issue gets one comment that names it, as #4490 (valid)', async () => {
+    const r = rig({
+      pulls: [{ number: 4490, body: 'Closes #2910' }],
+      issues: [{ number: 2910, state: 'closed' }],
+    });
+    const plan = await passOf(r);
+    expect(linesOf(r.tracker, 4490)).toStrictEqual([
+      ['This PR has no open issue: #2910 is closed.', RULE],
+    ]);
+    expect(rowFor(plan, 4490)?.facts).toStrictEqual(['not-open']);
+  });
+
+  it('[PCJ-03] a process PR with no issue gets no comment and stands on the list, as #3560 (invalid)', async () => {
+    const r = rig({ pulls: [{ number: 3560, body: 'Text.', files: ['ai-sdlc/tasks/a.md'] }] });
+    const plan = await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+    expect(rowFor(plan, 3560)?.facts).toContain('process');
+    const fork = rig({ pulls: [{ number: 20, body: 'Text.', fork: true }] });
+    await passOf(fork);
+    expect(writesOf(fork.tracker)).toStrictEqual([]);
+  });
+
+  it('[PCJ-16] another form of the closing line gets the comment about the form, and a sync PR gets none (valid, invalid)', async () => {
+    const r = rig({
+      pulls: [
+        { number: 11, body: 'Closes #5. Refs #6.' },
+        { number: 12, body: 'Text\nCloses #5\nCloses #6' },
+        {
+          number: 5275,
+          body: 'Closes #5274. Refs #5273.',
+          branch: 'sync/specs',
+        },
+      ],
+    });
+    const plan = await passOf(r);
+    for (const pr of [11, 12]) {
+      expect(linesOf(r.tracker, pr)).toStrictEqual([[BAD_FORM, RULE]]);
+      expect(rowFor(plan, pr)?.facts).toContain('other-form');
+    }
+    expect(linesOf(r.tracker, 5275)).toStrictEqual([]);
+    expect(rowFor(plan, 5275)?.facts).toContain('sync');
+  });
+
+  it('[PCJ-17] a PR that merged or changed its body between the board and the fresh read gets no comment (exceptional)', async () => {
+    const r = rig({
+      pulls: [
+        { number: 13, body: 'Text.', trackerState: 'merged' },
+        { number: 14, body: 'Text.', trackerBody: 'Closes #9' },
+      ],
+    });
+    await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+    expect(r.tracker.calls.filter((call) => call.method === 'pullLabels')).toHaveLength(2);
+  });
+
+  it('[PCJ-18] a claim ref with no CLAIM marker in the fresh read stops the marker and the swap (exceptional)', async () => {
+    const r = rig({ ...conflicted, refs: ['claim/code-review-7'] });
+    await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:code-review']);
+  });
+
+  it('[PCJ-19] a claim ref that comes between the marker and the swap stops the swap, and the next pass swaps and posts none (exceptional)', async () => {
+    const r = rig(conflicted);
+    const made: Promise<unknown>[] = [];
+    r.tracker.before('postComment', () => {
+      made.push(r.tracker.createRef('claim/code-review-7', MAIN)({}));
+    });
+    await passOf(r);
+    await Promise.all(made);
+    expect(r.tracker.commentsOf(7)).toHaveLength(1);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:code-review']);
+    await r.tracker.deleteRef('claim/code-review-7')({});
+    await passOf(r);
+    expect(r.tracker.commentsOf(7)).toHaveLength(1);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
+  });
+
+  it('[PCJ-20] the job asks for the files of the merge tree and never for a merge base (valid)', async () => {
+    const r = rig(conflicted);
+    await passOf(r);
+    const reads = r.git.calls.map((call) => call.method);
+    expect(reads.indexOf('fetch')).toBeGreaterThanOrEqual(0);
+    expect(reads.indexOf('fetch')).toBeLessThan(reads.indexOf('mergeCheck'));
+    const checked = r.git.calls.filter((call) => call.method === 'mergeCheck');
+    expect(checked.map((call) => call.args)).toContainEqual(['origin/main', headOf(7)]);
+    const asked = r.git.calls.filter((call) => call.method === 'changedFiles');
+    expect(asked.map((call) => call.args)).toContainEqual(['origin/main', FAKE_TREE, []]);
+    expect(r.git.calls.filter((call) => call.method === 'mergeBase')).toStrictEqual([]);
+  });
+
+  it('[PCJ-21] a PR that changes only a page of a job package gets no write, and the same PRs with its code do (invalid, valid)', async () => {
+    const seed = (file: string): Seed => ({
+      pulls: [
+        { number: 7, body: 'Closes #7', conflict: ['src/a.ts'], files: [file] },
+        { number: 8, body: 'Text.', files: [file] },
+      ],
+      issues: [{ number: 7 }],
+      gitSeed: { changedBy: { [`origin/main..${FAKE_TREE}`]: [file] } },
+    });
+    const page = rig(seed('ze-factory/jobs/heal/docs/task.md'));
+    const plan = await passOf(page);
+    expect(writesOf(page.tracker)).toStrictEqual([]);
+    expect(rowFor(plan, 7)?.facts).toContain('process');
+    expect(rowFor(plan, 8)?.facts).toContain('process');
+    const code = rig(seed('ze-factory/jobs/heal/src/job.ts'));
+    await passOf(code);
+    expect(linesOf(code.tracker, 7)).toHaveLength(1);
+    expect(linesOf(code.tracker, 8)).toStrictEqual([[LOST, RULE]]);
+    expect(code.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
+  });
+
+  it('[PCJ-04] an issue that cannot be read gets no comment and the row says not read (exceptional)', async () => {
+    const r = rig({
+      pulls: [{ number: 15, body: 'Closes #2910' }],
+      issues: [{ number: 2910, state: 'closed' }],
+    });
+    r.tracker.failNext('issue', 'outage');
+    const plan = await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+    expect(rowFor(plan, 15)?.facts).toContain('not-read');
+  });
+
+  it('[PCJ-05] a PR whose files cannot be read is handled as a process PR (exceptional)', async () => {
+    for (const seed of [conflicted, { pulls: [{ number: 7, body: 'Text.' }] }]) {
+      const r = rig(seed);
+      r.git.failNext('changedFiles', 'no such tree');
+      const plan = await passOf(r);
+      expect(writesOf(r.tracker)).toStrictEqual([]);
+      expect(rowFor(plan, 7)?.facts).toContain('not-read');
+    }
+  });
+
+  it('[PCJ-06] a conflict in code review posts the marker with head, main and files and then swaps the label, as #2757 (valid)', async () => {
+    const r = rig(conflicted);
+    const plan = await passOf(r);
+    expect(linesOf(r.tracker, 7)).toStrictEqual([conflictMarker(7, 'src/a.ts, src/b.ts')]);
+    expect(writesOf(r.tracker).map((write) => write.method)).toStrictEqual([
+      'postComment',
+      'swapLabel',
+    ]);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
+    expect(rowFor(plan, 7)).toStrictEqual({
+      number: 7,
+      issue: 7,
+      stage: 'code-review',
+      facts: ['conflict'],
+      since: NOW,
+    });
+    expect(summary(plan)).toContain('1 returned');
+  });
+
+  it('[PCJ-07] with the right off the conflict stands on the list and nothing is written (invalid)', async () => {
+    const r = rig({ ...conflicted, rights: [] });
+    const plan = await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+    expect(rowFor(plan, 7)?.facts).toStrictEqual(['conflict']);
+  });
+
+  it('[PCJ-08] a second pass writes nothing (valid)', async () => {
+    const r = rig({
+      pulls: [...conflicted.pulls, { number: 10, body: 'Text.' }],
+      issues: conflicted.issues ?? [],
+    });
+    await passOf(r);
+    const first = writesOf(r.tracker);
+    expect(first).toHaveLength(3);
+    await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual(first);
+  });
+
+  it('[PCJ-09] after a cut between the marker and the swap the next pass swaps and posts no marker, and a marker of an older head counts for nothing (exceptional, valid)', async () => {
+    const marker = conflictMarker(7, 'src/a.ts, src/b.ts').join('\n');
+    const r = rig({ ...conflicted, comments: { 7: [commentOf(marker)] } });
+    await passOf(r);
+    expect(r.tracker.commentsOf(7)).toHaveLength(1);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
+    const older = conflictMarker(6, 'src/a.ts, src/b.ts').join('\n');
+    const next = rig({ ...conflicted, comments: { 7: [commentOf(older)] } });
+    await passOf(next);
+    expect(linesOf(next.tracker, 7).at(-1)).toStrictEqual(conflictMarker(7, 'src/a.ts, src/b.ts'));
+    expect(next.tracker.commentsOf(7)).toHaveLength(2);
+  });
+
+  it('[PCJ-10] a new head, a new stage or a new claim in the fresh read writes nothing (exceptional)', async () => {
+    const claim = commentOf(
+      `CLAIM stage=code-review worker=w model=m lease-until=${new Date(SAMPLE_TIME + 3_600_000).toISOString()} step=review head=none run=w@20261221T100000Z`,
+    );
+    const seeds: readonly Seed[] = [
+      {
+        pulls: [{ ...CONFLICTED_PULL, trackerHead: 'e'.repeat(40) }],
+        issues: conflicted.issues ?? [],
+      },
+      {
+        pulls: conflicted.pulls,
+        issues: [{ number: 7, trackerLabels: ['stage:green'] }],
+      },
+    ];
+    for (const seed of seeds) {
+      const r = rig(seed);
+      await passOf(r);
+      expect(writesOf(r.tracker)).toStrictEqual([]);
+    }
+    const late = rig(conflicted);
+    late.tracker.before('pull', () => {
+      late.tracker.addComment(7, claim);
+    });
+    await passOf(late);
+    expect(writesOf(late.tracker)).toStrictEqual([]);
+  });
+
+  it('[PCJ-11] a swap that fails leaves the marker, and the next pass does the swap (exceptional)', async () => {
+    const r = rig(conflicted);
+    r.tracker.failNext('swapLabel', 'outage');
+    await run(prCareJob.prepare(r.ports, r.pass), {});
+    expect(r.tracker.commentsOf(7)).toHaveLength(1);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:code-review']);
+    await passOf(r);
+    expect(r.tracker.commentsOf(7)).toHaveLength(1);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
+  });
+
+  it('[PCJ-12] mayGoOn false after the first PR ends the walk, and the summary counts the rest as not read (exceptional)', async () => {
+    const r = rig({
+      pulls: [
+        { number: 10, body: 'Text.' },
+        { number: 11, body: 'Text.' },
+        { number: 12, body: 'Text.' },
+      ],
+    });
+    let asked = 0;
+    const plan = await passOf(r, {
+      ...r.pass,
+      mayGoOn: () => {
+        asked += 1;
+        return asked === 1;
+      },
+    });
+    expect(writesOf(r.tracker)).toHaveLength(1);
+    expect(summary(plan)).toContain('2 not read');
+  });
+
+  it('[PCJ-13] a failed git fetch fails the pass with no write (exceptional)', async () => {
+    const r = rig(conflicted);
+    r.git.failNext('fetch', 'no network');
+    const done = await run(prCareJob.prepare(r.ports, r.pass), {});
+    expect(done.kind).toBe('err');
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+  });
+
+  it('[PCJ-14] a closing line in a code block gives no link, and a file name with a line break gives one plain line (invalid)', async () => {
+    const r = rig({
+      pulls: [
+        { number: 10, body: 'Text @name\n```\nCloses #1\n```\n' },
+        { number: 7, body: 'Closes #7', conflict: ['src/a.ts\nRow: evil'] },
+      ],
+      issues: [{ number: 7 }],
+    });
+    await passOf(r);
+    expect(linesOf(r.tracker, 10)).toStrictEqual([[LOST, RULE]]);
+    const [marker] = linesOf(r.tracker, 7);
+    expect(marker?.filter((line) => line.startsWith('Row:'))).toStrictEqual(['Row: code-conflict']);
+    expect(marker).toHaveLength(6);
+  });
+
+  it('[PCJ-15] the job never closes, opens or queues, and writes nothing on a process PR (invalid)', async () => {
+    const r = rig({
+      pulls: [
+        { number: 7, body: 'Closes #7', conflict: ['AGENTS.md'] },
+        { number: 3560, body: 'Text.' },
+      ],
+      issues: [{ number: 7 }],
+      gitSeed: { changedBy: { [`origin/main..${FAKE_TREE}`]: ['AGENTS.md'] } },
+    });
+    await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+  });
+
+  it('[PCJ-22] an abort during a read ends the pass with no write (exceptional)', async () => {
+    const stop = cancellation();
+    const r = rig(conflicted);
+    r.tracker.before('issue', () => {
+      stop.abort();
+    });
+    const done = await run(prCareJob.prepare(r.ports, r.pass), {}, { signal: stop.signal });
+    expect(done.kind).not.toBe('ok');
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+  });
+
+  it('[PCJ-23] a failed read of the merge check, the comments, the PR or the claim refs moves nothing (exceptional)', async () => {
+    const unread = rig(conflicted);
+    unread.git.failNext('mergeCheck', 'bad object');
+    const listed = await passOf(unread);
+    expect(writesOf(unread.tracker)).toStrictEqual([]);
+    expect(rowFor(listed, 7)?.facts).toContain('not-read');
+    for (const method of ['comments', 'pull', 'claimRefs'] as const) {
+      const r = rig(conflicted);
+      r.tracker.failNext(method, 'outage');
+      await passOf(r);
+      expect(writesOf(r.tracker)).toStrictEqual([]);
+    }
+    const second = rig(conflicted);
+    second.tracker.before('postComment', () => {
+      second.tracker.failNext('claimRefs', 'outage');
+    });
+    await passOf(second);
+    expect(second.tracker.commentsOf(7)).toHaveLength(1);
+    expect(second.tracker.labelsOf(7)).toStrictEqual(['stage:code-review']);
+  });
+
+  it('[PCJ-24] a broken PR in plan review, red review or plan gets its marker with no right, and only a review stage swaps the label (valid)', async () => {
+    const cases = [
+      { stage: 'plan-review', after: 'stage:plan' },
+      { stage: 'red-review', after: 'stage:red' },
+      { stage: 'plan', after: 'stage:plan' },
+    ];
+    for (const { stage, after } of cases) {
+      const r = rig({
+        pulls: [{ number: 7, body: 'Closes #7', conflict: ['src/a.ts'] }],
+        issues: [{ number: 7, labels: [`stage:${stage}`] }],
+        rights: [],
+      });
+      await passOf(r);
+      expect(linesOf(r.tracker, 7)).toStrictEqual([
+        [
+          'MERGE CONFLICT',
+          `Head: ${headOf(7)}`,
+          `Main: ${MAIN}`,
+          'Files: src/a.ts',
+          'Row: broken-pr-return',
+          'Written by the job `pr-care` of the runner.',
+        ],
+      ]);
+      expect(r.tracker.labelsOf(7)).toStrictEqual([after]);
+      expect(writesOf(r.tracker).map((write) => write.method)).toStrictEqual(
+        stage === 'plan' ? ['postComment'] : ['postComment', 'swapLabel'],
+      );
+    }
+    const failed = rig({
+      pulls: [{ number: 7, body: 'Closes #7', failed: 'Unit tests' }],
+      issues: [{ number: 7, labels: ['stage:plan-review'] }],
+      rights: [],
+    });
+    const plan = await passOf(failed);
+    const [marker] = linesOf(failed.tracker, 7);
+    expect(marker?.[0]).toBe('CI RED Unit tests');
+    expect(marker).toContain(`Head: ${headOf(7)}`);
+    expect(marker).toContain('Row: broken-pr-return');
+    expect(failed.tracker.labelsOf(7)).toStrictEqual(['stage:plan']);
+    expect(rowFor(plan, 7)?.facts).toStrictEqual(['failed-check']);
+  });
+
+  it('[PCJ-25] the process PRs stand oldest first on the list (valid)', async () => {
+    const files = ['AGENTS.md'];
+    const r = rig({
+      pulls: [
+        { number: 30, body: 'Text.', updatedAt: hoursAgo(1) },
+        { number: 31, body: 'Text.', updatedAt: hoursAgo(5) },
+        { number: 32, body: 'Text.', updatedAt: hoursAgo(3) },
+      ],
+      gitSeed: { changedBy: { [`origin/main..${FAKE_TREE}`]: files } },
+    });
+    const plan = await passOf(r);
+    expect(rowsOf(plan).map((row) => row.number)).toStrictEqual([31, 32, 30]);
+  });
+
+  it('[PCJ-26] a PR with no activity for more than the stale-pr time is stale, and an item with wait:owner is listed and not moved (valid, invalid)', async () => {
+    const r = rig({
+      pulls: [
+        { number: 7, body: 'Closes #7', conflict: ['src/a.ts'], updatedAt: hoursAgo(3) },
+        { number: 8, body: 'Closes #8', updatedAt: hoursAgo(1) },
+      ],
+      issues: [{ number: 7, labels: ['stage:code-review', 'wait:owner'] }, { number: 8 }],
+    });
+    const plan = await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+    expect(rowFor(plan, 7)?.facts.toSorted()).toStrictEqual([
+      'conflict',
+      'stale',
+      'waits-for-owner',
+    ]);
+    expect(rowFor(plan, 8)).toBeUndefined();
+    expect(summary(plan)).toContain('1 stale');
+  });
+
+  it('[PCJ-27] one pass moves at most ten items (valid, exceptional)', async () => {
+    const numbers = Array.from({ length: 11 }, (_, at) => 100 + at);
+    const r = rig({
+      pulls: numbers.map((number) => ({
+        number,
+        body: `Closes #${String(number)}`,
+        conflict: ['src/a.ts'],
+      })),
+      issues: numbers.map((number) => ({ number })),
+    });
+    const plan = await passOf(r);
+    expect(writesOf(r.tracker).filter((write) => write.method === 'swapLabel')).toHaveLength(10);
+    expect(writesOf(r.tracker)).toHaveLength(20);
+    expect(summary(plan)).toContain('10 returned');
+  });
+
+  it('[PCJ-28] the marker names at most twenty files (exceptional)', async () => {
+    const files = Array.from({ length: 21 }, (_, at) => `src/f${String(at)}.ts`);
+    const r = rig({
+      pulls: [{ number: 7, body: 'Closes #7', conflict: files }],
+      issues: [{ number: 7 }],
+    });
+    await passOf(r);
+    expect(linesOf(r.tracker, 7)).toStrictEqual([conflictMarker(7, files.slice(0, 20).join(', '))]);
+  });
+});

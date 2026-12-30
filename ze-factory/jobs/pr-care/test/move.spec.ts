@@ -1,0 +1,353 @@
+import { describe, expect, it } from '@rstest/core';
+import type { PullLink } from '@better-effect/tools-pick';
+import type { ProcessLayout } from '@better-effect/tools-process-docs';
+import type { BoardPull, TrackerComment } from '@better-effect/zf-model';
+import type { MergeCheck } from '@better-effect/zf-ports';
+import { SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { moveOf } from '../src/move.ts';
+import type { Move } from '../src/move.ts';
+import { isProcessPull, isSyncPull, pullFactsOf } from '../src/pull-facts.ts';
+import type { PullFactsInput } from '../src/pull-facts.ts';
+
+const HEAD = '1'.repeat(40);
+const MAIN = '2'.repeat(40);
+const TREE = '3'.repeat(40);
+const HOUR = 3_600_000;
+
+const LAYOUT: ProcessLayout = {
+  folder: 'ai-sdlc',
+  entry: 'AGENTS.md',
+  jobs: 'ze-factory/jobs',
+};
+
+const CLEAN: MergeCheck = { kind: 'clean', tree: TREE };
+
+const conflictOn = (...files: readonly string[]): MergeCheck => ({
+  kind: 'conflict',
+  tree: TREE,
+  files,
+});
+
+const CONFLICT = conflictOn('src/a.ts', 'src/b.ts');
+
+const TO_GREEN: Move = {
+  row: 'code-conflict',
+  from: 'code-review',
+  to: 'green',
+  marker: 'conflict',
+};
+
+const back = (from: string, to: string, marker: Move['marker']): Move => ({
+  row: 'broken-pr-return',
+  from,
+  to,
+  marker,
+});
+
+const at = (offset: number): string => new Date(SAMPLE_TIME + offset).toISOString();
+
+let ids = 0;
+
+function said(body: string, offset: number, trusted = true): TrackerComment {
+  ids += 1;
+  return {
+    id: ids,
+    url: `https://github.com/o/r/issues/7#issuecomment-${String(ids)}`,
+    author: 'worker',
+    createdAt: at(offset),
+    updatedAt: at(offset),
+    body,
+    trusted,
+  };
+}
+
+const planReady = (offset: number): TrackerComment =>
+  said('PLAN READY round=1 planner=cloud/p model=claude-opus-5-6', offset);
+const redReady = (offset: number): TrackerComment =>
+  said(`RED READY round=1 worker=cloud/i model=claude-sonnet-5-6 sha=${HEAD}`, offset);
+const conflictMarker = (offset: number): TrackerComment => said('MERGE CONFLICT', offset);
+const failedMarker = (offset: number): TrackerComment => said('CI RED Unit tests', offset);
+const claim = (until: number, offset: number): TrackerComment =>
+  said(
+    `CLAIM stage=code-review worker=w model=m lease-until=${at(until)} step=review head=none run=w@20261221T100000Z`,
+    offset,
+  );
+const released = (offset: number): TrackerComment =>
+  said(
+    'RELEASED stage=code-review worker=w lease-until=none reason=handoff run=w@20261221T100000Z',
+    offset,
+  );
+
+interface Given {
+  readonly labels?: readonly string[];
+  readonly body?: string;
+  readonly pull?: Partial<BoardPull>;
+  readonly baseBranch?: string | null;
+  readonly signals?: BoardPull['signals'] | null;
+  readonly merge?: MergeCheck;
+  readonly files?: readonly string[];
+  readonly layout?: ProcessLayout;
+  readonly checks?: PullFactsInput['checks'];
+  readonly comments?: readonly TrackerComment[];
+  readonly claimRefs?: readonly string[];
+  readonly link?: PullLink;
+  readonly baseRef?: string;
+}
+
+const failing = (name: string): NonNullable<PullFactsInput['checks']>[number] => ({
+  name,
+  status: 'failure',
+  link: 'https://github.com/o/r/actions/runs/1',
+  runId: 1,
+});
+
+function signalsOf(given: Given, merge: MergeCheck): BoardPull['signals'] | undefined {
+  if (given.signals === null) return undefined;
+  const conflict = merge.kind === 'conflict';
+  return (
+    given.signals ?? {
+      failed: false,
+      running: false,
+      approved: false,
+      conflict,
+    }
+  );
+}
+
+function pullOf(given: Given, merge: MergeCheck): BoardPull {
+  const base = given.baseBranch === undefined ? 'main' : given.baseBranch;
+  const signals = signalsOf(given, merge);
+  return {
+    number: 70,
+    trusted: true,
+    sameRepository: true,
+    draft: false,
+    branch: 'issue-7',
+    headSha: HEAD,
+    body: 'Closes #7',
+    updatedAt: at(0),
+    ...(base === null ? {} : { baseBranch: base }),
+    ...(signals === undefined ? {} : { signals }),
+    ...given.pull,
+  };
+}
+
+function issueOf(given: Given): PullFactsInput['issue'] {
+  return {
+    number: 7,
+    title: 'An item',
+    labels: given.labels ?? ['stage:code-review'],
+    createdAt: at(-48 * HOUR),
+    body: given.body ?? '',
+    blockedBy: 0,
+    blocking: 0,
+  };
+}
+
+function inputOf(given: Given): PullFactsInput {
+  const merge = given.merge ?? CONFLICT;
+  return {
+    pull: pullOf(given, merge),
+    issue: issueOf(given),
+    link: given.link ?? { kind: 'linked', issue: 7 },
+    files: given.files ?? ['src/a.ts'],
+    layout: given.layout ?? LAYOUT,
+    merge,
+    mainSha: MAIN,
+    checks: given.checks ?? [],
+    comments: given.comments ?? [],
+    claimRefs: new Set(given.claimRefs),
+    baseRef: given.baseRef ?? 'origin/main',
+    now: SAMPLE_TIME,
+  };
+}
+
+const moved = (given: Given): Move | undefined => moveOf(pullFactsOf(inputOf(given)));
+
+describe('the move that the table gives for a broken PR: unit tests generated from this BDD description: Given the facts of one PR, When the job asks for its move, Then only a conflict in code review, a conflict in plan, plan review or red review and a failed check in plan or plan review move an item, and a process PR, a fork, a foreign base, a sync PR, a held item and a claimed item never move', () => {
+  it('[PCF-01] a conflict in code review gives the row code-conflict to green (valid)', () => {
+    expect(moved({})).toStrictEqual(TO_GREEN);
+  });
+
+  it('[PCF-02] a failed check in code review gives no move (invalid)', () => {
+    expect(moved({ merge: CLEAN, checks: [failing('Unit tests')] })).toBeUndefined();
+  });
+
+  it('[PCF-03] a conflict in plan review with no MERGE CONFLICT after the plan goes back to plan, also when the body names each conflicting file, as on #268 (valid)', () => {
+    const given = {
+      labels: ['stage:plan-review'],
+      comments: [planReady(-HOUR)],
+      body: '### src/a.ts\n### src/b.ts\n',
+    };
+    expect(moved(given)).toStrictEqual(back('plan-review', 'plan', 'conflict'));
+  });
+
+  it('[PCF-04] a PLAN READY newer than the MERGE CONFLICT keeps the item when the body names each conflicting file, and not when one is missing (invalid, valid)', () => {
+    const given = {
+      labels: ['stage:plan-review'],
+      comments: [conflictMarker(-2 * HOUR), planReady(-HOUR)],
+    };
+    expect(moved({ ...given, body: '### src/a.ts\n### src/b.ts\n' })).toBeUndefined();
+    expect(moved({ ...given, body: '### src/a.ts\n' })).toStrictEqual(
+      back('plan-review', 'plan', 'conflict'),
+    );
+  });
+
+  it('[PCF-05] a conflict in red review goes back to red, and a failed check there gives no move (valid, invalid)', () => {
+    const labels = ['stage:red-review'];
+    expect(moved({ labels })).toStrictEqual(back('red-review', 'red', 'conflict'));
+    expect(moved({ labels, merge: CLEAN, checks: [failing('Unit tests')] })).toBeUndefined();
+  });
+
+  it('[PCF-06] a failed check in plan review goes back to plan, and not with a RED READY or a PLAN READY newer than the CI RED (valid, invalid)', () => {
+    const given = {
+      labels: ['stage:plan-review'],
+      merge: CLEAN,
+      checks: [failing('Unit tests')],
+    };
+    expect(moved({ ...given, comments: [planReady(-HOUR)] })).toStrictEqual(
+      back('plan-review', 'plan', 'failed-check'),
+    );
+    expect(moved({ ...given, comments: [redReady(-HOUR)] })).toBeUndefined();
+    expect(
+      moved({
+        ...given,
+        comments: [failedMarker(-2 * HOUR), planReady(-HOUR)],
+      }),
+    ).toBeUndefined();
+    expect(moved({ ...given, checks: [failing('review/verdict')] })).toBeUndefined();
+  });
+
+  it('[PCF-07] in plan only the marker is due, and none when a MERGE CONFLICT is newer than the plan (valid, invalid)', () => {
+    const labels = ['stage:plan'];
+    expect(moved({ labels, comments: [planReady(-HOUR)] })).toStrictEqual(
+      back('plan', 'plan', 'conflict'),
+    );
+    expect(
+      moved({
+        labels,
+        comments: [planReady(-2 * HOUR), conflictMarker(-HOUR)],
+      }),
+    ).toBeUndefined();
+  });
+
+  it('[PCF-08] a conflict in red, green or merge gives no move (invalid)', () => {
+    for (const stage of ['red', 'green', 'merge']) {
+      expect(moved({ labels: [`stage:${stage}`] })).toBeUndefined();
+    }
+  });
+
+  it('[PCF-09] a process path as an old or a new path, AGENTS.md, CLAUDE.md, .claude/ and .gemini/ gives no move, and docs/ai-sdlc-notes.md does (invalid, valid)', () => {
+    const lists = [
+      ['ai-sdlc/tasks/old.md', 'docs/new.md'],
+      ['docs/old.md', 'ai-sdlc/tasks/new.md'],
+      ['AGENTS.md'],
+      ['CLAUDE.md'],
+      ['.claude/settings.json'],
+      ['.gemini/config.yaml'],
+    ];
+    for (const files of lists) {
+      expect(isProcessPull(files, LAYOUT)).toBe(true);
+      expect(moved({ files })).toBeUndefined();
+    }
+    expect(isProcessPull(['docs/ai-sdlc-notes.md'], LAYOUT)).toBe(false);
+    expect(moved({ files: ['docs/ai-sdlc-notes.md'] })).toStrictEqual(TO_GREEN);
+  });
+
+  it('[PCF-10] wait:owner, system-change, kind:person-built, no stage and two stages give no move (invalid)', () => {
+    const lists = [
+      ['stage:code-review', 'wait:owner'],
+      ['stage:code-review', 'system-change'],
+      ['stage:code-review', 'kind:person-built'],
+      ['priority:P1'],
+      ['stage:code-review', 'stage:green'],
+    ];
+    for (const labels of lists) expect(moved({ labels })).toBeUndefined();
+  });
+
+  it('[PCF-11] a live claim and a claim ref give no move, and an expired or a released claim does not stop it (invalid, valid)', () => {
+    expect(moved({ comments: [claim(HOUR, -60_000)] })).toBeUndefined();
+    expect(moved({ claimRefs: ['claim/red-7'] })).toBeUndefined();
+    expect(moved({ claimRefs: ['claim/red-8'] })).toStrictEqual(TO_GREEN);
+    expect(moved({ claimRefs: ['claim/red-17'] })).toStrictEqual(TO_GREEN);
+    expect(moved({ comments: [claim(-HOUR, -3 * HOUR)] })).toStrictEqual(TO_GREEN);
+    expect(moved({ comments: [claim(HOUR, -2 * HOUR), released(-HOUR)] })).toStrictEqual(TO_GREEN);
+  });
+
+  it('[PCF-12] a fork, a PR to another base and a PR with no base give no move (invalid, exceptional)', () => {
+    expect(moved({ pull: { sameRepository: false } })).toBeUndefined();
+    expect(moved({ baseBranch: 'sync-target' })).toBeUndefined();
+    expect(moved({ baseBranch: null })).toBeUndefined();
+    expect(moved({ baseBranch: 'release', baseRef: 'origin/release' })).toStrictEqual(TO_GREEN);
+  });
+
+  it('[PCF-13] with no signals a conflict of the merge check moves, and a conflict of the board with a clean check does not (exceptional)', () => {
+    expect(moved({ signals: null, merge: CLEAN })).toBeUndefined();
+    expect(moved({ signals: null })).toStrictEqual(TO_GREEN);
+    const old = {
+      failed: false,
+      running: false,
+      approved: false,
+      conflict: true,
+    };
+    expect(moved({ signals: old, merge: CLEAN })).toBeUndefined();
+  });
+
+  it('[PCF-14] a conflict and a failed check together give the conflict (valid)', () => {
+    const labels = ['stage:plan-review'];
+    expect(moved({ labels, checks: [failing('Unit tests')] })).toStrictEqual(
+      back('plan-review', 'plan', 'conflict'),
+    );
+  });
+
+  it('[PCF-15] a marker of an untrusted login counts for nothing (invalid)', () => {
+    const untrusted = said(
+      `CLAIM stage=code-review worker=w model=m lease-until=${at(HOUR)} step=review head=none run=w@20261221T100000Z`,
+      -60_000,
+      false,
+    );
+    expect(moved({ comments: [untrusted] })).toStrictEqual(TO_GREEN);
+    const labels = ['stage:plan'];
+    const fake = said('MERGE CONFLICT', -60_000, false);
+    expect(moved({ labels, comments: [planReady(-HOUR), fake] })).toStrictEqual(
+      back('plan', 'plan', 'conflict'),
+    );
+  });
+
+  it('[PCF-16] a sync PR gives no move (invalid)', () => {
+    const sync = { ...inputOf({}).pull, branch: 'sync/specs' };
+    expect(isSyncPull(sync)).toBe(true);
+    expect(isSyncPull(inputOf({}).pull)).toBe(false);
+    expect(moved({ pull: { branch: 'sync/specs' } })).toBeUndefined();
+  });
+
+  it('[PCF-17] the files of the merge tree decide: a head behind main by a process change is no process PR, as #3999 (invalid)', () => {
+    const labels = ['stage:red-review'];
+    expect(moved({ labels, files: ['ze-factory/support/pick/src/a.ts'] })).toStrictEqual(
+      back('red-review', 'red', 'conflict'),
+    );
+  });
+
+  it('[PCF-18] a page in docs/ of a job package is a process path, and the code, the specs and the runner docs are not (invalid, valid)', () => {
+    const pages = [
+      ['ze-factory/jobs/heal/docs/task.md'],
+      ['ze-factory/jobs/heal/docs/task.md', 'docs/x.md'],
+      ['ze-factory/jobs/heal/docs/knowledge/signs.md'],
+      ['ze-factory/jobs/heal/src/job.ts', 'ze-factory/jobs/heal/docs/task.md'],
+    ];
+    for (const files of pages) expect(moved({ files })).toBeUndefined();
+    const code = [
+      'ze-factory/jobs/heal/src/job.ts',
+      'ze-factory/jobs/heal/test/job.spec.ts',
+      'ze-factory/docs/runner/jobs.md',
+    ];
+    for (const file of code) expect(moved({ files: [file] })).toStrictEqual(TO_GREEN);
+  });
+
+  it('[PCF-19] with no jobsFolder the entry and the process folder still count, and no path of a job package does (exceptional)', () => {
+    const layout: ProcessLayout = { folder: 'ai-sdlc', entry: 'AGENTS.md' };
+    expect(isProcessPull(['AGENTS.md'], layout)).toBe(true);
+    expect(isProcessPull(['ai-sdlc/tasks/a.md'], layout)).toBe(true);
+    expect(isProcessPull(['ze-factory/jobs/heal/docs/task.md'], layout)).toBe(false);
+  });
+});
