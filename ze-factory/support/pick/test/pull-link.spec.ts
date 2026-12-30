@@ -34,6 +34,10 @@ describe('how a PR is linked to its issue: unit tests generated from this BDD de
       kind: 'other-form',
       issues: [5, 6],
     });
+    expect(pullLinkOf('Closes: #12', isOpen)).toStrictEqual({
+      kind: 'other-form',
+      issues: [12],
+    });
     const words = [
       'close',
       'closed',

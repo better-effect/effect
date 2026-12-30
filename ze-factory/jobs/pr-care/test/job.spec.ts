@@ -27,7 +27,7 @@ const RIGHT = 'return-code-review';
 const LIMITS = '- `stale-pr`: A PR is stale after 2 hours without activity.';
 const hoursAgo = (hours: number): string => new Date(SAMPLE_TIME - hours * 3_600_000).toISOString();
 const RULE =
-  'Put `Closes #<n>` with an open issue alone on the first line of the body, or close the PR. The runner gives no work to a PR with no open issue. Written by the job `pr-care` of the runner.';
+  'Put `Closes #<n>` with an open issue alone on the first line of the body, or close the PR. Until then the runner gives this PR no work. Written by the job `pr-care` of the runner.';
 
 const headOf = (pr: number): string => pr.toString(16).padStart(40, '0');
 
@@ -176,6 +176,7 @@ function rig(seed: Seed) {
       title: 'An item',
       labels: issue.labels ?? ['stage:code-review'],
       createdAt: NOW,
+      updatedAt: NOW,
       body: issue.body ?? '',
       blockedBy: 0,
       blocking: 0,
@@ -273,7 +274,7 @@ const conflicted: Seed = {
   issues: [{ number: 7 }],
 };
 
-const LOST = 'This PR has no open issue: its body names no issue.';
+const LOST = 'This PR has no open issue: its body has no closing line.';
 const BAD_FORM = 'The runner cannot read the issue of this PR: its closing line has another form.';
 
 describe('the job pr-care: unit tests generated from this BDD description: Given the open PRs and the open issues, When a pass runs, Then a lost PR gets one comment, a conflict in code review goes back to green with the marker MERGE CONFLICT when the right is on, a process PR gets no write, a second pass writes nothing, and every PR with a fact stands on the list', () => {
@@ -309,7 +310,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     });
     const plan = await passOf(r);
     expect(linesOf(r.tracker, 4490)).toStrictEqual([
-      ['This PR has no open issue: #2910 is closed.', RULE],
+      ['The issue of this PR is #2910, and #2910 is closed.', RULE],
     ]);
     expect(rowFor(plan, 4490)?.facts).toStrictEqual(['not-open']);
   });
@@ -879,5 +880,100 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     expect(linesOf(r.tracker, 7)).toStrictEqual([
       conflictMarker(70, files.slice(0, 20).join(', ')),
     ]);
+  });
+});
+
+describe('the job pr-care: unit tests generated from this BDD description: Given a PR that the job must not return twice, cannot read or finds with a second PR of its issue, When a pass runs, Then nothing moves, and the list and the summary say why', () => {
+  it('[PCJ-29] two open PRs of one issue are listed and not moved, and a PR of a stranger does not count (invalid, valid)', async () => {
+    const second = { number: 71, issue: 7, body: 'Closes #7', branch: 'issue-7-new' };
+    const r = rig({ ...conflicted, pulls: [CONFLICTED_PULL, second] });
+    const plan = await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+    expect(rowFor(plan, 70)?.facts).toContain('more-pulls');
+    expect(rowFor(plan, 71)?.facts).toContain('more-pulls');
+    const fork = rig({ ...conflicted, pulls: [CONFLICTED_PULL, { ...second, fork: true }] });
+    await passOf(fork);
+    expect(fork.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
+  });
+
+  it('[PCJ-30] an item that a person puts back by hand after the return stays there (invalid)', async () => {
+    const r = rig(conflicted);
+    await passOf(r);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:green']);
+    await r.tracker.swapLabel(7, 'stage:green', 'stage:code-review')({});
+    const later = new Date(SAMPLE_TIME + 300_000).toISOString();
+    r.board.issues = r.board.issues.map((issue) => ({ ...issue, updatedAt: later }));
+    const before = writesOf(r.tracker).length;
+    const plan = await passOf(r);
+    expect(writesOf(r.tracker)).toHaveLength(before);
+    expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:code-review']);
+    expect(rowFor(plan, 70)?.facts).toStrictEqual(['conflict', 'returned-before']);
+    const many = rig({
+      pulls: [70, 80, 90].map((number) => ({ ...CONFLICTED_PULL, number, issue: number / 10 })),
+      issues: [{ number: 7 }, { number: 8 }, { number: 9, labels: ['stage:plan'] }],
+    });
+    await passOf(many);
+    for (const issue of [7, 8]) {
+      await many.tracker.swapLabel(issue, 'stage:green', 'stage:code-review')({});
+    }
+    many.board.issues = many.board.issues.map((issue) => ({ ...issue, updatedAt: later }));
+    expect(summary(await passOf(many))).toBe(
+      '3 PRs: 0 lost, 0 process, 0 returned, 3 conflicts, 0 stale, 2 returned before',
+    );
+    const lists = many.log.events.filter((e) => e.event === 'pr-care-list');
+    expect(lists.at(-1)?.detail).toMatchObject({ conflicts: 3, returnedBefore: 2 });
+  });
+
+  it('[PCJ-31] a closed issue in the first line and an open one below it: the comment says only that the first is closed (valid)', async () => {
+    const r = rig({
+      pulls: [{ number: 11, body: 'Closes #2910\nCloses #8' }],
+      issues: [{ number: 2910, state: 'closed' }, { number: 8 }],
+    });
+    await passOf(r);
+    expect(linesOf(r.tracker, 11)).toStrictEqual([
+      ['The issue of this PR is #2910, and #2910 is closed.', RULE],
+    ]);
+  });
+
+  it('[PCJ-32] a PR with a failed read counts as not read in the summary and in the log, and a lost PR stays lost (exceptional)', async () => {
+    const r = rig({ pulls: [{ number: 10, body: 'Text.' }] });
+    r.git.failNext('mergeCheck', 'bad object');
+    const lost = await passOf(r);
+    expect(summary(lost)).toBe(
+      '1 PRs: 1 lost, 0 process, 0 returned, 0 conflicts, 0 stale, 1 not read',
+    );
+    const [event] = r.log.events.filter((e) => e.event === 'pr-care-list');
+    expect(event?.detail).toMatchObject({ pulls: 1, lost: 1, notRead: 1 });
+    const held = rig(conflicted);
+    held.tracker.failNext('comments', 'outage');
+    expect(summary(await passOf(held))).toContain('1 not read');
+  });
+
+  it('[PCJ-33] only the verdict red gives no write, and a timed out job is named (invalid, valid)', async () => {
+    const redBy = (failed: string, checkStatus: string): Seed => ({
+      pulls: [{ number: 70, issue: 7, body: 'Closes #7', failed, checkStatus }],
+      issues: [{ number: 7, labels: ['stage:plan-review'] }],
+    });
+    for (const name of ['CI', 'Verdict', 'review/verdict']) {
+      const r = rig(redBy(name, 'failure'));
+      const plan = await passOf(r);
+      expect(writesOf(r.tracker)).toStrictEqual([]);
+      expect(rowFor(plan, 70)).toBeUndefined();
+    }
+    const slow = rig(redBy('Gates', 'timed_out'));
+    await passOf(slow);
+    expect(linesOf(slow.tracker, 7)[0]?.[0]).toBe('CI RED Gates');
+  });
+
+  it('[PCJ-34] a cancelled check stands on the list and gets no write (invalid)', async () => {
+    const r = rig({
+      pulls: [
+        { number: 70, issue: 7, body: 'Closes #7', failed: 'Gates', checkStatus: 'cancelled' },
+      ],
+      issues: [{ number: 7, labels: ['stage:plan-review'] }],
+    });
+    const plan = await passOf(r);
+    expect(writesOf(r.tracker)).toStrictEqual([]);
+    expect(rowFor(plan, 70)?.facts).toStrictEqual(['cancelled-check']);
   });
 });

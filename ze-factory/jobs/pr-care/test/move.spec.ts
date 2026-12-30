@@ -92,6 +92,8 @@ interface Given {
   readonly claimRefs?: readonly string[];
   readonly link?: PullLink;
   readonly baseRef?: string;
+  readonly updatedAt?: string;
+  readonly morePulls?: boolean;
 }
 
 const failing = (name: string): NonNullable<PullFactsInput['checks']>[number] => ({
@@ -141,6 +143,7 @@ function issueOf(given: Given): PullFactsInput['issue'] {
     body: given.body ?? '',
     blockedBy: 0,
     blocking: 0,
+    ...(given.updatedAt === undefined ? {} : { updatedAt: given.updatedAt }),
   };
 }
 
@@ -149,6 +152,7 @@ function inputOf(given: Given): PullFactsInput {
   return {
     pull: pullOf(given, merge),
     issue: issueOf(given),
+    morePulls: given.morePulls ?? false,
     link: given.link ?? { kind: 'linked', issue: 7 },
     files: given.files ?? ['src/a.ts'],
     layout: given.layout ?? LAYOUT,
@@ -188,6 +192,12 @@ const ALL = Object.freeze([
   back('plan', 'plan', 'failed-check'),
 ]);
 
+const HEAD_FORMS: readonly string[] = [
+  `MERGE CONFLICT\nHead: ${HEAD}\nMain: ${MAIN}`,
+  `MERGE CONFLICT PR #70 head \`${HEAD}\` conflicts with main (behind 9)`,
+  `MERGE CONFLICT PR #70 head ${HEAD.slice(0, 9)} conflicts with main`,
+];
+
 describe('the move that the table gives for a broken PR: unit tests generated from this BDD description: Given the facts of one PR, When the job asks for its move, Then only a conflict in code review, a conflict in plan, plan review or red review and a failed check in plan or plan review move an item, and a process PR, a fork, a foreign base, a sync PR, a held item and a claimed item never move', () => {
   it('[PCF-01] a conflict in code review gives the row code-conflict to green (valid)', () => {
     expect(moved({})).toStrictEqual(TO_GREEN);
@@ -197,13 +207,16 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
     expect(moved({ merge: CLEAN, checks: [failing('Unit tests')] })).toBeUndefined();
   });
 
-  it('[PCF-03] a conflict in plan review with no MERGE CONFLICT after the plan goes back to plan, also when the body names each conflicting file, as on #268 (valid)', () => {
-    const given = {
-      labels: ['stage:plan-review'],
-      comments: [planReady(-HOUR)],
-      body: '### src/a.ts\n### src/b.ts\n',
-    };
-    expect(moved(given)).toStrictEqual(back('plan-review', 'plan', 'conflict'));
+  it('[PCF-03] a plan that names each conflicting file stays, with no MERGE CONFLICT marker as on #268 and with one after the plan, and a plan that misses one goes back (invalid, valid)', () => {
+    for (const stage of ['plan', 'plan-review']) {
+      const labels = [`stage:${stage}`];
+      const body = '### src/a.ts\n### src/b.ts\n';
+      expect(moved({ labels, body, comments: [planReady(-HOUR)] })).toBeUndefined();
+      const comments = [planReady(-2 * HOUR), conflictMarker(-HOUR)];
+      expect(moved({ labels, body, comments })).toBeUndefined();
+      const missing = { labels, body: '### src/a.ts\n', comments: [planReady(-HOUR)] };
+      expect(moved(missing)).toStrictEqual(back(stage, 'plan', 'conflict'));
+    }
   });
 
   it('[PCF-04] a PLAN READY newer than the MERGE CONFLICT keeps the item when the body names each conflicting file, and not when one is missing (invalid, valid)', () => {
@@ -381,5 +394,123 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
     expect(isProcessPull(['AGENTS.md'], layout)).toBe(true);
     expect(isProcessPull(['ai-sdlc/tasks/a.md'], layout)).toBe(true);
     expect(isProcessPull(['ze-factory/jobs/heal/docs/task.md'], layout)).toBe(false);
+  });
+
+  it('[PCF-20] the same marker for the same head never comes twice, also after a new plan or another marker, and a new head may go back (invalid, valid)', () => {
+    for (const body of HEAD_FORMS) {
+      const marker = said(body, -3 * HOUR);
+      for (const later of [[], [planReady(-HOUR)], [said('PLAN AMENDMENT', -HOUR)]]) {
+        const comments = [marker, ...later];
+        for (const labels of BROKEN.slice(0, 4).map((given) => given.labels ?? [])) {
+          expect(moved({ labels, comments })).toBeUndefined();
+        }
+      }
+    }
+    const red = said(`CI RED Gates\nHead: ${HEAD}`, -3 * HOUR);
+    for (const given of BROKEN.slice(4)) {
+      expect(moved({ ...given, comments: [red] })).toBeUndefined();
+    }
+    const older = said(`MERGE CONFLICT\nHead: ${'4'.repeat(40)}\nMain: ${MAIN}`, -3 * HOUR);
+    expect(moved({ comments: [older] })).toStrictEqual(TO_GREEN);
+    const facts = pullFactsOf(inputOf({ comments: [said(HEAD_FORMS[0] ?? '', -HOUR)] }));
+    expect(facts.facts).toContain('returned-before');
+  });
+
+  it('[PCF-24] a marker for this head finishes its swap only while the issue did not change after it (valid, invalid)', () => {
+    const comments = [said(HEAD_FORMS[0] ?? '', -HOUR)];
+    const given = { comments, updatedAt: at(-HOUR + 60_000) };
+    expect(moved(given)).toStrictEqual(TO_GREEN);
+    expect(moved({ ...given, updatedAt: at(-HOUR + 61_000) })).toBeUndefined();
+    expect(moved({ comments })).toBeUndefined();
+    expect(moved({ ...given, labels: ['stage:plan'] })).toBeUndefined();
+  });
+
+  it('[PCF-21] a check is red by its last run and its own name: never the verdict, the job CI or a cancelled run (valid, invalid)', () => {
+    const given = { labels: ['stage:plan-review'], merge: CLEAN };
+    const due = back('plan-review', 'plan', 'failed-check');
+    for (const status of ['failure', 'timed_out', 'startup_failure', 'error', 'FAILURE']) {
+      expect(moved({ ...given, checks: [{ ...failing('Gates'), status }] })).toStrictEqual(due);
+    }
+    for (const status of ['cancelled', 'stale', 'action_required', 'neutral']) {
+      expect(moved({ ...given, checks: [{ ...failing('Gates'), status }] })).toBeUndefined();
+    }
+    const review = ['CI', 'Verdict', 'review/verdict'].map(failing);
+    expect(moved({ ...given, checks: review })).toBeUndefined();
+    const named = pullFactsOf(inputOf({ ...given, checks: [...review, failing('Gates')] }));
+    expect(named.failedCheck).toBe('Gates');
+    const again = { ...failing('Gates'), status: 'success', runId: 2 };
+    expect(moved({ ...given, checks: [again, failing('Gates')] })).toBeUndefined();
+    expect(moved({ ...given, checks: [failing('Gates'), again] })).toBeUndefined();
+    const broke = { ...failing('Gates'), runId: 3 };
+    expect(moved({ ...given, checks: [broke, again] })).toStrictEqual(due);
+  });
+
+  it('[PCF-22] in plan the job posts nothing over a marker that tells the planner what to do, as on #1687 and #5446 (invalid, valid)', () => {
+    const plans = [BROKEN[3] ?? {}, BROKEN[5] ?? {}];
+    const steers = [
+      'PLAN GAP: src/c.ts — needed',
+      'PLAN GAP (lint): src/c.ts',
+      'ANSWER (owner, 30 Dec): A',
+      'ANSWER Q9 (owner, 30 Dec): A',
+      'SETTLED by DL-9: go on',
+      'VERDICT: APPROVED\nstage=plan-review',
+      'SYNC H14: the spec changed',
+      `GREEN READY round=1 worker=w model=m sha=${HEAD}`,
+    ];
+    for (const given of plans) {
+      for (const body of steers) {
+        const comments = [planReady(-3 * HOUR), said(body, -2 * HOUR), released(-HOUR)];
+        expect(moved({ ...given, comments })).toBeUndefined();
+      }
+      const verdict = said('VERDICT: CHANGES_REQUESTED\nstage=plan-review', -2 * HOUR);
+      expect(moved({ ...given, comments: [planReady(-3 * HOUR), verdict] })).toBeDefined();
+      const old = said('MERGE CONFLICT', -2.5 * HOUR);
+      const red = failedMarker(-2.5 * HOUR);
+      expect(
+        moved({ ...given, comments: [planReady(-3 * HOUR), old, red, verdict] }),
+      ).toBeUndefined();
+      const stranger = said('PLAN GAP: src/c.ts — needed', -2 * HOUR, false);
+      expect(moved({ ...given, comments: [planReady(-3 * HOUR), stranger] })).toBeDefined();
+    }
+  });
+
+  it('[PCF-23] an item whose newest marker asks a person does not move, and it moves after the answer (invalid, valid)', () => {
+    const asks = [
+      'QUESTION',
+      '## Q9: which way?',
+      'NEEDS-HUMAN escalation stage=code-review rounds=5',
+      'MODELS DISAGREE: A and B',
+      `READY FOR OWNER MERGE sha=${HEAD}`,
+    ];
+    for (const body of asks) {
+      const ask = said(body, -2 * HOUR);
+      expect(everywhere({ comments: [ask, released(-HOUR)] })).toStrictEqual(NOWHERE);
+      expect(pullFactsOf(inputOf({ comments: [ask] })).facts).toContain('waits-for-owner');
+      const answer = said('ANSWER (owner, 30 Dec): A', -HOUR);
+      expect(moved({ comments: [ask, answer] })).toStrictEqual(TO_GREEN);
+    }
+    expect(moved({ comments: [said('QUESTION', -HOUR, false)] })).toStrictEqual(TO_GREEN);
+  });
+
+  it('[PCF-25] with a second open PR for the issue nothing moves, and the fact stands on the list (invalid)', () => {
+    expect(everywhere({ morePulls: true })).toStrictEqual(NOWHERE);
+    expect(pullFactsOf(inputOf({ morePulls: true })).facts).toContain('more-pulls');
+    expect(pullFactsOf(inputOf({})).facts).not.toContain('more-pulls');
+  });
+
+  it('[PCF-26] a check whose last run is cancelled stands on the row and moves nothing (valid, invalid)', () => {
+    const given = { labels: ['stage:plan-review'], merge: CLEAN };
+    const stopped = { ...failing('Gates'), status: 'cancelled' };
+    const passed = { ...failing('Gates'), status: 'success' };
+    const factsFor = (...checks: NonNullable<PullFactsInput['checks']>): readonly string[] =>
+      pullFactsOf(inputOf({ ...given, checks })).facts;
+    for (const status of ['cancelled', 'CANCELLED']) {
+      expect(factsFor({ ...stopped, status })).toStrictEqual(['cancelled-check']);
+    }
+    expect(factsFor(passed, { ...stopped, runId: 2 })).toStrictEqual(['cancelled-check']);
+    expect(factsFor(stopped, { ...passed, runId: 2 })).toStrictEqual([]);
+    expect(factsFor({ ...passed, runId: 2 }, stopped)).toStrictEqual([]);
+    expect(factsFor(failing('Gates'))).toStrictEqual(['failed-check']);
+    expect(moved({ ...given, checks: [stopped] })).toBeUndefined();
   });
 });

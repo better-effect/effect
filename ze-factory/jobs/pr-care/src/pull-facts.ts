@@ -8,6 +8,7 @@ import type { ItemMarker } from '@better-effect/zf-process-rules';
 export interface PullFactsInput {
   readonly pull: BoardPull;
   readonly issue: BoardIssue | undefined;
+  readonly morePulls?: boolean;
   readonly link: PullLink;
   readonly files: readonly string[] | undefined;
   readonly layout: ProcessLayout;
@@ -30,7 +31,9 @@ export type PullFact =
   | 'failed-check'
   | 'waits-for-owner'
   | 'stale'
-  | 'behind'
+  | 'more-pulls'
+  | 'returned-before'
+  | 'cancelled-check'
   | 'not-read';
 
 export interface PullFacts {
