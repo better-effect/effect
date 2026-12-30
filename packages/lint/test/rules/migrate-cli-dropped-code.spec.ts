@@ -47,7 +47,7 @@ const invalid: readonly InvalidCase[] = [
     'a',
     lines(COMMAND_IMPORT, ship('a', "'ship'"), parent('[a, a]')),
     3,
-    67,
+    66,
   ),
   unsupported(
     '[migrate-cli][MCS-177] a hex escape that decodes to an earlier child name is rejected',
@@ -56,12 +56,12 @@ const invalid: readonly InvalidCase[] = [
   ),
   unsupported(
     '[migrate-cli][MCS-178] a child named __proto__ is rejected before emission',
-    "'__proto__'",
+    'bad',
     lines(COMMAND_IMPORT, ship('bad', "'__proto__'"), parent('[bad]')),
   ),
   unsupported(
     '[migrate-cli][MCS-179] a flag named __proto__ is rejected before emission',
-    "'__proto__'",
+    'Flag.Boolean',
     lines(
       FLAG_IMPORT,
       "const bad = Flag.Boolean('__proto__');",
@@ -70,7 +70,7 @@ const invalid: readonly InvalidCase[] = [
   ),
   unsupported(
     '[migrate-cli][MCS-180] a positional named __proto__ is rejected before emission',
-    "'__proto__'",
+    'Argument.String',
     lines(
       ARGUMENT_IMPORT,
       "const bad = Argument.String('__proto__');",
@@ -88,7 +88,7 @@ const invalid: readonly InvalidCase[] = [
   ),
   unsupported(
     '[migrate-cli][MCS-182] a boolean flag whose name starts with no- is rejected',
-    "'no-color'",
+    'Flag.Boolean',
     lines(
       FLAG_IMPORT,
       "const hidden = Flag.Boolean('no-color');",
@@ -116,7 +116,7 @@ const invalid: readonly InvalidCase[] = [
       "const app = Command.withSubcommands(Command.make('app'), [a, a]);",
     ),
     3,
-    63,
+    62,
   ),
   unsupported(
     '[migrate-cli][MCS-190] a sparse child list is rejected on the array',
@@ -126,7 +126,7 @@ const invalid: readonly InvalidCase[] = [
   unsupported(
     '[migrate-cli][MCS-191] a spread child is rejected on the spread',
     '...children',
-    lines(COMMAND_IMPORT, ship('a', "'ship'"), 'const children = [a];', parent('[...children]')),
+    lines(COMMAND_IMPORT, ship('a', "'ship'"), parent('[...children]')),
   ),
   unsupported(
     '[migrate-cli][MC-20] a number default on a string flag keeps the tree',
@@ -392,7 +392,7 @@ const invalid: readonly InvalidCase[] = [
       "const app = Command.make('app', { color: Flag.Boolean('color') }, args);",
     ),
     3,
-    66,
+    67,
   ),
   unsupported(
     '[migrate-cli][MC-23] a handler named deps keeps the tree',
@@ -403,7 +403,7 @@ const invalid: readonly InvalidCase[] = [
       "const app = Command.make('app', { color: Flag.Boolean('color') }, deps);",
     ),
     3,
-    66,
+    67,
   ),
   unsupported(
     '[migrate-cli][MC-23] a child referenced as deps keeps the tree',
@@ -628,6 +628,47 @@ const invalid: readonly InvalidCase[] = [
       "const app = Command.make('app', {}, () => {});",
       "Command.run(app, { version: '1.0.0', ...extra }).pipe(NodeRuntime.runMain);",
     ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-23] a version that contains await keeps the tree',
+    'await readVersion()',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'Command.run(app, { version: await readVersion() }).pipe(NodeRuntime.runMain);',
+    ),
+    4,
+    29,
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] an empty literal list on a flag keeps the tree',
+    '[]',
+    lines(
+      FLAG_IMPORT,
+      "const mode = Flag.Literals('m', []);",
+      "const app = Command.make('app', { mode }, ({ mode }) => { pick(mode); });",
+    ),
+    2,
+    33,
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a command declared with var keeps the tree',
+    'Command.make',
+    lines(COMMAND_IMPORT, "var app = Command.make('app', {}, () => {});"),
+    2,
+    11,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18][MCS-174] a repeated wrapper beside a second failure reports only the first in source order',
+    'Flag.withAlias',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.Boolean('color').pipe(Flag.withAlias('a'), Flag.withAlias('b'));",
+      "const app = Command.make('app', { color }, paint!);",
+    ),
+    2,
+    63,
   ),
 ];
 

@@ -133,17 +133,6 @@ function moduleEntries(): readonly MappingEntry[] {
       anchor: 'cache-memo',
       source: 'C08:877',
     }),
-    build('Command', 'make', {
-      replacement:
-        'a citty defineCommand factory of its deps whose run calls runMain(handler(args), { deps }); the entry calls await runCli(app(deps))',
-      target: '@better-effect/core',
-      introduces: ['runMain', 'Deps'],
-      fix: 'auto',
-      rule: 'migrate-cli',
-      anchor: 'rule-migrate-cli',
-      // oxlint-disable-next-line @better-effect/no-repo-paths -- the source of a mapping row is a citation of its conversion document, not a path that code reads
-      source: 'docs/conversion/C14-effect-cli-01.md',
-    }),
     ...many('Exit', ['isSuccess', 'isFailure'], {
       replacement: "result.kind === 'ok' or the outcome kind",
       fix: 'auto',
