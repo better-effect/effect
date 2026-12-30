@@ -265,13 +265,13 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[KEX-01] [regression] the internal entry exports exactly the 27 runtime and 10 type names', async () => {
+  it('[KEX-01] the internal entry exports exactly the 28 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(27);
+    expect(PLUMBING_RUNTIME).toHaveLength(28);
     expect(PLUMBING_TYPES).toHaveLength(10);
   });
 

@@ -99,7 +99,7 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'tracing-channel']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['config', 'schema']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();
