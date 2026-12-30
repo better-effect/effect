@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import {
   askModel,
+  isCodeOnly,
   jobOf,
   partnerIn,
   vendorLineOf,
@@ -20,6 +21,16 @@ const ALONE: JobPlugin = { name: 'alone', fallbackMinutes: 10, prepare: askModel
 const PLUGINS = [LEAD, CHECK, ALONE];
 
 describe('the list of the jobs', () => {
+  it('[JCT-09] a job with no model is code only, and a job with one or a name that is not in the list is not (valid, invalid)', () => {
+    const asks: JobPlugin = { ...LEAD, name: 'asks', model: { phrase: 'ask' } };
+    const plugins = [LEAD, asks];
+    expect(['lead', 'asks', 'gone'].map((name) => isCodeOnly(plugins, name))).toStrictEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
   it('[JCT-01] a job is found by its name, and an unknown name gives nothing (valid, invalid)', () => {
     expect(jobOf(PLUGINS, 'check')).toBe(CHECK);
     expect(jobOf(PLUGINS, 'chec')).toBeUndefined();

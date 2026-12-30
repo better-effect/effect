@@ -373,7 +373,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - Effect Option has a representation as an optional value or a tagged union
   - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
 - This Option constructor has a direct representation
-  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some', value: T }` and `{ kind: 'none' }` for a tagged representation; see `#rule-migrate-option`
+  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some' as const, value: T }` and `{ kind: 'none' as const }` for a tagged representation; see `#rule-migrate-option`
 - This Option test has a direct representation
   - Fix: Compare a plain value with `undefined`; check `kind === 'some'` to test for a tagged value and `kind === 'none'` to test for absence; see `#rule-migrate-option`
 - This Option match has a direct conditional form
@@ -385,7 +385,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - This Option extractor has a direct value form
   - Fix: Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`
 - This Option use has a shape without a safe automatic rewrite
-  - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
+  - Fix: Rewrite each reported use of `Option`, `some`, `none`, `isSome`, `isNone`, `match`, `getOrElse`, `fromNullishOr`, `fromUndefinedOr`, `fromNullOr`, `getOrUndefined` and `getOrNull` by hand; see `#rule-migrate-option`
 - The type does not establish which Option representation is safe
   - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
 - Option truthiness also treats present falsy values as absent
@@ -1274,6 +1274,23 @@ Severity: error. Autofix: none. Presets: none.
 
 - `{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do
   - Fix: check for the feature itself, as in `typeof Uint8Array.fromBase64 === 'function'`
+
+## no-settled-as-catch
+
+Severity: error. Autofix: none. Presets: none.
+
+- `Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: put the call in an `airlock` in `src/airlocks/`, start the op that it returns with `run`, and read the `kind` of the result
+- `Promise.allSettled` with one item in an op body is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: put the call in an `airlock` in `src/airlocks/`, await `use(settle(load))` with `load` as the op that it returns, and read the `kind` of the result
+- `Promise.allSettled` with one item in an `airlock` callback hides the error: `classify` never sees it, and no retry starts
+  - Fix: await the call itself in the callback of the `airlock`, and map its error in the `classify` option
+- `Promise.allSettled` around one `use` call is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: wrap the op in `settle`, as in `await use(settle(load))`, and read the `kind` of the result
+- `Promise.allSettled` around one `run` call hides its result: `run` already resolves to a result for a failure, an abort and a defect
+  - Fix: await the `run` call itself and read the `kind` of its result
+- `Promise.allSettled` around a `new Promise` that only resolves with a synchronous call is a hidden `catch`
+  - Fix: call `settleSync` with a function that makes the call, as in `settleSync(() => JSON.parse(text))`, and read the `kind` of the result
 
 ## no-shadow
 

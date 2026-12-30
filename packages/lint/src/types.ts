@@ -77,6 +77,7 @@ export type RuleName =
   | 'no-result-in-factory'
   | 'no-retry-if'
   | 'no-runtime-sniffing'
+  | 'no-settled-as-catch'
   | 'airlock-at-edges'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
