@@ -147,7 +147,7 @@ async function fixture(): Promise<Fixture> {
     };
     for (const id of IDS) files[id] = TEMPLATES[id].text(PACKAGES_STYLE);
     const dir = await makeProject(files);
-    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test', 'sync']);
     await writeTree(dir, { 'tsconfig.json': NODE_TSCONFIG });
     await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
     await symlink(nodeTypes, join(dir, 'node_modules', '@types', 'node'));

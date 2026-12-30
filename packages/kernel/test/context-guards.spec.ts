@@ -71,9 +71,11 @@ async function drainedAfter(
   const pending = deferred<ReturnType<typeof ok<number>>>();
   reach()(pending.promise);
   let drained = false;
-  const draining = started.drain().then(() => {
+  const watchDrain = async (): Promise<void> => {
+    await started.drain();
     drained = true;
-  });
+  };
+  const draining = watchDrain();
   await Promise.resolve();
   await Promise.resolve();
   expect(drained).toBe(false);

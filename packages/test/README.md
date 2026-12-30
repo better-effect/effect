@@ -6,9 +6,13 @@ Status: in progress.
 
 ## Entry points
 
-| Import path           | Contents                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `@better-effect/test` | `fakeClock`, `DEFAULT_FAKE_CLOCK_START`, `fakeIds`, `assertOk`, `assertFailure` and `fakeRandom` |
+| Import path           | Contents                                                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `@better-effect/test` | `fakeClock`, `DEFAULT_FAKE_CLOCK_START`, `fakeIds`, `assertOk`, `assertFailure`, `fakeRandom`, `fakeDeps` and `Unimplemented` |
+
+## `fakeDeps`
+
+`fakeDeps<Deps>({ … })` builds the deps of a test from the members that the test scripts. A call of any other member throws `Unimplemented`, and its `path` names the member. Reading a member never throws. A copy such as `{ ...deps }` holds only the scripted deps.
 
 ## `fakeRandom`
 

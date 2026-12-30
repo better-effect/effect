@@ -11,6 +11,7 @@ const DRIVER_TITLES: Readonly<Record<Driver, string>> = Object.freeze({
   pg: 'Postgres',
   mysql: 'MySQL',
   sqlite: 'SQLite',
+  mssql: 'SQL Server',
 });
 
 function driverText(

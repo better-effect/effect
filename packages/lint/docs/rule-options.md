@@ -13,6 +13,10 @@ export interface RuleOptions {
         readonly airlockDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
+    'no-generic-airlock': {
+        readonly airlockDirs?: readonly string[];
+        readonly airlockModules?: readonly string[];
+    };
     'no-suspicious-duration': {
         readonly minimum?: number;
     };

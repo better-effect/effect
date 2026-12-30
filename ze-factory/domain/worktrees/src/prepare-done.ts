@@ -1,7 +1,8 @@
 import { recover } from '@better-effect/core';
-import { op, settleSync } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
+import { isArray, isString } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { RunFiles } from '@better-effect/zf-state';
 
 export const PREPARE_DONE_FILE = 'prepare-done.json';
@@ -17,9 +18,9 @@ export interface DoneSteps {
 }
 
 function storedSteps(text: string | undefined, place: DonePlace): readonly string[] {
-  const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return [];
-  const { worktree, head, steps } = parsed.value;
+  const parsed = recordOfJSON(text ?? '');
+  if (parsed === undefined) return [];
+  const { worktree, head, steps } = parsed;
   if (worktree !== place.worktree || head !== place.head || !isArray(steps)) return [];
   return steps.filter(isString);
 }

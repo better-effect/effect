@@ -1,9 +1,6 @@
 import { assert, describe, expect, it } from '@rstest/core';
-import {
-  lintRule,
-  reportsOfRule,
-} from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
-import type { Report } from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
+import { lintRule, reportsOfRule } from '../lint-rules/support/local-rule-lint.ts';
+import type { Report } from '../lint-rules/support/local-rule-lint.ts';
 
 const RULE_NAME = 'no-loop-only-expect';
 const SPEC = 'packages/sample/test/sample.spec.ts';

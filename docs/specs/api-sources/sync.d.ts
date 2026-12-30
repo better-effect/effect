@@ -370,6 +370,8 @@ export interface TaskMap<E, R> extends Disposable {
   /** Handle of the child running under `key`, or `undefined`. Synchronous. */
   get(key: PropertyKey): Task<unknown, E> | undefined;
   has(key: PropertyKey): boolean;
+  /** Aborts the child under the key and returns at once whether it was present. Save its handle to await cleanup, or use whenEmpty() for all tasks. */
+  delete(key: PropertyKey, reason?: unknown): boolean;
   /** Number of running children; an ended child removes its own entry. */
   readonly size: number;
   /** Aborts every running child; resolves when they have all ended. */

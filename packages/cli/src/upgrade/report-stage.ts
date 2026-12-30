@@ -4,7 +4,7 @@ import type { Op, ValueOf } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
-import type { UsedImport } from '../deps.ts';
+import type { UsedImport } from '../deps-types.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
