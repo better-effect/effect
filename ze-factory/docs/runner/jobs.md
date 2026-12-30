@@ -156,6 +156,23 @@ The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. W
 - A process PR, a sync PR, a fork, a PR of a stranger and a PR to another base get none of these three writes.
 - A pass moves at most 10 items. It writes the list `pulls.json` and the event `pr-care-list` with the counts.
 
+## The polish job
+
+Code reads the trace notes and counts them for each process page. The model gets only the pages with the most trouble, in `pages.json`. The code part writes nothing on GitHub and nothing in the repository. With no page no model session starts.
+
+The entries are the lines `guess in`, `search in` and `stop in` of a trusted `TRACE` note of the last `windowHours`. A short note keeps its lines in `trace.md` on the wip branch ([effects-and-writes.md](effects-and-writes.md)). The job fetches first and reads that file at the sha of the note (`traceText` of `@better-effect/zf-job-contract`). The job reads the open issues of the board that changed in that time, so an issue that closed in it is not read: its wip branch is gone then too. An issue with no time of change is read last. An issue or a note that cannot be read is counted in the summary. A board, the comments of the polish issue, a commit list or a file that cannot be read fails the pass.
+
+The rule for a page:
+
+- A page that `issuesOfPage` issues name is taken. The page with the most issues is first. A pass takes at most `pagesInPass` pages.
+- An entry does not count when its page changed on main since the start of its day (24 hours back, 48 or 72).
+- A line `fix`, `watch`, `ask`, `not-process` or `dropped` of a trusted `POLISH` marker holds its page. So does a pass that completed. A hold ends when the page changes on main, or after `holdDays`.
+- With `waitingFixes` held pages whose newest line is `fix` no session starts. This is a brake on purpose: a person merges each process PR, and more open ones make that slower. It can last for days. It ends when a fix is on main, or when a line is older than `holdDays`. The summary says how many fixes wait, which one is the oldest and how many pages wait behind them.
+- `work-order-<n>.md`, the order of a later round, counts as `work-order.md`.
+- A page that is a file of the base has `process: true`. A page that is no file and that a commit of the last 96 hours changed is gone: it is counted and not given to the model. Each other page has `process: false`, and its cause is in code.
+
+The store holds the pages of the pass that was asked and the pages that were read. The pages of a pass that did not complete go to the model again.
+
 ## The beat of the start comment
 
 - The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.
