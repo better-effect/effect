@@ -141,6 +141,17 @@ The seven rules:
 
 The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. A run whose log cannot be read goes behind the runs that it did not try yet. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
 
+## The pr-care job
+
+- The job `pr-care` has no model. It runs every 15 minutes. It is off until `answer.json` has the line `{ "job": "pr-care", "harness": "code", "model": "none", "everyMinutes": 15 }`, or the runner starts with `--jobs pr-care`.
+- A move needs a PR of this repository to the base branch of the runner, with an open issue that has one stage label. A process PR, a sync PR, an item with `wait:owner`, `system-change` or `kind:person-built`, and a claimed item never move. The same holds for an issue with two open PRs, and for an item whose newest marker asks a person: a question, `NEEDS-HUMAN`, `MODELS DISAGREE` or `READY FOR OWNER MERGE`. A read that fails moves nothing, and the summary counts it.
+- A conflict in code review goes back to green with the marker `MERGE CONFLICT`. This move needs the word `return-code-review` in the config key `jobRights.pr-care`.
+- A conflict in plan, plan review or red review, and a failed check in plan or plan review, go back as the row `broken-pr-return` says. A plan that names each conflicting file stays. In plan the job posts only the marker, and none when the newest marker already tells the planner what to do, for example `PLAN GAP` or an answer.
+- The same marker comes once for each head of a PR. So an item goes back again only after a push. Put an item back by hand and it stays there.
+- A failed check is one that failed, timed out or did not start. The verdict, the job `CI` and a cancelled run do not count: the marker names the job that failed.
+- A PR with no open issue gets one comment. A process PR, a sync PR and a fork get none.
+- A pass moves at most 10 items. It writes the list `pulls.json` and the event `pr-care-list` with the counts.
+
 ## The heal job
 
 Code finds the signs of a sick process in the open issues that have a stage label and a change in the last 7 days. It reads the comments of an issue again only when the issue changed. The job writes nothing on GitHub. A pass of the code runs each hour. A model session starts only for a hit that is new or worse, and 4 hours after the start of the last session at the earliest, also when that session failed. One session gets at most 10 hits, in the input file `hits.json`. A new escalation or a broken gate waits too, so it waits up to 5 hours.
