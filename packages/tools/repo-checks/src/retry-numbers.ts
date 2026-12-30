@@ -99,6 +99,27 @@ function literalsIn(body: ts.Expression): readonly ts.Node[] {
   );
 }
 
+function returnedBy(value: ts.Expression): readonly ts.Expression[] {
+  if (ts.isArrowFunction(value) && !ts.isBlock(value.body)) return [value.body];
+  return nodesUnder(value).flatMap((node) =>
+    ts.isReturnStatement(node) && node.expression !== undefined ? [node.expression] : [],
+  );
+}
+
+function operandsOf(value: ts.Expression): readonly ts.Expression[] {
+  if (!ts.isBinaryExpression(value)) return [];
+  const { kind } = value.operatorToken;
+  return SUMS.has(kind) || SCALES.has(kind) ? [value.left, value.right] : [];
+}
+
+function partsOf(value: ts.Expression, constants: Constants): readonly ts.Expression[] {
+  if (ts.isArrayLiteralExpression(value)) return value.elements;
+  if (ts.isObjectLiteralExpression(value)) {
+    return RETRY_OPTIONS.flatMap((key) => optionOf(value, key, constants));
+  }
+  return operandsOf(value);
+}
+
 function numbersIn(
   expression: ts.Expression,
   constants: Constants,
@@ -115,13 +136,16 @@ function numbersOf(
   trail: ReadonlySet<ts.Node>,
 ): readonly ts.Node[] {
   if (isNumber(value)) return [value];
-  if (isFunction(value)) return literalsIn(value);
+  if (isFunction(value)) {
+    const named = returnedBy(value).filter((returned) => !isNumber(peeled(returned)));
+    return [
+      ...literalsIn(value),
+      ...named.flatMap((returned) => numbersIn(returned, constants, trail)),
+    ];
+  }
   const base = steppedFrom(value);
   if (base !== undefined) return numbersIn(base, constants, trail);
-  const parts: readonly ts.Expression[] = ts.isArrayLiteralExpression(value)
-    ? value.elements
-    : RETRY_OPTIONS.flatMap((key) => optionOf(value, key, constants));
-  return parts.flatMap((part) => numbersIn(part, constants, trail));
+  return partsOf(value, constants).flatMap((part) => numbersIn(part, constants, trail));
 }
 
 function wordsOf(name: string): readonly string[] {
