@@ -272,6 +272,10 @@ describe('the tsc lane reads the compiler output', () => {
           '--incremental',
           '--tsBuildInfoFile',
           devNull,
+          '--noCheck',
+          'false',
+          '--generateTrace',
+          'null',
           '-p',
           ROOT,
         ],
@@ -315,6 +319,44 @@ describe('the tsc lane reads the compiler output', () => {
     );
 
     expect(found).toStrictEqual([typed('src/a.ts', [1, 1], 2322, `${ASSIGN} error TS99: nested.`)]);
+  });
+
+  it('[CTL-293-1] a quoted header in a message starts no second finding', () => {
+    const quoted = `Type '"different"' is not assignable to type '"file.ts(1,7): error TS1234: nested"'.`;
+    const messages = [quoted, 'at (1,7)', 'error TS1234: nested'];
+
+    const located = messages.map((text) => fromOutput(CWD, line('src/a.ts', '1,14', 2322, text)));
+    const noFile = fromOutput(CWD, `error TS18003: ${quoted}`);
+
+    expect(located).toStrictEqual(messages.map((text) => [typed('src/a.ts', [1, 14], 2322, text)]));
+    expect(noFile).toStrictEqual([fileless(ROOT, 18003, quoted)]);
+  });
+
+  it('[CTL-293-2] an indented quoted header stays in the open diagnostic', () => {
+    const quoted =
+      "Type 'different' is not assignable to type 'file.ts(1,7): error TS1234: nested'.";
+    const next = line('src/b.ts', '4,8', 2345, 'Second.');
+    const forms = [
+      ['  ', ''],
+      ['\t', ''],
+      ['  ', '\r'],
+      ['\t', '\r'],
+    ] as const;
+    const read = (first: string) =>
+      forms.map(([indent, end]) =>
+        fromOutput(CWD, `${first}${end}`, `${indent}${quoted}${end}`, `${next}${end}`),
+      );
+    const second = typed('src/b.ts', [4, 8], 2345, 'Second.');
+
+    const located = read(line('src/a.ts', '3,14', 2322, 'Types differ.'));
+    const noFile = read('error TS18003: Types differ.');
+
+    expect(located).toStrictEqual(
+      forms.map(() => [typed('src/a.ts', [3, 14], 2322, `Types differ. ${quoted}`), second]),
+    );
+    expect(noFile).toStrictEqual(
+      forms.map(() => [second, fileless(ROOT, 18003, `Types differ. ${quoted}`)]),
+    );
   });
 });
 

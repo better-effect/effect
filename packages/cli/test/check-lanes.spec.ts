@@ -1,3 +1,4 @@
+import { devNull } from 'node:os';
 import { causeOf, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
@@ -125,6 +126,74 @@ const lintProject = async (): Promise<string> =>
     }),
     'src/a.ts': LATE_SOURCE,
   });
+
+const QUOTED_HEADER = 'file.ts(1,7): error TS1234: nested';
+
+const sourceFor = (shape: string): string => {
+  if (shape === 'quoted') return `export const message: '${QUOTED_HEADER}' = 'different';\n`;
+  if (shape === 'clean') return 'export const count: number = 1;\n';
+  return "export const count: number = 'one';\n";
+};
+
+async function configuredProject(
+  shape: string,
+  options: Readonly<Record<string, unknown>>,
+): Promise<string> {
+  const referenced = shape === 'base' || shape === 'reference' || shape === 'sentinel';
+  const inherited = shape === 'base' || shape === 'sentinel';
+  const compilerOptions = {
+    strict: true,
+    composite: true,
+    target: 'es2023',
+    types: [],
+    ...options,
+  };
+  const app = JSON.stringify({
+    ...(inherited ? { extends: './base.json' } : { compilerOptions }),
+    include: ['src'],
+  });
+  const root = JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] });
+  return makeProject({
+    'package.json': PLAIN_PACKAGE,
+    'tsconfig.json': referenced ? root : app,
+    ...(referenced ? { 'tsconfig.app.json': app } : {}),
+    ...(inherited ? { 'base.json': JSON.stringify({ compilerOptions }) } : {}),
+    ...(shape === 'sentinel' ? { 'trace-out/trace.json': 'keep' } : {}),
+    'src/a.ts': sourceFor(shape),
+  });
+}
+
+const CONFIGURED_CASES = [
+  ['[LN-293-1] noCheck on the root config is overridden', 'root', { noCheck: true }],
+  ['[LN-293-2] noCheck on a referenced config is overridden', 'reference', { noCheck: true }],
+  ['[LN-293-3] noCheck in an extended base is overridden', 'base', { noCheck: true }],
+  [
+    '[LN-293-4] generateTrace on the root config writes nothing',
+    'root',
+    { generateTrace: './trace-out' },
+  ],
+  [
+    '[LN-293-5] generateTrace on a referenced config writes nothing',
+    'reference',
+    { generateTrace: './trace-out' },
+  ],
+  [
+    '[LN-293-6] generateTrace in an extended base writes nothing',
+    'base',
+    { generateTrace: './trace-out' },
+  ],
+  [
+    '[LN-293-7] both inherited options leave an existing trace file as it is',
+    'sentinel',
+    { noCheck: true, generateTrace: './trace-out' },
+  ],
+  ['[LN-293-8] a quoted header stays in the message of one finding', 'quoted', {}],
+  [
+    '[LN-293-9] a clean project with both options writes nothing',
+    'clean',
+    { noCheck: true, generateTrace: './trace-out' },
+  ],
+] as const;
 
 afterAll(cleanupProjects);
 
@@ -425,6 +494,165 @@ describe('check with the compiler lane', () => {
         },
       ]);
       expect(await listDir(dir, '.')).toStrictEqual(before);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  for (const [title, shape, options] of CONFIGURED_CASES) {
+    it(
+      title,
+      async () => {
+        const dir = await configuredProject(shape, options);
+        const before = await listDir(dir, '.');
+
+        const result = await valueOfOp(
+          check(await projectInfo(dir), { ...OPTIONS, typecheck: true }, realPorts),
+        );
+
+        const text =
+          shape === 'quoted'
+            ? `Type '"different"' is not assignable to type '"${QUOTED_HEADER}"'.`
+            : ASSIGN;
+        const expected =
+          shape === 'clean'
+            ? []
+            : [
+                {
+                  rule: 'tsc/TS2322',
+                  file: 'src/a.ts',
+                  line: 1,
+                  message: `${text} (column 14). Fix the type error; the compiler is the source of truth.`,
+                },
+              ];
+        expect([result.exitCode, result.findings, await listDir(dir, '.')]).toStrictEqual([
+          shape === 'clean' ? 0 : 1,
+          expected,
+          before,
+        ]);
+        if (shape === 'sentinel') {
+          expect(await listDir(dir, 'trace-out')).toStrictEqual(['trace.json']);
+          expect(await realPorts.fs.readText(`${dir}/trace-out/trace.json`)).toBe('keep');
+        }
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
+  }
+
+  it(
+    '[LN-293-10] an older selected compiler gets only the options that it supports',
+    async () => {
+      for (const [version, overrides] of [
+        ['4.0.8', []],
+        ['5.5.4', ['--generateTrace', 'null']],
+        ['5.6.3', ['--noCheck', 'false', '--generateTrace', 'null']],
+      ] as const) {
+        const dir = await makeProject({
+          'package.json': PLAIN_PACKAGE,
+          'node_modules/typescript/package.json': JSON.stringify({ name: 'typescript', version }),
+          'node_modules/typescript/bin/tsc': '',
+        });
+        const calls: string[][] = [];
+        const exec: Exec = {
+          run: async (_command, args) => {
+            calls.push(args.slice(1));
+            return Promise.resolve({ code: 0, stdout: '', stderr: '' });
+          },
+        };
+
+        await valueOfOp(
+          tscLane.run({
+            project: await projectInfo(dir),
+            ports: { ...realPorts, exec },
+            presets: [],
+            airlockFolder: undefined,
+          }),
+        );
+
+        expect(calls).toStrictEqual([
+          [
+            '--noEmit',
+            '--pretty',
+            'false',
+            '--incremental',
+            '--tsBuildInfoFile',
+            devNull,
+            ...overrides,
+            '-p',
+            'tsconfig.json',
+          ],
+        ]);
+      }
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[LN-293-11] the airlock check also leaves no trace directory with the lane on',
+    async () => {
+      const dir = await makeProject({
+        'package.json': PLAIN_PACKAGE,
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {
+            noCheck: true,
+            generateTrace: './trace-out',
+            target: 'es2023',
+            types: [],
+          },
+          include: ['src', 'airlocks'],
+        }),
+        'src/a.ts': 'export const count = 1;\n',
+        'airlocks/http.ts': [
+          "export type HttpError = { readonly kind: 'timeout' };",
+          "export const classify = (): HttpError | { readonly kind: 'other' } => ({ kind: 'other' });",
+          '',
+        ].join('\n'),
+      });
+      const before = await listDir(dir, '.');
+
+      const result = await valueOfOp(
+        check(await projectInfo(dir), { ...OPTIONS, typecheck: true }, realPorts),
+      );
+
+      expect([
+        result.exitCode,
+        result.findings.filter((entry) => entry.rule === 'CK-06').map((entry) => entry.file),
+        await listDir(dir, '.'),
+        await listDir(dir, 'airlocks'),
+      ]).toStrictEqual([1, ['airlocks/http.ts'], before, ['http.ts']]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[LN-293-12] the real compiler quotes a header on an indented line of one finding',
+    async () => {
+      const dir = await makeProject({
+        'package.json': PLAIN_PACKAGE,
+        'src/a.ts': [
+          "const source: { readonly a: 'different' } = { a: 'different' };",
+          `export const message: { readonly a: '${QUOTED_HEADER}' } = source;`,
+          '',
+        ].join('\n'),
+      });
+
+      const result = await valueOfOp(
+        check(await projectInfo(dir), { ...OPTIONS, typecheck: true }, realPorts),
+      );
+
+      const text = [
+        `Type '{ readonly a: "different"; }' is not assignable to type '{ readonly a: "${QUOTED_HEADER}"; }'.`,
+        "Types of property 'a' are incompatible.",
+        `Type '"different"' is not assignable to type '"${QUOTED_HEADER}"'.`,
+      ].join(' ');
+      expect(result.findings).toStrictEqual([
+        {
+          rule: 'tsc/TS2322',
+          file: 'src/a.ts',
+          line: 2,
+          message: `${text} (column 14). Fix the type error; the compiler is the source of truth.`,
+        },
+      ]);
+      expect(result.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
