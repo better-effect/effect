@@ -30,7 +30,7 @@ rslint --max-warnings 0 .
 | `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
 | `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
 | `no-comments`                  | warn for the repository; enforced on touched files                                                             |
-| `no-generic-airlock`           | warn for the repository; enforced on touched files                                                             |
+| `no-settled-as-catch`          | warn for the repository; enforced on touched files                                                             |
 | `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
