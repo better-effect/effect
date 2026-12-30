@@ -21,4 +21,6 @@ export type CloseEnd = 'closed' | 'changed' | 'reopened' | 'claimed' | Hold;
 export const closeWithEvidence: (
   ports: Pick<JobPassPorts, 'tracker' | 'clock'>,
   input: CloseInput,
-) => Op<CloseEnd, TrackerError> = () => notImplemented();
+) => Op<CloseEnd, TrackerError> = () => {
+  return notImplemented();
+};

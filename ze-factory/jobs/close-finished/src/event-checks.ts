@@ -23,7 +23,10 @@ export interface Happened {
 export const eventCheckOf: (issue: {
   readonly title: string;
   readonly body: string;
-}) => EventCheck | 'none' | 'unclear' = () => notImplemented();
+}) => EventCheck | 'none' | 'unclear' = () => {
+  return notImplemented();
+};
 
-export const judgeEvent: (check: EventCheck, facts: EventFacts) => Happened | undefined = () =>
-  notImplemented();
+export const judgeEvent: (check: EventCheck, facts: EventFacts) => Happened | undefined = () => {
+  return notImplemented();
+};

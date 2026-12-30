@@ -21,4 +21,6 @@ export interface SettledClose {
 
 export type Settled = SettledClose | 'young' | Hold | undefined;
 
-export const settledCloseOf: (item: SettledItem) => Settled = () => notImplemented();
+export const settledCloseOf: (item: SettledItem) => Settled = () => {
+  return notImplemented();
+};

@@ -37,7 +37,9 @@ export function toComment(row: unknown, trust: AuthorTrust): TrackerComment | un
 export const toIssueStanding: (
   row: unknown,
   trust: AuthorTrust,
-) => IssueStanding | undefined = () => notImplemented();
+) => IssueStanding | undefined = () => {
+  return notImplemented();
+};
 
 export function toReview(row: unknown, trust: AuthorTrust): TrackerReview | undefined {
   if (!isRecord(row)) return undefined;

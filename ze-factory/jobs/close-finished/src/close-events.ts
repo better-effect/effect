@@ -26,4 +26,6 @@ export const closeEvents: (
   ports: JobPassPorts,
   pass: JobPass,
   board: Board,
-) => Op<readonly EventResult[], JobFault> = () => notImplemented();
+) => Op<readonly EventResult[], JobFault> = () => {
+  return notImplemented();
+};
