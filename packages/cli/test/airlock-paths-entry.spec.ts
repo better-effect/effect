@@ -123,6 +123,10 @@ describe('airlock library paths entry', () => {
         `{\n  "compilerOptions": {\n    "paths": { ${ENTRY} } /* aliases */\n  }\n}\n`,
       ],
       [
+        '{ "compilerOptions": { "paths": { /* none */ } } }',
+        `{ "compilerOptions": { "paths": { ${ENTRY} /* none */ } } }`,
+      ],
+      [
         '{\n  "compilerOptions": {\n    "paths": { "a/*": ["./a/*"], "b/*": ["./b/*"] } // libs\n  }\n}\n',
         `{\n  "compilerOptions": {\n    "paths": { "a/*": ["./a/*"], "b/*": ["./b/*"], ${ENTRY} } // libs\n  }\n}\n`,
       ],
@@ -240,10 +244,12 @@ describe('airlock library paths entry', () => {
       ['apps/web', '../../libs/airlocks/src/*.ts'],
     ] as const) {
       const before = `{ "compilerOptions": { "baseUrl": "${root}" } }`;
+      const after = `{ "compilerOptions": { "baseUrl": "${root}", "paths": { "${KEY}": ["${path}"] } } }`;
       expect(pathsEntry(BASE_FILE, before, TARGET), root).toStrictEqual({
         kind: 'added',
-        text: `{ "compilerOptions": { "baseUrl": "${root}", "paths": { "${KEY}": ["${path}"] } } }`,
+        text: after,
       });
+      expect(pathsEntry(BASE_FILE, after, TARGET), root).toStrictEqual({ kind: 'present' });
     }
     expect(
       pathsEntry(
@@ -281,6 +287,10 @@ describe('airlock library paths entry', () => {
       [
         config({ paths: { [KEY]: ['./libs/airlocks/src/*'] } }),
         'its path for @acme/airlocks does not end in /*.ts',
+      ],
+      [
+        config({ baseUrl: 'apps', paths: { [KEY]: [VALUE] } }),
+        'its paths already map @acme/airlocks to another place',
       ],
     ] as const) {
       expect(pathsEntry(BASE_FILE, text, TARGET), text).toStrictEqual({ kind: 'refused', reason });
@@ -371,9 +381,9 @@ describe('airlock library paths entry', () => {
       ],
       { file: APP_MAIN, importStyle: 'packages', extension: '.ts', airlocks },
     );
-    expect(fixed.text?.split('\n').filter((line) => line.includes('airlocks'))).toStrictEqual([
-      NAMED_IMPORT,
-    ]);
+    expect(fixed.text?.split('\n')[0]).toBe(
+      `import { airlock } from '@better-effect/core'; ${NAMED_IMPORT}`,
+    );
   });
 
   it('[PTE-11] a rejected rename of the config stops the run, and the next run adds the entry', async () => {
