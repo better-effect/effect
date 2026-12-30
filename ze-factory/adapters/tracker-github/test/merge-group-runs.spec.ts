@@ -44,7 +44,13 @@ describe('runs of the merge groups: unit tests generated from this BDD descripti
       row({ id: 4, conclusion: 'timed_out' }),
       row({ id: 5, conclusion: 'cancelled' }),
     ];
-    const done = await portOf(rows).port.mergeGroupRuns(SINCE)({});
+    const { port, seen } = portOf(rows);
+    const done = await port.mergeGroupRuns(SINCE)({});
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('--paginate');
+    expect(seen[0]).toMatch(
+      /repos\/octo\/repo\/actions\/runs\?event=merge_group&per_page=100&created=%3E%3D2026-12-26T00(?::|%3A)00(?::|%3A)00Z( |$)/u,
+    );
     const runs = done.kind === 'ok' ? done.value : [];
     expect(runs.map(({ state }) => state)).toStrictEqual([
       'failed',
@@ -77,7 +83,7 @@ describe('runs of the merge groups: unit tests generated from this BDD descripti
 
   it('[ADTG-5264-4] a row with no head is unreadable (invalid)', async () => {
     const done = await portOf([row({ head_sha: undefined })]).port.mergeGroupRuns(SINCE)({});
-    expect(done.kind).toBe('failure');
+    expect(done.kind === 'failure' ? done.error.class : done.kind).toBe('unrecognized');
   });
 
   it('[ADTG-5264-5] [regression] groupRuns sends the same call as before (valid)', async () => {

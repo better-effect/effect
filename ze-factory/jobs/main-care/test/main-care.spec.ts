@@ -10,6 +10,7 @@ import {
   THREE,
   filedIn,
   groupRun,
+  issueOf,
   mainCareKit,
   postedIn,
   pullOf,
@@ -71,6 +72,9 @@ describe('a pass of the main-care job: unit tests generated from this BDD descri
     expect(summary).toContain('the time of the pass is over');
     expect(rig.logReads).toStrictEqual([1]);
     expect(filedIn(rig.tracker)).toStrictEqual([]);
+    await pass(rig);
+    expect(rig.logReads).toStrictEqual([1, 2, 3]);
+    expect(filedIn(rig.tracker)).toHaveLength(1);
   });
 
   it('[QFJ-06] one log that cannot be read is skipped with no note and read by the next pass (exceptional)', async () => {
@@ -150,9 +154,15 @@ describe('a pass of the main-care job: unit tests generated from this BDD descri
     );
     expect(filedIn(rig.tracker)).toStrictEqual([]);
     expect(postedIn(rig.tracker)).toStrictEqual([]);
+
+    const known = issueOf(5131, { title: 'HVQ-206 times out' });
+    const held = mainCareKit({ rights: [], seed: { issues: [known] } });
+    expect(await pass(held)).toContain('no right file-p0 for `test zf-heavy-queue:test HVQ-206`');
+    expect(filedIn(held.tracker)).toStrictEqual([]);
+    expect(postedIn(held.tracker)).toStrictEqual([]);
   });
 
-  it('[QFJ-15] three pull requests that each fail a gate on their own file, named after 900 other files, share no cause (invalid)', async () => {
+  it('[QFJ-15] pull requests that fail a gate on their own file, named after 900 others, or whose head has a pending check, share no cause (invalid)', async () => {
     const old = Array.from({ length: 900 }, (_, at) => ` - src/old-${String(at)}.ts [5:1 - 13:4]`);
     const log = (own: string) =>
       [
@@ -166,6 +176,14 @@ describe('a pass of the main-care job: unit tests generated from this BDD descri
       files: { 11: ['packages/src/a.ts'], 12: ['packages/src/b.ts'], 13: ['packages/src/c.ts'] },
     });
     expect(await pass(rig)).toBe(
+      'read 3 failed queue runs; 0 outside their pull request; no shared cause',
+    );
+
+    const red = THREE.map((run) =>
+      pullOf(run.pull, { checks: [{ name: 'unit', status: 'pending', link: '', runId: null }] }),
+    );
+    const waiting = mainCareKit({ seed: { pulls: red } });
+    expect(await pass(waiting)).toBe(
       'read 3 failed queue runs; 0 outside their pull request; no shared cause',
     );
   });
