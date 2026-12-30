@@ -41,6 +41,7 @@ describe('the update of a branch in green: unit tests generated from this BDD de
     const plan = await passOf(r);
     expect(updated(r)).toStrictEqual([80]);
     expect(summaryText(plan)).toContain('1 updated');
+    expect(summaryText(plan)).not.toContain('not read');
     const counted = r.git.calls.filter((call) => call.method === 'countCommits');
     expect(counted.map((call) => call.args)).toContainEqual([
       r.ports.setup.mainClone,
@@ -151,8 +152,24 @@ describe('the update of a branch in green: unit tests generated from this BDD de
       issues: [green(7), green(8), green(9)],
     });
     r.tracker.failNext('updateBranch', 'outage', { applied: true });
-    await passOf(r);
+    const plan = await passOf(r);
     expect(updated(r)).toStrictEqual([70, 80]);
+    expect(summaryText(plan)).toContain('1 updated');
+    const single = rig({ pulls: [pullFor(7)], issues: [green(7)] });
+    single.tracker.failNext('updateBranch', 'outage', { applied: true });
+    expect(summaryText(await passOf(single))).not.toContain('updated');
+    const gone = rig({ pulls: [pullFor(7), pullFor(9)], issues: [green(7), green(9)] });
+    gone.tracker.failNext('updateBranch', 'outage', { applied: true });
+    let sent = false;
+    gone.tracker.before('updateBranch', () => {
+      sent = true;
+    });
+    const git: typeof gone.git = {
+      ...gone.git,
+      remoteHead: (branch) => gone.git.remoteHead(sent ? 'work-90' : branch),
+    };
+    const moved = await passOf({ ...gone, git, ports: { ...gone.ports, git } });
+    expect(summaryText(moved)).toContain('2 updated');
   });
 
   it('[PCL-28] an open blocker and a label that keeps the issue for others stop the update, and a closed blocker does not (invalid, valid)', async () => {
@@ -180,6 +197,13 @@ describe('the update of a branch in green: unit tests generated from this BDD de
     expect(updated(r)).toStrictEqual([80]);
     expect(factsOfRow(plan, 70)).toStrictEqual(['not-read']);
     expect(summaryText(plan)).toContain('1 updated, 1 not read');
+    for (const method of ['comments', 'mergeCheck'] as const) {
+      const unread = beside({});
+      if (method === 'comments') unread.tracker.failNext(method, 'outage');
+      else unread.git.failNext(method, 'fatal: bad object');
+      await passOf(unread);
+      expect(updated(unread)).toStrictEqual([80]);
+    }
   });
 
   it('[PCL-30] a pass that may not go on after its reads updates nothing (exceptional)', async () => {

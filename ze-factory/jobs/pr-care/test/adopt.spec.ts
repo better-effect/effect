@@ -50,6 +50,12 @@ describe('the adoption of an issue: unit tests generated from this BDD descripti
       { method: 'addLabel', args: [7, 'stage:plan'] },
     ]);
     expect(summaryText(plan)).toContain('1 adopted');
+    expect(r.log.events.filter((event) => event.event === 'pr-care-conflict')).toStrictEqual([]);
+    const both = rig({
+      pulls: [{ number: 70, body: 'Fixes #7' }, pullFor(9)],
+      issues: [bare(7), bare(9)],
+    });
+    expect(summaryText(await passOf(both))).toContain('1 linked, 1 adopted');
     r.board.issues = r.board.issues.map((issue) => ({ ...issue, labels: ['stage:plan'] }));
     const second = await passOf(r);
     expect(writesOf(r)).toHaveLength(2);
@@ -63,6 +69,7 @@ describe('the adoption of an issue: unit tests generated from this BDD descripti
     });
     const plan = await passOf(r);
     expect(adopted(r)).toStrictEqual([9]);
+    expect(summaryText(plan)).toContain(', 1 adopted,');
     expect(factsOfRow(plan, 70)).toStrictEqual(['for-a-person']);
     expect(factsOfRow(plan, 80)).toStrictEqual(['for-a-person']);
   });
@@ -107,11 +114,18 @@ describe('the adoption of an issue: unit tests generated from this BDD descripti
       { body: 'Do not start this.' },
       { body: 'Not yet.' },
       { body: 'It is on hold.' },
+      { body: 'Change it by hand.' },
+      { body: 'Ask two persons.' },
+      { body: 'Both desks.' },
+      { body: 'Read the manuals.' },
     ];
     const issues = texts.map((patch, at) => bare(at + 1, patch));
     const r = rig({
       pulls: [...issues.map((issue) => pullFor(issue.number)), pullFor(90)],
-      issues: [...issues, bare(90, { body: 'The handler reads the manifest of a desktop app.' })],
+      issues: [
+        ...issues,
+        bare(90, { body: 'The handler reads the manifest of an inhuman desktop app.' }),
+      ],
     });
     const plan = await passOf(r);
     expect(adopted(r)).toStrictEqual([90]);
@@ -232,6 +246,11 @@ describe('the adoption of an issue: unit tests generated from this BDD descripti
     }
     expect(writesOf(r)).toHaveLength(2);
     expect(r.stored.value).toStrictEqual({ version: 1, labelled: [70] });
+    const old = Array.from({ length: 200 }, (_, at) => 1000 + at);
+    const full = one();
+    full.stored.value = { version: 1, labelled: [...old, '70'] };
+    await passOf(full);
+    expect(full.stored.value).toStrictEqual({ version: 1, labelled: [...old.slice(1), 70] });
   });
 
   it('[PCL-25] a marker with no note gets its label for 1 hour and not later, a marker of a stranger counts for nothing, and a store of another form counts as empty (valid, invalid)', async () => {
