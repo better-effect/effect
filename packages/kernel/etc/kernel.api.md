@@ -60,7 +60,7 @@ export interface AllOptions {
 // @public (undocumented)
 export type AnyOp = Op<unknown, unknown, never>;
 
-// @public (undocumented)
+// @public
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
@@ -264,7 +264,7 @@ export function ok<A>(value: A): Ok<A>;
 // @public (undocumented)
 export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
-// @public (undocumented)
+// @public
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
 // @public (undocumented)
@@ -440,7 +440,7 @@ export interface ScopeOptions {
     readonly onExit?: 'abort' | 'join';
 }
 
-// @public (undocumented)
+// @public
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)

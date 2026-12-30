@@ -165,6 +165,8 @@ export interface CheckOptions {
     // (undocumented)
     readonly strict: boolean;
     // (undocumented)
+    readonly typecheck?: boolean;
+    // (undocumented)
     readonly yes?: boolean;
 }
 
