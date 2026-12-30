@@ -7,9 +7,12 @@
     "types": ["node"],
     "isolatedDeclarations": false
   },
-  "include": ["config/**/*.ts", "scripts/**/*.ts", "lint-local/**/*.ts"],
+  "include": ["scripts/**/*.ts", "lint-local/**/*.ts"],
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
+    {
+      "path": "../packages/tools/worker-report/tsconfig.lib.json"
+    },
     {
       "path": "../packages/tools/io/tsconfig.lib.json"
     },
@@ -21,9 +24,6 @@
     },
     {
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/tools/worker-report/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/otel-report/tsconfig.lib.json"
