@@ -12,6 +12,7 @@
     "@better-effect/kernel-boundary": "fbc3349803867582",
     "@better-effect/max-wrapper-depth": "ed69d1d594309d2d",
     "@better-effect/migrate-cache": "ed69d1d594309d2d",
+    "@better-effect/migrate-cli": "ed69d1d594309d2d",
     "@better-effect/migrate-combinators": "ed69d1d594309d2d",
     "@better-effect/migrate-concurrency": "ed69d1d594309d2d",
     "@better-effect/migrate-error-handling": "ed69d1d594309d2d",

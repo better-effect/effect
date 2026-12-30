@@ -33,6 +33,7 @@
     "@better-effect/migrate-imports": "error",
     "@better-effect/migrate-pipe": "error",
     "@better-effect/migrate-schema": "error",
+    "@better-effect/migrate-cli": "error",
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
     "@better-effect/no-foreign-fail": "error",
