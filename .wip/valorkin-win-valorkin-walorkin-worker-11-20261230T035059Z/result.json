@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261230T035059Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Completes G02 of the research: files a node guard lint rule and a no-shared-copy coverage extension, both after dedup #5461, posts the G02 group comment and table batch 65. Only G11 stays open (#5421 lacks the full pnpm check). Next run copies the G02 comment into a record issue.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "guard",
+      "title": "feat(lint): a repository rule reports a hand-written node guard that a kit reader covers (#2812 G02)",
+      "bodyFile": "bodies/lint-node-guard.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "file-issue",
+      "id": "shared",
+      "title": "feat(lint): local/no-shared-copy covers the AST readers of the lint kit (#2812 G02)",
+      "bodyFile": "bodies/lint-shared-copy.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/notice.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g02.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md"
+    ],
+    "offPath": []
+  }
+}
