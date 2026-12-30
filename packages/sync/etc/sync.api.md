@@ -4,6 +4,18 @@
 
 ```ts
 
+import type { Op } from '@better-effect/kernel';
+import type { Scope } from '@better-effect/kernel';
+import type { Task } from '@better-effect/kernel';
+
+// @public
+export interface AcquireOptions {
+    // (undocumented)
+    readonly permits?: number;
+    // (undocumented)
+    readonly signal?: AbortSignal;
+}
+
 // @public
 export interface Channel<T extends Item> extends Sender<T>, Receiver<T> {
     // (undocumented)
@@ -31,6 +43,12 @@ export interface CloseOptions {
     // (undocumented)
     readonly reason?: unknown;
 }
+
+// @public
+export const DEFAULT_IF_BUSY = "replace";
+
+// @public
+export const DEFAULT_PERMITS = 1;
 
 // @public
 export interface Gate {
@@ -74,6 +92,12 @@ export type Item = string | number | boolean | bigint | symbol | object | null;
 export type Overflow = 'wait' | 'drop' | 'slide';
 
 // @public
+export interface Permit extends Disposable {
+    // (undocumented)
+    readonly permits: number;
+}
+
+// @public
 export interface ReceiveOptions {
     // (undocumented)
     readonly signal?: AbortSignal;
@@ -98,6 +122,19 @@ export interface Receiver<T extends Item> extends AsyncIterable<T> {
 }
 
 // @public
+export interface Semaphore {
+    // (undocumented)
+    readonly acquire: (options?: AcquireOptions) => Promise<Permit>;
+    // (undocumented)
+    readonly available: number;
+    // (undocumented)
+    readonly resize: (capacity: number) => void;
+}
+
+// @public
+export function semaphore(capacity: number): Semaphore;
+
+// @public
 export interface Sender<T extends Item> {
     // (undocumented)
     readonly close: (options?: CloseOptions) => boolean;
@@ -118,9 +155,55 @@ export interface SendOptions {
 }
 
 // @public
+export interface TaskMap<E, R> extends Disposable {
+    // (undocumented)
+    readonly abort: (reason?: unknown) => Promise<void>;
+    // (undocumented)
+    readonly delete: (key: PropertyKey, reason?: unknown) => boolean;
+    // (undocumented)
+    readonly get: (key: PropertyKey) => Task<unknown, E> | undefined;
+    // (undocumented)
+    readonly has: (key: PropertyKey) => boolean;
+    // (undocumented)
+    readonly run: <A>(key: PropertyKey, target: Op<A, E, R>, options?: TaskRunOptions) => Task<A, E>;
+    // (undocumented)
+    readonly size: number;
+    // (undocumented)
+    readonly whenEmpty: (options?: WhenEmptyOptions) => Promise<void>;
+}
+
+// @public
+export function taskMap<E, R>(scope: Scope<E, R>): TaskMap<E, R>;
+
+// @public
+export interface TaskRunOptions {
+    // (undocumented)
+    readonly ifBusy?: 'replace' | 'skip';
+    // (undocumented)
+    readonly signal?: AbortSignal;
+}
+
+// @public
+export interface TaskSlot<E, R> extends Disposable, Pick<TaskMap<E, R>, 'abort' | 'whenEmpty'> {
+    // (undocumented)
+    readonly current: Task<unknown, E> | undefined;
+    // (undocumented)
+    readonly run: <A>(target: Op<A, E, R>, options?: TaskRunOptions) => Task<A, E>;
+}
+
+// @public
+export function taskSlot<E, R>(scope: Scope<E, R>): TaskSlot<E, R>;
+
+// @public
 export interface TryReceiveAllOptions {
     // (undocumented)
     readonly max?: number;
+}
+
+// @public
+export interface WhenEmptyOptions {
+    // (undocumented)
+    readonly signal?: AbortSignal;
 }
 
 // (No @packageDocumentation comment for this package)

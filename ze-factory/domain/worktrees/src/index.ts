@@ -1,4 +1,5 @@
 export { standOnBase } from './base-stand.ts';
+export { settingsOf } from './scratch-convert.ts';
 export { BASE_FETCH_WAITS_MS } from './base-stand.ts';
 export type { BaseStand, NewerSelf } from './base-stand.ts';
 export { PREPARE_STEPS, HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';

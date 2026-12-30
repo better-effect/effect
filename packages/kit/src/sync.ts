@@ -1,5 +1,16 @@
-export { CHANNEL_DEFAULTS, GATE_DEFAULTS, channel, gate } from '@better-effect/sync';
+export {
+  CHANNEL_DEFAULTS,
+  DEFAULT_IF_BUSY,
+  DEFAULT_PERMITS,
+  GATE_DEFAULTS,
+  channel,
+  gate,
+  semaphore,
+  taskMap,
+  taskSlot,
+} from '@better-effect/sync';
 export type {
+  AcquireOptions,
   Channel,
   ChannelOptions,
   CloseOptions,
@@ -9,9 +20,15 @@ export type {
   HandOff,
   Item,
   Overflow,
+  Permit,
   ReceiveOptions,
   Receiver,
+  Semaphore,
   SendOptions,
   Sender,
+  TaskMap,
+  TaskRunOptions,
+  TaskSlot,
   TryReceiveAllOptions,
+  WhenEmptyOptions,
 } from '@better-effect/sync';

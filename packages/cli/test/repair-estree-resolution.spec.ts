@@ -2,8 +2,9 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { callSpecOf } from '@better-effect/lint';
-import type { NodeRecord } from '@better-effect/lint';
+import { isRecord } from '@better-effect/kernel/guards';
+import { callSpecOf } from '@better-effect/lint/internal';
+import type { NodeRecord } from '@better-effect/lint/internal';
 import { repairLoop } from '../src/repair.ts';
 import type { RepairResult } from '../src/repair.ts';
 import type { Ports } from '../src/ports.ts';
@@ -84,20 +85,16 @@ function onlyView(source: string): { readonly file: ts.SourceFile; readonly view
   return { file, view };
 }
 
-function isNodeRecord(value: unknown): value is NodeRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function child(node: NodeRecord, key: string): NodeRecord {
   const value = node[key];
-  if (!isNodeRecord(value)) return stop(`no record under ${key}`);
+  if (!isRecord(value)) return stop(`no record under ${key}`);
   return value;
 }
 
 function firstArgument(node: NodeRecord): NodeRecord {
   const value = node['arguments'];
   const first: unknown = Array.isArray(value) ? value[0] : undefined;
-  if (!isNodeRecord(first)) return stop('no first argument');
+  if (!isRecord(first)) return stop('no first argument');
   return first;
 }
 

@@ -5,7 +5,7 @@ import type { Op } from '@better-effect/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import ts from 'typescript';
 import { attempt } from '../airlocks/attempt.ts';
-import type { DepSource, UsedImport } from '../deps.ts';
+import type { DepSource, UsedImport } from '../deps-types.ts';
 import type { Ports } from '../ports.ts';
 import type { ProjectInfo } from '../types.ts';
 import type { UpgradeOptions } from '../upgrade.ts';
@@ -25,6 +25,16 @@ const TEST_FILE = Object.freeze(
 );
 const TRACKED_SPECIFIER = Object.freeze(/^(?:@better-effect\/|zod(?:\/|$))/);
 
+function specifiersOf(text: string, file: string): readonly string[] {
+  const scanned = ts.preProcessFile(text, true, true).importedFiles.map((found) => found.fileName);
+  const { statements } = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  const reExported = statements.flatMap((statement) => {
+    if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier === undefined) return [];
+    return ts.isStringLiteral(statement.moduleSpecifier) ? [statement.moduleSpecifier.text] : [];
+  });
+  return [...scanned, ...reExported];
+}
+
 export const usedImports = (
   cwd: string,
   files: readonly string[],
@@ -34,7 +44,7 @@ export const usedImports = (
     const production = new Map<string, boolean>();
     for (const file of files) {
       const text = await ctx.use(readOr(ports, join(cwd, file), ''));
-      for (const { fileName: specifier } of ts.preProcessFile(text, true, true).importedFiles) {
+      for (const specifier of specifiersOf(text, file)) {
         if (!TRACKED_SPECIFIER.test(specifier)) continue;
         production.set(specifier, (production.get(specifier) ?? false) || !TEST_FILE.test(file));
       }

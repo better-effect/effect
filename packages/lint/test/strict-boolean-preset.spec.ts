@@ -123,6 +123,9 @@ describe('strict-type-checked strict-boolean-expressions (DL-464)', () => {
     expect(sharedOptions()).toBeDefined();
     expect(entry?.options).toStrictEqual([sharedOptions()]);
     expect(entry?.note).toContain('`if (items.length > 0)`');
+    expect(entry?.note).toContain(
+      'A nullable boolean or a nullable object may stand alone in a condition.',
+    );
     expect(borrowed.typed.filter((rule) => rule.id === RULE_ID)).toHaveLength(1);
     expect(borrowed.recommended.some((rule) => rule.id === RULE_ID)).toBe(false);
   });

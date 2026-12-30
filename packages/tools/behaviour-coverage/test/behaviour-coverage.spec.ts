@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseRows, scanSpecIDs } from '../src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import {
   COVERAGE_ARGS,
   CORE_ROWS,
@@ -29,7 +29,7 @@ const DEMO_SPEC_PATH = `${DEFAULT_PACKAGES_ROOT}/${DEMO_SPEC}`;
 registerBehaviourHooks();
 
 async function reportIn(text: string): Promise<unknown> {
-  return valueOf(await parseJson(text, 'the JSON report'));
+  return assertOk(await parseJson(text, 'the JSON report'));
 }
 
 function pendingTree(): string {
@@ -172,13 +172,13 @@ describe('behaviour-coverage', () => {
     ]);
   });
 
-  it('[BC-13][regression] default ledger is the 2,152-row ledger', () => {
+  it('[BC-13][regression] default ledger is the 2,156-row ledger', () => {
     expect(DEFAULT_LEDGER).toBe('docs/specs/behaviour-ledger-all.jsonl');
     const repoRoot = path.resolve(import.meta.dirname, '../../../..');
     const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
       .split('\n')
       .filter((line) => line.trim().length > 0);
-    expect(lines).toHaveLength(2152);
+    expect(lines).toHaveLength(2156);
   });
 
   it('[BC-14] each location is a required argument: a run without one ends with exit 2', async () => {

@@ -46,10 +46,15 @@ const MODULE_MEMBER_MESSAGES: ReadonlyMap<string, string> = new Map([
   ['ManagedRuntime', 'fallbackManagedRuntime'],
 ]);
 
-const READ_BY_GENERATOR = 'Clock.currentTimeMillis';
+const READ_BY_GENERATOR: ReadonlySet<string> = new Set([
+  'Clock.currentTimeMillis',
+  'Random.next',
+  'Random.nextBoolean',
+  'Random.nextInt',
+]);
 
 const REWRITTEN_WITHOUT_CALL: ReadonlySet<string> = new Set([
-  READ_BY_GENERATOR,
+  ...READ_BY_GENERATOR,
   'Duration.zero',
   'Schema.String',
   'Option.some',
@@ -232,7 +237,7 @@ function replacementOf(module: string, member: string): string {
 
 function isRewrittenWithoutCall(node: NodeRecord, key: string, bindings: Bindings): boolean {
   if (!REWRITTEN_WITHOUT_CALL.has(key)) return false;
-  if (key === READ_BY_GENERATOR && isInsideEffectGenerator(asNode(node), bindings)) {
+  if (READ_BY_GENERATOR.has(key) && isInsideEffectGenerator(asNode(node), bindings)) {
     return parentOf(node)?.['type'] === 'YieldExpression';
   }
   return node['type'] === 'MemberExpression';

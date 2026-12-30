@@ -1,5 +1,5 @@
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { BOT_SUFFIX, NO_TRUSTED_LOGINS, ownerOfBot } from './acting-login.ts';
 import type { AuthorTrust } from './acting-login.ts';
 
@@ -27,9 +27,7 @@ export function withOwnLogin(trust: AuthorTrust, login: string): AuthorTrust {
 }
 
 export function trustOfConfig(text: string): AuthorTrust {
-  const parsed = parseJson(text);
-  const github =
-    parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['github'] : undefined;
+  const github = recordOfJSON(text)?.['github'];
   const listed = isRecord(github) ? github['actsFor'] : undefined;
   if (!isRecord(listed)) return NO_TRUSTED_LOGINS;
   const pairs = Object.entries(listed).flatMap(([bot, login]): (readonly [string, string])[] =>

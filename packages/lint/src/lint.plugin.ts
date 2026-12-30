@@ -19,7 +19,6 @@ export {
   DEFAULT_STRICT_MAX_DEPTH,
   DEFAULT_STRICT_MAX_LINES_PER_FUNCTION,
 } from './limits.ts';
-export { KNOWN_NAMES } from './mapping.ts';
 export type {
   Confidence,
   FixKind,
@@ -27,17 +26,12 @@ export type {
   GeneratedModuleID,
   GroupID,
   GuideAnchor,
-  KnownName,
   MappingEntry,
   RuleID,
   SiteOutcome,
   TargetPackage,
 } from './mapping/entry-types.ts';
 export type { RuleHints } from './kit/cross-file-hints.ts';
-export { callSpecOf } from './rules/migrate-combinators/suggest.ts';
-export type { CallSpec, TextOf } from './rules/migrate-combinators/suggest.ts';
-export type { CoreCallee } from './kit/core-callee.ts';
-export type { NodeRecord } from './kit/ast.ts';
 export type {
   BetterEffectLintPlugin,
   QualifiedRuleName,

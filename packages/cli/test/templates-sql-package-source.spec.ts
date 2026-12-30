@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
@@ -19,13 +19,20 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
-import { EXTENSIONS, FAILURES_ID, IMPORT_STYLES } from './support/templates-sql-cases.ts';
+import {
+  EXTENSIONS,
+  FAILURES_ID,
+  IMPORT_STYLES,
+  PACKAGES_STYLE,
+} from './support/templates-sql-cases.ts';
 
 const PACKAGE_DIR = join(PACKAGES_DIR, 'sql-pg');
-const SOURCE_FILES: readonly string[] = ['failures.ts', 'classify.ts'];
+const SOURCE_FILES: readonly string[] = readdirSync(join(PACKAGE_DIR, 'src/airlock'))
+  .filter((file) => file.endsWith('.ts'))
+  .toSorted();
 const MAX_COLUMNS = 100;
 const IMPORT_LINE =
-  /^import (?:type )?\{ [^{}]+ \} from '(?:@better-effect\/core|\.\/failures\.ts)';$/u;
+  /^import (?:type )?\{ [^{}]+ \} from '(?:@better-effect\/core|\.\/[\w-]+\.ts)';$/u;
 const DOC_BLOCK = /^\/\*\* (.+) @see https:\/\/better-effect\.dev\/api\/sql-pg\/(\w+) \*\/$/gmu;
 
 const PUBLIC_NAMES: readonly string[] = [
@@ -62,6 +69,16 @@ const PROBE = [
   "const failure = toDatabaseFailure({ code: '23505' });",
   'process.stdout.write(failure.name);',
 ].join('\n');
+
+const TEMPLATE_PROBE = [
+  "import { sqlFailuresText } from './templates/sql-failures.ts';",
+  "process.stdout.write(sqlFailuresText({ importStyle: 'packages', extension: '.ts' }));",
+].join('\n');
+const TEMPLATE_FILES: readonly string[] = ['airlocks/package-text.ts', 'templates/sql-failures.ts'];
+const LINE_ENDS: readonly (readonly [string, string, string])[] = [
+  [' [regression]', 'LF', '\n'],
+  ['', 'CRLF', '\r\n'],
+];
 
 interface Generated {
   readonly label: string;
@@ -137,11 +154,36 @@ async function driftOf(project: ProjectInfo): Promise<readonly string[]> {
   return found.map(({ file }) => file);
 }
 
+async function textWithLineEnd(lineEnd: string): Promise<string> {
+  const packageDir = 'node_modules/@better-effect/sql-pg';
+  const sources = SOURCE_FILES.map((file) => {
+    const text = readSource(file).split(/\r?\n/u).join(lineEnd);
+    return [`${packageDir}/src/airlock/${file}`, text] as const;
+  });
+  const templates = TEMPLATE_FILES.map(
+    (file) => [file, readFileSync(join(PACKAGES_DIR, 'cli/src', file), 'utf8')] as const,
+  );
+  const dir = await makeProject({
+    'package.json': '{"type":"module"}',
+    'probe.ts': TEMPLATE_PROBE,
+    [`${packageDir}/package.json`]: readFileSync(join(PACKAGE_DIR, 'package.json'), 'utf8'),
+    ...Object.fromEntries([...sources, ...templates]),
+  });
+  await linkWorkspace(dir, ['core', 'kernel']);
+  const ran = await realPorts.exec.run(
+    process.execPath,
+    ['--conditions=@better-effect/source', 'probe.ts'],
+    dir,
+  );
+  expect(ran.code, ran.stderr).toBe(0);
+  return ran.stdout;
+}
+
 afterAll(cleanupProjects);
 
 describe('cli/templates-sql-package-source', () => {
   for (const file of SOURCE_FILES) {
-    it(`[SQF-01] [regression] each import of ${file} is one short line from core or ./failures.ts`, () => {
+    it(`[SQF-01] [regression] each import of ${file} is one short line from core or a file beside it`, () => {
       const lines = importLinesOf(readSource(file));
       expect(lines.length).toBeGreaterThan(0);
       for (const line of lines) {
@@ -152,15 +194,40 @@ describe('cli/templates-sql-package-source', () => {
   }
 
   it('[SQF-02] [regression] the generated text declares each of the sixteen public names once', () => {
-    for (const { label, text } of generatedTexts()) {
+    const texts = generatedTexts();
+    expect(texts).not.toHaveLength(0);
+    for (const { label, text } of texts) {
       for (const name of PUBLIC_NAMES) {
         expect(declarationsOf(name, text), `${name} in ${label}`).toBe(1);
       }
     }
   });
 
+  it('[SQF-948-1] [regression] the generated text exports the sixteen public names and nothing else', () => {
+    const exported = /^export (?:class|const|function|interface|type) (\w+)/gmu;
+    const texts = generatedTexts();
+    expect(texts).not.toHaveLength(0);
+    for (const { label, text } of texts) {
+      const names = [...text.matchAll(exported)].map((match) => match[1] ?? '');
+      expect(names.toSorted(), label).toStrictEqual(PUBLIC_NAMES.toSorted());
+    }
+  });
+
+  for (const [mark, label, lineEnd] of LINE_ENDS) {
+    it(
+      `[SQF-948-2]${mark} package sources with ${label} line ends give the same generated text`,
+      async () => {
+        const expected = sqlTemplate('sql-failures').text(PACKAGES_STYLE);
+        expect(await textWithLineEnd(lineEnd)).toBe(expected);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
+  }
+
   it('[SQF-03] [regression] the generated text imports neither the package nor a relative file', () => {
-    for (const { label, text } of generatedTexts()) {
+    const texts = generatedTexts();
+    expect(texts).not.toHaveLength(0);
+    for (const { label, text } of texts) {
       for (const line of importLinesOf(text)) {
         expect(line, label).not.toContain('@better-effect/sql-pg');
         expect(line, label).not.toMatch(/from '\.{1,2}\//u);
@@ -170,13 +237,17 @@ describe('cli/templates-sql-package-source', () => {
 
   it('[SQF-04] [regression] the first line names the package and its version', () => {
     const line = `// Generated by better-effect upgrade from @better-effect/sql-pg ${packageVersion()}. You own this file.`;
-    for (const { label, text } of generatedTexts()) {
+    const texts = generatedTexts();
+    expect(texts).not.toHaveLength(0);
+    for (const { label, text } of texts) {
       expect(text.split('\n')[0], label).toBe(line);
     }
   });
 
   it('[SQF-05] the second line is the one import of the generated text, from core or the kit', () => {
-    for (const { label, importStyle, text } of generatedTexts()) {
+    const texts = generatedTexts();
+    expect(texts).not.toHaveLength(0);
+    for (const { label, importStyle, text } of texts) {
       expect(text.split('\n')[1], label).toBe(CORE_IMPORTS[importStyle]);
       expect(importLinesOf(text), label).toStrictEqual([CORE_IMPORTS[importStyle]]);
     }

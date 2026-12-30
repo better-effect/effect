@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 197 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 199 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -30,6 +30,8 @@ rslint --max-warnings 0 .
 | `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
 | `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
 | `no-comments`                  | warn for the repository; enforced on touched files                                                             |
+| `no-generic-airlock`           | warn for the repository; enforced on touched files                                                             |
+| `no-settled-as-catch`          | warn for the repository; enforced on touched files                                                             |
 | `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
@@ -222,6 +224,14 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Call `invalidate(key)`, then call the memoised function again; see `#cache-memo`
 - This cache construction has a shape without an automatic rewrite
   - Fix: Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`
+- A batched request resolver becomes a batch loader
+  - Fix: Use `batch(loader, { maxBatch, window })` with one result for each key in key order; see `#cache-memo`
+- `Effect.request` is a call of the batched function
+  - Fix: Call `load(key)`; see `#cache-memo`
+- This request resolver has a shape without an automatic rewrite
+  - Fix: Write `batch(loader, { maxBatch, window })` by hand and return one result for each key in key order; see `#cache-memo`
+- The resolver of this request is not a batched function in this file
+  - Fix: Call `load(key)` on the function that `batch` returns; see `#cache-memo`
 
 ## migrate-combinators
 
@@ -372,7 +382,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - Effect Option has a representation as an optional value or a tagged union
   - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
 - This Option constructor has a direct representation
-  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some', value: T }` and `{ kind: 'none' }` for a tagged representation; see `#rule-migrate-option`
+  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some' as const, value: T }` and `{ kind: 'none' as const }` for a tagged representation; see `#rule-migrate-option`
 - This Option test has a direct representation
   - Fix: Compare a plain value with `undefined`; check `kind === 'some'` to test for a tagged value and `kind === 'none'` to test for absence; see `#rule-migrate-option`
 - This Option match has a direct conditional form
@@ -384,7 +394,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - This Option extractor has a direct value form
   - Fix: Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`
 - This Option use has a shape without a safe automatic rewrite
-  - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
+  - Fix: Rewrite each reported use of `Option`, `some`, `none`, `isSome`, `isNone`, `match`, `getOrElse`, `fromNullishOr`, `fromUndefinedOr`, `fromNullOr`, `getOrUndefined` and `getOrNull` by hand; see `#rule-migrate-option`
 - The type does not establish which Option representation is safe
   - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
 - Option truthiness also treats present falsy values as absent
@@ -482,6 +492,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Rewrite the check into `retryIf` on the value
 - This schedule has no `retry` counterpart yet
   - Fix: Write `times` and `delay` in the retry options by hand; see `#retry`
+- The predicate `{{predicate}}` cannot be read as a choice between error classes, and a wrong guess could stop a retry that is needed
+  - Fix: Give the failures that are safe to retry a class of their own by hand, and name it, as in `retryOnError: ['Unavailable']`; see `#retry`
 - This duration is not a constant
   - Fix: Pass the number of milliseconds as `delay`, computed by hand; see `#retry`
 
@@ -515,6 +527,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })`, with the function kept as it is; an exception it throws still propagates as a defect; see `#rule-migrate-schema`
 - This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue
   - Fix: Write a `z.check` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; see `#rule-migrate-schema`
+- This filter is an async or generator function: it returns a promise or an iterator, never `true` or a message
+  - Fix: Write a synchronous test, as in `z.refine<T>(test, { error: 'message' })`, and move async work out of the schema into the op that calls `decode(schema)(input)`; an exception the test throws still propagates as a defect; see `#rule-migrate-schema`
 - The decoded and encoded types come from the zod types
   - Fix: Write `z.infer<typeof S>` and `z.input<typeof S>`; see `#rule-migrate-schema`
 - Decoding unknown input is an op that fails with `ParseError`
@@ -612,8 +626,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write the millisecond value, e.g. `5_000`; see `#time`
 - The ambient clock is `now()` in the op context
   - Fix: Use `now()` instead of `Clock.currentTimeMillis`; see `#time`
+- Random numbers come from `random()` in the op context
+  - Fix: Use `random()` instead of `Random.next`, with plain arithmetic for a range; see `#time`
 - A pinned clock layer is a fake clock passed to the run
   - Fix: Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`
+- A seed is a fake random passed to the run, and it draws other values than Effect did
+  - Fix: Use `run(op, deps, { random: fakeRandom({ seed }) })` and update the expected values; see `#time`
 - TestClock moves with async mover calls
   - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`
 - This duration text is not a plain literal of the duration grammar
@@ -622,6 +640,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write the number of milliseconds by hand, e.g. `5_000`; see `#time`
 - This clock use has no automatic rewrite
   - Fix: Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`
+- This random use has no automatic rewrite
+  - Fix: Write it by hand over `random()` from the op context; see `#time`
 - The clock is provided to a runner that is not migrated yet
   - Fix: Keep this call as it is, because `migrate-run` converts the runner first, then run this rule again
 
@@ -917,6 +937,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
   - Fix: Rewrite it as `async` with `await use(...)`
 - An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions
   - Fix: Run `better-effect upgrade`; the `migrate-gen` rule converts the generator
+
+## no-generic-airlock
+
+Severity: error. Autofix: none. Presets: none.
+
+- The exported function `{{fn}}` runs its parameter `{{callback}}` through an airlock, so the library call stays in the caller and the border checks nothing
+  - Fix: wrap the library call itself in the airlock; use `settleSync` / `settle` in a caller that must run any callback
 
 ## no-generic-error
 
@@ -1266,6 +1293,23 @@ Severity: error. Autofix: none. Presets: none.
 
 - `{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do
   - Fix: check for the feature itself, as in `typeof Uint8Array.fromBase64 === 'function'`
+
+## no-settled-as-catch
+
+Severity: error. Autofix: none. Presets: none.
+
+- `Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: put the call in an `airlock` in `src/airlocks/`, start the op that it returns with `run`, and read the `kind` of the result
+- `Promise.allSettled` with one item in an op body is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: put the call in an `airlock` in `src/airlocks/`, await `use(settle(load))` with `load` as the op that it returns, and read the `kind` of the result
+- `Promise.allSettled` with one item in an `airlock` callback hides the error: `classify` never sees it, and no retry starts
+  - Fix: await the call itself in the callback of the `airlock`, and map its error in the `classify` option
+- `Promise.allSettled` around one `use` call is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: wrap the op in `settle`, as in `await use(settle(load))`, and read the `kind` of the result
+- `Promise.allSettled` around one `run` call hides its result: `run` already resolves to a result for a failure, an abort and a defect
+  - Fix: await the `run` call itself and read the `kind` of its result
+- `Promise.allSettled` around a `new Promise` that only resolves with a synchronous call is a hidden `catch`
+  - Fix: call `settleSync` with a function that makes the call, as in `settleSync(() => JSON.parse(text))`, and read the `kind` of the result
 
 ## no-shadow
 
@@ -1808,7 +1852,7 @@ Severity: error. Autofix: none. Presets: none.
 
 Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
 
-- A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness
+- A condition relies on truthiness and can mistake an empty string or zero for a missing value, while nullable booleans and objects are allowed
   - Fix: Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`
 
 ## suggest-extract

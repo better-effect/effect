@@ -24,7 +24,6 @@ import {
 } from './migrate-error-handling/recover.ts';
 import type { RecoverContext, RecoverPlan } from './migrate-error-handling/recover.ts';
 import { exitUsage } from './migrate-run/exit-usage.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -80,9 +79,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
         description: 'Replace Effect error handling combinators with recover, orElse and settle.',
         url: guideURL('error-handling'),
       },
-      messages: messagesOf('migrate-error-handling'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
 

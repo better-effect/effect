@@ -36,11 +36,10 @@ import {
   agentNameOf,
   dogfoodLine,
   runFixSteps,
-  scopeFixes,
   scopedCount,
 } from './check/fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
-import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
+import { leftOutLines, resolveScope, scopeFixes } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
 import { lintSources } from './check/lint.ts';
 import { airlockPlacementOf } from './init/placement.ts';

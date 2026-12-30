@@ -80,7 +80,7 @@ pnpm exec better-effect upgrade --report-dir reports/migration
 
 ## check
 
-Run it in the root folder of the project. It looks for Effect code that is left and for lint findings. The exit code is 0 with no finding and 1 with findings. It writes every finding to `be-check.jsonl`.
+Run it in the root folder of the project. It looks for Effect code that is left and for lint findings. The exit code is 0 with no finding and 1 with findings. It writes every finding to `be-check.jsonl`. The `upgrade` command adds this file to `.gitignore`.
 
 ```sh
 pnpm exec better-effect check

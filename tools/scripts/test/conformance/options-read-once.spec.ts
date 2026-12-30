@@ -109,6 +109,18 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     field: 'overflow, handOff',
     provedIn: 'packages/sync/test/channel.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'taskMap',
+    field: 'ifBusy, signal',
+    provedIn: 'packages/sync/test/task-map.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'Semaphore.acquire',
+    field: 'permits, signal',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
+  },
 ]);
 
 const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['config', 'schema']);

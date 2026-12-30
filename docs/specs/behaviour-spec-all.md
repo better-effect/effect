@@ -1710,6 +1710,17 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 **B-FiberMap-coreconc02-08** (spec) Given four children under keys a..d that each sleep 1000 ms under `fakeClock`, when `tasks.whenEmpty(signal)` is awaited, then it is pending after 500 ms and resolves once all four finished at 1000 ms (map empty). — upstream: FiberMap#awaitEmpty; tests: FiberMap.test.ts:291
 
 
+#### @better-effect/sync taskMap.delete(key, reason?) (Q67)
+
+**B-FiberMap-coreconc02-09** (spec) Given uploads under a and b, when the caller deletes a with a reason, then the call returns true and only a receives that reason. — upstream: FiberMap#remove; tests: packages/sync/test/task-map-delete.spec.ts
+
+**B-FiberMap-coreconc02-10** (spec) Given an upload under a, when the caller deletes missing b, then the call returns false and leaves a running. — upstream: FiberMap#remove; tests: packages/sync/test/task-map-delete.spec.ts
+
+**B-FiberMap-coreconc02-11** (spec) Given an upload under a, when the caller deletes a without a reason, then the child receives the default AbortError. — upstream: FiberMap#remove; tests: packages/sync/test/task-map-delete.spec.ts
+
+**B-FiberMap-coreconc02-12** (spec) Given a child with pending cleanup, when the caller deletes its key, then the call returns a boolean in the same turn before cleanup ends. — upstream: FiberMap#remove; tests: packages/sync/test/task-map-delete.spec.ts
+
+
 #### @better-effect/sync gate().pulse() (N-C09-03)
 
 **B-Latch-coreconc02-01** (spec) Given `g = gate({ open: false })` and a pending `g.wait(signal)`, when `g.pulse()` is called, then that wait resolves (after microtasks drain) and `g.isOpen` is still false; a wait started after the pulse stays pending. — upstream: Latch#release, Latch#await; tests: Latch.test.ts:11, Latch.test.ts:100

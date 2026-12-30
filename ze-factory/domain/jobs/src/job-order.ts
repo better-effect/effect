@@ -8,7 +8,6 @@ import {
   HOME_FILES,
   isoOf,
   oldestFirst,
-  startedAtOf,
   tried,
 } from '@better-effect/zf-model';
 import type {
@@ -20,31 +19,21 @@ import type {
   JobName,
 } from '@better-effect/zf-model';
 import { jobResultProblems } from '@better-effect/zf-work-order';
-import type {
-  DirectorFiles,
-  Exec,
-  IssueTrackerPort,
-  Log,
-  RunFolderPort,
-  TrackerPacing,
-} from '@better-effect/zf-ports';
+import type { DirectorFiles, Exec, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { JOB_LEASE_WORD, START_WORDS, END_WORDS } from '@better-effect/zf-process-rules';
-import type { IntakePorts } from './job-intake.ts';
-import { prepareIntake } from './intake-pass.ts';
-import type { IntakeOutcome, IntakePolicy } from './intake-types.ts';
+import type { JobInput } from '@better-effect/zf-job-contract';
 import {
   EVENTS_TAIL,
   NO_NOTE,
   SUMMARY_MAX,
   TEAM_STATE_FILE,
-  intakeLine,
   jobLine,
   jobOrderText,
 } from './job-order-text.ts';
 import type { JobOrderInput } from './job-order-text.ts';
 
-export { EVENTS_TAIL, NO_NOTE, SUMMARY_MAX, TEAM_STATE_FILE, intakeLine, jobLine, jobOrderText };
+export { EVENTS_TAIL, NO_NOTE, SUMMARY_MAX, TEAM_STATE_FILE, jobLine, jobOrderText };
 export type { JobOrderInput };
 
 export const TEAM_WINDOW_MS = 86_400_000;
@@ -65,7 +54,6 @@ export interface JobConfig {
   readonly workerReport: Command;
   readonly otelReport: Command;
   readonly hostRules: readonly string[];
-  readonly intake?: IntakePolicy;
 }
 export type ReportOut =
   | { readonly kind: 'read'; readonly text: string; readonly json: unknown }
@@ -92,8 +80,7 @@ export interface TeamState {
 export interface JobOrderPorts {
   readonly exec: Exec;
   readonly files: Pick<DirectorFiles, 'runs' | 'readText'>;
-  readonly tracker: IssueTrackerPort & Pick<TrackerPacing, 'heldItems' | 'budget'>;
-  readonly intake?: IntakePorts;
+  readonly tracker: Pick<IssueTrackerPort, 'comments'>;
   readonly state: StateCell;
   readonly config: JobConfig;
   readonly clock: Clock;
@@ -102,9 +89,8 @@ export interface JobOrderPorts {
 export interface WrittenOrder {
   readonly orderFile: string;
   readonly resultFile: string;
-  readonly idle: boolean;
-  readonly takenCount: number;
 }
+
 export function eventsTail(text: string | undefined, count: number): readonly unknown[] {
   if (text === undefined || count <= 0) return [];
   const values: unknown[] = [];
@@ -211,40 +197,9 @@ function readLog(
   });
 }
 
-const NO_INTAKE: IntakeOutcome = Object.freeze({ mention: 'none', idle: false, takenCount: 0 });
-function completedRun(
-  runs: Pick<RunFolderPort, 'read'>,
-  input: Pick<JobOrderInput, 'runDir' | 'runId'>,
-  runID: string,
-): Op<boolean, StateError> {
-  return op<{ errors: StateError }>('job-completed-run')(async (ctx) => {
-    if (startedAtOf(runID) === undefined || runID.split(/[\\/]/u).includes('..')) return false;
-    const root = input.runDir.slice(0, input.runDir.length - input.runId.length);
-    const text = await ctx.use(runs.read(`${root}${runID}`, RUN_FILES.result));
-    const parsed = parseJobResult(text ?? '', runID);
-    return parsed.kind === 'ok' && parsed.value.outcome === 'completed';
-  });
-}
-
-function intakeInput(ports: JobOrderPorts, input: JobOrderInput): Op<IntakeOutcome, StateError> {
-  const { tracker, log, clock, intake, config } = ports;
-  const { runs } = ports.files;
-  if (input.job !== 'triage') return op('job-no-intake')(async () => Promise.resolve(NO_INTAKE));
-  return prepareIntake(
-    { tracker, log, clock, intake, runs, completed: (runID) => completedRun(runs, input, runID) },
-    {
-      runId: input.runId,
-      runDir: input.runDir,
-      home: config.home,
-      state: ports.state.get(),
-      policy: config.intake,
-    },
-  );
-}
-
 export function writeJobOrder(
   ports: JobOrderPorts,
-  input: JobOrderInput & { readonly logIssue: number },
+  input: JobOrderInput & { readonly logIssue: number; readonly inputs: readonly JobInput[] },
 ): Op<WrittenOrder, StateError> {
   return op<{ errors: StateError }>('job-write-order')(async (ctx) => {
     const { config } = ports;
@@ -283,19 +238,16 @@ export function writeJobOrder(
         JSON.stringify(team, null, JSON_INDENT),
       ),
     );
-    const intake = await ctx.use(intakeInput(ports, input));
     await ctx.use(
       ports.files.runs.write(
         input.runDir,
         RUN_FILES.jobOrder,
-        jobOrderText(input, config.hostRules, intake.mention),
+        jobOrderText(input, config.hostRules, input.inputs),
       ),
     );
     return {
       orderFile: `${input.runDir}/${RUN_FILES.jobOrder}`,
       resultFile: `${input.runDir}/${RUN_FILES.result}`,
-      idle: intake.idle,
-      takenCount: intake.takenCount,
     };
   });
 }

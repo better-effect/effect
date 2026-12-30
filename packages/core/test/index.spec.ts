@@ -206,7 +206,11 @@ describe('core/index', () => {
   });
 
   for (const internal of INTERNAL_NAMES) {
-    it(`[new] internal helpers and defaults are not exported: ${internal}`, async () => {
+    const label =
+      internal === 'INVALID_ON_EXIT_MESSAGE' || internal === 'INVALID_ABANDON_AFTER_MESSAGE'
+        ? '[regression]'
+        : '[new]';
+    it(`${label} internal helpers and defaults are not exported: ${internal}`, async () => {
       const ns = await entryNamespace();
       expect(Object.keys(ns)).not.toContain(internal);
       expect(Object.keys(ns)).toContain('run');

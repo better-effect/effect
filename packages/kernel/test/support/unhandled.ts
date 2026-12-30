@@ -18,15 +18,19 @@ export async function collectUnhandled(body: () => Promise<void>): Promise<unkno
   return seen;
 }
 
-export function settledProbe<T>(pending: Promise<T>): { readonly isDone: () => boolean } {
+export interface SettledProbe {
+  readonly settled: Promise<unknown>;
+  readonly isDone: () => boolean;
+}
+
+export function settledProbe<T>(pending: Promise<T>): SettledProbe {
   let done = false;
-  void pending.then(
-    () => {
+  const watch = async (): Promise<void> => {
+    try {
+      await pending;
+    } finally {
       done = true;
-    },
-    () => {
-      done = true;
-    },
-  );
-  return { isDone: () => done };
+    }
+  };
+  return { settled: Promise.allSettled([watch()]), isDone: () => done };
 }

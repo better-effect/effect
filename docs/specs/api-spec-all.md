@@ -4977,7 +4977,7 @@ flowchart TD
 | `DEFAULT_MEMO_IN_FLIGHT` | const | Named default of `inFlight`: `'share'` (CC-15) | stable | 0 | none | 0 |
 | `DEFAULT_MAX_BATCH` | const | Named unbounded default of `maxBatch` | stable | 0 | S-cache-13 | 0 |
 | `DEFAULT_BATCH_WINDOW` | const | Named default of `window`: 0 ms | stable | 0 | S-cache-13 | 0 |
-| `Memoised` | type | The memoised function plus `invalidate`, `clear`, `refresh`, `peek`, `set`, `has`, `size` (N-C08-01, ⚑ D-23) | stable (`has`/`size` ⚑ D-23) | 9 (C08:351, C08:356, C08:357, C08:358, C08:360, C08:361, … (+3)) | S-cache-10, S-cache-11 | 9 |
+| `Memoised` | type | The memoised function plus `size`, `has`, `peek`, `set`, `refresh`, `invalidate`, `invalidateIf`, `invalidateAll` (DL-230) | stable | 9 (C08:351, C08:356, C08:357, C08:358, C08:360, C08:361, … (+3)) | S-cache-10, S-cache-11 | 9 |
 | `MemoOptions` | type | `{ key?, ttl?(result, key), inFlight?, capacity?, clock?, persist? }` | stable (`persist` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
 | `MemoKey` | type | Primitive key: `string \| number \| bigint \| boolean \| null \| undefined` | stable | 0 | S-cache-01 | 2 |
 | `DefaultKey` | type | Key when `key` is omitted: first argument, or `undefined` | stable | 0 | S-cache-01, S-cache-02 | 4 |
@@ -5113,7 +5113,7 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   readonly inFlight?: 'share' | 'separate';
   /** Most entries kept; least recently used leaves first. Positive integer or `Infinity`. Default 1 000 (⚑ Q-API-cache-03). */
   readonly capacity?: number;
-  /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
+  /** The clock that dates entries and that every expiry check reads, inside or outside a run. Default: the platform clock (DL-230). */
   readonly clock?: Clock;
   /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
   readonly persist?: MemoPersistOptions<A, E>;
@@ -5130,11 +5130,9 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
   (...args: Args): Op<A, E, R>;
   /** Removes the entry (memory and store). A load in flight keeps serving its own callers only. No-op for an unknown key. */
   invalidate(...key: KeyArg<K>): void;
-  /** Removes every in-memory entry; store entries are left to expire (⚑ Q-B-misc01-04). */
-  clear(): void;
   /** An op that always runs a fresh load for these arguments, replaces the entry and returns the new outcome. Never shared. */
   refresh(...args: Args): Op<A, E, R>;
-  /** The live stored `Result`, or `undefined` (missing, expired, cleared or still loading). Synchronous; starts nothing (⚑ D-49 / Q-B-coreconc01-02). */
+  /** The live stored `Result`, or `undefined` (missing, expired, invalidated or still loading). Synchronous; starts nothing (⚑ D-49 / Q-B-coreconc01-02). */
   peek(...key: KeyArg<K>): Result<A, E> | undefined;
   /** Stores `ok(value)` with the memo's TTL, without running the loader; latest write wins. */
   set(key: K, value: A): void;
@@ -5246,7 +5244,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 - **S-cache-04** `ok` values and typed failures are cached alike; later calls within the TTL get the same outcome without running the loader. An `aborted` ending is never cached and a defect is never cached: both go to the callers that were waiting, and the next call loads again (⚑ D-49 / Q-B-coreconc01-03). The TTL function is not called for them. B-ids: B-Cache-coreconc01-03, B-Cache-coreconc01-09, B-Cache-coreconc01-25, B-Request-coreother04-10, B-Request-coreother04-12, B-Request-coreother04-15, B-WorkloadIdentity-ai04-04.
 - **S-cache-05** `ttl(result, key)` is called exactly once per completed load (never on a hit), and its answer counts from the moment the load completed, not from when it started. Default `Infinity` (never expires). `0`, a negative number or `NaN` means "deliver to the waiting callers, do not keep": such a result does not count toward capacity once delivered and never evicts a live entry. An entry is served while `now < completedAt + ttl` and reloaded from that instant on. B-ids: B-Cache-coreconc01-04, B-Cache-coreconc01-05, B-Cache-coreconc01-06, B-Cache-coreconc01-07, B-Cache-coreconc01-12, B-Effect-coreconc01-93, B-WorkloadIdentity-ai04-01.
-- **S-cache-06** Expiry is read from the memo's `clock` option (default: the real clock; `monotonic()` when present, else `now()`), because entries outlive the run that created them (⚑ Q-API-cache-06). A test passes `fakeClock` there; `advance(ms)` and `setTime(date)` both move expiry. B-ids: B-Cache-coreconc01-04 (re-based).
+- **S-cache-06** Every expiry check, inside or outside a run, reads the memo's `clock` option (default: the platform clock), because entries outlive the run that created them (DL-230). An entry in memory is dated and checked with `monotonic()` of that clock when present, else `now()`. The `expiresAt` of a stored entry (S-cache-20) is epoch milliseconds, so it is dated and checked with `now()` of the same clock, also when the clock has `monotonic()`. A test passes `fakeClock` there; `advance(ms)` and `setTime(date)` both move expiry. B-ids: B-Cache-coreconc01-04 (re-based).
 - **S-cache-07** `capacity` (default 1 000, ⚑ Q-API-cache-03; a positive integer or `Infinity`, otherwise `RangeError` when `memo(…)` is called) bounds the number of entries, completed and pending. When a completed entry is inserted and the count exceeds `capacity`, the least recently used other entries leave. The pending entry of a `refresh` does not count toward `capacity`, so it evicts nothing at its start and `capacity` cannot evict it. A hit, a `set` and a completed load count as use; `peek`, `has` and `size` do not. An evicted pending load keeps serving its own callers and may still store its outcome if no newer write happened (S-cache-09). B-ids: B-Cache-coreconc01-21, B-Cache-coreconc01-14, B-Cache-coreconc01-18.
 
 ### Cancellation
@@ -5255,8 +5253,8 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Writes and the handle
 
-- **S-cache-09** Latest write wins. `set`, `invalidate`, `clear` and `refresh` start a new generation for the key; a load that started in an older generation still delivers its outcome to its own callers but never overwrites or removes what the newer generation stored. After `invalidate(key)` during a load, callers already waiting get the old load's outcome, and the next caller starts a new load. B-ids: B-Cache-coreconc01-08, B-Cache-coreconc01-10, B-Effect-coreconc01-94.
-- **S-cache-10** Handle (N-C08-01 plus ⚑ D-23): `invalidate(key)` removes the entry (in memory and, with a store, in the store); unknown keys are a no-op. `clear()` removes every in-memory entry. `peek(key)` is synchronous, starts nothing, and returns the live stored `Result` or `undefined` (missing, expired, cleared, or still loading) (⚑ D-49 / Q-B-coreconc01-02); `peek(k)?.ok ? value : undefined` is the success-only view, and conditional invalidation is `const r = m.peek(k); if (r?.ok && pred(r.value)) m.invalidate(k)` (the predicate is never called for a failure). `set(key, value)` stores `ok(value)` with `ttl(ok(value), key)` and never runs the loader. `has(key)` is true only for a live completed entry; `size` counts live completed entries and never counts an expired one, so no read has a pruning side effect (⚑ D-23 / Q-C08-09). There is no `keys()`, `values()` or `entries()`. B-ids: B-Cache-coreconc01-13, B-Cache-coreconc01-14, B-Cache-coreconc01-15 (re-based), B-Cache-coreconc01-16, B-Cache-coreconc01-17, B-WorkloadIdentity-ai04-02.
+- **S-cache-09** Latest write wins. `set`, `refresh`, `invalidate`, `invalidateAll` and a match of `invalidateIf` start a new generation for the key; a load that started in an older generation still delivers its outcome to its own callers but never overwrites or removes what the newer generation stored. After `invalidate(key)` during a load, callers already waiting get the old load's outcome, and the next caller starts a new load. B-ids: B-Cache-coreconc01-08, B-Cache-coreconc01-10, B-Effect-coreconc01-94.
+- **S-cache-10** Handle (N-C08-01, DL-230): `invalidate(key)` removes the entry (in memory and, with a store, in the store); unknown keys are a no-op. `invalidateIf(predicate)` removes the live in-memory entries whose key and stored outcome pass, and `invalidateAll()` removes every in-memory entry; S-cache-20 says what each deletes in the store. `peek(key)` is synchronous, starts nothing, and returns the live stored `Result` or `undefined` (missing, expired, invalidated, or still loading) (⚑ D-49 / Q-B-coreconc01-02); `peek(k)?.ok ? value : undefined` is the success-only view, and conditional invalidation is `const r = m.peek(k); if (r?.ok && pred(r.value)) m.invalidate(k)` (the predicate is never called for a failure). `set(key, value)` stores `ok(value)` with `ttl(ok(value), key)` and never runs the loader. `has(key)` is true only for a live completed entry; `size` counts live completed entries and never counts an expired one, so no read has a pruning side effect (⚑ D-23 / Q-C08-09). There is no `keys()`, `values()` or `entries()`. B-ids: B-Cache-coreconc01-13, B-Cache-coreconc01-14, B-Cache-coreconc01-15 (re-based), B-Cache-coreconc01-16, B-Cache-coreconc01-17, B-WorkloadIdentity-ai04-02.
 - **S-cache-11** `refresh(...args)` returns an op that always runs a fresh load, even over a live entry or a cached failure, is never shared with another refresh (three concurrent refreshes run three loads and return in call order), replaces the entry with the new outcome, restarts its TTL, and returns that outcome. While it runs, an existing live entry keeps being served. For a key with no entry it installs a pending entry that other callers join; if that refresh is aborted, the pending entry is removed; a refresh whose result has a zero TTL removes its own entry. B-ids: B-Cache-coreconc01-18, B-Cache-coreconc01-19, B-Cache-coreconc01-20.
 
 ### Deps and context
@@ -5275,7 +5273,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Persistent tier (beta, ⚑ D-23)
 
-- **S-cache-20** With `persist: { store, namespace, value, failure? }` a miss in memory reads the store before loading. A caller that aborts while the store is read or written settles `aborted` at once (S-cache-08); the store call is not cancelled, and a finished load stays in memory. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `store.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `invalidateAll` deletes the store key of each entry that memory holds, and no other; `clear()` does not touch the store (no listing in `KeyValueStore`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). When a delete or a write of a handle member fails, the memo does not read that key from the store again until its own write or delete of the key succeeds; it remembers at most `capacity` such keys. Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
+- **S-cache-20** With `persist: { store, namespace, value, failure? }` a miss in memory reads the store before loading. A caller that aborts while the store is read or written settles `aborted` at once (S-cache-08); the store call is not cancelled, and a finished load stays in memory. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if its `expiresAt` is `null` or later than `now()` of the memo's clock (S-cache-06), and it passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `store.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `invalidateAll` deletes the store key of each entry that memory holds, and no other; `invalidateIf` deletes the store key of each entry that it removes. An entry that only the store holds stays until it expires or `invalidate(key)` deletes it (no listing in `KeyValueStore`). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). When a delete or a write of a handle member fails, the memo does not read that key from the store again until its own write or delete of the key succeeds; it remembers at most `capacity` such keys. Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
 - **S-cache-21** `KeyValueStore` contract (shared check for any implementation): `get` of a missing key gives `undefined`; `set` then `get` returns the stored value; a second `set` replaces it; `delete` makes the next `get` `undefined`; deleting a missing key is not an error; values come back unchanged (strings are never decoded, bytes stay bytes when the store holds bytes) (⚑ D-23 / Q-C25-01, Q-B-misc01-05). A `Map` satisfies it as it stands. B-ids: B-KeyValueStore-misc01-01, B-KeyValueStore-misc01-02.
 
 ### Not covered (why)
@@ -5303,7 +5301,7 @@ These statements belong to another package or to a docs recipe; they are listed 
 | B-id | Written for | Re-state as | Decision | Status |
 |---|---|---|---|---|
 | B-Effect-coreconc01-91, B-WorkloadIdentity-ai04-01 (spelling only) | `memo(sub, { key: () => 'only' })`, `memo(exchange, …)` | `memo(() => sub)`, `memo(() => exchange, …)` | ⚑ Q-API-cache-02 | re-based (final pass, 29 Nov) |
-| B-Cache-coreconc01-04 | `fakeClock` reaches expiry through the run | `memo(…, { clock: fakeClock })` | ⚑ Q-API-cache-06 | re-based (final pass, 29 Nov) |
+| B-Cache-coreconc01-04 | `fakeClock` reaches expiry through the run | `memo(…, { clock: fakeClock })` | Q-API-cache-06 (decided, DL-230) | re-based (final pass, 29 Nov) |
 | B-Cache-coreconc01-15 | `keys()`, `values()`, `entries()` on the handle | `has` and `size` only | ⚑ D-23 / Q-C08-09 | re-based (final pass, 29 Nov) |
 | B-Request-coreother04-04 | Loader "ends aborted" on a signal of its own | Rejection is a defect unless the shared signal aborted | ⚑ Q-API-cache-08 | re-based (final pass, 29 Nov) |
 | B-Request-coreother04-20, B-Request-coreother04-21 | Loader runs with the first caller's deps | Loader closes over its deps; the batched function has no deps | ⚑ D-49 / Q-C20-02, D-40 / Q-B-coreconc03-12 | re-based (final pass, 29 Nov) |
@@ -5557,7 +5555,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | Q-API-cache-03 | Defaults: `inFlight: 'share'`, `capacity: 1_000` | Yes | `inFlight: 'separate'` makes stampedes the default; unbounded capacity makes leaks the default |
 | Q-API-cache-04 | D-23 says `store: Kv`; the behaviour batch needs a namespace and validators. Object form `persist: { store, namespace, value, failure? }`? | Yes (beta; owner answer Q287 B) | `store: kv` plus separate `namespace` / `schema` options |
 | Q-API-cache-05 | D-49 says shared loaders close over their deps. Should `memo` also drop `R` (memoised ops take no deps)? | No: `memo` wraps ops and keeps `R`; the load uses the starting caller's deps; built inside `wire` it has `R = {}` anyway | Yes: `memo` requires `Op<A, E, {}>`; B-Cache-coreconc01-23 re-bases |
-| Q-API-cache-06 | Which clock dates entries: the memo's own `clock` option, or the clock of the run that stored the entry? | The memo's option: entries outlive runs, and `set` has no run | The storing run's clock; `set` and `peek` would need a context |
+| Q-API-cache-06 | Which clock dates entries: the memo's own `clock` option, or the clock of the run that stored the entry? | Decided, DL-230: the memo's option, with the platform clock as the default; every expiry check reads it, inside or outside a run | — |
 | Q-API-cache-07 | Stale-while-revalidate with the store (Q-B-coreother04-05)? | Not in 1.0: the background refresh is detached work (⚑ D-05) and needs an owner | Add `staleWhileRevalidate` with the refresh spawned on `deps.background` |
 | Q-API-cache-08 | A plain loader that rejects because of its own internal abort (for example `AbortSignal.timeout` inside): defect or `aborted`? | Defect, unless the shared signal aborted: only the library's own signal means "cancelled" | Classify `AbortError` / `TimeoutError` rejections as aborted |
 | Q-API-schedule-04 (shared with the schedule spec) | Export budget for S2 packages (QG-01 budgets core only) | Decided 6 Dec, DL-356: no package has an export count limit | — |
@@ -5824,6 +5822,7 @@ Semantics:
   | `fail` | context member | `OpContext` |
   | `now` | context member | `OpContext` |
   | `sleep` | context member | `OpContext` |
+  | `random` | context member | `OpContext` |
   | `run` | export | `@better-effect/core` |
   | `wire` | export | `@better-effect/wire` |
   | `UnknownFailure` | generated helper | `airlocks/unknown.ts` |
@@ -12589,8 +12588,8 @@ flowchart LR
 | `topic` | function | `topic<T>(capacity, { overflow?, replay? })` → broadcast hub; `subscribe()` gives a `Disposable` cursor | beta (N-C10-02) | 19: PubSub, TxPubSub, Stream#broadcast/share/toPubSub, Channel#fromPubSub, Sink#fromPubSub | 34 (S-sync-12…20) |
 | `semaphore` | function | `semaphore(n)` → `acquire({ permits?, signal?, partition? })` gives a `Disposable` permit; `resize(n)` | stable | 39: Semaphore, TxSemaphore, PartitionedSemaphore, SynchronizedRef, TxReentrantLock | 50 (S-sync-21…26) |
 | `gate` | function | `gate({ open? })` → `open`, `close`, `pulse`, `wait(signal)` | beta (N-C09-03) | 5: Latch | 6 (S-sync-29) |
-| `taskSlot` | function | `taskSlot(group)` → at most one child of scope `s`; `run(op, { ifBusy })` | beta (N-C09-02) | 4: FiberHandle | 18 shared with `taskMap` (S-sync-30…33) |
-| `taskMap` | function | `taskMap(group)` → one child per key of scope `s` | beta (N-C09-02) | 4: FiberMap | as above |
+| `taskSlot` | function | `taskSlot(group)` → at most one child of scope `s`; `run(op, { ifBusy })` | beta (N-C09-02) | 4: FiberHandle | Shared with `taskMap` (S-sync-30…33) |
+| `taskMap` | function | `taskMap(group)` → one child per key of scope `s` | beta (N-C09-02) | 4: FiberMap | As above, plus per-key deletion (S-sync-33) |
 
 The observable-value recipe (S-sync-34) is tested by 9 statements but ships no export. 44 statements are listed under "Not covered (why)" in §4.
 
@@ -12985,6 +12984,8 @@ export interface TaskMap<E, R> extends Disposable {
   /** Handle of the child running under `key`, or `undefined`. Synchronous. */
   get(key: PropertyKey): Task<unknown, E> | undefined;
   has(key: PropertyKey): boolean;
+  /** Aborts the child under the key and returns at once whether it was present. Save its handle to await cleanup, or use whenEmpty() for all tasks. */
+  delete(key: PropertyKey, reason?: unknown): boolean;
   /** Number of running children; an ended child removes its own entry. */
   readonly size: number;
   /** Aborts every running child; resolves when they have all ended. */
@@ -13114,11 +13115,11 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
   - ⚑ N-C09-02 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-05; B-FiberMap-coreconc02-{03, 05, 07}.
   - Re-based in the behaviour final pass (29 Nov): B-FiberHandle-coreconc02-02 (written for another answer; see "Statements re-based in the behaviour final pass").
-- **S-sync-32** **Failures.** An abort that the slot or map itself caused (replace, `abort`, dispose) is never reported as a failure. A child aborted from outside (its handle, its own signal) is ignored. A child's typed failure or defect fails the owning scope, which aborts its siblings (RT-02); a child that may fail is wrapped with `settle`.
+- **S-sync-32** **Failures.** An abort that the slot or map itself caused (replace, `delete`, `abort`, dispose) is never reported as a failure. A child aborted from outside (its handle, its own signal) is ignored. A child's typed failure or defect fails the owning scope, which aborts its siblings (RT-02); a child that may fail is wrapped with `settle`.
   - ⚑ D-38 / Q-B-coreconc02-05, Q-B-coreconc02-01 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-{06, 08}. Of these, written as open (assumed answer, matches this rule): B-FiberHandle-coreconc02-{06, 08}.
-- **S-sync-33** **`abort` and `whenEmpty`.** `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `whenEmpty(signal)` resolves when nothing is running, children started after the call included; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
-  - Tested by: B-FiberHandle-coreconc02-{07, 09}; B-FiberMap-coreconc02-08.
+- **S-sync-33** **`delete`, `abort` and `whenEmpty`.** `tasks.delete(key, reason?)` returns false for a missing key. Otherwise it requests abort of the current task and returns true synchronously. An omitted or undefined reason gives AbortError. The first reason wins and the key stays occupied until completion or replacement. `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `whenEmpty(signal)` resolves when nothing is running, children started after the call included; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
+  - Tested by: B-FiberHandle-coreconc02-{07, 09}; B-FiberMap-coreconc02-{08, 09, 10, 11, 12}.
   - Re-based in the behaviour final pass (29 Nov): B-FiberMap-coreconc02-06 (written for another answer; see "Statements re-based in the behaviour final pass").
 
 ### Recipe: observable value (no primitive)
@@ -13164,7 +13165,7 @@ This package has **no typed failures**: nothing here adds to an op's `E`.
 |---|---|---|---|
 | `RangeError` | `channel`, `topic`, `semaphore`, `resize`, `tryReceiveAll`, `Subscription.drain`, `acquire`, `tryAcquire` | defect, thrown synchronously | Size or count NaN, negative, fractional, or out of range; `Infinity` for a channel or a topic (DL-109); an invalid `overflow` or `handOff` mode, or `handOff: 'newest'` outside zero-capacity slide; `permits` above `capacity` (⚑ D-48 / Q-B-coreconc03-01, Q-B-coreconc04-02) |
 | `signal.reason` | every wait (`send`, `receive`, `publish`, `acquire`, `gate.wait`, `whenEmpty`) | abort (rejection) | The caller's signal aborted; the waiter is removed and nothing is lost |
-| `AbortError` `DOMException` | `taskSlot` / `taskMap` | abort reason given to a replaced child | `ifBusy: 'replace'`, `abort()`, disposal of the slot or map |
+| `AbortError` `DOMException` | `taskSlot` / `taskMap` | default reason for a child abort | `ifBusy: 'replace'`, `delete(key)`, `abort()`, disposal of the slot or map |
 | (none) | `send`/`publish` refused, channel ended | values: `false`, `undefined` | Closed, dropped, ended (⚑ D-06) |
 
 Upstream's capacity error class has no counterpart (B-Cause-coreconc01-07): a refused offer is `false`.

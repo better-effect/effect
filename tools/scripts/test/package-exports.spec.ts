@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { listExports, readPackages, resolveMainEntry } from '../package-exports.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 
 let root = '';
 const write = (file: string, content: string): string => {
@@ -26,7 +27,7 @@ describe('listExports', () => {
       'a.ts',
       'export function f(): void {}\nexport const c = 1;\nexport class K {}\nexport interface I {}\nexport type T = string;\n',
     );
-    const found = valueOf(listExports([file], root)).get(file) ?? [];
+    const found = assertOk(listExports([file], root)).get(file) ?? [];
     expect(found.map((e) => [e.name, e.kinds.join('+'), e.line])).toStrictEqual([
       ['f', 'function', 1],
       ['c', 'const', 2],
@@ -42,7 +43,7 @@ describe('listExports', () => {
       'index.ts',
       "export { value } from './impl.ts';\nexport type { Shape } from './impl.ts';\n",
     );
-    const found = valueOf(listExports([index], root)).get(index) ?? [];
+    const found = assertOk(listExports([index], root)).get(index) ?? [];
     expect(found.map((e) => [e.name, e.kinds.join('+'), e.file])).toStrictEqual([
       ['value', 'const', 'impl.ts'],
       ['Shape', 'interface', 'impl.ts'],
@@ -51,7 +52,7 @@ describe('listExports', () => {
 
   it('a file with no exports lists nothing', () => {
     const file = write('empty.d.ts', 'export {};\n');
-    expect(valueOf(listExports([file], root)).get(file)).toStrictEqual([]);
+    expect(assertOk(listExports([file], root)).get(file)).toStrictEqual([]);
   });
 
   it('a file the program cannot read is an error', () => {

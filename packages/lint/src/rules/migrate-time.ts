@@ -17,7 +17,6 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 import {
   clockEffectLayerPlan,
   clockLayerPlan,
@@ -46,6 +45,7 @@ import {
   memberOf,
 } from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
+import { randomPlan } from './migrate-time/random.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -170,6 +170,7 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
     return isOwnedTestClockCallee(node, context) ? undefined : fallbackClock();
   }
   if (use.module === 'Clock') return clockMemberPlan(node, use.member, context);
+  if (use.module === 'Random') return randomPlan(node, context);
   return use.module === 'Duration' ? durationMemberPlan(node, context) : undefined;
 }
 
@@ -226,6 +227,7 @@ function sleepCallPlan(node: NodeRecord, context: ClockContext): Plan | undefine
 function timeCallPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   const use = memberOf(node['callee'], context.bindings);
   if (use?.module === 'Duration') return durationCallPlan(node, use.member, context);
+  if (use?.module === 'Random') return randomPlan(node, context);
   const isSleep = use?.module === 'Effect' && use.member === 'sleep';
   return isSleep ? sleepCallPlan(node, context) : undefined;
 }
@@ -265,9 +267,7 @@ export const migrateTimeRule: YagniRule = Object.freeze(
           'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
         url: guideURL('time'),
       },
-      messages: messagesOf('migrate-time'),
     },
-    defaultOptions: DEFAULT_OPTIONS,
     createOnce: (context) => {
       let factories: ReadonlySet<string> = new Set();
       let clock: ClockContext | undefined;
