@@ -24,6 +24,12 @@
       "path": "../../jobs/main-care/tsconfig.lib.json"
     },
     {
+      "path": "../../jobs/polish/tsconfig.lib.json"
+    },
+    {
+      "path": "../../jobs/pr-care/tsconfig.lib.json"
+    },
+    {
       "path": "../../contracts/job/tsconfig.lib.json"
     },
     {

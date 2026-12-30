@@ -240,7 +240,7 @@ function stagedFiles(a: ActInput, held: Held, input: EditFilesInput): Op<Step, S
     if (unfit !== undefined) return unfit;
     const staged = await inner.use(attempt(a.d.git.stagePaths(path, files)));
     if (staged.kind !== 'ok') return stop('director-commit-failed');
-    const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
+    const upkept = await inner.use(workspaceUpkeep(a, held, { path, head, files }));
     if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
     if (upkept.kind === 'failed') return stop('director-commit-failed');
     return inner.use(
