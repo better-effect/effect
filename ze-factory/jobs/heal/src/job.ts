@@ -45,16 +45,26 @@ interface Refs {
   readonly twice: ReadonlyMap<number, readonly string[]>;
 }
 
+function unmarkedOf(ref: string, walked: Walked) {
+  const [, stage = '', digits = ''] = /(?:^|\/)claim\/(.+)-(\d+)$/u.exec(ref) ?? [];
+  const number = Number(digits);
+  const record = walked.records.get(number);
+  if (record === undefined || !isStage(stage) || record.claimStages.includes(stage)) {
+    return undefined;
+  }
+  return { number, stage, judged: !walked.unread.has(number) };
+}
+
 function refsOf(board: Board, walked: Walked, before: readonly string[]): Refs {
   const lone: string[] = [];
   const twice = new Map<number, string[]>();
   for (const ref of board.claimRefs) {
-    const [, stage = '', digits = ''] = /(?:^|\/)claim\/(.+)-(\d+)$/u.exec(ref) ?? [];
-    const number = Number(digits);
-    const record = walked.records.get(number);
-    if (record === undefined || !isStage(stage) || record.claimStages.includes(stage)) continue;
-    lone.push(ref);
-    if (before.includes(ref)) twice.set(number, [...(twice.get(number) ?? []), stage]);
+    const found = unmarkedOf(ref, walked);
+    if (found === undefined) continue;
+    const { number, stage, judged } = found;
+    const known = before.includes(ref);
+    if (judged || known) lone.push(ref);
+    if (judged && known) twice.set(number, [...(twice.get(number) ?? []), stage]);
   }
   return { lone, twice };
 }
@@ -62,9 +72,10 @@ function refsOf(board: Board, walked: Walked, before: readonly string[]): Refs {
 function factsOf(walked: Walked, refs: Refs, now: number): readonly IssueFacts[] {
   return walked.set.flatMap((issue) => {
     const record = walked.records.get(issue.number);
-    return record === undefined
-      ? []
-      : [{ ...record, labels: issue.labels, loneStages: refs.twice.get(issue.number) ?? [], now }];
+    if (record === undefined) return [];
+    const loneStages = refs.twice.get(issue.number) ?? [];
+    const old = walked.unread.has(issue.number);
+    return [{ ...record, labels: issue.labels, loneStages, old, now }];
   });
 }
 
@@ -147,7 +158,8 @@ interface Quiet {
 
 function summaryOf({ walked, seen, waiting }: Quiet, closed: string): string {
   const waits = waiting === undefined ? '' : `, ${String(waiting)} wait for the next session`;
-  const unread = walked.notRead === 0 ? '' : `, ${String(walked.notRead)} not read`;
+  const { size } = walked.unread;
+  const unread = size === 0 ? '' : `, ${String(size)} not read`;
   return `${String(walked.set.length)} issues, ${String(walked.read)} read, ${String(seen.hits.length)} with a sign, 0 sent${waits}${unread}${closed}`;
 }
 
@@ -167,14 +179,15 @@ function healPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
     };
     const issues = new Set(walked.set.map((issue) => issueKey(issue.number)));
     const shown = new Set(marksOf(seen).map(({ key }) => key));
-    const read = keptRead(store.read, shown, issues, now);
+    const unread = new Set([...walked.unread].map((number) => issueKey(number)));
+    const read = keptRead(store.read, shown, { issues, unread, now });
     const weeklyAt = options.weeklyPart ? (store.weeklyAt ?? now) : store.weeklyAt;
     const fresh = newOf(seen, read);
     const found: Sending = {
       ...fresh,
       hits: fresh.hits.slice(0, HITS_PER_PASS),
       weekly: isWeeklyDue(options, weeklyAt, now),
-      notRead: walked.notRead,
+      notRead: walked.unread.size,
     };
     const waits = countOf(fresh) > 0 || found.weekly;
     const starts = waits && hasRested(store.sessionAt, now);

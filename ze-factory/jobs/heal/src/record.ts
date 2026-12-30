@@ -5,6 +5,7 @@ import {
   holderOf,
   itemMarkersOf,
   liveUntilOf,
+  markerKeyOfLine,
   parseMarker,
 } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
@@ -43,6 +44,7 @@ export interface IssueRead {
 const EXPIRY_MS = 7 * DAY_MS;
 const ESCALATION = 'NEEDS-HUMAN escalation';
 const LOOP = 'Loop: ';
+const ASKS: readonly string[] = Object.freeze(['question', 'needs-a-person']);
 
 function claimOfRead(
   markers: readonly ParsedMarker[],
@@ -68,7 +70,7 @@ function askedAtOf(comments: readonly TrackerComment[]): string {
     if (!comment.trusted) continue;
     const line = firstLineOf(comment.body);
     if (ANSWER_START.test(line)) asked = '';
-    else if (line.startsWith('NEEDS-HUMAN') || line.startsWith('QUESTION')) {
+    else if (ASKS.includes(markerKeyOfLine(line) ?? '')) {
       asked = line.startsWith(ESCALATION) ? comment.createdAt : '';
     }
   }

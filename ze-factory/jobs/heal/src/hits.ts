@@ -99,6 +99,8 @@ const STATE_SIGNS: readonly string[] = Object.freeze([
   'lone-claim-ref',
 ]);
 
+const NOT_JUDGED: readonly string[] = Object.freeze(['marker-missing', 'lone-claim-ref']);
+
 export const issueKey = (issue: number): string => `issue:${String(issue)}`;
 
 const signMark =
@@ -151,16 +153,22 @@ export function mergedRead(read: ReadEntries, sent: ReadEntries): ReadEntries {
   return { ...read, ...Object.fromEntries(merged) };
 }
 
+interface Seen {
+  readonly issues: ReadonlySet<string>;
+  readonly unread: ReadonlySet<string>;
+  readonly now: number;
+}
+
 export function keptRead(
   read: ReadEntries,
   shown: ReadonlySet<string>,
-  issues: ReadonlySet<string>,
-  now: number,
+  { issues, unread, now }: Seen,
 ): ReadEntries {
   return Object.fromEntries(
     Object.entries(read).flatMap(([key, entry]) => {
       if (shown.has(key)) return [[key, { ...entry, seenAt: now }] as const];
       const [owner = '', sign = ''] = key.split(' ');
+      if (unread.has(owner) && NOT_JUDGED.includes(sign)) return [[key, entry] as const];
       const gone = owner.startsWith('issue:') && !issues.has(owner);
       const quiet = now - entry.seenAt >= WINDOW_HOURS * HOUR_MS;
       return gone || quiet || STATE_SIGNS.includes(sign) ? [] : [[key, entry] as const];

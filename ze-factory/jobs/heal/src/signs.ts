@@ -19,6 +19,7 @@ export type HealSign =
 export interface IssueFacts extends IssueRecord {
   readonly labels: readonly string[];
   readonly loneStages: readonly string[];
+  readonly old: boolean;
   readonly now: number;
 }
 
@@ -112,8 +113,8 @@ const twoStates: SignOf = (facts) => {
 };
 
 export function longClaimOf(facts: IssueFacts): ClaimHit | undefined {
-  const { number, labels, claim, newestAt, now } = facts;
-  if (claim === null || claim.until <= now || claim.head === 'none') return undefined;
+  const { number, labels, claim, newestAt, old: unread, now } = facts;
+  if (unread || claim === null || claim.until <= now || claim.head === 'none') return undefined;
   const old = now - Date.parse(claim.since) > LONG_CLAIM_MS;
   const still = now - claim.seenAt >= HEAD_STILL_MS;
   const silent = !(Date.parse(newestAt) > Date.parse(claim.since));
@@ -141,13 +142,13 @@ const SIGNS: Readonly<Record<Exclude<HealSign, 'closed-issue-open-pr'>, SignOf>>
   },
   'two-states': twoStates,
   'two-stage-labels': ({ labels }) => {
-    const stages = stagesOf(labels);
+    const stages = stagesOf(labels).toSorted();
     return stages.length > 1 ? { facts: stages.join(', ') } : undefined;
   },
-  'marker-missing': ({ labels, markers }) => {
+  'marker-missing': ({ labels, markers, old }) => {
     const [stage = '', ...others] = stagesOf(labels);
     const wanted = MARKERS_OF[stage];
-    if (others.length > 0 || wanted === undefined) return undefined;
+    if (old || others.length > 0 || wanted === undefined) return undefined;
     if (markers.some((key) => wanted.includes(key))) return undefined;
     return { facts: `${stage} has no marker` };
   },

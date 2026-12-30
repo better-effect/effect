@@ -12,7 +12,7 @@ export interface Walked {
   readonly set: readonly BoardIssue[];
   readonly records: ReadonlyMap<number, IssueRecord>;
   readonly read: number;
-  readonly notRead: number;
+  readonly unread: ReadonlySet<number>;
 }
 
 interface WalkInput {
@@ -59,7 +59,7 @@ export function walk(ports: JobPassPorts, input: WalkInput): Op<Walked, JobFault
         return issue.updatedAt === undefined || updatedAt !== issue.updatedAt;
       })
       .toSorted((a, b) => timeOf(b) - timeOf(a));
-    let read = 0;
+    const unread = new Set(stale.map((issue) => issue.number));
     for (let from = 0; from < stale.length && input.pass.mayGoOn(); from += BATCH) {
       const batch = stale.slice(from, from + BATCH);
       const known = await ctx.use(
@@ -75,11 +75,11 @@ export function walk(ports: JobPassPorts, input: WalkInput): Op<Walked, JobFault
           comments = alone.ok ? alone.value : undefined;
         }
         if (comments === undefined) continue;
-        read += 1;
+        unread.delete(number);
         const before = records.get(number);
         records.set(number, recordOf({ number, updatedAt, comments, before, now }));
       }
     }
-    return { set, records, read, notRead: stale.length - read };
+    return { set, records, read: stale.length - unread.size, unread };
   });
 }

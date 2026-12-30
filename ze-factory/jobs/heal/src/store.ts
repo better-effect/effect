@@ -41,6 +41,10 @@ const allAre = (value: unknown, is: (each: unknown) => boolean): boolean =>
 const isFacts = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value['number'] === 'number' &&
+  [value['updatedAt'], value['newestAt'], value['askedAt']].every(
+    (each) => typeof each === 'string',
+  ) &&
+  (value['claim'] === null || isRecord(value['claim'])) &&
   Array.isArray(value['runs']) &&
   isTexts(value['releases']) &&
   isTexts(value['markers']) &&
