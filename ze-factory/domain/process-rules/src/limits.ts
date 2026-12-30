@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import {
   BEAT_EVERY_MS,
   CAP_DRAIN_MS,
@@ -172,6 +173,8 @@ export function limitOf(text: string, key: string): LimitRead {
   const line = lineOfKey(text, key);
   return line === undefined ? { kind: 'invalid', line: undefined } : durationOf(line);
 }
+
+export const intervalOf: (text: string, key: string) => LimitRead = notImplemented;
 
 function isFailureClass(name: string): name is FailureClass {
   return FAILURE_CLASSES.some((known) => known === name);
