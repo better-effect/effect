@@ -14,6 +14,7 @@ import {
   DEFAULT_RETRY,
   flowLimitOf,
   intakeOf,
+  intervalOf,
   limitCountOf,
   limitOf,
   limitsOf,
@@ -474,6 +475,42 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     }
     expect(limitCountOf('', 'review-rounds')).toStrictEqual({ kind: 'invalid', line: undefined });
     expect(limitsOf('- `gate-rounds`: off. x').missing).toContain('gate-rounds');
+  });
+
+  it('[ADLI-50] the words "runs every" give the interval of a job: the job lines of the real limits file have them, and the lines of a limit have not (valid, invalid)', () => {
+    const minutes = (key: string) => {
+      const read = intervalOf(REAL_FILE, key);
+      return read.kind === 'valid' ? read.value / 60_000 : undefined;
+    };
+    expect(['triage', 'heal', 'polish'].map(minutes)).toStrictEqual([5, 60, 360]);
+    for (const key of ['lease', 'beat', 'pick-wait', 'item-cooldown']) {
+      expect(limitOf(REAL_FILE, key).kind).toBe('valid');
+      expect(minutes(key)).toBeUndefined();
+    }
+  });
+
+  it('[ADLI-51] the interval is the number and the unit directly after "runs every", and another duration of the line never counts (valid, invalid)', () => {
+    const minutes = (words: string) => {
+      const line = `- \`x\`: ${words}`;
+      const read = intervalOf(line, 'x');
+      if (read.kind === 'invalid') expect(read.line).toBe(line);
+      return read.kind === 'valid' ? read.value / 60_000 : undefined;
+    };
+    expect(minutes('A pass waits at most 5 minutes. The x job runs every 20 minutes.')).toBe(20);
+    expect(minutes('The x job runs every 20 minutes. A pass waits at most 5 minutes.')).toBe(20);
+    expect(minutes('The x job runs every 1 hour.')).toBe(60);
+    expect(minutes('The x job runs every 1 day.')).toBe(1440);
+    for (const words of [
+      'The check runs every 5 rounds. A round is 30 minutes.',
+      'The x job runs every round. A round is 30 minutes.',
+      'The x job runs every 0 minutes. A pass waits at most 5 minutes.',
+      'The x job runs every 1.5 hours.',
+      'The x job runs every 2 to 5 minutes.',
+      'The x job reruns every 5 minutes.',
+      'The x job is run every 5 minutes.',
+    ]) {
+      expect(minutes(words)).toBeUndefined();
+    }
   });
 
   it('[ADLI-49] a bad item-failure-window line is named and keeps the skip, a missing one ends the skip and keeps the time for the old records, and an intake line with no number is not read as no limit (invalid, exceptional)', () => {

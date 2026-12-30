@@ -47,6 +47,14 @@ function moduleEntries(): readonly MappingEntry[] {
       type: true,
       source: 'C08:1501',
     }),
+    ...many('Random', ['next', 'nextBoolean', 'nextInt', 'nextBetween', 'nextIntBetween'], {
+      replacement: 'ctx.random() with plain arithmetic',
+      introduces: ['random'],
+      fix: 'auto',
+      rule: 'migrate-time',
+      anchor: 'time',
+      source: 'C10:2027-2036',
+    }),
     build('TestClock', '', {
       replacement: 'fakeClock passed to run(op, deps, { clock })',
       target: '@better-effect/test',
