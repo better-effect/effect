@@ -20,10 +20,12 @@ import {
   waiting,
   writes,
 } from './fixtures/close-rig.ts';
-import type { Over } from './fixtures/close-rig.ts';
+import type { Item, Over } from './fixtures/close-rig.ts';
+import { HIDING_FORMS, ONLY_THE_OWNER } from './fixtures/hiding-forms.ts';
 import {
   BODY_5117,
   BODY_5146,
+  NEW_EVENT_BODY,
   WHO_CLOSES_4088,
   QUESTION_5102,
   QUESTION_5129,
@@ -258,5 +260,46 @@ describe('the close-finished job: unit tests generated from this BDD description
     const body = rigOf([{ ...SETTLED, body: 'Only the owner closes this issue.' }], settledBy());
     expect(await body.pass()).toContain('1 with a sentence in the verdict or the body (#9)');
     for (const each of [rig, body]) expect(writes(each)).toStrictEqual([]);
+  });
+
+  it('[CFB-43] the sentence of the owner holds in each Markdown form, before and after the sentence that leaves the close, for an event and for both settled kinds (invalid)', async () => {
+    const plan = comment(4, 'PLAN READY round=1 planner=a model=b', iso(SAMPLE_TIME - 90 * MINUTE));
+    const verdict = comment(
+      5,
+      'VERDICT: APPROVED\nstage=plan-review',
+      iso(SAMPLE_TIME - 60 * MINUTE),
+    );
+    const unneeded = { comments: { 9: [plan, verdict] } };
+    const missed: string[] = [];
+    for (const [name, form] of Object.entries(HIDING_FORMS)) {
+      const said = form(ONLY_THE_OWNER);
+      const cases: readonly (readonly [string, readonly Item[], Over])[] = [
+        ['event, after', [{ number: 1, body: `${NEW_EVENT_BODY}\n\n${said}` }], RIGHT],
+        ['event, before', [{ number: 1, body: `${said}\n\n${NEW_EVENT_BODY}` }], RIGHT],
+        ['verified', [{ ...SETTLED, body: said }], settledBy()],
+        ['not needed', [{ ...SETTLED, body: `Not needed: main has it.\n\n${said}` }], unneeded],
+      ];
+      for (const [kind, items, over] of cases) {
+        const rig = rigOf(items, over);
+        await rig.pass();
+        if (writes(rig).length > 0) missed.push(`${name}: ${kind}`);
+      }
+    }
+    expect(Object.keys(HIDING_FORMS)).toHaveLength(31);
+    expect(missed).toStrictEqual([]);
+  });
+
+  it('[CFB-44] a comment or a code block with no word about a close does not hold an issue, and an event needs its sentence before them (valid, invalid)', async () => {
+    for (const form of ['<!-- a note -->', '```sh\ngh pr view 3\n```', '    code', '> a quote']) {
+      const settled = rigOf([{ ...SETTLED, body: `${form}\n\ntext` }], settledBy());
+      await settled.pass();
+      expect(closedNumbers(settled)).toStrictEqual([[9, 'completed']]);
+      const after = rigOf([{ number: 1, body: `${NEW_EVENT_BODY}\n\n${form}` }]);
+      await after.pass();
+      expect(closedNumbers(after)).toStrictEqual([[1, 'completed']]);
+      const before = rigOf([{ number: 1, body: `${form}\n\n${NEW_EVENT_BODY}` }]);
+      expect(await before.pass()).toContain('sentence in the body: #1');
+      expect(writes(before)).toStrictEqual([]);
+    }
   });
 });

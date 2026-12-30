@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 199 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
+This page lists the 200 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -834,6 +834,13 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - The type `{}` accepts every value except `null` and `undefined`
   - Fix: Replace `{}` with the type you mean, as in `Record<string, never>` for an object with no keys
+
+## no-error-reporting-fields
+
+Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This error class carries the reporting field `{{field}}`, but how an error is reported is decided at the edge, not on the error
+  - Fix: remove the field and add the error to the `exitCode` map of process-main, kept complete with `satisfies`
 
 ## no-escaping-lease-value
 

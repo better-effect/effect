@@ -61,9 +61,9 @@ describe('event checks: unit tests generated from this BDD description: Given th
     expect(titles.map((title) => check(title))).toStrictEqual(titles.map(() => 'none'));
   });
 
-  it('[CFV-04] a line in a code block, in a quote or inside a sentence gives none (invalid)', () => {
+  it('[CFV-04] a line in a code block is unclear, and one in a quote or inside a sentence gives none (invalid)', () => {
     const line = 'Event-check: ci-finished pr=5161';
-    expect(lined('```', line, '```')).toBe('none');
+    expect(lined('```', line, '```')).toBe('unclear');
     expect(lined(`> ${line}`)).toBe('none');
     expect(lined(`Write ${line} here.`)).toBe('none');
   });
@@ -139,18 +139,51 @@ describe('event checks: unit tests generated from this BDD description: Given th
     expect(found).toStrictEqual(paths.map(() => 'unclear'));
   });
 
-  it('[CFV-14] a line in an HTML comment, and one in a code block that shows another code block, give none (invalid)', () => {
+  it('[CFV-14] a line in an HTML comment, and one in a code block that shows another code block, are unclear (invalid)', () => {
     const line = 'Event-check: ci-finished pr=5161';
-    expect(lined('<!--', line, '-->')).toBe('none');
-    expect(lined('a note <!-- hidden', line, 'end -->')).toBe('none');
-    expect(lined('```md', '```sh', line, '```')).toBe('none');
-    expect(lined('````md', '```', line, '```', '````')).toBe('none');
+    expect(lined('<!--', line, '-->')).toBe('unclear');
+    expect(lined('a note <!-- hidden', line, 'end -->')).toBe('unclear');
+    expect(lined('```md', '```sh', line, '```')).toBe('unclear');
+    expect(lined('````md', '```', line, '```', '````')).toBe('unclear');
   });
 
-  it('[CFV-15] a line after a closed comment or a closed code block gives its check (valid)', () => {
+  it('[CFV-15] a line after a closed comment or a closed code block is unclear, and one before them gives its check (invalid, valid)', () => {
     const line = 'Event-check: ci-finished pr=5161';
-    expect(lined('<!-- a note -->', line)).toStrictEqual(finished);
-    expect(lined('<!--', 'a note', '-->', line)).toStrictEqual(finished);
-    expect(lined('```md', '```sh', '````', line)).toStrictEqual(finished);
+    const forms = [['<!-- a note -->'], ['<!--', 'a note', '-->'], ['```md', '```sh', '````']];
+    for (const form of forms) {
+      expect(lined(...form, line)).toBe('unclear');
+      expect(lined(line, ...form)).toStrictEqual(finished);
+    }
+  });
+
+  it('[CFV-16] each sign before the line that can hide it or show it as a sample makes it unclear, also with a title that names the same check (invalid)', () => {
+    const line = 'Event-check: ci-finished pr=5161';
+    const signs = [
+      '~~~',
+      '- ```',
+      '```one``` line',
+      '    code',
+      '\tcode',
+      '  \tcode',
+      '> a quote',
+      '<details>',
+      '<pre>',
+      '</pre>',
+      '<?note',
+      'a code span `over',
+      'Inline `<!--` here.',
+    ];
+    for (const sign of signs) {
+      expect(lined(sign, '', line)).toBe('unclear');
+      expect(check(TITLE, [sign, '', line].join('\n'))).toBe('unclear');
+    }
+    for (const plain of [
+      '## A heading',
+      '- a point with `code`',
+      '1 < 2, and a -> b',
+      '   three',
+    ]) {
+      expect(lined(plain, '', line)).toStrictEqual(finished);
+    }
   });
 });

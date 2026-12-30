@@ -43,7 +43,7 @@ export const pullOf = (number: number, over: Partial<PullSnapshot> = {}): PullSn
   ...over,
 });
 
-interface Item {
+export interface Item {
   readonly number: number;
   readonly title?: string;
   readonly body?: string;

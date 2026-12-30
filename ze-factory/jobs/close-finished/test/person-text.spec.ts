@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { holdOf, leavesCloseToSweep, saysKeepOpen, speaksOfClose } from '../src/person-text.ts';
 import { QUESTION_5102, QUESTION_5129, TRACE_486 } from './fixtures/event-issues.ts';
+import { HIDING_FORMS } from './fixtures/hiding-forms.ts';
 
 const LINK = 'https://github.com/octo/repo/issues/7#issuecomment-2';
 const HEAD = `8225d1c18${'0'.repeat(31)}`;
@@ -189,6 +190,22 @@ describe('person text: unit tests generated from this BDD description: Given the
       'To close and reopen the PR sends a new event.',
     ];
     for (const text of passes) expect(leavesCloseToSweep(body(text))).toBe(true);
+  });
+
+  it('[CFQ-14] with the exact sentence first, a word about a person or about another close holds in each form that follows (invalid, valid)', () => {
+    const body = (text: string) => `The sweep closes it when the check says "happened".\n\n${text}`;
+    for (const form of Object.values(HIDING_FORMS)) {
+      expect(leavesCloseToSweep(body(form('The owner looks at it first.')))).toBe(false);
+      expect(leavesCloseToSweep(body(form('Close it, owner or not, after Friday.')))).toBe(false);
+    }
+    for (const text of ['Close it when the release is out.', 'The team closes it.']) {
+      for (const hidden of [`\`\`\`\n${text}\n\`\`\``, `<!-- ${text} -->`, `> ${text}`]) {
+        expect(leavesCloseToSweep(body(hidden))).toBe(false);
+      }
+    }
+    expect(leavesCloseToSweep(body('```sh\ngh pr view 3\n```'))).toBe(true);
+    const split = 'The sweep clo&#39;ses it when the check says "happened".';
+    expect(leavesCloseToSweep(split)).toBe(false);
   });
 
   it('[CFQ-12] for an epic a list of known sentences passes, and a sentence that only names the owner is no word about a close (valid, invalid)', () => {

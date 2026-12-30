@@ -201,18 +201,61 @@ describe('settled issues: unit tests generated from this BDD description: Given 
     expect(settledCloseOf(unneeded({ body: '', comments: [marker, verdict()] }))).toBeUndefined();
   });
 
-  it('[CFX-14] a body that says who closes the issue or that it stays open holds it, outside a code block (invalid, valid)', () => {
+  it('[CFX-14] a body that says who closes the issue or that it stays open holds it, also in a code block (invalid)', () => {
     for (const text of [
       'Only the owner closes this issue.',
       'Keep it open until the release.',
       '## What stays open',
+      'This issue cannot be closed yet.',
+      'You cant close this issue.',
+      'Please dont close this issue.',
+      'Nobody closes this issue but me.',
+      'Don&#39;t close this issue.',
+      'Don&rsquo;t close this issue.',
+      'We won&#39;t close this issue.',
+      'It shouldn&rsquo;t be closed now.',
+      'Only the owner (D. Shekhovtsov) closes this issue.',
+      'Only Mr. Shekhovtsov closes this issue.',
+      '## Closing\n\nOnly the owner.',
+      'Who may close this? Only the owner.',
+      '## Closing\n\n<h3>Who closes this issue</h3>\n- the owner',
+      'Closing this issue:\n\n- please wait\n\nThe release is on Friday.',
+      'We won&#x2019;t close this issue.',
+      '- Closing this issue\n\n  Who may close this? Only the owner.',
+      'Can we close this?\n  Who can close it? Only the owner.',
+      '## Closing\n\nThe owner&#39;s decision.',
+      '## Closing\n\nThe owner&#x2019;s decision.',
+      'It wonʼt close now.',
+      'It won´t close now.',
+      "It won\\'t close now.",
+      'It won&lsquo;t close now.',
+      'Close it un**t**il May.',
+      'Clo&#39;se it un**t**il May.',
+      'Can we close this?\n\n  We close it\n\nWho closes it\n\n1. The owner',
+      '## Closing\n\n  We close it\n\nOnly the owner.',
     ]) {
       expect(settledCloseOf(item({ body: `Why.\n\n${text}` }))).toBe('sentence');
       expect(settledCloseOf(unneeded({ body: `Not needed: main has it.\n\n${text}` }))).toBe(
         'sentence',
       );
-      expect(settledCloseOf(item({ body: `~~~\n${text}\n~~~` }))).toMatchObject({
-        word: 'Verified',
+      expect(settledCloseOf(item({ body: `~~~\n${text}\n~~~` }))).toBe('sentence');
+    }
+  });
+
+  it('[CFX-17] a conclusion after a sign that can hide it is no conclusion, in the body and in the plan marker, and one before it is (invalid, valid)', () => {
+    const conclusion = 'Conclusion: not needed.';
+    for (const sign of [
+      '```\ncode\n```',
+      '<!-- a note -->',
+      '    code',
+      '> a quote',
+      '<details>',
+    ]) {
+      expect(settledCloseOf(unneeded({ body: `${sign}\n\n${conclusion}` }))).toBeUndefined();
+      const marker = { ...planned, body: `${planned.body}\n\n${sign}\n\n${conclusion}` };
+      expect(settledCloseOf(unneeded({ body: '', comments: [marker, verdict()] }))).toBeUndefined();
+      expect(settledCloseOf(unneeded({ body: `${conclusion}\n\n${sign}` }))).toMatchObject({
+        word: 'Not needed',
       });
     }
   });

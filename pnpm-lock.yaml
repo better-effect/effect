@@ -1400,6 +1400,9 @@ importers:
       '@better-effect/zf-job-main-care':
         specifier: workspace:*
         version: link:../../jobs/main-care
+      '@better-effect/zf-job-polish':
+        specifier: workspace:*
+        version: link:../../jobs/polish
       '@better-effect/zf-job-pr-care':
         specifier: workspace:*
         version: link:../../jobs/pr-care
@@ -2093,9 +2096,6 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
-      '@better-effect/tools-pick':
-        specifier: workspace:*
-        version: link:../../support/pick
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../../domain/claims
@@ -2105,9 +2105,6 @@ importers:
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
-      '@better-effect/zf-ports':
-        specifier: workspace:*
-        version: link:../../contracts/ports
       '@better-effect/zf-process-rules':
         specifier: workspace:*
         version: link:../../domain/process-rules
@@ -2130,6 +2127,31 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/jobs/polish:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../support/process-docs
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
     devDependencies:
       '@better-effect/zf-testkit':
         specifier: workspace:*

@@ -12,9 +12,6 @@
       "path": "../../domain/process-rules/tsconfig.lib.json"
     },
     {
-      "path": "../../contracts/ports/tsconfig.lib.json"
-    },
-    {
       "path": "../../contracts/model/tsconfig.lib.json"
     },
     {
@@ -22,9 +19,6 @@
     },
     {
       "path": "../../domain/claims/tsconfig.lib.json"
-    },
-    {
-      "path": "../../support/pick/tsconfig.lib.json"
     },
     {
       "path": "../../../packages/kernel/tsconfig.lib.json"

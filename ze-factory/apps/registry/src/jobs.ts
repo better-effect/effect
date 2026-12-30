@@ -4,7 +4,8 @@ import { mainCareJob } from '@better-effect/zf-job-main-care';
 import { prCareJob } from '@better-effect/zf-job-pr-care';
 import { closeFinishedJob } from '@better-effect/zf-job-close-finished';
 import { triageJob } from '@better-effect/zf-job-triage';
-import { healJob, polishJob, sweepJob, watchJob } from './model-only-jobs.ts';
+import { polishJob } from '@better-effect/zf-job-polish';
+import { healJob, sweepJob, watchJob } from './model-only-jobs.ts';
 
 export const JOBS: readonly JobPlugin[] = Object.freeze([
   sweepJob,
