@@ -58,6 +58,26 @@ function issueJSON(issue: IssueRow): string {
   });
 }
 
+function labelledRows(world: World, label: string): string {
+  return world.issues
+    .filter((row) => row.labels.includes(label))
+    .map(
+      (row) =>
+        `${JSON.stringify({
+          number: row.number,
+          title: row.title,
+          body: row.body,
+          state: 'open',
+          closed_at: null,
+          labels: row.labels,
+          user: { login: 'octo' },
+          author_association: 'MEMBER',
+          pull_request: false,
+        })}\n`,
+    )
+    .join('');
+}
+
 function pullJSON(pull: PullRow): string {
   return JSON.stringify({
     number: pull.number,
@@ -136,6 +156,12 @@ const ROUTES: readonly Route[] = [
           )
           .join(''),
       ),
+  },
+  {
+    method: 'GET',
+    pattern: /^repos\/octo\/repo\/issues\?labels=([^&]+)&state=(open|closed)&/u,
+    handle: (world, _args, found) =>
+      ok(found[2] === 'open' ? labelledRows(world, decodeURIComponent(found[1] ?? '')) : ''),
   },
   {
     method: 'POST',

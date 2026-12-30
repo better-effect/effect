@@ -103,6 +103,8 @@ export const PASS_KEYS: readonly string[] = Object.freeze([
   'reviewThreads',
   'queueState',
   'groupRuns',
+  'mergeGroupRuns',
+  'issuesWithLabel',
   'issueStanding',
 ]);
 

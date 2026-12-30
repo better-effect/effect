@@ -155,8 +155,8 @@ describe('the close-finished job: unit tests generated from this BDD description
   it('[CFB-29] the summary counts a settled issue that stays open in each pass, with its reason (valid)', async () => {
     const later = (body: string) => settledBy(comment(3, body, iso(SAMPLE_TIME - MINUTE)));
     const reasons: readonly (readonly [Over, string])[] = [
-      [later('It still fails.'), '1 with a text of a person'],
-      [later('QUESTION why'), '1 with a question'],
+      [later('It still fails.'), '1 with a text of a person (#9)'],
+      [later('QUESTION why'), '1 with a question (#9)'],
       [settledBy(claimed(SAMPLE_TIME + 20 * MINUTE)), '1 claimed'],
       [{ ...settledBy(), reopened: [9] }, '1 opened again'],
     ];
@@ -175,7 +175,7 @@ describe('the close-finished job: unit tests generated from this BDD description
       BODY_5117,
     ]) {
       const rig = rigOf([{ number: 1, body }]);
-      expect(await rig.pass()).toContain('text of a person: #1');
+      expect(await rig.pass()).toContain('sentence in the body: #1');
       expect(writes(rig)).toStrictEqual([]);
     }
   });
@@ -201,7 +201,7 @@ describe('the close-finished job: unit tests generated from this BDD description
   it('[CFB-33] #5146 and #4088 as they stand, and a body with no word about a close, stay open also with the right (invalid)', async () => {
     for (const body of [BODY_5146, WHO_CLOSES_4088, 'The workflow CI finishes.', '']) {
       const rig = rigOf([{ number: 5146, body, labels: ['wait:owner'] }], RIGHT);
-      expect(await rig.pass()).toContain('text of a person: #5146');
+      expect(await rig.pass()).toContain('sentence in the body: #5146');
       expect(writes(rig)).toStrictEqual([]);
     }
   });
@@ -214,5 +214,49 @@ describe('the close-finished job: unit tests generated from this BDD description
     rig.kit.board.claimRefs = ['claim/issue-11', 'claim/issue-90'];
     await rig.pass();
     expect(closedNumbers(rig)).toHaveLength(2);
+  });
+
+  it('[CFB-39] a settled issue that the owner sets back to plan, or changes after the last comment, stays open with no word (invalid)', async () => {
+    const plan = rigOf([{ ...SETTLED, labels: ['stage:plan'] }], settledBy());
+    expect(await plan.pass()).not.toContain('left settled');
+    const changed = rigOf([{ ...SETTLED, updatedAt: iso(SAMPLE_TIME - 40 * MINUTE) }], settledBy());
+    expect(await changed.pass()).toContain('1 changed after the last comment (#9)');
+    for (const rig of [plan, changed]) expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-40] a blocker or the label blocked holds an event and a settled issue, and the summary counts the event (invalid)', async () => {
+    for (const block of [{ blockedBy: 1 }, { labels: ['blocked'] }]) {
+      const rig = rigOf(
+        [
+          { number: 1, ...block },
+          { ...SETTLED, ...block },
+        ],
+        settledBy(),
+      );
+      expect(await rig.pass()).toContain('blocked: 1');
+      expect(rig.tracker.calls).toStrictEqual([]);
+    }
+  });
+
+  it('[CFB-41] a sentence of the verdict or of the body has its own word, and the summary names five issues at most (valid)', async () => {
+    const said = iso(SAMPLE_TIME - 60 * MINUTE);
+    const before = iso(SAMPLE_TIME - 90 * MINUTE);
+    const marker = comment(1, 'VERIFIED sha=abc1234 files=a.md command="x" findings=0', before);
+    const verdict = comment(
+      2,
+      'VERDICT: APPROVED\nstage=plan-review\n\nI close this myself.',
+      said,
+    );
+    const numbers = [21, 22, 23, 24, 25, 26];
+    const rig = rigOf(
+      numbers.map((number) => ({ ...SETTLED, number })),
+      { comments: Object.fromEntries(numbers.map((number) => [number, [marker, verdict]])) },
+    );
+    expect(await rig.pass()).toContain(
+      '6 with a sentence in the verdict or the body (#21, #22, #23, #24, #25)',
+    );
+    const body = rigOf([{ ...SETTLED, body: 'Only the owner closes this issue.' }], settledBy());
+    expect(await body.pass()).toContain('1 with a sentence in the verdict or the body (#9)');
+    for (const each of [rig, body]) expect(writes(each)).toStrictEqual([]);
   });
 });

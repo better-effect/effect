@@ -8,7 +8,7 @@ import {
   TRACKER_METHODS,
 } from '../src/index.ts';
 
-const EXPECTED_TOTAL = 55;
+const EXPECTED_TOTAL = 57;
 
 function owners(method: string): readonly string[] {
   return Object.entries(TRACKER_CONCERNS)
@@ -57,13 +57,14 @@ describe('tracker concerns: unit tests generated from this BDD description: Give
     expect(TRACKER_CONCERNS.mergeQueue).toStrictEqual([
       'queueState',
       'groupRuns',
+      'mergeGroupRuns',
       'queuePull',
       'enqueuePull',
     ]);
     expect(TRACKER_CONCERNS.pullRequests).toStrictEqual(Object.keys(PULL_REQUEST_METHODS));
     expect(TRACKER_CONCERNS.pullRequests).not.toContain('queuePull');
     expect(TRACKER_CONCERNS.issues).not.toContain('openPull');
-    expect(Object.keys(MERGE_QUEUE_METHODS)).toHaveLength(4);
+    expect(Object.keys(MERGE_QUEUE_METHODS)).toHaveLength(5);
   });
 
   it('[ADTP-06] the thread methods, the draft conversion and the body history have one concern each (valid)', () => {

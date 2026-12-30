@@ -48,27 +48,29 @@ interface Item {
   readonly title?: string;
   readonly body?: string;
   readonly labels?: readonly string[];
+  readonly blockedBy?: number;
+  readonly updatedAt?: string;
 }
 
-const snapshotOf = ({ number, ...over }: Item): IssueSnapshot => ({
+const snapshotOf = ({ number, title: named, body, labels }: Item): IssueSnapshot => ({
   number,
   restId: 100_000 + number,
-  title: title(number),
+  title: named ?? title(number),
   url: `https://github.com/${SAMPLE_REPOSITORY}/issues/${String(number)}`,
   state: 'open',
-  body: over.title === undefined ? NEW_EVENT_BODY : '',
-  labels: [],
+  body: body ?? (named === undefined ? NEW_EVENT_BODY : ''),
+  labels: labels ?? [],
   createdAt: iso(SAMPLE_TIME - 60 * MINUTE),
   assignees: [],
-  ...over,
 });
 
-const listedOf = (issue: IssueSnapshot, comments: number): BoardIssue =>
+const listedOf = (issue: IssueSnapshot, comments: number, item: Item): BoardIssue =>
   boardIssue(issue.number, issue.labels, {
     title: issue.title,
     body: issue.body,
     createdAt: issue.createdAt,
-    updatedAt: issue.createdAt,
+    updatedAt: item.updatedAt ?? issue.createdAt,
+    blockedBy: item.blockedBy ?? 0,
     comments,
   });
 
@@ -86,7 +88,7 @@ export const comment = (
   trusted: true,
 });
 
-export const SETTLED = { number: 9, title: 'Issue 9' };
+export const SETTLED = { number: 9, title: 'Issue 9', labels: ['stage:plan-review'] };
 export const settledBy = (...later: readonly TrackerComment[]): Over => ({
   comments: {
     9: [
@@ -127,8 +129,8 @@ export function rigOf(items: readonly Item[], over: Over = {}) {
     },
     kit.clock,
   );
-  kit.board.issues = issues.map((issue) =>
-    listedOf(issue, seed.comments?.[issue.number]?.length ?? 0),
+  kit.board.issues = issues.map((issue, at) =>
+    listedOf(issue, seed.comments?.[issue.number]?.length ?? 0, items[at] ?? issue),
   );
   const ports = { ...kit.ports, tracker, git: fakeGit({ files, remote: { 'origin/main': HEAD } }) };
   const pass = async () => {

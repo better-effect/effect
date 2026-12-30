@@ -101,7 +101,7 @@ describe('person text: unit tests generated from this BDD description: Given the
     ];
     for (const text of texts) {
       const said = { ...verdict, body: `${verdict.body}\n\n${text}` };
-      expect(holdOf([said], said)).toBe('text');
+      expect(holdOf([said], said)).toBe('sentence');
     }
   });
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { JOBS, JOB_NAMES } from '@better-effect/zf-registry';
+import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
 import { USAGE } from '../src/cli-usage.ts';
