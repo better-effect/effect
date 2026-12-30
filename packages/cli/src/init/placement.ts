@@ -8,6 +8,7 @@ import type { ImportExtension, ProjectInfo } from '../types.ts';
 import { relativeSpecifier } from '../repair-spec-text.ts';
 import { MONOREPO_FILES, detectLayout } from './detect.ts';
 import { overridePath, readInitOverrides } from './overrides.ts';
+import { readPathsConfig } from './paths-entry.ts';
 import { snapshotOf } from './snapshot.ts';
 import {
   APP_FOLDERS,
@@ -168,6 +169,29 @@ export function chooseAirlockPlacement(facts: AirlockPlacementFacts): AirlockPla
   return placementForFolder('libs/airlocks', patternEvidence(facts), facts, undefined);
 }
 
+interface PatternFacts {
+  readonly files: readonly string[];
+  readonly patterns: readonly string[];
+  readonly patternProblems: readonly string[];
+}
+
+const withPathsConfig = (
+  cwd: string,
+  placement: AirlockPlacement,
+  { files, patterns, patternProblems }: PatternFacts,
+  ports: Ports,
+  problems?: string[],
+): Op<AirlockPlacement> =>
+  op('withPathsConfig')(async (ctx): Promise<AirlockPlacement> => {
+    const isBare = files.includes(NX_FILE) && patterns.length === 0 && patternProblems.length === 0;
+    if (!isBare || placement.kind !== 'library') return placement;
+    const { name, moduleFolder, isLinked } = placement;
+    if (isLinked || name === undefined) return placement;
+    const target = { name, moduleFolder };
+    const pathsConfig = await ctx.use(readPathsConfig(cwd, target, ports, problems));
+    return pathsConfig === undefined ? placement : { ...placement, pathsConfig };
+  });
+
 export const readAirlockPlacement = (
   cwd: string,
   manifest: Readonly<Record<string, unknown>>,
@@ -191,11 +215,13 @@ export const readAirlockPlacement = (
     const workspaceText = snapshot.files.includes(PNPM_WORKSPACE_FILE)
       ? await ports.fs.readText(`${cwd}/${PNPM_WORKSPACE_FILE}`)
       : undefined;
-    const patterns = workspacePatterns(manifest, workspaceText, problems);
+    const patternProblems: string[] = [];
+    const patterns = workspacePatterns(manifest, workspaceText, patternProblems);
+    problems?.push(...patternProblems);
     const packages = await ctx.use(readWorkspacePackages(cwd, patterns, ports));
     const override = readInitOverrides(manifest).overrides.layout;
     const layout = layoutOf(override, detectLayout(snapshot).value);
-    return chooseAirlockPlacement({
+    const chosen = chooseAirlockPlacement({
       layout,
       manifest,
       packages,
@@ -203,6 +229,8 @@ export const readAirlockPlacement = (
       patterns,
       ...(override === undefined ? {} : { override }),
     });
+    const facts = { files: snapshot.files, patterns, patternProblems };
+    return await ctx.use(withPathsConfig(cwd, chosen, facts, ports, problems));
   });
 
 export const airlockPlacementOf = (project: ProjectInfo, ports: Ports): Op<AirlockPlacement> =>
@@ -221,7 +249,7 @@ export function airlockSpecifier(
 ): string {
   const target = `${placement.moduleFolder}/${module}.ts`;
   return placement.kind === 'library' &&
-    placement.isLinked &&
+    (placement.isLinked || placement.pathsConfig !== undefined) &&
     placement.name !== undefined &&
     !fromFile.startsWith(`${placement.folder}/`)
     ? `${placement.name}/${module}`
@@ -237,6 +265,9 @@ export function airlocksLine(placement: AirlockPlacement): string {
     return `init: airlocks = ${placement.folder} (${reason}; its package.json has no valid name, so files import it by relative path)`;
   }
   const name = ` as ${placement.name}`;
+  if (placement.pathsConfig !== undefined) {
+    return `init: airlocks = ${placement.folder}${name} (${reason}; files import it by name through paths in ${placement.pathsConfig}; to keep them in airlocks set ${overridePath('layout')} to single-app)`;
+  }
   return placement.isLinked
     ? `init: airlocks = ${placement.folder}${name} (${reason}; to keep them in airlocks set ${overridePath('layout')} to single-app)`
     : `init: airlocks = ${placement.folder}${name} (${reason}; no workspace pattern covers it, so files import it by relative path)`;
