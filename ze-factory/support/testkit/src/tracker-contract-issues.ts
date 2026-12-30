@@ -89,7 +89,7 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
       title: 'issueStanding of an issue that is not there is a tracker error',
       kind: 'invalid',
       run: async ({ port, known }) =>
-        same(await failureOfOp(port.issueStanding(known.issue + 9000)), 'tracker-error'),
+        same(await failureOfOp(port.issueStanding(known.missing)), 'tracker-error'),
     },
     {
       id: 'ADTK-12',
