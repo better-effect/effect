@@ -6,12 +6,12 @@ import type { MergeGroupRun } from '@better-effect/zf-ports';
 import type { Counted } from './cause-count.ts';
 
 export interface Link {
-  readonly cause: number;
+  readonly causes: readonly number[];
   readonly at: string;
 }
 
 export interface LinkRuns {
-  readonly all: readonly MergeGroupRun[];
+  readonly failed: readonly MergeGroupRun[];
   readonly counted: readonly Counted[];
 }
 

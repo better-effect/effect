@@ -7,11 +7,11 @@ import type {
 } from '@better-effect/zf-model';
 
 export interface RequeueFacts {
-  readonly cause: number;
+  readonly causes: readonly number[];
   readonly repairedAt: number;
   readonly repository: string;
   readonly pull: PullSnapshot;
-  readonly issue: Pick<IssueSnapshot, 'number' | 'labels'>;
+  readonly issue: Pick<IssueSnapshot, 'number' | 'labels' | 'state'>;
   readonly claimRefs: readonly string[];
   readonly queue: QueueState;
   readonly pullComments: readonly TrackerComment[];

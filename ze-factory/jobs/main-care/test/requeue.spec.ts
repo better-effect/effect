@@ -20,9 +20,11 @@ import {
 const MERGED = Date.parse(MERGED_AT);
 const NOT_OPEN = 'the pull request is not open, trusted, of this repository and ready';
 const NO_STAGE = 'the issue is not in the merge stage';
-const WAITS = 'the issue waits on a person or changes the system';
+const WAITS = 'a person builds the issue, or it waits on a person or changes the system';
+const CLOSED = 'the issue is closed';
+const ASKS = 'the newest marker asks a person';
 const CLAIMED = 'a worker holds a merge claim';
-const NO_LINK = 'the newest ejection has no link to this cause';
+const NO_LINK = 'the newest ejection has no link to these causes';
 const NOT_OLDER = 'the ejection is not older than the repair';
 const QUEUED = 'the pull request is in the queue again';
 const NO_APPROVAL = 'the head has no approving code review';
@@ -34,11 +36,11 @@ const NO_DIFF = 'the diff cannot be read';
 
 function facts(over: Partial<RequeueFacts> = {}): RequeueFacts {
   return {
-    cause: CAUSE,
+    causes: [CAUSE],
     repairedAt: MERGED,
     repository: SAMPLE_REPOSITORY,
     pull: approvedPull(70),
-    issue: { number: 7, labels: ['stage:merge', 'priority:P2'] },
+    issue: { number: 7, state: 'open', labels: ['stage:merge', 'priority:P2'] },
     claimRefs: [],
     queue: ejected(70),
     pullComments: [commentOf(1, linkText(CAUSE, REMOVED_AT))],
@@ -56,11 +58,13 @@ const problem = (over: Partial<RequeueFacts>): string | undefined => requeueProb
 const pull = (over: Partial<RequeueFacts['pull']>) => ({ pull: approvedPull(70, over) });
 
 const labels = (...names: readonly string[]) => ({
-  issue: { number: 7, labels: [...names] },
+  issue: { number: 7, state: 'open' as const, labels: [...names] },
 });
 
 const reviews = (...bodies: readonly string[]) => ({
-  issueComments: bodies.map((body, index) => commentOf(10 + index, body)),
+  issueComments: bodies.map((body, index) =>
+    commentOf(10 + index, body, true, isoOf(MERGED + index * 1000)),
+  ),
 });
 
 const check = (name: string, status: string) => ({ name, status, link: '', runId: null });
@@ -78,11 +82,11 @@ const removedAt = (time: number) => {
   return { queue: ejected(70, at), pullComments: [commentOf(1, linkText(CAUSE, at))] };
 };
 
-const change = (from: string, to: string): string =>
-  `diff --git a/${from} b/${to}\nsimilarity index 90%\nrename from ${from}\nrename to ${to}`;
+const change = (from: string, to: string, word = 'rename'): string =>
+  `diff --git a/${from} b/${to}\nsimilarity index 90%\n${word} from ${from}\n${word} to ${to}`;
 
 describe('the conditions to queue a pull request again: unit tests generated from this BDD description: Given a pull request that a repaired cause ejected, When the job reads it, Then the first condition that fails is named', () => {
-  it('[RQP-01] all ten conditions hold: no problem (valid)', () => {
+  it('[RQP-01] all conditions hold: no problem (valid)', () => {
     expect(problem({})).toBeUndefined();
   });
 
@@ -99,12 +103,15 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     expect(problem({ ...pull({ draft: true }), ...labels('stage:green') })).toBe(NOT_OPEN);
   });
 
-  it('[RQP-03] another stage, two stage labels, no stage, wait:owner and system-change are no candidate (invalid)', () => {
+  it('[RQP-03] a closed issue, another stage, two stage labels, no stage, wait:owner, system-change and kind:person-built are no candidate (invalid)', () => {
     expect(problem(labels('stage:green'))).toBe(NO_STAGE);
     expect(problem(labels('stage:merge', 'stage:green'))).toBe(NO_STAGE);
     expect(problem(labels('priority:P2'))).toBe(NO_STAGE);
     expect(problem(labels('stage:merge', 'wait:owner'))).toBe(WAITS);
     expect(problem(labels('stage:merge', 'system-change'))).toBe(WAITS);
+    expect(problem(labels('stage:merge', 'kind:person-built'))).toBe(WAITS);
+    const closed = { number: 7, state: 'closed', labels: ['stage:merge'] } as const;
+    expect(problem({ issue: closed })).toBe(CLOSED);
     expect(
       problem({
         ...labels('stage:green'),
@@ -115,15 +122,22 @@ describe('the conditions to queue a pull request again: unit tests generated fro
 
   it('[RQP-04] a claim ref of the merge stage stops it, and a claim of another issue or stage does not (invalid, valid)', () => {
     expect(problem({ claimRefs: ['refs/heads/claim/merge-7'] })).toBe(CLAIMED);
+    expect(problem({ claimRefs: ['claim/merge-7'] })).toBe(CLAIMED);
     const others = ['merge-70', 'merge-17', 'green-7'].map((name) => `refs/heads/claim/${name}`);
     expect(problem({ claimRefs: others })).toBeUndefined();
   });
 
-  it('[RQP-05] a newer ejection than the link, a link of another cause, no link and a link of no trusted author stop it (invalid)', () => {
+  it('[RQP-05] a newer ejection than the link, in each order of the events, a link of other causes, no link and a link of no trusted author stop it (invalid, valid)', () => {
     const newer = isoOf(MERGED - 60_000);
     const first = ejected(70);
     const later = [queueEvent('added', newer), queueEvent('removed', newer, 'failed_checks')];
     expect(problem({ queue: { ...first, events: [...first.events, ...later] } })).toBe(NO_LINK);
+    expect(problem({ queue: { ...first, events: [...later, ...first.events] } })).toBe(NO_LINK);
+    expect(problem({ queue: { ...first, events: first.events.toReversed() } })).toBeUndefined();
+    const both = [commentOf(1, linkText(CAUSE, REMOVED_AT, 6))];
+    expect(problem({ pullComments: both })).toBe(NO_LINK);
+    expect(problem({ causes: [CAUSE, 6] })).toBe(NO_LINK);
+    expect(problem({ causes: [CAUSE, 6], pullComments: both })).toBeUndefined();
     for (const pullComments of [
       [commentOf(1, linkText(6, REMOVED_AT))],
       [],
@@ -149,7 +163,7 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     expect(problem({ queue: { ...out, entry: 'QUEUED' } })).toBe(QUEUED);
   });
 
-  it('[RQP-08] only the newest code review verdict counts, it approves, and its sha is the head of the pull request and of the queue (invalid, valid)', () => {
+  it('[RQP-08] only the newest code review verdict counts, of two in one second each one, it approves, and its sha is the head of the pull request and of the queue (invalid, valid)', () => {
     const head = sha(70);
     const old = sha(69);
     const refused = verdictText(head, 'CHANGES_REQUESTED');
@@ -171,6 +185,13 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     ]) {
       expect(problem(reviews(...bodies))).toBeUndefined();
     }
+    const tied = (one: string, two: string) => ({
+      issueComments: [commentOf(3, one)],
+      pullComments: [commentOf(1, linkText(CAUSE, REMOVED_AT)), commentOf(4, two)],
+    });
+    expect(problem(tied(refused, verdictText(head)))).toBe(NO_APPROVAL);
+    expect(problem(tied(verdictText(head), refused))).toBe(NO_APPROVAL);
+    expect(problem(tied(verdictText(head), verdictText(head)))).toBeUndefined();
     const onPull = [commentOf(1, linkText(CAUSE, REMOVED_AT)), commentOf(3, verdictText(head))];
     expect(problem({ issueComments: [], pullComments: onPull })).toBeUndefined();
   });
@@ -187,6 +208,9 @@ describe('the conditions to queue a pull request again: unit tests generated fro
       expect(problem(over)).toBe(NOT_GREEN);
     }
     expect(problem(checks('success', 'skipped'))).toBeUndefined();
+    for (const name of ['review/verdict-old', 'verdict', 'Review/Verdict']) {
+      expect(problem(pull({ checks: [check(name, 'success')] }))).toBe(NOT_GREEN);
+    }
   });
 
   it('[RQP-10] DIRTY, one open thread and CHANGES_REQUESTED stop it (invalid, valid)', () => {
@@ -198,7 +222,7 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     expect(problem({ decision: 'APPROVED' })).toBeUndefined();
   });
 
-  it('[RQP-11] a path of a person stops it: changed, added, deleted, moved away, moved in and quoted (invalid, valid)', () => {
+  it('[RQP-11] a path of a person stops it: changed, added, deleted, moved, copied, quoted and in no known form (invalid, valid)', () => {
     const at = 'diff --git a/ai-sdlc/x.md b/ai-sdlc/x.md';
     for (const diff of [
       patchOf(['ai-sdlc/x.md']),
@@ -208,13 +232,18 @@ describe('the conditions to queue a pull request again: unit tests generated fro
       change('ai-sdlc/x.md', 'docs/x.md'),
       change('docs/x.md', 'ai-sdlc/x.md'),
       change('docs/o', 'ai-sdlc/m b/n'),
+      change('docs/o', 'ai-sdlc/m b/n', 'copy'),
+      `${patchOf(['src/a.ts'])}\ndiff --git src/b.ts src/b.ts`,
+      String.raw`diff --git a/docs/x "b/ai-sdlc/\303\251 b/z"`,
       String.raw`diff --git "a/docs/\303\251.md" "b/docs/\303\251.md"`,
     ]) {
       expect(problem({ diff })).toBe(PERSON);
     }
     const locks = { personMerges: ['\\.lock$'] };
     expect(problem({ ...locks, diff: change('p.lock', 'q b/r') })).toBe(PERSON);
-    expect(problem({ diff: patchOf(['docs/ai-sdlc/x.md']) })).toBeUndefined();
+    for (const free of ['docs/ai-sdlc/x.md', 'AI-SDLC/x.md', 'docs b/ai-sdlc/x.md']) {
+      expect(problem({ diff: patchOf([free]) })).toBeUndefined();
+    }
     const inside = `${patchOf(['src/a.ts'])}\n+rename from ai-sdlc/x.md\n diff --git a/ai-sdlc/x`;
     expect(problem({ diff: inside })).toBeUndefined();
     const two = { personMerges: ['^AGENTS\\.md$', '^ai-sdlc/'], diff: patchOf(['ai-sdlc/x.md']) };
@@ -228,5 +257,31 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     expect(problem({ diff: undefined })).toBe(NO_DIFF);
     expect(problem({ diff: '' })).toBe(NO_DIFF);
     expect(problem({ diff: 'src/a.ts' })).toBe(NO_DIFF);
+  });
+
+  it('[RQP-13] a marker that asks a person stops it when it is the newest one of the issue or of the pull request (invalid, valid)', () => {
+    const head = sha(70);
+    const link = linkText(CAUSE, REMOVED_AT);
+    const at = (id: number, body: string, trusted = true) =>
+      commentOf(id, body, trusted, isoOf(MERGED + id * 1000));
+    const issue = (...bodies: readonly string[]) => ({
+      issueComments: [verdictText(head), ...bodies].map((body, index) => at(index, body)),
+    });
+    for (const asks of [
+      `READY FOR OWNER MERGE sha=${head}`,
+      'NEEDS-HUMAN hold: look at it',
+      'QUESTION\nWhich one?',
+      '## Q12: Which one?',
+      'MODELS DISAGREE: two picks',
+    ]) {
+      expect(problem(issue(asks))).toBe(ASKS);
+      expect(problem(issue(asks, 'TRACE worker=w model=m', 'a text'))).toBe(ASKS);
+      expect(problem(issue(asks, 'ANSWER Q12 (owner): A'))).toBeUndefined();
+      expect(problem({ pullComments: [at(1, link), at(2, asks)] })).toBe(ASKS);
+      expect(problem({ pullComments: [at(1, link), at(2, asks, false)] })).toBeUndefined();
+    }
+    expect(
+      problem({ ...issue('QUESTION'), pullComments: [at(1, link), at(9, 'QUEUED sha=x')] }),
+    ).toBe(ASKS);
   });
 });

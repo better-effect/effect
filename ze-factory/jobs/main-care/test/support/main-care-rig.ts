@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { boardIssue, boardPull, jobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import type { JobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import type { JobPass, JobPassPorts } from '@better-effect/zf-job-contract';
-import { TrackerError, isoOf } from '@better-effect/zf-model';
+import { GitError, TrackerError, isoOf } from '@better-effect/zf-model';
 import type {
   BoardIssue,
   BoardPull,
@@ -81,8 +81,12 @@ export function issueOf(number: number, over: Partial<IssueSnapshot> = {}): Issu
   };
 }
 
-export function commentOf(id: number, body: string, trusted = true): TrackerComment {
-  const at = isoOf(SAMPLE_TIME - HOUR);
+export function commentOf(
+  id: number,
+  body: string,
+  trusted = true,
+  at = isoOf(SAMPLE_TIME - HOUR),
+): TrackerComment {
   return { id, url: '', author: 'octo', createdAt: at, updatedAt: at, body, trusted };
 }
 
@@ -103,6 +107,7 @@ export interface RigOver {
   readonly options?: JSONValue | undefined;
   readonly autoOnly?: boolean;
   readonly missingHeads?: readonly string[];
+  readonly failedFetches?: number;
   readonly patches?: Readonly<Record<number, string>>;
 }
 
@@ -113,6 +118,7 @@ export interface MainCareKit {
   readonly kit: JobPortsKit;
   readonly logReads: number[];
   readonly ranges: string[];
+  readonly clones: string[];
   readonly broken: Set<number>;
   readonly queues: Record<number, QueueState>;
   readonly fetches: string[];
@@ -171,6 +177,7 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
   );
   const logReads: number[] = [];
   const ranges: string[] = [];
+  const clones: string[] = [];
   const broken = new Set<number>();
   const fetches: string[] = [];
   const ciRuns: NonNullable<JobPassPorts['tracker']['ciRuns']> = {
@@ -198,12 +205,16 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
     ...kit.ports.git,
     fetch: () => async () => {
       fetches.push('origin');
-      return Promise.resolve(ok(undefined));
+      const fails = fetches.length <= (over.failedFetches ?? 0);
+      return Promise.resolve(
+        fails ? err(new GitError({ message: 'no network', args: [], stderr: '' })) : ok(undefined),
+      );
     },
     revParse: (ref) => async () =>
       Promise.resolve(ok(over.missingHeads?.includes(ref) === true ? undefined : ref)),
-    diff: (_cwd, range, namesOnly) => async () => {
+    diff: (cwd, range, namesOnly) => async () => {
       ranges.push(range);
+      clones.push(cwd);
       const head = Number.parseInt(range.split('...')[1] ?? '', 16);
       const changed = files[head] ?? ['src/other.ts'];
       if (namesOnly) return Promise.resolve(ok(changed.join('\n')));
@@ -220,7 +231,18 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
     git,
     tracker: over.noCi === true ? served : { ...served, ciRuns },
   };
-  return { ports, pass: kit.pass, tracker, kit, logReads, ranges, broken, queues, fetches };
+  return {
+    ports,
+    pass: kit.pass,
+    tracker,
+    kit,
+    logReads,
+    ranges,
+    clones,
+    broken,
+    queues,
+    fetches,
+  };
 }
 
 export const filedIn = (tracker: FakeTracker): readonly unknown[] =>
@@ -252,8 +274,11 @@ export function ejected(
   return { state: 'OPEN', headSha: sha(pr), entry: null, events };
 }
 
-export const linkText = (cause: number, at: string): string =>
-  `This pull request left the merge queue at ${at} for a cause on main: #${String(cause)}.`;
+export const linkText = (cause: number, at: string, ...others: readonly number[]): string => {
+  const named = [cause, ...others].map((each) => `#${String(each)}`).join(', ');
+  const word = others.length === 0 ? 'a cause' : 'causes';
+  return `This pull request left the merge queue at ${at} for ${word} on main: ${named}.`;
+};
 
 export const verdictText = (head: string, word = 'APPROVED', stage = 'code-review'): string =>
   `VERDICT: ${word}\nstage=${stage} sha=${head} by=cloud/rev-9`;

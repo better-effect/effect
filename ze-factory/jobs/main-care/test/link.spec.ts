@@ -38,7 +38,7 @@ const bodyOf = (at: string, run = 1): string =>
   [
     linkText(5131, at),
     `Run: https://github.com/${SAMPLE_REPOSITORY}/actions/runs/${String(run)}`,
-    'A new try can pass only when the repair of #5131 is on main. This comment asks for no answer.',
+    'A new try can fail again until the repair of #5131 is on main. This comment asks for no answer.',
   ].join('\n');
 
 interface Over extends RigOver {
@@ -127,6 +127,21 @@ describe('the link of an ejected pull request: unit tests generated from this BD
     expect(await posted({ queue: { ...out, events: [...out.events, failure] } })).toStrictEqual([]);
   });
 
+  it('[RQL-13] the order in which the tracker lists the events changes nothing, and two failed runs of one pull request read its queue once (valid)', async () => {
+    const out = ejected(11, HALF, BEFORE);
+    const events = [queueEvent('added', isoOf(SAMPLE_TIME - 9 * HOUR)), ...out.events];
+    expect(await posted({ queue: { ...out, events: events.toReversed() } })).toStrictEqual([
+      bodyOf(HALF),
+    ]);
+    const added = queueEvent('added', isoOf(SAMPLE_TIME - HOUR / 4));
+    expect(await posted({ queue: { ...out, events: [added, ...out.events] } })).toStrictEqual([]);
+    const later = groupRun(2, 11, { startedAt: isoOf(SAMPLE_TIME - HOUR / 1.5) });
+    const rig = linkKit({ runs: [groupRun(1, 11), later] });
+    await pass(rig);
+    expect(bodies(rig)).toStrictEqual([bodyOf(HALF, 2)]);
+    expect(callsOf(rig.tracker, 'queueState')).toStrictEqual([[11]]);
+  });
+
   it('[RQL-04] an ejection with the reason checks_timed_out and no failed run of this pull request gets none (invalid)', async () => {
     const queue = ejected(11, HALF, BEFORE, 'checks_timed_out');
     expect(await posted({ queue, runs: [groupRun(1, 11, { state: 'passed' })] })).toStrictEqual([]);
@@ -140,7 +155,10 @@ describe('the link of an ejected pull request: unit tests generated from this BD
   });
 
   it('[RQL-05] an ejection whose run names a file of the pull request gets none, also after an older run with the cause, and a run with no known key gets none (invalid)', async () => {
-    expect(await posted({ files: { 11: ['test/stop-replay.spec.ts'] } })).toStrictEqual([]);
+    const inside = linkKit({ files: { 11: ['test/stop-replay.spec.ts'] } });
+    await pass(inside);
+    expect(bodies(inside)).toStrictEqual([]);
+    expect(callsOf(inside.tracker, 'issuesWithLabel')).toStrictEqual([]);
     const own = groupRun(2, 11, { startedAt: isoOf(SAMPLE_TIME - HOUR / 1.5) });
     const runs = [groupRun(1, 11), own];
     expect(
@@ -161,14 +179,21 @@ describe('the link of an ejected pull request: unit tests generated from this BD
       commentOf(6, `${line} More.`),
       commentOf(7, line.slice(0, -1)),
       commentOf(8, line.replace('#5131', '#x')),
+      commentOf(9, line.replace('#5131', '#5131, #5132')),
+      commentOf(9, line.replace('a cause', 'causes')),
+      commentOf(9, linkText(5131, HALF, 5132).replace(', #', ',#')),
     ];
     expect(linkOf(wrong)).toBeUndefined();
     const older = commentOf(9, linkText(5, BEFORE));
     expect(linkOf([...wrong, older, commentOf(10, `${line}\r\nmore`)])).toStrictEqual({
-      cause: 5131,
+      causes: [5131],
       at: HALF,
     });
-    expect(linkOf([older, commentOf(11, line, false)])).toStrictEqual({ cause: 5, at: BEFORE });
+    expect(linkOf([older, commentOf(11, line, false)])).toStrictEqual({ causes: [5], at: BEFORE });
+    expect(linkOf([commentOf(12, linkText(5, HALF, 60, 700))])).toStrictEqual({
+      causes: [5, 60, 700],
+      at: HALF,
+    });
   });
 
   it('[RQL-07] the text of the comment has no question mark and no request (valid)', async () => {
@@ -235,12 +260,38 @@ describe('the link of an ejected pull request: unit tests generated from this BD
     const [first, last] = out.events;
     const events = first === undefined || last === undefined ? [] : [first, newer, last];
     expect(await posted({ queue: { ...out, events } })).toStrictEqual([]);
+    const [added] = events;
+    const same =
+      added === undefined || last === undefined ? [] : [added, { ...added, at: HALF }, last];
+    expect(await posted({ queue: { ...out, events: same } })).toStrictEqual([]);
   });
 
-  it('[RQL-12] a run with the keys of two open causes links the one with the lower number (valid)', async () => {
-    const other = issueOf(4000, { title: 'tools:jscpd fails often' });
-    const rig = linkKit({ logs: { 1: `${GATE_LOG}\n${HVQ_206_LOG}` }, others: [other] });
+  it('[RQL-12] a run with the keys of two open causes names both in one comment, a cause that is known later gives one more that names all, and a repaired one gives none (valid)', async () => {
+    const TWO_LOG = `${GATE_LOG}\n${HVQ_206_LOG}`;
+    const other = issueOf(6000, { title: 'tools:jscpd fails often' });
+    const both = linkText(5131, HALF, 6000);
+    const lineOf = (rig: MainCareKit) => bodies(rig).map((body) => body.split('\n')[0]);
+    const rig = linkKit({ logs: { 1: TWO_LOG }, others: [other] });
     await pass(rig);
-    expect(bodies(rig)[0]).toContain('#4000.');
+    expect(lineOf(rig)).toStrictEqual([both]);
+    expect(bodies(rig)[0]).toContain('until the repair of #5131, #6000 is on main.');
+    await value(rig.tracker.closeIssue(5131, 'completed'));
+    expect(await pass(rig)).not.toContain('linked');
+    expect(lineOf(rig)).toStrictEqual([both]);
+
+    const later = linkKit({ logs: { 1: TWO_LOG }, others: [other] });
+    later.tracker.addComment(11, commentOf(1, linkText(5131, HALF)));
+    expect(await pass(later)).toContain('linked 1 to a cause');
+    expect(lineOf(later)).toStrictEqual([linkText(5131, HALF), both]);
+    expect(await pass(later)).not.toContain('linked');
+    const next = linkKit({ logs: { 1: TWO_LOG }, others: [other] });
+    next.tracker.addComment(11, commentOf(1, linkText(5131, HALF)));
+    await value(next.tracker.closeIssue(5131, 'completed'));
+    await pass(next);
+    expect(lineOf(next)).toStrictEqual([linkText(5131, HALF), both]);
+    const old = linkKit({ logs: { 1: TWO_LOG }, others: [other] });
+    old.tracker.addComment(11, commentOf(1, linkText(6, BEFORE)));
+    await pass(old);
+    expect(lineOf(old)).toStrictEqual([linkText(6, BEFORE), both]);
   });
 });
