@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261230T024047Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 61 of the research: split 12 G19 pairs into G31-G37, file their 7 cleanup issues, post 7 group comments and the new table. G02, G11 and G19 stay open. Next: record issue for G31-G37, rest of G19, then G02.",
+  "effects": [
+    { "kind": "file-issue", "id": "g31", "title": "refactor(ze-factory): director and sessions share one run patch (#2812 G31)", "bodyFile": "bodies/issue-g31.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g32", "title": "refactor(ze-factory): the director shares one stop ending (#2812 G32)", "bodyFile": "bodies/issue-g32.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g33", "title": "refactor(ze-factory): the director loop shares one failed slot ending (#2812 G33)", "bodyFile": "bodies/issue-g33.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g34", "title": "refactor(ze-factory): the background passes share one launcher (#2812 G34)", "bodyFile": "bodies/issue-g34.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g35", "title": "refactor(ze-factory): the director wiring reads held runs through heldOf (#2812 G35)", "bodyFile": "bodies/issue-g35.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g36", "title": "refactor(ze-factory): the effects domain shares one budgeted attempt (#2812 G36)", "bodyFile": "bodies/issue-g36.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g37", "title": "refactor(ze-factory): the heavy queue shares one waiting job lookup (#2812 G37)", "bodyFile": "bodies/issue-g37.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/filed.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/group-g31.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/group-g32.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/group-g33.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/group-g34.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/group-g35.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/group-g36.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/group-g37.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md"
+    ],
+    "offPath": []
+  }
+}
