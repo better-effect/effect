@@ -186,6 +186,22 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         'This cache construction has a shape without an automatic rewrite',
         'Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`',
       ],
+      autoBatch: [
+        'A batched request resolver becomes a batch loader',
+        'Use `batch(loader, { maxBatch, window })` with one result for each key in key order; see `#cache-memo`',
+      ],
+      autoBatchCall: [
+        '`Effect.request` is a call of the batched function',
+        'Call `load(key)`; see `#cache-memo`',
+      ],
+      fallbackResolver: [
+        'This request resolver has a shape without an automatic rewrite',
+        'Write `batch(loader, { maxBatch, window })` by hand and return one result for each key in key order; see `#cache-memo`',
+      ],
+      fallbackRequestCall: [
+        'The resolver of this request is not a batched function in this file',
+        'Call `load(key)` on the function that `batch` returns; see `#cache-memo`',
+      ],
     }),
   ),
 ]);
