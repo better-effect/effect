@@ -13,4 +13,6 @@ export interface PolishStore {
   readonly read: readonly ReadPage[];
 }
 
-export const storeOf: (value: unknown) => PolishStore = () => notImplemented();
+export const storeOf: (value: unknown) => PolishStore = () => {
+  return notImplemented();
+};

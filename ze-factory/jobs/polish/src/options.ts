@@ -17,6 +17,10 @@ export const DEFAULT_OPTIONS: PolishOptions = Object.freeze({
   waitingFixes: 20,
 });
 
-export const optionProblems: (value: JSONValue) => readonly string[] = () => notImplemented();
+export const optionProblems: (value: JSONValue) => readonly string[] = () => {
+  return notImplemented();
+};
 
-export const optionsOf: (value: JSONValue | undefined) => PolishOptions = () => notImplemented();
+export const optionsOf: (value: JSONValue | undefined) => PolishOptions = () => {
+  return notImplemented();
+};

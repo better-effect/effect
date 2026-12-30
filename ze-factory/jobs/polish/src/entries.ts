@@ -16,4 +16,6 @@ export const entriesOf: (
   comment: TrackerComment,
   issue: number,
   folder: string,
-) => readonly PathEntry[] = () => notImplemented();
+) => readonly PathEntry[] = () => {
+  return notImplemented();
+};

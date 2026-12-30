@@ -63,8 +63,14 @@ export const heldOf: (
   markers: readonly TrackerComment[],
   read: readonly ReadPage[],
   folder: string,
-) => ReadonlyMap<string, Hold> = () => notImplemented();
+) => ReadonlyMap<string, Hold> = () => {
+  return notImplemented();
+};
 
-export const candidatesOf: (input: CandidateInput) => readonly PageCount[] = () => notImplemented();
+export const candidatesOf: (input: CandidateInput) => readonly PageCount[] = () => {
+  return notImplemented();
+};
 
-export const pagesOf: (input: PagesInput) => PageList = () => notImplemented();
+export const pagesOf: (input: PagesInput) => PageList = () => {
+  return notImplemented();
+};

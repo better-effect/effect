@@ -15,9 +15,13 @@ export interface ProcessReads {
 export const changedSince: (
   ports: ProcessReads,
   time: number,
-) => Op<ReadonlySet<string>, GitError> = () => notImplemented();
+) => Op<ReadonlySet<string>, GitError> = () => {
+  return notImplemented();
+};
 
 export const existingOf: (
   ports: ProcessReads,
   pages: readonly string[],
-) => Op<ReadonlySet<string>, GitError> = () => notImplemented();
+) => Op<ReadonlySet<string>, GitError> = () => {
+  return notImplemented();
+};
