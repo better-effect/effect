@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261230T100509Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 9 gives docs/agent-guide/agent-guide.md to RED and lists it in the red-files block, and answers the six findings of red review round 8. The mapping hash, the baseline row and the preset counts are measured on main 406a32c917. presets-oxlint.spec.ts now uses settleSync, because main refuses the old form.",
+  "verification": "User scenarios: a developer converts a single-file deploy CLI and gets citty factories with one citty import and `await runCli(app(...))` (MC-01 to MC-08, MC-11, MC-15, MC-19, MC-22); a developer whose file holds an unsupported or unsafe form keeps the whole tree and gets one report on the first such use (MC-09, MC-10, MC-16 to MC-18, MC-20, MC-21, MC-23, MC-24); a file with no command gets no report (MC-12); the catalogue and gates accept the rule (MC-13, MC-14). Evidence for the rule behaviour is the red review round 8 run at 4b4211e479; its wrong expected values are corrected in the plan. Evidence for MC-13 and MC-14: inputs/test-report-r1.md at 406a32c917 with a patch that registers the rule. mapping-frozen 1 of 8 failed (new hash), mapping-table 1 of 9, site-keys 1 of 10, presets-members 1 of 15, presets-oxlint 1 of 8, borrowed 1 of 17 and eval-ban 1 of 5 (79, not 78), catalogue 16 passed, changed-lint-baseline 1 of 6 (one row to add), catalogue-tables 1 of 10 (QGTB-01, the plan gap). Each failure is the old pin that the plan changes. inputs/target-runs/r1-2-tools-changed-lint.log: exit 0, 0 findings on the planned edits of three files, run on main 4982bca0f3. inputs/plan-base-check.txt: exit 1 on the old Base, 17 files; I read the changed text of the source files and pins and updated their blocks. The merge of the pushed head stops in the six files that the plan names. Not run: the specs on the unpushed head a57523cbd2, the merged build, the full check, MC-22 on the final rule and real citty.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/gates/gates.md"
+    ],
+    "offPath": []
+  }
+}
