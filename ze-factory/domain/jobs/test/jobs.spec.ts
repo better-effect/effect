@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
+import { askModel } from '@better-effect/zf-job-contract';
 import { jobRef, leaseSelfOf } from '../src/job-lease.ts';
 import { endPass } from '../src/job-pass.ts';
 import { takeLease } from '../src/job-take.ts';
@@ -124,7 +125,7 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(jobIntervals('- `heal`: every 0 minutes.', SAMPLE_JOBS).minutes['heal']).toBe(60);
   });
 
-  it('[JOB-40] the triage line of the limits file gives its minutes, a line that names no number or a number of 0 falls back to 10, and a line of 2 hours reads as 120 (valid, invalid, exceptional)', () => {
+  it('[JOB-40] [regression] the triage line of the limits file gives its minutes, a line that names no number or a number of 0 falls back to 10, and a line of 2 hours reads as 120 (valid, invalid, exceptional)', () => {
     const line = '- `triage`: The triage runs every 10 minutes.';
     expect(jobIntervals(line, SAMPLE_JOBS).minutes['triage']).toBe(10);
     expect(jobIntervals(line, SAMPLE_JOBS).missing).not.toContain('triage');
@@ -132,8 +133,31 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
       10,
     );
     expect(jobIntervals('- `triage`: every 0 minutes.', SAMPLE_JOBS).minutes['triage']).toBe(10);
-    expect(jobIntervals('- `triage`: every 2 hours.', SAMPLE_JOBS).minutes['triage']).toBe(120);
+    expect(
+      jobIntervals('- `triage`: The triage runs every 2 hours.', SAMPLE_JOBS).minutes['triage'],
+    ).toBe(120);
     expect(jobIntervals('', SAMPLE_JOBS).missing).toContain('triage');
+  });
+
+  it('[JOB-61] a job with the name of a limits line does not read that line, and a job reads its own line whatever its name is (invalid, valid)', () => {
+    const lines = [
+      '- `lease`: A claim lease is 30 minutes. It starts again at each beat.',
+      '- `beat`: Beat at least every 5 minutes.',
+      '- `pick-wait`: A free slot that found no line picks again every 2 minutes.',
+      '- `wip-job`: The wip-job job runs every 20 minutes.',
+      '- `main-care`: The main-care job runs every 10 minutes.',
+    ].join('\n');
+    const names = ['lease', 'beat', 'pick-wait', 'wip-job', 'main-care'];
+    const plugins = names.map((name) => ({ name, fallbackMinutes: 45, prepare: askModel }));
+    const read = jobIntervals(lines, plugins);
+    expect(read.minutes).toStrictEqual({
+      lease: 45,
+      beat: 45,
+      'pick-wait': 45,
+      'wip-job': 20,
+      'main-care': 10,
+    });
+    expect(read.missing).toStrictEqual(['lease', 'beat', 'pick-wait']);
   });
 
   it('[JOB-06] passLimitMs is three intervals and at least 30 minutes (valid)', () => {
