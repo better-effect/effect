@@ -6,6 +6,7 @@ import type { ChainRoot, RootCode } from '@better-effect/zf-claims';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import type { Board, BoardFailure, BoardIssue } from '@better-effect/zf-model';
 import type { BoardSource, Log } from '@better-effect/zf-ports';
+import { isEventTitle } from '@better-effect/zf-process-rules';
 import { ATTEMPT_FACTOR, FAILED_EVENT, deferReasonOf, takeOne, unstaged } from './intake-take.ts';
 import type { TakePorts } from './intake-take.ts';
 import type { DeferReason, SkipReason } from './intake-types.ts';
@@ -80,7 +81,8 @@ function sortRoots(
   const reasonOf = (root: ChainRoot, issue: BoardIssue): LeftReason | undefined => {
     if (pulls.has(root.issue)) return 'open-pr';
     if (hasClaimRef(board, root.issue)) return 'claim-ref';
-    return unstaged(issue.labels) ? deferReasonOf(issue) : 'excluded-kind';
+    if (!unstaged(issue.labels) || isEventTitle(issue.title)) return 'excluded-kind';
+    return deferReasonOf(issue);
   };
   for (const root of roots) {
     const issue = issues.get(root.issue);
@@ -111,7 +113,7 @@ function takeRoots(
         left.push({ issue: number, why: stopped ? 'pass-stopped' : 'pass-full' });
         continue;
       }
-      const verdict = await ctx.use(takeOne(ports, issue));
+      const verdict = await ctx.use(takeOne(ports, issue, undefined, { skipsEvents: true }));
       if (verdict.kind === 'taken') {
         taken += 1;
         ports.log.event({ event: UNBLOCK_TAKE_EVENT, detail: { issue: number, holds } });

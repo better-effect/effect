@@ -15,6 +15,16 @@ export interface NewIssue {
   readonly labels: readonly string[];
   readonly linkFollows?: boolean;
 }
+export interface LabelledIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+  readonly labels: readonly string[];
+  readonly open: boolean;
+  readonly closedAt?: string;
+  readonly trusted: boolean;
+}
+
 export interface IssueStanding {
   readonly open: boolean;
   readonly reopened: boolean;
@@ -49,5 +59,9 @@ export interface IssueTrackerPort {
   closeIssue: (n: number, reason: 'completed' | 'not planned') => Op<void, TrackerError>;
   sweepLog: () => Op<{ readonly number: number } | undefined, TrackerError>;
   search: (query: string) => Op<readonly IssueRef[], TrackerError>;
+  issuesWithLabel: (
+    label: string,
+    closedSince: string,
+  ) => Op<readonly LabelledIssue[], TrackerError>;
   issuesCreatedBy: (login: string, since: string) => Op<readonly CreatedIssue[], TrackerError>;
 }

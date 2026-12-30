@@ -31,6 +31,7 @@ export const ISSUE_TRACKER_METHODS: Readonly<Record<keyof IssueTrackerPort, true
   sweepLog: true,
   search: true,
   issuesCreatedBy: true,
+  issuesWithLabel: true,
 });
 
 export const CLAIM_REFS_METHODS: Readonly<Record<keyof ClaimRefsPort, true>> = Object.freeze({
@@ -69,6 +70,7 @@ export const PULL_REQUEST_METHODS: Readonly<Record<keyof PullRequestPort, true>>
 export const MERGE_QUEUE_METHODS: Readonly<Record<keyof MergeQueuePort, true>> = Object.freeze({
   queueState: true,
   groupRuns: true,
+  mergeGroupRuns: true,
   queuePull: true,
   enqueuePull: true,
 });

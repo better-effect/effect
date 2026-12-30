@@ -17,6 +17,7 @@ import {
   trimmed,
 } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
+import { labelledIssuesOf } from './github-labelled-issues.ts';
 import { newestQuestionOf } from './newest-question.ts';
 import { searchArgsOf } from './search-args.ts';
 import {
@@ -289,6 +290,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         '.[] | {number, state, labels: [.labels[].name]}',
         COMMENT_PAGE,
       ),
+    issuesWithLabel: labelledIssuesOf(context),
     issuesCreatedBy: (login, since) =>
       op<{ errors: TrackerError }>('issues-created-by')(async (ctx) => {
         const found: CreatedIssue[] = [];

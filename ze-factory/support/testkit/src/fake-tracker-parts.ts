@@ -9,7 +9,12 @@ import type {
   TrackerReview,
 } from '@better-effect/zf-model';
 import { TrackerError } from '@better-effect/zf-model';
-import type { IssueStanding, LabelChange, TrackerPort } from '@better-effect/zf-ports';
+import type {
+  IssueStanding,
+  LabelChange,
+  LabelledIssue,
+  TrackerPort,
+} from '@better-effect/zf-ports';
 import type { TrackerSeed } from './fake-tracker-types.ts';
 
 export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
@@ -25,6 +30,8 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'endedPullOf',
     'queueState',
     'groupRuns',
+    'mergeGroupRuns',
+    'issuesWithLabel',
     'issueStanding',
     'unresolvedThreads',
     'reviewThreads',
@@ -85,6 +92,40 @@ interface ListSource {
   readonly authors: ReadonlyMap<number, string>;
 }
 
+function since<A>(what: string, text: string, use: (at: number) => A): OpResult<A, TrackerError> {
+  const at = Date.parse(text);
+  return Number.isNaN(at)
+    ? err(fault(`${what} is no time`, 'unrecognized', undefined, false))
+    : ok(use(at));
+}
+
+function labelledOf(
+  { seed, issues, authors }: ListSource,
+  label: string,
+  from: number,
+): readonly LabelledIssue[] {
+  return [...issues.values()].flatMap((issue): readonly LabelledIssue[] => {
+    const closedAt = seed.closedAt?.[issue.number];
+    const open = issue.state !== 'closed';
+    if (!issue.labels.includes(label)) return [];
+    if (!open && !(Date.parse(closedAt ?? '') >= from)) return [];
+    const author = authors.get(issue.number) ?? '';
+    const { number, title, body, labels } = issue;
+    const trusted = !(seed.untrustedAuthors ?? []).includes(author);
+    return [
+      {
+        number,
+        title,
+        body,
+        labels,
+        open,
+        trusted,
+        ...(open || closedAt === undefined ? {} : { closedAt }),
+      },
+    ];
+  });
+}
+
 function standingOf(
   { seed, authors }: ListSource,
   { number, state }: IssueSnapshot,
@@ -98,8 +139,20 @@ function standingOf(
   };
 }
 
-export function listReads(source: ListSource): Pick<TrackerPort, 'issueStanding'> {
+export function listReads(
+  source: ListSource,
+): Pick<TrackerPort, 'mergeGroupRuns' | 'issuesWithLabel' | 'issueStanding'> {
   return {
+    mergeGroupRuns: (after) =>
+      source.invoke('mergeGroupRuns', [after], () =>
+        since('the start of the runs', after, (at) =>
+          (source.seed.mergeGroupRuns ?? []).filter((run) => Date.parse(run.startedAt) >= at),
+        ),
+      ),
+    issuesWithLabel: (label, closedSince) =>
+      source.invoke('issuesWithLabel', [label, closedSince], () =>
+        since('the time of the close', closedSince, (at) => labelledOf(source, label, at)),
+      ),
     issueStanding: (n) =>
       source.invoke('issueStanding', [n], () => {
         const issue = source.issues.get(n);

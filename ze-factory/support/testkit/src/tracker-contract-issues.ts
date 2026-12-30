@@ -51,6 +51,28 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
       },
     },
     {
+      id: 'ADTK-5264-3',
+      title: 'issuesWithLabel lists the open issue that was filed with the label',
+      kind: 'valid',
+      run: async ({ port }) => {
+        const filed = await valueOfOp(
+          port.fileIssue({ title: 'contract labelled', body: 'text', labels: ['priority:P0'] }),
+        );
+        const listed = await valueOfOp(port.issuesWithLabel('priority:P0', '2026-12-18T10:00:00Z'));
+        return same(
+          listed.filter((issue) => issue.number === filed.number).map((issue) => issue.open),
+          [true],
+        );
+      },
+    },
+    {
+      id: 'ADTK-5264-4',
+      title: 'issuesWithLabel of a text that is no time fails with a TrackerError',
+      kind: 'invalid',
+      run: async ({ port }) =>
+        same(await failureOfOp(port.issuesWithLabel('priority:P0', 'no time')), 'tracker-error'),
+    },
+    {
       id: 'ADTK-5265-1',
       title: 'issueStanding answers an open issue with the login of its author',
       kind: 'valid',

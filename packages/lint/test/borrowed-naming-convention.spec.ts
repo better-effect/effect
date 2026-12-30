@@ -152,6 +152,12 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     expect(found?.fix ?? '').toContain('`baseURL`');
   });
 
+  it('[NCB-16] the note of the preset rule gives baseURL and not userID as its initialism example [DL-513]', () => {
+    const note = borrowed.typed.find((rule) => rule.id === RULE_ID)?.note ?? '';
+    expect(note).toContain('`baseURL`');
+    expect(note).not.toContain('`userID`');
+  });
+
   it('[NCB-5] borrowed.typed holds the rule at error with the options and a note, right before no-unsafe-type-assertion (main #1929 keeps that rule last); each type-checked tier holds it at error and the options in its TypeScript-only entry', () => {
     const ids = borrowed.typed.map((rule) => rule.id);
     const index = ids.indexOf(RULE_ID);
