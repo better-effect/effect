@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -34,10 +35,10 @@ async function migrate(
   const dir = await makeProject({ 'src/handler.ts': source });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/handler.ts'], plugin };
-  const one = await runCodemod(options, realPorts);
+  const one = await valueOfOp(runCodemod(options, realPorts));
   expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/handler.ts');
-  const two = await runCodemod(options, realPorts);
+  const two = await valueOfOp(runCodemod(options, realPorts));
   expect(two.errors).toStrictEqual([]);
   return { first, second: await readFileText(dir, 'src/handler.ts') };
 }
@@ -50,7 +51,7 @@ describe('codemod over the layer composition root', () => {
       expect(first).not.toContain('Layer.Layer');
       expect(first).not.toContain('.pipe(');
       expect(first).toContain('...adapters }');
-      expect(first).toContain('wire(layer, { retryFailedBuild: false })');
+      expect(first).toContain("wire(layer, { onBuildFailure: 'keep' })");
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

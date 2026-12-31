@@ -1,5 +1,6 @@
 import { join, posix, relative, sep } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
+import { NamedError, op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
 import { isEffectPackage } from './check/package-json.ts';
 import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
@@ -10,9 +11,6 @@ import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
-export { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
-export type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
-
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   '@better-effect/core': '0.1.0-alpha.0',
   '@better-effect/wire': '0.1.0-alpha.0',
@@ -21,10 +19,15 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
   '@better-effect/test': '0.1.0-alpha.0',
   '@better-effect/kit': '0.1.0-alpha.0',
   '@better-effect/schema': '0.1.0-alpha.0',
+  '@better-effect/sync': '0.1.0-alpha.0',
 });
 
 const SCOPE_PREFIX = '@better-effect/';
 const KIT_PACKAGE = '@better-effect/kit';
+
+export const THIRD_PARTY_ADDITIONS: Readonly<Record<string, string>> = Object.freeze({
+  zod: ZOD_RANGE,
+});
 
 type DependencyField = DependencyChange['field'];
 
@@ -42,10 +45,10 @@ const TOP_LEVEL_FIELDS = Object.freeze([
 ] as const);
 
 function entriesOf(
-  packageJson: Readonly<Record<string, unknown>>,
+  manifest: Readonly<Record<string, unknown>>,
   field: DependencyField,
 ): readonly (readonly [string, string])[] {
-  const holder = field === 'pnpm.overrides' ? packageJson['pnpm'] : packageJson;
+  const holder = field === 'pnpm.overrides' ? manifest['pnpm'] : manifest;
   const value = isRecord(holder)
     ? holder[field === 'pnpm.overrides' ? 'overrides' : field]
     : undefined;
@@ -93,7 +96,7 @@ function planRemovals(
   const changes: DependencyChange[] = [];
   const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
   for (const field of fields) {
-    for (const [name, spec] of entriesOf(project.packageJson, field)) {
+    for (const [name, spec] of entriesOf(project.packageJSON, field)) {
       if (!isEffectPackage(name)) continue;
       if (stillImported.has(name)) kept.add(name);
       else changes.push({ name, field, action: 'removed', spec });
@@ -182,7 +185,7 @@ function planZod(
   const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
   if (zodImports.length === 0) return { changes: [], notes: [] };
   const existing = ZOD_DECLARING_FIELDS.flatMap((field) =>
-    entriesOf(project.packageJson, field).filter(([name]) => name === 'zod'),
+    entriesOf(project.packageJSON, field).filter(([name]) => name === 'zod'),
   );
   const first = existing[0];
   if (first !== undefined) {
@@ -190,7 +193,7 @@ function planZod(
     const notes =
       major !== undefined && major < 4
         ? [
-            `deps: zod ${first[1]} is kept, but \`zod/mini\` needs zod >= 4.1; upgrade zod (the migrated schemas import \`zod/mini\`)`,
+            `deps: zod ${first[1]} is kept, but the migrated schemas need zod ^4.1.0 (the peer range of \`@better-effect/schema\`); upgrade zod`,
           ]
         : [];
     return { changes: [], notes };
@@ -205,8 +208,8 @@ function packageAdditions(
   production: ReadonlyMap<string, boolean>,
 ): DependencyChange[] {
   const current = {
-    dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
-    devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
+    dependencies: new Map(entriesOf(project.packageJSON, 'dependencies')),
+    devDependencies: new Map(entriesOf(project.packageJSON, 'devDependencies')),
   };
   return [...production.keys()].toSorted().flatMap((name) => {
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
@@ -255,7 +258,7 @@ function planToolingCleanup(
   ].toSorted();
   if (removedTooling.length === 0) return {};
   const binaries = removedTooling.flatMap((name) => TOOLING_BINARIES[name] ?? []);
-  const scripts = project.packageJson['scripts'];
+  const scripts = project.packageJSON['scripts'];
   const edits: ScriptEdit[] = [];
   const tooling: ToolingChange[] = [];
   const names = removedTooling.join(', ');
@@ -280,42 +283,43 @@ function planToolingCleanup(
   return { tooling, scriptEdits: edits, removedTooling };
 }
 
-export async function applyDependencies(
+export const applyDependencies = (
   project: ProjectInfo,
   plan: DependencyPlan,
   ports: Ports,
-): Promise<DependencyOutcome> {
-  const path = join(project.cwd, plan.packageJsonPath);
-  const text = await ports.fs.readText(path);
-  const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) {
-    return panic(
-      new ManifestShapeError({ message: `${plan.packageJsonPath} is not a JSON object` }),
-    );
-  }
-  await writeManifest(path, text, parsed, plan, ports);
-  const tooling = [
-    ...(plan.tooling ?? []),
-    ...(await cleanTsconfigs(project, plan.removedTooling ?? [], ports)),
-  ];
-  const toolingPart = tooling.length === 0 ? {} : { tooling };
-  if (!plan.install) {
+): Op<DependencyOutcome> =>
+  op('applyDependencies')(async (ctx): Promise<DependencyOutcome> => {
+    const path = join(project.cwd, plan.packageJsonPath);
+    const text = await ports.fs.readText(path);
+    const parsed: unknown = JSON.parse(text);
+    if (!isRecord(parsed)) {
+      return panic(
+        new ManifestShapeError({ message: `${plan.packageJsonPath} is not a JSON object` }),
+      );
+    }
+    await ctx.use(writeManifest(path, text, parsed, plan, ports));
+    const tooling = [
+      ...(plan.tooling ?? []),
+      ...(await ctx.use(cleanTsconfigs(project, plan.removedTooling ?? [], ports))),
+    ];
+    const toolingPart = tooling.length === 0 ? {} : { tooling };
+    if (!plan.install) {
+      return {
+        changes: plan.changes,
+        ...toolingPart,
+        installCode: undefined,
+        installOutput: '',
+        exitCode: 0,
+      };
+    }
+    const manager = await packageManager(project, parsed, ports);
+    const result = await ports.exec.run(manager, ['install'], project.cwd, { signal: ctx.signal });
+    const failed = result.code !== 0;
     return {
       changes: plan.changes,
       ...toolingPart,
-      installCode: undefined,
-      installOutput: '',
-      exitCode: 0,
+      installCode: result.code,
+      installOutput: failed ? `${result.stdout}${result.stderr}`.trim() : '',
+      exitCode: failed ? 7 : 0,
     };
-  }
-  const manager = await packageManager(project, parsed, ports);
-  const result = await ports.exec.run(manager, ['install'], project.cwd);
-  const failed = result.code !== 0;
-  return {
-    changes: plan.changes,
-    ...toolingPart,
-    installCode: result.code,
-    installOutput: failed ? `${result.stdout}${result.stderr}`.trim() : '',
-    exitCode: failed ? 7 : 0,
-  };
-}
+  });

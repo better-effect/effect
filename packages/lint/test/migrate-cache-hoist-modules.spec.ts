@@ -39,14 +39,14 @@ async function load(path: string): Promise<Readonly<Record<string, unknown>>> {
 describe('lint/migrate-cache-hoist-modules', () => {
   it('[HM-01] [regression] the entry keeps its eight runtime exports', async () => {
     const entry = await load(ENTRY_PATH);
-    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
+    expect(Object.keys(entry).toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[HM-02] the module exports the four reach readers and the entry passes the same values on', async () => {
     expect(existsSync(MODULE_PATH)).toBe(true);
     const reach = await load(MODULE_PATH);
     const entry = await load(ENTRY_PATH);
-    expect(Object.keys(reach).toSorted()).toEqual([...REACH_EXPORTS].toSorted());
+    expect(Object.keys(reach).toSorted()).toStrictEqual([...REACH_EXPORTS].toSorted());
     for (const name of REACH_EXPORTS) {
       expect(entry[name], name).toBe(reach[name]);
     }
@@ -63,7 +63,7 @@ describe('lint/migrate-cache-hoist-modules', () => {
     const tooLong = [ENTRY_PATH, MODULE_PATH].filter(
       (path) => lineCount(readFileSync(path, 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toEqual([]);
+    expect(tooLong).toStrictEqual([]);
   });
 
   it('[HM-04] the module does not depend on the entry', () => {
@@ -72,7 +72,7 @@ describe('lint/migrate-cache-hoist-modules', () => {
         join(MODULE_DIR, 'spelling.ts'),
         "import type { HoistPlan } from './hoist.js';",
       ),
-    ).toEqual([ENTRY_PATH]);
+    ).toStrictEqual([ENTRY_PATH]);
     expect(existsSync(MODULE_PATH)).toBe(true);
     expect(relativeTargets(MODULE_PATH, readFileSync(MODULE_PATH, 'utf8'))).not.toContain(
       ENTRY_PATH,

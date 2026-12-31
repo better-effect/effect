@@ -1,4 +1,4 @@
-import type { Fixer, Node, Scope } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { listOf, scopeAt } from '../kit/node-guards.ts';
@@ -10,7 +10,7 @@ import {
 import { coreNames, isOpBody } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { isImportedCallee } from '../kit/imports.ts';
+import { isImportedCallee, variableNamed } from '../kit/imports.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { thousandfold } from './no-suspicious-duration/seconds.ts';
 
@@ -36,7 +36,7 @@ function hasUnitCommentAt(text: string, end: number): boolean {
 }
 
 export interface NoSuspiciousDurationOptions {
-  readonly minMs?: number;
+  readonly minimum?: number;
 }
 
 export const noSuspiciousDurationRule: YagniRule = Object.freeze(
@@ -48,7 +48,7 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
       schema: [
         {
           type: 'object',
-          properties: { minMs: { type: 'number', minimum: 0 } },
+          properties: { minimum: { type: 'number', minimum: 0 } },
           additionalProperties: false,
         },
       ],
@@ -64,22 +64,21 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
           'The number is meant in milliseconds. Fix: Add the unit comment `/* ms */` right after the number',
       },
     },
-    defaultOptions: [{ minMs: DEFAULT_MIN_MS }],
+    defaultOptions: [{ minimum: DEFAULT_MIN_MS }],
     createOnce: (context) => {
-      let minMs = DEFAULT_MIN_MS;
+      let minimum = DEFAULT_MIN_MS;
       return {
         before(): void {
           const [options] = readOptions<readonly [NoSuspiciousDurationOptions]>(context, [
-            { minMs: DEFAULT_MIN_MS },
+            { minimum: DEFAULT_MIN_MS },
           ]);
-          minMs = options.minMs ?? DEFAULT_MIN_MS;
+          minimum = options.minimum ?? DEFAULT_MIN_MS;
         },
         Program(program: Node): void {
           const names = betterEffectNames(program);
           const namespaces = betterEffectNamespaces(program);
           const opNames = coreNames(program);
           const sourceCode = context.sourceCode;
-          const scopeOf = (node: NodeRecord): Scope | null => scopeAt(sourceCode, node);
           const importedExport = (callee: unknown): string | undefined => {
             const found = beCallee(callee, names, namespaces);
             if (found === undefined || !isRecord(callee)) return undefined;
@@ -94,18 +93,13 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
             ) {
               return false;
             }
-            for (let scope = scopeOf(callee); scope !== null; scope = scope.upper) {
-              const variable = scope.set.get('sleep');
-              if (variable === undefined) continue;
-              const def = variable.defs.at(0);
-              return def?.type === 'Parameter' && isRecord(def.node) && isOpBody(def.node, opNames);
-            }
-            return false;
+            const def = variableNamed(scopeAt(sourceCode, callee), 'sleep')?.defs.at(0);
+            return def?.type === 'Parameter' && isRecord(def.node) && isOpBody(def.node, opNames);
           };
           const check = (value: unknown): void => {
             if (!isRecord(value) || value['type'] !== 'Literal') return;
             const number = value['value'];
-            if (typeof number !== 'number' || !(number > 0 && number < minMs)) return;
+            if (typeof number !== 'number' || !(number > 0 && number < minimum)) return;
             if (hasUnitCommentAt(sourceCode.text, rangeOf(value)[1])) return;
             const replacement = thousandfold(sourceCode.getText(asNode(value)));
             const marked = {

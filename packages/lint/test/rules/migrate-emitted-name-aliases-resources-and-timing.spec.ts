@@ -192,33 +192,33 @@ const taggedErrorInvalid: InvalidCase[] = [
 
 const runInvalid: InvalidCase[] = [
   {
-    name: '[T-1339] expectOk',
+    name: '[T-1339] assertOk',
     code: lines(
       EFFECT,
-      'const expectOk = 1;',
+      'const assertOk = 1;',
       'await expect(Effect.runPromise(p)).rejects.toThrow(/x/);',
     ),
     errors: [report('autoRun')],
     output: lines(
       EFFECT,
-      'const expectOk = 1;',
-      'await expect(run(p, {}).then(expectOkOp)).rejects.toThrow(/x/);',
+      'const assertOk = 1;',
+      'await expect(run(p, {}).then(assertOkOp)).rejects.toThrow(/x/);',
     ),
     filename: 'src/sample.test.ts',
   },
   {
-    name: '[T-1339] expectFailure',
+    name: '[T-1339] assertFailure',
     code: lines(
       EFFECT,
-      'const expectFailure = 1;',
+      'const assertFailure = 1;',
       'const error = await Effect.runPromise(Effect.flip(write));',
       'expect(error).toBeInstanceOf(SecretWriteFailed);',
     ),
     errors: [report('autoRun')],
     output: lines(
       EFFECT,
-      'const expectFailure = 1;',
-      "const error = expectFailureOp(await run(write, {}), 'SecretWriteFailed');",
+      'const assertFailure = 1;',
+      "const error = assertFailureOp(await run(write, {}), 'SecretWriteFailed');",
       'expect(error).toBeInstanceOf(SecretWriteFailed);',
     ),
     filename: 'src/sample.test.ts',
@@ -247,7 +247,7 @@ const runInvalid: InvalidCase[] = [
       'const provide = 2;',
       'const wire = 3;',
       'const flaky = { store: () => impl };',
-      'const flakyWiring = wireOp(flaky, { retryFailedBuild: false });',
+      "const flakyWiring = wireOp(flaky, { onBuildFailure: 'keep' });",
       "const r = await run(opOp<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L6')(async ({ use }) => use(provideOp(p, await use(flakyWiring)))), {});",
     ),
     filename: FILENAME,

@@ -196,7 +196,7 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      '`const loadUser = batch(async (ids: string[]) => fetchUsers(ids)); await use(loadUser(id))` from `@better-effect/cache`',
+      '`const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache`',
     line: 2655,
   }),
   Object.freeze({
@@ -204,7 +204,7 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      '`const loadUser = batch(async (ids: string[]) => fetchUsers(ids)); await use(loadUser(id))` from `@better-effect/cache`',
+      '`const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache`',
     line: 2656,
   }),
   Object.freeze({
@@ -231,9 +231,9 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
   Object.freeze({
     member: 'forkDetach',
     type: false,
-    core: false,
+    core: true,
     replacement:
-      'Q-C08-04: sanctioned detached work (application-lifetime scope from `wire()`, `waitUntil` in recipes) or banned?',
+      '`waitUntil(op)` on the op context hands the work to the app, which owns it and waits for it at shutdown (DL-102); where no op context exists, give `run` a `waitUntil` sink in its third argument (DL-142)',
     line: 2660,
   }),
   Object.freeze({

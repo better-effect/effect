@@ -15,6 +15,7 @@ import {
   writeTree,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const tops: string[] = [];
 
@@ -56,7 +57,7 @@ async function project(source: string, extra: Record<string, string> = {}): Prom
 
 const draft = (line: number, key: string, rule: string) => ({
   rule,
-  messageId: 'auto',
+  messageID: 'auto',
   file: 'src/index.ts',
   line,
   column: 1,
@@ -141,7 +142,6 @@ const PORTS: Ports = {
     isClean: async () => Promise.resolve(true),
     headSha: async () => Promise.resolve('abc1234'),
   },
-  clock: { nowMs: () => 1_000 },
 };
 
 interface SiteView {
@@ -149,7 +149,7 @@ interface SiteView {
 }
 interface ReportView {
   summary: { byTarget: Record<string, number> };
-  generated: { airlocks: string[]; helpers: string[] };
+  generated: { airlocks: string[]; helpers: string[]; policies: unknown };
   files: { sites: SiteView[] }[];
 }
 
@@ -191,6 +191,7 @@ function viewOf(value: unknown): ReportView {
     generated: {
       airlocks: stringsOf(field(field(value, 'generated'), 'airlocks')),
       helpers: stringsOf(field(field(value, 'generated'), 'helpers')),
+      policies: field(field(value, 'generated'), 'policies'),
     },
     files: listOf(field(value, 'files')).map((file) => ({
       sites: listOf(field(file, 'sites')).map(siteOf),
@@ -211,7 +212,6 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',
@@ -219,7 +219,7 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
     nodeVersion: 'v24.0.0',
     stages: stages(choices),
   };
-  const code = await upgrade(options, PORTS);
+  const code = await valueOfOp(upgrade(options, PORTS));
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
   const record: unknown = JSON.parse(await read('upgrade.json'));
@@ -245,9 +245,12 @@ describe('rule 1: a site is reported as generated only when its module was gener
       expect(sitesOf(out).map((s) => s.to.kind)).toStrictEqual(['better-effect', 'better-effect']);
       expect(out.report.summary.byTarget['generated']).toBe(0);
       expect(out.report.generated.airlocks).toStrictEqual([]);
+      expect(out.report.generated.helpers).toStrictEqual([]);
+      expect(out.report.generated.policies).toBe('src/policies.ts');
       expect(exists(out.dir, 'airlocks/unknown.ts')).toBe(false);
       expect(out.markdown).toContain('generated 0');
       expect(out.markdown).toContain('Airlocks: -');
+      expect(out.markdown).toContain('Policies: src/policies.ts');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

@@ -14,7 +14,7 @@ const COLD_START_PROGRAM = [
   'const [file, json] = process.argv.slice(1);',
   'const loaded = await import(pathToFileURL(file).href);',
   'await loaded.handler(JSON.parse(json), {});',
-  'console.log(JSON.stringify({ coldStartMs: performance.now() }));',
+  'console.log(JSON.stringify({ coldStart: performance.now() }));',
 ].join('\n');
 
 const PROMPT_HEAD = [
@@ -63,19 +63,19 @@ describe('[module state]', () => {
     const declared = function declared(): string {
       return 'declared';
     };
-    expect(unfrozenPaths(probe, 'probe', new Set<object>())).toEqual([
+    expect(unfrozenPaths(probe, 'probe', new Set<object>())).toStrictEqual([
       'probe.table',
       'probe.table.rows',
     ]);
     expect(Object.isFrozen(declared.prototype)).toBe(false);
-    expect(unfrozenPaths(declared, 'declared', new Set<object>())).toEqual([]);
+    expect(unfrozenPaths(declared, 'declared', new Set<object>())).toStrictEqual([]);
     const exported: Readonly<Record<string, unknown>> = await import('../src/index.ts');
     expect(Object.keys(exported)).toContain('ExitCode');
     const seen = new Set<object>();
     const loose = Object.entries(exported).flatMap(([name, value]) =>
       unfrozenPaths(value, name, seen),
     );
-    expect(loose).toEqual([]);
+    expect(loose).toStrictEqual([]);
   });
 
   it('[CMS-02] [regression] a write to an exported constant changes nothing (invalid)', () => {
@@ -83,7 +83,7 @@ describe('[module state]', () => {
     const wroteCode = Reflect.set(ExitCode, 'OK', STRAY_VALUE);
     const wroteFirst = Reflect.set(EXIT_PRIORITY, 0, STRAY_VALUE);
     try {
-      expect([wroteCode, wroteFirst]).toEqual([false, false]);
+      expect([wroteCode, wroteFirst]).toStrictEqual([false, false]);
       expect(ExitCode.OK).toBe(0);
       expect(EXIT_PRIORITY[0]).toBe(ExitCode.INTERNAL);
     } finally {
@@ -94,10 +94,10 @@ describe('[module state]', () => {
 
   it('[CMS-03] [regression] a cold start runs the same child program (valid)', async () => {
     const world = fakeWorld({
-      exec: () => ({ code: 0, stdout: '{"coldStartMs": 12}\n', stderr: '' }),
+      exec: () => ({ code: 0, stdout: '{"coldStart": 12}\n', stderr: '' }),
     });
     await coldStart({ name: 'handler', file: ENTRY_FILE }, { id: 1 }, 1, world.ports);
-    expect(world.execCalls.map((call) => call.args)).toEqual([
+    expect(world.execCalls.map((call) => call.args)).toStrictEqual([
       ['--input-type=module', '-e', COLD_START_PROGRAM, ENTRY_FILE, '{"id":1}'],
     ]);
   });
@@ -110,7 +110,9 @@ describe('[module state]', () => {
     await expect(
       launcher.fix({ batch: 'src/a.ts:1 first\nsrc/b.ts:2 second', repo: '/work/repo', round: 2 }),
     ).rejects.toThrow(`codex exited with code ${String(HARNESS_EXIT_CODE)}`);
-    expect(world.execCalls.map((call) => call.args)).toEqual([['exec', '--full-auto', PROMPT]]);
+    expect(world.execCalls.map((call) => call.args)).toStrictEqual([
+      ['exec', '--full-auto', PROMPT],
+    ]);
     expect(launcher.promptHash).toBe(PROMPT_HASH);
     expect(createHash('sha256').update(PROMPT_HEAD).digest('hex')).toBe(PROMPT_HASH);
   });

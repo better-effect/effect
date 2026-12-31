@@ -1,4 +1,4 @@
-import type { MappingEntry } from '../mapping.ts';
+import type { MappingEntry } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
 
 function effectEntries(): readonly MappingEntry[] {
@@ -148,6 +148,14 @@ function effectEntries(): readonly MappingEntry[] {
       anchor: 'error-handling',
       source: 'C08:2548',
     }),
+    build(E, 'uninterruptible', {
+      replacement: 'shield(op)',
+      introduces: ['shield'],
+      fix: 'auto',
+      rule: 'migrate-combinators',
+      anchor: 'combinators',
+      source: 'C08:2626',
+    }),
     build(E, 'flip', {
       replacement: 'asResult(op) and swap the branches',
       introduces: ['asResult', 'flip'],
@@ -175,7 +183,10 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2487-2509',
     }).map((entry) =>
       entry.member === 'try'
-        ? { ...entry, introduces: [...entry.introduces, 'UnknownFailure'] }
+        ? Object.freeze({
+            ...entry,
+            introduces: Object.freeze([...entry.introduces, 'UnknownFailure']),
+          })
         : entry,
     ),
     build(E, 'callback', {
@@ -189,7 +200,7 @@ function effectEntries(): readonly MappingEntry[] {
     }),
     ...many(E, ['catchTag', 'catchTags'], {
       replacement:
-        "orElse(sub, (e) => e.name === 'Tag' ? handler(e) : op()(async ({ fail }) => fail(e))); recover(sub, { Tag: () => value }) for Effect.succeed(value)",
+        "orElse(sub, (e) => e.name === 'Tag' ? handler(e) : op<{ errors: E }>()(async ({ fail }) => fail(e))); recover(sub, { Tag: () => value }) for Effect.succeed(value)",
       introduces: ['orElse', 'op', 'recover'],
       fix: 'auto',
       rule: 'migrate-error-handling',
@@ -218,7 +229,7 @@ function effectEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-error-handling',
       anchor: 'error-handling',
-      source: 'docs/architecture/arc42/G1.md',
+      source: 'G1',
     }),
     build(E, 'mapError', {
       replacement: 'mapError(op, f)',
@@ -242,7 +253,7 @@ function effectEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-error-handling',
       anchor: 'error-handling',
-      source: 'docs/conversion/C08-effect-core-01.md',
+      source: 'C08',
     }),
     ...many(E, ['exit', 'catchCause', 'failCause'], {
       replacement: 'settle(op) and branch on the outcome kind',

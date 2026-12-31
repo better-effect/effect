@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { fakeClock } from '@better-effect/kernel';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { hostWait } from '../../../kernel/test/support/host-timers.ts';
 import { runInvocations } from '../../src/bench/driver.ts';
@@ -6,20 +7,11 @@ import { startFakeUpstreams } from '../../src/bench/fakes-http.ts';
 import { RUNTIME_DEFAULTS, coldStart, measureRuntime } from '../../src/bench/runtime.ts';
 import type { RuntimeEntry, RuntimeOptions } from '../../src/bench/runtime.ts';
 import type { Worktree } from '../../src/bench/types.ts';
-import type { Clock, Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
+import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
+import { valueOfOp } from '../support/op-value.ts';
 
 const ENTRY: RuntimeEntry = { name: 'lambda', file: '/w/dist/lambda.mjs' };
-
-function steppingClock(): Clock {
-  let now = 0;
-  return {
-    nowMs: () => {
-      now += 1;
-      return now;
-    },
-  };
-}
 
 function execReturning(results: readonly ExecResult[]): { ports: Ports; calls: string[][] } {
   const calls: string[][] = [];
@@ -60,7 +52,7 @@ const SMALL: RuntimeOptions = {
   loopIterations: 50,
   coldStartRuns: 0,
   memory: false,
-  latencyMs: 1,
+  latency: 1,
 };
 
 afterAll(cleanupProjects);
@@ -73,7 +65,7 @@ describe('bench runtime', () => {
     const body: unknown = await response.json();
     const elapsed = performance.now() - started;
     expect(response.status).toBe(200);
-    expect(body).toEqual({ ok: true });
+    expect(body).toStrictEqual({ ok: true });
     expect(elapsed).toBeGreaterThanOrEqual(15);
     expect(elapsed).toBeLessThan(1000);
     await upstream[Symbol.asyncDispose]();
@@ -95,14 +87,14 @@ describe('bench runtime', () => {
       invoke,
       {},
       { total: 50, warmup: 5, concurrency: 8 },
-      steppingClock(),
+      { clock: fakeClock() },
     );
     expect(calls).toBe(55);
     expect(result.completed).toBe(50);
     expect(result.failures).toBe(0);
     expect(highest).toBe(8);
     expect(result.maxInFlight).toBe(8);
-    expect(result.latenciesMs).toHaveLength(50);
+    expect(result.latencies).toHaveLength(50);
   });
 
   it('[bench-runtime] a rejecting invocation is counted, not thrown', async () => {
@@ -111,16 +103,61 @@ describe('bench runtime', () => {
       invoke,
       {},
       { total: 10, warmup: 0, concurrency: 2 },
-      steppingClock(),
+      { clock: fakeClock() },
     );
     expect(result.failures).toBe(10);
     expect(result.completed).toBe(0);
   });
 
+  it('[CP-3] latencies and elapsed come from the monotonic reading of the context clock', async () => {
+    const clock = fakeClock();
+    const invoke = async (): Promise<void> => {
+      await clock.advance(5);
+    };
+    const result = await runInvocations(
+      invoke,
+      {},
+      { total: 4, warmup: 0, concurrency: 1 },
+      { clock },
+    );
+    expect(result.latencies).toStrictEqual([5, 5, 5, 5]);
+    expect(result.elapsed).toBe(20);
+  });
+
+  it('[CP-4] a context clock without a monotonic reading is measured with now()', async () => {
+    let ticks = 0;
+    const clock = {
+      now: (): number => {
+        ticks += 3;
+        return ticks;
+      },
+      sleep: async (): Promise<void> => Promise.resolve(),
+    };
+    const result = await runInvocations(
+      async () => Promise.resolve(),
+      {},
+      { total: 4, warmup: 0, concurrency: 1 },
+      { clock },
+    );
+    expect(result.latencies).toStrictEqual([3, 3, 3, 3]);
+    expect(result.elapsed).toBe(27);
+  });
+
+  it('[bench-runtime] without a context the driver measures with the host clock', async () => {
+    const result = await runInvocations(
+      async () => Promise.resolve(),
+      {},
+      { total: 6, warmup: 0, concurrency: 2 },
+    );
+    expect(result.latencies).toHaveLength(6);
+    expect(Number.isFinite(result.elapsed)).toBe(true);
+    expect(result.elapsed).toBeGreaterThanOrEqual(0);
+  });
+
   it('[bench-runtime] cold start spawns a fresh process per run', async () => {
     const results = [10, 12, 11, 13].map((ms): ExecResult => ({
       code: 0,
-      stdout: `${JSON.stringify({ coldStartMs: ms })}\n`,
+      stdout: `${JSON.stringify({ coldStart: ms })}\n`,
       stderr: '',
     }));
     const { ports, calls } = execReturning(results);
@@ -148,10 +185,12 @@ describe('bench runtime', () => {
     });
     const { ports, calls } = execReturning([{ code: 0, stdout: json, stderr: '' }]);
     const side: Worktree = { path: '/w', gitSha: 'aaa111' };
-    const result = await measureRuntime(side, ENTRY, [], {
-      ...ports,
-      fs: fsWithTestScript('vitest run'),
-    });
+    const result = await valueOfOp(
+      measureRuntime(side, ENTRY, [], {
+        ...ports,
+        fs: fsWithTestScript('vitest run'),
+      }),
+    );
     expect(result.proxy).toBe(true);
     expect(result.failure).toBeUndefined();
     expect(calls).toHaveLength(5);
@@ -165,22 +204,14 @@ describe('bench runtime', () => {
     });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
     const fixtures = [{ name: 'one', event: { path: '/' } }];
-    const bad = await measureRuntime(
-      side,
-      { name: 'bad', file: join(dir, 'bad.mjs') },
-      fixtures,
-      realPorts,
-      SMALL,
+    const bad = await valueOfOp(
+      measureRuntime(side, { name: 'bad', file: join(dir, 'bad.mjs') }, fixtures, realPorts, SMALL),
     );
     expect(bad.failure).toContain('bad entry');
     expect(bad.io).toBeUndefined();
     expect(bad.loop).toBeUndefined();
-    const ok = await measureRuntime(
-      side,
-      { name: 'ok', file: join(dir, 'ok.mjs') },
-      fixtures,
-      realPorts,
-      SMALL,
+    const ok = await valueOfOp(
+      measureRuntime(side, { name: 'ok', file: join(dir, 'ok.mjs') }, fixtures, realPorts, SMALL),
     );
     expect(ok.failure).toBeUndefined();
     expect(ok.proxy).toBe(false);
@@ -196,7 +227,7 @@ describe('bench runtime', () => {
       concurrency: 32,
       loopIterations: 10_000,
       coldStartRuns: 30,
-      latencyMs: 5,
+      latency: 5,
     });
   });
 });

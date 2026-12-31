@@ -3,7 +3,6 @@ import { asNode, asRecord, isRecord, nodesOf, parentOf, rangeOf } from '../kit/a
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   accessOfParam,
-  airlockWrappers,
   coreNames,
   isAirlockCallback,
   isFunctionNode,
@@ -42,7 +41,6 @@ export const noSignalSwallowRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
 
       const textOf = (node: unknown): string | undefined =>
         isRecord(node) ? context.sourceCode.getText(asNode(node)) : undefined;
@@ -58,7 +56,7 @@ export const noSignalSwallowRule: YagniRule = Object.freeze(
                 signal: accessOfParam(first, 'signal')?.text,
               };
             }
-            if (isAirlockCallback(current, names, wrappers)) {
+            if (isAirlockCallback(context.sourceCode, current, names)) {
               const name = isRecord(first) && first['type'] === 'Identifier' ? first['name'] : '';
               return { use: undefined, signal: typeof name === 'string' ? name : undefined };
             }
@@ -141,7 +139,6 @@ export const noSignalSwallowRule: YagniRule = Object.freeze(
       return {
         Program(program: Node): void {
           names = coreNames(program);
-          wrappers = airlockWrappers(program, names);
         },
         CatchClause(node: Node): void {
           const clause = asRecord(node);

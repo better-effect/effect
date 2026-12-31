@@ -7,6 +7,7 @@ import type { StandardSchema } from '../../src/index.ts';
 import { abortController } from '../../../kernel/test/support/abort-controller.ts';
 import { deadline } from '../../../kernel/test/support/host-timers.ts';
 import { throwNow } from '../../../kernel/test/support/ops.ts';
+import { loadClassicZodFixture } from '../airlocks/conformance-zod.ts';
 import type {
   CaseSummary,
   ChildFamily,
@@ -22,8 +23,9 @@ const SECRET = 'hunter2';
 const ADOPTED = 'adopted';
 
 const LOADERS: Record<Family, () => Promise<{ readonly schemas: FamilySchemas }>> = {
-  zod: async () => import('../airlocks/conformance-zod.ts'),
+  zod: loadClassicZodFixture,
   'zod-mini': async () => import('../airlocks/conformance-zod-mini.ts'),
+  valibot: async () => import('./conformance-valibot.ts'),
 };
 
 type Field = 'value' | 'errorName' | 'issuePaths';
@@ -153,7 +155,7 @@ async function passThroughCase(schemas: FamilySchemas): Promise<CaseSummary> {
     functionCalls += 1;
   };
   const thenable = {
-    // oxlint-disable-next-line unicorn/no-thenable -- a thenable nested in an array is the input under test
+    // eslint-disable-next-line unicorn/no-thenable -- a thenable nested in an array is the input under test
     then(): void {
       thenCalls += 1;
     },
@@ -292,7 +294,7 @@ async function abortedDuringCase(schemas: FamilySchemas): Promise<CaseSummary> {
 async function thenableOutputCase(schemas: FamilySchemas): Promise<CaseSummary> {
   let calls = 0;
   const thenable = {
-    // oxlint-disable-next-line unicorn/no-thenable -- a thenable output is the input under test
+    // eslint-disable-next-line unicorn/no-thenable -- a thenable output is the input under test
     then(resolve: (value: string) => void): void {
       calls += 1;
       resolve(ADOPTED);
@@ -359,10 +361,20 @@ async function codegenState(): Promise<ChildReport['codegen']> {
 }
 
 function familyOf(argument: string | undefined): ChildFamily {
-  if (argument === 'zod' || argument === 'zod-mini' || argument === 'codegen-fixture') {
+  if (
+    argument === 'zod' ||
+    argument === 'zod-mini' ||
+    argument === 'valibot' ||
+    argument === 'codegen-fixture'
+  ) {
     return argument;
   }
   return unreachable(`unknown family: ${String(argument)}`);
+}
+
+async function exactOptionalCase(schemas: FamilySchemas): Promise<CaseSummary> {
+  const result = await run(decode(schemas.optionalValue())({ value: undefined }), {});
+  return summary('V01', result, ['errorName', 'issuePaths']);
 }
 
 async function report(args: readonly string[]): Promise<ChildReport> {
@@ -381,6 +393,7 @@ async function report(args: readonly string[]): Promise<ChildReport> {
   const jitless = schemas.jitless();
   const summaries: CaseSummary[] = [];
   for (const runCase of CASES) summaries.push(await runCase(schemas));
+  if (family === 'valibot') summaries.push(await exactOptionalCase(schemas));
   return { codegen, jitless, summaries };
 }
 

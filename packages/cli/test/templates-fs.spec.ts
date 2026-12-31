@@ -1,34 +1,26 @@
-import { mkdir, readFile, symlink } from 'node:fs/promises';
+import { mkdir, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { generateModules, TEMPLATES } from '../src/generate.ts';
-import type { Template } from '../src/generate.ts';
+import { generateModules } from '../src/generate.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
+import { FS_ID, PACKAGES_STYLE, TIMEOUT, fsTemplate } from './support/templates-fs-shared.ts';
 import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
   linkWorkspace,
   makeProject,
-  PACKAGES_DIR,
-  PIPELINE_TEST_TIMEOUT_MS,
   projectInfo,
   readFileText,
   realPorts,
   writeTree,
 } from './support/project.ts';
+import { policyFiles } from './support/policies.ts';
 
-const FS_ID = 'airlocks/fs.ts';
-const PACKAGES_STYLE = Object.freeze({ importStyle: 'packages', extension: '.ts' } as const);
-const REPOSITORY_ROOT = dirname(PACKAGES_DIR);
-const PAGE = 'docs/migration/file-system-airlocks.md';
-const GUIDE = 'docs/migration/effect-to-better-effect.md';
 const NO_TYPES = '"types":[]';
 const NODE_TYPES = '"types":["node"]';
 const IMPORTER = "import { readText } from '../airlocks/fs.ts';\nexport const read = readText;\n";
 const RUNS_AS_ROOT = process.getuid?.() === 0;
-const TIMEOUT = Object.freeze({ timeout: PIPELINE_TEST_TIMEOUT_MS });
-
 const PROBE = String.raw`
 import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -215,11 +207,6 @@ await rm(base, { recursive: true, force: true });
 process.stdout.write(JSON.stringify({ ...output, root }));
 `;
 
-function fsTemplate(): Template {
-  const found = Object.entries(TEMPLATES).find(([id]) => id === FS_ID);
-  return found === undefined ? unreachable(`no template for ${FS_ID}`) : found[1];
-}
-
 function field(value: unknown, key: string): unknown {
   if (typeof value !== 'object' || value === null) return undefined;
   const read: unknown = Reflect.get(value, key);
@@ -234,7 +221,11 @@ function containing(shape: object): unknown {
 const modeIt = it.skipIf(RUNS_AS_ROOT);
 
 async function nodeProject(files: Readonly<Record<string, string>>): Promise<string> {
-  const dir = await makeProject({ ...files, 'package.json': '{"type":"module"}' });
+  const dir = await makeProject({
+    ...policyFiles(),
+    ...files,
+    'package.json': '{"type":"module"}',
+  });
   await writeTree(dir, { 'tsconfig.json': FIXTURE_TSCONFIG.replace(NO_TYPES, NODE_TYPES) });
   await linkWorkspace(dir, ['core']);
   await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
@@ -290,13 +281,8 @@ const rejected = Object.freeze({
   keepsInput: true,
 });
 
-const pageProse = async (): Promise<string> => {
-  const page = await readFile(join(REPOSITORY_ROOT, PAGE), 'utf8');
-  return page.replaceAll(/```[\s\S]*?```/gu, '').replaceAll(/\s+/gu, ' ');
-};
-
 async function expectSeen(key: string, expected: unknown): Promise<void> {
-  expect(await seen(key)).toEqual(expected);
+  expect(await seen(key)).toStrictEqual(expected);
 }
 
 async function expectWildcardSkipsDenied(): Promise<void> {
@@ -311,8 +297,10 @@ describe('the file-system recipe airlocks/fs.ts', () => {
   it('[FS-01] airlocks/fs.ts is written for a file that imports it', TIMEOUT, async () => {
     const dir = await makeProject({ 'src/uses.ts': IMPORTER, 'package.json': '{}' });
     const result = await generateModules(await projectInfo(dir), ['src/uses.ts'], realPorts);
-    expect(result).toEqual([{ module: FS_ID, path: FS_ID, status: 'written' }]);
-    expect(await readFileText(dir, FS_ID)).toBe(fsTemplate().text(PACKAGES_STYLE));
+    expect(result).toStrictEqual([{ module: FS_ID, path: FS_ID, status: 'written' }]);
+    expect(await readFileText(dir, FS_ID)).toBe(
+      `// better-effect template ${FS_ID} ${CLI_VERSION}\n${fsTemplate().text(PACKAGES_STYLE)}`,
+    );
   });
 
   it('[FS-02] an existing module is reported present and keeps its bytes', TIMEOUT, async () => {
@@ -323,7 +311,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
       [FS_ID]: kept,
     });
     const result = await generateModules(await projectInfo(dir), ['src/uses.ts'], realPorts);
-    expect(result).toEqual([{ module: FS_ID, path: FS_ID, status: 'present' }]);
+    expect(result).toStrictEqual([{ module: FS_ID, path: FS_ID, status: 'present' }]);
     expect(await readFileText(dir, FS_ID)).toBe(kept);
   });
 
@@ -332,11 +320,16 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     const imported = [...kit.matchAll(/from '([^']+)'/gu)]
       .map((match) => match[1] ?? '')
       .toSorted();
-    expect([...new Set(imported)]).toEqual(['@better-effect/kit', 'node:fs/promises', 'node:path']);
+    expect([...new Set(imported)]).toStrictEqual([
+      '../src/policies.ts',
+      '@better-effect/kit/core',
+      'node:fs/promises',
+      'node:path',
+    ]);
   });
 
   it('[FS-03] a text file is read', TIMEOUT, async () => {
-    expect(await seen('text')).toEqual({ kind: 'ok', value: 'hello\n' });
+    expect(await seen('text')).toStrictEqual({ kind: 'ok', value: 'hello\n' });
   });
 
   it(
@@ -358,7 +351,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
         causeCode: code,
         transient: false,
       }));
-      expect(failures).toEqual(expected);
+      expect(failures).toStrictEqual(expected);
     },
   );
 
@@ -379,7 +372,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
         ['FsPermissionDenied', 'EPERM'],
         ['FsError', 'EBUSY'],
       ].map(([name, code]) => [name, 'open', '/some/path', code]);
-      expect(await seen('classified')).toEqual(expected);
+      expect(await seen('classified')).toStrictEqual(expected);
     },
   );
 
@@ -387,7 +380,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     '[FS-05] making a folder that exists through the classifier fails FsAlreadyExists',
     TIMEOUT,
     async () => {
-      expect(await seen('existing')).toEqual(failure('FsAlreadyExists', 'mkdir', 'EEXIST'));
+      expect(await seen('existing')).toStrictEqual(failure('FsAlreadyExists', 'mkdir', 'EEXIST'));
     },
   );
 
@@ -396,7 +389,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     TIMEOUT,
     async () => {
       const defect = { kind: 'defect', same: true };
-      expect(await seen('misuse')).toEqual([defect, defect, defect, defect]);
+      expect(await seen('misuse')).toStrictEqual([defect, defect, defect, defect]);
     },
   );
 
@@ -404,7 +397,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     '[FS-06] a signal aborted before or right after the start ends the read and the listing aborted',
     TIMEOUT,
     async () => {
-      expect(await seen('aborted')).toEqual([
+      expect(await seen('aborted')).toStrictEqual([
         ['aborted', 'aborted'],
         ['aborted', 'aborted'],
       ]);
@@ -412,7 +405,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
   );
 
   it('[FS-07] a listing holds exactly the matches, relative to the root', TIMEOUT, async () => {
-    expect(await seen('matches')).toEqual([
+    expect(await seen('matches')).toStrictEqual([
       found('sub/a.ts'),
       found('other/d.ts', 'sub/a.ts'),
       found('top.txt'),
@@ -420,14 +413,14 @@ describe('the file-system recipe airlocks/fs.ts', () => {
       found('sub/a.ts'),
       found('../outside/b.ts'),
     ]);
-    expect(await seen('fromRelativeRoot')).toEqual(found('sub/a.ts'));
+    expect(await seen('fromRelativeRoot')).toStrictEqual(found('sub/a.ts'));
   });
 
   it(
     '[B-FileSystem-coreother02-02] a missing literal prefix and a root that is a file give an empty list',
     TIMEOUT,
     async () => {
-      expect(await seen('empty')).toEqual([found(), found(), found(), found()]);
+      expect(await seen('empty')).toStrictEqual([found(), found(), found(), found()]);
     },
   );
 
@@ -455,7 +448,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
 
   it('[FS-08] a target inside the root resolves to its real path', TIMEOUT, async () => {
     const real = (value: string): object => ({ kind: 'ok', value });
-    expect(await seen('inside')).toEqual([
+    expect(await seen('inside')).toStrictEqual([
       real('sub/a.ts'),
       real('sub/a.ts'),
       real('..dots'),
@@ -470,7 +463,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     TIMEOUT,
     async () => {
       const each = containing(rejected);
-      expect(await seen('outside')).toEqual([each, each, each, each, each]);
+      expect(await seen('outside')).toStrictEqual([each, each, each, each, each]);
     },
   );
 
@@ -479,7 +472,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     TIMEOUT,
     async () => {
       const each = containing(rejected);
-      expect(await seen('outsideUnresolved')).toEqual([each, each, each, each, each]);
+      expect(await seen('outsideUnresolved')).toStrictEqual([each, each, each, each, each]);
     },
   );
 
@@ -489,49 +482,13 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     async () => {
       const named = (name: string, code: string): unknown =>
         containing({ kind: 'failure', name, code, transient: false });
-      expect(await seen('insideUnresolved')).toEqual([
+      expect(await seen('insideUnresolved')).toStrictEqual([
         named('FsNotFound', 'ENOENT'),
         named('FsNotFound', 'ENOENT'),
         named('FsBadResource', 'ENOTDIR'),
         named('FsError', 'ERR_INVALID_ARG_VALUE'),
         named('FsError', 'ELOOP'),
       ]);
-    },
-  );
-
-  it(
-    '[FS-12] the page shows the generated module and the guide links to the page',
-    TIMEOUT,
-    async () => {
-      const page = await readFile(join(REPOSITORY_ROOT, PAGE), 'utf8');
-      expect(page).toContain(`\`\`\`ts\n${fsTemplate().text(PACKAGES_STYLE).trimEnd()}\n\`\`\``);
-      const guide = await readFile(join(REPOSITORY_ROOT, GUIDE), 'utf8');
-      expect(guide).toMatch(/\]\((?:\.\/)?file-system-airlocks\.md[)#]/u);
-    },
-  );
-
-  it(
-    '[FS-13] the resolveWithin section states what is rejected and where a listing can reach',
-    TIMEOUT,
-    async () => {
-      const section = (await pageProse()).split('## resolveWithin')[1] ?? '';
-      for (const term of ['PathOutsideRoot', 'does not exist', 'relative to `root`', '`..`']) {
-        expect(section).toContain(term);
-      }
-      expect(section).toContain('absolute pattern');
-      expect(section).toContain('listByPattern');
-      expect(section).toContain('untrusted');
-    },
-  );
-
-  it(
-    '[FS-14] the page says that the recipe does not bound the reads of Node',
-    TIMEOUT,
-    async () => {
-      const prose = await pageProse();
-      for (const term of ['not limit or cancel', 'between', 'D-60', '16', 'sibling']) {
-        expect(prose).toContain(term);
-      }
     },
   );
 });

@@ -1,0 +1,50 @@
+{
+  "name": "tools-repo-checks",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/repo-checks/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        { "projects": ["core"], "target": "build" },
+        { "projects": ["packages/*"], "target": "build" }
+      ],
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "env": "FORCE_COLOR"
+        },
+        {
+          "env": "NO_COLOR"
+        },
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/pnpm-workspace.yaml"
+      ],
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "catalogue-tables": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/repo-checks/src/catalogue-tables.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
+        "parallel": false
+      }
+    }
+  }
+}

@@ -652,7 +652,7 @@ Fifty exports for sending a request. `fetch` has one, and it takes a `signal`.
 
 Upstream purpose: The client's error model: one wrapper error holding the request, an optional response and a `reason`, where the reason is one of transport failure, body-encode failure, invalid URL, rejected status code, decode failure or unexpectedly empty body; plus a serializable schema for it and internal helpers that mark header names to hide when the error is printed.
 
-Module disposition: core → a flat union of `NamedError` failures declared by the op: `NetworkError | HttpStatusError | BadBody | ParseError`
+Module disposition: core → a flat union of `NamedError` failures declared by the op: `NetworkError | HttpStatusError | BadBody | EmptyBodyError | ParseError`
 
 Package fate: see package summary (`http/index`): no `@better-effect/http`. Client side is `fetch` plus `@better-effect/core`/`@better-effect/schedule`; server side is the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (DL-05)
 
@@ -661,7 +661,7 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `isHttpClientError` | const | `platform` | `e.name === 'NetworkError' \|\| e.name === 'HttpStatusError'`; usually `recover(op, { NetworkError: …, HttpStatusError: … })` | `name` narrows a flat union |
-| `HttpClientError` | class | `not-needed` | `type HttpFailure = NetworkError \| HttpStatusError \| BadBody \| ParseError` | Failures are flat `NamedError` unions (CONVENTIONS); no wrapper with a `reason` inside |
+| `HttpClientError` | class | `not-needed` | `type HttpFailure = NetworkError \| HttpStatusError \| BadBody \| EmptyBodyError \| ParseError` | Failures are flat `NamedError` unions (CONVENTIONS); no wrapper with a `reason` inside |
 | `addResponseRedactedNames` | const | `not-needed` | Nothing to write: `HttpStatusError` stores `status` and `url`, not the response headers | An error that never holds secrets has nothing to redact. Upstream export is internal |
 | `addFailureRedactedNames` | const | `not-needed` | Nothing to write: do not put `init.headers` on a failure | Same; and there is no fiber whose names need copying (DL-01). Upstream export is internal |
 | `TransportError` | class | `core` | `class NetworkError extends NamedError('NetworkError')<{ url: string; cause: unknown }> {}` | DNS, TLS, reset, offline: whatever makes `fetch` reject with a `TypeError`. App-defined with `NamedError` (Q-C22-01) |
@@ -669,10 +669,10 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 | `InvalidUrlError` | class | `platform` | `if (!URL.canParse(input, base)) return fail(new BadUrl({ input }))`; for URLs written in source, let `new URL()` throw | `URL.canParse` is the non-throwing check; typed only when the URL is untrusted input (C17 convention) |
 | `StatusCodeError` | class | `core` | `class HttpStatusError extends NamedError('HttpStatusError')<{ status: number; url: string; retryAfterMs?: number }> {}` | Carries what handlers and retry policies need; read the error body before failing if you need it: `body: await res.text()` |
 | `DecodeError` | class | `package` | `const json = await res.json().catch((cause) => fail(new BadBody({ url, cause }))); return use(decode(User)(json))` | Two distinct failures: not JSON (`BadBody`, app-defined) and wrong shape (`ParseError` from `@better-effect/schema`) |
-| `EmptyBodyError` | class | `core` | `if (res.status === 204 \|\| res.body === null) return fail(new BadBody({ url, cause: 'empty' }))` | Or return `undefined` and say so in the op's value type |
+| `EmptyBodyError` | class | `core` | `if (res.status === 204 \|\| res.body === null) return fail(new EmptyBodyError({ url }))` | Or return `undefined` and say so in the op's value type |
 | `RequestError` | type | `platform` | `type RequestFailure = NetworkError \| BadUrl` | A union type you only write if a signature needs it |
-| `ResponseError` | type | `platform` | `type ResponseFailure = HttpStatusError \| BadBody \| ParseError` | Same |
-| `HttpClientErrorReason` | type | `platform` | `type HttpFailure = NetworkError \| BadUrl \| HttpStatusError \| BadBody \| ParseError` | The union is the op's declared `errors` (DL-02) |
+| `ResponseError` | type | `platform` | `type ResponseFailure = HttpStatusError \| BadBody \| EmptyBodyError \| ParseError` | Same |
+| `HttpClientErrorReason` | type | `platform` | `type HttpFailure = NetworkError \| BadUrl \| HttpStatusError \| BadBody \| EmptyBodyError \| ParseError` | The union is the op's declared `errors` (DL-02) |
 | `HttpClientErrorSchema` | class | `open` | Q-C11-09. Today: `z.discriminatedUnion('name', [z.object({ name: z.literal('HttpStatusError'), status: z.number(), url: z.string() }), z.object({ name: z.literal('NetworkError'), url: z.string() })])` and rebuild the class after `decode` | Sending typed failures across a process boundary is the recorded question Q-C11-09 (schema-backed `NamedError`); not re-asked here |
 
 ## You already have this
@@ -684,12 +684,12 @@ An error that contains a reason that contains the error. better-effect skips the
 - `HttpClientError.isHttpClientError` → `e.name === 'NetworkError' || e.name === 'HttpStatusError'`; usually `recover(op, { NetworkError: …, HttpStatusError: … })`
 - `HttpClientError.InvalidUrlError` → `if (!URL.canParse(input, base)) return fail(new BadUrl({ input }))`; for URLs written in source, let `new URL()` throw
 - `HttpClientError.RequestError` (type) → `type RequestFailure = NetworkError | BadUrl`
-- `HttpClientError.ResponseError` (type) → `type ResponseFailure = HttpStatusError | BadBody | ParseError`
-- `HttpClientError.HttpClientErrorReason` (type) → `type HttpFailure = NetworkError | BadUrl | HttpStatusError | BadBody | ParseError`
+- `HttpClientError.ResponseError` (type) → `type ResponseFailure = HttpStatusError | BadBody | EmptyBodyError | ParseError`
+- `HttpClientError.HttpClientErrorReason` (type) → `type HttpFailure = NetworkError | BadUrl | HttpStatusError | BadBody | EmptyBodyError | ParseError`
 
 **The concept is gone; write this instead** (`not-needed`, 4)
 
-- `HttpClientError.HttpClientError` → `type HttpFailure = NetworkError | HttpStatusError | BadBody | ParseError`
+- `HttpClientError.HttpClientError` → `type HttpFailure = NetworkError | HttpStatusError | BadBody | EmptyBodyError | ParseError`
 - `HttpClientError.addResponseRedactedNames` → Nothing to write: `HttpStatusError` stores `status` and `url`, not the response headers
 - `HttpClientError.addFailureRedactedNames` → Nothing to write: do not put `init.headers` on a failure
 - `HttpClientError.EncodeError` → Nothing to declare: `JSON.stringify` throwing is a defect; a schema mismatch on your own input is `ParseError` from `@better-effect/schema`
@@ -699,7 +699,7 @@ An error that contains a reason that contains the error. better-effect skips the
 - `HttpClientError.TransportError` → `class NetworkError extends NamedError('NetworkError')<{ url: string; cause: unknown }> {}` (`core`)
 - `HttpClientError.StatusCodeError` → `class HttpStatusError extends NamedError('HttpStatusError')<{ status: number; url: string; retryAfterMs?: number }> {}` (`core`)
 - `HttpClientError.DecodeError` → `const json = await res.json().catch((cause) => fail(new BadBody({ url, cause }))); return use(decode(User)(json))` (`package`)
-- `HttpClientError.EmptyBodyError` → `if (res.status === 204 || res.body === null) return fail(new BadBody({ url, cause: 'empty' }))` (`core`)
+- `HttpClientError.EmptyBodyError` → `if (res.status === 204 || res.body === null) return fail(new EmptyBodyError({ url }))` (`core`)
 - `HttpClientError.HttpClientErrorSchema` → Q-C11-09. Today: `z.discriminatedUnion('name', [z.object({ name: z.literal('HttpStatusError'), status: z.number(), url: z.string() }), z.object({ name: z.literal('NetworkError'), url: z.string() })])` and rebuild the class after `decode` (`open`)
 
 ## Use these instead
@@ -712,7 +712,7 @@ An error that contains a reason that contains the error. better-effect skips the
 
 ## Notes and gaps
 
-- The class names `NetworkError`, `HttpStatusError`, `BadBody`, `BadUrl` belong to the recipe (see `http/HttpClient` notes). If Q-C22-01 is answered with 'ship it', these become exports and the names need a decision.
+- The class names `NetworkError`, `HttpStatusError`, `BadBody`, `EmptyBodyError`, `BadUrl` belong to the recipe (see `http/HttpClient` notes). If Q-C22-01 is answered with 'ship it', these become exports and the names need a decision.
 - Aborts are not failures: a request cancelled by `signal` surfaces as `aborted` through `settle`, never as `NetworkError`.
 
 ---
@@ -973,8 +973,8 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 | `withPreResponseHandler` | const | `out-of-scope` | `app.use('/api/*', async (c, next) => { await next(); c.header('cache-control', 'no-store') })` | Scope it with the path pattern; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `toWebHandlerWith` | const | `out-of-scope` | `const handler = (req: Request) => app.fetch(req, env)`; without a framework: `const handler = async (req: Request) => { const r = await run(handle(req), deps, { signal: req.signal }); return r.kind === 'ok' ? r.value : toResponse(r.error) }` | Hono's `app.fetch` is already a Web handler; base context is the `deps` you pass to `run`; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `toWebHandler` | const | `out-of-scope` | `export default { fetch: app.fetch }` (Workers, Bun, Deno); `serve({ fetch: app.fetch })` on Node | Web-standard handler; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| `toWebHandlerLayerWith` | const | `package` | `const getDeps = lazy(() => wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) }, { retryFailedBuild: false })); const handler = async (req: Request) => { const deps = await getDeps(); return app.fetch(req, { deps }) }` | `lazy(wire(...))` from `@better-effect/wire`: built once per warm container, not retried after a failed build (the migrated `wire` sets `{ retryFailedBuild: false }`, RT-04). A lease hands back the resource itself (`lease.adopt(…)`, DL-110); here the deps live as long as the container, so no lease is needed; exact `lazy` handle shape is N-C09-05 |
-| `toWebHandlerLayer` | const | `package` | `const app = wire({ … }, { retryFailedBuild: false })` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) | Same; the returned `dispose` upstream is the `wire()` result's async dispose |
+| `toWebHandlerLayerWith` | const | `package` | `const getDeps = lazy(() => wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) }, { onBuildFailure: 'keep' })); const handler = async (req: Request) => { const deps = await getDeps(); return app.fetch(req, { deps }) }` | `lazy(wire(...))` from `@better-effect/wire`: built once per warm container, not retried after a failed build (the migrated `wire` sets `{ onBuildFailure: 'keep' }`, RT-04). A lease hands back the resource itself (`lease.adopt(…)`, DL-110); here the deps live as long as the container, so no lease is needed; exact `lazy` handle shape is N-C09-05 |
+| `toWebHandlerLayer` | const | `package` | `const app = wire({ … }, { onBuildFailure: 'keep' })` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) | Same; the returned `dispose` upstream is the `wire()` result's async dispose |
 | `fromWebHandler` | const | `platform` | `app.mount('/legacy', legacyHandler)` in Hono; inside an op: `await use(airlock({ classify: (cause) => new UpstreamFailed({ cause }) })((signal) => legacyHandler(new Request(req, { signal }))))` | A Web handler is a function; call it |
 
 ## You already have this
@@ -999,8 +999,8 @@ A module for turning a function that returns a response into a function that ret
 
 **Provided or proposed by better-effect, or still open** (2)
 
-- `HttpEffect.toWebHandlerLayerWith` → `const wired = wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) }, { retryFailedBuild: false }); const handler = async (req: Request) => { const deps = unwrap(await run(wired)); return app.fetch(req, { deps }) }` (`package`)
-- `HttpEffect.toWebHandlerLayer` → `const app = wire({ … }, { retryFailedBuild: false })` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) (`package`)
+- `HttpEffect.toWebHandlerLayerWith` → `const wired = wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) }, { onBuildFailure: 'keep' }); const handler = async (req: Request) => { const deps = unwrap(await run(wired)); return app.fetch(req, { deps }) }` (`package`)
+- `HttpEffect.toWebHandlerLayer` → `const app = wire({ … }, { onBuildFailure: 'keep' })` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) (`package`)
 
 ## Use these instead
 
@@ -1911,7 +1911,7 @@ Three trace header formats, parsed by hand, next to an ecosystem whose whole job
 
 ## Notes and gaps
 
-- With HTTP instrumentation registered (`@opentelemetry/instrumentation-undici` for outgoing `fetch`, `@hono/otel` / `@fastify/otel` / `@opentelemetry/instrumentation-http` for incoming), neither call is written by hand; `traced('name', op)` spans nest under the extracted parent.
+- With HTTP instrumentation registered (`@opentelemetry/instrumentation-undici` for outgoing `fetch`, `@hono/otel` / `@fastify/otel` / `@opentelemetry/instrumentation-http` for incoming), neither call is written by hand; `traced('fetchProfile', op)` spans nest under the extracted parent.
 - Same answer as the core ledger's `Tracer#externalSpan` row (C-batch for `effect/Tracer`).
 
 ---
@@ -1982,9 +1982,9 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 | `PersistedFile` | interface | `platform` | `type SavedFile = { field: string; name: string; type: string; path: string }` | A plain object you build after writing the file |
 | `isPersistedFile` | const | `not-needed` | Nothing to write | You created the object; you know its type |
 | `Persisted` | interface | `platform` | `Record<string, string \| SavedFile[]>` | Type alias |
-| `MultipartErrorReason` | class | `not-needed` | `class BadUpload extends NamedError('BadUpload')<{ reason: 'too-large' \| 'too-many-parts' \| 'malformed'; cause?: unknown }> {}` | A reason is a field on a flat `NamedError` failure |
-| `MultipartError` | class | `core` | `const form = await use(airlock({ classify: (cause) => new BadUpload({ reason: 'malformed', cause }) })(() => req.formData()))`; streaming: map `MaxFileSizeExceededError` → `'too-large'`, `MaxPartsExceededError` → `'too-many-parts'` | Uploads are untrusted input, so the failure is typed (C17 convention) |
-| `isMultipartError` | const | `platform` | `e.name === 'BadUpload'` | `name` narrows |
+| `MultipartErrorReason` | class | `not-needed` | `class MultipartError extends NamedError('MultipartError')<{ kind: 'too-large' \| 'too-many-parts' \| 'malformed'; cause?: unknown }> {}` | The category is the field `kind` on a flat `NamedError` failure |
+| `MultipartError` | class | `core` | `const form = await use(airlock({ classify: (cause) => new MultipartError({ kind: 'malformed', cause }) })(() => req.formData()))`; streaming: map `MaxFileSizeExceededError` → `'too-large'`, `MaxPartsExceededError` → `'too-many-parts'` | Uploads are untrusted input, so the failure is typed (C17 convention) |
+| `isMultipartError` | const | `platform` | `e.name === 'MultipartError'` | `name` narrows |
 | `PersistedFileSchema` | interface | `standard` | `z.output<typeof Upload>` where `const Upload = z.file().check(z.mime(['image/png', 'image/jpeg']), z.maxSize(5 * 1024 * 1024))` | Valibot spelling; any Standard Schema validator with a file check works |
 | `PersistedFileSchema` | const | `standard` | `z.file()` | Validates a `File`/`Blob` entry |
 | `FilesSchema` | const | `standard` | `z.array(z.file())` over `form.getAll('photos')` | Repeated field name |
@@ -1998,7 +1998,7 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 | `limitsServices` | const | `out-of-scope` | `{ maxFileSize, maxParts, maxTotalSize, maxHeaderSize }` passed to `parseMultipartRequest`; Fastify: `register(multipart, { limits: { fileSize, files, fieldSize, parts } })` | A parser option passed at the call site, not an ambient reference |
 | `withLimits` | namespace | `out-of-scope` | `MultipartParserOptions` from `@remix-run/multipart-parser` | The options type |
 | `MaxParts` | const | `out-of-scope` | `{ maxParts: 20 }` | A parser option passed at the call site, not an ambient reference |
-| `MaxFieldSize` | const | `out-of-scope` | Fastify: `limits: { fieldSize: 1024 * 1024 }`; streaming loop: `if (part.isText && part.size > 1024 * 1024) return fail(new BadUpload({ reason: 'too-large' }))` | A parser option passed at the call site, not an ambient reference |
+| `MaxFieldSize` | const | `out-of-scope` | Fastify: `limits: { fieldSize: 1024 * 1024 }`; streaming loop: `if (part.isText && part.size > 1024 * 1024) return fail(new MultipartError({ kind: 'too-large' }))` | A parser option passed at the call site, not an ambient reference |
 | `MaxFileSize` | const | `out-of-scope` | `{ maxFileSize: 10 * 1024 * 1024 }` | A parser option passed at the call site, not an ambient reference |
 | `FieldMimeTypes` | const | `out-of-scope` | `const asField = part.isText \|\| part.mediaType === 'application/json'` | A condition in your loop, not configuration |
 
@@ -2016,7 +2016,7 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 - `Multipart.isFile` → `v instanceof File`; streaming: `part.isFile`
 - `Multipart.PersistedFile` (interface) → `type SavedFile = { field: string; name: string; type: string; path: string }`
 - `Multipart.Persisted` (interface) → `Record<string, string | SavedFile[]>`
-- `Multipart.isMultipartError` → `e.name === 'BadUpload'`
+- `Multipart.isMultipartError` → `e.name === 'MultipartError'`
 
 **Covered by an open standard** (`standard`, 5)
 
@@ -2032,7 +2032,7 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 - `Multipart.isPart` → Nothing to write: entries are typed `FormDataEntryValue`
 - `Multipart.isStreamPart` → Nothing to write; in a streaming loop every `part` is one
 - `Multipart.isPersistedFile` → Nothing to write
-- `Multipart.MultipartErrorReason` → `class BadUpload extends NamedError('BadUpload')<{ reason: 'too-large' | 'too-many-parts' | 'malformed'; cause?: unknown }> {}`
+- `Multipart.MultipartErrorReason` → `class MultipartError extends NamedError('MultipartError')<{ kind: 'too-large' | 'too-many-parts' | 'malformed'; cause?: unknown }> {}`
 
 **Not ours to ship; write or use this instead** (`out-of-scope`, 9)
 
@@ -2042,13 +2042,13 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 - `Multipart.limitsServices` → `{ maxFileSize, maxParts, maxTotalSize, maxHeaderSize }` passed to `parseMultipartRequest`; Fastify: `register(multipart, { limits: { fileSize, files, fieldSize, parts } })`
 - `Multipart.withLimits` (namespace) → `MultipartParserOptions` from `@remix-run/multipart-parser`
 - `Multipart.MaxParts` → `{ maxParts: 20 }`
-- `Multipart.MaxFieldSize` → Fastify: `limits: { fieldSize: 1024 * 1024 }`; streaming loop: `if (part.isText && part.size > 1024 * 1024) return fail(new BadUpload({ reason: 'too-large' }))`
+- `Multipart.MaxFieldSize` → Fastify: `limits: { fieldSize: 1024 * 1024 }`; streaming loop: `if (part.isText && part.size > 1024 * 1024) return fail(new MultipartError({ kind: 'too-large' }))`
 - `Multipart.MaxFileSize` → `{ maxFileSize: 10 * 1024 * 1024 }`
 - `Multipart.FieldMimeTypes` → `const asField = part.isText || part.mediaType === 'application/json'`
 
 **Provided or proposed by better-effect, or still open** (3)
 
-- `Multipart.MultipartError` → `const form = await use(airlock({ classify: (cause) => new BadUpload({ reason: 'malformed', cause }) })(() => req.formData()))`; streaming: map `MaxFileSizeExceededError` → `'too-large'`, `MaxPartsExceededError` → `'too-many-parts'` (`core`)
+- `Multipart.MultipartError` → `const form = await use(airlock({ classify: (cause) => new MultipartError({ kind: 'malformed', cause }) })(() => req.formData()))`; streaming: map `MaxFileSizeExceededError` → `'too-large'`, `MaxPartsExceededError` → `'too-many-parts'` (`core`)
 - `Multipart.schemaPersisted` → `const input = await use(decode(z.object({ title: z.string(), avatar: z.file() }))(Object.fromEntries(form)))` (`package`)
 - `Multipart.schemaJson` → `await use(decode(Meta)(JSON.parse(String(form.get('meta')))))` (`package`)
 
@@ -2223,7 +2223,7 @@ Package fate: not needed as a package: there is no `@better-effect/http` (DL-05,
 | `Headers` | namespace-re-export | `platform` | `new Headers(init)` | See `http/Headers` |
 | `HttpBody` | namespace-re-export | `platform` | `body: JSON.stringify(value)` and the other `BodyInit` kinds | See `http/HttpBody` |
 | `HttpClient` | namespace-re-export | `open` | Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `traced('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` | Should better-effect ship the lifter (`send`, `NetworkError`, `HttpStatusError`, a `Retry-After`-aware policy), and if so where: a new the HTTP client recipe (`airlocks/http.ts`), or `@better-effect/core` (it has zero dependencies but HTTP is 'out of core' in G1)? Or recipe only, as these files assume? For: every team writes the same lines and the failure classes will differ per repo. Against: G2's recipe list has no fetch entry and `airlock` already does the lifting |
-| `HttpClientError` | namespace-re-export | `core` | `type HttpFailure = NetworkError \| HttpStatusError \| BadBody \| ParseError` (`NamedError` classes) | See `http/HttpClientError` |
+| `HttpClientError` | namespace-re-export | `core` | `type HttpFailure = NetworkError \| HttpStatusError \| BadBody \| EmptyBodyError \| ParseError` (`NamedError` classes) | See `http/HttpClientError` |
 | `HttpClientRequest` | namespace-re-export | `platform` | `new Request(url, { method: 'POST', headers, body })` | See `http/HttpClientRequest` |
 | `HttpClientResponse` | namespace-re-export | `platform` | `Response`; `await use(decode(User)(await res.json()))` | See `http/HttpClientResponse` |
 | `HttpEffect` | namespace-re-export | `open` | Q-C22-04. Today: `app.get('/users/:id', async (c) => { const r = await run(loadUser(c.req.param('id')), deps, { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : toResponse(r.error) })` | G2 lists the Hono recipe (`airlocks/hono.ts`) and the Fastify recipe (`airlocks/fastify.ts`) but not what they export. Proposal to confirm or replace: one helper per recipe that takes an op factory, `deps` (or a `lazy(wire)` handle) and a failure → response mapping (exhaustive tag table or function), forwards the request's `AbortSignal`, and leaves defects to the framework's error handler. Should request validation (`sValidator`) be part of it or stay framework middleware? Batch C21 (`effect/http-api`) depends on the same answer |
@@ -2298,7 +2298,7 @@ Thirty-one modules reimplementing the half of the web platform that was already 
 **Provided or proposed by better-effect, or still open** (3)
 
 - `index.HttpClient` → Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `traced('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` (`open`)
-- `index.HttpClientError` → `type HttpFailure = NetworkError | HttpStatusError | BadBody | ParseError` (`NamedError` classes) (`core`)
+- `index.HttpClientError` → `type HttpFailure = NetworkError | HttpStatusError | BadBody | EmptyBodyError | ParseError` (`NamedError` classes) (`core`)
 - `index.HttpEffect` → Q-C22-04. Today: `app.get('/users/:id', async (c) => { const r = await run(loadUser(c.req.param('id')), deps, { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : toResponse(r.error) })` (`open`)
 
 ## Use these instead

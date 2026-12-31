@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { rowOf } from '../../src/catalogue.ts';
-import type { CatalogueRow, PresetName } from '../../src/catalogue.ts';
+import type { CatalogueRow, PresetName } from '../../src/catalogue/row-types.ts';
 import { isRecord } from '../../src/kit/ast.ts';
 import { PLUGIN_PREFIX } from '../../src/presets.ts';
 
 export const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ];
 export const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..', '..');
 
@@ -21,7 +23,7 @@ export function row(id: string): CatalogueRow | undefined {
   return rowOf(id);
 }
 
-export function oxlintJson(name: string): {
+export function oxlintJSON(name: string): {
   jsPlugins: unknown;
   rules: Record<string, unknown>;
 } {

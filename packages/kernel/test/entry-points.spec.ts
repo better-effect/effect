@@ -1,7 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { isRecord } from '../src/guards.ts';
 import { isStringLiteral, sourceFileOf } from './support/airlocks/source-file.ts';
 import { typescriptFilesUnder } from './support/files.ts';
 
@@ -15,6 +16,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'JOIN_LIST',
   'MAX_SYNC_DEPTH',
   'NO_ENDINGS_MESSAGE',
+  'cancellation',
   'checkMs',
   'combineEndings',
   'detachedSignalOf',
@@ -25,16 +27,22 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'joinable',
   'linkAbort',
   'monotonicNow',
+  'onAborted',
   'reportEnding',
   'resolveContext',
   'restOfWait',
   'retryAfterOf',
   'rethrowDefect',
   'sinkOf',
+  'startAbandonable',
+  'waitOrAbort',
   'withSink',
+  'writeConsoleError',
 ];
 
 const PLUMBING_TYPES: readonly string[] = [
+  'Abandonable',
+  'Cancellation',
   'CombinedEnding',
   'EndingContext',
   'EndingKind',
@@ -55,12 +63,17 @@ const KERNEL_DEFAULTS: readonly string[] = [
 
 const PLUMBING: readonly string[] = [...PLUMBING_RUNTIME, ...PLUMBING_TYPES];
 
+const ALSO_ON_ROOT: readonly string[] = ['Work'];
+
+const ROOT_FORBIDDEN: readonly string[] = PLUMBING.filter((name) => !ALSO_ON_ROOT.includes(name));
+
 const ROOT_RUNTIME_KEPT: readonly string[] = [
   'AIRLOCK_RETRY_BASE',
   'AIRLOCK_RETRY_FACTOR',
   'AIRLOCK_RETRY_MAX_DELAY',
   'AIRLOCK_RETRY_TIMES',
   'AbandonedWork',
+  'DEFAULT_ABANDON_ON_ABORT',
   'DEFAULT_ABANDON_AFTER',
   'DEFAULT_FAKE_CLOCK_START',
   'DEFAULT_ON_EXIT',
@@ -135,13 +148,16 @@ const ROOT_TYPES_KEPT: readonly string[] = [
 ];
 
 const CORE_REMAINING: readonly (readonly [string, readonly string[]])[] = [
-  ['all', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
-  ['race-any', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
   ['recover', ['invoke']],
   ['resource', ['checkMs', 'isAborted', 'reportEnding', 'resolveContext']],
   ['shield', ['reportEnding']],
   ['timeout', ['checkMs', 'endWith', 'invoke', 'reportEnding', 'resolveContext']],
   ['transform', ['invoke']],
+];
+
+const RACER_FILES: readonly (readonly [string, readonly string[]])[] = [
+  ['all', ['endWith', 'isAborted', 'ObservedEnding']],
+  ['race-any', ['endWith', 'isAborted', 'ObservedEnding']],
 ];
 
 const EXPECTED_ROOT_MAP = {
@@ -203,10 +219,6 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
     .toSorted();
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function child(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
@@ -226,11 +238,7 @@ function packageSources(): string[] {
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => {
       const folder = fileURLToPath(new URL(`${entry.name}/src`, packages));
-      try {
-        return typescriptFilesUnder(folder);
-      } catch {
-        return [];
-      }
+      return existsSync(folder) ? typescriptFilesUnder(folder) : [];
     });
 }
 
@@ -238,17 +246,25 @@ function missingFrom(expected: readonly string[], actual: readonly string[]): st
   return expected.filter((name) => !actual.includes(name));
 }
 
+function misplacedImports(file: string, names: readonly string[]): Record<string, string[]> {
+  const source = readSource(new URL(`../../core/src/${file}.ts`, import.meta.url));
+  return {
+    missing: missingFrom(names, importedFrom(source, INTERNAL_SPECIFIER)),
+    fromRoot: importedFrom(source, KERNEL_SPECIFIER).filter((name) => names.includes(name)),
+  };
+}
+
 function sorted(names: readonly string[]): string[] {
   return [...names].toSorted();
 }
 
 describe('kernel/entry-points', () => {
-  it('[new] the root entry exports none of the 31 plumbing names', async () => {
+  it('[regression] the root entry exports none of the plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
     const present = new Set([...declared, ...runtime]);
-    expect(PLUMBING.filter((name) => present.has(name))).toEqual([]);
+    expect(ROOT_FORBIDDEN.filter((name) => present.has(name))).toEqual([]);
   });
 
   it('[new] the root entry has no re-export from a file under internal', () => {
@@ -262,14 +278,14 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 23 runtime and 8 type names', async () => {
+  it('[KEX-01] the internal entry exports exactly the 28 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(23);
-    expect(PLUMBING_TYPES).toHaveLength(8);
+    expect(PLUMBING_RUNTIME).toHaveLength(28);
+    expect(PLUMBING_TYPES).toHaveLength(10);
   });
 
   it('[DF-09] the root entry exports the five kernel defaults', async () => {
@@ -290,7 +306,9 @@ describe('kernel/entry-points', () => {
       ...Object.keys(await import('../src/internal/index.ts')),
       ...exportedNames(internal, true),
     ];
-    expect(internalNames.filter((name) => rootNames.includes(name))).toEqual([]);
+    expect(
+      internalNames.filter((name) => rootNames.includes(name) && !ALSO_ON_ROOT.includes(name)),
+    ).toEqual([]);
   });
 
   it('[regression] every non-plumbing root export from the base remains in the root', async () => {
@@ -335,4 +353,17 @@ describe('kernel/entry-points', () => {
       );
     },
   );
+
+  it.each(RACER_FILES)(
+    '[regression] %s imports its remaining plumbing from the kernel internal subpath',
+    (file, names) => {
+      expect(misplacedImports(file, names)).toEqual({ missing: [], fromRoot: [] });
+    },
+  );
+
+  it('[KEX-257-1] racer-pool imports its ending plumbing from the kernel internal subpath', () => {
+    const names = ['reportEnding', 'EndingKind', 'ObservedEnding'];
+    expect(existsSync(new URL('../../core/src/racer-pool.ts', import.meta.url))).toBe(true);
+    expect(misplacedImports('racer-pool', names)).toEqual({ missing: [], fromRoot: [] });
+  });
 });

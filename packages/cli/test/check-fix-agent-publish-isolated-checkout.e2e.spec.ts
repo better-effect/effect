@@ -1,10 +1,8 @@
 import { afterAll, describe, expect, it, rs } from '@rstest/core';
-import type { Ports } from '../src/ports.ts';
 import { atGit, drive } from './support/fix-agent-publish-fixtures.ts';
 import type { Step } from './support/fix-agent-publish-fixtures.ts';
 import { PIPELINE_TEST_TIMEOUT_MS, cleanupProjects } from './support/project.ts';
 
-const FIXED_TIME = Object.freeze({ nowMs: () => 0 });
 const PROGRESS_LINE = 'Preparing worktree (detached HEAD 0000000)';
 
 rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
@@ -18,7 +16,7 @@ const refusingWith =
 
 describe('check --fix: the isolated checkout', () => {
   it('[CO-01] two runs with the same clock time make checkouts in different folders', async () => {
-    const ports = (dir: string): Ports => ({ ...atGit('none')(dir), clock: FIXED_TIME });
+    const ports = atGit('none');
     const first = await drive({ ports });
     const second = await drive({ ports });
     expect(first.requests[0]?.repo).toBeDefined();

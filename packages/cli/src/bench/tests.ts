@@ -1,5 +1,6 @@
 import { errorMessage, isRecord } from '@better-effect/kernel/guards';
-import { causeOf, panic, settleSync } from '@better-effect/core';
+import { causeOf, op, panic, settleSync } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
@@ -16,7 +17,7 @@ export type { AssertionChange, AssertionDiff, RunnerName, TestStatus };
 export interface TestCase {
   readonly id: string;
   readonly status: TestStatus;
-  readonly durationMs: number;
+  readonly duration: number;
 }
 
 export interface TestRun {
@@ -51,22 +52,23 @@ function median(values: readonly number[]): number {
     : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
-async function readTestScript(side: Worktree, ports: Ports): Promise<string> {
-  const manifestPath = join(side.path, 'package.json');
-  const manifest = await attempt(async (): Promise<unknown> =>
-    JSON.parse(await ports.fs.readText(manifestPath)),
-  );
-  if (manifest.kind !== 'ok') {
-    const message = `cannot read ${manifestPath}: ${errorMessage(causeOf(manifest))}`;
-    return panic(new BenchError('package/unreadable', 2, message));
-  }
-  const scripts = isRecord(manifest.value) ? manifest.value['scripts'] : undefined;
-  const script = isRecord(scripts) ? scripts['test'] : undefined;
-  if (typeof script !== 'string') {
-    return panic(new BenchError('script/missing', 2, `${manifestPath} has no \`test\` script`));
-  }
-  return script;
-}
+const readTestScript = (side: Worktree, ports: Ports): Op<string> =>
+  op('readTestScript')(async (): Promise<string> => {
+    const manifestPath = join(side.path, 'package.json');
+    const manifest = await attempt(async (): Promise<unknown> =>
+      JSON.parse(await ports.fs.readText(manifestPath)),
+    );
+    if (manifest.kind !== 'ok') {
+      const message = `cannot read ${manifestPath}: ${errorMessage(causeOf(manifest))}`;
+      return panic(new BenchError('package/unreadable', 2, message));
+    }
+    const scripts = isRecord(manifest.value) ? manifest.value['scripts'] : undefined;
+    const script = isRecord(scripts) ? scripts['test'] : undefined;
+    if (typeof script !== 'string') {
+      return panic(new BenchError('script/missing', 2, `${manifestPath} has no \`test\` script`));
+    }
+    return script;
+  });
 
 function runnerOf(script: string): { spec: RunnerSpec; args: readonly string[] } {
   const detected = detectRunner(script);
@@ -125,7 +127,7 @@ function mergeRuns(
     cases.push({
       id,
       status: first.status,
-      durationMs: median(seen.map((entry) => entry?.durationMs ?? 0)),
+      duration: median(seen.map((entry) => entry?.duration ?? 0)),
     });
   }
   return {
@@ -139,16 +141,17 @@ function mergeRuns(
   };
 }
 
-export async function runTests(side: Worktree, runs: number, ports: Ports): Promise<TestRun> {
-  const script = await readTestScript(side, ports);
-  const detected = runnerOf(script);
-  const roots = await rootsOf(side.path, ports);
-  const observations: Map<string, Observed>[] = [];
-  for (let round = 0; round < runs; round += 1) {
-    observations.push(await runOnce(side, detected, roots, ports));
-  }
-  return mergeRuns(detected.spec.name, runs, observations);
-}
+export const runTests = (side: Worktree, runs: number, ports: Ports): Op<TestRun> =>
+  op('runTests')(async (ctx): Promise<TestRun> => {
+    const script = await ctx.use(readTestScript(side, ports));
+    const detected = runnerOf(script);
+    const roots = await ctx.use(rootsOf(side.path, ports));
+    const observations: Map<string, Observed>[] = [];
+    for (let round = 0; round < runs; round += 1) {
+      observations.push(await runOnce(side, detected, roots, ports));
+    }
+    return mergeRuns(detected.spec.name, runs, observations);
+  });
 
 function differenceOf(
   id: string,

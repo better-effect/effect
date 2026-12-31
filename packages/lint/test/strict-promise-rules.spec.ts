@@ -156,7 +156,7 @@ function oxlintConfig(): string {
 }
 
 function rslintFiles(source: string): Readonly<Record<string, string>> {
-  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/index.ts')).href;
+  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
   return {
     'a.ts': source,
     'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
@@ -183,55 +183,59 @@ function oxlintFound(source: string, code: string): readonly Report[] {
   );
 }
 
-function ruleKeys(entries: readonly FlatConfigEntry[]): readonly string[] {
-  return entries.flatMap((entry) => Object.keys(entry.rules));
-}
-
 describe('strict promise and rethrow rules', () => {
   it('[PX-01] strict holds no-promise-executor-return at error and preserve-caught-error at warn', () => {
     expect(configs.strict[0]?.rules[EXECUTOR]).toBe('error');
     expect(configs.strict[0]?.rules[RETHROW]).toBe('warn');
   });
 
-  it('[PX-02][regression] recommended, migrate-from-effect and typed hold neither', () => {
-    for (const entries of [configs.recommended, configs['migrate-from-effect'], configs.typed]) {
-      expect(ruleKeys(entries)).not.toContain(EXECUTOR);
-      expect(ruleKeys(entries)).not.toContain(RETHROW);
+  it('[PX-02][regression] strict-type-checked holds both at the strict levels, adopt at warn, recommended-type-checked and migrate-from-effect hold neither', () => {
+    const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
+    const folded = (name: string): Readonly<Record<string, unknown>> =>
+      Object.fromEntries((configMap[name] ?? []).flatMap((entry) => Object.entries(entry.rules)));
+    for (const name of ['recommended-type-checked', 'migrate-from-effect']) {
+      const keys = Object.keys(folded(name));
+      expect(keys, name).not.toContain(EXECUTOR);
+      expect(keys, name).not.toContain(RETHROW);
     }
+    expect(folded('strict-type-checked')[EXECUTOR], 'strict-type-checked').toBe('error');
+    expect(folded('strict-type-checked')[RETHROW], 'strict-type-checked').toBe('warn');
+    expect(folded('adopt')[EXECUTOR], 'adopt').toBe('warn');
+    expect(folded('adopt')[RETHROW], 'adopt').toBe('warn');
   });
 
   it('[PX-03] ESLint reports an executor that returns a value, and a block-bodied executor passes', () => {
-    expect(eslintReports(RETURNING_EXECUTOR, configs.strict, EXECUTOR)).toEqual([
+    expect(eslintReports(RETURNING_EXECUTOR, configs.strict, EXECUTOR)).toStrictEqual([
       { rule: EXECUTOR, line: 1, column: 55, severity: 'error' },
     ]);
-    expect(eslintReports(BLOCK_EXECUTOR, configs.strict, EXECUTOR)).toEqual([]);
+    expect(eslintReports(BLOCK_EXECUTOR, configs.strict, EXECUTOR)).toStrictEqual([]);
   });
 
   it('[PX-04] ESLint reports a rethrow without cause as a warning, and a throw with { cause } passes', () => {
-    expect(eslintReports(LOSING_RETHROW, configs.strict, RETHROW)).toEqual([
+    expect(eslintReports(LOSING_RETHROW, configs.strict, RETHROW)).toStrictEqual([
       { rule: RETHROW, line: 7, column: 5, severity: 'warn' },
     ]);
-    expect(eslintReports(KEEPING_RETHROW, configs.strict, RETHROW)).toEqual([]);
+    expect(eslintReports(KEEPING_RETHROW, configs.strict, RETHROW)).toStrictEqual([]);
   });
 
   it('[PX-05] rslint reports both rules with the exported strict preset', () => {
-    expect(rslintFound(RETURNING_EXECUTOR, EXECUTOR)).toEqual([
+    expect(rslintFound(RETURNING_EXECUTOR, EXECUTOR)).toStrictEqual([
       { rule: EXECUTOR, line: 1, column: 55, severity: 'error' },
     ]);
-    expect(rslintFound(LOSING_RETHROW, RETHROW)).toEqual([
+    expect(rslintFound(LOSING_RETHROW, RETHROW)).toStrictEqual([
       { rule: RETHROW, line: 7, column: 5, severity: 'warn' },
     ]);
-    expect(rslintFound(KEEPING_RETHROW, RETHROW)).toEqual([]);
+    expect(rslintFound(KEEPING_RETHROW, RETHROW)).toStrictEqual([]);
   });
 
   it('[PX-06] oxlint reports both rules with the core rule entries of the strict preset', () => {
-    expect(oxlintFound(RETURNING_EXECUTOR, EXECUTOR)).toEqual([
+    expect(oxlintFound(RETURNING_EXECUTOR, EXECUTOR)).toStrictEqual([
       { rule: EXECUTOR, line: 1, column: 55, severity: 'error' },
     ]);
-    expect(oxlintFound(LOSING_RETHROW, RETHROW)).toEqual([
+    expect(oxlintFound(LOSING_RETHROW, RETHROW)).toStrictEqual([
       { rule: RETHROW, line: 7, column: 5, severity: 'warn' },
     ]);
-    expect(oxlintFound(KEEPING_RETHROW, RETHROW)).toEqual([]);
+    expect(oxlintFound(KEEPING_RETHROW, RETHROW)).toStrictEqual([]);
   });
 
   it('[PX-07][regression] neither oxlint JSON preset names either rule', () => {
@@ -243,6 +247,6 @@ describe('strict promise and rethrow rules', () => {
   });
 
   it('[PX-08][regression] exceptional: a rethrow of a caught error passed as cause in a nested function is not reported', () => {
-    expect(eslintReports(NESTED_RETHROW, configs.strict, RETHROW)).toEqual([]);
+    expect(eslintReports(NESTED_RETHROW, configs.strict, RETHROW)).toStrictEqual([]);
   });
 });

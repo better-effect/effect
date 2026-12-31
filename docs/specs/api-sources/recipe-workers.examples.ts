@@ -39,11 +39,12 @@ type AppDeps = { db: D1Db };
 const app = new Hono<{ Bindings: { deps: AppDeps } }>();
 app.get("/users/:id", async (c) => {
   const r = await recover(loadUser(c.req.param("id")), { NotFound: () => null })({ deps: c.env.deps, signal: c.req.raw.signal });
-  if (r.kind !== "ok") return c.json({ error: r.kind === "failure" ? r.error.name : r.kind }, 500);
+  if (r.kind === "failure") return c.json({ error: r.error.name }, 500);
+  const user = unwrap(r);
   // Respond now, finish later. At this edge (outside an op) the platform's own `waitUntil` takes the run;
   // inside an op write `waitUntil(touchVisit(id))` from the op context (DL-102).
   c.executionCtx.waitUntil(run(touchVisit(c.req.param("id")), c.env.deps));
-  return r.value ? c.json(r.value) : c.notFound();
+  return user ? c.json(user) : c.notFound();
 });
 
 // 6.1b The same route through @better-effect/recipe-hono: the deps function receives the Hono context,
@@ -68,9 +69,7 @@ const purgeInactive = op<{ deps: { db: D1Db } }>("purgeInactive")(async ({ deps 
 
 // DL-32: the wiring is lazy and is an op. This recipe draft runs it and hands the built deps on.
 const buildDeps = async (env: Env, signal: AbortSignal) => {
-  const built = await run(wire({ db: () => drizzleD1(env.DB) }), {}, { signal });
-  if (built.kind !== "ok") throw built.kind === "defect" ? built.defect : new Error(`deps build ended: ${built.kind}`);
-  return built.value;
+  return unwrap(await run(wire({ db: () => drizzleD1(env.DB) }), {}, { signal }));
 };
 
 export default workerHandler({
@@ -81,14 +80,14 @@ export default workerHandler({
 });
 
 // ── 6.2 Queue consumer: ack on ok, retry on typed failure (per message) ───────
-class RateLimited extends NamedError("RateLimited")<{ retryAfterS: number }> {}
+class RateLimited extends NamedError("RateLimited")<{ retryAfter: number }> {} // retryAfter in ms
 declare const sendEmail: (to: string) => Op<void, RateLimited | NotFound, { db: D1Db }>;
 
 export const mailer = workerHandler({
   deps: (env: Env) => ({ db: drizzleD1(env.DB) }),
   queue: {
     message: (body: { to: string }) => sendEmail(body.to),
-    retryDelaySeconds: (e) => (e.name === "RateLimited" ? e.retryAfterS : undefined),
+    retryDelay: (e) => (e.name === "RateLimited" ? e.retryAfter : undefined),
     concurrency: 4,
   },
 });

@@ -1,5 +1,6 @@
 import { relative, sep } from 'node:path';
-import { NamedError, panic, settleSync } from '@better-effect/core';
+import { NamedError, op, panic, settleSync } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
@@ -73,7 +74,7 @@ export function detectRunner(
 
 export interface Observed {
   readonly status: TestStatus;
-  readonly durationMs: number;
+  readonly duration: number;
 }
 
 const asArray = (value: unknown): readonly unknown[] => (isArray(value) ? value : []);
@@ -98,10 +99,11 @@ function parseJson(text: string): unknown {
   return JSON.parse(text.slice(start, end + 1));
 }
 
-export async function rootsOf(path: string, ports: Ports): Promise<readonly string[]> {
-  const real = await attempt(async () => (await ports.fs.realpath?.(path)) ?? path);
-  return real.kind === 'ok' && real.value !== path ? [path, real.value] : [path];
-}
+export const rootsOf = (path: string, ports: Ports): Op<readonly string[]> =>
+  op('rootsOf')(async (): Promise<readonly string[]> => {
+    const real = await attempt(async () => (await ports.fs.realpath?.(path)) ?? path);
+    return real.kind === 'ok' && real.value !== path ? [path, real.value] : [path];
+  });
 
 function relativeId(roots: readonly string[], file: string): string {
   const root = roots.find((candidate) => file.startsWith(candidate));
@@ -122,7 +124,7 @@ function readJestShape(
       const name = fullName === '' ? asText(test['title']) : fullName;
       found.set(`${relativeId(root, asText(file['name']))} > ${name}`, {
         status: statusOf(test['status']),
-        durationMs: asNumber(test['duration']),
+        duration: asNumber(test['duration']),
       });
     }
   }
@@ -138,7 +140,7 @@ function readRstestShape(data: Readonly<Record<string, unknown>>): Map<string, O
       const name = fullName === '' ? asText(entry['name']) : fullName;
       found.set(`${file} > ${name}`, {
         status: statusOf(entry['status']),
-        durationMs: asNumber(entry['duration']),
+        duration: asNumber(entry['duration']),
       });
       visit(file, asArray(entry['results']));
     }
@@ -168,7 +170,7 @@ function readMochaShape(
     const failed = isRecord(test['err']) && Object.keys(test['err']).length > 0;
     found.set(`${relativeId(root, asText(test['file']))} > ${title}`, {
       status: mochaStatus(failed, pending.has(title)),
-      durationMs: asNumber(test['duration']),
+      duration: asNumber(test['duration']),
     });
   }
   return found;
@@ -189,7 +191,7 @@ function applyTapTiming(state: TapState, line: string): boolean {
   const timing = TAP_TIMING.exec(line);
   const known = state.last === undefined ? undefined : state.found.get(state.last);
   if (timing === null || state.last === undefined || known === undefined) return false;
-  state.found.set(state.last, { ...known, durationMs: Number(timing[1]) });
+  state.found.set(state.last, { ...known, duration: Number(timing[1]) });
   return true;
 }
 
@@ -205,7 +207,7 @@ function applyTapResult(state: TapState, match: RegExpExecArray): void {
   state.parents.length = depth;
   state.parents[depth] = text.replace(/\s*#.*$/, '').trim();
   const id = state.parents.join(' > ');
-  state.found.set(id, { status: tapStatus(match[2], text), durationMs: 0 });
+  state.found.set(id, { status: tapStatus(match[2], text), duration: 0 });
   state.last = id;
 }
 

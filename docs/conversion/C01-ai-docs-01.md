@@ -16,7 +16,7 @@ Package fate: ai-docs is not a library: a private cookbook of runnable examples.
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const processFile = traced("fileProcessing", op<{ errors: FileProcessingError; deps: { log: Logger } }>('processFile')(async ({ deps, fail }) => {
   deps.log.info("Starting the file processing...");
   deps.log.info("Reading file...");
@@ -66,7 +66,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 // traced: the span name is the function name
 const effectFunction = (n: number) =>
   traced("effectFunction", op<{ errors: SomeError; deps: { log: Logger } }>('effectFunction')(async ({ deps, fail }) => {
@@ -118,7 +118,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const fromValue = { env: "prod", retries: 3 };                     // a value is a value
 const stamp = op()(async ({ now }) => now());                     // ambient clock, not Date.now()
 const parsePayload = (input: string) => op<{ errors: InvalidPayload }>('parsePayload')(async ({ fail }) => {
@@ -180,7 +180,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 import * as z from 'zod/mini';   // any Standard Schema validator works
 const User = z.object({
   id: z.int(),
@@ -247,7 +247,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 interface Database { query(sql: string): Op<unknown[], DatabaseError, {}>; }
 class DatabaseError extends NamedError("DatabaseError")<{ cause: unknown }> {}
 // consumer declares the dep by name
@@ -301,7 +301,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const handler = op<{ deps: { featureFlag?: boolean } }>('handler')(async ({ deps }) => {
   const enabled = deps.featureFlag ?? false;   // default lives at the use site
   // ...
@@ -346,7 +346,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const config = z.object({ DATABASE_URL: z.url() });
 await using deps = await wire({
   db: ({ config }: { config: Config }) => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: config.DATABASE_URL }) }) }),
@@ -403,7 +403,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 interface MessageStore { append(message: string): Op<void, never, {}>; all(): Op<readonly string[], never, {}>; }
 const makeInMemory = (): MessageStore => { const messages: string[] = []; return { append: (m) => op()(async () => { messages.push(m); }), all: () => op()(async () => [...messages]) }; };
 const makeRemote = (url: URL): MessageStore => { /* open connection; prefix with url.host */ return makeInMemory(); };
@@ -455,7 +455,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 declare const loadPort: (input: string) => Op<number, BadPortInput | ReservedPortError, {}>;
 const recovered = recover(loadPort("80"), { BadPortInput: () => 3000, ReservedPortError: () => 3000 });  // E = never
 const withFinalFallback = orElse(recover(loadPort("invalid"), { ReservedPortError: () => 3000 }), () => 3000);
@@ -500,7 +500,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 declare const fetchUser: (id: string) => Op<string, ValidationError | NetworkError, {}>;
 const userOrFallback = recover(fetchUser("123"), {
   ValidationError: (e) => "Validation failed: " + e.message,
@@ -545,7 +545,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 // Preferred: flatten. Three failures instead of one wrapper with a reason.
 class RateLimitError extends NamedError("RateLimitError")<{ retryAfter: number }> {}
 class QuotaExceededError extends NamedError("QuotaExceededError")<{ limit: number }> {}
@@ -608,7 +608,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 class SmtpError extends NamedError("SmtpError")<{ cause: unknown }> {}
 interface Smtp { send(m: { to: string; subject: string; body: string }): Op<void, SmtpError, {}>; }
 await using deps = await wire({
@@ -668,7 +668,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const pools = keyed((tenantId: string): Promise<DatabasePool & AsyncDisposable> => openTenantPool(tenantId), { idleTtl: 60_000 });
 const queryUsers = (tenantId: string) => op<{ errors: DatabaseQueryError }>('queryUsers')(async ({ use }) => {
   await using lease = scope();                            // releases the pool reference when the op ends
@@ -721,7 +721,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const app = new Hono();
 app.get("/health", (c) => c.text("ok"));
 app.get("/healthz", (c) => c.text("ok"));
@@ -772,7 +772,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 type OrderEvent =
   | { kind: "OrderPlaced"; orderId: string }
   | { kind: "PaymentCaptured"; orderId: string }
@@ -827,7 +827,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const numbers = [1, 2, 3, 4, 5];                                  // for await accepts any iterable
 async function* samples(sleep: (ms: number) => Promise<void>) { for (let i = 0; i < 3; i++) { if (i > 0) await sleep(30_000); yield 3; } }
 async function* jobs(fetchPage: (page: number) => Promise<string[]>) { for (let page = 0; page <= 11; page++) yield* await fetchPage(page); }
@@ -891,7 +891,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const normalized = map(orderEvents, (o): NormalizedOrder => ({ ...o, totalCents: o.subtotalCents + o.shippingCents }));
 const paid = filter(normalized, (o) => o.status === "paid");
 const all = merge(["US", "CA", "NZ"].map((country) => ordersFor(country)), { concurrency: 2 });
@@ -966,7 +966,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const LogEntry = z.object({ timestamp: z.pipe(z.iso.datetime(), z.transform((s) => new Date(s))), level: z.enum(["info", "warn", "error"]), message: z.string() });
 const parseLine = (l: string) => JSON.parse(l);
 const decodeUntyped = await use(collect(map(splitLines(textChunks), parseLine)));
@@ -1019,7 +1019,7 @@ The remaining rows map to better-effect APIs and are covered in the table above.
 
 # ai-docs/04_integration/10_managed-runtime → better-effect
 
-Upstream purpose: Runs effect programs from an external framework (Hono) by keeping the service graph in a managed runtime that is built lazily, shared across requests and disposed on shutdown. In better-effect it is a `wire(..., { retryFailedBuild: false })` plus `run(op, deps, { signal })` in each handler.
+Upstream purpose: Runs effect programs from an external framework (Hono) by keeping the service graph in a managed runtime that is built lazily, shared across requests and disposed on shutdown. In better-effect it is a `wire(..., { onBuildFailure: 'keep' })` plus `run(op, deps, { signal })` in each handler.
 
 Upstream file: `ai-docs/src/04_integration/10_managed-runtime.ts`
 
@@ -1029,8 +1029,8 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
-const wired = wire({ todoRepo: () => makeTodoRepo() }, { retryFailedBuild: false });
+```ts reference
+const wired = wire({ todoRepo: () => makeTodoRepo() }, { onBuildFailure: 'keep' });
 const app = new Hono();
 app.get("/todos/:id", async (c) => {
   const id = Number(c.req.param("id"));
@@ -1047,8 +1047,8 @@ process.once("SIGTERM", () => void wired[Symbol.asyncDispose]());    // dispose 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `TodoRepo` | class | not-needed | `interface TodoRepo { getAll(): Op<readonly Todo[], never, {}>; getById(id: number): Op<Todo, TodoNotFound, {}>; create(p: CreateTodoPayload): Op<Todo, never, {}> }` | Service class becomes an interface. The `Ref` counter is `let nextId = 1` in the factory; `Ref.getAndUpdate` is `nextId++`. Spans: `traced("TodoRepo.getById", ...)`. |
-| `appMemoMap` | const | not-needed | `const app = wire({ ... }, { retryFailedBuild: false })` | Same as `Layer#makeMemoMapUnsafe` (C09): no memo map; `lazy` is the sharing. |
-| `runtime` | const | package | `const getDeps = lazy(() => wire({ todoRepo: () => makeTodoRepo() }, { retryFailedBuild: false }))` | Same as `ManagedRuntime#make` (C09): built on first call, kept while warm, and not retried after a failed build (new code retries by default). Dispose on SIGINT/SIGTERM through the lazy handle (assumed `dispose()`; C09 N-C09-05 lists `refresh`/`invalidate`/`lease`, so exact dispose spelling is part of N-C09-05). |
+| `appMemoMap` | const | not-needed | `const app = wire({ ... }, { onBuildFailure: 'keep' })` | Same as `Layer#makeMemoMapUnsafe` (C09): no memo map; `lazy` is the sharing. |
+| `runtime` | const | package | `const getDeps = lazy(() => wire({ todoRepo: () => makeTodoRepo() }, { onBuildFailure: 'keep' }))` | Same as `ManagedRuntime#make` (C09): built on first call, kept while warm, and not retried after a failed build (new code retries by default). Dispose on SIGINT/SIGTERM through the lazy handle (assumed `dispose()`; C09 N-C09-05 lists `refresh`/`invalidate`/`lease`, so exact dispose spelling is part of N-C09-05). |
 | `app` | const | recipe | `app.get("/todos/:id", async (c) => { const r = await run(getTodoById(id), unwrap(await run(wired)), { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : c.json({ message: "Todo not found" }, 404); })` | Hono handler calling `run`; typed failure mapped to a status by hand (recipe helpers: Q-C21-01). `catchTag("TodoNotFound", () => null)` is the `r.kind === 'ok'` branch. Request body decode: `decode(CreateTodoPayload)` (op) or a validator hook in Hono. |
 
 ## You already have this
@@ -1056,7 +1056,7 @@ process.once("SIGTERM", () => void wired[Symbol.asyncDispose]());    // dispose 
 ### Not needed in better-effect
 
 - `TodoRepo` (class): `interface TodoRepo { getAll(): Op<readonly Todo[], never, {}>; getById(id: number): Op<Todo, TodoNotFound, {}>; create(p: CreateTodoPayload): Op<Todo, never, {}> }`
-- `appMemoMap` (const): `const app = wire({ ... }, { retryFailedBuild: false })`
+- `appMemoMap` (const): `const app = wire({ ... }, { onBuildFailure: 'keep' })`
 
 The remaining rows map to better-effect APIs and are covered in the table above.
 
@@ -1089,11 +1089,11 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
-const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { windowMs: 10 });
+```ts reference
+const loadUsers = batch(async (ids: readonly number[]) => ids.map((id) => (usersTable.has(id) ? ok(usersTable.get(id)!) : err(new UserNotFound({ id })))), { window: 10 });
 const getUserById = memo(loadUsers, { key: (id: number) => id, capacity: 1_024 });
 const lookup = op<{ errors: UserNotFound }>('lookup')(async ({ use }) => {
-  const users = await use(all([1, 2, 1, 3, 2].map((id) => traced("Users.getUserById", getUser(id))), { concurrency: "unbounded" }));
+  const users = await use(all([1, 2, 1, 3, 2].map((id) => traced("Users.getUserById", getUserById(id))), { concurrency: "unbounded" }));
 });
 ```
 
@@ -1103,7 +1103,7 @@ const lookup = op<{ errors: UserNotFound }>('lookup')(async ({ use }) => {
 |---|---|---|---|---|
 | `User` | class | standard | `const User = z.object({ id: z.int(), name: z.string(), email: z.string() }); type User = z.output<typeof User>` | Validator plus inferred type (C-07). |
 | `UserNotFound` | class | core | `class UserNotFound extends NamedError("UserNotFound")<{ id: number }> {}` | Per-key failure: how a loader reports one missing key without failing the batch is Q-C11-02 (loader contract). |
-| `Users` | class | package | `const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { windowMs: 10 })` | `Request.Class`, `RequestResolver.make`, `setDelay` (= `windowMs`) and `Effect.request` collapse into `batch(loader)`; same as `RequestResolver#make` (C11). Service class is an interface. |
+| `Users` | class | package | `const loadUsers = batch(async (ids: readonly number[]) => ids.map((id) => (usersTable.has(id) ? ok(usersTable.get(id)!) : err(new UserNotFound({ id })))), { window: 10 })` | `Request.Class`, `RequestResolver.make`, `setDelay` (= `window`) and `Effect.request` collapse into `batch(loader)`; same as `RequestResolver#make` (C11). Service class is an interface. |
 | `batchedLookupExample` | const | package | `await use(all([1, 2, 1, 3, 2].map((id) => getUserById(id)), { concurrency: "unbounded" }))` | Same-key calls inside one window share one lookup (assumed dedupe; Q-C11-02). `withCache` is `memo(batch(...), { capacity })` (`RequestResolver#withCache`). The parent-span peek in the resolver is OTel context: `trace.getActiveSpan()` (not needed as an op feature). |
 
 ## You already have this
@@ -1141,10 +1141,19 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const retryableOnly = ({ attempt, error }: { attempt: number; error?: HttpError }) =>
   error?.retryable ? Math.min(250 * 2 ** (attempt - 1), 10_000) : undefined;      // undefined = stop
-const loadUser = retry(fetchUserProfile("user-123"), { times: 5, policy: jitter(retryableOnly), onAttempt: (e) => log.debug("Retrying after " + e.error?.status) });
+const loadUser = retry(fetchUserProfile("user-123"), {
+  times: 5,
+  policy: jitter(retryableOnly),
+  onAttempt: (event) => {
+    if (event.kind === 'failure' && event.delay !== undefined) {
+      const { attempt, step, stepAttempt } = event.position;
+      log.debug({ attempt, step, stepAttempt, duration: event.duration, status: event.error.status, delay: event.delay });
+    }
+  },
+});
 const polling = repeat(poll, { delay: 30_000 });
 const backoff = exponential({ base: 200 });
 ```
@@ -1164,7 +1173,7 @@ const backoff = exponential({ base: 200 });
 | `retryBackoffWithLimit` | const | package | `retry(op, { times: 6, policy: exponential({ base: 250 }) })` | `Schedule.max` of exponential and `recurs(6)` keeps going while both continue: the retry limit is `times`. |
 | `keepTryingUpToTwoSeconds` | const | platform | `({ attempt }) => Math.min(500 * 2 ** (attempt - 1), 2_000)` | Same as `Schedule#min` (C09): continue while either continues, shorter delay: that is a delay capped at 2 s that never stops. The name suggests a 2 s budget; for a time budget use `maxElapsed(policy, 2_000)`. |
 | `retryableOnly` | const | package | `({ attempt, error }: { attempt: number; error?: HttpError }) => error?.retryable ? 200 * 2 ** (attempt - 1) : undefined` | Same as `Schedule#while`: the predicate is the `undefined` branch. Value-based variant: `retryIf`. |
-| `instrumentedRetrySchedule` | const | open | `retry(op, { policy: retryableOnly, onAttempt: (e) => log.debug("Retrying after " + e.error?.status + ": " + e.error?.message) })` | Q-C01-03: does the `onAttempt` info carry the upcoming delay (upstream logs "next retry in N ms")? `onAttempt` itself is N-C09-01. |
+| `instrumentedRetrySchedule` | const | package | `retry(op, { times: 5, policy: retryableOnly, onAttempt: (event) => { if (event.kind === 'failure' && event.delay !== undefined) log.debug({ attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.duration, message: event.error.message, delay: event.delay }); } })` | Q-C01-03 is answered by DL-375: a `failure` event carries the upcoming `delay` in ms, `undefined` when no retry follows. `onAttempt` itself is N-C09-01. |
 
 ## You already have this
 
@@ -1202,7 +1211,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const log = pino({ level: process.env.LOG_LEVEL ?? "warn" });       // JSON lines on stdout by default
 const fileLog = pino(pino.destination({ dest: "app.log", sync: false }));
 await using deps = await wire({ config: () => config(AppConfig, envSource(process.env)), log: ({ config }: { config: Config }) => (config.nodeEnv === "production" ? prodLogger : devLogger) });
@@ -1273,7 +1282,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const sdk = new NodeSDK({
   resource: resourceFromAttributes({ "service.name": "checkout-api", "service.version": "1.0.0", "deployment.environment": "staging" }),
   spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url: "http://localhost:4318/v1/traces" }))],
@@ -1338,7 +1347,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const store: Todo[] = [];                                         // shared across tests in the file on purpose
 const todoRepo: TodoRepo = {
   create: (title) => op()(async () => { const todo = { id: store.length + 1, title }; store.push(todo); return todo; }),
@@ -1397,7 +1406,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const GroupId = z.string().brand<"GroupId">();
 const Group = z.object({ id: GroupId, name: z.string().check(z.minLength(1)), slug: z.string().check(z.minLength(1)), notes: z.nullable(z.string()), memberCount: z.int(), createdAt: z.date(), updatedAt: z.date() });
 const GroupInsert = z.object({ name: Group.entries.name, slug: Group.entries.slug, notes: Group.entries.notes });   // variants are sibling validators (Q-C28-01)
@@ -1458,7 +1467,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const base = "https://jsonplaceholder.typicode.com";
 const send = (path: string, init?: RequestInit) => airlock({ classify: (cause) => new JsonPlaceholderError({ cause }) })(async (signal) => {
   const res = await fetch(base + path, { ...init, signal, headers: { accept: "application/json", ...init?.headers } });
@@ -1512,7 +1521,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const contract = oc.router({ health: oc.route({ method: "GET", path: "/health" }).output(z.undefined()) /* + users */ });
 const router = os.router({ health: os.health.handler(async () => undefined) });
 const handler = new OpenAPIHandler(router);
@@ -1570,7 +1579,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 export const contract = oc.router({ users, system });
 const spec = await new OpenAPIGenerator().generate(contract, { info: { title: "Acme User API", version: "1.0.0" } });
 ```
@@ -1611,7 +1620,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 class Unauthorized extends NamedError("Unauthorized")<{ message: string }> {}      // recipe maps tag -> 401
 const authed = os.$context<{ headers: Headers }>().use(async ({ context, next }) => {
   const token = context.headers.get("authorization")?.replace(/^Bearer /, "");
@@ -1666,7 +1675,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
+```ts reference
 const health = oc.route({ method: "GET", path: "/health", successStatus: 204 }).output(z.undefined());
 // Hono, no contract: app.get("/health", (c) => c.body(null, 204));
 ```

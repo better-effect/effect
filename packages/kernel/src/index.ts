@@ -7,6 +7,7 @@ export type {
   ErrorOf,
   HandlerReturn,
   Handlers,
+  HookFields,
   Intersect,
   MemberOf,
   NameOf,
@@ -23,6 +24,7 @@ export type {
   ReturnedValue,
   RunArgs,
   RunContext,
+  RunHook,
   RunnableOp,
   Scope,
   SleepOptions,
@@ -35,6 +37,7 @@ export type {
   ValueHandlers,
   ValueOf,
   ValuesOf,
+  Work,
 } from './types.ts';
 export { causeOf, err, ok, unwrap } from './result.ts';
 export type { Err, Ok, OpResult, Result } from './result.ts';
@@ -52,8 +55,9 @@ export {
   DEFAULT_SIGNAL,
 } from './defaults.ts';
 export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, runMain } from './run-main.ts';
-export type { MainArgs, MainOptions, MainSignal } from './run-main.ts';
+export type { MainArgs, MainContext, MainOptions, MainSignal } from './run-main.ts';
 export {
+  DEFAULT_ABANDON_ON_ABORT,
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,
   AIRLOCK_RETRY_MAX_DELAY,
@@ -62,6 +66,8 @@ export {
   isTransient,
 } from './airlock.ts';
 export type { Airlock, AirlockBaseOptions, AirlockOptions, FailureClass } from './airlock.ts';
+export type { KeyValueStore } from './key-value-store.ts';
+export type { Policy, PolicyInfo, RetryDelay, RetryOnError } from './retry.ts';
 export { airlockSync } from './airlock-sync.ts';
 export type { SyncResult } from './airlock-sync.ts';
 export {

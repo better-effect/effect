@@ -9,7 +9,7 @@ export interface PolicyInfo<E = unknown, A = unknown> {
     readonly startedAt: number;
     readonly error?: E;
     readonly value?: A;
-    random: () => number;
+    readonly random: () => number;
 }
 ```
 

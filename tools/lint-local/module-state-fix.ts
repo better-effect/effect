@@ -348,5 +348,9 @@ export function freezing(fixer: Fixer, wraps: readonly ESTree.Node[]): Fix[] {
       fixer.insertTextBefore(node, `${FREEZE_CALLEE}(`),
       fixer.insertTextAfter(node, ')'),
     ])
-    .toSorted((left, right) => left.range[0] - right.range[0] || left.range[1] - right.range[1]);
+    .toSorted((left, right) => {
+      const start = left.range[0] - right.range[0];
+      if (start !== 0 && !Number.isNaN(start)) return start;
+      return left.range[1] - right.range[1];
+    });
 }

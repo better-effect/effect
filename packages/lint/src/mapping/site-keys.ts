@@ -1,11 +1,6 @@
-import type { RuleId } from '../mapping.ts';
+import type { RuleID } from './entry-types.ts';
 
-/**
- * Mapping key of a report whose source location names no mapped member (the report sits on a class name, a type
- * annotation or a clock layer, not on `Module.member`). Keyed by `<rule>/<messageId>`; a rule message whose site key
- * can be read from the source text needs no entry here. Every value is the key of a MAPPING row.
- */
-export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
+export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',
   'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
   'migrate-gen/autoOpContext': 'Effect.gen',
@@ -38,12 +33,16 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-time/autoFakeClock': 'TestClock',
   'migrate-time/autoClockMover': 'TestClock',
   'migrate-time/autoNow': 'Clock.currentTimeMillis',
+  'migrate-time/autoRandom': 'Random.next',
+  'migrate-time/autoFakeRandom': 'Random.next',
   'migrate-time/autoDuration': 'Duration.millis',
   'migrate-combinators/autoFlip': 'Effect.flip',
+  'migrate-combinators/autoShield': 'Effect.uninterruptible',
   'migrate-cache/autoMemo': 'Cache.makeWith',
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
-  // T-1505 migrate-schema (one separate block)
+  'migrate-cache/autoBatch': 'RequestResolver.makeBatched',
+  'migrate-cache/autoBatchCall': 'Effect.request',
   'migrate-schema/autoAnnotate': 'Schema.annotate',
   'migrate-schema/autoMissingKey': 'Schema.annotateKey',
   'migrate-schema/autoSchemaType': 'Schema.Type',
@@ -52,22 +51,19 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-schema/autoIssueFormat': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoIssueFormatter': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoSchemaError': 'Schema.SchemaError',
+  'migrate-schema/autoTaggedStruct': 'Schema.Struct',
+  'migrate-schema/autoTaggedUnion': 'Schema.Struct',
   'migrate-schema/autoFilterThrows': 'Checks.canThrow',
   'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
-  // end of the T-1505 block
-};
+  'migrate-schema/fallbackFilterAsyncOrGenerator': 'Checks.canThrow',
+});
 
-/**
- * Message ids whose key is read from MESSAGE_KEYS even where the report sits on `Module.member` text that names another
- * mapped row. A data-first `Effect.provide(op, deps)` rewritten by `migrate-run` reports on text that names the manual
- * `Effect.provide` row of the import rule, which would file the applied rewrite as a fallback (T-1415). Keyed by
- * `<rule>/<messageId>`; every entry is also a key of {@link MESSAGE_KEYS}.
- */
 export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-run/autoRunProvide',
   'migrate-run/autoRunFactoryDeps',
   'migrate-schema/autoFilterThrows',
   'migrate-schema/autoFilterCheckThrows',
   'migrate-schema/fallbackFilterThrows',
+  'migrate-schema/fallbackFilterAsyncOrGenerator',
 ]);

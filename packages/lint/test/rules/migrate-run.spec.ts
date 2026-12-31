@@ -11,11 +11,11 @@ const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
-    name: '[migrate-run][SP-14] an already migrated factory run with retryFailedBuild false is left alone',
+    name: '[migrate-run][SP-14] [regression] an already migrated factory run with onBuildFailure keep is left alone',
     code: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }))))), {});",
+        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { onBuildFailure: 'keep' }))))), {});",
       ),
     ),
     filename: 'src/sample.ts',
@@ -76,7 +76,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
         "export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
@@ -97,7 +97,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const flaky = { store: () => impl };',
         'async function go() {',
-        "  return await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }))))), {});",
+        "  return await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky, { onBuildFailure: 'keep' }))))), {});",
         '}',
       ),
     ),
@@ -117,7 +117,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const flaky = { store: () => impl };',
         'const flakyWiring = 1;',
-        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }))))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(wire(flaky, { onBuildFailure: 'keep' }))))), {});",
       ),
     ),
   },
@@ -135,8 +135,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        "const a = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }))))), {});",
-        "const b = await run(op<{ errors: ErrorOf<typeof q> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(q, await use(wire(flaky, { retryFailedBuild: false }))))), {});",
+        "const a = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { onBuildFailure: 'keep' }))))), {});",
+        "const b = await run(op<{ errors: ErrorOf<typeof q> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(q, await use(wire(flaky, { onBuildFailure: 'keep' }))))), {});",
       ),
     ),
   },
@@ -149,13 +149,13 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRunFactoryDeps', 2, 17)],
     output: withHeader(
       lines(
-        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof later> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire(later, { retryFailedBuild: false }))))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof later> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire(later, { onBuildFailure: 'keep' }))))), {});",
         'const later = { store: () => impl };',
       ),
     ),
   },
   {
-    name: '[migrate-run][SP-14] run options move after the empty deps and the wire call keeps retryFailedBuild false',
+    name: '[migrate-run][SP-14] run options move after the empty deps and the wire call keeps onBuildFailure keep',
     code: withHeader(
       lines('const flaky = { store: () => impl };', 'const r = await run(p, flaky, { signal });'),
     ),
@@ -164,7 +164,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
         "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {}, { signal });",
       ),
     ),
@@ -181,7 +181,7 @@ const invalid: InvalidCase[] = [
     code: withHeader('expect(await Effect.runPromise(Effect.provide(p, deps))).toBe(1);'),
     filename: 'src/sample.test.ts',
     errors: [report('autoRun')],
-    output: withHeader('expect(await run(p, deps).then(expectOk)).toBe(1);'),
+    output: withHeader('expect(await run(p, deps).then(assertOk)).toBe(1);'),
   },
   {
     name: '[migrate-run] runPromise in app code becomes unwrap of an awaited run',
@@ -312,7 +312,7 @@ const invalid: InvalidCase[] = [
     code: withHeader('await expect(Effect.runPromise(program)).rejects.toThrow(/x/);'),
     filename: 'src/sample.test.ts',
     errors: [report('autoRun')],
-    output: withHeader('await expect(run(program, {}).then(expectOk)).rejects.toThrow(/x/);'),
+    output: withHeader('await expect(run(program, {}).then(assertOk)).rejects.toThrow(/x/);'),
   },
 ];
 

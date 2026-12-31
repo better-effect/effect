@@ -35,6 +35,7 @@ const RULE_ID = 'probe/site';
 const WITHHELD: readonly Report[] = [{ rule: RULE_ID, fixable: false, offered: 0 }];
 export const TSX = 'file.tsx';
 const HOST_DISABLE = ['eslint', 'disable'].join('-');
+const HOST_ENABLE = ['eslint', 'enable'].join('-');
 const OXLINT_DISABLE = ['oxlint', 'disable'].join('-');
 const RSLINT_DISABLE = ['rslint', 'disable'].join('-');
 const EXPECT_ERROR = ['@ts', 'expect-error'].join('-');
@@ -42,8 +43,12 @@ export const IGNORE_COMMENT = `/* ${['@ts', 'ignore'].join('-')} */`;
 export const NEXT_LINE = `// ${HOST_DISABLE}-next-line no-undef\n`;
 export const SAME_LINE = `// ${HOST_DISABLE}-line no-undef -- probe`;
 export const SAME_LINE_BLOCK = `/* ${HOST_DISABLE}-line no-undef */`;
+export const EXPECT_ERROR_LINE = `// ${EXPECT_ERROR} probe\n`;
+export const NUMBERS_NEXT_LINE = `// ${HOST_DISABLE}-next-line no-magic-numbers\n`;
+export const DISABLE_RANGE = `/* ${HOST_DISABLE} no-undef */`;
+export const ENABLE_RANGE = `/* ${HOST_ENABLE} no-undef */`;
 export const RANGE_DIRECTIVES: readonly string[] = [
-  `/* ${HOST_DISABLE} no-undef */`,
+  DISABLE_RANGE,
   `// ${HOST_DISABLE}-next-line no-undef`,
   `// ${OXLINT_DISABLE}-line no-undef`,
   `// ${RSLINT_DISABLE}-line no-undef`,

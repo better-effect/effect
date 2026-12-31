@@ -1,39 +1,24 @@
 import { describe, expect, it } from '@rstest/core';
 import { idempotentCalls, retryCalls } from '../src/idempotent-marks.ts';
-import { parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
 
 function messageOf(args: readonly string[]): string | undefined {
   const parsed = parseUpgradeArgs(args);
-  return parsed.ok ? undefined : parsed.message;
+  return parsed.kind === 'invalid' ? parsed.message : undefined;
 }
 
 describe('[T-1245 parseUpgradeArgs]', () => {
   it('a flag followed by another flag has no value', () => {
-    expect(messageOf(['--only', '--gate'])).toBe('Option --only needs a value.');
-    expect(messageOf(['--semantics'])).toBe('Option --semantics needs a value.');
+    expect(messageOf(['--only', '--no-bench'])).toBe('Option --only needs a value.');
+    expect(messageOf(['--report-dir'])).toBe('Option --report-dir needs a value.');
   });
 
   it('a later flag of the same kind wins', () => {
-    const parsed = parseUpgradeArgs([
-      '--report-dir',
-      'a',
-      '--report-dir',
-      'b',
-      '--semantics',
-      'timeout=deadline',
-      '--semantics',
-      'airlockTransient=enable',
-    ]);
-    expect(parsed.ok && parsed.options.reportDir).toBe('b');
-    expect(parsed.ok && parsed.options.timeout).toBe('deadline');
-    expect(parsed.ok && parsed.options.airlockTransient).toBe('enable');
+    const parsed = parseUpgradeArgs(['--report-dir', 'a', '--report-dir', 'b']);
+    expect(parsed.kind === 'ok' && parsed.options.reportDir).toBe('b');
   });
 
-  it('a bad value is reported with its flag', () => {
-    expect(messageOf(['--import-style', 'barrel'])).toBe(
-      'Bad value for --import-style: barrel. Use packages or kit.',
-    );
-    expect(messageOf(['--semantics', 'bogus'])).toContain('Bad value for --semantics: bogus.');
+  it('an unknown option is reported with its name', () => {
     expect(messageOf(['--nope'])).toContain('Unknown option: --nope.');
   });
 

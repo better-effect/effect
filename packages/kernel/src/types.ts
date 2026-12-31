@@ -1,11 +1,22 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type: neutral element of intersection, and `{} extends R` detects optional deps */
-import type { Result } from './result.ts';
+import type { Err, Ok, Result } from './result.ts';
 
 export interface Clock {
-  now(): number;
-  sleep(ms: number, options?: SleepOptions): Promise<void>;
-  monotonic?(): number;
+  readonly now: () => number;
+  readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
+  readonly monotonic?: () => number;
 }
+
+export type HookFields = Omit<
+  RunContext,
+  'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'
+>;
+
+export type RunHook = <A, E, R>(
+  name: string,
+  deps: R,
+  ctx: RunContext,
+  next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>,
+) => Promise<Ok<A> | Err<E>>;
 
 export interface RunContext {
   readonly signal?: AbortSignal;
@@ -15,8 +26,10 @@ export interface RunContext {
   readonly waitUntil?: (work: Work) => void;
   readonly shutdown?: AbortSignal;
   readonly detachGraceMs?: number;
+  readonly runHook?: RunHook;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
 export type AnyOp = Op<unknown, unknown, never>;
@@ -31,6 +44,7 @@ export interface OpSpec {
   readonly deps?: object;
 }
 export type SpecErrors<S> = S extends { readonly errors: infer E } ? E : never;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type SpecDeps<S> = S extends { readonly deps: infer R } ? R : {};
 
 export interface SleepOptions {
@@ -40,15 +54,16 @@ export interface SleepOptions {
 export interface OpContext<E, R> {
   readonly deps: R;
   readonly signal: AbortSignal;
-  use<A>(sub: Op<A, E, R>): Promise<A>;
-  fail(error: E): never;
-  now(): number;
-  sleep(ms: number, options?: SleepOptions): Promise<void>;
-  random(): number;
+  readonly use: <A>(sub: Op<A, E, R>) => Promise<A>;
+  readonly fail: (error: E) => never;
+  readonly now: () => number;
+  readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
+  readonly random: () => number;
   readonly attempt: number;
-  waitUntil(sub: Op<unknown, unknown, R>): void;
+  readonly waitUntil: (sub: Op<unknown, unknown, R>) => void;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
 
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void
@@ -56,6 +71,7 @@ export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends 
   : never;
 export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
 export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
 
 export type NameOf<E> = E extends { readonly name: infer T extends string } ? T : never;
@@ -87,11 +103,11 @@ export interface SpawnOptions {
 }
 export interface Task<A, E> {
   readonly done: Promise<Result<A, E>>;
-  abort(reason?: unknown): void;
+  readonly abort: (reason?: unknown) => void;
 }
 export interface Scope<E, R> {
-  spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
-  abort(reason?: unknown): Promise<void>;
+  readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
+  readonly abort: (reason?: unknown) => Promise<void>;
   readonly size: number;
   readonly signal: AbortSignal;
 }

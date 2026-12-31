@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import { idempotentCalls } from '../src/idempotent-marks.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
-import type { MigrationReport, ReportParts } from '../src/report.ts';
+import type { MigrationReport, ReportParts } from '../src/report-model.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions } from '../src/upgrade.ts';
 import type { IdempotentMark } from '../src/types.ts';
@@ -18,6 +18,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -137,7 +138,7 @@ async function migrate(source: string): Promise<{
 }> {
   const dir = await makeProject({ 'src/a.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
+  const result = await valueOfOp(runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts));
   return { marks: result.idempotentMarks ?? [], text: await readFileText(dir, 'src/a.ts') };
 }
 
@@ -199,7 +200,6 @@ const BASE: UpgradeOptions = {
   cwd: '',
   install: false,
   bench: false,
-  gate: false,
   reportDir: 'be-migration',
   timeout: 'wait-for-cleanup',
   importStyle: 'packages',
@@ -230,13 +230,17 @@ describe('[report idempotent marks] upgrade', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      await upgrade(
-        {
-          ...BASE,
-          cwd: dir,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
-        },
-        ports,
+      await valueOfOp(
+        upgrade(
+          {
+            ...BASE,
+            cwd: dir,
+            stages: {
+              codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+            },
+          },
+          ports,
+        ),
       );
       const written: unknown = JSON.parse(
         await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),

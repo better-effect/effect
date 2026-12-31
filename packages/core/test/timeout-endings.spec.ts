@@ -62,7 +62,7 @@ describe('timeout/endings', () => {
     expect(outcome).toStrictEqual({ kind: 'failure', error: BAD, errors: [123] });
   });
 
-  it('[B-Effect-coreconc01-02] [regression] errors lost in an op that stops after the deadline stay beside the deadline', async () => {
+  it('[B-Effect-coreconc01-02] the late errors of an op that stops after the deadline are not reported: the run ends with TimeoutLimitError', async () => {
     const cleanup = new Error('cleanup-failed');
     const original = new Error('original-failure');
     const started = await start(
@@ -70,11 +70,10 @@ describe('timeout/endings', () => {
     );
     await started.clock.advance(LIMIT_MS);
     const outcome = await started.pending;
-    expect(defectOf(outcome)).toBe(cleanup);
-    expect(suppressedOf(outcome)).toStrictEqual([
-      original,
-      new TimeoutLimitError({ ms: LIMIT_MS }),
-    ]);
+    expect(outcome).toStrictEqual({
+      kind: 'failure',
+      error: new TimeoutLimitError({ ms: LIMIT_MS }),
+    });
   });
 
   it('[B-Effect-coreconc01-51] [regression] an op that ignores the caller abort keeps the value it ends with', async () => {

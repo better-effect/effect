@@ -7,6 +7,7 @@ import {
   contextAccessOf,
   coreNames,
   coreNamespaces,
+  importedCoreMemberOf,
   isAirlockCallback,
   isContextCallee,
   isOpBody,
@@ -14,7 +15,12 @@ import {
   opBodyAt,
 } from './core-ops.ts';
 import type { CoreNames, OpContextAccess } from './core-ops.ts';
+import { visibleVariable } from './node-guards.ts';
 
+/**
+ * The reader that gives the name of the core export behind a callee, or `undefined` when there is none.
+ * @see https://better-effect.dev/api/lint/CoreCallee
+ */
 export type CoreCallee = (callee: unknown) => string | undefined;
 
 interface DefinitionOf {
@@ -48,16 +54,6 @@ function importedExport(
   const variable = visibleVariable(scopeOf(sourceCode, node), name);
   if (variable === undefined || !isImport(variable)) return undefined;
   return names.get(name);
-}
-
-export function visibleVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
-  let current = scope;
-  while (current !== null) {
-    const variable = current.set.get(name);
-    if (variable !== undefined) return variable;
-    current = current.upper;
-  }
-  return undefined;
 }
 
 export function coreCalleeOf(sourceCode: SourceCode): CoreCallee {
@@ -104,7 +100,7 @@ function isCoreBuilder(sourceCode: SourceCode, fn: NodeRecord, names: CoreNames)
   const call = parentOf(fn);
   const factory = call?.['callee'];
   const root = isRecord(factory) ? factory['callee'] : undefined;
-  return isRecord(root) && importedExport(sourceCode, root, names) === 'op';
+  return isRecord(root) && importedCoreMemberOf(sourceCode, root, names) === 'op';
 }
 
 export function isImportedOpBuild(
@@ -115,7 +111,7 @@ export function isImportedOpBuild(
   if (!isOpBuild(node, names)) return false;
   const factory = node['callee'];
   const root = isRecord(factory) ? factory['callee'] : undefined;
-  return isRecord(root) && importedExport(sourceCode, root, names) !== undefined;
+  return isRecord(root) && importedCoreMemberOf(sourceCode, root, names) !== undefined;
 }
 
 export function isImportedOpBody(
@@ -126,37 +122,12 @@ export function isImportedOpBody(
   return isOpBody(fn, names) && isCoreBuilder(sourceCode, fn, names);
 }
 
-function initializedWithAirlock(
-  sourceCode: SourceCode,
-  callee: NodeRecord,
-  names: CoreNames,
-): boolean {
-  const variable = visibleVariable(scopeOf(sourceCode, callee), String(callee['name']));
-  const declarator = variable === undefined ? undefined : firstDefinition(variable);
-  if (declarator?.type !== 'Variable' || !isRecord(declarator.node)) return false;
-  const init = declarator.node['init'];
-  if (!isRecord(init) || init['type'] !== 'CallExpression') return false;
-  const root = init['callee'];
-  return isRecord(root) && importedExport(sourceCode, root, names) === 'airlock';
-}
-
-function resolvesToAirlock(sourceCode: SourceCode, callee: NodeRecord, names: CoreNames): boolean {
-  if (callee['type'] === 'CallExpression') {
-    const root = callee['callee'];
-    return isRecord(root) && importedExport(sourceCode, root, names) === 'airlock';
-  }
-  return callee['type'] === 'Identifier' && initializedWithAirlock(sourceCode, callee, names);
-}
-
 export function isImportedAirlockCallback(
   sourceCode: SourceCode,
   fn: NodeRecord,
   names: CoreNames,
-  wrappers: ReadonlySet<string>,
 ): boolean {
-  if (!isAirlockCallback(fn, names, wrappers)) return false;
-  const callee = parentOf(fn)?.['callee'];
-  return isRecord(callee) && resolvesToAirlock(sourceCode, callee, names);
+  return isAirlockCallback(sourceCode, fn, names);
 }
 
 function isOwnParameter(
@@ -244,27 +215,27 @@ function isMemberWrite(member: NodeRecord): boolean {
   }
 }
 
-function mayBeUse(member: NodeRecord): boolean {
+function mayName(member: NodeRecord, name: string): boolean {
   const property = member['property'];
-  if (member['computed'] !== true) return isRecord(property) && property['name'] === 'use';
+  if (member['computed'] !== true) return isRecord(property) && property['name'] === name;
   const text = literalOf(property);
-  return text === undefined || text === 'use';
+  return text === undefined || text === name;
 }
 
-function replacesUse(variable: ScopeVariable): boolean {
+export function replacesMember(variable: ScopeVariable, name: string): boolean {
   return variable.references.some((reference) => {
     const object = outermostWrapper(asRecord(reference.identifier));
     const member = parentOf(object);
     return (
       member?.['type'] === 'MemberExpression' &&
       member['object'] === object &&
-      mayBeUse(member) &&
+      mayName(member, name) &&
       isMemberWrite(outermostWrapper(member))
     );
   });
 }
 
-function writtenApartFromDeclaration(variable: ScopeVariable): boolean {
+export function writtenApartFromDeclaration(variable: ScopeVariable): boolean {
   const declared = firstDefinition(variable)?.name;
   const declaredRange = isRecord(declared) ? rangeOf(declared) : undefined;
   return variable.references.some((reference) => {
@@ -285,7 +256,7 @@ export function stableOpContext(
   if (bound === undefined) return undefined;
   const variable = visibleVariable(scopeOf(sourceCode, node), bound.access.name);
   if (variable === undefined || writtenApartFromDeclaration(variable)) return undefined;
-  return bound.access.kind === 'member' && replacesUse(variable) ? undefined : bound;
+  return bound.access.kind === 'member' && replacesMember(variable, 'use') ? undefined : bound;
 }
 
 export function floatingOwnedCall(
@@ -301,11 +272,20 @@ export function floatingOwnedCall(
   return bound !== undefined && isContextCallee(callee, bound.access, 'use') ? 'use' : undefined;
 }
 
+function resultExportOf(exported: string | undefined): string | undefined {
+  return exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported) ? exported : undefined;
+}
+
+export function namespaceResultExport(sourceCode: SourceCode, callee: unknown): string | undefined {
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
+  return resultExportOf(coreCalleeOf(sourceCode)(callee));
+}
+
 function importedResultExport(
   sourceCode: SourceCode,
   callee: NodeRecord,
   names: CoreNames,
 ): string | undefined {
-  const exported = importedExport(sourceCode, callee, names);
-  return exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported) ? exported : undefined;
+  if (callee['type'] !== 'Identifier') return namespaceResultExport(sourceCode, callee);
+  return resultExportOf(importedExport(sourceCode, callee, names));
 }

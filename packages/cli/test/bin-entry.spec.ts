@@ -3,10 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { attempt } from '../src/airlocks/attempt.ts';
 import { scanBuiltText } from '../src/dist-scan.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { exitCodeOf } from '../src/main.ts';
 import { PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
@@ -26,10 +28,12 @@ describe('the cli bin entry', () => {
     const report = (text: string): void => {
       reports.push(text);
     };
-    expect(await exitCodeOf(Promise.resolve(3), report)).toBe(3);
+    expect(await valueOfOp(exitCodeOf(Promise.resolve(3), report))).toBe(3);
     expect(reports).toStrictEqual([]);
 
-    expect(await exitCodeOf(Promise.reject(new Error('boom')), report)).toBe(ExitCode.INTERNAL);
+    expect(await valueOfOp(exitCodeOf(Promise.reject(new Error('boom')), report))).toBe(
+      ExitCode.INTERNAL,
+    );
     expect(reports).toStrictEqual([
       expect.stringMatching(/^better-effect: internal error:[\s\S]*boom/u),
     ]);
@@ -54,9 +58,13 @@ describe('the cli bin entry', () => {
 
   it('[BE-04] [regression] a rejection value that cannot be turned into text still gets one report line', async () => {
     const reports: string[] = [];
-    const code = await exitCodeOf(Promise.reject(unshowable()), (text) => {
-      reports.push(text);
-    });
+    const pending = Promise.reject(unshowable());
+    expect((await attempt(async () => pending)).kind).toBe('failure');
+    const code = await valueOfOp(
+      exitCodeOf(pending, (text) => {
+        reports.push(text);
+      }),
+    );
     expect(code).toBe(ExitCode.INTERNAL);
     expect(reports).toStrictEqual([
       expect.stringMatching(/^better-effect: internal error: [^\n]+\n$/u),
@@ -69,9 +77,13 @@ describe('the cli bin entry', () => {
       calls += 1;
       panic(new Error('sink'));
     };
-    expect(await exitCodeOf(Promise.reject(new Error('boom')), report)).toBe(ExitCode.INTERNAL);
+    expect(await valueOfOp(exitCodeOf(Promise.reject(new Error('boom')), report))).toBe(
+      ExitCode.INTERNAL,
+    );
     expect(calls).toBe(1);
-    expect(await exitCodeOf(Promise.reject(unshowable()), report)).toBe(ExitCode.INTERNAL);
+    expect(await valueOfOp(exitCodeOf(Promise.reject(unshowable()), report))).toBe(
+      ExitCode.INTERNAL,
+    );
     expect(calls).toBe(2);
   });
 });

@@ -3,7 +3,7 @@
 // Every `@ts-expect-error` is a compile-time guarantee: if the line stops being an error, tsc fails.
 // Erasable syntax only (C-09). Nothing here runs.
 
-import { NamedError, op, run, unwrap, airlock, scope, settle, provide } from "./core.js";
+import { NamedError, op, run, unwrap, airlock, scope, settle, provide, ok, err } from "./core.js";
 import type { Op, Result, Task, Resource } from "./core.js";
 import { channel, topic, semaphore, gate, taskSlot, taskMap } from "./sync.js";
 import type { Channel, Sender, Receiver, Topic, Subscription, Permit, Gate, TaskSlot, TaskMap } from "./sync.js";
@@ -24,24 +24,30 @@ declare const signal: AbortSignal;
 
 // ── channel ──────────────────────────────────────────────────────────────────
 async function channels() {
-  const ch = channel<Job>({ capacity: 100 });
-  expectType<Promise<boolean>>()(ch.send({ id: "1" }, signal));
+  const ch = channel<Job>(100);
+  expectType<Promise<boolean>>()(ch.send({ id: "1" }, { signal }));
   expectType<boolean>()(ch.trySend({ id: "2" }));
-  expectType<Job | undefined>()(await ch.receive(signal));
-  expectType<Job[]>()(ch.drain(10));
-  expectType<boolean>()(ch.close({ discard: true }));
+  expectType<Job | undefined>()(await ch.receive({ signal }));
+  expectType<Job[]>()(ch.tryReceiveAll({ max: 10 }));
+  expectType<boolean>()(ch.close({ reason: "deploy", discard: true }));
+  expectType<unknown>()(ch.closeReason);
   for await (const job of ch) expectType<Job>()(job);
   const tx: Sender<Job> = ch;
   const rx: Receiver<Job> = ch;
   void tx; void rx;
-  channel<number>({ capacity: 2, overflow: "slide" });
-  channel<null | string>({ capacity: 0 });
+  channel<number>(2, { overflow: "slide" });
+  channel<null | string>(0);
+  channel<Job>(0, { overflow: "slide", handOff: "newest" });
+  // @ts-expect-error handOff accepts only first or newest
+  channel<Job>(0, { overflow: "slide", handOff: "oldest" });
   // @ts-expect-error capacity is required (CC-15, D-15)
-  channel<Job>({});
+  channel<Job>();
+  // @ts-expect-error the capacity is the first argument, not an option (DL-204)
+  channel<Job>({ capacity: 1 });
   // @ts-expect-error `undefined` marks the end of a channel (D-48 / Q-B-coreconc03-02)
-  channel<string | undefined>({ capacity: 1 });
+  channel<string | undefined>(1);
   // @ts-expect-error unknown overflow mode
-  channel<Job>({ capacity: 1, overflow: "block" });
+  channel<Job>(1, { overflow: "block" });
   // @ts-expect-error no typed failure on a channel (D-06 / Q-C10-03)
   ch.fail(new Boom({ at: 1 }));
   // @ts-expect-error no peek (D-48 / Q-C10-04)
@@ -51,17 +57,51 @@ async function channels() {
   recv.send({ id: "x" });
 }
 
+async function channelFailures(fail: (error: undefined) => never) {
+  const error = undefined;
+  const failure = err(error);
+  const first = channel<Result<Job, undefined>>(1, { overflow: "drop" });
+  // @ts-expect-error a Result requires a kind discriminant (DL-62)
+  channel<Result<Job, undefined>>(1).trySend({ ok: false, error });
+  first.trySend(ok({ id: "1" }));
+  const sent = await first.send(failure, { signal });
+  if (!first.close(sent ? undefined : { reason: failure })) return fail(error);
+  const second = channel<Result<Job, undefined>>(1, { overflow: "drop" });
+  second.trySend(ok({ id: "2" }));
+  const placed = second.trySend(failure);
+  if (!second.close(placed ? undefined : { reason: failure })) return fail(error);
+  const sliding = channel<Result<Job, undefined>>(0, { overflow: "slide" });
+  if (!sliding.close({ reason: failure })) return fail(error);
+  const accepted = channel<Result<Job, undefined>>(1, { overflow: "slide" });
+  accepted.trySend(ok({ id: "3" }));
+  const replaced = accepted.trySend(failure);
+  if (!accepted.close(replaced ? undefined : { reason: failure })) return fail(error);
+  for (const ch of [first, second, sliding, accepted]) {
+    for await (const item of ch) if (item.kind === "failure") expectType<undefined>()(item.error);
+    const reason = ch.closeReason;
+    if (typeof reason === "object" && reason !== null && "kind" in reason &&
+        reason.kind === "failure" && "error" in reason) expectType<unknown>()(reason.error);
+  }
+  const prior = channel<Result<Job, undefined>>(1);
+  prior.close({ reason: "first" });
+  const offered = prior.trySend(failure);
+  if (!prior.close(offered ? undefined : { reason: failure })) return fail(error);
+}
+
 // ── topic ────────────────────────────────────────────────────────────────────
 async function topics() {
-  const t = topic<Job>({ capacity: 16, overflow: "drop", replay: 1 });
+  const t = topic<Job>(16, { overflow: "drop", replay: 1 });
   {
     using sub = t.subscribe();
     expectType<Subscription<Job>>()(sub);
-    expectType<Job | undefined>()(await sub.receive(signal));
+    expectType<Job | undefined>()(await sub.receive({ signal }));
+    expectType<Job[]>()(sub.tryReceiveAll({ max: 1 }));
     expectType<number>()(sub.size);
+    expectType<unknown>()(sub.closeReason);
   }
-  expectType<Promise<boolean>>()(t.publish({ id: "1" }, signal));
+  expectType<Promise<boolean>>()(t.publish({ id: "1" }, { signal }));
   expectType<number>()(t.subscribers);
+  expectType<unknown>()(t.closeReason);
   // @ts-expect-error capacity is required
   topic<Job>({ replay: 2 });
   // @ts-expect-error a subscription is read-only
@@ -79,8 +119,7 @@ async function semaphores() {
   expectType<Permit | undefined>()(maybe);
   // @ts-expect-error tryAcquire never waits, so it takes no signal
   sem.tryAcquire({ signal });
-  // @ts-expect-error no resize (D-48 / Q-C11-06)
-  sem.resize(20);
+  expectType<void>()(sem.resize(20));
   // @ts-expect-error a permit has no partial release (Q-B-coreconc05-05)
   (await sem.acquire()).release(1);
 }
@@ -122,6 +161,12 @@ const slots = op<{ errors: Boom; deps: { db: Db } }>("slots")(async ({ use }) =>
       expectType<Task<number, Boom>>()(h);
       using tasks = taskMap(group);
       tasks.run("a", tick);
+      expectType<boolean>()(tasks.delete("a"));
+      expectType<boolean>()(tasks.delete("a", new Error("stop")));
+      // @ts-expect-error -- [tm-delete:8] [regression] delete takes only a key and an optional reason
+      tasks.delete("a", undefined, signal);
+      // @ts-expect-error -- [tm-delete:9] [regression] the map has no remove alias
+      tasks.remove("a");
       expectType<Task<unknown, Boom> | undefined>()(tasks.get("a"));
       // @ts-expect-error the child's deps must be satisfied by the scope's deps
       slot.run(needsMailer);
@@ -200,6 +245,7 @@ async function wiring() {
     return "accepted";
   });
   await run(handler, deps);
+  await run(handler, deps, { signal, waitUntil: app.waitUntil, shutdown: app.shutdown });
 
   // @ts-expect-error a factory reads a key that no factory builds
   await using e1 = wire({ users: usersRepo });
@@ -253,9 +299,9 @@ async function lazies() {
   lazy(({ fail }) => fail(new TokenDenied({ status: 403 })));
 
   // eager build for servers, and the failed-build policy (DL-61)
-  const eager = wire({ db: () => openDb("x") }, { eager: true, retryFailedBuild: false });
+  const eager = wire({ db: () => openDb("x") }, { eager: true, onBuildFailure: "keep" });
   expectType<Wiring<{ readonly db: () => Db & AsyncDisposable }>>()(eager);
-  expectType<false>()(WIRE_DEFAULTS.eager); expectType<true>()(WIRE_DEFAULTS.retryFailedBuild);
+  expectType<false>()(WIRE_DEFAULTS.eager); expectType<"retry">()(WIRE_DEFAULTS.onBuildFailure);
   // @ts-expect-error eager is a boolean
   wire({ db: () => openDb("x") }, { eager: "yes" });
 }
@@ -309,6 +355,6 @@ function keyedHandles() {
   keyed((tenant: string, signal: AbortSignal) => openDb(`${tenant}${signal.aborted}`));
 }
 
-void channels; void topics; void semaphores; void cells; void gates; void wiring; void lazies; void keyedHandles;
+void channels; void channelFailures; void topics; void semaphores; void cells; void gates; void wiring; void lazies; void keyedHandles;
 void settle; void provide;
 export type { Channel, Topic, TaskSlot, TaskMap, WiredDeps };

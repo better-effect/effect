@@ -1,7 +1,7 @@
 import { err, NamedError, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
-import type { GitError } from './airlocks/git.ts';
+import { git } from '@better-effect/tools-io/git';
+import type { GitError } from '@better-effect/tools-io/git';
 
 export const FROZEN_PATTERNS: readonly RegExp[] = [
   /(^|\/)(fixtures|fixture|__snapshots__)\//,
@@ -9,8 +9,6 @@ export const FROZEN_PATTERNS: readonly RegExp[] = [
   /\.spec\.ts$/,
   /^tools\/lint-fixtures\//,
 ];
-
-export const LEGACY_FEATURE_FILES = /^ai-plans\/bdd\/.+\.feature\.md$/u;
 
 export class RawDiffError extends NamedError('RawDiffError')<{ readonly message: string }> {}
 
@@ -41,9 +39,6 @@ const UNREADABLE_RECORD = 'unreadable raw diff record';
 const ZERO_ID = /^0+$/u;
 
 export function isFrozenPath(filePath: string): boolean {
-  if (LEGACY_FEATURE_FILES.test(filePath)) {
-    return false;
-  }
   return FROZEN_PATTERNS.some((pattern) => pattern.test(filePath));
 }
 

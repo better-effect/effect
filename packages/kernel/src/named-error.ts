@@ -1,14 +1,14 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no fields" default of the constructor type; `{} extends Fields` detects it */
-
 export interface NamedError<Name extends string> extends Error {
   readonly name: Name;
   // eslint-disable-next-line @typescript-eslint/method-signature-style -- a property here makes a subclass toJSON() method fail with TS2425 (DL-384)
   toJSON(): { readonly name: Name; readonly [field: string]: unknown };
 }
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type NamedErrorConstructor<Name extends string> = new <Fields extends object = {}>(
   ...args: 'name' extends keyof Fields
     ? [fieldsCannotDeclareName: never]
-    : {} extends Fields
+    : // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
+      {} extends Fields
       ? [fields?: Fields]
       : [fields: Fields]
 ) => NamedError<Name> & Readonly<Fields>;

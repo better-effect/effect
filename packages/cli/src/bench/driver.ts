@@ -1,4 +1,9 @@
-import type { Clock } from '../ports.ts';
+import { ok, run } from '@better-effect/core';
+import type { RunContext } from '@better-effect/core';
+
+function reading(context: RunContext | undefined): number {
+  return context?.clock?.monotonic?.() ?? context?.clock?.now() ?? performance.now();
+}
 
 export type Invoke = (event: unknown) => Promise<unknown>;
 
@@ -12,8 +17,8 @@ export interface DriveResult {
   readonly completed: number;
   readonly failures: number;
   readonly maxInFlight: number;
-  readonly latenciesMs: readonly number[];
-  readonly elapsedMs: number;
+  readonly latencies: readonly number[];
+  readonly elapsed: number;
 }
 
 async function pool(
@@ -34,36 +39,36 @@ async function pool(
 
 export async function runInvocations(
   invoke: Invoke,
-  event: unknown,
+  value: unknown,
   plan: DrivePlan,
-  clock: Clock,
+  context?: RunContext,
 ): Promise<DriveResult> {
   let inFlight = 0;
   let maxInFlight = 0;
-  const start = async (): Promise<unknown> => invoke(event);
+  const start = async (): Promise<unknown> => invoke(value);
   const call = async (): Promise<boolean> => {
     inFlight += 1;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
-    const [settled] = await Promise.allSettled([start()]);
+    const result = await run(async () => ok(await start()));
     inFlight -= 1;
-    return settled.status === 'fulfilled';
+    return result.kind === 'ok';
   };
   await pool(plan.warmup, plan.concurrency, async () => {
     await call();
   });
-  const latenciesMs: number[] = [];
+  const latencies: number[] = [];
   let failures = 0;
-  const started = clock.nowMs();
+  const started = reading(context);
   await pool(plan.total, plan.concurrency, async () => {
-    const begin = clock.nowMs();
-    if (await call()) latenciesMs.push(clock.nowMs() - begin);
+    const begin = reading(context);
+    if (await call()) latencies.push(reading(context) - begin);
     else failures += 1;
   });
   return {
-    completed: latenciesMs.length,
+    completed: latencies.length,
     failures,
     maxInFlight,
-    latenciesMs,
-    elapsedMs: clock.nowMs() - started,
+    latencies,
+    elapsed: reading(context) - started,
   };
 }

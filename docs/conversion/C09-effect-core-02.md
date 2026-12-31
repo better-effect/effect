@@ -83,12 +83,12 @@ Package fate: see package summary
 | `make` | const | `new-in-be` | `@better-effect/schedule` `fallback(op, steps)` | N-C09-01 |
 | `make` | namespace | `not-needed` | Declare it: `op<{ errors: ModelDown; deps: { model: Model } }>()` | Inference helper types; declared specs replace them (DL-02, CC-09) |
 | `merge` | const | `platform` | Array spread `[...stepsA, ...stepsB]` | Steps are plain arrays |
-| `Metadata` | interface | `new-in-be` | `@better-effect/schedule` `AttemptInfo { attempt, step }` passed to `onAttempt` | N-C09-01 |
-| `CurrentMetadata` | const | `not-needed` | `fallback(op, steps, { onAttempt: (info) => log(info.attempt, info.step) })` | No ambient references; info is an argument and a span attribute |
-| `AttemptStart` | interface | `new-in-be` | `onAttempt({ kind: 'start', attempt, step })` option of `fallback` and `retry` | N-C09-01; also OTel span per attempt (RT-03) |
-| `AttemptSuccess` | interface | `new-in-be` | `onAttempt({ kind: 'ok', attempt, step, durationMs })` | N-C09-01 |
-| `AttemptFailure` | interface | `new-in-be` | `onAttempt({ kind: 'failure', attempt, step, durationMs, error })` | N-C09-01 |
-| `Event` | type | `new-in-be` | `@better-effect/schedule` `AttemptEvent<E>` union | N-C09-01 |
+| `Metadata` | interface | `new-in-be` | `@better-effect/schedule` `AttemptPosition { attempt, step, stepAttempt }` on `event.position` of the `onAttempt` event | N-C09-01 |
+| `CurrentMetadata` | const | `not-needed` | `fallback(op, steps, { onAttempt: (event) => log(event.position.attempt, event.position.step, event.position.stepAttempt, event.kind === 'start' ? undefined : event.duration) })` | No ambient references; the event is the argument of the callback, and there is a span attribute |
+| `AttemptStart` | interface | `new-in-be` | `onAttempt({ kind: 'start', position })` option of `fallback` and `retry` | N-C09-01; also OTel span per attempt (RT-03) |
+| `AttemptSuccess` | interface | `new-in-be` | `onAttempt({ kind: 'ok', position, value, duration, delay })` | N-C09-01 |
+| `AttemptFailure` | interface | `new-in-be` | `onAttempt({ kind: 'failure', position, error, duration, delay })` | N-C09-01 |
+| `Event` | type | `new-in-be` | `@better-effect/schedule` `AttemptEvent<A, E>` union: `start`, `ok`, `failure`, `defect` (with `position`, `defect`, `duration`) and `aborted` (with `position`, `reason`, `duration`) | N-C09-01 |
 
 ## You already have this
 
@@ -100,7 +100,7 @@ The plan object is an array. It was always going to be an array.
 - `ExecutionPlan.isExecutionPlan` → `Array.isArray(steps)`
 - `ExecutionPlan.ConfigBase` → Declare it: `op<{ errors: ModelDown; deps: { model: Model } }>()`
 - `ExecutionPlan.make` → Declare it: `op<{ errors: ModelDown; deps: { model: Model } }>()`
-- `ExecutionPlan.CurrentMetadata` → `fallback(op, steps, { onAttempt: (info) => log(info.attempt, info.step) })`
+- `ExecutionPlan.CurrentMetadata` → `fallback(op, steps, { onAttempt: (event) => log(event.position.attempt, event.position.step, event.position.stepAttempt, event.kind === 'start' ? undefined : event.duration) })`
 
 **The platform already does it** (`platform`, 1)
 
@@ -111,7 +111,7 @@ The plan object is an array. It was always going to be an array.
 - Gap: G2 `@better-effect/schedule` has `retry`/`repeat` on one op with one set of deps. Upstream's plan also swaps the dependencies between steps (primary provider, then a cheaper or secondary one). `retry` + core `orElse` can express two steps by hand, but not a declared list with per-step policy and attempt telemetry.
 - Proposal N-C09-01: `fallback(op, [{ deps: partialDeps, times, policy, retryIf, retryOnError }, …])` in `@better-effect/schedule`. Each step is `provide(op, step.deps)` under `retry` with the step's options; the next step starts when the previous one is exhausted. Returns `Op<A, E, R minus swapped deps>`. Bounded by construction (CC-06).
 - Sketch (example only): `const answer = fallback(ask(prompt), [{ deps: { model: primary }, times: 2 }, { deps: { model: backup }, times: 1, policy: exponential({ base: 200 }) }]);`
-- Attempt metadata is passed to the op as an argument of an optional `onAttempt` callback and set as span attributes by `@better-effect/opentelemetry` (RT-03); there is no ambient reference to read it from.
+- Attempt metadata is passed to the optional `onAttempt` callback in its event argument, not to the op, and set as span attributes by `@better-effect/opentelemetry` (RT-03); there is no ambient reference to read it from.
 
 ---
 <!-- file: api/packages/effect/Exit.md -->
@@ -286,7 +286,7 @@ Package fate: see package summary
 | `runtime` | const | `not-needed` | `(op) => slot.run(op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(op) => slot.run(op)` and `await` the returned handle | Same |
 | `join` | const | `core` | Leaving the owning `scope` returns the child's failure | RT-02 |
-| `awaitEmpty` | const | `new-in-be` | `await slot.idle(signal)` | N-C09-02 |
+| `awaitEmpty` | const | `new-in-be` | `await slot.whenEmpty(signal)` | N-C09-02 |
 
 ## You already have this
 
@@ -305,7 +305,7 @@ A box for exactly one fiber. The useful part is "starting a new one cancels the 
 ## Notes and gaps
 
 - Gap: "only the latest run matters" (search-as-you-type, config reload, leader loop restart) has no home in G2. `scope` runs many children; nothing replaces a running child.
-- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.idle(signal)`. It is the single-key case of `taskMap` (see FiberMap).
+- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.whenEmpty(signal)`. It is the single-key case of `taskMap` (see FiberMap).
 - Sketch (example only): `await scope(async (group) => { const latest = taskSlot(group); input.on('change', (q) => latest.run(search(q))); await untilClosed; }, { onExit: 'abort' });`
 - Needs the answer to Q-C09-01 (per-child abort) for its implementation, not for its API.
 
@@ -335,14 +335,14 @@ Package fate: see package summary
 | `get` | const | `new-in-be` | `tasks.get(key)` | N-C09-02 |
 | `hasUnsafe` | const | `new-in-be` | `tasks.has(key)` | N-C09-02; one accessor |
 | `has` | const | `new-in-be` | `tasks.has(key)` | N-C09-02 |
-| `remove` | const | `new-in-be` | `tasks.abort(key, reason)` | N-C09-02 |
-| `clear` | const | `new-in-be` | `tasks.abortAll(reason)` | N-C09-02 |
+| `remove` | const | `new-in-be` | `tasks.delete(key, reason)` | N-C09-02 |
+| `clear` | const | `new-in-be` | `tasks.abort(reason)` | N-C09-02 |
 | `run` | const | `new-in-be` | `tasks.run(key, op, { ifBusy: 'replace' \| 'skip' })` | N-C09-02 |
 | `runtime` | const | `not-needed` | `(key, op) => tasks.run(key, op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(key, op) => tasks.run(key, op)` and `await` the returned handle | Same |
 | `size` | const | `new-in-be` | `tasks.size` | N-C09-02 |
 | `join` | const | `core` | Leaving the owning `scope` returns the first child failure | RT-02 |
-| `awaitEmpty` | const | `new-in-be` | `await tasks.idle(signal)` | N-C09-02 |
+| `awaitEmpty` | const | `new-in-be` | `await tasks.whenEmpty(signal)` | N-C09-02 |
 
 ## You already have this
 
@@ -361,8 +361,8 @@ A `Map` of fibers with a fork attached. Proposed as `taskMap`, minus the six way
 ## Notes and gaps
 
 - Gap: per-key background work (one poller per tenant, one upload per file id, restart on reconfigure) has no home in G2.
-- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `abort(key)`, `abortAll()`, `has(key)`, `get(key)`, `size`, `idle(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
-- Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.abort(tenantId);`
+- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `delete(key, reason?)` that aborts one child and returns a boolean at once, `abort(reason)` for all children, `has(key)`, `get(key)`, `size`, `whenEmpty(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
+- Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.delete(tenantId);`
 - No sync/async method pairs: every accessor is a plain synchronous method because there is no effect wrapper to avoid.
 
 ---
@@ -1063,9 +1063,9 @@ Package fate: see package summary
 Graph theory is a fine subject. It has its own libraries, and they have maintainers who think about graphs all day.
 
 - Nothing to install: `Map<Id, Set<Id>>` plus ES2025 set methods and iterator helpers, for small graphs
-- [graphology](https://www.npmjs.com/package/graphology): graph data structure (directed, undirected, mixed, attributes). Fits because: plain synchronous objects with JSON import/export; nothing to adapt to `Op`.
-- [graphology-library](https://www.npmjs.com/package/graphology-library): algorithm collection for graphology (shortest paths, components, traversal, DAG utilities). Fits because: pure functions over the graph; call them inside an op and check `signal` in long loops.
-- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): small graph structure with topological sort, cycles, components, Dijkstra. Fits because: compact, MIT, good for dependency-graph style problems.
+- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): the default of the migration; a graph structure with topological sort, cycles, components, shortest paths and a spanning tree. Fits because: plain synchronous objects, no dependencies, MIT.
+- A helper of your own in `src/migrated/` for an algorithm that graphlib lacks, such as A-star or maximum flow. Fits because: a pure function over the graph; call it inside an op and check `signal` in long loops.
+- [ngraph.graph](https://www.npmjs.com/package/ngraph.graph): graph data structure only. Fits because: small, BSD-3-Clause; the algorithms come from other packages or your own helpers.
 
 ## Notes and gaps
 
@@ -1897,13 +1897,13 @@ Package fate: see package summary
 | `Services` | type | `package` | Parameter type of the factory (`Parameters<F>[0]`) | Rarely needed; deps are written out |
 | `Error` | type | `open` | Today: `wire` factories throw; catch at the entry point: `try { deps = unwrap(await run(app)) } catch (e) { return unavailable(e) }`. Q-C09-04 | Do `wire` factories have typed errors (factory as `Op`, `wire` returns `Op<Deps, E>`), or do build failures throw? |
 | `Success` | type | `package` | `Awaited<ReturnType<F>>`, or the `Deps<typeof op>` helper of `@better-effect/core` on the consuming side | Plain TypeScript utility types |
-| `MemoMap` | interface | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` (built once, shared) | One `wire` call builds each key once; `lazy()` shares across invocations |
+| `MemoMap` | interface | `not-needed` | `const app = wire({ … }, { onBuildFailure: 'keep' })` (built once, shared) | One `wire` call builds each key once; `lazy()` shares across invocations |
 | `isLayer` | const | `not-needed` | `typeof factory === 'function'` | No brand |
 | `fromBuild` | const | `not-needed` | `wire({ db: async ({ config }: { config: Config }) => openDb(config.url) })` | No low-level build protocol |
 | `fromBuildMemo` | const | `not-needed` | `wire({ db: async ({ config }: { config: Config }) => openDb(config.url) })` | Same |
-| `makeMemoMapUnsafe` | const | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` | No memo map; `lazy` is the sharing |
+| `makeMemoMapUnsafe` | const | `not-needed` | `const app = wire({ … }, { onBuildFailure: 'keep' })` | No memo map; `lazy` is the sharing |
 | `forkMemoMapUnsafe` | const | `not-needed` | `wire({ ...shared, cache: () => new Map() })` (reuse built values as constant factories) | Same |
-| `makeMemoMap` | const | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` | Same |
+| `makeMemoMap` | const | `not-needed` | `const app = wire({ … }, { onBuildFailure: 'keep' })` | Same |
 | `forkMemoMap` | const | `not-needed` | `wire({ ...shared, cache: () => new Map() })` | Same |
 | `CurrentMemoMap` | class | `not-needed` | Nothing to write; pass `unwrap(await run(app))` where it is needed | No ambient service references |
 | `buildWithMemoMap` | const | `not-needed` | `await wire({ … })` | No memo map to pass |
@@ -1955,13 +1955,13 @@ An algebra for calling constructors in the right order. `wire` takes an object o
 - `Layer.LayerUnifyIgnore` → Nothing to write; a factory is `(deps) => service`
 - `Layer.Variance` → No carrier: `(deps: { db: Db }) => UserRepo` has its variance built in
 - `Layer.Any` → `(deps: never) => unknown` if a constraint is ever needed
-- `Layer.MemoMap` → `const app = wire({ … }, { retryFailedBuild: false })` (built once, shared)
+- `Layer.MemoMap` → `const app = wire({ … }, { onBuildFailure: 'keep' })` (built once, shared)
 - `Layer.isLayer` → `typeof factory === 'function'`
 - `Layer.fromBuild` → `wire({ db: async ({ config }: { config: Config }) => openDb(config.url) })`
 - `Layer.fromBuildMemo` → `wire({ db: async ({ config }: { config: Config }) => openDb(config.url) })`
-- `Layer.makeMemoMapUnsafe` → `const app = wire({ … }, { retryFailedBuild: false })`
+- `Layer.makeMemoMapUnsafe` → `const app = wire({ … }, { onBuildFailure: 'keep' })`
 - `Layer.forkMemoMapUnsafe` → `wire({ ...shared, cache: () => new Map() })` (reuse built values as constant factories)
-- `Layer.makeMemoMap` → `const app = wire({ … }, { retryFailedBuild: false })`
+- `Layer.makeMemoMap` → `const app = wire({ … }, { onBuildFailure: 'keep' })`
 - `Layer.forkMemoMap` → `wire({ ...shared, cache: () => new Map() })`
 - `Layer.CurrentMemoMap` → Nothing to write; pass `unwrap(await run(app))` where it is needed
 - `Layer.buildWithMemoMap` → `await wire({ … })`
@@ -1993,10 +1993,10 @@ An algebra for calling constructors in the right order. `wire` takes an object o
 ## Notes and gaps
 
 - No layer algebra (G1 parity table, CC-08). A "layer" becomes one entry of the factory map passed to `wire`: the key is the dep's name (ST-09 addressing by name), the function receives the already-built deps it destructures, and it may be async and may return a disposable. `wire` orders the factories, builds each once, and returns the deps object with async dispose in reverse order (CC-05). Merging layers is object spread; "providing" one layer to another is just the parameter list.
-- Build-once sharing (upstream's memo map) is a property of one `wire` call; sharing across invocations in a warm container is `wire({…}, { retryFailedBuild: false })` (B-05, RT-04). A "fresh" copy is a second entry or a second `wire` call.
+- Build-once sharing (upstream's memo map) is a property of one `wire` call; sharing across invocations in a warm container is `wire({…}, { onBuildFailure: 'keep' })` (B-05, RT-04). A "fresh" copy is a second entry or a second `wire` call.
 - Open question Q-C09-04: can a `wire` factory fail with typed errors? Upstream layers carry an error type and have `catch`, `catchTag`, `orDie`, `tapError`. G2 only says `lazy()` retries if building failed. Options: (a) factories throw and a build failure is a defect of the composition root; (b) a factory may be an `Op`, and `wire` returns `Op<Deps, E>` so the handler can `recover` (for example answer 503 when a secret store is down). Rows marked Q-C09-04 follow whichever is chosen; under (a) they are `try`/`catch` inside the factory.
 - Open question Q-C09-05: should `wire` emit a span per factory build when `@better-effect/opentelemetry` is registered (cold-start cost per dependency is a common question), given that `traced(name, op)` takes an op and factories are plain functions?
-- Sketch (example only): `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: async ({ config }: { config: Config }) => openDb(config.dbUrl), users: ({ db }: { db: Db }) => makeUserRepo(db) }, { retryFailedBuild: false });`
+- Sketch (example only): `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: async ({ config }: { config: Config }) => openDb(config.dbUrl), users: ({ db }: { db: Db }) => makeUserRepo(db) }, { onBuildFailure: 'keep' });`
 - Test overrides: `wire({ ...production, db: () => fakeDb })`, or skip `wire` and pass a plain object of fakes to `run` (`fakeDeps` from `@better-effect/test` fills the rest with throwing stubs).
 
 ---
@@ -2055,9 +2055,9 @@ Package fate: see package summary
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `LayerRef` | interface | `new-in-be` | `@better-effect/wire` `Lazy<Deps>` handle returned by `lazy(…)` | N-C09-05 |
-| `make` | const | `new-in-be` | `lazy(() => wire({…}, { retryFailedBuild: false }))` with `refresh()` / `invalidate()` / `lease()` on the handle | N-C09-05 |
-| `TagClass` | interface | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` at module level | No class-expression service pattern (C-07) |
-| `Service` | const | `not-needed` | A module-level `const app = wire(…, { retryFailedBuild: false })` | No service class; the handle is a value |
+| `make` | const | `new-in-be` | `lazy(() => wire({…}, { onBuildFailure: 'keep' }))` with `refresh()` / `invalidate()` / `lease()` on the handle | N-C09-05 |
+| `TagClass` | interface | `not-needed` | `const app = wire({ … }, { onBuildFailure: 'keep' })` at module level | No class-expression service pattern (C-07) |
+| `Service` | const | `not-needed` | A module-level `const app = wire(…, { onBuildFailure: 'keep' })` | No service class; the handle is a value |
 
 ## You already have this
 
@@ -2065,8 +2065,8 @@ A reference to a layer that can be rebuilt. Proposed as two methods on `lazy`.
 
 **The concept is gone; write this instead** (`not-needed`, 2)
 
-- `LayerRef.TagClass` → `const app = wire({ … }, { retryFailedBuild: false })` at module level
-- `LayerRef.Service` → A module-level `const app = wire(…, { retryFailedBuild: false })`
+- `LayerRef.TagClass` → `const app = wire({ … }, { onBuildFailure: 'keep' })` at module level
+- `LayerRef.Service` → A module-level `const app = wire(…, { onBuildFailure: 'keep' })`
 
 ## Notes and gaps
 
@@ -2253,7 +2253,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `LayerRef` | namespace-re-export | `new-in-be` | `@better-effect/wire` `lazy()` handle with `refresh()` / `invalidate()` | This batch (N-C09-05) |
 | `Logger` | namespace-re-export | `standard` | `deps.log.info('delivered', { target })` with a logger port in deps, or OTel `logs.getLogger(name).emit(record)` | This batch (CC-07) |
 | `LogLevel` | namespace-re-export | `standard` | OpenTelemetry `SeverityNumber` or the application logger's levels | Provisional (other batch) |
-| `ManagedRuntime` | namespace-re-export | `package` | `@better-effect/wire` `wire({…}, { retryFailedBuild: false })` + `run(op, unwrap(await run(app)))` | G1 parity table (B-05, RT-04) |
+| `ManagedRuntime` | namespace-re-export | `package` | `@better-effect/wire` `wire({…}, { onBuildFailure: 'keep' })` + `run(op, unwrap(await run(app)))` | G1 parity table (B-05, RT-04) |
 | `Match` | namespace-re-export | `platform` | `switch (x.name)` with a `satisfies never` default | Provisional (other batch) |
 | `Metric` | namespace-re-export | `standard` | OpenTelemetry Metrics API (`meter.createCounter`, …) | G1 parity table (CC-07) |
 | `MutableHashMap` | namespace-re-export | `platform` | `Map` | Provisional (other batch) |

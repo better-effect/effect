@@ -1,13 +1,14 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { EXIT_PRIORITY, ExitCode } from '../src/exit-codes.ts';
 import { main, USAGE } from '../src/main.ts';
-import { nodeIo } from '../src/airlocks/node.ts';
+import { nodeIo } from '../src/node-host.ts';
 import {
   cleanupProjects,
   linkWorkspace,
   makeProject,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -25,27 +26,27 @@ function capture(): { out: string[]; err: string[]; io: ReturnType<typeof nodeIo
 describe('better-effect router', () => {
   it('--help exits 0 with usage', async () => {
     const c = capture();
-    expect(await main(['--help'], c.io)).toBe(0);
+    expect(await valueOfOp(main(['--help'], c.io))).toBe(0);
     expect(c.out.join('')).toBe(USAGE);
   });
 
   it('unknown command exits 2', async () => {
     const c = capture();
-    expect(await main(['frobnicate'], c.io)).toBe(2);
+    expect(await valueOfOp(main(['frobnicate'], c.io))).toBe(2);
     expect(c.err.join('')).toContain('Unknown command: frobnicate');
     expect(c.err.join('')).toContain('Usage:');
   });
 
   it('no command exits 2', async () => {
     const c = capture();
-    expect(await main([], c.io)).toBe(2);
+    expect(await valueOfOp(main([], c.io))).toBe(2);
     expect(c.err.join('')).toContain('Usage:');
   });
 
   it('every command is wired and rejects an unknown flag with exit 2', async () => {
-    for (const command of ['upgrade', 'check', 'bench']) {
+    for (const command of ['upgrade', 'check']) {
       const c = capture();
-      expect(await main([command, '--frobnicate'], c.io)).toBe(2);
+      expect(await valueOfOp(main([command, '--frobnicate'], c.io))).toBe(2);
       expect(c.err.join('')).toContain('--frobnicate');
     }
   });
@@ -58,21 +59,10 @@ describe('better-effect router', () => {
         'src/index.ts': 'export const one = 1;\n',
       });
       const c = capture();
-      expect(await main(['check'], { ...c.io, cwd: dir })).toBe(0);
+      expect(await valueOfOp(main(['check'], { ...c.io, cwd: dir }))).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
-
-  it('report prints the written report, or asks for upgrade first', async () => {
-    const dir = await makeProject({ 'be-migration/report.md': '# Migration report\n' });
-    const c = capture();
-    expect(await main(['report'], { ...c.io, cwd: dir })).toBe(0);
-    expect(c.out.join('')).toContain('# Migration report');
-    const empty = await makeProject({});
-    const d = capture();
-    expect(await main(['report'], { ...d.io, cwd: empty })).toBe(2);
-    expect(d.err.join('')).toContain('upgrade');
-  });
 
   it(
     'upgrade prints a short summary on stdout',
@@ -90,15 +80,27 @@ describe('better-effect router', () => {
       });
       await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
       const c = capture();
+      const realExec = c.io.exec;
       const io = {
         ...c.io,
         cwd: dir,
+        exec: {
+          run: async (
+            command: string,
+            args: readonly string[],
+            cwd: string,
+            options?: { readonly maxBuffer?: number },
+          ) =>
+            args[0] === 'install'
+              ? Promise.resolve({ code: 0, stdout: '', stderr: '' })
+              : realExec.run(command, args, cwd, options),
+        },
         git: {
           isClean: async () => Promise.resolve(true),
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      const code = await main(['upgrade', '--no-bench', '--no-install'], io);
+      const code = await valueOfOp(main(['upgrade', '--no-bench'], io));
       const lines = c.out
         .join('')
         .split('\n')
@@ -118,7 +120,7 @@ describe('better-effect router', () => {
   );
 
   it('exit codes match the doc', () => {
-    expect(Object.values(ExitCode)).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(EXIT_PRIORITY).toStrictEqual([7, 2, 6, 3, 1, 4, 5, 0]);
+    expect(Object.values(ExitCode)).toStrictEqual([0, 1, 2, 3, 4, 6, 7]);
+    expect(EXIT_PRIORITY).toStrictEqual([7, 2, 6, 3, 1, 4, 0]);
   });
 });

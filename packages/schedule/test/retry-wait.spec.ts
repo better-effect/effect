@@ -1,4 +1,5 @@
 import { op, run } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
@@ -14,7 +15,7 @@ describe('schedule/retry', () => {
     expect(s.runs()).toBe(3);
     expect(outcome).toEqual({ kind: 'ok', value: 9 });
     expect(clock.now()).toBe(0);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
   });
 
   it('[new] a retry that succeeds early does not use the rest of the budget', async () => {
@@ -29,11 +30,11 @@ describe('schedule/retry', () => {
     const s = scripted<never, Fail>((attempt) => failWith(fail(attempt)));
     const pending = run(retry(s.op, { times: 2, delay: 250 }), {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([250]);
+    expect(clock.pending()).toEqual([250]);
     expect(s.runs()).toBe(1);
     await clock.advance(250);
     expect(s.runs()).toBe(2);
-    expect(clock.pending).toEqual([500]);
+    expect(clock.pending()).toEqual([500]);
     await clock.advance(250);
     expect(s.runs()).toBe(3);
     expect(await pending).toEqual({ kind: 'failure', error: fail(3) });
@@ -44,7 +45,7 @@ describe('schedule/retry', () => {
     const s = scripted(sequence([failWith(throttled(1200)), succeed('through')]));
     const pending = run(retry(s.op, { times: 1, delay: 250 }), {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([1200]);
+    expect(clock.pending()).toEqual([1200]);
     expect(s.runs()).toBe(1);
     await clock.advance(1199);
     expect(s.runs()).toBe(1);
@@ -63,7 +64,7 @@ describe('schedule/retry', () => {
       const target = scripted(sequence([failWith(throttled(retryAfter)), succeed('through')]));
       const work = run(retry(target.op, { times: 1, ...options }), {}, { clock: c });
       await flush();
-      const waits = [...c.pending];
+      const waits = c.pending();
       const runs = target.runs();
       await driven(c, work, 100_000);
       return { waits, runs };
@@ -86,9 +87,9 @@ describe('schedule/retry', () => {
     );
     const pending = run(retry(s.op, { times: 2, policy: () => 100 }), {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([700]);
+    expect(clock.pending()).toEqual([700]);
     await clock.advance(700);
-    expect(clock.pending).toEqual([800]);
+    expect(clock.pending()).toEqual([800]);
     await clock.advance(100);
     expect(await pending).toEqual({ kind: 'ok', value: 'through' });
   });
@@ -119,14 +120,25 @@ describe('schedule/retry', () => {
     expect(outcome.kind === 'ok' && outcome.value).toBe(produced[2]);
   });
 
-  it('[new] invalid delay and options are rejected before running', () => {
+  it('[new] [regression] invalid delay and options are rejected before running', () => {
     const s = scripted(sequence([failWith(fail(1))]));
     expect(() => retry(s.op, { times: 1, delay: -1 })).toThrow(RangeError);
     expect(() => retry(s.op, { times: 1, delay: Number.NaN })).toThrow(RangeError);
     expect(() => retry(s.op, { times: 1, delay: 1.5 })).toThrow(RangeError);
-    expect(() => retry(s.op, { times: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+    expect(() => retry(s.op, { times: Number.NEGATIVE_INFINITY })).toThrow(RangeError);
     expect(() => retry(s.op, { policy: () => 0 })).not.toThrow();
     expect(s.runs()).toBe(0);
+  });
+
+  it('[RWT-01] [regression] an attempt that returns aborted is not retried when the caller did not abort', async () => {
+    let started = 0;
+    const quitting: Op<never> = async () => {
+      started += 1;
+      return Promise.resolve({ kind: 'aborted', reason: 'quit' });
+    };
+    const outcome = await run(retry(quitting, { times: 3 }));
+    expect(started).toBe(1);
+    expect(outcome).toEqual({ kind: 'defect', defect: 'quit' });
   });
 
   it('[new] an aborted attempt is not retried', async () => {

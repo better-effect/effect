@@ -2,8 +2,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { err, ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { gitBytesSync } from './airlocks/git.ts';
-import { realPath } from './airlocks/script-io.ts';
+import { gitBytesSync } from '@better-effect/tools-io/git';
+import { realPath } from '@better-effect/tools-io/script-io';
 import { TreeError } from './export-drift-error.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 

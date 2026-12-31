@@ -1,12 +1,22 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { ExtractorConfig, ExtractorLogLevel } from '@microsoft/api-extractor';
 import type { ExtractorMessage } from '@microsoft/api-extractor';
+import { ambientTypeRoot } from '@better-effect/tools-io/typescript-source';
 import { invokeExtractor } from './airlocks/api-report-io.ts';
+import { UNDOCUMENTED_MESSAGE_ID, docFailures } from './api-report-docs.ts';
+import type { UndocumentedMessage } from './api-report-docs.ts';
 import { ApiReportUsageError } from './api-report-error.ts';
 import {
   API_REPORT_FOLDER,
@@ -20,12 +30,13 @@ import {
   gitDiff,
   posix,
   projectRootOf,
-  readJsonFile,
+  readJSONFile,
   reportPathOf,
+  rootlessCliReport,
 } from './api-report-settings.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
-export const QUIET_MESSAGES: readonly string[] = ['ae-missing-release-tag', 'ae-undocumented'];
+export const QUIET_MESSAGES: readonly string[] = ['ae-missing-release-tag'];
 
 export const REPORTED_MESSAGES: readonly string[] = ['ae-forgotten-export'];
 
@@ -57,10 +68,6 @@ export const EXIT_USAGE = 2;
 const USAGE = `usage: node ${SCRIPT_PATH} <project> [${WRITE_FLAG}]`;
 const NODE_TYPES = 'node';
 const NEWLINE = /\r?\n/;
-
-const AMBIENT_TYPE_ROOT: string = path.dirname(
-  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
-);
 
 export type ReportStatus = 'unchanged' | 'written' | 'changed' | 'missing' | 'failed';
 
@@ -110,7 +117,7 @@ async function subjectOf(
   if (!existsSync(manifestFile)) {
     return usageError(`unknown project ${project}: ${manifestPath} does not exist`);
   }
-  const manifest = await readJsonFile(manifestFile, manifestPath);
+  const manifest = await readJSONFile(manifestFile, manifestPath);
   if (manifest.kind !== 'ok') return manifest;
   const packageName = field(manifest.value, 'name');
   const types =
@@ -142,17 +149,35 @@ export function failsCheck(message: CheckedMessage): boolean {
   return !(DEPENDENCY_ONLY_MESSAGES.includes(message.messageId) && inDependency);
 }
 
+const DEFAULT_TYPES = 'dist/index.d.ts';
+
+function typesEntryOf(folder: string): string {
+  const manifest: unknown = JSON.parse(readFileSync(path.join(folder, MANIFEST_FILE), 'utf8'));
+  const published = field(field(field(manifest, 'publishConfig'), 'exports'), '.');
+  const types = field(published, 'types');
+  return typeof types === 'string' ? types.replace(/^\.\//u, '') : DEFAULT_TYPES;
+}
+
+function dependencyPaths(projectRoot: string): Readonly<Record<string, readonly string[]>> {
+  const scope = path.join(projectRoot, MODULES_FOLDER, '@better-effect');
+  const names = existsSync(scope) ? readdirSync(scope) : [];
+  return Object.fromEntries(
+    names
+      .filter((name) => existsSync(path.join(scope, name, MANIFEST_FILE)))
+      .map((name) => [
+        `@better-effect/${name}`,
+        [path.join(scope, name, typesEntryOf(path.join(scope, name)))],
+      ]),
+  );
+}
+
 function analysisOptions(subject: Subject): Readonly<Record<string, unknown>> {
   const projectRoot = projectRootOf(subject.root, subject.project);
   return {
     ...API_REPORT_COMPILER_OPTIONS,
     types: [NODE_TYPES],
-    typeRoots: [AMBIENT_TYPE_ROOT],
-    paths: {
-      '@better-effect/*': [
-        posix(projectRoot, MODULES_FOLDER, '@better-effect', '*', 'dist', 'index.d.ts'),
-      ],
-    },
+    typeRoots: [ambientTypeRoot(import.meta.url)],
+    paths: dependencyPaths(projectRoot),
   };
 }
 
@@ -208,16 +233,27 @@ function describeMessage(root: string, message: ExtractorMessage): string {
   return `${where}${message.messageId} ${message.text}`;
 }
 
+function undocumentedOf(message: ExtractorMessage): UndocumentedMessage | undefined {
+  const { sourceFilePath: file, sourceFileLine: line, sourceFileColumn: column } = message;
+  if (file === undefined || line === undefined || column === undefined) return undefined;
+  return { file, line, column, text: message.text };
+}
+
 async function analyse(subject: Subject): Promise<Analysis> {
   const projectRoot = projectRootOf(subject.root, subject.project);
   const tempFolder = path.join(projectRoot, API_REPORT_TEMP_FOLDER);
   const tempReport = path.join(tempFolder, path.basename(subject.reportPath));
   rmSync(tempReport, { force: true });
   const failures: string[] = [];
+  const undocumented: UndocumentedMessage[] = [];
   const invoked = await invokeExtractor(
     () => extractorConfig(subject, tempReport),
     (message) => {
-      if (failsCheck(message)) {
+      const gap =
+        message.messageId === UNDOCUMENTED_MESSAGE_ID ? undocumentedOf(message) : undefined;
+      if (gap !== undefined) {
+        undocumented.push(gap);
+      } else if (failsCheck(message)) {
         failures.push(describeMessage(subject.root, message));
       }
     },
@@ -227,6 +263,7 @@ async function analyse(subject: Subject): Promise<Analysis> {
   } else if (invoked.kind !== 'ok') {
     return panic(causeOf(invoked));
   }
+  failures.push(...(await docFailures(subject, undocumented)));
   return { tempReport, failures };
 }
 
@@ -284,6 +321,8 @@ export async function checkApiReport(
   project: string,
   mode: Mode,
 ): Promise<Result<ReportResult, ApiReportUsageError>> {
+  const rootless = await rootlessCliReport(root, project, mode);
+  if (rootless !== undefined) return rootless;
   const subject = await subjectOf(root, project);
   if (subject.kind !== 'ok') return subject;
   const { tempReport, failures } = await analyse(subject.value);

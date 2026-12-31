@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
-import type { ChangedBlock } from '../changed-lint-rules.ts';
-import { writeTree } from './support/isolated-git.ts';
+import { changedSet } from '../changed-lint-rules.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
+import { rootBlocksFor } from './support/changed-lint.ts';
 
 const RULE = '@typescript-eslint/strict-boolean-expressions';
 const CASE_TIMEOUT_MS = 120_000;
@@ -22,7 +22,6 @@ const FIRST_LOOSE_LINE = 10;
 const LOOSE_NAMES: readonly string[] = Object.freeze([
   'count',
   'text',
-  'flag',
   'label',
   'size',
   'mode',
@@ -40,6 +39,7 @@ const LOOSE_SOURCE = [
   'declare const anything: any;',
   'export const results = [',
   ...LOOSE_NAMES.map((name) => `  ${name} ? 1 : 0,`),
+  '  flag ? 1 : 0,',
   '];',
   '',
 ].join('\n');
@@ -87,13 +87,6 @@ interface Report {
   readonly line: number;
 }
 
-async function conditionBlocks(): Promise<readonly ChangedBlock[]> {
-  return (await changedBlocks([])).map((block) => ({
-    ...block,
-    rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => id === RULE)),
-  }));
-}
-
 async function reportsOn(file: string): Promise<readonly Report[]> {
   const eslint = new ESLint({
     cwd: FOLDER,
@@ -103,7 +96,7 @@ async function reportsOn(file: string): Promise<readonly Report[]> {
       ...changedSet({
         ours: { rules: {} },
         local: { rules: {} },
-        blocks: await conditionBlocks(),
+        blocks: rootBlocksFor([RULE]),
       }),
     ],
   });
@@ -125,9 +118,9 @@ afterAll(() => {
   rmSync(FOLDER, { recursive: true, force: true });
 });
 
-describe('[changed-lint-strict-boolean] conditions on changed files', () => {
+describe('[root-lint-strict-boolean] conditions in root files', () => {
   it(
-    '[SB-1] a source file is reported on every condition that is not clearly a boolean',
+    '[SB-1] the root rule reports six unsafe conditions and accepts a nullable boolean',
     async () => {
       expect(await reportsOn(SOURCE_FILE)).toStrictEqual(
         LOOSE_NAMES.map((_, index) => ({ ruleId: RULE, line: FIRST_LOOSE_LINE + index })),
@@ -153,10 +146,10 @@ describe('[changed-lint-strict-boolean] conditions on changed files', () => {
   );
 
   it(
-    '[SB-4][regression] test files of packages and tool scripts are not reported',
+    '[SB-4] number conditions in package and tool tests are reported by the root rule',
     async () => {
       for (const file of TEST_FILES) {
-        expect(await reportsOn(file)).toStrictEqual([]);
+        expect(await reportsOn(file)).toStrictEqual([{ ruleId: RULE, line: 2 }]);
       }
     },
     CASE_TIMEOUT_MS,

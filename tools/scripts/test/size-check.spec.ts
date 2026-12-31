@@ -16,8 +16,10 @@ import type { Result } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import type { SizeBudget, SizeMeasure } from '../size-check.ts';
 import type { MeasureError, SizeCheckError } from '../size-check-error.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { isFunction, isRecordOrArray } from '@better-effect/kernel/guards';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const SCRIPT_PATH = path.resolve(import.meta.dirname, '../size-check.ts');
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -42,11 +44,10 @@ interface SizeCheckModule {
 
 function isSizeCheckModule(value: unknown): value is SizeCheckModule {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'main') === 'function' &&
-    typeof Reflect.get(value, 'measure') === 'function' &&
-    typeof Reflect.get(value, 'parseBudgets') === 'function'
+    isRecordOrArray(value) &&
+    isFunction(value['main']) &&
+    isFunction(value['measure']) &&
+    isFunction(value['parseBudgets'])
   );
 }
 
@@ -199,7 +200,7 @@ function field(value: unknown, key: string): unknown {
   return entry;
 }
 
-function readJson(file: string): unknown {
+function readJSON(file: string): unknown {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
   return parsed;
 }
@@ -254,7 +255,7 @@ describe('size-check', () => {
   it('[SZ-03] relative imports are included, sibling packages are not', async () => {
     const workspace = makeWorkspace();
     const { measure } = await loadScript();
-    const measured = valueOf(await measure(workspace.entry));
+    const measured = assertOk(await measure(workspace.entry));
     expect(measured.code).toContain(HELPER_MARKER);
     expect(measured.code).not.toContain("from './helper.js'");
     expect(measured.code).toContain('@better-effect/core');
@@ -269,7 +270,7 @@ describe('size-check', () => {
     ).join('\n');
     write(workspace.tmp, 'dist/repeat.js', `${repeated}\n`);
     const { measure } = await loadScript();
-    const measured = valueOf(await measure(path.join(workspace.tmp, 'dist/repeat.js')));
+    const measured = assertOk(await measure(path.join(workspace.tmp, 'dist/repeat.js')));
     expect(measured.raw).toBeGreaterThan(0);
     expect(measured.minified).toBeGreaterThan(0);
     expect(measured.gzip).toBeGreaterThan(0);
@@ -314,7 +315,7 @@ describe('size-check', () => {
 
   it('[SZ-12] budgets file parsing needs only an entry', async () => {
     const { parseBudgets } = await loadScript();
-    const parsed = valueOf(
+    const parsed = assertOk(
       await parseBudgets(JSON.stringify({ demo: { entry: 'dist/index.js' } })),
     );
     expect(parsed.get('demo')).toStrictEqual({ entry: 'dist/index.js' });
@@ -339,7 +340,7 @@ describe('size-check', () => {
       `export const text = ${JSON.stringify(tokenFixture(400))};\n`,
     );
     const { measure } = await loadScript();
-    const measured = valueOf(await measure(path.join(workspace.tmp, 'dist/tokens.js')));
+    const measured = assertOk(await measure(path.join(workspace.tmp, 'dist/tokens.js')));
     expect(measured.minified).toBe(2247);
     expect(measured.gzip).toBe(554);
   });
@@ -347,18 +348,18 @@ describe('size-check', () => {
   it('[SZ-10] the reported gzip is the gzip of the reported minified code', async () => {
     const workspace = makeWorkspace();
     const { measure } = await loadScript();
-    const first = valueOf(await measure(workspace.entry));
-    const second = valueOf(await measure(workspace.entry));
+    const first = assertOk(await measure(workspace.entry));
+    const second = assertOk(await measure(workspace.entry));
     expect(second.code).toBe(first.code);
     expect(second.gzip).toBe(first.gzip);
     expect(first.gzip).toBeGreaterThan(0);
   });
 
   it('[SZ-11] the size cache key covers the compressor version', () => {
-    const nxJson: unknown = JSON.parse(
+    const nxJSON: unknown = JSON.parse(
       readFileSync(path.resolve(import.meta.dirname, '../../../nx.json'), 'utf8'),
     );
-    const size = field(field(nxJson, 'targetDefaults'), 'size');
+    const size = field(field(nxJSON, 'targetDefaults'), 'size');
     const inputs = field(size, 'inputs');
     expect(Array.isArray(inputs) ? inputs : []).toContain('{workspaceRoot}/pnpm-lock.yaml');
   });
@@ -425,7 +426,7 @@ describe('size-check', () => {
       existsSync(path.join(packagesDir, folder, 'project.json')),
     );
     const commands = folders.flatMap((folder) => {
-      const project = readJson(path.join(packagesDir, folder, 'project.json'));
+      const project = readJSON(path.join(packagesDir, folder, 'project.json'));
       const size = field(field(project, 'targets'), 'size');
       return size === undefined
         ? []
@@ -438,15 +439,15 @@ describe('size-check', () => {
   });
 
   it('[SZ-20] the size cache key covers every source file the script loads', () => {
-    const nxJson = readJson(path.join(ROOT, 'nx.json'));
-    const inputs = field(field(field(nxJson, 'targetDefaults'), 'size'), 'inputs');
+    const nxJSON = readJSON(path.join(ROOT, 'nx.json'));
+    const inputs = field(field(field(nxJSON, 'targetDefaults'), 'size'), 'inputs');
     const listed: readonly unknown[] = Array.isArray(inputs) ? inputs : [];
     expect(SIZE_SOURCES.filter((source) => !listed.includes(source))).toStrictEqual([]);
   });
 
   it('[SZ-21] a budget row may be marked standalone and a row without the mark keeps only its entry', async () => {
     const { parseBudgets } = await loadScript();
-    const parsed = valueOf(
+    const parsed = assertOk(
       await parseBudgets(
         JSON.stringify({
           'kit/core': { entry: 'dist/core.js', standalone: true },

@@ -1,8 +1,9 @@
-import type { Context, Node } from '@oxlint/plugins';
-import { asRecord, declaratorsOf, isRecord, parentOf, rangeOf } from './ast.ts';
+import type { Context, Node, SourceCode } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, programOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { isHiddenInModule } from './effect-bindings.ts';
 import { isImportedCallee } from './imports.ts';
-import { listOf } from './node-guards.ts';
+import { listOf, scopeAt, visibleVariable } from './node-guards.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
@@ -46,17 +47,32 @@ export function coreNames(program: Node): CoreNames {
 
 export const FLOATING_RESULT_EXPORTS: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
 
-export function coreExportOf(callee: unknown, names: CoreNames): string | undefined {
+function spelledExportOf(callee: unknown, names: CoreNames): string | undefined {
   if (!isRecord(callee) || callee['type'] !== 'Identifier') return undefined;
   return names.get(String(callee['name']));
+}
+
+export function coreExportOf(callee: unknown, names: CoreNames): string | undefined {
+  const exported = spelledExportOf(callee, names);
+  if (exported === undefined || !isRecord(callee)) return undefined;
+  return isHiddenInModule(callee, String(callee['name'])) ? undefined : exported;
+}
+
+export function coreBuilderOf(callee: unknown, names: CoreNames): 'op' | 'airlock' | undefined {
+  if (!isRecord(callee)) return undefined;
+  const program = callee['type'] === 'MemberExpression' ? programOf(callee) : undefined;
+  const exported =
+    program === undefined
+      ? spelledExportOf(callee, names)
+      : coreMemberOf(callee, names, coreNamespaces(asNode(program)));
+  return exported === 'op' || exported === 'airlock' ? exported : undefined;
 }
 
 export function isOpBuild(node: unknown, names: CoreNames): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   const factory = node['callee'];
   if (!isRecord(factory) || factory['type'] !== 'CallExpression') return false;
-  const name = coreExportOf(factory['callee'], names);
-  return name === 'op' || name === 'airlock';
+  return coreBuilderOf(factory['callee'], names) !== undefined;
 }
 
 export interface OpContextAccess {
@@ -105,7 +121,7 @@ export function isOpBody(fn: NodeRecord, names: CoreNames): boolean {
     return false;
   }
   const factory = call['callee'];
-  return isRecord(factory) && coreExportOf(factory['callee'], names) === 'op';
+  return isRecord(factory) && coreBuilderOf(factory['callee'], names) === 'op';
 }
 
 export function contextAccessOf(fn: NodeRecord, member = 'use'): OpContextAccess | undefined {
@@ -145,32 +161,25 @@ export function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
   return undefined;
 }
 
-function airlockDeclaratorName(declarator: unknown, names: CoreNames): string | undefined {
-  if (!isRecord(declarator)) return undefined;
-  const id = declarator['id'];
-  const init = declarator['init'];
-  if (!isRecord(id) || id['type'] !== 'Identifier') return undefined;
-  if (!isRecord(init) || init['type'] !== 'CallExpression') return undefined;
-  return coreExportOf(init['callee'], names) === 'airlock' ? String(id['name']) : undefined;
-}
-
-export function airlockWrappers(program: Node, names: CoreNames): ReadonlySet<string> {
-  const wrappers = new Set<string>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return wrappers;
-  for (const statement of listOf(body)) {
-    for (const declarator of declaratorsOf(statement)) {
-      const name = airlockDeclaratorName(declarator, names);
-      if (name !== undefined) wrappers.add(name);
-    }
-  }
-  return wrappers;
+export function isAirlockConstant(
+  sourceCode: SourceCode,
+  callee: NodeRecord,
+  isAirlockFactory: (factory: unknown) => boolean,
+): boolean {
+  if (callee['type'] !== 'Identifier') return false;
+  const variable = visibleVariable(scopeAt(sourceCode, callee), String(callee['name']));
+  const definition = variable?.defs[0];
+  if (definition?.type !== 'Variable' || !isRecord(definition.node)) return false;
+  if (!isRecord(definition.parent) || definition.parent.kind !== 'const') return false;
+  const init = definition.node.init;
+  if (!isRecord(init) || init['type'] !== 'CallExpression') return false;
+  return isAirlockFactory(init['callee']);
 }
 
 export function isAirlockCallback(
+  sourceCode: SourceCode,
   fn: NodeRecord,
   names: CoreNames,
-  wrappers: ReadonlySet<string>,
 ): boolean {
   const call = parentOf(fn);
   const args = call?.['arguments'];
@@ -178,8 +187,27 @@ export function isAirlockCallback(
   if (!Array.isArray(args) || args[0] !== fn) return false;
   const callee = call['callee'];
   if (!isRecord(callee)) return false;
-  if (callee['type'] === 'Identifier') return wrappers.has(String(callee['name']));
-  return callee['type'] === 'CallExpression' && coreExportOf(callee['callee'], names) === 'airlock';
+  if (callee['type'] === 'Identifier') {
+    return isAirlockConstant(
+      sourceCode,
+      callee,
+      (factory) => importedCoreMemberOf(sourceCode, factory, names) === 'airlock',
+    );
+  }
+  return (
+    callee['type'] === 'CallExpression' &&
+    importedCoreMemberOf(sourceCode, callee['callee'], names) === 'airlock'
+  );
+}
+
+export function isAirlockSyncCallback(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  names: CoreNames,
+): boolean {
+  const call = parentOf(fn);
+  if (call?.['type'] !== 'CallExpression' || listOf(call['arguments'])[0] !== fn) return false;
+  return importedCoreMemberOf(sourceCode, call['callee'], names) === 'airlockSync';
 }
 
 export function emptyParens(fn: NodeRecord, sourceText: string): [number, number] | undefined {
@@ -189,6 +217,21 @@ export function emptyParens(fn: NodeRecord, sourceText: string): [number, number
   const [bodyStart] = rangeOf(body);
   const match = /\(\s*\)/.exec(sourceText.slice(start, bodyStart));
   return match === null ? undefined : [start + match.index, start + match.index + match[0].length];
+}
+
+export function hasUseStrictDirective(fn: NodeRecord): boolean {
+  const body = fn['body'];
+  return (
+    isRecord(body) &&
+    nodesOf(body['body']).some((statement) => statement['directive'] === 'use strict')
+  );
+}
+
+export function emptyParensForPattern(
+  fn: NodeRecord,
+  sourceText: string,
+): [number, number] | undefined {
+  return hasUseStrictDirective(fn) ? undefined : emptyParens(fn, sourceText);
 }
 
 export function coreNamespaces(program: Node): ReadonlySet<string> {
@@ -225,6 +268,19 @@ export function coreMemberOf(
   return undefined;
 }
 
+export function importedCoreMemberOf(
+  sourceCode: SourceCode,
+  callee: unknown,
+  names: CoreNames,
+): string | undefined {
+  const member = coreMemberOf(callee, names, coreNamespaces(sourceCode.ast));
+  if (member === undefined || !isRecord(callee)) return undefined;
+  const identifier = callee['type'] === 'Identifier' ? callee : callee['object'];
+  if (!isRecord(identifier) || identifier['type'] !== 'Identifier') return undefined;
+  const variable = visibleVariable(scopeAt(sourceCode, identifier), String(identifier['name']));
+  return variable?.defs[0]?.type === 'ImportBinding' ? member : undefined;
+}
+
 export function namesContextMember(
   callee: unknown,
   access: OpContextAccess,
@@ -256,7 +312,7 @@ export interface CoreImports {
   names: () => CoreNames;
   memberOf: (callee: unknown) => string | undefined;
   isImported: (callee: unknown, member: string) => boolean;
-  isLocalAirlock: (callee: NodeRecord, constants: ReadonlySet<string>) => boolean;
+  isLocalAirlock: (callee: NodeRecord) => boolean;
 }
 
 export function createCoreImports(context: Context): CoreImports {
@@ -272,9 +328,13 @@ export function createCoreImports(context: Context): CoreImports {
     memberOf,
     isImported: (callee, member) =>
       isRecord(callee) && memberOf(callee) === member && isImportedCallee(context, callee),
-    isLocalAirlock: (callee, constants) =>
+    isLocalAirlock: (callee) =>
       callee['type'] === 'CallExpression'
-        ? memberOf(callee['callee']) === 'airlock'
-        : callee['type'] === 'Identifier' && constants.has(String(callee['name'])),
+        ? importedCoreMemberOf(context.sourceCode, callee['callee'], names) === 'airlock'
+        : isAirlockConstant(
+            context.sourceCode,
+            callee,
+            (factory) => importedCoreMemberOf(context.sourceCode, factory, names) === 'airlock',
+          ),
   };
 }

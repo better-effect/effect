@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { run as runOp } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeAll, describe, expect, it } from '@rstest/core';
 import {
@@ -11,9 +12,10 @@ import {
   parseGraph,
   parseRules,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
-import { parseJson, readText } from '../airlocks/script-io.ts';
-import { NO_FAILURE_TEXT, messageOf, valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
+import { NO_FAILURE_TEXT, messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 interface Output {
   readonly code: number;
@@ -55,13 +57,14 @@ const PLUGIN: Proj = {
 };
 
 const KIT: Proj = { name: 'kit', root: 'packages/kit', tags: ['scope:kit', 'type:kit'] };
+const APP: Proj = { name: 'website', root: 'apps/website', tags: ['scope:app', 'type:app'] };
 const REAL_RULES_FILE = path.resolve(import.meta.dirname, '../boundaries.json');
 
 const realRules: unknown[] = [];
 
 beforeAll(async () => {
-  const text = valueOf(await readText(REAL_RULES_FILE, 'boundaries.json'));
-  realRules.push(valueOf(await parseJson(text, 'boundaries.json')));
+  const text = assertOk(await readText(REAL_RULES_FILE, 'boundaries.json'));
+  realRules.push(assertOk(await parseJson(text, 'boundaries.json')));
 });
 
 const tempDirs: string[] = [];
@@ -130,14 +133,16 @@ function makeWorkspace(
 
 async function run(workspace: Workspace): Promise<Output> {
   capture.lines.splice(0);
-  const code = await main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp);
+  const code = assertOk(
+    await runOp(main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp)),
+  );
   return { code, text: capture.lines.join('\n') };
 }
 
 function violationsOf(projects: readonly Proj[], edges: readonly Edge[]): readonly string[] {
   return checkEdges(
-    valueOf(parseGraph(nxGraph(projects, edges))),
-    valueOf(parseRules(realRules[0])),
+    assertOk(parseGraph(nxGraph(projects, edges))),
+    assertOk(parseRules(realRules[0])),
   );
 }
 
@@ -176,8 +181,8 @@ describe('check-boundaries', () => {
     expect(result.text).toContain('core -> wire');
     expect(result.text).toContain('type:core');
     const violations = checkEdges(
-      valueOf(parseGraph(nxGraph([CORE, WIRE], [['core', 'wire']]))),
-      valueOf(parseRules(RULES)),
+      assertOk(parseGraph(nxGraph([CORE, WIRE], [['core', 'wire']]))),
+      assertOk(parseRules(RULES)),
     );
     expect(violations.some((line) => line.includes('core -> wire'))).toBe(true);
   });
@@ -208,7 +213,7 @@ describe('check-boundaries', () => {
     ];
     const result = await run(makeWorkspace([CORE], edges));
     expect(result.code).toBe(0);
-    expect(valueOf(parseGraph(nxGraph([CORE], edges))).edges).toStrictEqual([]);
+    expect(assertOk(parseGraph(nxGraph([CORE], edges))).edges).toStrictEqual([]);
   });
 
   it('[BD-07] tags are mandatory', async () => {
@@ -225,7 +230,7 @@ describe('check-boundaries', () => {
     const second = await run(makeWorkspace([CORE, twoTypes], []));
     expect(second.code).toBe(1);
     expect(second.text).toContain('tags');
-    expect(checkTags(valueOf(parseGraph(nxGraph([twoTypes], [])))).length).toBeGreaterThan(0);
+    expect(checkTags(assertOk(parseGraph(nxGraph([twoTypes], [])))).length).toBeGreaterThan(0);
   });
 
   it('[BD-08] library packages have no foreign runtime dependencies', async () => {
@@ -245,7 +250,7 @@ describe('check-boundaries', () => {
     );
     expect(good.code).toBe(0);
 
-    const graph = valueOf(parseGraph(nxGraph([CORE], [])));
+    const graph = assertOk(parseGraph(nxGraph([CORE], [])));
     const problems = checkRuntimeDependencies(graph, () => ({
       dependencies: { 'left-pad': '1.0.0' },
     }));
@@ -344,9 +349,16 @@ describe('check-boundaries', () => {
     const workspace = makeWorkspace([CORE], []);
     for (const argument of ['--bogus', '--graph']) {
       capture.lines.splice(0);
-      expect(await main([argument], workspace.tmp)).toBe(2);
+      expect(assertOk(await runOp(main([argument], workspace.tmp)))).toBe(2);
       expect(capture.lines).toEqual([`invalid argument: ${argument}`]);
     }
+  });
+
+  it('[BD-25] the rules file is a required argument', async () => {
+    const workspace = makeWorkspace([CORE], []);
+    capture.lines.splice(0);
+    expect(assertOk(await runOp(main(['--graph', workspace.graph], workspace.tmp)))).toBe(2);
+    expect(capture.lines).toEqual(['missing argument: --rules']);
   });
 
   it('[BD-19] the first broken manifest in graph order is the one reported', async () => {
@@ -400,5 +412,15 @@ describe('check-boundaries', () => {
     expect(results.map((result) => failureNameOf(result))).toEqual(
       results.map(() => 'BoundaryCheckError'),
     );
+  });
+
+  it('[BD-23] with the shipped rules a library project may not import an app', () => {
+    const violations = violationsOf([CORE, APP], [['core', 'website']]);
+    expect(mentions(violations, 'core -> website')).toBe(true);
+    expect(mentions(violations, 'scope:lib')).toBe(true);
+  });
+
+  it('[BD-24] [regression] with the shipped rules an app may import a library project', () => {
+    expect(violationsOf([CORE, APP], [['website', 'core']])).toStrictEqual([]);
   });
 });

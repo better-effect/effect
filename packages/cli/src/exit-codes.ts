@@ -4,7 +4,6 @@ export const ExitCode: {
   readonly USAGE: 2;
   readonly TYPE_ERRORS: 3;
   readonly TESTS_DIFFER: 4;
-  readonly GATE: 5;
   readonly NOT_REPRODUCIBLE: 6;
   readonly INTERNAL: 7;
 } = Object.freeze({
@@ -13,7 +12,6 @@ export const ExitCode: {
   USAGE: 2,
   TYPE_ERRORS: 3,
   TESTS_DIFFER: 4,
-  GATE: 5,
   NOT_REPRODUCIBLE: 6,
   INTERNAL: 7,
 });
@@ -27,6 +25,5 @@ export const EXIT_PRIORITY: readonly ExitCode[] = Object.freeze([
   ExitCode.TYPE_ERRORS,
   ExitCode.FINDINGS,
   ExitCode.TESTS_DIFFER,
-  ExitCode.GATE,
   ExitCode.OK,
 ]);

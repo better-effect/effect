@@ -68,7 +68,7 @@ typeOnly(() => {
       classify,
       times: 2,
       policy: (info) => {
-        expectEqual<typeof info.error, Failure>();
+        expectEqual<NonNullable<typeof info.error>, Failure>();
         expectEqual<typeof info.attempt, number>();
         return info.attempt;
       },

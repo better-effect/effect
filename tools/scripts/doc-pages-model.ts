@@ -1,3 +1,5 @@
+import { errorCode } from '@better-effect/kernel/guards';
+
 export const DOCS_FOLDER = 'docs';
 export const PAGE_SUFFIX = '.md';
 export const EXAMPLES_HEADING = '## Examples';
@@ -6,6 +8,8 @@ export const MISSING_SUMMARY = 'No summary yet.';
 export const SIGNATURE_FENCE = 'dts';
 export const TYPE_ONLY_NOTICE = 'Exported as a type only: it cannot be used as a value.';
 export const API_URL_PREFIX = '/api';
+export const DOCS_SITE_URL = 'https://better-effect.website';
+export const PLACEHOLDER_NOTE = 'placeholder, no examples yet';
 export const NAME_SEPARATOR_PATTERN = /_+/;
 export const WORD_BOUNDARY_PATTERN = /(?<=[a-z0-9$])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/;
 export const WORD_JOINER = '-';
@@ -52,6 +56,12 @@ export interface Page {
   readonly specs: readonly PageSpec[];
 }
 
+export interface DocPage {
+  readonly folder: string;
+  readonly title: string;
+  readonly placeholder: boolean;
+}
+
 export interface EntryRead {
   readonly specs: readonly PageSpec[];
   readonly problems: readonly string[];
@@ -65,4 +75,21 @@ export interface PageSet {
 export interface PageProblem {
   readonly message: string;
   readonly failing: boolean;
+}
+
+const SYSTEM_CALL_FIELD = 'syscall';
+
+export function failing(message: string): PageProblem {
+  return { message, failing: true };
+}
+
+export function readFailure(
+  folder: string,
+  file: string,
+): (thrown: unknown) => PageProblem | undefined {
+  return (thrown) => {
+    const code =
+      thrown instanceof Error && SYSTEM_CALL_FIELD in thrown ? errorCode(thrown) : undefined;
+    return code === undefined ? undefined : failing(`${folder}: cannot read ${file} (${code})`);
+  };
 }

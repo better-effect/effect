@@ -1,8 +1,9 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { MESSAGE_KEYS } from '@better-effect/lint';
+import { MESSAGE_KEYS } from '@better-effect/lint/internal';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
 import { upgrade } from '../src/upgrade.ts';
@@ -15,6 +16,8 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { isNumberMap, isRecord } from './support/json-read.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -77,8 +80,8 @@ const BASE = {
 };
 const BASE_FILES = Object.keys(BASE);
 
-const FACTORY_DEPS_KEY = MESSAGE_KEYS['migrate-run/autoRunFactoryDeps'];
-const PROVIDE_KEY = MESSAGE_KEYS['migrate-run/autoRunProvide'];
+const factoryDepsKey = () => MESSAGE_KEYS['migrate-run/autoRunFactoryDeps'];
+const provideKey = () => MESSAGE_KEYS['migrate-run/autoRunProvide'];
 
 async function projectWith(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await makeProject({
@@ -91,7 +94,9 @@ async function projectWith(files: Readonly<Record<string, string>>): Promise<str
 }
 
 async function codemodOf(dir: string, files: readonly string[]): Promise<CodemodResult> {
-  const result = await runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts);
+  const result = await valueOfOp(
+    runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts),
+  );
   expect(result.errors).toStrictEqual([]);
   return result;
 }
@@ -100,13 +105,7 @@ const applied = (result: CodemodResult): NonNullable<CodemodResult['applied']> =
   result.applied ?? [];
 
 const provideSites = (result: CodemodResult, messageId: string) =>
-  applied(result).filter((site) => site.rule === 'migrate-run' && site.messageId === messageId);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
-const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
-  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
+  applied(result).filter((site) => site.rule === 'migrate-run' && site.messageID === messageId);
 
 interface ReportSite {
   readonly from: { readonly module: string };
@@ -115,7 +114,7 @@ interface ReportSite {
   readonly confidence: string;
 }
 
-interface ReportJson {
+interface ReportJSON {
   readonly summary: {
     readonly byOutcome: Readonly<Record<string, number>>;
     readonly byConfidence: Readonly<Record<string, number>>;
@@ -132,21 +131,21 @@ const isSite = (value: unknown): value is ReportSite =>
   typeof value['outcome'] === 'string' &&
   typeof value['confidence'] === 'string';
 
-const isFileEntry = (value: unknown): value is ReportJson['files'][number] =>
+const isFileEntry = (value: unknown): value is ReportJSON['files'][number] =>
   isRecord(value) &&
   typeof value['file'] === 'string' &&
   Array.isArray(value['sites']) &&
   value['sites'].every(isSite);
 
-function reportJsonOf(text: string): ReportJson {
+function reportJSONOf(text: string): ReportJSON {
   const parsed: unknown = JSON.parse(text);
   const summary = isRecord(parsed) ? parsed['summary'] : undefined;
   const files = isRecord(parsed) ? parsed['files'] : undefined;
   if (
     !isRecord(summary) ||
-    !isCounts(summary['byOutcome']) ||
-    !isCounts(summary['byConfidence']) ||
-    !isCounts(summary['byGroup']) ||
+    !isNumberMap(summary['byOutcome']) ||
+    !isNumberMap(summary['byConfidence']) ||
+    !isNumberMap(summary['byGroup']) ||
     !Array.isArray(files) ||
     !files.every(isFileEntry)
   ) {
@@ -164,7 +163,7 @@ function reportJsonOf(text: string): ReportJson {
 
 async function reportOf(
   files: Readonly<Record<string, string>>,
-): Promise<{ readonly json: ReportJson; readonly markdown: string }> {
+): Promise<{ readonly json: ReportJSON; readonly markdown: string }> {
   const dir = await projectWith(files);
   const plugin = await loadRealPlugin();
   const ports = {
@@ -178,24 +177,24 @@ async function reportOf(
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
-  await upgrade(options, ports);
+  await valueOfOp(upgrade(options, ports));
+  expect(existsSync(join(dir, 'be-migration', 'report.json'))).toBe(true);
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
   return {
-    json: reportJsonOf(await read('report.json')),
+    json: reportJSONOf(await read('report.json')),
     markdown: await read('report.md'),
   };
 }
 
-const rowsOf = (json: ReportJson, file: string): readonly ReportSite[] =>
+const rowsOf = (json: ReportJSON, file: string): readonly ReportSite[] =>
   json.files.find((entry) => entry.file === file)?.sites ?? [];
 
 describe('the report of an automatic provide rewrite (T-1415)', () => {
@@ -207,16 +206,16 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
       'src/command.ts',
       'src/secrets.test.ts',
     ]);
-    expect(FACTORY_DEPS_KEY).toBeDefined();
-    expect(sites.map((site) => site.key)).toStrictEqual([FACTORY_DEPS_KEY, FACTORY_DEPS_KEY]);
-    expect(FACTORY_DEPS_KEY).not.toBe('Effect.provide');
+    expect(factoryDepsKey()).toBeDefined();
+    expect(sites.map((site) => site.key)).toStrictEqual([factoryDepsKey(), factoryDepsKey()]);
+    expect(factoryDepsKey()).not.toBe('Effect.provide');
     expect(result.residual).toStrictEqual([]);
   }, 90_000);
 
   it('[T-1415] the report rows carry the migrate-run outcome, no IL group and no low confidence', async () => {
     const { json } = await reportOf(BASE);
     const rows = ['src/command.ts', 'src/secrets.test.ts'].flatMap((file) =>
-      rowsOf(json, file).filter((row) => row.from.module === FACTORY_DEPS_KEY),
+      rowsOf(json, file).filter((row) => row.from.module === factoryDepsKey()),
     );
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -240,8 +239,8 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     const sites = provideSites(result, 'autoRunProvide').filter(
       (site) => site.file === 'src/both.ts',
     );
-    expect(sites.map((site) => site.key)).toStrictEqual([PROVIDE_KEY]);
-    expect(PROVIDE_KEY).not.toBe('Effect.provide');
+    expect(sites.map((site) => site.key)).toStrictEqual([provideKey()]);
+    expect(provideKey()).not.toBe('Effect.provide');
   }, 90_000);
 
   it('[T-1415] a provide that no rule rewrites keeps its own leftover fallback row (invalid)', async () => {

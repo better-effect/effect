@@ -1,59 +1,7 @@
-import { ALL_ROWS } from './catalogue/rows.ts';
-
-export type PresetName = 'recommended' | 'strict' | 'migrate-from-effect' | 'typed';
-
-export type RuleKind = 'migrate' | 'enforce' | 'borrowed';
-
-export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
-
-export type RuleFix = 'fix' | 'suggestion' | 'none';
-
-export type RuleEngine = 'L1' | 'L2' | 'L1+L3';
-
-export interface CatalogueMessage {
-  readonly what: string;
-  readonly fix: string;
-}
-
-export type LintHost = 'eslint' | 'oxlint';
-
-export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';
-
-export interface CompilerFlagNeed {
-  readonly flag: CompilerFlag;
-  readonly value: boolean;
-}
-
-export type InternalGate = 'root' | 'changed';
-
-export type InternalLevel = 'error' | 'warn' | 'off';
-
-export interface InternalSetting {
-  readonly gate: InternalGate;
-  readonly level: InternalLevel;
-  readonly options?: readonly unknown[];
-  readonly files?: readonly string[];
-  readonly hosts?: readonly LintHost[];
-  readonly reason?: string;
-}
-
-export interface CatalogueRow {
-  readonly id: string;
-  readonly kind: RuleKind;
-  readonly goal: string;
-  readonly severity: 'error' | 'warn';
-  readonly needs: RuleNeeds;
-  readonly fix: RuleFix;
-  readonly engine: RuleEngine;
-  readonly presets: readonly PresetName[];
-  readonly host: readonly LintHost[];
-  readonly internal: readonly InternalSetting[];
-  readonly requires?: readonly CompilerFlagNeed[];
-  readonly messages: Readonly<Record<string, CatalogueMessage>>;
-  readonly status: 'built' | 'backlog';
-  readonly renamedFrom?: string;
-  readonly docRow: string;
-}
+import { ALL_ROWS } from './catalogue/generated.ts';
+import type { CatalogueRow, PresetName } from './catalogue/row-types.ts';
+import { borrowed } from './presets/borrowed.ts';
+import type { BorrowedRule } from './presets/borrowed.ts';
 
 export interface Finding {
   readonly severity: 'error' | 'warn';
@@ -70,6 +18,10 @@ export const CATALOGUE: readonly CatalogueRow[] = ALL_ROWS;
 
 export const AUTOFIX_SUFFIX = ' | autofix: better-effect check --fix';
 
+/**
+ * Finds the catalogue row of a rule by its id.
+ * @see https://better-effect.dev/api/lint/rowOf
+ */
 export function rowOf(id: string): CatalogueRow | undefined {
   return CATALOGUE.find((row) => row.id === id);
 }
@@ -88,23 +40,47 @@ export function presetMembers(preset: PresetName): readonly string[] {
   ).map((row) => row.id);
 }
 
+const BORROWED_RULES: readonly BorrowedRule[] = Object.freeze([
+  ...borrowed.recommended,
+  ...borrowed.typed,
+  ...borrowed.unicorn,
+]);
+
+const BORROWED_NOTES: ReadonlyMap<string, string> = new Map(
+  BORROWED_RULES.map((rule) => [rule.id, rule.note]),
+);
+
 export function formatFinding(finding: Finding): string {
-  const head = `${finding.severity} ${finding.rule} ${finding.file}:${String(finding.line)}:${String(finding.col)}`;
-  return `${head} ${finding.what} | fix: ${finding.fix}${finding.autofix ? AUTOFIX_SUFFIX : ''}`;
+  const { severity, rule, file, line, col } = finding;
+  const head = `${severity} ${rule} ${file}:${String(line)}:${String(col)}`;
+  const message = BORROWED_NOTES.get(rule) ?? `${finding.what} | fix: ${finding.fix}`;
+  return `${head} ${message}${finding.autofix ? AUTOFIX_SUFFIX : ''}`;
 }
 
+/**
+ * The id of the finding for a rule message that does not say how to fix the problem.
+ * @see https://better-effect.dev/api/lint/FIX_MESSAGE_MISSING
+ */
 export const FIX_MESSAGE_MISSING = 'better-effect/fix-message-missing';
 
+/**
+ * The part of a lint plugin that `checkFixMessages` reads.
+ * @see https://better-effect.dev/api/lint/FixMessagePlugin
+ */
 export interface FixMessagePlugin {
   readonly rules: Readonly<
     Record<string, { readonly meta?: { readonly messages?: Readonly<Record<string, unknown>> } }>
   >;
 }
 
+/**
+ * One rule message that has no fix part.
+ * @see https://better-effect.dev/api/lint/FixMessageFinding
+ */
 export interface FixMessageFinding {
   readonly id: typeof FIX_MESSAGE_MISSING;
   readonly rule: string;
-  readonly messageId: string;
+  readonly messageID: string;
   readonly message: string;
 }
 
@@ -117,12 +93,12 @@ function hasFixPart(text: unknown): boolean {
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[] {
   const found: FixMessageFinding[] = [];
   for (const [rule, definition] of Object.entries(plugin.rules)) {
-    for (const [messageId, text] of Object.entries(definition.meta?.messages ?? {})) {
+    for (const [messageID, text] of Object.entries(definition.meta?.messages ?? {})) {
       if (hasFixPart(text)) continue;
       found.push({
         id: FIX_MESSAGE_MISSING,
         rule,
-        messageId,
+        messageID,
         message: typeof text === 'string' ? text : String(text),
       });
     }

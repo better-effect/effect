@@ -69,16 +69,16 @@ function recording<A, E>(result: Result<A, E>) {
 }
 
 describe('kernel/invoke', () => {
-  it('[new] invoke carries the @internal tag', () => {
-    const tagNames = ts.getJSDocTags(invokeDeclaration()).map((tag) => tag.tagName.text);
-    expect(tagNames).toContain('internal');
-  });
-
   it('[new] invoke takes op, deps and ctx', () => {
     const names = invokeDeclaration().parameters.map((parameter) =>
       parameter.name.kind === ts.SyntaxKind.Identifier ? parameter.name.text : '',
     );
     expect(names).toEqual(['op', 'deps', 'ctx']);
+  });
+
+  it('[KI-01] invoke carries the internal tag in its doc block @DL-210', () => {
+    const tags = ts.getJSDocTags(invokeDeclaration()).map((tag) => tag.tagName.text);
+    expect(tags).toContain('internal');
   });
 
   it('[new] invoke and MAX_SYNC_DEPTH are exported by the internal entry and not by the root', async () => {

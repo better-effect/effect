@@ -7,12 +7,12 @@ import { deferred } from '../../kernel/test/support/deferred.ts';
 import {
   abortAware,
   defectOf,
-  failureOf,
   flushAll,
   settledPlain,
   suppressedOf,
   throwNow,
 } from '../../kernel/test/support/ops.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { start } from './support/started.ts';
 
 const HALT = 'halt';
@@ -20,7 +20,7 @@ const BAD = 'bad';
 const WON = 'won';
 const ATTEMPT = 3;
 
-type Combinator = typeof race | typeof any;
+type Combinator = typeof any;
 
 const COMBINATORS: readonly (readonly [string, Combinator])[] = [
   ['race', race],
@@ -48,7 +48,7 @@ describe('race and any endings', () => {
       started.controller.abort(HALT);
       await flushAll();
       const outcome = await started.pending;
-      expect(failureOf(outcome)).toBe(BAD);
+      expect(assertFailure(outcome)).toBe(BAD);
       expect(suppressedOf(outcome)).toStrictEqual([HALT]);
     });
   }

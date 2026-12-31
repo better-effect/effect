@@ -1,21 +1,29 @@
+import { readFileSync } from 'node:fs';
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { settleSync } from '@better-effect/kernel';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
-import { getJson } from './airlocks/github-io.ts';
+import { git, SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
+import { getJson } from '@better-effect/tools-io/github-io';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
 import { EXIT_ERROR, knowsCommit, mergeBase, refuse, runAsEntry } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
 import { branchCommits, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
 import type { Commit } from './red-scope-history.ts';
-import { approvedRedFiles, targetOf } from './red-scope-plan.ts';
+import { approvedRedFiles, botsOfConfig, targetOf } from './red-scope-plan.ts';
 import type { ApprovedPlan, PlanEvidenceError } from './red-scope-plan.ts';
+import {
+  isSourcePath,
+  isToolScript,
+  stubShapeFindings,
+  stubShapeMessage,
+} from './red-scope-stubs.ts';
 
 export const DEFAULT_BASE_REF = 'origin/main';
 
 const RED_SHA_LINE = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const RUNNER_CONFIG = 'ze-factory/config/ze-factory.json';
 const ENV_BODY = 'PR_BODY';
 const ENV_BASE = 'RED_SCOPE_BASE';
 const EXIT_PASS = 0;
@@ -28,11 +36,12 @@ const UNSPECIFIED_VALUES = new Set(['', 'set', 'unset', 'unspecified']);
 const USAGE =
   'usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>]';
 const HINT =
-  'A stub belongs in tools/scripts/*.ts, packages/*/src or packages/tools/*/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
+  'A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or ze-factory/<group>/<name>/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
 const NOT_CHECKED = 'no RED-SHA line: RED scope is not checked';
 const OUTSIDE_HEADING = 'RED scope (Q42, Q43): files outside RED scope since ';
 const IN_SCOPE_HEADING = 'RED scope (Q42, Q43): all files changed since ';
 const GREEN_HEADING = 'RED scope (Q42, Q43): GREEN commits on the branch: ';
+const UNTYPED_HEADING = 'RED scope (DL-611): GREEN commit with no conventional type: ';
 const JSON_EXTENSION = '.json';
 const NOTE_PREFIX = 'RED scope (DL-423): the approved red-files list was not read: ';
 const ALLOWED_HEADING = 'RED scope (DL-423): allowed by the approved red-files list of #';
@@ -54,14 +63,6 @@ function parseBaseline(body: string): Result<string | undefined, GateFailure> {
   }
   const [sha] = shas;
   return ok(sha);
-}
-
-function isSourcePath(file: string): boolean {
-  return /^packages\/(?:tools\/)?[^/]+\/src\/.+\.ts$/u.test(file);
-}
-
-function isToolScript(file: string): boolean {
-  return /^tools\/scripts\/[^/]+\.ts$/u.test(file);
 }
 
 function isChangeset(file: string): boolean {
@@ -137,7 +138,7 @@ function numstatRecords(output: string): ReadonlyMap<string, readonly [string, s
   return records;
 }
 
-function sameJson(before: unknown, after: unknown): boolean {
+function sameJSON(before: unknown, after: unknown): boolean {
   return JSON.stringify(before) === JSON.stringify(after);
 }
 
@@ -149,14 +150,14 @@ function childrenOf(value: unknown): ReadonlyMap<string, unknown> | undefined {
 
 function gainsLastItem(before: unknown, after: unknown): boolean {
   if (Array.isArray(before) && Array.isArray(after) && after.length === before.length + 1) {
-    return sameJson(before, after.slice(0, before.length));
+    return sameJSON(before, after.slice(0, before.length));
   }
   const oldChildren = childrenOf(before);
   const newChildren = childrenOf(after);
   if (oldChildren === undefined || newChildren === undefined) return false;
-  if (!sameJson([...oldChildren.keys()], [...newChildren.keys()])) return false;
+  if (!sameJSON([...oldChildren.keys()], [...newChildren.keys()])) return false;
   const changed = [...oldChildren.keys()].filter(
-    (key) => !sameJson(oldChildren.get(key), newChildren.get(key)),
+    (key) => !sameJSON(oldChildren.get(key), newChildren.get(key)),
   );
   const [only] = changed;
   return (
@@ -248,6 +249,9 @@ async function greenCommits(
   const greens = commits.value.filter((entry) => entry.green).length;
   if (greens === 0) return ok([]);
   console.log(`${GREEN_HEADING}${String(greens)}`);
+  for (const commit of commits.value.filter((entry) => entry.untypedGreen)) {
+    console.log(`${UNTYPED_HEADING}${commit.sha} ${JSON.stringify(commit.title)}`);
+  }
   return commits;
 }
 
@@ -309,7 +313,10 @@ async function lookupPlan(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
   const target = targetOf(env, env[ENV_BODY] ?? '');
-  return target.kind === 'ok' ? await approvedRedFiles(getJson, target.value) : target;
+  if (target.kind !== 'ok') return target;
+  const config = settleSync(() => readFileSync(RUNNER_CONFIG, 'utf8'));
+  const bots = config.kind === 'ok' ? botsOfConfig(config.value) : [];
+  return await approvedRedFiles(getJson, { ...target.value, bots });
 }
 
 interface Remaining {
@@ -334,6 +341,32 @@ function applyPlan(
   return { files: files.filter((file) => !listed.has(file)), issue: plan.value.issue };
 }
 
+async function scopeExit(
+  env: Readonly<Record<string, string | undefined>>,
+  red: string,
+  files: readonly string[],
+): Promise<number> {
+  if (files.length === 0) return pass(red);
+  const remaining = applyPlan(await lookupPlan(env), files);
+  return remaining.files.length === 0 ? pass(red) : report(red, remaining.files, remaining.issue);
+}
+
+async function stubExit(
+  cwd: string,
+  fork: string,
+  red: string,
+  scope: number,
+): Promise<Result<number, GateFailure>> {
+  const commits = await branchCommits(cwd, fork, red);
+  if (commits.kind !== 'ok') return commits;
+  const stubs = await stubShapeFindings(cwd, fork, red, commits.value);
+  if (stubs.kind !== 'ok') return stubs;
+  for (const finding of stubs.value) {
+    for (const line of stubShapeMessage(finding)) console.log(line);
+  }
+  return ok(scope === EXIT_PASS && stubs.value.length === 0 ? EXIT_PASS : EXIT_VIOLATION);
+}
+
 async function check(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
@@ -354,11 +387,7 @@ async function check(
   if (fork.kind !== 'ok') return fork;
   const files = await outOfScope(cwd, { base, fork: fork.value, red });
   if (files.kind !== 'ok') return files;
-  if (files.value.length === 0) return ok(pass(red));
-  const remaining = applyPlan(await lookupPlan(env), files.value);
-  return ok(
-    remaining.files.length === 0 ? pass(red) : report(red, remaining.files, remaining.issue),
-  );
+  return stubExit(cwd, fork.value, red, await scopeExit(env, red, files.value));
 }
 
 export async function main(

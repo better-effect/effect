@@ -1,17 +1,46 @@
-import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
+import type { Context, Node } from '@oxlint/plugins';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+  stringTextOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { listOf } from '../kit/node-guards.ts';
-import { createCoreImports } from '../kit/core-ops.ts';
+import {
+  betterEffectNames,
+  betterEffectNamespaces,
+  visibleBeCallee,
+} from '../kit/better-effect-imports.ts';
+import type { BeName } from '../kit/better-effect-imports.ts';
+import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { importedLocalNames } from '../kit/imports.ts';
+import { failureBaseOf } from '../kit/const-base.ts';
+import type { BetterEffectImports } from '../kit/const-base.ts';
+import { isDeadlockName, isTagRead } from '../kit/failure-tag.ts';
+import { listOf } from '../kit/node-guards.ts';
+import { hasOpaqueKey, hasSpread, objectProperty, optionsArgument } from '../kit/options.ts';
 import { memberName } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 
-const WRAPPERS: ReadonlySet<string> = new Set(['TSAsExpression', 'TSSatisfiesExpression']);
+type ClassMap = ReadonlyMap<string, NodeRecord>;
 
-const DEADLOCK_NAME = Object.freeze(/deadlock|serializ/i);
+interface ClassIndex {
+  readonly classes: ClassMap;
+  readonly tags: ReadonlyMap<string, readonly string[]>;
+}
+
+interface Entry {
+  readonly node: NodeRecord;
+  readonly name: string;
+  readonly roots: readonly string[];
+}
+
+const WRAPPERS: ReadonlySet<string> = new Set(['TSAsExpression', 'TSSatisfiesExpression']);
 
 function unwrap(node: NodeRecord): NodeRecord {
   let current = node;
@@ -66,21 +95,123 @@ function classOf(statement: NodeRecord): readonly [string, NodeRecord] | undefin
   return undefined;
 }
 
+function emitsField(member: NodeRecord): boolean {
+  return (
+    member['type'] === 'PropertyDefinition' &&
+    member['static'] !== true &&
+    member['declare'] !== true &&
+    member['abstract'] !== true
+  );
+}
+
 function ownFlag(cls: NodeRecord): boolean | undefined {
   const body = cls['body'];
-  const members = isRecord(body) && Array.isArray(body['body']) ? body['body'] : [];
-  for (const member of listOf(members)) {
-    if (!isRecord(member) || member['type'] !== 'PropertyDefinition') continue;
-    if (keyNameOf(member) === 'transient') return isLiteral(member['value'], true);
+  const members = isRecord(body) ? nodesOf(body['body']) : [];
+  const flag = members.find((member) => emitsField(member) && keyNameOf(member) === 'transient');
+  return flag === undefined ? undefined : isLiteral(flag['value'], true);
+}
+
+function baseOf(cls: NodeRecord, classes: ClassMap): NodeRecord | undefined {
+  const base = cls['superClass'];
+  const named = isRecord(base) && base['type'] === 'Identifier' ? String(base['name']) : undefined;
+  return named === undefined ? undefined : classes.get(named);
+}
+
+function flagOf(
+  cls: NodeRecord,
+  classes: ClassMap,
+  seen: ReadonlySet<NodeRecord> = new Set(),
+): boolean | undefined {
+  const own = ownFlag(cls);
+  if (own !== undefined) return own;
+  const base = baseOf(cls, classes);
+  if (base === undefined || seen.has(base)) return undefined;
+  return flagOf(base, classes, new Set([...seen, cls]));
+}
+
+function descendsFrom(
+  cls: NodeRecord,
+  roots: ReadonlySet<NodeRecord>,
+  classes: ClassMap,
+  seen: ReadonlySet<NodeRecord> = new Set(),
+): boolean {
+  if (roots.has(cls)) return true;
+  const base = baseOf(cls, classes);
+  if (base === undefined || seen.has(cls)) return false;
+  return descendsFrom(base, roots, classes, new Set([...seen, cls]));
+}
+
+function unsafeUnder(roots: readonly string[], classes: ClassMap): string | undefined {
+  const rootNodes = new Set(roots.map((name) => classes.get(name)).filter(isRecord));
+  for (const [name, cls] of classes) {
+    if (flagOf(cls, classes) === false && descendsFrom(cls, rootNodes, classes)) return name;
   }
   return undefined;
 }
 
-function nameOfEntry(element: NodeRecord): string | undefined {
-  if (element['type'] === 'Identifier' && typeof element['name'] === 'string') {
-    return element['name'];
+function resultOf(fn: NodeRecord): NodeRecord | undefined {
+  const body = fn['body'];
+  if (!isRecord(body)) return undefined;
+  if (body['type'] !== 'BlockStatement') return body;
+  const statements = nodesOf(body['body']);
+  const only = statements.length === 1 ? statements[0] : undefined;
+  const result = only?.['type'] === 'ReturnStatement' ? only['argument'] : undefined;
+  return isRecord(result) ? result : undefined;
+}
+
+function termsOf(expression: NodeRecord): readonly NodeRecord[] {
+  const inner = unwrap(expression);
+  if (inner['type'] !== 'LogicalExpression' || inner['operator'] !== '||') return [inner];
+  return nodesOf([inner['left'], inner['right']]).flatMap(termsOf);
+}
+
+function acceptsAll(choice: NodeRecord): boolean {
+  if (!isFunctionNode(choice)) return false;
+  const result = resultOf(choice);
+  return result !== undefined && termsOf(result).some((term) => isLiteral(term, true));
+}
+
+function tagSide(comparison: NodeRecord): NodeRecord | undefined {
+  if (comparison['operator'] !== '===' && comparison['operator'] !== '==') return undefined;
+  const left = comparison['left'];
+  const right = comparison['right'];
+  if (!isRecord(left) || !isRecord(right)) return undefined;
+  if (isTagRead(left)) return right;
+  return isTagRead(right) ? left : undefined;
+}
+
+function tagEntry(node: NodeRecord, index: ClassIndex): readonly Entry[] {
+  const text = stringTextOf(node);
+  return text === undefined ? [] : [{ node, name: text, roots: index.tags.get(text) ?? [] }];
+}
+
+function classEntry(node: unknown, index: ClassIndex): readonly Entry[] {
+  if (!isRecord(node)) return [];
+  if (node['type'] === 'Identifier') {
+    const name = String(node['name']);
+    return [{ node, name, roots: index.classes.has(name) ? [name] : [] }];
   }
-  return memberName(element);
+  const name = memberName(node);
+  return name === undefined ? [] : [{ node, name, roots: [] }];
+}
+
+function termEntry(term: NodeRecord, index: ClassIndex): readonly Entry[] {
+  if (term['type'] !== 'BinaryExpression') return [];
+  if (term['operator'] === 'instanceof') return classEntry(term['right'], index);
+  const literal = tagSide(term);
+  return literal === undefined ? [] : tagEntry(literal, index);
+}
+
+function entriesOf(choice: NodeRecord, index: ClassIndex): readonly Entry[] {
+  if (isFunctionNode(choice)) {
+    const result = resultOf(choice);
+    const terms = result === undefined ? [] : termsOf(result);
+    return terms.flatMap((term) => termEntry(term, index));
+  }
+  if (choice['type'] === 'ArrayExpression') {
+    return nodesOf(choice['elements']).flatMap((element) => tagEntry(element, index));
+  }
+  return tagEntry(choice, index);
 }
 
 function containsTransactionCall(root: NodeRecord): boolean {
@@ -96,6 +227,50 @@ function containsTransactionCall(root: NodeRecord): boolean {
   return childNodes(root).some(containsTransactionCall);
 }
 
+function isStatementLevel(airlockCall: NodeRecord): boolean {
+  const parent = parentOf(airlockCall);
+  if (parent?.['type'] !== 'CallExpression') return false;
+  const callee = parent['callee'];
+  if (!isRecord(callee)) return false;
+  const [start, end] = rangeOf(callee);
+  const [from, to] = rangeOf(airlockCall);
+  if (start !== from || end !== to) return false;
+  const args = parent['arguments'];
+  const wrapped: unknown = Array.isArray(args) ? args[0] : undefined;
+  return isRecord(wrapped) && !containsTransactionCall(wrapped);
+}
+
+function retryChoiceOf(call: NodeRecord): NodeRecord | undefined {
+  const options = optionsArgument(call, 1);
+  if (typeof options === 'string' || hasSpread(options) || hasOpaqueKey(options)) return undefined;
+  const value = objectProperty(options, 'retryOnError')?.['value'];
+  return isRecord(value) ? unwrap(value) : undefined;
+}
+
+function retriesStatement(call: NodeRecord, core: ReturnType<typeof createCoreImports>): boolean {
+  const [target] = nodesOf(call['arguments']);
+  if (target === undefined) return false;
+  const wrapped = unwrap(target);
+  if (wrapped['type'] !== 'CallExpression') return false;
+  const airlockCall = wrapped['callee'];
+  if (!isRecord(airlockCall) || airlockCall['type'] !== 'CallExpression') return false;
+  return core.memberOf(airlockCall['callee']) === 'airlock' && isStatementLevel(airlockCall);
+}
+
+function indexOf(context: Context, program: Node, imports: BetterEffectImports): ClassIndex {
+  const classes = new Map<string, NodeRecord>();
+  const tags = new Map<string, string[]>();
+  for (const statement of nodesOf(asRecord(program)['body'])) {
+    const entry = classOf(statement);
+    if (entry === undefined) continue;
+    classes.set(entry[0], entry[1]);
+    const base = failureBaseOf(context, entry[1], imports);
+    const tag = base === undefined ? undefined : stringTextOf(nodesOf(base.call['arguments'])[0]);
+    if (tag !== undefined) tags.set(tag, [...(tags.get(tag) ?? []), entry[0]]);
+  }
+  return { classes, tags };
+}
+
 export const noUnsafeTransientRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-unsafe-transient',
@@ -104,99 +279,91 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description:
-          'Require every airlock `transient` entry to be a class carrying the `transient` flag, and deadlock errors only on transaction-level airlocks.',
+          'Disallow a `retryOnError` of an airlock or of a schedule `retry()` that can retry a failure whose class declares `transient = false`, or a deadlock on an airlock that wraps one statement.',
       },
       messages: messagesOf('no-unsafe-transient'),
     },
     defaultOptions: [],
     createOnce: (context) => {
       const core = createCoreImports(context);
-      let classes: ReadonlyMap<string, NodeRecord> = new Map();
-      let imported: ReadonlySet<string> = new Set();
+      let index: ClassIndex = { classes: new Map(), tags: new Map() };
+      let names: ReadonlyMap<string, BeName> = new Map();
+      let namespaces: ReadonlyMap<string, string> = new Map();
 
-      const mayCarryFlag = (cls: NodeRecord, seen: ReadonlySet<NodeRecord>): boolean => {
-        const own = ownFlag(cls);
-        if (own !== undefined) return own;
-        const base = cls['superClass'];
-        if (!isRecord(base)) return false;
-        const baseName = base['type'] === 'Identifier' ? String(base['name']) : undefined;
-        const target = baseName === undefined ? undefined : classes.get(baseName);
-
-        if (target === undefined) return baseName === undefined || imported.has(baseName);
-        if (seen.has(target)) return true;
-        return mayCarryFlag(target, new Set([...seen, cls]));
+      const reportUnsafe = (node: NodeRecord, roots: readonly string[]): void => {
+        const unsafe = unsafeUnder(roots, index.classes);
+        if (unsafe === undefined) return;
+        context.report({
+          node: asNode(node),
+          messageId: 'retryNotTransient',
+          data: { name: unsafe },
+        });
       };
 
-      const isStatementLevel = (airlockCall: NodeRecord): boolean => {
-        const parent = parentOf(airlockCall);
-        if (parent?.['type'] !== 'CallExpression') return false;
-        const callee = parent['callee'];
-        if (!isRecord(callee)) return false;
-        const [start, end] = rangeOf(callee);
-        const [from, to] = rangeOf(airlockCall);
-        if (start !== from || end !== to) return false;
-        const args = parent['arguments'];
-        const wrapped: unknown = Array.isArray(args) ? args[0] : undefined;
-        return isRecord(wrapped) && !containsTransactionCall(wrapped);
-      };
-
-      const checkEntry = (element: NodeRecord, statementLevel: boolean): void => {
-        const name = nameOfEntry(element);
-        if (name === undefined) return;
-        const cls = element['type'] === 'Identifier' ? classes.get(name) : undefined;
-        const unflagged = cls !== undefined && !mayCarryFlag(cls, new Set());
-        const deadlock = statementLevel && DEADLOCK_NAME.test(name);
-        if (unflagged || deadlock) {
-          context.report({ node: asNode(element), messageId: 'transientUnjustified' });
-        }
-      };
-
-      const checkProperty = (property: NodeRecord, statementLevel: boolean): void => {
-        const value = property['value'];
-        if (!isRecord(value)) return;
-        const list = unwrap(value);
-        if (list['type'] !== 'ArrayExpression' || !Array.isArray(list['elements'])) {
-          context.report({ node: asNode(value), messageId: 'transientNotLiteral' });
+      const reportEntry = (entry: Entry, statementLevel: boolean): void => {
+        if (isDeadlockName(entry.name)) {
+          if (!statementLevel) return;
+          context.report({
+            node: asNode(entry.node),
+            messageId: 'retryDeadlock',
+            data: { name: entry.name },
+          });
           return;
         }
-        for (const element of listOf(list['elements'])) {
-          if (!isRecord(element)) continue;
-          if (element['type'] === 'SpreadElement') {
-            context.report({ node: asNode(element), messageId: 'transientNotLiteral' });
-          } else {
-            checkEntry(element, statementLevel);
-          }
+        reportUnsafe(entry.node, entry.roots);
+      };
+
+      const reportEntries = (choice: NodeRecord, statementLevel: boolean): void => {
+        for (const entry of entriesOf(choice, index)) reportEntry(entry, statementLevel);
+      };
+
+      const checkChoice = (choice: NodeRecord, airlockCall: NodeRecord): void => {
+        if (acceptsAll(choice)) {
+          context.report({ node: asNode(choice), messageId: 'retryAll' });
+          return;
         }
+        reportEntries(choice, isStatementLevel(airlockCall));
+      };
+
+      const checkAirlock = (call: NodeRecord): void => {
+        const [first] = nodesOf(call['arguments']);
+        if (first?.['type'] !== 'ObjectExpression') return;
+        const property = nodesOf(first['properties']).find((entry) =>
+          isNamedProperty(entry, 'retryOnError'),
+        );
+        const value = property?.['value'];
+        if (isRecord(value)) checkChoice(unwrap(value), call);
+      };
+
+      const checkRetry = (call: NodeRecord): void => {
+        const callee = visibleBeCallee(context, call['callee'], names, namespaces);
+        if (callee?.pkg !== 'schedule' || callee.name !== 'retry') return;
+        const choice = retryChoiceOf(call);
+        if (choice === undefined) return;
+        if (acceptsAll(choice)) {
+          reportUnsafe(
+            choice,
+            [...index.classes.keys()].filter((name) => !isDeadlockName(name)),
+          );
+          return;
+        }
+        reportEntries(choice, retriesStatement(call, core));
+      };
+
+      const checkAirlockOrRetry = (call: NodeRecord): void => {
+        if (core.memberOf(call['callee']) === 'airlock') checkAirlock(call);
+        else checkRetry(call);
       };
 
       return {
         Program(program: Node): void {
           core.read(program);
-          const found = new Map<string, NodeRecord>();
-          const locals = new Set<string>();
-          const body = asRecord(program)['body'];
-          for (const statement of listOf(body)) {
-            for (const local of importedLocalNames(statement)) locals.add(local);
-            const entry = isRecord(statement) ? classOf(statement) : undefined;
-            if (entry !== undefined) found.set(entry[0], entry[1]);
-          }
-          classes = found;
-          imported = locals;
+          names = betterEffectNames(program);
+          namespaces = betterEffectNamespaces(program);
+          index = indexOf(context, program, { names, namespaces });
         },
         CallExpression(node: Node): void {
-          const call = asRecord(node);
-          if (core.memberOf(call['callee']) !== 'airlock') return;
-          const args = call['arguments'];
-          const first: unknown = Array.isArray(args) ? args[0] : undefined;
-          if (!isRecord(first) || first['type'] !== 'ObjectExpression') return;
-          const properties = nodesOf(first['properties']);
-          if (properties.some((p) => isNamedProperty(p, 'retry') && isLiteral(p['value'], false))) {
-            return;
-          }
-          const statementLevel = isStatementLevel(call);
-          for (const property of properties) {
-            if (isNamedProperty(property, 'transient')) checkProperty(property, statementLevel);
-          }
+          checkAirlockOrRetry(asRecord(node));
         },
       };
     },

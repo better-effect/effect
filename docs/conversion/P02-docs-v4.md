@@ -151,7 +151,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Failures, 
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const safePlugin = op<{ deps: { plugin: Plugin } }>('safePlugin')(async ({ use, deps }) => {
   const outcome = await use(settle(deps.plugin.start));
   if (outcome.kind === "defect") return `disabled plugin: ${String(outcome.defect)}`;
@@ -338,7 +338,7 @@ Target: section "Pipelines (upstream: pipe, map, flatMap, andThen, tap): stateme
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const charge = op<{ errors: ZeroRate; deps: { db: Db } }>('charge')(async ({ use }) => {
   const [amount, rate] = await use(all([fetchAmount, fetchRate]));
   const discounted = await use(applyDiscount(amount, rate));
@@ -442,7 +442,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), sections "Your
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 class BadJson extends NamedError("BadJson")<{ cause: unknown }> {}
 
 const parse = (input: string) =>
@@ -678,7 +678,7 @@ Target: better-effect page "Installation and imports", section "Install and hell
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { op, run } from "@better-effect/core";
 
 const hello = op()(async () => "Hello, World!");
@@ -986,7 +986,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 interface Log { info(msg: string, f?: object): void; warn(msg: string, f?: object): void; child(f: object): Log }
 
 const handle = (req: Req) =>
@@ -1031,7 +1031,7 @@ const log: Log = { info: (m) => void lines.push(m), warn: (m) => void lines.push
 | `Layer.unwrap` | package | `wire({ log: async ({ config }: { config: Config }) => makeLog(config.logLevel) })` | a factory may be async and read other entries |
 | `Layer.succeed` | package | `wire({ name: () => value })` or the plain value in the deps object |  |
 | `Layer.merge` | platform | `wire({ ...infra, ...repos })` | no layer algebra; aligned to API ledger packages/effect/Layer#merge (R-B) |
-| `ManagedRuntime.make` | package | `wire({...}, { retryFailedBuild: false })` | B-05, RT-04 |
+| `ManagedRuntime.make` | package | `wire({...}, { onBuildFailure: 'keep' })` | B-05, RT-04 |
 | `Cause.die` | platform | `new Error("Oh no!")` passed to the logger as `{ err }` |  |
 | `Cause.hasDies` | core | `outcome.kind === "defect"` on a `settle` outcome |  |
 | `Cause.Cause` | not-needed | `r.error` (failure), a caught `Error` (defect), `signal.reason` (abort) | three native channels (DL-27) |
@@ -1136,7 +1136,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { metrics } from "@opentelemetry/api";
 
 const meter = metrics.getMeter("shop");
@@ -1261,7 +1261,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { trace } from "@opentelemetry/api";
@@ -1369,7 +1369,7 @@ Target: better-effect page "Concurrency and cancellation" (`@better-effect/core`
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // keyed children with today's primitives
 const running = new Map<string, AbortController>();
 const startFor = (s: Scope, clientId: string, work: Op<void, never, Deps>) => {
@@ -1459,7 +1459,7 @@ Target: better-effect page "Welcome" (docs landing). Reason: A landing page is n
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { op, run } from "@better-effect/core";
 
 const program = op()(async () => {
@@ -1525,7 +1525,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import fs from "node:fs/promises";
 
 class FsError extends NamedError("FsError")<{ path: string; cause: unknown }> {}
@@ -1654,7 +1654,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime" (upstre
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import path from "node:path";
 
 const mypath = path.join("tmp", "file.txt"); // no service, no layer, no runner
@@ -1808,12 +1808,12 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import pino from "pino";
 
 const app = wire({
   log: () => pino(pino.multistream([{ stream: process.stdout }, { stream: pino.destination("/tmp/log.txt") }])),
-}, { retryFailedBuild: false });
+}, { onBuildFailure: 'keep' });
 ```
 
 ## Upstream APIs mentioned → better-effect
@@ -1893,7 +1893,7 @@ Target: better-effect page "Running ops" (`@better-effect/core`), section "runMa
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // by hand
 const c = new AbortController();
 process.once("SIGINT", () => c.abort(new Error("SIGINT")));
@@ -1962,7 +1962,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import readline from "node:readline/promises";
 
 type Term = { ask(q: string, signal: AbortSignal): Promise<string>; say(s: string): void };
@@ -2058,7 +2058,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), section "Ambie
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const stamp = op()(async ({ now }) => `Application started at ${new Date(now()).toISOString()}`);
 
 const clock = fakeClock(Date.UTC(2026, 0, 1));
@@ -2141,12 +2141,12 @@ Target: better-effect page "Dependencies and wiring" (`@better-effect/core`, `@b
 - One `wire({...})` call builds each entry once; every factory that reads `db` gets the same `db`
 - Two instances on purpose: two entries (`readDb`, `writeDb`) calling the same factory
 - Per-call overrides: `provide(op, { a: makeA() })` builds when you call it, as often as you call it
-- Once per process or warm container: `wire({...}, { retryFailedBuild: false })`; a migrated `wire` does not retry a failed build, as upstream does not (new code retries by default, RT-04)
+- Once per process or warm container: `wire({...}, { onBuildFailure: 'keep' })`; a migrated `wire` does not retry a failed build, as upstream does not (new code retries by default, RT-04)
 - Disposal order: LIFO of construction
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 let initCount = 0;
 const makeA = () => { initCount++; return { a: 5 }; };
 
@@ -2170,7 +2170,7 @@ const fresh = await wire({
 |---|---|---|---|
 | `Layer memoization (global provide)` | package | `wire({ a: makeA, b: ({ a }: { a: A }) => …, c: ({ a }: { a: A }) => … })`: `makeA` runs once | `@better-effect/wire` |
 | `Layer.fresh` | not-needed | `wire({ dbA: () => openDb(), dbB: () => openDb() })`, or call `wire` twice | no flag; the second instance has a name; aligned to API ledger packages/effect/Layer#fresh (R-B) |
-| `Layer.makeMemoMap` | not-needed | `const app = wire({...}, { retryFailedBuild: false })` | B-05 |
+| `Layer.makeMemoMap` | not-needed | `const app = wire({...}, { onBuildFailure: 'keep' })` | B-05 |
 | `Layer.buildWithMemoMap` | not-needed | `const deps = unwrap(await run(app))` wherever the deps are needed |  |
 | `Layer.MemoMap` | not-needed | `const deps = unwrap(await run(app))`: the built deps object is the memo |  |
 | `local provide (no memoization)` | core | `provide(op, { a: makeA() })`: runs `makeA` each time this line runs | ordinary evaluation order |
@@ -2200,7 +2200,7 @@ Open standards:
 
 Gone by design:
 
-- `Layer.makeMemoMap` → `const app = wire({...}, { retryFailedBuild: false })` (B-05)
+- `Layer.makeMemoMap` → `const app = wire({...}, { onBuildFailure: 'keep' })` (B-05)
 - `Layer.buildWithMemoMap` → `const deps = unwrap(await run(app))` wherever the deps are needed
 - `Layer.MemoMap` → `const deps = unwrap(await run(app))`: the built deps object is the memo
 - `Effect.succeed` → `return 42` from the op body (no lifting of plain values)
@@ -2247,12 +2247,12 @@ Target: better-effect page "Dependencies and wiring" (`@better-effect/core`, `@b
 - Composing groups: object spread of factory maps
 - Test wiring: `wire({ ...live, db: () => fakeDb })` or skip `wire` and pass a literal
 - Long-running apps: `runMain` with an op that waits on `signal`
-- Warm containers: `wire({...}, { retryFailedBuild: false })` (RT-04)
+- Warm containers: `wire({...}, { onBuildFailure: 'keep' })` (RT-04)
 - Upstream → better-effect table: succeed, effect, merge, provide, provideMerge, launch, tap, catch
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const factories = {
   config: () => ({ logLevel: "INFO", connection: "mysql://…" }),
   log: ({ config }: { config: Config }) => ({ info: (m: string) => console.log(`[${config.logLevel}] ${m}`) }),
@@ -2388,7 +2388,7 @@ Target: better-effect page "Dependencies and wiring" (`@better-effect/core`, `@b
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 interface Random { next(): number }
 interface Log { info(msg: string): void }
 
@@ -2490,7 +2490,7 @@ Target: better-effect page "Resources and cleanup" (`@better-effect/core` + `usi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const withResource = op<{ errors: OpenFailed }>('withResource')(async ({ use }) => {
   await using res = await use(resource(openMyResource, (r) => r.close()));
   console.log(`content is ${res.contents}`);
@@ -2586,7 +2586,7 @@ Target: better-effect page "Resources and cleanup" (`@better-effect/core` + `usi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // all-or-nothing: undo completed steps unless every step succeeded
 const makeWorkspace = op<{ errors: S3Error | EsError | DbError; deps: { s3: S3; es: Es; db: Db } }>('makeWorkspace')(
   async ({ use, deps }) => {
@@ -2702,21 +2702,21 @@ What it teaches:
 
 Page disposition: merge into better-effect page "Running ops" (`@better-effect/core`), section "There is no runtime (upstream: runtime system, run*With, ManagedRuntime)"
 
-Target: better-effect page "Running ops" (`@better-effect/core`), section "There is no runtime (upstream: runtime system, run*With, ManagedRuntime)". Reason: No interpreter or fibers (DL-01); explicit context is the `deps` argument; `ManagedRuntime` is `wire({...}, { retryFailedBuild: false })` (B-05, RT-04).
+Target: better-effect page "Running ops" (`@better-effect/core`), section "There is no runtime (upstream: runtime system, run*With, ManagedRuntime)". Reason: No interpreter or fibers (DL-01); explicit context is the `deps` argument; `ManagedRuntime` is `wire({...}, { onBuildFailure: 'keep' })` (B-05, RT-04).
 
 ## better-effect page outline
 
 - What runs an Op: the JS engine; `run` only builds the context (signal, clock) and awaits
 - Deps are always explicit: `run(op, deps)`
 - Region overrides: `provide(op, { log: simpleLog })`; time: `run(op, deps, { clock })`
-- Reuse across calls: build deps once (`wire({...}, { retryFailedBuild: false })`) and pass them to every `run`
-- Like upstream, a migrated `wire` with `{ retryFailedBuild: false }` does not retry a failed first build; new code retries by default (RT-04)
+- Reuse across calls: build deps once (`wire({...}, { onBuildFailure: 'keep' })`) and pass them to every `run`
+- Like upstream, a migrated `wire` with `{ onBuildFailure: 'keep' }` does not retry a failed first build; new code retries by default (RT-04)
 - Inside frameworks: the React recipe (open, Q-P3-16) `useOp`, HTTP recipes; dispose with `await deps[Symbol.asyncDispose]()`
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
-const app = wire({ notifications: () => ({ notify: async (m: string) => console.log(m) }) }, { retryFailedBuild: false });
+```ts reference
+const app = wire({ notifications: () => ({ notify: async (m: string) => console.log(m) }) }, { onBuildFailure: 'keep' });
 
 export async function main() {
   const deps = unwrap(await run(app));
@@ -2730,10 +2730,10 @@ export async function main() {
 |---|---|---|---|
 | `Effect.runPromiseWith / runForkWith / runSyncWith` | core | `run(op, deps)` / `unwrap(await run(op, deps))` | deps are always an argument |
 | `Context.make` | platform | `{ math: { add: (a, b) => a + b } }` |  |
-| `ManagedRuntime.make` | package | `wire({...}, { retryFailedBuild: false })` | B-05, RT-04 |
+| `ManagedRuntime.make` | package | `wire({...}, { onBuildFailure: 'keep' })` | B-05, RT-04 |
 | `runtime.runPromise / runSync / runFork` | core | `unwrap(await run(op, unwrap(await run(app))))` |  |
 | `runtime.dispose / disposeEffect` | package | `await deps[Symbol.asyncDispose]()` or `await using deps = await wire({...})` |  |
-| `ManagedRuntime caches a failed build` | package | `wire(…)` retries on the next call by default; a migrated one sets `{ retryFailedBuild: false }` | B-05: failure is not cached |
+| `ManagedRuntime caches a failed build` | package | `wire(…)` retries on the next call by default; a migrated one sets `{ onBuildFailure: 'keep' }` | B-05: failure is not cached |
 | `runtime system / root fiber / fiber-local state` | not-needed | `await op({ deps, signal })`: the engine runs it | DL-01 |
 | `cooperative yielding` | platform | `await scheduler.yield()` in a long loop, where available | RISK-02: no automatic fairness |
 | `Logger.layer / Logger.make (region override)` | core | `provide(op, { log: { info: (m) => console.log(m) } })` |  |
@@ -2819,7 +2819,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // backoff with a 1 s floor, at most 5 retries
 await use(retry(call, {
   times: 5,
@@ -2846,7 +2846,7 @@ await use(retry(connect, {
 | `Schedule.while` | package | `retryIf: (value) => …` / `retryOnError: "Tag"`; for metadata, return `undefined` from a custom policy | B-01 |
 | `Schedule.modifyDelay` | platform | `(i) => { const d = base(i); return d === undefined ? d : Math.min(d, 10_000); }` | needs the policy-as-function shape; see proposal; aligned to API ledger packages/effect/Schedule#modifyDelay (R-B) |
 | `Schedule.jittered` | package | `jitter(exponential({ base: 250 }))`; on by default | PT-20 |
-| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
+| `Schedule.tap` | package | `retry(op, { times: 3, onAttempt: (event) => log.warn({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
 | `Schedule.max` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined \|\| b === undefined ? undefined : Math.max(a, b); }` | stops when either stops (`undefined`); aligned to API ledger packages/effect/Schedule#max (R-B) |
 | `Schedule.min` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined ? b : b === undefined ? a : Math.min(a, b); }` | continues while either continues; aligned to API ledger packages/effect/Schedule#min (R-B) |
 | `Schedule.concat` | platform | `(i) => (i.attempt <= 3 ? 100 : i.attempt <= 6 ? 5_000 : undefined)` | phases are an `if` on `attempt`; aligned to API ledger packages/effect/Schedule#concat (R-B) |

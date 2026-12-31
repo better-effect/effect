@@ -13,12 +13,7 @@ import type {
 } from './render-guide-input.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
-export {
-  CATALOGUE_SOURCE,
-  DEVIATIONS_FILE,
-  MAPPING_SOURCE,
-  parseDeviations,
-} from './render-guide-input.ts';
+export { CATALOGUE_SOURCE, DEVIATIONS_FILES, MAPPING_SOURCE } from './render-guide-input.ts';
 export type {
   GuideCatalogueRow,
   GuideDeviation,
@@ -59,7 +54,6 @@ export const EXIT_CODES: readonly (readonly [number, string])[] = [
   [2, 'usage or configuration error'],
   [3, 'type errors remain after the repair loop'],
   [4, 'tests differ before and after, or an assertion changed'],
-  [5, 'a harness gate was exceeded (only with --gate)'],
   [6, 'not reproducible: dirty tree, no lockfile, or Node does not satisfy engines'],
   [7, 'internal error of the tool'],
 ];
@@ -122,6 +116,10 @@ function referencedDeviations(
   return ok(referenced);
 }
 
+function withOpName(text: string): string {
+  return text.replaceAll("('name')", "('loadUser')");
+}
+
 export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGuideError> {
   const mapping = input.mapping.toSorted(byMappingEntry);
   const known = new Map(input.deviations.map((deviation) => [deviation.id, deviation]));
@@ -180,7 +178,7 @@ export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGui
     '',
   ].join('\n');
   return ok({
-    markdownBlocks: { naming, rules: ruleTable, deviations, retired },
+    markdownBlocks: { naming, rules: ruleTable, deviations: withOpName(deviations), retired },
     llms,
   });
 }

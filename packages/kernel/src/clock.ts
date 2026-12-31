@@ -1,22 +1,11 @@
-/* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design */
 import type { Clock, SleepOptions } from './types.ts';
 
 function abortReason(signal: AbortSignal): unknown {
   return signal.reason;
 }
 
-/**
- * The longest delay of one host timer in milliseconds; the host ends a longer one after about 1 ms.
- * @internal
- * @see https://github.com/better-effect/effect/issues/2330
- */
 export const HOST_TIMER_LIMIT = 2_147_483_647;
 
-/**
- * What is left of a wait of `ms` after `elapsed` ms, in whole milliseconds: `ms` rounded up less `elapsed` rounded down.
- * @internal
- * @see https://github.com/better-effect/effect/issues/2330
- */
 export function restOfWait(ms: number, elapsed: number): bigint {
   const wholeMs = BigInt(Math.ceil(ms));
   const wholeElapsed = BigInt(Math.floor(elapsed));
@@ -30,11 +19,13 @@ function monotonicReading(): number {
 async function sleepOnce(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted === true) {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design
       reject(abortReason(signal));
       return;
     }
     const onAbort = (): void => {
       clearTimeout(timer);
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design
       reject(signal === undefined ? undefined : abortReason(signal));
     };
     const timer = setTimeout(() => {

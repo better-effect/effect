@@ -1,4 +1,6 @@
+import { op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
+import { valueOfOp } from './support/op-value.ts';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import { series } from '../src/bench/stats.ts';
 import type { TestRun } from '../src/bench/tests.ts';
@@ -19,7 +21,7 @@ interface Sizes {
 const TESTS: TestRun = {
   runner: 'rstest',
   runs: 1,
-  cases: [{ id: 'a.spec.ts > works', status: 'passed', durationMs: 1 }],
+  cases: [{ id: 'a.spec.ts > works', status: 'passed', duration: 1 }],
   flaky: [],
   total: 1,
   passed: 1,
@@ -42,44 +44,44 @@ function bundle(sizes: Sizes): BundleSize {
 
 function measures(before: Sizes, after: Sizes | undefined): Partial<HarnessMeasures> {
   return {
-    runTests: async () => Promise.resolve(TESTS),
-    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: async (side) => {
-      const sizes = side.path === AFTER.path ? after : before;
-      return Promise.resolve(sizes === undefined ? {} : { lambda: bundle(sizes) });
-    },
+    runTests: () => op('fake-run-tests')(async () => Promise.resolve(TESTS)),
+    readEntries: () =>
+      op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/index.ts' })),
+    measureBundles: (side) =>
+      op('fake-measure-bundles')(async () => {
+        const sizes = side.path === AFTER.path ? after : before;
+        return Promise.resolve(sizes === undefined ? {} : { lambda: bundle(sizes) });
+      }),
     measureTypecheck: async () => Promise.resolve(TYPECHECK),
-    measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+    measureRuntime: (_side, entry) =>
+      op('fake-measure-runtime')(async () => Promise.resolve({ entry: entry.name, proxy: true })),
   };
 }
 
-const run = async (before: Sizes, after: Sizes | undefined, gate: boolean) =>
-  runHarness(
-    BEFORE,
-    AFTER,
-    { runs: 1, gate, measures: measures(before, after) },
-    fakeWorld().ports,
+const run = async (before: Sizes, after: Sizes | undefined) =>
+  valueOfOp(
+    runHarness(BEFORE, AFTER, { runs: 1, measures: measures(before, after) }, fakeWorld().ports),
   );
 
 describe('[bench-gate-miss-numbers]', () => {
   it('[bench-gate-miss-numbers] only the minified size grows: one min miss with the min numbers', async () => {
-    const result = await run({ min: 1034, minGzip: 624 }, { min: 1038, minGzip: 565 }, true);
-    expect(result.gateMisses).toEqual([
+    const result = await run({ min: 1034, minGzip: 624 }, { min: 1038, minGzip: 565 });
+    expect(result.gateMisses).toStrictEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'min', before: 1034, after: 1038, limit: 1034 },
     ]);
-    expect(result.exitCode).toBe(5);
+    expect(result.exitCode).toBe(0);
   });
 
   it('[bench-gate-miss-numbers] only the min+gzip size grows: one minGzip miss', async () => {
-    const result = await run({ min: 1034, minGzip: 624 }, { min: 1000, minGzip: 630 }, true);
-    expect(result.gateMisses).toEqual([
+    const result = await run({ min: 1034, minGzip: 624 }, { min: 1000, minGzip: 630 });
+    expect(result.gateMisses).toStrictEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'minGzip', before: 624, after: 630, limit: 624 },
     ]);
   });
 
   it('[bench-gate-miss-numbers] both sizes grow: two misses, each with its own numbers', async () => {
-    const result = await run({ min: 1000, minGzip: 600 }, { min: 1100, minGzip: 650 }, false);
-    expect(result.gateMisses).toEqual([
+    const result = await run({ min: 1000, minGzip: 600 }, { min: 1100, minGzip: 650 });
+    expect(result.gateMisses).toStrictEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'min', before: 1000, after: 1100, limit: 1000 },
       { gate: 'bundle', entry: 'lambda', measure: 'minGzip', before: 600, after: 650, limit: 600 },
     ]);
@@ -87,14 +89,14 @@ describe('[bench-gate-miss-numbers]', () => {
   });
 
   it('[bench-gate-miss-numbers] neither size grows: no misses', async () => {
-    const result = await run({ min: 1000, minGzip: 600 }, { min: 900, minGzip: 600 }, true);
-    expect(result.gateMisses).toEqual([]);
+    const result = await run({ min: 1000, minGzip: 600 }, { min: 900, minGzip: 600 });
+    expect(result.gateMisses).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
   it('[bench-gate-miss-numbers] an entry missing after is not judged', async () => {
-    const result = await run({ min: 1000, minGzip: 600 }, undefined, true);
-    expect(result.gateMisses).toEqual([]);
+    const result = await run({ min: 1000, minGzip: 600 }, undefined);
+    expect(result.gateMisses).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 });

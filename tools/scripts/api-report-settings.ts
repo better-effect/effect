@@ -1,20 +1,18 @@
+import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { cwd } from 'node:process';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { gitRunSync, gitSync } from './airlocks/git.ts';
-import { readJsonFile as readJson } from './airlocks/script-io.ts';
+import { gitRunSync } from '@better-effect/tools-io/git';
+import { readJsonFile as readJson } from '@better-effect/tools-io/script-io';
 import { ApiReportUsageError } from './api-report-error.ts';
 import { isRecord } from '@better-effect/kernel/guards';
-export { isRecord } from '@better-effect/kernel/guards';
 
 export const API_REPORT_FOLDER = 'etc';
 export const API_REPORT_TEMP_FOLDER = 'out-tsc/api-report';
 export const API_REPORT_SUFFIX = '.api.md';
-export const CHECK_TARGET = 'api-report';
 export const WRITE_TARGET = 'api-report-write';
 export const SCRIPT_PATH = 'tools/scripts/api-report.ts';
-export const SOURCE_CONDITION = '--conditions=@better-effect/source';
 export const WRITE_FLAG = '--write';
 export const MANIFEST_FILE = 'package.json';
 export const MODULES_FOLDER = 'node_modules';
@@ -32,7 +30,15 @@ const GIT_DIFF_ARGUMENTS: readonly string[] = [
   '--',
 ];
 
-export type JsonRecord = Readonly<Record<string, unknown>>;
+export type JSONRecord = Readonly<Record<string, unknown>>;
+
+export interface RootlessReport {
+  readonly packageName: string;
+  readonly reportPath: string;
+  readonly status: 'unchanged' | 'written' | 'failed';
+  readonly diff: readonly string[];
+  readonly messages: readonly string[];
+}
 
 export function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
@@ -58,7 +64,7 @@ export function projectRootOf(root: string, folder: string): string {
 const usage = (message: string): Result<never, ApiReportUsageError> =>
   err(new ApiReportUsageError({ message }));
 
-export async function readJsonFile(
+export async function readJSONFile(
   file: string,
   display: string,
 ): Promise<Result<unknown, ApiReportUsageError>> {
@@ -82,10 +88,42 @@ export function gitDiff(
   );
 }
 
-export function trackedFiles(root: string): Result<ReadonlySet<string>, ApiReportUsageError> {
-  const listed = gitSync(root, ['ls-files', '-z']);
-  if (listed.kind === 'failure') {
-    return usage(`git ls-files failed in ${root}: ${listed.error.message}`);
+function hasRootExport(manifest: unknown): boolean {
+  const published = field(field(manifest, 'publishConfig'), 'exports');
+  return (
+    field(field(manifest, 'exports'), '.') !== undefined || field(published, '.') !== undefined
+  );
+}
+
+export async function rootlessCliReport(
+  root: string,
+  project: string,
+  mode: 'check' | 'write',
+): Promise<Result<RootlessReport, ApiReportUsageError> | undefined> {
+  if (project !== 'cli') return undefined;
+  const manifestPath = posix('packages', project, MANIFEST_FILE);
+  const manifestFile = path.join(root, manifestPath);
+  if (!existsSync(manifestFile)) return undefined;
+  const manifest = await readJSONFile(manifestFile, manifestPath);
+  if (manifest.kind !== 'ok') return manifest;
+  if (hasRootExport(manifest.value)) return undefined;
+  const packageName = field(manifest.value, 'name');
+  if (packageName !== '@better-effect/cli') return undefined;
+  const reportPath = reportPathOf(project, packageName);
+  const committedFile = path.join(root, reportPath);
+  const present = existsSync(committedFile);
+  const report = (
+    status: RootlessReport['status'],
+    messages: readonly string[] = [],
+  ): RootlessReport => ({ packageName, reportPath, status, diff: [], messages });
+  if (mode === 'write') {
+    rmSync(committedFile, { force: true });
+    return ok(report(present ? 'written' : 'unchanged'));
   }
-  return listed.kind === 'ok' ? ok(new Set(listed.value.split('\0'))) : listed;
+  if (!present) return ok(report('unchanged'));
+  return ok(
+    report('failed', [
+      `${reportPath} is stale for ${packageName}: run pnpm nx run ${project}:${WRITE_TARGET} to remove it`,
+    ]),
+  );
 }

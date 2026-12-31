@@ -8,7 +8,7 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const IMPORTS = "import { Cache, Effect, Layer, ManagedRuntime } from 'effect';";
 const MAKE = 'Cache.make({ lookup: (k: string) => fetchItem(k), capacity: 10 })';
 const MEMO = 'memo((k: string) => fetchItem(k), { key: (k) => k, capacity: 10 })';
-const WIRED = 'const rt = wire(layer, { retryFailedBuild: false });';
+const WIRED = "const rt = wire(layer, { onBuildFailure: 'keep' });";
 
 const moduleOf = (...rows: string[]): string =>
   lines(IMPORTS, 'const rt = ManagedRuntime.make(layer);', ...rows);

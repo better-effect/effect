@@ -105,10 +105,7 @@ describe('formatFinding', () => {
   });
 
   it('[T-1316] no migrate-run fix asks for a hand-written failure tag (exceptional)', () => {
-    expect(fixOf('migrate-run', 'fallbackFlipTag')).not.toMatch(/expectFailure|'Tag'/);
-    expect("Write `expectFailure(await run(op, {}), 'Tag')` yourself").toMatch(
-      /expectFailure|'Tag'/,
-    );
+    expect(fixOf('migrate-run', 'fallbackFlipTag')).not.toMatch(/assertFailure|'Tag'/);
   });
 
   it('[T-1167] migrate-error-handling fallbacks name the kinds and the members of the result', () => {
@@ -143,7 +140,7 @@ describe('formatFinding', () => {
       'A managed runtime is a `wire` handle, built lazily on first use',
     );
     expect(fixOf('migrate-services', 'autoManagedRuntime')).toBe(
-      'Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`',
+      "Use `wire(factories, { onBuildFailure: 'keep' })` and `unwrap(await run(op, deps))`; see `#services-wire`",
     );
   });
 

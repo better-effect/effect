@@ -2,6 +2,13 @@ export interface ExecResult {
   readonly code: number;
   readonly stdout: string;
   readonly stderr: string;
+  readonly stopped?: 'timeout';
+}
+
+export interface ExecOptions {
+  readonly maxBuffer?: number;
+  readonly signal?: AbortSignal;
+  readonly timeout?: number;
 }
 
 export interface Exec {
@@ -9,7 +16,7 @@ export interface Exec {
     command: string,
     args: readonly string[],
     cwd: string,
-    options?: { readonly maxBuffer?: number },
+    options?: ExecOptions,
   ) => Promise<ExecResult>;
 }
 
@@ -28,12 +35,8 @@ export interface Fs {
 }
 
 export interface Git {
-  isClean: (cwd: string) => Promise<boolean>;
-  headSha: (cwd: string) => Promise<string>;
-}
-
-export interface Clock {
-  nowMs: () => number;
+  isClean: (cwd: string, options?: { readonly signal?: AbortSignal }) => Promise<boolean>;
+  headSha: (cwd: string, options?: { readonly signal?: AbortSignal }) => Promise<string>;
 }
 
 export interface Io {
@@ -43,10 +46,9 @@ export interface Io {
   readonly exec: Exec;
   readonly fs: Fs;
   readonly git: Git;
-  readonly clock: Clock;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly interactive?: boolean;
   readonly ask?: (question: string) => Promise<string>;
 }
 
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'env'>;

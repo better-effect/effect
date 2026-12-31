@@ -16,17 +16,13 @@ import {
   existsOp,
   linkOp,
   listOp,
-  nodeClock,
-  nodeExec,
-  nodeFs,
-  nodeGit,
-  nodeIo,
   readTextOp,
   realpathOp,
   removeOp,
   renameOp,
   writeTextOp,
 } from '../src/airlocks/node.ts';
+import { nodeExec, nodeFs, nodeGit, nodeIo } from '../src/node-host.ts';
 import { nodeFs as publicNodeFs } from '../src/index.ts';
 
 const MISSING_COMMAND = 'be-no-such-command';
@@ -317,7 +313,6 @@ describe('airlocks/node: the ports keep their behaviour', () => {
     expect(io.fs).toBe(nodeFs);
     expect(io.exec).toBe(nodeExec);
     expect(io.git).toBe(nodeGit);
-    expect(io.clock).toBe(nodeClock);
     expect(io.interactive).toBe(process.stdin.isTTY && process.stdout.isTTY);
   });
 });
