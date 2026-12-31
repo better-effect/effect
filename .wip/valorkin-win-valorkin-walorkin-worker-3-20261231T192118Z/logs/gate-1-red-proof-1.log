@@ -1,0 +1,1870 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T19:35:50.423Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-1258-2/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 3,
+    "failedFiles": 3,
+    "tests": 39,
+    "failedTests": 28,
+    "passedTests": 11,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2558,
+    "build": 298,
+    "tests": 2260
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-11] both import styles add one value import and one type import
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-11\] both import styles add one value import and one type import'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-11] both import styles add one value import and one type import",
+  "status": "fail",
+  "duration": 596,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { Rational } from \\'effect\\';\\…' to be 'import type { Fraction } from \\'./mig…' // Object.is equality",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 96,
+        "column": 22,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 96
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- import type { Fraction } from './migrated/rational.ts';
+- import { addFractions } from './migrated/rational.ts';
+- declare const a: Fraction;
+- export const total: Fraction = addFractions(a, a);
++ import { Rational } from 'effect';
++ declare const a: Rational.Rational;
++ export const total: Rational.Rational = Rational.sum(a, a);
+
+```
+
+codeFrame (error 1):
+
+```text
+94 |       for (const style of STYLES) {
+95 |         const { dir, text } = await migrate(source, style);
+96 |         expect(text).toBe(
+   |                      ^
+97 |           lines(
+98 |             `import type { Fraction } ${FROM}`,
+```
+
+### [F02] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-12] new names join the imports of the generated module and a second run changes nothing
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-12\] new names join the imports of the generated module and a second run changes nothing'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-12] new names join the imports of the generated module and a second run changes nothing",
+  "status": "fail",
+  "duration": 43,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { Rational } from \\'effect\\';\\…' to be 'import type { Fraction, Fraction as O…' // Object.is equality",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 123,
+        "column": 22,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 123
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- import type { Fraction, Fraction as Old } from './migrated/rational.ts';
+- import { addFractions, makeFraction } from './migrated/rational.ts';
++ import { Rational } from 'effect';
++ import type { Fraction as Old } from './migrated/rational.ts';
++ import { makeFraction } from './migrated/rational.ts';
+  export const half: Old = makeFraction(1n, 2n);
+- export const total: Fraction = addFractions(half, half);
++ export const total: Rational.Rational = Rational.sum(half, half);
+
+```
+
+codeFrame (error 1):
+
+```text
+121 |       for (const style of STYLES) {
+122 |         const { dir, text } = await migrate(source, style);
+123 |         expect(text).toBe(
+    |                      ^
+124 |           lines(
+125 |             `import type { Fraction, Fraction as Old } ${FROM}`,
+```
+
+### [F03] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-16] the pricing example reaches its text and type-checks with the generated file
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-16\] the pricing example reaches its text and type-checks with the generated file'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-16] the pricing example reaches its text and type-checks with the generated file",
+  "status": "fail",
+  "duration": 42,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { Rational } from \\'effect\\';\\…' to be 'import type { Fraction } from \\'./mig…' // Object.is equality",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 148,
+        "column": 22,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 148
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- import type { Fraction } from './migrated/rational.ts';
+- import { addFractions, makeFraction, multiplyFractions } from './migrated/rational.ts';
+- export const total = (left: Fraction, right: Fraction) =>
+-   multiplyFractions(addFractions(left, right), makeFraction(1n, 3n));
++ import { Rational } from 'effect';
++ export const total = (left: Rational.Rational, right: Rational.Rational) =>
++   Rational.multiply(Rational.sum(left, right), Rational.makeUnsafe(1n, 3n));
+
+```
+
+codeFrame (error 1):
+
+```text
+146 |       for (const style of STYLES) {
+147 |         const { dir, text } = await migrate(source, style);
+148 |         expect(text).toBe(
+    |                      ^
+149 |           lines(
+150 |             `import type { Fraction } ${FROM}`,
+```
+
+### [F04] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-17] a blocked file keeps its text and each safe use says why
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-17\] a blocked file keeps its text and each safe use says why'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-17] a blocked file keeps its text and each safe use says why",
+  "status": "fail",
+  "duration": 32,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(1) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 173,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 173
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "2:22 migrate-rational:fallbackMixedFile",
+-   "3:21 migrate-imports:fallbackMemberWithReplacement",
++   "1:10 migrate-imports:fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+171 |       const { text, result } = await migrate(source);
+172 |       expect(text).toBe(source);
+173 |       expect(placed(result)).toStrictEqual([
+    |                              ^
+174 |         '2:22 migrate-rational:fallbackMixedFile',
+175 |         '3:21 migrate-imports:fallbackMemberWithReplacement',
+```
+
+### [F05] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-21] a kept call says why and does not hold back the Effect.succeed around it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-21\] a kept call says why and does not hold back the Effect\.succeed around it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-21] a kept call says why and does not hold back the Effect.succeed around it",
+  "status": "fail",
+  "duration": 112,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports:fallbackModule' ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 192,
+        "column": 33,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 192
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-imports:fallbackMemberWithReplacement",
+-   "migrate-rational:fallbackMixedFile",
++   "migrate-imports:fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+190 |       expect(text).toContain("export const main = op('main')(async () => Rational.sum(a, b));");
+191 |       expect(text).toContain('export const text = Rational.format(a);');
+192 |       expect(rulesLeft(result)).toStrictEqual([
+    |                                 ^
+193 |         'migrate-imports:fallbackMemberWithReplacement',
+194 |         'migrate-rational:fallbackMixedFile',
+```
+
+### [F06] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-22] overlapping fixes reach a fixed point with one import of each kind
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-22\] overlapping fixes reach a fixed point with one import of each kind'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-22] overlapping fixes reach a fixed point with one import of each kind",
+  "status": "fail",
+  "duration": 56,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { Rational } from \\'effect\\';\\…' to contain 'export const main = op(\\'main\\')(asyn…'",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 210,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 210
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- export const main = op('main')(async () => addFractions(a, a));
++ import { Rational } from 'effect';
++ import { op } from '@better-effect/core';
++ declare const a: Rational.Rational;
++ export const main = op('main')(async () => Rational.sum(a, a));
++
+```
+
+codeFrame (error 1):
+
+```text
+208 |       const { dir, text, result } = await migrate(source);
+209 |       expect(result.maxPassesReached).toBe(false);
+210 |       expect(text).toContain("export const main = op('main')(async () => addFractions(a, a));");
+    |                    ^
+211 |       expect(text).toContain('declare const a: Fraction;');
+212 |       expect(text).not.toContain('Rational');
+```
+
+### [F07] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-26] an offending pipe step has only the pipe report and the file keeps its text
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-26\] an offending pipe step has only the pipe report and the file keeps its text'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-26] an offending pipe step has only the pipe report and the file keeps its text",
+  "status": "fail",
+  "duration": 36,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(14) ] to strictly equal [ …(13) ]",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 245,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 245
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,6 +1,7 @@
+  [
++   "1:10 migrate-imports:fallbackModule",
+    "1:20 migrate-imports:fallbackModule",
+    "2:9 migrate-pipe:manualPipeArg",
+    "3:10 migrate-pipe:manualPipeArg",
+    "4:9 migrate-pipe:manualPipeArg",
+    "5:9 migrate-pipe:manualPipeArg",
+```
+
+codeFrame (error 1):
+
+```text
+243 |       const { text, result } = await migrate(source);
+244 |       expect(text).toBe(source);
+245 |       expect(placed(result)).toStrictEqual([
+    |                              ^
+246 |         '1:20 migrate-imports:fallbackModule',
+247 |         ...steps.map(
+```
+
+### [F08] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-26-1] an offending pipe step blocks a safe use in the same file
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-26-1\] an offending pipe step blocks a safe use in the same file'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-26-1] an offending pipe step blocks a safe use in the same file",
+  "status": "fail",
+  "duration": 26,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(3) ] to strictly equal [ …(3) ]",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 272,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 272
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
++   "1:10 migrate-imports:fallbackModule",
+    "1:20 migrate-imports:fallbackModule",
+    "2:9 migrate-pipe:manualPipeArg",
+-   "3:21 migrate-rational:fallbackMixedFile",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+270 |         const { text, result } = await migrate(source);
+271 |         expect(text).toBe(source);
+272 |         expect(placed(result)).toStrictEqual([
+    |                                ^
+273 |           '1:20 migrate-imports:fallbackModule',
+274 |           '2:9 migrate-pipe:manualPipeArg',
+```
+
+### [F09] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-26-2] an offending pipe step blocks a safe use in the same file
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-26-2\] an offending pipe step blocks a safe use in the same file'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-26-2] an offending pipe step blocks a safe use in the same file",
+  "status": "fail",
+  "duration": 26,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(3) ] to strictly equal [ …(3) ]",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 272,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 272
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
++   "1:10 migrate-imports:fallbackModule",
+    "1:20 migrate-imports:fallbackModule",
+    "2:9 migrate-pipe:manualPipeArg",
+-   "3:21 migrate-rational:fallbackMixedFile",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+270 |         const { text, result } = await migrate(source);
+271 |         expect(text).toBe(source);
+272 |         expect(placed(result)).toStrictEqual([
+    |                                ^
+273 |           '1:20 migrate-imports:fallbackModule',
+274 |           '2:9 migrate-pipe:manualPipeArg',
+```
+
+### [F10] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-26-3] an offending pipe step blocks a safe use in the same file
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-26-3\] an offending pipe step blocks a safe use in the same file'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-26-3] an offending pipe step blocks a safe use in the same file",
+  "status": "fail",
+  "duration": 23,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(3) ] to strictly equal [ …(3) ]",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 272,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 272
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
++   "1:10 migrate-imports:fallbackModule",
+    "1:20 migrate-imports:fallbackModule",
+    "2:9 migrate-pipe:manualPipeArg",
+-   "3:21 migrate-rational:fallbackMixedFile",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+270 |         const { text, result } = await migrate(source);
+271 |         expect(text).toBe(source);
+272 |         expect(placed(result)).toStrictEqual([
+    |                                ^
+273 |           '1:20 migrate-imports:fallbackModule',
+274 |           '2:9 migrate-pipe:manualPipeArg',
+```
+
+### [F11] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-26-4] an offending pipe step blocks a safe use in the same file
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-26-4\] an offending pipe step blocks a safe use in the same file'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-26-4] an offending pipe step blocks a safe use in the same file",
+  "status": "fail",
+  "duration": 28,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(3) ] to strictly equal [ …(3) ]",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 272,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 272
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
++   "1:10 migrate-imports:fallbackModule",
+    "1:20 migrate-imports:fallbackModule",
+    "2:9 migrate-pipe:manualPipeArg",
+-   "3:21 migrate-rational:fallbackMixedFile",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+270 |         const { text, result } = await migrate(source);
+271 |         expect(text).toBe(source);
+272 |         expect(placed(result)).toStrictEqual([
+    |                                ^
+273 |           '1:20 migrate-imports:fallbackModule',
+274 |           '2:9 migrate-pipe:manualPipeArg',
+```
+
+### [F12] test/codemod-rational.spec.ts :: codemod over Rational > [RAT-27] a use beside the offending step keeps its member or shape report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-rational.spec.ts' --testNamePattern 'codemod over Rational > \[RAT-27\] a use beside the offending step keeps its member or shape report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over Rational > [RAT-27] a use beside the offending step keeps its member or shape report",
+  "status": "fail",
+  "duration": 32,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(7) ] to strictly equal [ …(15) ]",
+      "topFrame": {
+        "file": "test/codemod-rational.spec.ts",
+        "line": 299,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-rational.spec.ts",
+      "line": 299
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
++   "1:10 migrate-imports:fallbackModule",
+    "1:20 migrate-imports:fallbackModule",
+-   "2:3 migrate-imports:fallbackMemberWithReplacement",
+-   "3:3 migrate-imports:fallbackMemberWithReplacement",
+-   "4:6 migrate-imports:fallbackMemberWithReplacement",
+    "4:23 migrate-pipe:manualPipeArg",
+-   "5:6 migrate-imports:fallbackMemberWithReplacement",
+    "5:26 migrate-pipe:manualPipeArg",
+-   "6:3 migrate-imports:fallbackBareMember",
+-   "7:8 migrate-rational:fallbackShape",
+-   "8:6 migrate-rational:fallbackShape",
+    "8:20 migrate-pipe:manualPipeArg",
+-   "9:6 migrate-rational:fallbackShape",
+    "9:23 migrate-pipe:manualPipeArg",
+    "10:1 migrate-pipe:manualPipeShape",
+-   "10:18 migrate-rational:fallbackShape",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+297 |       const { text, result } = await migrate(source);
+298 |       expect(text).toBe(source);
+299 |       expect(placed(result)).toStrictEqual([
+    |                              ^
+300 |         '1:20 migrate-imports:fallbackModule',
+301 |         '2:3 migrate-imports:fallbackMemberWithReplacement',
+```
+
+### [F13] test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [RAT-18] a rewritten Rational site is in OS-15 and names the generated file
+
+repro:
+
+```bash
+pnpm exec rstest 'test/report-sites.spec.ts' --testNamePattern '\[report sites from mapping rows\] \(T-1002\) > \[RAT-18\] a rewritten Rational site is in OS-15 and names the generated file'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/report-sites.spec.ts",
+  "project": "rstest",
+  "fullName": "[report sites from mapping rows] (T-1002) > [RAT-18] a rewritten Rational site is in OS-15 and names the generated file",
+  "status": "fail",
+  "duration": 67,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'unmapped', …(1) ] to strictly equal [ Array(2) ]",
+      "topFrame": {
+        "file": "test/report-sites.spec.ts",
+        "line": 158,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/report-sites.spec.ts",
+      "line": 158
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "OS-15",
++   "unmapped",
+    {
+-     "kind": "generated",
+-     "module": "src/migrated/rational.ts",
+-     "name": "addFractions",
++     "kind": "better-effect",
+    },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+156 |     };
+157 |     const { site, row } = resolveSite(draft, 'applied', table, names);
+158 |     expect([row.group, site.to]).toStrictEqual([
+    |                                  ^
+159 |       'OS-15',
+160 |       { kind: 'generated', module: 'src/migrated/rational.ts', name: 'addFractions' },
+```
+
+### [F14] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-01] src/migrated/rational.ts holds only the used functions and their helpers and imports nothing
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-01\] src/migrated/rational\.ts holds only the used functions and their helpers and imports nothing'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-01] src/migrated/rational.ts holds only the used functions and their helpers and imports nothing",
+  "status": "fail",
+  "duration": 20,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 179,
+        "column": 25,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 179
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "module": "src/migrated/rational.ts",
+-     "path": "src/migrated/rational.ts",
+-     "status": "written",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+177 |         { importStyle },
+178 |       );
+179 |       expect(generated).toStrictEqual(written);
+    |                         ^
+180 |       expect(await exportsOf(dir)).toStrictEqual(exported(['addFractions', 'makeFraction']));
+181 |       const text = await readFileText(dir, ID);
+```
+
+### [F15] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-02] an existing rational file stays unchanged and no source is listed
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-02\] an existing rational file stays unchanged and no source is listed'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-02] an existing rational file stays unchanged and no source is listed",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 199,
+        "column": 23,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 199
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "module": "src/migrated/rational.ts",
+-     "path": "src/migrated/rational.ts",
+-     "status": "present",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+197 |       watch.ports,
+198 |     );
+199 |     expect(generated).toStrictEqual([{ module: ID, path: ID, status: 'present' }]);
+    |                       ^
+200 |     expect(await readFileText(dir, ID)).toBe('mine\n');
+201 |     expect(watch.listed.filter((path) => path === join(dir, 'src'))).toStrictEqual([]);
+```
+
+### [F16] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-03] construction reduces, moves the sign to num and refuses a zero den
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-03\] construction reduces, moves the sign to num and refuses a zero den'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-03] construction reduces, moves the sign to num and refuses a zero den",
+  "status": "fail",
+  "duration": 22,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 1, '' ] to strictly equal [ +0, …(1) ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 209,
+        "column": 7,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 209
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   0,
+-   "[\"3/2\",\"-1/2\",\"3/2\",\"0/1\",\"RangeError\",\"-7/1\"]",
++   1,
++   "",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+207 |         '[[6n, 4n], [1n, -2n], [-6n, -4n], [0n, -5n], [1n, 0n]].map(([n, d]) => outcome(() => make(n, d))).concat(outcome(() => f.fractionFromBigInt(-7n)))',
+208 |       ),
+209 |     ).toStrictEqual(outcomes(['3/2', '-1/2', '3/2', '0/1', 'RangeError', '-7/1']));
+    |       ^
+210 |   });
+211 | 
+```
+
+### [F17] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-04] arithmetic is exact with negative values, zero and values above 2^53
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-04\] arithmetic is exact with negative values, zero and values above 2\^53'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-04] arithmetic is exact with negative values, zero and values above 2^53",
+  "status": "fail",
+  "duration": 24,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 1, '' ] to strictly equal [ +0, …(1) ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 230,
+        "column": 7,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 230
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   0,
+-   "[\"5/6\",\"-1/6\",\"-2/3\",\"-1/6\",\"-1/2\",\"-2/3\",\"RangeError\",\"-1/2\",\"0/1\",\"3/7\",\"1152921504606846978/1\",\"3002399751580331/1\",\"1/1\",\"0/1\"]",
++   1,
++   "",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+228 |   outcome(() => f.subtractFractions(make(1n, 2n), make(1n, 2n))),
+229 | ]`),
+230 |     ).toStrictEqual(
+    |       ^
+231 |       outcomes([
+232 |         '5/6',
+```
+
+### [F18] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-05] powers take integer exponents and refuse the others
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-05\] powers take integer exponents and refuse the others'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-05] powers take integer exponents and refuse the others",
+  "status": "fail",
+  "duration": 22,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 1, '' ] to strictly equal [ +0, …(1) ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 259,
+        "column": 7,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 259
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   0,
+-   "[\"1/1\",\"2/3\",\"4/9\",\"8/27\",\"27/8\",\"4/9\",\"-8/27\",\"-27/8\",\"1/1\",\"RangeError\",\"RangeError\",\"RangeError\",\"RangeError\"]",
++   1,
++   "",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+257 |   ...[0.5, Number.NaN, Number.POSITIVE_INFINITY].map((exponent) => outcome(() => f.powFraction(make(2n, 3n), exponent))),
+258 | ]`),
+259 |     ).toStrictEqual(
+    |       ^
+260 |       outcomes([
+261 |         '1/1',
+```
+
+### [F19] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-06] a root is exact or a RangeError
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-06\] a root is exact or a RangeError'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-06] a root is exact or a RangeError",
+  "status": "fail",
+  "duration": 22,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 1, '' ] to strictly equal [ +0, …(1) ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 284,
+        "column": 7,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 284
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   0,
+-   "[\"2/3\",\"-2/3\",\"RangeError\",\"RangeError\",\"RangeError\",\"100000000000000000000/1\",\"RangeError\",\"4/9\",\"RangeError\",\"RangeError\",\"RangeError\"]",
++   1,
++   "",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+282 |   [10n ** 40n, 1n, 2], [10n ** 40n + 1n, 1n, 2], [4n, 9n, 1], [4n, 9n, 0], [4n, 9n, -2], [4n, 9n, 0.5],
+283 | ].map(([n, d, degree]) => outcome(() => f.nthRootOfFraction(make(n, d), degree)))`),
+284 |     ).toStrictEqual(
+    |       ^
+285 |       outcomes([
+286 |         '2/3',
+```
+
+### [F20] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-07] comparisons answer below, at and above equality and read the sign
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-07\] comparisons answer below, at and above equality and read the sign'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-07] comparisons answer below, at and above equality and read the sign",
+  "status": "fail",
+  "duration": 22,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 1, '' ] to strictly equal [ +0, …(1) ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 309,
+        "column": 7,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 309
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   0,
+-   "[[false,true,false,false,false],[true,false,false,true,false],[true,true,false,true,false],[false,false,true,false,true],[false,true,true,false,true],[true,false,false],[-1,0,1]]",
++   1,
++   "",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+307 |   [make(-1n, 2n), make(0n, 1n), make(1n, 2n)].map((value) => f.signOfFraction(value)),
+308 | ]`),
+309 |     ).toStrictEqual(
+    |       ^
+310 |       outcomes([
+311 |         [false, true, false, false, false],
+```
+
+### [F21] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-08] the names of two files are joined under their exported names
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-08\] the names of two files are joined under their exported names'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-08] the names of two files are joined under their exported names",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 328,
+        "column": 23,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 328
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "module": "src/migrated/rational.ts",
+-     "path": "src/migrated/rational.ts",
+-     "status": "written",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+326 |       'src/b.ts',
+327 |     ]);
+328 |     expect(generated).toStrictEqual(written);
+    |                       ^
+329 |     expect(await exportsOf(dir)).toStrictEqual(exported(['addFractions', 'multiplyFractions']));
+330 |   });
+```
+
+### [F22] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-09] a read without names gives the whole file and each extension finds the module
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-09\] a read without names gives the whole file and each extension finds the module'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-09] a read without names gives the whole file and each extension finds the module",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(6) ] to strictly equal [ [ +0, …(1) ], [ +0, …(1) ], …(4) ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 346,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 346
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   [
+-     0,
+-     "[\"absFraction\",\"addFractions\",\"areFractionsEqual\",\"divideFractions\",\"fractionFromBigInt\",\"isFractionGreaterThan\",\"isFractionGreaterThanOrEqualTo\",\"isFractionLessThan\",\"isFractionLessThanOrEqualTo\",\"isFractionZero\",\"makeFraction\",\"multiplyFractions\",\"negateFraction\",\"nthRootOfFraction\",\"powFraction\",\"signOfFraction\",\"subtractFractions\"]",
+-   ],
+-   [
+-     0,
+-     "[\"absFraction\",\"addFractions\",\"areFractionsEqual\",\"divideFractions\",\"fractionFromBigInt\",\"isFractionGreaterThan\",\"isFractionGreaterThanOrEqualTo\",\"isFractionLessThan\",\"isFractionLessThanOrEqualTo\",\"isFractionZero\",\"makeFraction\",\"multiplyFractions\",\"negateFraction\",\"nthRootOfFraction\",\"powFraction\",\"signOfFraction\",\"subtractFractions\"]",
+-   ],
+-   [
+-     0,
+-     "[\"absFraction\",\"addFractions\",\"areFractionsEqual\",\"divideFractions\",\"fractionFromBigInt\",\"isFractionGreaterThan\",\"isFractionGreaterThanOrEqualTo\",\"isFractionLessThan\",\"isFractionLessThanOrEqualTo\",\"isFractionZero\",\"makeFraction\",\"multiplyFractions\",\"negateFraction\",\"nthRootOfFraction\",\"powFraction\",\"signOfFraction\",\"subtractFractions\"]",
+-   ],
+-   [
+-     0,
+-     "[\"addFractions\"]",
+-   ],
+-   [
+-     0,
+-     "[\"addFractions\"]",
+-   ],
++   "none",
++   "none",
++   "none",
++   "none",
++   "none",
+    "none",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+344 |       results.push(generated.length === 0 ? 'none' : await exportsOf(dir));
+345 |     }
+346 |     expect(results).toStrictEqual([
+    |                     ^
+347 |       exported(ALL_NAMES),
+348 |       exported(ALL_NAMES),
+```
+
+### [F23] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-11] a file that the run did not change adds its names
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-11\] a file that the run did not change adds its names'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-11] a file that the run did not change adds its names",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 378,
+        "column": 23,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 378
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "module": "src/migrated/rational.ts",
+-     "path": "src/migrated/rational.ts",
+-     "status": "written",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+376 |       'src/b.ts',
+377 |     ]);
+378 |     expect(generated).toStrictEqual(written);
+    |                       ^
+379 |     expect(await exportsOf(dir)).toStrictEqual(exported(['addFractions', 'multiplyFractions']));
+380 |   });
+```
+
+### [F24] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-13] a failed listing or read stops before each write and a retry writes both functions
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-13\] a failed listing or read stops before each write and a retry writes both functions'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-13] a failed listing or read stops before each write and a retry writes both functions",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ [ true, …(1) ], [ true, [] ], …(1) ] to strictly equal [ [ false, [] ], [ false, [] ], …(1) ]",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 418,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 418
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    [
+-     false,
+-     [],
++     true,
++     [
++       "/tmp/be-cli-TnzhVT/src/migrated/duration.ts",
++     ],
+    ],
+    [
+-     false,
++     true,
+      [],
+    ],
+    [
+-     false,
++     true,
+      [],
+    ],
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+416 |       results.push([ran.kind === 'ok', watch.written]);
+417 |     }
+418 |     expect(results).toStrictEqual([
+    |                     ^
+419 |       [false, []],
+420 |       [false, []],
+```
+
+### [F25] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-14] each interruption leaves no partial module and a rerun completes it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-14\] each interruption leaves no partial module and a rerun completes it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-14] each interruption leaves no partial module and a rerun completes it",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to be defined",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 434,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 434
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+432 | 
+433 |   it('[FRG-14] each interruption leaves no partial module and a rerun completes it', async () => {
+434 |     expect(rationalTemplate()).toBeDefined();
+    |                                ^
+435 |     const dir = await makeProject({ 'src/a.ts': ADD, 'src/b.ts': MULTIPLY });
+436 |     const info = await projectInfo(dir);
+```
+
+### [F26] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-15] the names option is read and copied once and a bad value is refused
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-15\] the names option is read and copied once and a bad value is refused'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-15] the names option is read and copied once and a bad value is refused",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to be defined",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 555,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 555
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+553 | 
+554 |   it('[FRG-15] the names option is read and copied once and a bad value is refused', async () => {
+555 |     expect(rationalTemplate()).toBeDefined();
+    |                                ^
+556 |     const counted = new CountedNames();
+557 |     counted.add('addFractions').add('__proto__').add('unknownName');
+```
+
+### [F27] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-15-1] FRG-15: each num and den of an operand is read once and a wrong operand is a TypeError
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-15-1\] FRG-15: each num and den of an operand is read once and a wrong operand is a TypeError'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-15-1] FRG-15: each num and den of an operand is read once and a wrong operand is a TypeError",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to be defined",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 593,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 593
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+591 | 
+592 |   it('[FRG-15-1] FRG-15: each num and den of an operand is read once and a wrong operand is a TypeError', async () => {
+593 |     expect(rationalTemplate()).toBeDefined();
+    |                                ^
+594 |     expect(
+595 |       await behaviour(`(() => {
+```
+
+### [F28] test/templates-rational.spec.ts :: cli/templates-rational > [FRG-16] each form of a module reference asks for its names
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-rational.spec.ts' --testNamePattern 'cli/templates-rational > \[FRG-16\] each form of a module reference asks for its names'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-rational.spec.ts",
+  "project": "rstest",
+  "fullName": "cli/templates-rational > [FRG-16] each form of a module reference asks for its names",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "Error",
+      "message": "ENOENT: no such file or directory, open '/tmp/be-cli-gbppp4/src/migrated/rational.ts'",
+      "topFrame": {
+        "file": "test/templates-rational.spec.ts",
+        "line": 667,
+        "column": 62,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-rational.spec.ts",
+      "line": 667
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+665 |       results.push(generated.length === 0 ? 'none' : await exportsOf(dir));
+666 |       if (index === 6) {
+667 |         expect(/^export (?:interface|type) Fraction\b/m.test(await readFileText(dir, ID))).toBe(
+    |                                                              ^
+668 |           true,
+669 |         );
+```
+
