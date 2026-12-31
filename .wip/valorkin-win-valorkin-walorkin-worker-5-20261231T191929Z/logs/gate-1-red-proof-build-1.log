@@ -1,0 +1,59 @@
+
+ NX   Running target build for 13 projects and 13 tasks they depend on:
+
+- core
+- schedule
+- config
+- kernel
+- schema
+- sql-pg
+- cache
+- lint
+- sync
+- test
+- wire
+- cli
+- kit
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run sync:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run test:typecheck  [local cache]
+✔  nx run schema:typecheck  [local cache]
+✔  nx run sql-pg:typecheck  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run schedule:typecheck  [local cache]
+✔  nx run cache:typecheck  [local cache]
+✔  nx run cli:typecheck  [local cache]
+✔  nx run wire:typecheck
+✔  nx run config:typecheck
+✔  nx run test:build
+✔  nx run schema:build
+✔  nx run sql-pg:build
+✔  nx run schedule:build
+✔  nx run sync:build
+✔  nx run cache:build
+✔  nx run wire:build
+✔  nx run kit:typecheck
+✔  nx run config:build
+✔  nx run kit:build
+✔  nx run cli:build
+
+
+
+ NX   Successfully ran target build for 13 projects and 13 tasks they depend on
+
+Nx read the output from the cache instead of running the command for 13 out of 26 tasks.
+
+Output of 26 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      39.3s
+  Cache:             13/26 hit (50%)
+  Critical path:     31.4s (5 tasks)
+  Recoverable time:  7.9s (20% of the run)
+
+  Recommendation: Increase parallelism to recover up to 7.9s → https://nx.dev/docs/concepts/ci-concepts/parallelization-distribution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=parallelization.

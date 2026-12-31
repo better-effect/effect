@@ -1,0 +1,72 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T19:35:13.816Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/green-4590/packages/tools/lint-rules"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 23,
+    "failedTests": 0,
+    "passedTests": 23,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 690,
+    "build": 130,
+    "tests": 560
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/module-state-arguments.spec.ts :: the arguments of module-state-report > [MR-16] a call without --plugin or without --glob, or with an empty one, names it and ends with 2
+- test/module-state-arguments.spec.ts :: the arguments of module-state-report > [MR-17] the counts use the segment of the first star, and the whole path when the glob has none
+- test/module-state-arguments.spec.ts :: the arguments of module-state-report > [MR-18] a change of files and ignores after the call does not change the report
+- test/module-state-arguments.spec.ts :: the arguments of module-state-report > [MR-19] a getter of the options that throws rejects the call with the thrown value
+- test/module-state-arguments.spec.ts :: the arguments of module-state-report > [MR-4590-2] a call without --public-exports, or with an empty one, names it and ends with 2
+- test/module-state-arguments.spec.ts :: the arguments of module-state-report > [MR-4590-3] a reader with no function, a Map or a list that is a string fails under --fix and writes nothing
+- test/module-state-arguments.spec.ts :: the arguments of module-state-report > [MR-20] files that are null or no array throw a TypeError at the call and write nothing, and an empty array still means the whole glob
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-01] lintFiles returns one result per file of the tree (valid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-02] a tree with nothing to read fails with the glob and the root (invalid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-03] a pattern whose files are all ignored gives the same message (invalid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-04] an ESLint failure of another kind gives its own message, not a rejection (exceptional)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-05] readFlags gives the root of --root, and the default root without it (valid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-06] an unknown option fails with the node:util text (invalid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-07] --root without a value fails with the node:util text (invalid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-08] a failing call settles at once: no rejection, no retry timer (exceptional)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-09] writeFixes rewrites a file whose result holds a fix, and lintFiles alone writes nothing (valid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-10] lintFiles with two missing patterns fails and names both (invalid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-11] writeFixes on a result whose path is a directory is a failure, not a rejection (exceptional)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-12] readFlags gives the plugin, the glob and each --ignore in order (valid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-13] loadPlugin gives the default export, and a missing file or a module that throws is a failure, not a rejection (valid, exceptional)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-14] an error whose messageTemplate getter throws is returned as a defect with that getter error (exceptional)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-4590-1] loadPublicExports gives one copy of a plain record, read once, and readFlags gives the flag (valid)
+- test/module-state-io.spec.ts :: module-state airlocks > [MSI-4590-2] each bad reader of the public exports is a failure that names the file and the cause (invalid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

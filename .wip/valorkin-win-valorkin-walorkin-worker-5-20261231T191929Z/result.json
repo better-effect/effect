@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261231T191929Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Fixed the round 2 review finding: no-module-state judges a named rest element by its element type and a setter in Readonly<…> by its parameter type. Handing f9754fc9 to code review.",
+  "verification": "Scenario: a private constant typed with a named rest element or a Readonly setter. Expected: a report when the part is mutable, none when readonly at every level. Read: the throwaway probe report (1 test, 0 failed) and module-state-readonly.spec.ts (17 tests, 0 failed), both on f4dfef31 with the same source change as a patch, before the latest merge of main. On 7be88480 with the edit: tools:typecheck, tools:lint, tools:changed-lint logs, each exit 0. Follow-up 3 says the required checks passed at f9754fc9; I read no report of them. Criteria 1 and 5: probe rows. Criteria 2, 3, 4, 6: module-state-readonly.spec.ts. Criterion 7: CI on the pushed head. Criterion 8: this round changes only tools/lint-local/readonly-type.ts.",
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "reply-thread",
+      "pr": 5771,
+      "thread": "PRRT_kwDOV_i25c7K81yJ",
+      "bodyFile": "bodies/reply.md"
+    },
+    { "kind": "resolve-thread", "pr": 5771, "thread": "PRRT_kwDOV_i25c7K81yJ" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
