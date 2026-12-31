@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-9@20261231T211501Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 4 answers both findings. An imported fixture gets one decision in all files: the CLI reads the exporter's current text in each pass, and an exporter that stays a layer holds its importers. Generated and recognized fakeClock calls use a value binding. RED starts with a small backbone in clock-layer.ts.",
+  "verification": "The director ran each report on origin/main with my patch. AC1: a test provides a partial Layer.mock and a runtime merges it; expected fakeDeps and store: () => storeFake().store; LFK-10, 77, 86, 87 pass in cli:test (r6, dbf4509f9c, 2915 tests, 0 failed). AC2: two tests with a clock each; expected one clock per run; LFK-54, 75, 79 pass in lint:test (r5, 15028e5947, 18658 tests, 0 failed) and r6. AC3: a maintainer runs the full check; expected all gates pass; partial evidence only: cli:typecheck with lint:typecheck exit 0 (r4, c3661523f2), changed-lint 46 files 0 findings (r7, 728761f245). AC4: a fixture function is passed on and a runtime merges it; expected reports and no edit; LFK-81, 82, 85, 88 pass in r5 and r6. AC5: a foreign Layer or a parameter with the same name; expected output as today; LFK-83, 89 and all existing lint and cli tests pass. AC6: the codemod runs twice with type-only imports; expected stable text and tsc exit 0; LFK-50, 75, 86, 87 pass in r6. RED, tests only (r8 and r9, b3ca4e6b3f): 26/48 two-clocks, 20/48 fake-deps-uses, 52/122 fake-deps, 22/40 fake-clock, 2/94 time-characterization, 4/4 and 27/29 codemod specs fail as planned. Backbone alone (r9, 728761f245): lint:typecheck, lint:lint and changed-lint exit 0; wide-node 18/18 passes. Plan-base check: exit 0, no listed file changed, for the old body at b3ca4e6b. Not run: pnpm check as a whole, format-check, lint:lint and the tools tests on the final source, the four generators. After r7 only the title of LFK-80 changed; the changeset was linted only with an earlier draft.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
