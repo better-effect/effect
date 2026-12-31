@@ -4,11 +4,11 @@ import type { MissingOptionCounts } from '../report-model.ts';
 import type { CheckFinding } from '../types.ts';
 import type { OptionFile } from './migration-report.ts';
 
-const OPTIONS = {
-  all: { name: 'concurrency', written: 'concurrency: 1' },
-  wire: { name: 'onBuildFailure', written: "onBuildFailure: 'keep'" },
-  airlock: { name: 'retryOnError', written: 'retryOnError: false' },
-} as const;
+const OPTIONS = Object.freeze({
+  all: Object.freeze({ name: 'concurrency', written: 'concurrency: 1' }),
+  wire: Object.freeze({ name: 'onBuildFailure', written: "onBuildFailure: 'keep'" }),
+  airlock: Object.freeze({ name: 'retryOnError', written: 'retryOnError: false' }),
+});
 
 function messageOf(name: CallWithoutOption['name']): string {
   const option = OPTIONS[name];

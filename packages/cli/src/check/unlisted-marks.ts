@@ -1,6 +1,7 @@
 import { idempotentCalls } from '../idempotent-marks.ts';
 import type { IdempotentCall } from '../idempotent-marks.ts';
 import { REPORT_DIR } from '../report-model.ts';
+import type { CheckFinding } from '../types.ts';
 import type { MarkedCall, MarkedFile } from './migration-report.ts';
 
 type Matches = (call: IdempotentCall, mark: MarkedCall) => boolean;
@@ -36,7 +37,7 @@ function messageOf(name: string): string {
   return `\`idempotent(\` in \`${name}\` was written by the last upgrade, but ${REPORT_DIR}/report.json does not list it. Check that the call is safe to repeat, then add it to \`idempotentMarks\` in that report.`;
 }
 
-export function unlistedMarkFindings(text: string, marked: MarkedFile) {
+export function unlistedMarkFindings(text: string, marked: MarkedFile): readonly CheckFinding[] {
   return unlistedCalls(text, marked).map((call) => ({
     rule: 'CK-18',
     file: marked.file,
