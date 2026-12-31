@@ -17,6 +17,7 @@ const contents: Readonly<Record<GeneratedModuleID, string>> = {
   'src/migrated/flip.ts': 'the flip helper',
   'src/migrated/duration.ts': 'the duration parser',
   'src/migrated/log.ts': 'the console logger',
+  'src/migrated/rational.ts': 'exact fractions',
 };
 
 assert.equal(contents['src/migrated/flip.ts'], 'the flip helper');

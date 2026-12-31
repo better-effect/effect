@@ -267,6 +267,10 @@ describe('lint public entry', () => {
     expect(names.toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 
+  it('[RAT-28] the plugin registers migrate-rational', () => {
+    expect(Object.keys(plugin.rules)).toContain('migrate-rational');
+  });
+
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
     expect(registry['kernel-boundary']).toBe(kernelBoundaryRule);
   });
