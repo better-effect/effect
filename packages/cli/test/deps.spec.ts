@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { causeOf } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
@@ -85,8 +84,8 @@ function changeWith(fields: Readonly<Record<string, string>>): unknown {
 }
 
 async function rejectionOf(run: Promise<unknown>): Promise<Error | undefined> {
-  const settled = await attempt(async () => await run);
-  const reason: unknown = settled.kind === 'ok' ? undefined : causeOf(settled);
+  const result = await attempt(async () => await run);
+  const reason: unknown = result.kind === 'failure' ? result.error : undefined;
   return reason instanceof Error ? reason : undefined;
 }
 
@@ -413,5 +412,42 @@ describe('deps', () => {
       install: false,
     });
     expect(again.changes).toStrictEqual([]);
+  });
+
+  it('[DEPS-02] removing the runner plugin adds vitest to devDependencies', async () => {
+    const dir = await makeProject({
+      'package.json': JSON.stringify({ devDependencies: { '@effect/vitest': '^1.0.0' } }),
+    });
+    const plan = planDependencies(await projectInfo(dir), [], REGISTRY, { install: false });
+    expect(plan.changes).toStrictEqual([
+      { name: '@effect/vitest', field: 'devDependencies', action: 'removed', spec: '^1.0.0' },
+      { name: 'vitest', field: 'devDependencies', action: 'added', spec: '^5.0.0' },
+    ]);
+  });
+
+  it('[DEPS-03] [regression] a declared vitest keeps its range, also as a peer', async () => {
+    for (const field of ['devDependencies', 'peerDependencies'] as const) {
+      const manifest = {
+        devDependencies: { '@effect/vitest': '^1.0.0' },
+        peerDependencies: {},
+      };
+      Object.assign(manifest[field], { vitest: '^4.0.0' });
+      const dir = await makeProject({ 'package.json': JSON.stringify(manifest) });
+      const plan = planDependencies(await projectInfo(dir), [], REGISTRY, { install: false });
+      expect(plan.changes).toStrictEqual([
+        { name: '@effect/vitest', field: 'devDependencies', action: 'removed', spec: '^1.0.0' },
+      ]);
+    }
+  });
+
+  it('[DEPS-04] [regression] a plugin that a file still imports stays and adds no vitest', async () => {
+    const dir = await makeProject({
+      'package.json': JSON.stringify({ devDependencies: { '@effect/vitest': '^1.0.0' } }),
+    });
+    const plan = planDependencies(await projectInfo(dir), [], REGISTRY, {
+      install: false,
+      stillImported: ['@effect/vitest'],
+    });
+    expect(plan.changes).toStrictEqual([]);
   });
 });
