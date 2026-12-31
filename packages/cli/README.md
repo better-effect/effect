@@ -91,9 +91,9 @@ The section stands between these two lines:
 <!-- better-effect:end -->
 ```
 
-The next run replaces the text between them, so do not write your own text there. The rest of the file stays as it is. A file with broken markers, a file that is not UTF-8, a link that leads out of the project and a skill of your own are not changed, and a note says why.
+The next run replaces the text between them, so do not write your own text there. The rest of the file stays as it is. A file with broken markers, a file that is not UTF-8, a link that leads out of the project, a path whose place in the project cannot be verified, a skill and an agent file that are the same file, and a skill of your own are not changed, and a note says why.
 
-To undo it, delete the section and the `better-effect` skill folder.
+To undo files that the upgrade created, delete those files only: a new agent file, and `better-effect/SKILL.md` under the skill folder of that agent. Do not delete the skill folder. It can hold a skill of your own and other files. When the agent file already had text, remove the marked section, from the start marker through the end marker, and the blank line before it. The text outside that section stays as it was.
 
 ## upgrade: the lines of the migration report
 
