@@ -250,6 +250,32 @@ describe('codemod over Rational', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
+  for (const [id, step] of [
+    ['RAT-26-1', 'Rational.negate'],
+    ['RAT-26-2', 'Rational.sum(b)'],
+    ['RAT-26-3', 'Rational.format'],
+    ['RAT-26-4', 'Rational.divide(b)'],
+  ] as const) {
+    it(
+      `[${id}] an offending pipe step blocks a safe use in the same file`,
+      async () => {
+        const source = lines(
+          "import { Rational, pipe } from 'effect';",
+          `pipe(a, ${step});`,
+          'export const kept = Rational.abs(a);',
+        );
+        const { text, result } = await migrate(source);
+        expect(text).toBe(source);
+        expect(placed(result)).toStrictEqual([
+          '1:20 migrate-imports:fallbackModule',
+          '2:9 migrate-pipe:manualPipeArg',
+          '3:21 migrate-rational:fallbackMixedFile',
+        ]);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
+  }
+
   it(
     '[RAT-27] a use beside the offending step keeps its member or shape report',
     async () => {
