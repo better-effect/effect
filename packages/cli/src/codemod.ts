@@ -37,6 +37,8 @@ import type { FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
+export type CodemodFormat = 'project' | 'none';
+
 export interface CodemodOptions {
   readonly cwd: string;
   readonly files: readonly string[];
@@ -44,6 +46,7 @@ export interface CodemodOptions {
   readonly maxPasses?: number;
   readonly ruleOptions?: Readonly<Record<string, unknown>>;
   readonly plugin?: ESLint.Plugin;
+  readonly format?: CodemodFormat;
 }
 
 export interface CodemodResult {

@@ -5,7 +5,7 @@ export type { Exec, ExecOptions, ExecResult, Fs, Git, Io } from './ports.ts';
 export { DEFAULT_MAX_PASSES } from './codemod-rules.ts';
 export type { CodemodWriteError } from './codemod-rules.ts';
 export { runCodemod } from './codemod.ts';
-export type { CodemodOptions, CodemodResult } from './codemod.ts';
+export type { CodemodFormat, CodemodOptions, CodemodResult } from './codemod.ts';
 export { TEMPLATES, generateModules } from './generate.ts';
 export type { Template } from './generate.ts';
 export { buildGraph, compose, findEntries } from './compose.ts';

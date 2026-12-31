@@ -1,7 +1,8 @@
+import type { Op, RunContext } from '@better-effect/core';
 import { notImplemented } from '@better-effect/kernel';
 import type { ExitCode } from '../exit-codes.ts';
 import type { Ports } from '../ports.ts';
-import type { SiteOutcome } from '../report.ts';
+import type { SiteOutcome } from '../report-model.ts';
 import type { UpgradeOptions } from '../upgrade.ts';
 
 export interface PlanFile {
@@ -28,15 +29,22 @@ export interface PlanOutput {
   readonly generated: {
     readonly airlocks: readonly string[];
     readonly helpers: readonly string[];
+    readonly policies?: string;
   };
   readonly notes: readonly string[];
+}
+
+export interface PlanResult {
+  readonly exitCode: ExitCode;
+  readonly text: string;
 }
 
 export const runPlan: (
   options: UpgradeOptions,
   ports: Ports,
   format: 'text' | 'json',
-) => Promise<{ readonly exitCode: ExitCode; readonly text: string }> = notImplemented;
+  context?: RunContext,
+) => Op<PlanResult> = notImplemented;
 
 export const planFailureLine: (exitCode: ExitCode, failure: string | undefined) => string =
   notImplemented;
