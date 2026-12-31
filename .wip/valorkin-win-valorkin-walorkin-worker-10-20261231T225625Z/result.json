@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261231T225625Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested in round 4, with two critical findings and two notes. A Layer.succeed that is provided and merged stays a layer but is still passed to run as deps. A test clock inside a type wrapper is taken for deps, and its runs are not reported. Both findings of round 3 are fixed.",
+  "verification": "The verdict holds a table with a user scenario, the expected result and the evidence for each of the six criteria. I read the plan, the earlier verdicts and answers, the planner's full patch (result-7.json of run walorkin-worker-9@20261231T211501Z) and the rule sources of migrate-run, migrate-services and migrate-time on main. inputs/plan-base-check.txt: exit code 0, no listed file changed. inputs/changed-lint.txt: exit code 1, 5 findings, all removed by the plan. inputs/test-report-r1.md: the throwaway spec probe-held-layers.spec.ts on origin/main 728761f245, exit code 0, 32 tests, 0 failed; it pins the wrong rewrites that both findings name. The probe ran the rules of main; that the planned source keeps these results is from reading. The logs of the planner's runs show lint:test 18658 passed, cli:test 2915 passed, cli:typecheck exit 0 and changed-lint 46 files with 0 findings. I did not run these again, and pnpm check did not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": []
+  }
+}
