@@ -208,6 +208,8 @@ describe('codemod over Rational', () => {
       const { dir, text, result } = await migrate(source);
       expect(result.maxPassesReached).toBe(false);
       expect(text).toContain("export const main = op('main')(async () => addFractions(a, a));");
+      expect(text).toContain('declare const a: Fraction;');
+      expect(text).not.toContain('Rational');
       expect(text.split('\n').filter((line) => line.endsWith(FROM))).toStrictEqual([
         `import type { Fraction } ${FROM}`,
         `import { addFractions } ${FROM}`,
