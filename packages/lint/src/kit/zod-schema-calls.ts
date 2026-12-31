@@ -1,6 +1,8 @@
 import type { Context } from '@oxlint/plugins';
-import { entityPath, identifierName, isRecord } from './ast.ts';
+import { entityPath } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { keyName } from './failure-provenance.ts';
+import { unwrapped } from './local-binding.ts';
 import { resolvesToImport, scopeOf } from './imports.ts';
 import { isModuleRoot } from './zod-imports.ts';
 
@@ -174,7 +176,7 @@ function continuationKindOf(
   bindings: ReadonlyMap<string, string>,
   callee: NodeRecord,
 ): SchemaKind | undefined {
-  const method = identifierName(callee['property']);
+  const method = keyName(callee);
   if (callee['computed'] === true || method === undefined) return undefined;
   const receiver = miniSchemaKind(context, bindings, callee['object']);
   if (receiver === undefined) return undefined;
@@ -187,10 +189,13 @@ export function miniSchemaKind(
   bindings: ReadonlyMap<string, string>,
   node: unknown,
 ): SchemaKind | undefined {
-  if (!isRecord(node) || node['type'] !== 'CallExpression' || !isRecord(node['callee'])) {
+  let call = unwrapped(node);
+  if (call?.['type'] === 'ChainExpression') call = unwrapped(call['expression']);
+  if (call?.['type'] !== 'CallExpression') {
     return undefined;
   }
-  const callee = node['callee'];
+  const callee = unwrapped(call['callee']);
+  if (callee === undefined) return undefined;
   if (callee['type'] === 'MemberExpression') {
     const continued = continuationKindOf(context, bindings, callee);
     if (continued !== undefined) return continued;

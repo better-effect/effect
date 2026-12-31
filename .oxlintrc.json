@@ -592,6 +592,8 @@
     "@better-effect/no-race-with-sleep": "warn",
     "@better-effect/no-settled-as-catch": "warn",
     "@better-effect/no-unchecked-path": "error",
+    "@better-effect/no-zod-classic-in-mini": "error",
+    "@better-effect/prefer-zod-mini": ["warn", { "validator": "zod/mini" }],
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",

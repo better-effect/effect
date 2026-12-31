@@ -1,13 +1,8 @@
 import type { Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import {
-  CLASSIC_ZOD_SPECIFIERS,
-  MINI_ZOD_SPECIFIERS,
-  valueImportsFrom,
-} from '../kit/zod-imports.ts';
+import { MINI_ZOD_SPECIFIERS, reportClassicImports, valueImportsFrom } from '../kit/zod-imports.ts';
 
 export type ZodValidator = 'zod' | 'zod/mini';
 
@@ -51,13 +46,7 @@ export const preferZodMiniRule: YagniRule = Object.freeze(
         Program(program: Node): void {
           if (validator !== 'zod/mini') return;
           if (valueImportsFrom(program, MINI_ZOD_SPECIFIERS).length > 0) return;
-          for (const { source, declaration } of valueImportsFrom(program, CLASSIC_ZOD_SPECIFIERS)) {
-            context.report({
-              node: asNode(declaration),
-              messageId: 'classicImport',
-              data: { source },
-            });
-          }
+          reportClassicImports(context, program, 'classicImport');
         },
       };
     },

@@ -1,5 +1,5 @@
-import type { Node } from '@oxlint/plugins';
-import { nameOrValueOf, nodesOf, stringTextOf } from './ast.ts';
+import type { Context, Node } from '@oxlint/plugins';
+import { asNode, nameOrValueOf, nodesOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { importDeclarations } from './imports.ts';
 
@@ -36,6 +36,12 @@ export function valueImportsFrom(
     if (source === undefined || !specifiers.includes(source)) return [];
     return isValueDeclaration(declaration) ? [{ source, declaration }] : [];
   });
+}
+
+export function reportClassicImports(context: Context, program: Node, messageId: string): void {
+  for (const { source, declaration } of valueImportsFrom(program, CLASSIC_ZOD_SPECIFIERS)) {
+    context.report({ node: asNode(declaration), messageId, data: { source } });
+  }
 }
 
 function importedNameOf(specifier: NodeRecord): string | undefined {

@@ -1,14 +1,16 @@
 import type { Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode, asRecord, identifierName, isRecord } from '../kit/ast.ts';
+import { asNode, isRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { keyName } from '../kit/failure-provenance.ts';
+import { unwrapped } from '../kit/local-binding.ts';
 import { miniSchemaKind } from '../kit/zod-schema-calls.ts';
 import type { SchemaKind } from '../kit/zod-schema-calls.ts';
 import {
-  CLASSIC_ZOD_SPECIFIERS,
   MINI_ZOD_SPECIFIERS,
   miniValueBindings,
+  reportClassicImports,
   valueImportsFrom,
 } from '../kit/zod-imports.ts';
 
@@ -73,19 +75,13 @@ export const noZodClassicInMiniRule: YagniRule = Object.freeze(
         Program(program: Node): void {
           bindings = miniValueBindings(program);
           if (valueImportsFrom(program, MINI_ZOD_SPECIFIERS).length === 0) return;
-          for (const { source, declaration } of valueImportsFrom(program, CLASSIC_ZOD_SPECIFIERS)) {
-            context.report({
-              node: asNode(declaration),
-              messageId: 'classicImportBesideMini',
-              data: { source },
-            });
-          }
+          reportClassicImports(context, program, 'classicImportBesideMini');
         },
         CallExpression(node: Node): void {
-          const callee = asRecord(node)['callee'];
-          if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
-          if (callee['computed'] === true) return;
-          const method = identifierName(callee['property']);
+          const call = unwrapped(node);
+          const callee = call === undefined ? undefined : unwrapped(call['callee']);
+          if (callee?.['type'] !== 'MemberExpression') return;
+          const method = keyName(callee);
           if (method === undefined || !isRecord(callee['property'])) return;
           const kind = miniSchemaKind(context, bindings, callee['object']);
           const form = kind === undefined ? undefined : formOf(method, kind);
