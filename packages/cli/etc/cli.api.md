@@ -259,7 +259,7 @@ export const COMMANDS: readonly string[];
 export function compareTests(before: TestRun, after: TestRun): TestComparison;
 
 // @public (undocumented)
-export const compose: (project: ProjectInfo, ports: Ports) => Op<ComposeResult>;
+export const compose: (project: ProjectInfo, ports: Ports, policiesFile?: string) => Op<ComposeResult>;
 
 // @public (undocumented)
 export interface ComposeFallback {
@@ -611,7 +611,7 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'src/migrated/event-log.ts' | 'src/migrated/bun-sqlite.ts' | 'src/migrated/pool.ts' | 'src/migrated/entity-registry.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/mssql.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'src/migrated/event-log.ts' | 'src/migrated/bun-sqlite.ts' | 'src/migrated/pool.ts' | 'src/migrated/entity-registry.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/mssql.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts' | 'airlocks/policies.ts';
 
 // @public (undocumented)
 export interface GeneratedNameRow {
@@ -1152,6 +1152,7 @@ export function renderMarkdown(report: MigrationReport): string;
 // @public (undocumented)
 export const repairLoop: (project: ProjectInfo, ports: Ports, options?: {
     readonly maxRounds?: number;
+    readonly policiesFile?: string;
 }) => Op<RepairResult>;
 
 // @public (undocumented)
@@ -1440,6 +1441,7 @@ export interface Template {
     text: (options: {
         readonly importStyle: ImportStyle;
         readonly extension: ImportExtension;
+        readonly policiesImport?: './policies' | '../src/policies';
     }) => string;
 }
 

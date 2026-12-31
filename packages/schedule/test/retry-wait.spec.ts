@@ -1,4 +1,5 @@
 import { op, run } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
@@ -127,6 +128,17 @@ describe('schedule/retry', () => {
     expect(() => retry(s.op, { times: Number.NEGATIVE_INFINITY })).toThrow(RangeError);
     expect(() => retry(s.op, { policy: () => 0 })).not.toThrow();
     expect(s.runs()).toBe(0);
+  });
+
+  it('[RWT-01] [regression] an attempt that returns aborted is not retried when the caller did not abort', async () => {
+    let started = 0;
+    const quitting: Op<never> = async () => {
+      started += 1;
+      return Promise.resolve({ kind: 'aborted', reason: 'quit' });
+    };
+    const outcome = await run(retry(quitting, { times: 3 }));
+    expect(started).toBe(1);
+    expect(outcome).toEqual({ kind: 'defect', defect: 'quit' });
   });
 
   it('[new] an aborted attempt is not retried', async () => {

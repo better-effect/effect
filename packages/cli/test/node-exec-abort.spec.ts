@@ -243,6 +243,7 @@ async function abortedCodemod(
     'package.json': JSON.stringify({ name: 'sample' }),
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
     'src/index.ts': SOURCE,
+    'src/policies.ts': 'export const network = {} as const;\n',
   });
   const controller = cancellation();
   const ports: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit };
@@ -272,7 +273,7 @@ async function abortedCodemod(
 
 describe('upgrade abort with the Node ports', () => {
   it(
-    '[NEA-12] a git status that fails after the abort counts as rewritten files',
+    '[NEA-12] [regression] a git status that fails after the abort counts as rewritten files',
     async () => {
       const { ending, source, written } = await abortedCodemod(
         (project, flag, stop) => async (_options, ports) => {
@@ -293,7 +294,7 @@ describe('upgrade abort with the Node ports', () => {
   );
 
   it(
-    '[NEA-13] a git status that succeeds with no output after the abort records no rewritten files',
+    '[NEA-13] [regression] a git status that succeeds with no output after the abort records no rewritten files',
     async () => {
       const { ending, source, written } = await abortedCodemod(
         (_project, _flag, stop) => async () => {
