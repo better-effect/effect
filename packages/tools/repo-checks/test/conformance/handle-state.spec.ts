@@ -5,7 +5,7 @@ import { memo } from '@better-effect/cache';
 import { op, panic, run, scope } from '@better-effect/core';
 import { fakeClock } from '@better-effect/kernel';
 import type { Receiver, Sender } from '@better-effect/sync';
-import { channel, gate, semaphore, taskMap } from '@better-effect/sync';
+import { channel, gate, semaphore, taskMap, topic } from '@better-effect/sync';
 import { isNamedDeclaration } from '@better-effect/tools-io/typescript-source';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
@@ -35,7 +35,9 @@ const HANDLE_STATE: readonly StateRow[] = Object.freeze([
   { packageName: 'sync', handle: 'Receiver', member: 'size', provedIn: THIS_SPEC },
   { packageName: 'sync', handle: 'Semaphore', member: 'available', provedIn: THIS_SPEC },
   { packageName: 'sync', handle: 'Sender', member: 'closed', provedIn: THIS_SPEC },
+  { packageName: 'sync', handle: 'Subscription', member: 'size', provedIn: THIS_SPEC },
   { packageName: 'sync', handle: 'TaskMap', member: 'size', provedIn: THIS_SPEC },
+  { packageName: 'sync', handle: 'Topic', member: 'closed', provedIn: THIS_SPEC },
 ]);
 
 const INPUT_MEMBERS: readonly string[] = Object.freeze([]);
@@ -405,6 +407,32 @@ describe('[conformance] state a user reads on a handle changes only between task
     expect(stretch(() => sem.available)).toStrictEqual(same(1));
     await ended;
     expect(sem.available).toBe(2);
+  });
+
+  it('[HSS-282-1] Subscription.size holds until a queued publish runs', async () => {
+    const hub = topic<number>(3);
+    using sub = hub.subscribe();
+    const publishLater = async (): Promise<void> => {
+      await Promise.resolve();
+      expect(hub.tryPublish(2)).toBe(true);
+    };
+    expect(hub.tryPublish(1)).toBe(true);
+    const published = publishLater();
+    expect(stretch(() => sub.size)).toStrictEqual(same(1));
+    await published;
+    expect(sub.size).toBe(2);
+  });
+
+  it('[HSS-282-2] Topic.closed holds until a queued close runs', async () => {
+    const hub = topic<number>(1);
+    const closeLater = async (): Promise<void> => {
+      await Promise.resolve();
+      expect(hub.close()).toBe(true);
+    };
+    const ended = closeLater();
+    expect(stretch(() => hub.closed)).toStrictEqual(same(false));
+    await ended;
+    expect(hub.closed).toBe(true);
   });
 
   it('[HSS-15] [regression] a second handle of one package is reported with its handle and member', () => {

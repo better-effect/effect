@@ -94,11 +94,12 @@ async function topics() {
   {
     using sub = t.subscribe();
     expectType<Subscription<Job>>()(sub);
-    expectType<Job | undefined>()(await sub.receive(signal));
+    expectType<Job | undefined>()(await sub.receive({ signal }));
+    expectType<Job[]>()(sub.tryReceiveAll({ max: 1 }));
     expectType<number>()(sub.size);
     expectType<unknown>()(sub.closeReason);
   }
-  expectType<Promise<boolean>>()(t.publish({ id: "1" }, signal));
+  expectType<Promise<boolean>>()(t.publish({ id: "1" }, { signal }));
   expectType<number>()(t.subscribers);
   expectType<unknown>()(t.closeReason);
   // @ts-expect-error capacity is required
