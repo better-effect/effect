@@ -2,6 +2,7 @@ import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import type { GateMiss } from '../src/harness.ts';
 import { BenchError } from '../src/bench/types.ts';
+import type { Ports } from '../src/ports.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
 import { harnessResult } from './support/harness-result.ts';
@@ -49,6 +50,10 @@ function stagesWith(
     },
   );
   return { ...base, harness, ...override };
+}
+
+function stagesWithRealHarness(): Partial<UpgradeStages> {
+  return fakeStages([], { findings: 0 }, { codemodChanged: [], generated: [], install: INSTALLED });
 }
 
 async function runWith(
@@ -132,11 +137,45 @@ describe('upgrade with a benchmark that misses a regression limit', () => {
     expect(missesOf(JSON.parse(textOf(world, 'harness.json')))).toStrictEqual([BUNDLE_MISS]);
   });
 
+  it('[UPBE-11] upgrade hands the exports source to the generated benchmark config and its build', async () => {
+    const world = formatterWorld([], []);
+    world.files.set(
+      inSrc('package.json'),
+      JSON.stringify({
+        name: 'app',
+        dependencies: { effect: '3.0.0' },
+        exports: './dist/widget.js',
+      }),
+    );
+    world.files.set(inSrc('src/widget.ts'), 'export const widget = 1;\n');
+    const configs: string[] = [];
+    const { fs } = world.ports;
+    const ports: Ports = {
+      ...world.ports,
+      fs: {
+        ...fs,
+        writeText: async (path, content) => {
+          if (path.endsWith('/rslib.be-bench.config.ts')) {
+            configs.push(content.split('\n')[0] ?? '');
+          }
+          await fs.writeText(path, content);
+        },
+      },
+    };
+    await valueOfOp(upgrade({ ...FAKE_BASE, bench: true, stages: stagesWithRealHarness() }, ports));
+
+    expect(configs).toStrictEqual(['const entry = {"widget":"src/widget.ts"};']);
+    expect(
+      world.execCalls
+        .filter((call) => call.args.includes('build'))
+        .map(({ command, args }) => [command, ...args.slice(-3)]),
+    ).toStrictEqual([['node', 'build', '-c', 'rslib.be-bench.config.ts']]);
+  });
+
   it('[UPBE-12] an exhausted entry search writes its exact message to both migration reports and exits 2', async () => {
     const world = formatterWorld([], []);
-    const stages = stagesWith(async () =>
-      Promise.reject(new BenchError('entry/missing', 2, ENTRY_MISS)),
-    );
+    world.files.delete(inSrc('src/index.ts'));
+    const stages = stagesWithRealHarness();
     const code = await valueOfOp(upgrade({ ...FAKE_BASE, bench: true, stages }, world.ports));
     const report: unknown = JSON.parse(textOf(world, 'report.json'));
 

@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { rejectionOf } from '../../../kernel/test/support/thrown-by.ts';
@@ -5,7 +6,7 @@ import { brotliSize, gzipSize, measureBundles, readEntries } from '../../src/ben
 import { BenchError } from '../../src/bench/types.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
-import { cleanupProjects, makeProject, readFileText, realPorts } from '../support/project.ts';
+import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
 import { valueOfOp } from '../support/op-value.ts';
 
 const SIDE: Worktree = { path: '/w', gitSha: 'aaa111' };
@@ -110,8 +111,25 @@ describe('bench bundle', () => {
     expect(entries).toStrictEqual({ index: './src/index.ts' });
   });
 
-  it('[UPBE-09] [regression] a missing module source falls through to the available main source', async () => {
+  it('[bench-bundle] without a bundler config the entry comes from package.json main', async () => {
     const withMain = await makeProject({
+      'package.json': JSON.stringify({ name: 'x', main: 'dist/lambda.mjs' }),
+      'src/lambda.ts': 'export const lambda = 1;\n',
+    });
+    expect(await valueOfOp(readEntries({ path: withMain, gitSha: 'x' }, realPorts))).toStrictEqual({
+      lambda: 'src/lambda.ts',
+    });
+    const without = await makeProject({
+      'package.json': JSON.stringify({ name: 'x' }),
+      'src/index.ts': 'export const index = 1;\n',
+    });
+    expect(await valueOfOp(readEntries({ path: without, gitSha: 'x' }, realPorts))).toStrictEqual({
+      index: 'src/index.ts',
+    });
+  });
+
+  it('[UPBE-09] [regression] a missing module source falls through to the available main source', async () => {
+    const dir = await makeProject({
       'package.json': JSON.stringify({
         exports: {},
         module: 'dist/absent.js',
@@ -120,15 +138,8 @@ describe('bench bundle', () => {
       'src/worker.ts': 'export const worker = 1;\n',
       'src/index.ts': 'export const index = 1;\n',
     });
-    expect(await valueOfOp(readEntries({ path: withMain, gitSha: 'x' }, realPorts))).toStrictEqual({
+    expect(await valueOfOp(readEntries({ path: dir, gitSha: 'x' }, realPorts))).toStrictEqual({
       worker: 'src/worker.ts',
-    });
-    const without = await makeProject({
-      'package.json': JSON.stringify({ name: 'x', main: 'dist/lambda.mjs' }),
-      'src/lambda.ts': 'export const lambda = 1;\n',
-    });
-    expect(await valueOfOp(readEntries({ path: without, gitSha: 'x' }, realPorts))).toStrictEqual({
-      lambda: 'src/lambda.ts',
     });
   });
 
@@ -142,8 +153,8 @@ describe('bench bundle', () => {
             import: { default: './dist/widget.js' },
           },
         },
-        module: './dist/module.js',
-        main: './dist/index.js',
+        module: './dist/other.js',
+        main: './dist/other.js',
       }),
       'src/types.d.ts': '',
       'src/other.ts': '',
@@ -168,10 +179,11 @@ describe('bench bundle', () => {
   it('[UPBE-03] an unavailable export source falls through to module before main', async () => {
     const dir = await makeProject({
       'package.json': JSON.stringify({
-        exports: { '.': { require: './dist/missing.js' } },
+        exports: { require: './dist/missing.js', node: './dist/other.js' },
         module: './dist/client.js',
         main: './dist/server.js',
       }),
+      'src/other.ts': '',
       'src/client.ts': '',
       'src/server.ts': '',
     });
@@ -182,7 +194,7 @@ describe('bench bundle', () => {
 
   it('[UPBE-04] a require export maps a cjs target to its source', async () => {
     const dir = await makeProject({
-      'package.json': JSON.stringify({ exports: { '.': { require: './dist/worker.cjs' } } }),
+      'package.json': JSON.stringify({ exports: { require: './dist/worker.cjs' } }),
       'src/worker.ts': '',
     });
     expect(await valueOfOp(readEntries({ path: dir, gitSha: 'x' }, realPorts))).toStrictEqual({
@@ -200,24 +212,21 @@ describe('bench bundle', () => {
       'src/server.ts',
       'index.ts',
     ];
-    for (let index = 0; index < names.length; index += 1) {
-      const available = names.slice(index);
-      const files = Object.fromEntries(available.map((name) => [name, '']));
-      const dir = await makeProject({
-        'package.json': JSON.stringify({
-          exports: { './sub': './dist/sub.js' },
-          module: '',
-          main: './dist/missing.js',
-        }),
-        'src/sub.ts': '',
-        ...files,
-      });
-      const name = names[index] ?? '';
-      const entry =
-        name === 'index.ts' ? 'index' : (name.split('/').at(-1)?.replace('.ts', '') ?? '');
+    const dir = await makeProject({
+      'package.json': JSON.stringify({
+        exports: { './sub': './dist/sub.js' },
+        module: '',
+        main: './dist/missing.js',
+      }),
+      'src/sub.ts': '',
+      ...Object.fromEntries(names.map((name) => [name, ''])),
+    });
+    for (const name of names) {
+      const entry = name.split('/').at(-1)?.replace('.ts', '') ?? '';
       expect(await valueOfOp(readEntries({ path: dir, gitSha: 'x' }, realPorts))).toStrictEqual({
         [entry]: name,
       });
+      await realPorts.fs.remove(join(dir, name));
     }
   });
 
@@ -240,7 +249,7 @@ describe('bench bundle', () => {
   });
 
   it('[UPBE-07] a rejected manifest read is propagated unchanged', async () => {
-    const dir = await makeProject({ 'package.json': '{}' });
+    const dir = await makeProject({ 'package.json': '{}', 'src/index.ts': '' });
     const failure = new Error('read denied');
     const fs = { ...realPorts.fs, readText: async () => Promise.reject(failure) };
     const error = await rejectionOf(
@@ -267,23 +276,33 @@ describe('bench bundle', () => {
     const dir = await makeProject({
       'package.json': JSON.stringify({
         exports: './dist/my app.js',
-        module: './dist/my app.js',
-        main: './dist/my app.js',
+        module: 'dist/my app.mjs',
       }),
     });
-    const error = await rejectionOf(valueOfOp(readEntries({ path: dir, gitSha: 'x' }, realPorts)));
+    let probes = 0;
+    const fs = {
+      ...realPorts.fs,
+      exists: async (path: string) => {
+        if (path === join(dir, 'src/my app.ts')) probes += 1;
+        return realPorts.fs.exists(path);
+      },
+    };
+    const error = await rejectionOf(
+      valueOfOp(readEntries({ path: dir, gitSha: 'x' }, { ...realPorts, fs })),
+    );
     expect(error instanceof Error ? error.message : '').toBe(
       'no entry found to bundle (tried the rslib config, package.json exports/module/main, src/my app.ts, src/index.ts, src/app.ts, src/main.ts, src/lambda.ts, src/handler.ts, src/server.ts, index.ts)',
     );
+    expect(probes).toBe(1);
   });
 
   it('[UPBE-15] a rejected source existence probe is propagated unchanged', async () => {
-    const dir = await makeProject({ 'package.json': '{}', 'src/index.ts': '' });
+    const dir = await makeProject({ 'package.json': '{}', 'src/app.ts': '' });
     const failure = new Error('probe denied');
     const fs = {
       ...realPorts.fs,
       exists: async (path: string) =>
-        path.endsWith('/src/index.ts') ? Promise.reject(failure) : realPorts.fs.exists(path),
+        path === join(dir, 'src/index.ts') ? Promise.reject(failure) : realPorts.fs.exists(path),
     };
     const error = await rejectionOf(
       valueOfOp(readEntries({ path: dir, gitSha: 'x' }, { ...realPorts, fs })),
@@ -314,10 +333,10 @@ describe('bench bundle', () => {
     expect({ pathReads, fsReads }).toStrictEqual({ pathReads: 1, fsReads: 1 });
   });
 
-  it('[UPBE-17] export conditions use import before default and require', async () => {
+  it('[UPBE-17] an empty import condition is skipped and default wins over require', async () => {
     const dir = await makeProject({
       'package.json': JSON.stringify({
-        exports: { '.': { import: '', default: './dist/client.js', require: './dist/other.js' } },
+        exports: { import: '', require: './dist/other.js', default: './dist/client.js' },
       }),
       'src/client.ts': '',
       'src/other.ts': '',
@@ -362,85 +381,53 @@ describe('bench bundle', () => {
 
   it('[UPBE-21] declaration-only conditions are skipped before module main and conventional sources', async () => {
     const names = ['src/worker.ts', 'src/server.ts', 'src/index.ts'];
-    for (let index = 0; index < names.length; index += 1) {
-      const dir = await makeProject({
-        'package.json': JSON.stringify({
-          exports: {
-            '.': { types: { import: './dist/widget.d.ts' }, 'types@>=5.2': './dist/widget.d.ts' },
-          },
-          module: './dist/worker.js',
-          main: './dist/server.js',
-        }),
-        'src/widget.d.ts': '',
-        ...Object.fromEntries(names.slice(index).map((name) => [name, ''])),
-      });
-      const selected = names[index] ?? '';
+    const dir = await makeProject({
+      'package.json': JSON.stringify({
+        exports: {
+          '.': { types: { import: './dist/widget.d.ts' }, 'types@>=5.2': './dist/widget.d.ts' },
+        },
+        module: './dist/worker.js',
+        main: './dist/server.js',
+      }),
+      'src/widget.d.ts': '',
+      'src/widget.ts': '',
+      ...Object.fromEntries(names.map((name) => [name, ''])),
+    });
+    for (const selected of names) {
       const entry = selected.split('/').at(-1)?.replace('.ts', '') ?? '';
       expect(await valueOfOp(readEntries({ path: dir, gitSha: 'x' }, realPorts))).toStrictEqual({
         [entry]: selected,
       });
+      await realPorts.fs.remove(join(dir, selected));
     }
   });
 
-  it('[UPBE-22] node wins over browser while require wins when it is present at the end', async () => {
-    const first = await makeProject({
-      'package.json': JSON.stringify({
-        exports: { '.': { deno: null, node: './dist/node.js', browser: './dist/browser.js' } },
-      }),
-      'src/node.ts': '',
-      'src/browser.ts': '',
-    });
-    expect(await valueOfOp(readEntries({ path: first, gitSha: 'x' }, realPorts))).toStrictEqual({
-      node: 'src/node.ts',
-    });
-    const second = await makeProject({
-      'package.json': JSON.stringify({
-        exports: {
-          '.': {
-            deno: null,
-            node: './dist/node.js',
-            browser: './dist/browser.js',
-            require: './dist/worker.js',
-          },
-        },
-      }),
-      'src/node.ts': '',
-      'src/browser.ts': '',
-      'src/worker.ts': '',
-    });
-    expect(await valueOfOp(readEntries({ path: second, gitSha: 'x' }, realPorts))).toStrictEqual({
-      worker: 'src/worker.ts',
-    });
-  });
-
-  it('[UPBE-11] the exports source is written into the generated config used by both builds', async () => {
-    const dir = await makeProject({
-      'package.json': JSON.stringify({ exports: { '.': './dist/widget.js' } }),
-      'src/widget.ts': 'export const widget = 1;\n',
-      'src/index.ts': 'export const index = 1;\n',
-      'dist/widget.mjs': 'export default 1;\n',
-    });
-    const builds: { readonly command: string; readonly args: readonly string[] }[] = [];
-    const ports: Ports = {
-      ...realPorts,
-      exec: {
-        run: async (command, args) => {
-          builds.push({ command, args });
-          return Promise.resolve({ code: 0, stdout: '', stderr: '' });
-        },
-      },
-    };
-    const side: Worktree = { path: dir, gitSha: 'x' };
-    const entries = await valueOfOp(readEntries(side, ports));
-    expect(entries).toStrictEqual({ widget: 'src/widget.ts' });
-    await valueOfOp(measureBundles(side, entries, ports));
-
-    const generated = await readFileText(dir, 'rslib.be-bench.config.ts');
-    expect(generated.split('\n')[0]).toBe('const entry = {"widget":"src/widget.ts"};');
-    expect(builds.map(({ command, args }) => [command, ...args.slice(-3)])).toStrictEqual([
-      ['node', 'build', '-c', 'rslib.be-bench.config.ts'],
-      ['node', 'build', '-c', 'rslib.be-minify.config.ts'],
-    ]);
+  it('[UPBE-22] other conditions follow manifest order while require wins from the end', async () => {
+    const orders = [
+      ['node', 'browser'],
+      ['browser', 'node'],
+    ];
+    for (const order of orders) {
+      const others = {
+        deno: null,
+        ...Object.fromEntries(order.map((name) => [name, `./dist/${name}.js`])),
+      };
+      const rows = [
+        { value: others, selected: order[0] ?? '' },
+        { value: { ...others, require: './dist/worker.js' }, selected: 'worker' },
+      ];
+      for (const { value, selected } of rows) {
+        const dir = await makeProject({
+          'package.json': JSON.stringify({ exports: { '.': value } }),
+          'src/node.ts': '',
+          'src/browser.ts': '',
+          'src/worker.ts': '',
+        });
+        expect(await valueOfOp(readEntries({ path: dir, gitSha: 'x' }, realPorts))).toStrictEqual({
+          [selected]: `src/${selected}.ts`,
+        });
+      }
+    }
   });
 
   it('[bench-bundle] a failed build is reported as build/failed with exit 7', async () => {
