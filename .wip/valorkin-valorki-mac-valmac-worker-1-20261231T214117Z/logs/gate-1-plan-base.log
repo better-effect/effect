@@ -1,0 +1,8 @@
+plan-base-check: no listed file changed on main since the plan base 4d340852.
+plan-measures: 3 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path packages/tools/repo-checks/test/lint-rules/module-state-readonly.spec.ts is not on main
+- the path tools/lint-local/module-state-messages.ts is not on main
+- the path tools/lint-local/module-state-names.ts is not on main
+plan-readers: 6 changed files have 2 readers that the plan does not list.
+  packages/tools/repo-checks/tsconfig.spec.json (names tools/lint-local/**/*.ts)
+  tools/tsconfig.lib.json (names tools/lint-local/**/*.ts)

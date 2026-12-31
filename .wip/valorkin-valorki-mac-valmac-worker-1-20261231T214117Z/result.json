@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261231T214117Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Closes the plan gap of RED: the PLAN READY marker of round 5 repeats the red-files block of round 2, which covers tools/lint-local/no-module-state.ts from the backbone commit. Base moves to 4d340852. RED takes the finished spec from 32805cd9. Criteria, cases and GREEN files are unchanged.",
+  "verification": "Gap: logs/gate-1-red-scope.log of run valmac-worker-6@20261231T211901Z exits 1 and lists only tools/lint-local/no-module-state.ts. By reading check-red-scope.ts, red-scope-history.ts and red-scope-plan.ts, a file of a test commit counts as RED, and the block comes from the PLAN READY before the approving verdict. red-scope with the new block was not run. Base: inputs/plan-base-check.txt exits 0, no listed file changed since 8c3e5ba5 in a way that the plan must follow. Scenarios, from earlier reports, not run again in this round. AC1: a private readonly list, as const or plain regex gets no report; MSP-4590-1, 2, 6, 13 fail on the branch (test-report-r1.md of the RED run: 15 cases, 11 failed) and pass on the round 4 trial. AC2: a published literal asks for a freeze, nested too; MSP-4590-11 passes. AC3: a private literal is reported and the fixed program compiles; MSP-4590-7 to 9 fail on the branch and pass on the trial. AC4: a g or y flag, let, var, bare Map or Set keep the report; no-module-state.spec.ts, 14 passed on the trial. AC5: a mutable declared type is reported at the exposed literal; MSP-4590-3 to 5 and 12 fail on the branch and pass on the trial. AC6: a fully frozen value is quiet; frozen controls in MSP-4590-5 and 13 pass on the trial. AC7: every gate passes; not shown, GREEN and CI run it. AC8: unchanged packages get no new finding; module-state-root.spec.ts, 4 passed on the trial. The plan records the trial as 112 passed. I read the spec in the red-4590 worktree: it holds the same 15 cases as the plan, formatted.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": []
+  }
+}
