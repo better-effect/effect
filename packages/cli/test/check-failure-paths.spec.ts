@@ -2,6 +2,7 @@ import type { ValueOf } from '@better-effect/core';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { attempt } from '../src/airlocks/attempt.ts';
 import { check, runCheckCommand } from '../src/check.ts';
 import { PROBE_SUFFIX } from '../src/check/airlocks.ts';
 import type { FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
@@ -257,8 +258,8 @@ describe('cli/check-failure-paths', () => {
         id: 'again',
         generate: async ({ cwd, read }) => {
           activeTarget = join(cwd, 'src', 'b.ts');
-          const [first] = await Promise.allSettled([read('src/b.ts')]);
-          firstStatus = first.status;
+          const first = await attempt(async () => read('src/b.ts'));
+          firstStatus = first.kind;
           retryText = await read('src/b.ts');
           activeTarget = undefined;
           return [{ file: 'src/b.ts', text: `${retryText ?? ''}// again\n` }];
@@ -270,7 +271,7 @@ describe('cli/check-failure-paths', () => {
         'src/b.ts': SOURCE,
       });
 
-      expect(firstStatus).toBe('rejected');
+      expect(firstStatus).toBe('failure');
       expect(reads).toBe(2);
       expect(retryText).toBe(SOURCE);
       expect(outcome.lines).toContain('fixed: src/b.ts (again)');
