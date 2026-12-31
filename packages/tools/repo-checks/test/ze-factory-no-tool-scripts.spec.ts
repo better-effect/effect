@@ -65,6 +65,11 @@ const DOC_SAMPLES_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/docs-samples.spec.ts',
   'tools/scripts/test/support/doc-sample-fixture.ts',
 ]);
+const GENERATED_PATHS_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/generated-paths-attributes.ts',
+  'tools/scripts/generated-paths.ts',
+  'tools/scripts/test/generated-paths.spec.ts',
+]);
 const DELETED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/frozen-rename.ts',
   'tools/scripts/test/support/rename-repair.ts',
@@ -260,6 +265,12 @@ describe('ze-factory and tools/scripts', () => {
   it('[ZNS-10] [regression] no file of the doc sample group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
       DOC_SAMPLES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-4074-1] no file of the generated-paths group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      GENERATED_PATHS_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 

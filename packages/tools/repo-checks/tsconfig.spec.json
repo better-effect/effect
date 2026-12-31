@@ -55,6 +55,9 @@
       "path": "../doc-samples/tsconfig.lib.json"
     },
     {
+      "path": "../generated-paths/tsconfig.lib.json"
+    },
+    {
       "path": "../io/tsconfig.lib.json"
     },
     {

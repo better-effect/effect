@@ -12,12 +12,12 @@ export interface GeneratedPattern {
   readonly problem: string | undefined;
 }
 
-const SEPARATOR = /[ \t]+/u;
-const ATTRIBUTE_TOKEN = /^[-!]?[\w.-]+(?:=.*)?$/u;
+const SEPARATOR = Object.freeze(/[ \t]+/u);
+const ATTRIBUTE_TOKEN = Object.freeze(/^[-!]?[\w.-]+(?:=.*)?$/u);
 const COMMENT_PREFIX = '#';
 const MACRO_PREFIX = '[attr]';
 const QUOTE = '"';
-const GENERATED_VALUES: readonly string[] = ['true', 'set'];
+const GENERATED_VALUES: readonly string[] = Object.freeze(['true', 'set']);
 const UNSET_PREFIX = '-';
 const UNSPECIFIED_PREFIX = '!';
 

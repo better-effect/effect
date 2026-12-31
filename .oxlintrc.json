@@ -1574,6 +1574,7 @@
         "packages/tools/docs-ci-pins/src/**/*.ts",
         "packages/tools/docs-nav/src/**/*.ts",
         "packages/tools/entry/src/**/*.ts",
+        "packages/tools/generated-paths/src/**/*.ts",
         "packages/tools/global-changes/src/**/*.ts",
         "packages/tools/hooks/src/**/*.ts",
         "packages/tools/io/src/**/*.ts",
