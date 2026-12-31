@@ -13,6 +13,7 @@ import {
 } from './templates-sql-cases.ts';
 import type { Case, Expected } from './templates-sql-cases.ts';
 import { ALL_CASES, falseId } from './templates-sql-derived-cases.ts';
+import { policyFiles } from './policies.ts';
 
 const PROBE_IMPORTS = String.raw`
 import { airlock, isTransient, run } from '@better-effect/core';
@@ -199,6 +200,7 @@ export async function fixture(): Promise<Fixture> {
       ALL_MODULES.map((module) => [moduleId(module), sqlTemplate(module).text(PACKAGES_STYLE)]),
     );
     const dir = await makeProject({
+      ...policyFiles(),
       'probe.ts': PROBE_IMPORTS + PROBE_BODY,
       'rows.ts': ROWS_SOURCE,
       'package.json': '{"type":"module"}',

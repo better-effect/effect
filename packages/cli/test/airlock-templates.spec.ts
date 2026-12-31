@@ -28,7 +28,9 @@ const SLEEPS =
   "import { sleep } from '@better-effect/core';\nexport const wait = () => sleep('5 seconds');\n";
 const EMPTY = 'export const names = [] as readonly string[];\n';
 const BASE = { 'package.json': '{"name":"p"}', 'src/a.ts': 'export const a = 1;\n' };
-const AIRLOCKS = Object.values(TEMPLATES).filter(({ path }) => path.startsWith('airlocks/'));
+const AIRLOCKS = Object.entries(TEMPLATES)
+  .filter(([id]) => id.startsWith('airlocks/') && id !== 'airlocks/policies.ts')
+  .map(([, template]) => template);
 const OXFMT = join(PACKAGES_DIR, '..', 'node_modules', 'oxfmt', 'bin', 'oxfmt');
 const CONFIGS = {
   defaults: {},
