@@ -1,5 +1,6 @@
-import { firstLineOf } from '@better-effect/zf-model';
+import { firstLineOf, oldestFirst } from '@better-effect/zf-model';
 import type { ItemSnapshot, TrackerComment, WorkState } from '@better-effect/zf-model';
+import { ANSWER_START } from './marker-keys.ts';
 import type { ReviewStage } from './marker-keys.ts';
 import { endedSinceOf } from './stage-since.ts';
 
@@ -46,7 +47,7 @@ export const NOT_COMMENT_KEYS: readonly string[] = Object.freeze([
 ]);
 export const QUESTION_HEADING: Readonly<RegExp> = Object.freeze(/^## Q\d+:/u);
 export const DECISION_MARKER: Readonly<RegExp> = Object.freeze(
-  /^(QUESTION|ANSWER|MODELS DISAGREE|DECIDED BY MODELS)/u,
+  /^(QUESTION|MODELS DISAGREE|DECIDED BY MODELS)/u,
 );
 export const FROZEN_LINE: Readonly<RegExp> = Object.freeze(/^RED-SHA:\s*([0-9a-f]{7,40})\s*$/mu);
 
@@ -99,8 +100,14 @@ export function markerPrefixesOf(texts: ReadonlyMap<string, string>): readonly M
   return found;
 }
 
-export function markerKeyOf(texts: readonly MarkerText[], firstLine: string): string | undefined {
+function fixedKeyOf(firstLine: string): string | undefined {
   if (QUESTION_HEADING.test(firstLine)) return 'question';
+  return ANSWER_START.test(firstLine) ? 'answer' : undefined;
+}
+
+export function markerKeyOf(texts: readonly MarkerText[], firstLine: string): string | undefined {
+  const fixed = fixedKeyOf(firstLine);
+  if (fixed !== undefined) return fixed;
   let best: MarkerText | undefined;
   for (const text of texts) {
     if (!firstLine.startsWith(text.prefix)) continue;
@@ -109,14 +116,6 @@ export function markerKeyOf(texts: readonly MarkerText[], firstLine: string): st
     if (best === undefined || text.prefix.length > best.prefix.length) best = text;
   }
   return best?.key;
-}
-
-function byTime(
-  a: { readonly createdAt: string; readonly id: number },
-  b: { readonly createdAt: string; readonly id: number },
-): number {
-  const delta = timeOf(a) - timeOf(b);
-  return delta === 0 ? a.id - b.id : delta;
 }
 
 function timeOf(marker: { readonly createdAt: string }): number {
@@ -155,7 +154,7 @@ export function commentMarkersOf(
 ): readonly Marker[] {
   return comments
     .flatMap((comment) => markerOf(texts, comment, { on: 'issue', kind: 'comment' }) ?? [])
-    .toSorted(byTime);
+    .toSorted(oldestFirst);
 }
 
 export function markersOf(texts: readonly MarkerText[], snapshot: ItemSnapshot): readonly Marker[] {
@@ -174,7 +173,7 @@ export function markersOf(texts: readonly MarkerText[], snapshot: ItemSnapshot):
       markerOf(texts, { ...review, createdAt: review.submittedAt }, { on: 'pr', kind: 'review' }),
     );
   }
-  return found.toSorted(byTime);
+  return found.toSorted(oldestFirst);
 }
 
 export function newestMarkerOf(markers: readonly Marker[], state: WorkState): Marker | undefined {
@@ -279,16 +278,19 @@ export function approvedShaOf(markers: readonly Marker[]): string | undefined {
   return approved === undefined ? undefined : verdictFieldsOf(approved)?.sha;
 }
 
-export function newestDecisionOf(comments: readonly TrackerComment[]): DecisionMarker | undefined {
-  const sorted = comments.toSorted(byTime);
-  const found = sorted.findLast((comment) => DECISION_MARKER.test(comment.body));
-  const word = found === undefined ? undefined : DECISION_MARKER.exec(found.body)?.[1];
-  return word === 'QUESTION' ||
-    word === 'ANSWER' ||
-    word === 'MODELS DISAGREE' ||
-    word === 'DECIDED BY MODELS'
+function decisionOf(comment: TrackerComment): DecisionMarker | undefined {
+  if (ANSWER_START.test(firstLineOf(comment.body))) return 'ANSWER';
+  const word = DECISION_MARKER.exec(comment.body)?.[1];
+  return word === 'QUESTION' || word === 'MODELS DISAGREE' || word === 'DECIDED BY MODELS'
     ? word
     : undefined;
+}
+
+export function newestDecisionOf(comments: readonly TrackerComment[]): DecisionMarker | undefined {
+  return comments
+    .toSorted(oldestFirst)
+    .map((comment) => decisionOf(comment))
+    .findLast((decision) => decision !== undefined);
 }
 
 export const PULL_STATES: readonly WorkState[] = Object.freeze([

@@ -7,8 +7,9 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import { configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
 
@@ -36,7 +37,7 @@ const STRICT_BOOLEAN_VALUE = [
     allowString: false,
     allowNumber: false,
     allowNullableObject: true,
-    allowNullableBoolean: false,
+    allowNullableBoolean: true,
     allowNullableString: false,
     allowNullableNumber: false,
     allowNullableEnum: false,
@@ -65,8 +66,8 @@ const STRICT_RULES = Object.fromEntries(
   ]),
 );
 const OXLINT_PRESETS = [
-  ['recommended', 66],
-  ['migrate-from-effect', 78],
+  ['recommended', 69],
+  ['migrate-from-effect', 80],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;
@@ -105,8 +106,11 @@ const CORE_BORROWED: Readonly<
 };
 
 const PRESET_OPTIONS: typeof CORE_BORROWED = {
-  recommended: {},
-  strict: { '@better-effect/airlock-at-edges': ['error', { airlockDirs: ['airlocks'] }] },
+  recommended: { '@better-effect/prefer-zod-mini': ['warn', { validator: 'zod/mini' }] },
+  strict: {
+    '@better-effect/airlock-at-edges': ['error', { airlockDirs: ['airlocks'] }],
+    '@better-effect/prefer-zod-mini': ['error', { validator: 'zod/mini' }],
+  },
   'migrate-from-effect': {},
 };
 
@@ -301,12 +305,12 @@ describe('DL-166 generated presets', () => {
       const entries = tiers[name] ?? [];
       const typescript = entries.filter((entry) => entry.files !== undefined);
       expect(typescript.length, name).toBeGreaterThan(0);
-      expect(typescript[0]?.rules, name).toEqual({
+      expect(typescript[0]?.rules, name).toStrictEqual({
         [NAMESPACE_ID]: name === 'strict-type-checked' ? 'error' : 'warn',
         [FLAT_ID]: VALUE,
       });
     }
-    expect((tiers['adopt'] ?? [])[1]?.rules).toEqual({
+    expect((tiers['adopt'] ?? [])[1]?.rules).toStrictEqual({
       [NAMESPACE_ID]: 'warn',
       [FLAT_ID]: ['warn', OPTIONS],
     });
@@ -495,8 +499,8 @@ describe('DL-166 hosts', () => {
 });
 
 describe('DL-166 package entry', () => {
-  it('[DL-166] the package entry exports the file filter', async () => {
-    const entry: Readonly<Record<string, unknown>> = await import('../src/lint.plugin.ts');
+  it('[DL-166] [regression] presets.ts exports the file filter', async () => {
+    const entry: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
     expect(Object.keys(entry)).toContain('BORROWED_TYPESCRIPT_FILES');
     expect(entry['BORROWED_TYPESCRIPT_FILES']).toStrictEqual(TYPESCRIPT_FILES);
   });

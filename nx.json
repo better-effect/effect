@@ -29,7 +29,13 @@
       "{workspaceRoot}/packages/tools/io/src/**/*",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/packages/*/package.json",
-      "{workspaceRoot}/ze-factory/*/*/package.json"
+      "{workspaceRoot}/ze-factory/*/*/package.json",
+      "{workspaceRoot}/packages/kernel/src/guards.ts",
+      "{workspaceRoot}/packages/kernel/test/support/outcomes.ts",
+      "{workspaceRoot}/packages/lint/src/kit/ast.ts",
+      "{workspaceRoot}/packages/tools/test-support/src/**/*",
+      "{workspaceRoot}/ze-factory/support/testkit/src/results.ts",
+      "{workspaceRoot}/ze-factory/contracts/model/src/try-op.ts"
     ]
   },
   "plugins": [
@@ -52,7 +58,7 @@
       "cache": true,
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": "node node_modules/typescript-7/bin/tsc --build {projectRoot} --emitDeclarationOnly"
+        "command": "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build {projectRoot} --emitDeclarationOnly"
       }
     },
     "build": {
@@ -75,6 +81,7 @@
       ],
       "options": {
         "env": {
+          "ESLINT_FLAGS": "unstable_native_nodejs_ts_config",
           "NODE_OPTIONS": "--conditions=@better-effect/source"
         }
       }
@@ -112,6 +119,7 @@
         "{workspaceRoot}/tools/scripts/api-report-settings.ts",
         "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
         "{workspaceRoot}/tools/scripts/changed-lint-public.ts",
+        "{workspaceRoot}/packages/tools/changed-files/src/**/*",
         "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]

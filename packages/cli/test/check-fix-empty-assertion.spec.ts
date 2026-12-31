@@ -484,9 +484,10 @@ describe('check --fix: empty-array type assertions', () => {
   });
 
   it('[CFE-11] puts the empty-assertion step before the json-assertion step in the default registry', () => {
-    expect(FIX_GENERATORS.map((generator) => generator.id)).toEqual([
+    expect(FIX_GENERATORS.map((generator) => generator.id)).toStrictEqual([
       'require-await',
       'airlock',
+      'type-assertion',
       'missing-named-error',
       'empty-assertion',
       'json-assertion',

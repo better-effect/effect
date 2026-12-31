@@ -1,8 +1,9 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding, PublicSignature } from '../lint-api.ts';
+import { API_RULES } from '../lint-api-model.ts';
+import { formatFinding } from '../lint-api.ts';
+import type { ApiFinding, PublicSignature } from '../lint-api-types.ts';
 import {
   bareUnknownParameterMessage,
   bareUnknownReturnMessage,
@@ -10,7 +11,10 @@ import {
   UNKNOWN_ROLE_NAMES,
 } from '../lint-api-no-bare-unknown.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -304,7 +308,7 @@ describe('lint-api/no-bare-unknown', () => {
       '  }',
       '}',
     );
-    expect(Reflect.get(signatureNamed(root, 'causeOf'), 'returnsNonOkResultCause')).toBe(true);
+    expect(signatureNamed(root, 'causeOf').returnsNonOkResultCause).toBe(true);
     expect(findingsOf(root)).toEqual([]);
   });
 });

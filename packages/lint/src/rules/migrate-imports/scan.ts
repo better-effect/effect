@@ -3,7 +3,7 @@ import { asNode, asRecord, isHostNode, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { pipeUseOf } from '../migrate-pipe.ts';
+import { isReportedPipe } from '../migrate-pipe.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
 import type { GuideAnchor, MappingEntry } from '../../mapping/entry-types.ts';
 import {
@@ -21,9 +21,15 @@ import {
   useAt,
 } from './support.ts';
 import type { Finding } from './support.ts';
+import { isMigratedByCall } from './bare-calls.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { areaFindings, isAreaSource } from './areas.ts';
-import { isTelemetrySource, telemetryReferences, telemetryReplacement } from './telemetry.ts';
+import {
+  isTelemetrySource,
+  telemetryModuleFindings,
+  telemetryReferences,
+  telemetryReplacement,
+} from './telemetry.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -40,10 +46,15 @@ const MODULE_MEMBER_MESSAGES: ReadonlyMap<string, string> = new Map([
   ['ManagedRuntime', 'fallbackManagedRuntime'],
 ]);
 
-const READ_BY_GENERATOR = 'Clock.currentTimeMillis';
+const READ_BY_GENERATOR: ReadonlySet<string> = new Set([
+  'Clock.currentTimeMillis',
+  'Random.next',
+  'Random.nextBoolean',
+  'Random.nextInt',
+]);
 
 const REWRITTEN_WITHOUT_CALL: ReadonlySet<string> = new Set([
-  READ_BY_GENERATOR,
+  ...READ_BY_GENERATOR,
   'Duration.zero',
   'Schema.String',
   'Option.some',
@@ -205,9 +216,16 @@ export function scanUnresolved(
   return firstUse;
 }
 
-function memberMessage(module: string, member: string, entry: MappingEntry | undefined): string {
+function memberMessage(
+  module: string,
+  member: string,
+  entry: MappingEntry | undefined,
+  node: NodeRecord,
+): string {
   if (telemetryReplacement(module, member) !== undefined) return 'fallbackTelemetry';
-  if (entry !== undefined) return 'fallbackMember';
+  if (entry !== undefined) {
+    return isMigratedByCall(entry, node) ? 'fallbackBareMember' : 'fallbackMember';
+  }
   const own = MODULE_MEMBER_MESSAGES.get(module);
   if (own !== undefined) return own;
   return fateOf(module) === undefined ? 'fallbackMember' : 'fallbackMemberWithReplacement';
@@ -219,7 +237,7 @@ function replacementOf(module: string, member: string): string {
 
 function isRewrittenWithoutCall(node: NodeRecord, key: string, bindings: Bindings): boolean {
   if (!REWRITTEN_WITHOUT_CALL.has(key)) return false;
-  if (key === READ_BY_GENERATOR && isInsideEffectGenerator(asNode(node), bindings)) {
+  if (READ_BY_GENERATOR.has(key) && isInsideEffectGenerator(asNode(node), bindings)) {
     return parentOf(node)?.['type'] === 'YieldExpression';
   }
   return node['type'] === 'MemberExpression';
@@ -254,7 +272,7 @@ function isBareValueUse(
   if (parent['superClass'] === node && REWRITTEN_AS_SUPERCLASS.has(key)) return false;
   if (parent['type'] !== 'CallExpression') return true;
   if (parent['callee'] === node) return false;
-  return pipeUseOf(context, parent, bindings) === 'none';
+  return !isReportedPipe(context, parent);
 }
 
 function isLeftToOwner(
@@ -278,7 +296,10 @@ export function scanManualMembers(
 ): void {
   for (const { identifier } of referenceIDs) {
     const use = useAt(identifier, bindings);
-    if (use === undefined) continue;
+    if (use === undefined) {
+      findings.push(...telemetryModuleFindings(identifier, bindings));
+      continue;
+    }
     const entry = lookup(use.module, use.member);
     if (isLeftToOwner(context, entry, use.node, bindings)) continue;
     const fate = fateOf(use.module);
@@ -286,7 +307,7 @@ export function scanManualMembers(
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: memberMessage(use.module, use.member, entry),
+      messageId: memberMessage(use.module, use.member, entry, use.node),
       data: {
         api: `${use.module}.${use.member}`,
         anchor,

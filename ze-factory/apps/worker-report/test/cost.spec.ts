@@ -8,13 +8,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { op, run } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { PickError } from '@better-effect/tools-pick';
 import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import type { GhFailure } from '@better-effect/tools-pick';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
   EXIT_FAILURE,
   EXIT_PASS,
@@ -24,9 +26,14 @@ import {
   parseOptions,
   workerReport,
 } from '../src/index.ts';
-import type { ClaimMarker, CostInput, GhRead } from '../src/index.ts';
+import type { ClaimMarker, CostInput, GhRead, Outcome } from '../src/index.ts';
 import { parsePrices, priceOf, usageCost } from '@better-effect/zf-pricing';
 import type { PriceTable, TokenCounts } from '@better-effect/zf-pricing';
+
+rs.mock('node:os', () => ({
+  ...rs.requireActual<object>('node:os'),
+  availableParallelism: () => 0,
+}));
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const MINUTE = 60_000;
@@ -102,12 +109,15 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
     rmSync(directory, { recursive: true, force: true });
   });
 
-  async function outcomeOf(
+  let textReport: Promise<Result<Outcome, never>> | undefined;
+  let jsonReport: Promise<Result<Outcome, never>> | undefined;
+
+  async function runReport(
     extra: readonly string[],
     read: GhRead = reading(claims),
     prices = PRICES,
-  ): Promise<{ readonly code: number; readonly text: string }> {
-    const result = await run(
+  ): Promise<Result<Outcome, never>> {
+    return run(
       workerReport(
         [
           '--cost',
@@ -124,12 +134,22 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
         { env: {}, cwd: '/', now: NOW, read },
       ),
     );
-    expect(result.kind).toBe('ok');
-    return result.kind === 'ok' ? result.value : { code: -1, text: '' };
   }
 
-  async function viewOf(read: GhRead = reading(claims)): Promise<unknown> {
-    const outcome = await outcomeOf(['--json'], read);
+  async function outcomeOf(report: Promise<Result<Outcome, never>>): Promise<Outcome> {
+    const result = await report;
+    expect(result.kind).toBe('ok');
+    return result.kind === 'ok' ? { ...result.value } : { code: -1, text: '' };
+  }
+
+  async function textOutcome(): Promise<Outcome> {
+    textReport ??= runReport([]);
+    return outcomeOf(textReport);
+  }
+
+  async function viewOf(): Promise<unknown> {
+    jsonReport ??= runReport(['--json']);
+    const outcome = await outcomeOf(jsonReport);
     expect(outcome.code).toBe(EXIT_PASS);
     const view: unknown = JSON.parse(outcome.text);
     return view;
@@ -170,7 +190,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
   });
 
   it('[WRC-01] prints a table with one line for each issue', async () => {
-    const outcome = await outcomeOf([]);
+    const outcome = await textOutcome();
     expect(outcome.code).toBe(EXIT_PASS);
     const lines = outcome.text.split('\n');
     expect(lines[0]).toMatch(/^issue\s+pr\s+sessions\s+harness\s+input\s+cached\s+output\s+cost/u);
@@ -198,7 +218,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
   it('[WRC-02] gives no price for a model that the table does not name, and never 0', async () => {
     expect(usageCost(table(), counts('gpt-7-test', 50_000, 0, 1000))).toBeUndefined();
     expect(priceOf(table(), 'gpt-7-test')).toBeUndefined();
-    const outcome = await outcomeOf([]);
+    const outcome = await textOutcome();
     expect(outcome.text.split('\n').find((line) => line.startsWith('#100'))).toContain(
       'no-price gpt-7-test',
     );
@@ -225,7 +245,8 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
   });
 
   it('[WRC-02] fails with the name of the file when the price table cannot be read, and gives no cost', async () => {
-    const outcome = await outcomeOf([], reading(claims), path.join(directory, 'missing.json'));
+    const missing = path.join(directory, 'missing.json');
+    const outcome = await outcomeOf(runReport([], reading(claims), missing));
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.text).toContain('missing.json');
   });
@@ -241,7 +262,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       tokensOut: 250,
     });
     expect(row['cost']).toBeCloseTo(0.0054 + 0.00055 + 0.003, 6);
-    const outcome = await outcomeOf([]);
+    const outcome = await textOutcome();
     expect(outcome.text.split('\n').find((line) => line.startsWith('not linked'))).toContain(
       'claude 1, codex 1, opencode 1',
     );
@@ -263,6 +284,19 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
     });
   });
 
+  it('[WRC-5624-1] makes its own cost report without dispatching a scan to a worker', async () => {
+    const dispatch = rs.spyOn(Worker.prototype, 'postMessage');
+    try {
+      const outcome = await outcomeOf(runReport(['--json']));
+      expect(outcome.code).toBe(EXIT_PASS);
+      const view: unknown = JSON.parse(outcome.text);
+      expect(rowOf(view, 'team')['sessions']).toBe(1);
+      expect(dispatch).not.toHaveBeenCalled();
+    } finally {
+      dispatch.mockRestore();
+    }
+  });
+
   it('[WRC-04] shows the sessions that serve no single issue as one team row, not spread over the issues', async () => {
     const view = await viewOf();
     expect(rowOf(view, 'team')).toMatchObject({
@@ -274,18 +308,18 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       tokensOut: 400,
     });
     expect(rowOf(view, 'team')['cost']).toBeCloseTo(0.019, 9);
-    const text = (await outcomeOf([])).text;
+    const text = (await textOutcome()).text;
     expect(text.split('\n').filter((line) => line.startsWith('team'))).toHaveLength(1);
   });
 
   it('[WRC-05] names each harness that sends no tokens, so that the reader knows the total is not complete', async () => {
     const view = await viewOf();
     expect(isRecord(view) ? view['noTokens'] : undefined).toStrictEqual(['grok']);
-    expect((await outcomeOf([])).text).toContain('no tokens: grok');
+    expect((await textOutcome()).text).toContain('no tokens: grok');
   });
 
   it('[WRC-06] covers a Claude session that reports a cost and is priced by the table, a Codex session priced by the table, a model with no price and a session with no link', async () => {
-    const text = (await outcomeOf([])).text;
+    const text = (await textOutcome()).text;
     expect(text.split('\n').find((line) => line.startsWith('#101'))).toMatch(/\b0\.01\b/u);
     expect(text.split('\n').find((line) => line.startsWith('#102'))).toMatch(/\b0\.02\b/u);
     expect(text.split('\n').find((line) => line.startsWith('#100'))).toContain(
@@ -400,7 +434,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
   });
 
   it('[WRC-14] puts every slot session in the not linked and team rows when the claim windows cannot be read', async () => {
-    const outcome = await outcomeOf([], reading(undefined));
+    const outcome = await outcomeOf(runReport([], reading(undefined)));
     expect(outcome.code).toBe(EXIT_PASS);
     expect(outcome.text).toContain('claim windows: not read');
     expect(outcome.text).not.toMatch(/^#10[012]\s/mu);
@@ -425,7 +459,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       undated,
       JSON.stringify({ models: { m: { input: 1, cachedInput: 0.1, output: 2 } } }),
     );
-    const outcome = await outcomeOf([], reading(claims), undated);
+    const outcome = await outcomeOf(runReport([], reading(claims), undated));
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.text).toContain(`the price table ${undated} has no checked date`);
   });

@@ -12,6 +12,10 @@ export default defineConfig({
   testTimeout: 60_000,
   pool: { execArgv: [SOURCE_CONDITION] },
   passWithNoTests: true,
+  env: {
+    FIXTURE_BASE_CONFIG: path.resolve(import.meta.dirname, '../tsconfig.base.json'),
+    FIXTURE_PACKAGES_FOLDER: 'packages',
+  },
   source: {
     include: [
       path.resolve(import.meta.dirname, '../docs'),

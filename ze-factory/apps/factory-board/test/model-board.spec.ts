@@ -154,6 +154,8 @@ describe('factory board state and filter: unit tests generated from this BDD des
       undefined,
       undefined,
       undefined,
+      undefined,
+      undefined,
     ]);
     expect(state.pulls.map((row) => row.number)).toStrictEqual([1, 2, 3]);
     const unknown = factoryBoardState({ ...inputOf([], []), questionsWaiting: undefined });
@@ -198,7 +200,7 @@ describe('factory board state and filter: unit tests generated from this BDD des
         6,
         SWEEP_LOG,
         'valorkin',
-        'JOB LEASE job=nap holder=a/b/c model=m vendor=v lease-until=2026-12-21T19:13:03Z run=none',
+        'JOB LEASE job=Nap holder=a/b/c model=m vendor=v lease-until=2026-12-21T19:13:03Z run=none',
         '2026-12-21T10:05:00Z',
       ),
       comment(
@@ -214,6 +216,8 @@ describe('factory board state and filter: unit tests generated from this BDD des
     expect(state.head.firstSkippedURL).toBe(urlOf(3, 6));
     expect(state.runners).toStrictEqual([]);
     expect(state.jobs.map((row) => row.holder)).toStrictEqual([
+      undefined,
+      undefined,
       undefined,
       undefined,
       undefined,

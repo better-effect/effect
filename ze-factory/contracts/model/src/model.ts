@@ -1,46 +1,19 @@
 import path from 'node:path';
-import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
-import { HARNESS_ID_PATTERN, HOME_FILES, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import type { FAILURE_CLASSES, WORK_STATE_NAMES } from './constants.ts';
+import {
+  CODE_HARNESS,
+  HARNESS_ID_PATTERN,
+  HOME_FILES,
+  HOME_FOLDER,
+  HOME_VARIABLE,
+  JOB_NAME_PATTERN,
+} from './constants.ts';
 import type { CpuTimes } from './cpu-target-config.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { HoldRecord } from './hold-record.ts';
+import { RUN_ID_TIME_PATTERN } from './run-id-time.ts';
 import type { RunTiming } from './run-timing.ts';
-
-export {
-  HARNESS_ID_PATTERN,
-  JOB_NAMES,
-  WORK_STATE_NAMES,
-  FAILURE_CLASSES,
-  EXIT,
-  TICK_MS,
-  BEAT_EVERY_MS,
-  BEAT_RETRY_MS,
-  LEASE_MS,
-  CHECK_LIMIT_MS,
-  KILL_GRACE_MS,
-  RETRY_START_EVERY_MS,
-  PICK_WAIT_MS,
-  ITEM_COOLDOWN_MS,
-  HEAL_EVERY_MS,
-  POLISH_EVERY_MS,
-  TEAM_STOP_READ_EVERY_MS,
-  SWEEP_LOG_WINDOW_MS,
-  MAX_INPUT_ROUNDS,
-  MAX_GATE_ROUNDS,
-  MAX_PAUSED_ROUNDS,
-  MAX_NUDGES,
-  DEFAULT_BASE_REF,
-  HOME_FOLDER,
-  HOME_VARIABLE,
-  SLOT_VARIABLE,
-  NO_PUSH_URL,
-  HOME_FILES,
-  RUN_FILES,
-  SLOT_NAME_PATTERN,
-  MACHINE_PATTERN,
-  PREFIX_PATTERN,
-} from './constants.ts';
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 export type JSONValue =
@@ -58,8 +31,30 @@ export function isHarnessID(text: unknown): text is HarnessID {
   return typeof text === 'string' && HARNESS_ID_PATTERN.test(text);
 }
 
-export type JobName = (typeof JOB_NAMES)[number];
-export type SlotRole = 'worker' | JobName;
+export function isCodeHarness(id: HarnessID): boolean {
+  return id === CODE_HARNESS;
+}
+
+export type JobName = string;
+export type SlotRole = string;
+
+export function isJobName(text: unknown): text is JobName {
+  return typeof text === 'string' && JOB_NAME_PATTERN.test(text);
+}
+
+const WORKER_LIKE_JOB: Readonly<RegExp> = Object.freeze(/^worker-(?=[1-9]\d*$)/u);
+
+export function jobSlotPart(job: JobName): string {
+  return job.replace(WORKER_LIKE_JOB, 'worker_');
+}
+
+export function ownValue<Value>(
+  record: Readonly<Record<string, Value>>,
+  key: string,
+): Value | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 export type WorkState = (typeof WORK_STATE_NAMES)[number];
 export type RunState = WorkState | 'job';
 export type SessionState = 'not-started' | 'ready' | 'cleared' | 'used' | 'needs-person' | 'lost';
@@ -89,7 +84,6 @@ export type EndReason =
 export type StopKind = 'none' | 'drain' | 'resume' | 'now';
 export type LoginKind = 'subscription' | 'api-key' | 'none' | 'unknown';
 export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'unknown';
-export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
 export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 77 | 78 | 130;
@@ -131,7 +125,7 @@ export function runIDOfFolder(folder: string): string | undefined {
 }
 
 export function startedAtOf(runID: string): number | undefined {
-  const found = /@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u.exec(runID);
+  const found = RUN_ID_TIME_PATTERN.exec(runID);
   if (found === null) return undefined;
   const [, year, month, day, hour, minute, second] = found.map(Number);
   return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0);
@@ -249,6 +243,7 @@ export interface RunRecord {
     readonly digest: string;
     readonly verified: boolean;
     readonly commits?: number;
+    readonly handoff?: string;
   };
   readonly runId: string;
   readonly issue: number;

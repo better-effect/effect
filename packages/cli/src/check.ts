@@ -1,5 +1,5 @@
-import { causeOf, op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { causeOf, err, ok, op, panic } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
@@ -36,20 +36,27 @@ import {
   agentNameOf,
   dogfoodLine,
   runFixSteps,
-  scopeFixes,
   scopedCount,
 } from './check/fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
-import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
+import { leftOutLines, resolveScope, scopeFixes } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
-import { lintSources } from './check/lint.ts';
+import { eslintLane, outcomeOf, runLanes } from './check/lanes.ts';
+import type { CheckLane } from './check/lanes.ts';
+import type { LintLibrary } from './check/lint.ts';
+import { tscLane } from './check/tsc.ts';
+import { airlockPlacementOf } from './init/placement.ts';
+import type { AirlockPlacement } from './init/placement.ts';
 import { choosePresets, scopeOf } from './check/presets.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { readReport } from './check/migration-report.ts';
+import { missingOptionFindings } from './check/missing-options.ts';
+import { uneditedFileFindings } from './check/unedited-files.ts';
 import { checkPackageJson } from './check/package-json.ts';
 import { autofixableCount, withCatalogueCheck } from './check/catalogue.ts';
 import type { CatalogueLookup } from './check/catalogue.ts';
 import { removedExportFindings } from './check/removed-exports.ts';
+import { unlistedMarkFindings } from './check/unlisted-marks.ts';
 import {
   effectStillImported,
   filesImportingEffect,
@@ -76,11 +83,13 @@ export interface CheckOptions {
   readonly files?: readonly string[];
   readonly duplicates?: boolean;
   readonly presets?: readonly CheckPreset[];
+  readonly typecheck?: boolean;
 }
 
-export type ParsedCheckArgs =
-  | { readonly ok: true; readonly options: CheckOptions }
-  | { readonly ok: false; readonly message: string };
+const lanesOf = (options: CheckOptions): readonly CheckLane[] =>
+  options.typecheck === true ? [eslintLane, tscLane] : [eslintLane];
+
+export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 export interface CheckCommandOutcome {
   readonly exitCode: 0 | 1 | 2 | 7;
@@ -114,11 +123,18 @@ const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: 
       readonly findings: readonly CheckFinding[];
       readonly notes: readonly CheckFinding[];
     }> => {
-      const findings = await removedExportFindings(project.cwd, files, ports);
-      const fallbacks = fallbackNotes(await readReport(project.cwd, ports));
+      const removed = await removedExportFindings(project.cwd, files, ports);
+      const report = await ctx.use(readReport(project.cwd, ports));
+      const sources = { cwd: project.cwd, files, ports };
+      const unlisted = await ctx.use(
+        uneditedFileFindings(sources, report?.markedFiles ?? [], unlistedMarkFindings),
+      );
+      const missing = await ctx.use(
+        uneditedFileFindings(sources, report?.optionFiles ?? [], missingOptionFindings),
+      );
       return {
-        findings,
-        notes: [...fallbacks, ...(await ctx.use(docMentions(project.cwd, ports)))],
+        findings: [...removed, ...unlisted, ...missing],
+        notes: [...fallbackNotes(report), ...(await ctx.use(docMentions(project.cwd, ports)))],
       };
     },
   );
@@ -145,13 +161,24 @@ export const checkWithLookup = (
     const effectFiles = await ctx.use(filesImportingEffect(project.cwd, lintable, ports));
     const presets =
       options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
-    const source = await lintSources(project.cwd, presets);
+    const placement = await ctx.use(airlockPlacementOf(project, ports));
+    const lanes = lanesOf(options);
+    const laneResults = await ctx.use(
+      runLanes(lanes, {
+        project,
+        ports,
+        presets,
+        airlockFolder: lintLibraryOf(placement),
+      }),
+    );
+    const source = outcomeOf(laneResults, 'eslint');
+    const tsc = outcomeOf(laneResults, 'tsc');
     const files = await ctx.use(listSourceFiles(project.cwd, ports));
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
-    const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
+    const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
     const lockfile = await lockfileFindings(project, ports);
     const configs = await checkConfigs(project.cwd, ports);
-    const airlocks = await ctx.use(checkAirlocks(project, ports));
+    const airlocks = await ctx.use(checkAirlocks(project, ports, lanes.includes(tscLane)));
     const templates = await ctx.use(checkAirlockTemplates(project, ports));
     const fixMessages = await fixMessageFindings(plugin);
     const depNames = await checkDepNames(project, ports);
@@ -162,6 +189,7 @@ export const checkWithLookup = (
         : await ctx.use(checkDuplicates(project, ports));
     const findings = [
       ...source.findings,
+      ...tsc.findings,
       ...manifest,
       ...(options.strict ? lockfile : []),
       ...configs,
@@ -390,24 +418,21 @@ function conflictOf(scanned: ScannedArgs, format: CheckFormat): string | undefin
 
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   const scanned = scanCheckArgs(args);
-  if (typeof scanned === 'string') return { ok: false, message: scanned };
+  if (typeof scanned === 'string') return err(scanned);
   const { strict, batchSize, fix, yes, fixAgent, files } = scanned;
   const format = scanned.format ?? DEFAULT_CHECK_FORMAT;
   const conflict = conflictOf(scanned, format);
-  if (conflict !== undefined) return { ok: false, message: conflict };
-  return {
-    ok: true,
-    options: {
-      strict,
-      json: format === 'json',
-      ...(format === 'agent' ? { agent: true } : {}),
-      ...(batchSize === undefined ? {} : { batchSize }),
-      ...(fix ? { fix: true } : {}),
-      ...(yes ? { yes: true } : {}),
-      ...(fixAgent === undefined ? {} : { fixAgent }),
-      ...(files.length === 0 ? {} : { files }),
-    },
-  };
+  if (conflict !== undefined) return err(conflict);
+  return ok({
+    strict,
+    json: format === 'json',
+    ...(format === 'agent' ? { agent: true } : {}),
+    ...(batchSize === undefined ? {} : { batchSize }),
+    ...(fix ? { fix: true } : {}),
+    ...(yes ? { yes: true } : {}),
+    ...(fixAgent === undefined ? {} : { fixAgent }),
+    ...(files.length === 0 ? {} : { files }),
+  });
 }
 
 function rerunCommand(options: CheckOptions): string {
@@ -467,8 +492,12 @@ const withSites =
       return { ...result, findings: [...result.findings, ...sites], exitCode: 1 };
     });
 
-async function realAirlocksDir(cwd: string, ports: Ports): Promise<string> {
-  const path = join(cwd, AIRLOCK_DIR);
+function lintLibraryOf(placement: AirlockPlacement): LintLibrary | undefined {
+  return placement.kind === 'library' ? placement : undefined;
+}
+
+async function realAirlocksDir(cwd: string, folder: string, ports: Ports): Promise<string> {
+  const path = join(cwd, folder);
   if (!(await ports.fs.exists(path))) return path;
   return (await ports.fs.realpath?.(path)) ?? path;
 }
@@ -481,10 +510,18 @@ const applyFixes = (
   scope: readonly string[],
 ) =>
   op('applyFixes')(async (ctx): Promise<StepOne> => {
+    const placement = await ctx.use(airlockPlacementOf(project, ports));
     const collected = await ctx.use(
       collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     );
-    const held = holdAirlocks(collected, await realAirlocksDir(project.cwd, ports));
+    const held = holdAirlocks(
+      collected,
+      await realAirlocksDir(project.cwd, placement.folder, ports),
+      placement.moduleFolder,
+      placement.folder === AIRLOCK_DIR
+        ? undefined
+        : await realAirlocksDir(project.cwd, AIRLOCK_DIR, ports),
+    );
     const fixes = scopeFixes(held.fixes, scope);
     const siteLines = (held.fixes.sites ?? []).map(siteLine);
     const leftOut = [...leftOutLines(held.fixes, scope), ...held.lines];
@@ -593,9 +630,10 @@ export const runCheckCommand = (
 ): Op<CheckCommandOutcome> =>
   op('runCheckCommand')(async (ctx): Promise<CheckCommandOutcome> => {
     const parsed = parseCheckArgs(args);
-    if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
+    if (parsed.kind === 'failure') return { exitCode: 2, lines: [parsed.error] };
+    if (parsed.kind !== 'ok') return panic(causeOf(parsed));
     const outcome = await attempt(async () =>
-      ctx.use(runParsed(parsed.options, project, ports, hooks)),
+      ctx.use(runParsed({ ...parsed.value, typecheck: true }, project, ports, hooks)),
     );
     if (outcome.kind === 'ok') return outcome.value;
     const message = errorMessage(causeOf(outcome));

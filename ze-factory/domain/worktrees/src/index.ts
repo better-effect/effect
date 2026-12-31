@@ -1,4 +1,5 @@
 export { standOnBase } from './base-stand.ts';
+export { settingsOf } from './scratch-convert.ts';
 export { BASE_FETCH_WAITS_MS } from './base-stand.ts';
 export type { BaseStand, NewerSelf } from './base-stand.ts';
 export { PREPARE_STEPS, HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
@@ -11,6 +12,8 @@ export {
   LOCKFILE_STEP_MS,
   lockfileMismatch,
 } from './lockfile-repair.ts';
+export { checkLock } from './lock-check.ts';
+export { METADATA_FILL_ARGS, fillMetadata, metadataMissing } from './metadata-fill.ts';
 export {
   SYNC_ARGS,
   SYNC_MISMATCH,
@@ -45,6 +48,7 @@ export {
   aheadMarkOf,
   aheadNoteText,
   isAheadMark,
+  isManifest,
   parseAheadNote,
 } from './ahead-text.ts';
 export type { AheadNote } from './ahead-text.ts';
@@ -120,10 +124,14 @@ export { operationReason } from './operation.ts';
 export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
 export type { TidyShape, TidySlice } from './tidy-slice.ts';
 export type { AsidePrune } from './leftover-aside-prune.ts';
+export { boundOf } from './tidy-bound.ts';
+export type { TidyBound } from './tidy-bound.ts';
 export { noteTidy } from './tidy-note.ts';
 export type { BranchPull, MergedRule } from './merged-proof.ts';
 export { mergedProof } from './merged-proof.ts';
 export { foreignReason } from './leftover-owner.ts';
+export { earlierOwnerOf, pruneEarlier } from './leftover-earlier.ts';
+export type { EarlierEnd, EarlierRule } from './leftover-earlier.ts';
 export type { WorkedFolders } from './leftover-owner.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
 export { headIsOnlyMainMerge, tryMerge } from './main-merge.ts';
@@ -135,11 +143,12 @@ export {
   GRAPH_FILE,
   POOL_FILE,
   POOL_SLOT,
-  isManifest,
   isPoolMark,
   parsePoolNote,
   poolMarkOf,
+  poolInputsOf,
   poolNoteText,
+  readySteps,
 } from './room-pool-text.ts';
 export type { PoolNote } from './room-pool-text.ts';
 export {
@@ -153,3 +162,4 @@ export type { PoolDeps, PoolFound, PoolRoomInput, PoolRoomMade } from './room-po
 export type { PoolSeed } from './room-clone.ts';
 export { takePoolRoom } from './room-pool-take.ts';
 export type { PoolTaken, PoolTakeInput, TakeRoom, TakeRoomAsk } from './room-pool-take.ts';
+export { builtThere } from './room-reuse.ts';

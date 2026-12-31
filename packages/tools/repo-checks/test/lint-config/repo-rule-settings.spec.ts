@@ -2,7 +2,7 @@ import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
-import { borrowed } from '@better-effect/lint';
+import { borrowed } from '../../../../lint/src/presets/borrowed.ts';
 import { REPO_ONLY_IDS } from '../../../../lint/test/support/catalogue-constants.ts';
 import type { HostBlock, InternalSetting } from '@better-effect/lint/internal';
 import { scopeRef } from '../../../../lint/src/repo/scopes.ts';
@@ -111,7 +111,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-3]naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
+  it('[NCB-11] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
     expect(settingsOfID(NAMING_ROW)).toStrictEqual([
       {
         gate: 'root',
@@ -131,7 +131,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-4] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
+  it('[NCB-12] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
     expect(entryOf(gateBlocks('eslint', 'root', []), NAMING_RULE)).toEqual([
       'warn',
       ...REPO_NAMING_OPTIONS,
@@ -192,7 +192,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[IOO-20] the no-io-outside-op settings scope the changed gate to the sources without the kernel and make it a warning at the root', () => {
+  it('[IOO-20] the no-io-outside-op settings make it an error at both gates on the sources without the kernel', () => {
     const settings = settingsOfID('no-io-outside-op');
     expect(settings).toHaveLength(5);
     expect(settings).toContainEqual({ gate: 'changed', level: 'off' });
@@ -202,9 +202,11 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       files: ['src', 'tool-package-src'],
     });
     expect(settings).toContainEqual({ gate: 'changed', level: 'off', files: ['kernel'] });
-    expect(settings).toContainEqual(
-      expect.objectContaining({ gate: 'root', level: 'warn', files: ['src', 'tool-package-src'] }),
-    );
+    expect(settings).toContainEqual({
+      gate: 'root',
+      level: 'error',
+      files: ['src', 'tool-package-src'],
+    });
     expect(settings).toContainEqual(
       expect.objectContaining({ gate: 'root', level: 'off', files: ['kernel'] }),
     );
@@ -219,6 +221,37 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset', () => {
+    expect(settingsOfID('no-unchecked-path')).toStrictEqual([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(rowOf('no-unchecked-path')?.presets).toStrictEqual([]);
+  });
+
+  it('[PZM-24] both zod rules run on every file, and prefer-zod-mini has the mini option as a warning at the root and an error on the changed files', () => {
+    const settings = [
+      ...settingsOfID('prefer-zod-mini'),
+      ...settingsOfID('no-zod-classic-in-mini'),
+    ];
+    const rule = '@better-effect/prefer-zod-mini';
+    const beside = '@better-effect/no-zod-classic-in-mini';
+    const option = { validator: 'zod/mini' };
+    expect(settings.filter((setting) => setting.level === 'off')).toStrictEqual([]);
+    expect(settings.filter((setting) => setting.files !== undefined)).toStrictEqual([]);
+    expect(entryOf(gateBlocks('oxlint', 'root', []), rule)).toEqual(['warn', option]);
+    expect(entryOf(gateBlocks('eslint', 'changed', []), rule)).toEqual(['error', option]);
+    expect(entryOf(gateBlocks('oxlint', 'root', []), beside)).toBe('error');
+    expect(entryOf(gateBlocks('eslint', 'changed', []), beside)).toBe('error');
+  });
+
+  it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
+    expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'error', files: ['ts'] },
+    ]);
+  });
+
   it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
     const noEmpty = rootOptionsOf('no-empty');
     expect(noEmpty).toStrictEqual([{ allowEmptyCatch: false }]);
@@ -230,5 +263,29 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     expect(typeImports).toStrictEqual(
       recommendedOptionsOf('@typescript-eslint/consistent-type-imports'),
     );
+  });
+
+  it('[NLC-07] airlock-needs-library-call is in no preset, warns at the root gate and is an error on changed files, with the border scope', () => {
+    expect(rowOf('airlock-needs-library-call')?.presets).toStrictEqual([]);
+    const options = [{ airlockDirs: scopeRef('tools-border') }];
+    const reason = 'warn for the repository; enforced on touched files';
+    expect(settingsOfID('airlock-needs-library-call')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'warn', options, reason },
+      { gate: 'changed', level: 'error', options },
+    ]);
+  });
+
+  it('[GBD-19] no-generic-airlock is in no preset, warns at the root gate and is an error on changed files, with the border scope', () => {
+    expect(rowOf('no-generic-airlock')?.presets).toStrictEqual([]);
+    const options = [
+      { airlockDirs: scopeRef('tools-border'), airlockModules: scopeRef('airlock-modules') },
+    ];
+    const reason = 'warn for the repository; enforced on touched files';
+    expect(settingsOfID('no-generic-airlock')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'warn', options, reason },
+      { gate: 'changed', level: 'error', options },
+    ]);
   });
 });

@@ -83,12 +83,12 @@ Package fate: see package summary
 | `make` | const | `new-in-be` | `@better-effect/schedule` `fallback(op, steps)` | N-C09-01 |
 | `make` | namespace | `not-needed` | Declare it: `op<{ errors: ModelDown; deps: { model: Model } }>()` | Inference helper types; declared specs replace them (DL-02, CC-09) |
 | `merge` | const | `platform` | Array spread `[...stepsA, ...stepsB]` | Steps are plain arrays |
-| `Metadata` | interface | `new-in-be` | `@better-effect/schedule` `AttemptInfo { attempt, step }` passed to `onAttempt` | N-C09-01 |
-| `CurrentMetadata` | const | `not-needed` | `fallback(op, steps, { onAttempt: (info) => log(info.attempt, info.step) })` | No ambient references; info is an argument and a span attribute |
-| `AttemptStart` | interface | `new-in-be` | `onAttempt({ kind: 'start', attempt, step })` option of `fallback` and `retry` | N-C09-01; also OTel span per attempt (RT-03) |
-| `AttemptSuccess` | interface | `new-in-be` | `onAttempt({ kind: 'ok', attempt, step, durationMs })` | N-C09-01 |
-| `AttemptFailure` | interface | `new-in-be` | `onAttempt({ kind: 'failure', attempt, step, durationMs, error })` | N-C09-01 |
-| `Event` | type | `new-in-be` | `@better-effect/schedule` `AttemptEvent<E>` union | N-C09-01 |
+| `Metadata` | interface | `new-in-be` | `@better-effect/schedule` `AttemptPosition { attempt, step, stepAttempt }` on `event.position` of the `onAttempt` event | N-C09-01 |
+| `CurrentMetadata` | const | `not-needed` | `fallback(op, steps, { onAttempt: (event) => log(event.position.attempt, event.position.step, event.position.stepAttempt, event.kind === 'start' ? undefined : event.duration) })` | No ambient references; the event is the argument of the callback, and there is a span attribute |
+| `AttemptStart` | interface | `new-in-be` | `onAttempt({ kind: 'start', position })` option of `fallback` and `retry` | N-C09-01; also OTel span per attempt (RT-03) |
+| `AttemptSuccess` | interface | `new-in-be` | `onAttempt({ kind: 'ok', position, value, duration, delay })` | N-C09-01 |
+| `AttemptFailure` | interface | `new-in-be` | `onAttempt({ kind: 'failure', position, error, duration, delay })` | N-C09-01 |
+| `Event` | type | `new-in-be` | `@better-effect/schedule` `AttemptEvent<A, E>` union: `start`, `ok`, `failure`, `defect` (with `position`, `defect`, `duration`) and `aborted` (with `position`, `reason`, `duration`) | N-C09-01 |
 
 ## You already have this
 
@@ -100,7 +100,7 @@ The plan object is an array. It was always going to be an array.
 - `ExecutionPlan.isExecutionPlan` → `Array.isArray(steps)`
 - `ExecutionPlan.ConfigBase` → Declare it: `op<{ errors: ModelDown; deps: { model: Model } }>()`
 - `ExecutionPlan.make` → Declare it: `op<{ errors: ModelDown; deps: { model: Model } }>()`
-- `ExecutionPlan.CurrentMetadata` → `fallback(op, steps, { onAttempt: (info) => log(info.attempt, info.step) })`
+- `ExecutionPlan.CurrentMetadata` → `fallback(op, steps, { onAttempt: (event) => log(event.position.attempt, event.position.step, event.position.stepAttempt, event.kind === 'start' ? undefined : event.duration) })`
 
 **The platform already does it** (`platform`, 1)
 
@@ -111,7 +111,7 @@ The plan object is an array. It was always going to be an array.
 - Gap: G2 `@better-effect/schedule` has `retry`/`repeat` on one op with one set of deps. Upstream's plan also swaps the dependencies between steps (primary provider, then a cheaper or secondary one). `retry` + core `orElse` can express two steps by hand, but not a declared list with per-step policy and attempt telemetry.
 - Proposal N-C09-01: `fallback(op, [{ deps: partialDeps, times, policy, retryIf, retryOnError }, …])` in `@better-effect/schedule`. Each step is `provide(op, step.deps)` under `retry` with the step's options; the next step starts when the previous one is exhausted. Returns `Op<A, E, R minus swapped deps>`. Bounded by construction (CC-06).
 - Sketch (example only): `const answer = fallback(ask(prompt), [{ deps: { model: primary }, times: 2 }, { deps: { model: backup }, times: 1, policy: exponential({ base: 200 }) }]);`
-- Attempt metadata is passed to the op as an argument of an optional `onAttempt` callback and set as span attributes by `@better-effect/opentelemetry` (RT-03); there is no ambient reference to read it from.
+- Attempt metadata is passed to the optional `onAttempt` callback in its event argument, not to the op, and set as span attributes by `@better-effect/opentelemetry` (RT-03); there is no ambient reference to read it from.
 
 ---
 <!-- file: api/packages/effect/Exit.md -->
@@ -286,7 +286,7 @@ Package fate: see package summary
 | `runtime` | const | `not-needed` | `(op) => slot.run(op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(op) => slot.run(op)` and `await` the returned handle | Same |
 | `join` | const | `core` | Leaving the owning `scope` returns the child's failure | RT-02 |
-| `awaitEmpty` | const | `new-in-be` | `await slot.idle(signal)` | N-C09-02 |
+| `awaitEmpty` | const | `new-in-be` | `await slot.whenEmpty(signal)` | N-C09-02 |
 
 ## You already have this
 
@@ -305,7 +305,7 @@ A box for exactly one fiber. The useful part is "starting a new one cancels the 
 ## Notes and gaps
 
 - Gap: "only the latest run matters" (search-as-you-type, config reload, leader loop restart) has no home in G2. `scope` runs many children; nothing replaces a running child.
-- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.idle(signal)`. It is the single-key case of `taskMap` (see FiberMap).
+- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.whenEmpty(signal)`. It is the single-key case of `taskMap` (see FiberMap).
 - Sketch (example only): `await scope(async (group) => { const latest = taskSlot(group); input.on('change', (q) => latest.run(search(q))); await untilClosed; }, { onExit: 'abort' });`
 - Needs the answer to Q-C09-01 (per-child abort) for its implementation, not for its API.
 
@@ -335,14 +335,14 @@ Package fate: see package summary
 | `get` | const | `new-in-be` | `tasks.get(key)` | N-C09-02 |
 | `hasUnsafe` | const | `new-in-be` | `tasks.has(key)` | N-C09-02; one accessor |
 | `has` | const | `new-in-be` | `tasks.has(key)` | N-C09-02 |
-| `remove` | const | `new-in-be` | `tasks.abort(key, reason)` | N-C09-02 |
-| `clear` | const | `new-in-be` | `tasks.abortAll(reason)` | N-C09-02 |
+| `remove` | const | `new-in-be` | `tasks.delete(key, reason)` | N-C09-02 |
+| `clear` | const | `new-in-be` | `tasks.abort(reason)` | N-C09-02 |
 | `run` | const | `new-in-be` | `tasks.run(key, op, { ifBusy: 'replace' \| 'skip' })` | N-C09-02 |
 | `runtime` | const | `not-needed` | `(key, op) => tasks.run(key, op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(key, op) => tasks.run(key, op)` and `await` the returned handle | Same |
 | `size` | const | `new-in-be` | `tasks.size` | N-C09-02 |
 | `join` | const | `core` | Leaving the owning `scope` returns the first child failure | RT-02 |
-| `awaitEmpty` | const | `new-in-be` | `await tasks.idle(signal)` | N-C09-02 |
+| `awaitEmpty` | const | `new-in-be` | `await tasks.whenEmpty(signal)` | N-C09-02 |
 
 ## You already have this
 
@@ -361,8 +361,8 @@ A `Map` of fibers with a fork attached. Proposed as `taskMap`, minus the six way
 ## Notes and gaps
 
 - Gap: per-key background work (one poller per tenant, one upload per file id, restart on reconfigure) has no home in G2.
-- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `abort(key)`, `abortAll()`, `has(key)`, `get(key)`, `size`, `idle(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
-- Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.abort(tenantId);`
+- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `delete(key, reason?)` that aborts one child and returns a boolean at once, `abort(reason)` for all children, `has(key)`, `get(key)`, `size`, `whenEmpty(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
+- Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.delete(tenantId);`
 - No sync/async method pairs: every accessor is a plain synchronous method because there is no effect wrapper to avoid.
 
 ---
@@ -1063,9 +1063,9 @@ Package fate: see package summary
 Graph theory is a fine subject. It has its own libraries, and they have maintainers who think about graphs all day.
 
 - Nothing to install: `Map<Id, Set<Id>>` plus ES2025 set methods and iterator helpers, for small graphs
-- [graphology](https://www.npmjs.com/package/graphology): graph data structure (directed, undirected, mixed, attributes). Fits because: plain synchronous objects with JSON import/export; nothing to adapt to `Op`.
-- [graphology-library](https://www.npmjs.com/package/graphology-library): algorithm collection for graphology (shortest paths, components, traversal, DAG utilities). Fits because: pure functions over the graph; call them inside an op and check `signal` in long loops.
-- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): small graph structure with topological sort, cycles, components, Dijkstra. Fits because: compact, MIT, good for dependency-graph style problems.
+- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): the default of the migration; a graph structure with topological sort, cycles, components, shortest paths and a spanning tree. Fits because: plain synchronous objects, no dependencies, MIT.
+- A helper of your own in `src/migrated/` for an algorithm that graphlib lacks, such as A-star or maximum flow. Fits because: a pure function over the graph; call it inside an op and check `signal` in long loops.
+- [ngraph.graph](https://www.npmjs.com/package/ngraph.graph): graph data structure only. Fits because: small, BSD-3-Clause; the algorithms come from other packages or your own helpers.
 
 ## Notes and gaps
 

@@ -1,6 +1,12 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-manual-cause': {
+    manualCause: [
+      'This code reads the cause of `{{result}}` by hand, so a new failed `Result` kind can be missed',
+      'call `causeOf({{result}})` from `@better-effect/core`',
+    ],
+  },
   'no-foreign-fail': {
     foreignFail: [
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
@@ -218,6 +224,16 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
     ],
   },
+  'no-race-with-sleep': {
+    raceWithSleep: [
+      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+      "Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`",
+    ],
+    raceWithUnnamedDelay: [
+      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+      "Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`",
+    ],
+  },
   'bound-hard-deadlines': {
     missingAbandonAfter: [
       'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
@@ -254,6 +270,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     unwrapInOp: [
       '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
       'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+    ],
+    unwrapInAirlock: [
+      '`unwrap(...)` is called inside the callback of `{{door}}`; it throws the failure, and `{{door}}` takes each throw as an error of the wrapped call, so the typed failure is lost',
+      'check `result.kind` outside the callback of `{{door}}`, where the failure keeps its type, and keep only the third-party call inside it',
     ],
     unwrapOutsideEdge: [
       '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
@@ -353,6 +373,34 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ioOutsideOp: [
       'The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`',
       "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
+    ],
+  },
+  'no-generic-airlock': {
+    genericAirlock: [
+      'The exported function `{{fn}}` runs its parameter `{{callback}}` through an airlock, so the library call stays in the caller and the border checks nothing',
+      'wrap the library call itself in the airlock; use `settleSync` / `settle` in a caller that must run any callback',
+    ],
+  },
+  'no-unwrap-as-throw': {
+    unwrapAsThrow: [
+      '`unwrap` is called on a failed `Result` built in place, which is a throw that `no-raw-throw` cannot see',
+      'call `panic(<error>)` with the value itself',
+    ],
+    callPanic: [
+      '`unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is',
+      'replace the call with `panic(<value>)`',
+    ],
+  },
+  'no-ok-flag-union': {
+    okFlagUnion: [
+      'The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`',
+      'use `Result` from `@better-effect/core`',
+    ],
+  },
+  'no-unchecked-path': {
+    uncheckedPath: [
+      '`{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder',
+      'Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin',
     ],
   },
 };

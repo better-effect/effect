@@ -6,7 +6,6 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import {
   containsClockRead,
   memberReadsIn,
@@ -92,6 +91,4 @@ function createNoHandRolledCacheRule(): YagniRule {
   });
 }
 
-export const noHandRolledCacheRule: YagniRule = Object.freeze(
-  withEslintCreate(RULE_NAME, createNoHandRolledCacheRule()),
-);
+export const noHandRolledCacheRule: YagniRule = Object.freeze(createNoHandRolledCacheRule());

@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@rstest/core';
+import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { settle } from '../../kernel/src/outcome.ts';
 import { scope } from '../../kernel/src/scope.ts';
@@ -6,9 +6,11 @@ import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import type { HookFields, Op, RunHook } from '../../kernel/src/types.ts';
 import type { Deferred } from '../../kernel/test/support/deferred.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { observeLinks } from '../../kernel/test/support/listeners.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import { flushAll, onAbort, returning } from '../../kernel/test/support/ops.ts';
-import { abandonedOf } from './support/scope.ts';
+import { abandonedOf } from '../../kernel/test/support/scope.ts';
 import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
@@ -34,6 +36,10 @@ function timedOut(ms: number): unknown[] {
 }
 
 describe('core/timeout-abandon', () => {
+  afterEach(() => {
+    rs.restoreAllMocks();
+  });
+
   it(
     '[TAB-01] an op that ignores its signal: timeout ends with TimeoutLimitError at the deadline',
     async () => {
@@ -196,6 +202,26 @@ describe('core/timeout-abandon', () => {
         expect(probe.isDone()).toBe(false);
         gate.resolve(undefined);
         expect(await pending).toStrictEqual({ kind: 'ok', value: BODY });
+      });
+    },
+    SPEC_TIMEOUT_MS,
+  );
+
+  it(
+    '[TAB-08] a timeout that has ended leaves no listener for its caller while the op still runs',
+    async () => {
+      await withGate(async (gate) => {
+        const listenerCount = observeLinks();
+        const clock = manualClock();
+        const { signal } = abortController();
+        const { pending } = await started(timeout(ignoringSignal(gate), DEADLINE_MS), {
+          clock,
+          signal,
+        });
+        const during = listenerCount(signal);
+        await clock.advance(DEADLINE_MS);
+        expectTimeout(await pending, DEADLINE_MS);
+        expect({ during, after: listenerCount(signal) }).toStrictEqual({ during: 1, after: 0 });
       });
     },
     SPEC_TIMEOUT_MS,

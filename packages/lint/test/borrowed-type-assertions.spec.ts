@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, plugin } from '../src/presets.ts';
+import { plugin } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import { changedHints } from '../src/repo/repo-configs.ts';
 
 const ID = 'consistent-type-assertions';
@@ -45,10 +46,10 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
     expect(entries.length).toBeGreaterThan(0);
     const names = ruleNamesOf(entries);
     expect(names.length).toBeGreaterThan(0);
-    expect(names.filter((name) => name.endsWith(ID))).toEqual([]);
+    expect(names.filter((name) => name.endsWith(ID))).toStrictEqual([]);
     const listed = [...borrowed.recommended, ...borrowed.typed].map((rule) => rule.id);
     expect(listed.length).toBeGreaterThan(0);
-    expect(listed.filter((id) => id.endsWith(ID))).toEqual([]);
+    expect(listed.filter((id) => id.endsWith(ID))).toStrictEqual([]);
     expect(ruleNamesOf([{ rules: { [ESLINT_ID]: 'error' } }])).toContain(ESLINT_ID);
   });
 

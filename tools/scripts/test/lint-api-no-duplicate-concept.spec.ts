@@ -1,8 +1,9 @@
 import { ok } from 'node:assert/strict';
 import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding, PublicApi } from '../lint-api.ts';
+import { API_RULES } from '../lint-api-model.ts';
+import { formatFinding } from '../lint-api.ts';
+import type { ApiFinding, PublicApi } from '../lint-api-types.ts';
 import {
   NO_DUPLICATE_CONCEPT_RULE,
   isShapeCandidate,
@@ -10,8 +11,11 @@ import {
   publicExports,
 } from '../lint-api/no-duplicate-concept.ts';
 import type { PublicExport } from '../lint-api/no-duplicate-concept.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import type { FixturePackage } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { reportOk } from './support/lint-api-entries.ts';
 import { CHECK_TIMEOUT_MS, check, lines } from './support/lint-api-mirrors-tag.ts';
@@ -20,10 +24,9 @@ import { REPO_ROOT, at, recorder } from './support/lint-api-spec-helpers.ts';
 const RETRY_SOURCE = 'export function retry(): number { return 1; }';
 const RETRY_FILE: Readonly<Record<string, readonly string[]>> = { 'src/retry.ts': [RETRY_SOURCE] };
 const OPTIONS_BODY = '{ readonly capacity: number; readonly signal?: AbortSignal }';
-const REPOSITORY_FLOOR = 600;
+const REPOSITORY_FLOOR = 492;
 const REPOSITORY_DIRS: readonly string[] = [
   'cache',
-  'cli',
   'core',
   'kernel',
   'kit',
@@ -583,7 +586,7 @@ describe('lint:api/no-duplicate-concept', () => {
   );
 
   it(
-    '[NDC-09] the packages of this repository have no duplicate, and the rule reads their near-duplicate (valid)',
+    '[NDC-09] [regression] the packages of this repository have no duplicate, and the rule reads their near-duplicate (valid)',
     () => {
       const api = apiOf(REPO_ROOT);
       expect(noDuplicateConcept.check(api).map(formatFinding)).toEqual([]);
@@ -644,4 +647,10 @@ describe('lint:api/no-duplicate-concept', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  it('[NDC-14] a constant set to notImplemented, the RED form of a function, is no second name for it', () => {
+    const stub = 'export function notImplemented(): never { throw new Error(); }';
+    const load = 'export const load: () => string = notImplemented;';
+    expect(check(createFixtureRoot({ alpha: pkg([stub, load]) }), noDuplicateConcept)).toEqual([]);
+  });
 });

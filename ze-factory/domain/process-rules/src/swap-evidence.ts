@@ -44,6 +44,9 @@ const TEST_FILE: Readonly<RegExp> = Object.freeze(
   /\.(?:spec|test)\.[cm]?[jt]sx?\b|(?:^|[\s`/(])test\/[\w./-]+/mu,
 );
 const NONE_STATED: Readonly<RegExp> = Object.freeze(/\bRED files:\s*none\b/iu);
+const BOLD_NONE_STATED: Readonly<RegExp> = Object.freeze(
+  /^(?:- )?\*\*(?:RED files|Tests \(RED\))(?::\*\*|\*\*:)[ \t]*none[ \t]*(?:[.(]|$)/imu,
+);
 const RED_LIST_EMPTY: Readonly<RegExp> = Object.freeze(
   /^(?:- )?The RED list and the GREEN list are empty(?:\.|$)/imu,
 );
@@ -62,11 +65,24 @@ function stageMarkerOf(marker: ItemMarker): StageMarker {
 }
 
 export function listsNoRedFiles(issueBody: string, planReady: string | undefined): boolean {
-  const block = RED_FILES_BLOCK.exec(planReady ?? '')?.[1] ?? '';
-  const paths = block.split(/\r?\n/u).filter((line) => line.trim() !== '');
-  if (paths.length > 0) return false;
+  if (redFilesOf(planReady).length > 0) return false;
   const stated = `${planReady ?? ''}\n${issueBody}`;
-  return NONE_STATED.test(stated) || RED_LIST_EMPTY.test(stated) || !TEST_FILE.test(issueBody);
+  return (
+    NONE_STATED.test(stated) ||
+    BOLD_NONE_STATED.test(stated) ||
+    RED_LIST_EMPTY.test(stated) ||
+    !TEST_FILE.test(issueBody)
+  );
+}
+
+export function redFilesOf(planReady: string | undefined): readonly string[] {
+  const block = RED_FILES_BLOCK.exec(planReady ?? '')?.[1] ?? '';
+  const files: string[] = [];
+  for (const line of block.split(/\r?\n/u)) {
+    const file = line.trim();
+    if (file !== '') files.push(file);
+  }
+  return files;
 }
 
 function approvedOn(

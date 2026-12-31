@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue/row-types.ts';
-import { borrowed } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import { rules } from '../src/rules/index.ts';
 import {
   DOC_ROWS,
@@ -59,7 +59,7 @@ describe('catalogue rows', () => {
     }
   });
 
-  it('[TS-25] the no-traced-single-op row holds the fields and the message pair of row 61', () => {
+  it('[TS-25][regression] the no-traced-single-op row holds the fields, the presets, the host and the message pair of row 61', () => {
     const row = rowOf('no-traced-single-op');
     expect(row).toMatchObject({
       id: 'no-traced-single-op',
@@ -67,9 +67,12 @@ describe('catalogue rows', () => {
       needs: 'syntax',
       fix: 'fix',
       engine: 'L1',
+      presets: ['recommended', 'strict', 'migrate-from-effect'],
+      host: ['oxlint'],
       docRow: 'lint-and-tooling-plan §3.2d #61',
       status: 'built',
     });
+    expect(row).not.toHaveProperty('internal');
     expect(row?.messages['tracedSingleOp']).toStrictEqual({
       what: '`withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice',
       fix: 'remove `withSpan`; the op name already gives you a span',
@@ -133,6 +136,7 @@ describe('catalogue rows', () => {
 
 describe('catalogue and the registered rules', () => {
   it('[catalogue][regression] every rule of the plugin has a row with messages', () => {
+    expect(registeredNames.length).toBeGreaterThan(0);
     for (const name of registeredNames) {
       const found = rowsOfRegistered(name);
       expect(found.length, name).toBeGreaterThan(0);
@@ -280,6 +284,6 @@ describe('catalogue messages', () => {
     const shared = sentences.filter(
       (sentence) => sentence.length >= MIN_SENTENCE_LENGTH && upstream.has(sentence),
     );
-    expect(shared).toEqual([]);
+    expect(shared).toStrictEqual([]);
   });
 });
