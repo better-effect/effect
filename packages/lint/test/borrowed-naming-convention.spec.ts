@@ -3,8 +3,9 @@ import { beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { NAMING_OPTIONS as ACTUAL_NAMING_OPTIONS } from '../src/catalogue/rows/naming.ts';
-import { borrowed, configs } from '../src/presets.ts';
+import { configs } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 
 const ROW_ID = 'naming-convention';
 const RULE_ID = '@typescript-eslint/naming-convention';
@@ -138,7 +139,7 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
   });
 
   it('[NCB-3] the naming row uses the expected initialism options [DL-513]', () => {
-    expect(ACTUAL_NAMING_OPTIONS).toEqual(NAMING_OPTIONS);
+    expect(ACTUAL_NAMING_OPTIONS).toStrictEqual(NAMING_OPTIONS);
   });
 
   it('[NCB-4] the default naming option has no filter [DL-513]', () => {
@@ -152,6 +153,12 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     expect(found?.fix ?? '').toContain('`baseURL`');
   });
 
+  it('[NCB-16] the note of the preset rule gives baseURL and not userID as its initialism example [DL-513]', () => {
+    const note = borrowed.typed.find((rule) => rule.id === RULE_ID)?.note ?? '';
+    expect(note).toContain('`baseURL`');
+    expect(note).not.toContain('`userID`');
+  });
+
   it('[NCB-5] borrowed.typed holds the rule at error with the options and a note, right before no-unsafe-type-assertion (main #1929 keeps that rule last); each type-checked tier holds it at error and the options in its TypeScript-only entry', () => {
     const ids = borrowed.typed.map((rule) => rule.id);
     const index = ids.indexOf(RULE_ID);
@@ -159,12 +166,12 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     expect(ids[index + 1]).toBe('@typescript-eslint/no-unsafe-type-assertion');
     const entry = borrowed.typed[index];
     expect(entry).toMatchObject({ id: RULE_ID, level: 'error' });
-    expect(entry?.options).toEqual(NAMING_OPTIONS);
+    expect(entry?.options).toStrictEqual(NAMING_OPTIONS);
     expect((entry?.note ?? '').length).toBeGreaterThan(20);
     for (const tier of TYPE_CHECKED_TIERS) {
       const tierEntry = entriesOf(tier).at(-1);
       expect(tierEntry?.name, tier).toBe(`@better-effect/${tier}/typescript`);
-      expect(typescriptRules(tier)[RULE_ID], tier).toEqual(['error', ...NAMING_OPTIONS]);
+      expect(typescriptRules(tier)[RULE_ID], tier).toStrictEqual(['error', ...NAMING_OPTIONS]);
     }
   });
 

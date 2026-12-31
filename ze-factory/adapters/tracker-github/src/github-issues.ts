@@ -1,7 +1,7 @@
 import { err, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { botsOf } from '@better-effect/tools-pick';
 import { attempt, TrackerError } from '@better-effect/zf-model';
 import type { CreatedIssue } from '@better-effect/zf-model';
@@ -16,7 +16,9 @@ import {
   trimmed,
 } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
+import { labelledIssuesOf } from './github-labelled-issues.ts';
 import { newestQuestionOf } from './newest-question.ts';
+import { searchArgsOf } from './search-args.ts';
 import {
   decodeAll,
   numberField,
@@ -68,6 +70,16 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
     pagedRows,
     commentsOf,
   } = ghTools(context);
+  const readLogin = (): Op<string, TrackerError> =>
+    text('login', ['api', 'user', '--jq', '.login']);
+  let ownLogin: string | undefined;
+  const assignByRest = (n: number): Op<void, TrackerError> =>
+    op<{ errors: TrackerError }>('assign-by-rest')(async (ctx) => {
+      const who = context.actor?.() ?? ownLogin ?? (await ctx.use(readLogin()));
+      ownLogin = who;
+      const field = `assignees[]=${who}`;
+      await ctx.use(call(['api', `${api}/issues/${String(n)}/assignees`, '-f', field]));
+    });
   const issueEdit = (n: number, flags: readonly string[]): Op<void, TrackerError> =>
     done(call(['issue', 'edit', String(n), '-R', repository, ...flags]));
   const idOf = (n: number): Op<number, TrackerError> =>
@@ -119,8 +131,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
           body,
         ),
       );
-      const parsed = parseJson(output);
-      const row = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : undefined;
+      const row = recordOfJSON(output);
       const id = row === undefined ? undefined : numberField(row, 'id');
       const url = row === undefined ? undefined : textField(row, 'url');
       return id === undefined || url === undefined
@@ -239,7 +250,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
     removeDependency,
     newestQuestion,
     sweepLog,
-    login: () => text('login', ['api', 'user', '--jq', '.login']),
+    login: readLogin,
     canWrite: () =>
       op<{ errors: TrackerError }>('can-write')(
         async (ctx) =>
@@ -274,6 +285,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         '.[] | {number, state, labels: [.labels[].name]}',
         COMMENT_PAGE,
       ),
+    issuesWithLabel: labelledIssuesOf(context),
     issuesCreatedBy: (login, since) =>
       op<{ errors: TrackerError }>('issues-created-by')(async (ctx) => {
         const found: CreatedIssue[] = [];
@@ -283,26 +295,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         return found;
       }),
     search: (query) =>
-      rows(
-        'search',
-        [
-          'issue',
-          'list',
-          '-R',
-          repository,
-          '--state',
-          'open',
-          '--search',
-          `${query} in:title,body`,
-          '--limit',
-          '20',
-          '--json',
-          'number,title,state,labels',
-          '--jq',
-          '.[]',
-        ],
-        (lines) => decodeAll(lines, toIssueRef),
-      ),
+      rows('search', searchArgsOf(repository, query), (lines) => decodeAll(lines, toIssueRef)),
     editComment: (id, body) =>
       done(
         withBody(
@@ -319,7 +312,10 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       ),
     deleteComment: (id) =>
       done(call(['api', '-X', 'DELETE', `${api}/issues/comments/${String(id)}`])),
-    assign: (n) => issueEdit(n, ['--add-assignee', context.actor?.() ?? '@me']),
+    assign: (n) =>
+      context.restAssign === true
+        ? assignByRest(n)
+        : issueEdit(n, ['--add-assignee', context.actor?.() ?? '@me']),
     swapLabel: (n, from, to) =>
       from === to
         ? done(refused('swap-state-label: the old and the new label are the same'))

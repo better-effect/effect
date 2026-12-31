@@ -1,7 +1,7 @@
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { DEFAULT_CLONE_CARE } from '@better-effect/zf-model';
 import type { CloneCareConfig } from '@better-effect/zf-model';
-import { wholeIn } from './cli-config-tuning.ts';
+import { wholeIn } from './cli-config-section.ts';
 
 const PATTERN: Readonly<RegExp> = Object.freeze(/^[\w./]+[\w./-]*\*?$/u);
 

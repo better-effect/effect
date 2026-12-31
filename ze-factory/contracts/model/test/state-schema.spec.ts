@@ -128,4 +128,14 @@ describe('state schema: unit tests generated from this BDD description: Given a 
     expect(isDirectorState(withSlot({ failedCauses: [], repeatedCause: null }))).toBe(true);
     expect(isDirectorState(withSlot({ failedCauses: [3] }))).toBe(false);
   });
+
+  it('[ADSV-08] a slot reads with the role of any well-formed job, also of a job that this build does not know, and not with a malformed role (valid, invalid)', () => {
+    const withRole = (role: unknown): unknown => ({ ...BASE, slots: [{ ...SLOT, role }] });
+    for (const role of ['worker', 'triage', 'main-care', 'gone-job']) {
+      expect(isDirectorState(withRole(role))).toBe(true);
+    }
+    for (const role of ['', 'Triage', 'a b', '-a', 'a'.repeat(21), 7, null]) {
+      expect(isDirectorState(withRole(role))).toBe(false);
+    }
+  });
 });

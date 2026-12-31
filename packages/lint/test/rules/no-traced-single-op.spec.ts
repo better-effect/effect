@@ -235,6 +235,54 @@ const valid: ValidCase[] = [
       "export const work = withSpan('user', users.getUser(1));",
     ),
   ),
+  accepted(
+    '[TS-38] [regression] a call of a generator function is not reported',
+    source(
+      HELPER,
+      CORE,
+      "function* getUser(id: number) { return op('getUser')(async () => id); }",
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-39] [regression] a factory that returns a parameter with the name of a const op is not reported',
+    source(
+      HELPER,
+      CORE,
+      CHARGE,
+      'const getUser = (charge: number) => charge;',
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-40] [regression] a factory that ends with a try is not reported',
+    source(
+      HELPER,
+      CORE,
+      CHARGE,
+      'function getUser(id: number) {',
+      '  try {',
+      "    return op('getUser')(async () => id);",
+      '  } catch {',
+      '    return charge;',
+      '  }',
+      '}',
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-41] [regression] a factory that ends with a loop is not reported',
+    source(
+      HELPER,
+      CORE,
+      'function getUser(id: number) {',
+      '  while (true) {',
+      "    return op('getUser')(async () => id);",
+      '  }',
+      '}',
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
 ];
 
 const invalid: InvalidCase[] = [

@@ -112,6 +112,17 @@ const SCHEMA_BESIDE_DIVISION: Fixture = {
   code: "import { Schema } from 'effect';\nconst check = Schema.makeFilter<string>((value) => 1n / 0n === 1n || 'invalid');",
 };
 
+const RANDOM_DRAW: Fixture = {
+  rule: 'migrate-time',
+  code: "import { Random } from 'effect';\nconst draw = Random.nextIntBetween(1, 6);",
+};
+
+const RANDOM_SEED: Fixture = {
+  rule: 'migrate-time',
+  code: "import { Random } from 'effect';\nrun(Random.withSeed(program, 42), {});",
+  filename: 'src/sample.test.ts',
+};
+
 function linted(
   plugins: Record<string, ESLint.Plugin>,
   rules: Linter.RulesRecord,
@@ -188,18 +199,18 @@ const sweptRules = rulesOf(plugin);
 describe('migrate rules keep comments', () => {
   it('[MK-01] [regression] has a fixture for every migrate rule of the plugin', () => {
     const migrating = Object.keys(plugin.rules).filter((name) => name.startsWith(MIGRATE));
-    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toEqual(migrating.toSorted());
+    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toStrictEqual(migrating.toSorted());
   });
 
   for (const fixture of FIXTURES) {
     it(`[MK-02] ${fixture.rule} keeps a block comment from every position`, () => {
-      expect(sweep(sweptRules, fixture, blockComment)).toEqual([]);
+      expect(sweep(sweptRules, fixture, blockComment)).toStrictEqual([]);
     });
   }
 
   for (const fixture of FIXTURES) {
     it(`[MK-03] ${fixture.rule} keeps a line comment from every position`, () => {
-      expect(sweep(sweptRules, fixture, lineComment)).toEqual([]);
+      expect(sweep(sweptRules, fixture, lineComment)).toStrictEqual([]);
     });
   }
 
@@ -220,22 +231,33 @@ describe('migrate rules keep comments', () => {
     });
     const compat = eslintCompatPlugin({ meta: { name: 'be' }, rules: { [rule]: probe } });
     const failures = sweep(rulesOf(compat), { rule, code: 'old(a);' }, blockComment);
-    expect(failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`)).toEqual(
-      ['migrate-probe dropped kept1', 'migrate-probe dropped kept2', 'migrate-probe dropped kept3'],
-    );
+    expect(
+      failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`),
+    ).toStrictEqual([
+      'migrate-probe dropped kept1',
+      'migrate-probe dropped kept2',
+      'migrate-probe dropped kept3',
+    ]);
   });
 
   it('[MK-05] migrate-run keeps its fix and the comment beside a regular expression', () => {
     expect([
       unfixed(sweptRules, RUN_BESIDE_REGEX, blockComment),
       unfixed(sweptRules, RUN_BESIDE_REGEX, lineComment),
-    ]).toEqual([[], []]);
+    ]).toStrictEqual([[], []]);
   });
 
   it('[MK-06] migrate-schema keeps its fix and the comment beside a division', () => {
     expect([
       unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, blockComment),
       unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, lineComment),
-    ]).toEqual([[], []]);
+    ]).toStrictEqual([[], []]);
+  });
+
+  it('[MK-362-1] migrate-time keeps its fix and the comment in a random draw and a seed', () => {
+    const lost = [RANDOM_DRAW, RANDOM_SEED].flatMap((fixture) =>
+      [blockComment, lineComment].map((comment) => unfixed(sweptRules, fixture, comment)),
+    );
+    expect(lost).toStrictEqual([[], [], [], []]);
   });
 });

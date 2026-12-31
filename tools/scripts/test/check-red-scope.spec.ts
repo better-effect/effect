@@ -1,17 +1,16 @@
-import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { isRedScopePath } from '../check-red-scope.ts';
 import {
   RED_SPEC,
   SECOND_RED_SPEC,
   PLAIN_BODY,
-  tempDirs,
+  removeTempDirs,
   git,
   commit,
   makeRepo,
   remove,
   expectEnding,
-} from './support/pr-frozen.ts';
+} from '@better-effect/tools-test-support/pr-frozen';
 import {
   GENERATED_ATTRIBUTES,
   GENERATED_FILE,
@@ -28,11 +27,7 @@ import {
 
 const STUB_TEXT = 'export const stub = 1;\n';
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe('check-red-scope on the files of the RED commits', () => {
   it('[RS-01] a RED commit with specs, a src stub, a tools script stub and a changeset passes (valid)', () => {
@@ -218,6 +213,16 @@ describe('check-red-scope paths and message', () => {
     ];
     expect(inScope.filter((file) => !isRedScopePath(file))).toEqual([]);
     expect(outOfScope.filter((file) => isRedScopePath(file))).toEqual([]);
+  });
+
+  it('[RS-1160-1] a feature file in a test or fixtures folder under ai-plans/bdd is in scope, and one outside such a folder is not (valid, invalid) @DL-216', () => {
+    const inScope = [
+      'ai-plans/bdd/test/clock.feature.md',
+      'ai-plans/bdd/fixtures/clock.feature.md',
+      'ai-plans/bdd/test/x.spec.ts',
+    ];
+    const outside = 'ai-plans/bdd/clock.feature.md';
+    expect([...inScope, outside].filter((file) => isRedScopePath(file))).toEqual(inScope);
   });
 
   it('[RS-18] the error output ends with a hint that a stub belongs in tools/scripts/*.ts, and a stub in tools/scripts/airlocks/x.ts is listed (invalid)', () => {

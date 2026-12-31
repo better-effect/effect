@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { isArray, isString, propertyOf } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { LoginKind } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
@@ -42,9 +42,9 @@ export function codexLoginKind(text: string): LoginKind {
 }
 
 export function codexModels(stdout: string): readonly string[] | undefined {
-  const parsed = parseJson(stdout);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const entries = parsed.value['models'];
+  const parsed = recordOfJSON(stdout);
+  if (parsed === undefined) return undefined;
+  const entries = parsed['models'];
   if (!isArray(entries)) return undefined;
   return entries.flatMap((item) => {
     const slug = propertyOf(item, 'slug', isString);

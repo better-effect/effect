@@ -56,6 +56,20 @@ async function started(seed: FinishSeed, bodies: Record<string, string>): Promis
   return bench;
 }
 
+const CLOSED_FILE = 'config/closed.json';
+const CLOSED_LIST = JSON.stringify({ folders: [{ folder: 'old/', instead: 'Use packages/a.' }] });
+const CLOSED_BODIES = { [BODY]: READY, [NEW_BODY]: `${PLAN_TEXT}\n### old/new.ts (new)\n` };
+
+const closedGit = { git: { files: { [`origin/main:${CLOSED_FILE}`]: CLOSED_LIST } } };
+
+function closedSeed(patch: FinishSeed = {}): FinishSeed {
+  return seedOf([editBody, readyComment, handoffSwap], {
+    closedFolders: CLOSED_FILE,
+    ...closedGit,
+    ...patch,
+  });
+}
+
 function toolCalls(bench: FinishBench): readonly (readonly string[])[] {
   return bench.exec.calls
     .filter((call) => call.args.includes(PLAN_BASE_TOOL))
@@ -66,7 +80,7 @@ function lastBody(bench: FinishBench): string {
   return bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
 }
 
-describe('the plan-base gate in the finish: unit tests generated from this BDD description: Given a plan run whose result hands the plan off, When the finish reaches the gate stage, Then the check runs on a copy of the new body file in the run folder, or on the saved issue body when the result edits none (GPD-01, GPD-02), runs nothing for a result with no hand-off swap or a state other than plan (GPD-03, GPD-04), turns a listed change into a plan-base follow-up before any effect is done (GPD-05), carries the number of effects of earlier rounds that are done into that follow-up (GPD-05B), turns an oversize body file into a follow-up and reads a saved body of 65536 characters of 4 bytes with its header (GPD-06, GPD-06B), ends a broken tool as a gate-tool-fault (GPD-07), and wants the check only for an unfinished hand-off swap (GPD-08)', () => {
+describe('the plan-base gate in the finish: unit tests generated from this BDD description: Given a plan run whose result hands the plan off, When the finish reaches the gate stage, Then the check runs on a copy of the new body file in the run folder, or on the saved issue body when the result edits none (GPD-01, GPD-02), runs nothing for a result with no hand-off swap or a state other than plan (GPD-03, GPD-04), turns a listed change into a plan-base follow-up before any effect is done (GPD-05), carries the number of effects of earlier rounds that are done into that follow-up (GPD-05B), turns an oversize body file into a follow-up and reads a saved body of 65536 characters of 4 bytes with its header (GPD-06, GPD-06B), ends a broken tool as a gate-tool-fault (GPD-07), and wants the check only for an unfinished hand-off swap (GPD-08), and with a list of closed folders the same follow-up also names a planned new file of a closed folder (GPD-09), the plan-base check stays alone with no list (GPD-10), and a list that cannot be read lets the hand-off go with a note (GPD-11)', () => {
   it('[GPD-01] a hand-off that edits the body runs the check on a copy of that body file (valid)', async () => {
     const bench = await started(seedOf([editBody, readyComment, handoffSwap]), {
       [BODY]: READY,
@@ -185,5 +199,35 @@ describe('the plan-base gate in the finish: unit tests generated from this BDD d
     });
     expect(planGateWanted(order, { effects: [readyComment] }, 0)).toBeUndefined();
     expect(planGateWanted({ state: 'red' }, effects, 0)).toBeUndefined();
+  });
+
+  it('[GPD-09] a plan with a new file of a closed folder gets one follow-up, with the finding of plan-base when that check fails too (invalid)', async () => {
+    const alone = await started(closedSeed(), CLOSED_BODIES);
+    await runFinish(alone);
+    const one = alone.followUps[0]?.lines.join('\n') ?? '';
+    expect(one).toContain('The plan lists a new file in a closed folder: old/new.ts.');
+    expect(one).toContain('Use packages/a.');
+    expect(alone.tracker.labelsOf(SAMPLE_ISSUE)).not.toContain('stage:plan-review');
+    const both = await started(closedSeed({ rules: [ruleOf(1, CHANGED)] }), CLOSED_BODIES);
+    await runFinish(both);
+    const two = both.followUps[0]?.lines.join('\n') ?? '';
+    expect(both.followUps).toHaveLength(1);
+    expect(two).toContain('.changeset/lint.md');
+    expect(two).toContain('old/new.ts');
+  });
+
+  it('[GPD-10] with no list in the config the same plan is handed off as before (valid)', async () => {
+    const bench = await started(
+      seedOf([editBody, readyComment, handoffSwap], closedGit),
+      CLOSED_BODIES,
+    );
+    expect(await runFinish(bench)).toMatchObject({ summary: { outcome: 'handed-off' } });
+    expect(bench.followUps).toStrictEqual([]);
+  });
+
+  it('[GPD-11] a list that is not on main lets the plan go, and the trace says that the check did not run (exceptional)', async () => {
+    const bench = await started(closedSeed({ git: {} }), CLOSED_BODIES);
+    expect(await runFinish(bench)).toMatchObject({ summary: { outcome: 'handed-off' } });
+    expect(lastBody(bench)).toContain('closed-folders: not checked');
   });
 });

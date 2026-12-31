@@ -20,6 +20,7 @@ import { asResult } from '@better-effect/kernel';
 import { causeOf } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
+import { DEFAULT_ABANDON_ON_ABORT } from '@better-effect/kernel';
 import { DEFAULT_ATTEMPT } from '@better-effect/kernel';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { DEFAULT_DETACH_GRACE } from '@better-effect/kernel';
@@ -39,6 +40,7 @@ import { Handlers } from '@better-effect/kernel';
 import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
+import { KeyValueStore } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
 import { MainContext } from '@better-effect/kernel';
 import { MainOptions } from '@better-effect/kernel';
@@ -91,6 +93,7 @@ import { unwrap } from '@better-effect/kernel';
 import type { ValueHandlers } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
+import { Work } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
 
 export { AbandonedWork }
@@ -145,6 +148,8 @@ export { Clock }
 export const cryptoIds: IdSource;
 
 export { DEFAULT_ABANDON_AFTER }
+
+export { DEFAULT_ABANDON_ON_ABORT }
 
 export { DEFAULT_ATTEMPT }
 
@@ -206,6 +211,8 @@ export interface IdSource {
 export { Intersect }
 
 export { isTransient }
+
+export { KeyValueStore }
 
 export { MainArgs }
 
@@ -353,6 +360,8 @@ export { unwrap }
 export { ValueOf }
 
 export { ValuesOf }
+
+export { Work }
 
 export { yieldNow }
 

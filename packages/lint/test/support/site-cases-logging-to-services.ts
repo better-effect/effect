@@ -217,6 +217,11 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-schedule',
+    messageId: 'fallbackPredicate',
+    code: "import { Effect } from 'effect';\nEffect.retry(x, { times: 2, while: (e) => e.status >= 500 });",
+  },
+  {
+    rule: 'migrate-schedule',
     messageId: 'suggestRetryOnValue',
     code: "import { Duration, Effect, Schedule } from 'effect';\nconst attempt = op<{ errors: Retryable }>()(async ({ fail }) => {\n  const last = await send();\n  if (isRetryable(last)) return fail(new Retryable({ outcome: last }));\n  return last;\n});\nexport const out = recover(retry(attempt, { times: 1, delay: 250, retryOnError: () => true }), { Retryable: (e) => e.outcome });",
     options: [{ modernize: true }],

@@ -198,7 +198,11 @@ const isSiteView = hasFields({
 });
 const isReportView = hasFields({
   summary: hasFields({ byTarget: isNumberMap }),
-  generated: hasFields({ airlocks: isStringList, helpers: isStringList }),
+  generated: hasFields({
+    airlocks: isStringList,
+    helpers: isStringList,
+    policies: isOptional(isString),
+  }),
   files: isListOf(hasFields({ sites: isListOf(isSiteView) })),
   repairNote: isOptional(isString),
 });

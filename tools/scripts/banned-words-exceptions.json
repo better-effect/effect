@@ -1,23 +1,5 @@
 [
   {
-    "package": "cli",
-    "name": "EXIT_PRIORITY",
-    "word": "Exit",
-    "reason": "exit here is the process exit code, the platform meaning"
-  },
-  {
-    "package": "cli",
-    "name": "ExitCode",
-    "word": "Exit",
-    "reason": "exit here is the process exit code, the platform meaning"
-  },
-  {
-    "package": "cli",
-    "name": "exitCodeOf",
-    "word": "Exit",
-    "reason": "exit here is the process exit code, the platform meaning"
-  },
-  {
     "package": "core",
     "name": "DEFAULT_EXIT_TIMEOUT",
     "word": "Exit",

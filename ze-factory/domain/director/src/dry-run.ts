@@ -5,11 +5,11 @@ import type { Op } from '@better-effect/kernel';
 import {
   PICK_LIMIT,
   flowPage,
-  flowStateOf,
   flowWalk,
   holdOf,
   latestFirst,
   orderLines,
+  readFlowState,
   startsPr,
   statesOf,
   wipOf,
@@ -65,10 +65,17 @@ function pickFor(
     const worker = workerOfPlan(slot, plan);
     const page = flowPage(read.board, worker, flow, PICK_LIMIT + reserved.size);
     const picks = await ctx.use(
-      chooseWhole(page.board, worker, read.details, page.limit, undefined, undefined, {
-        plan: knowledge.limits.wipPlan,
-        code: knowledge.limits.wipCode,
-      }),
+      chooseWhole(
+        page.board,
+        worker,
+        read.details,
+        page.limit,
+        undefined,
+        undefined,
+        { plan: knowledge.limits.wipPlan, code: knowledge.limits.wipCode },
+        undefined,
+        flow.config.startedFirst,
+      ),
     );
     const wip = wipOf(knowledge.limitsText);
     const lines = orderLines(latestFirst(picks, flow), plan.flags.first).filter(
@@ -104,7 +111,7 @@ export function runDryRun(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, Stat
     const source = deps.board(plan.repository, plan.config.trustedLogins);
     const board = await task.use(settle(source.board(deps.clock.now())));
     if (board.kind !== 'ok') return failed('dry run: the board cannot be read');
-    const flow = flowStateOf(board.value.board, plan.config.flow);
+    const flow = await task.use(readFlowState({ ...board.value, config: plan.config.flow }));
     const taken = { reserved: new Set<number>(), flow };
     const lines: string[] = [DRY_RUN_HEAD];
     const limit = plan.flags.maxItems ?? Number.POSITIVE_INFINITY;

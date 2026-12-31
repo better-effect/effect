@@ -1,6 +1,7 @@
 export { causeOf, ok, err, unwrap } from '@better-effect/kernel';
 export type { Ok, Err, Result } from '@better-effect/kernel';
 export {
+  DEFAULT_ABANDON_ON_ABORT,
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,
   AIRLOCK_RETRY_MAX_DELAY,
@@ -63,6 +64,7 @@ export type {
   Handlers,
   HookFields,
   Intersect,
+  KeyValueStore,
   MemberOf,
   NameOf,
   Op,
@@ -93,4 +95,5 @@ export type {
   UnknownTags,
   ValueOf,
   ValuesOf,
+  Work,
 } from '@better-effect/kernel';

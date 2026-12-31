@@ -3,6 +3,10 @@ import type { ReportEvent } from './events.ts';
 import type { Span } from './spans.ts';
 
 export interface HeavyJobFacts {
+  readonly job: string | undefined;
+  readonly group: string | undefined;
+  readonly ahead: number | undefined;
+  readonly ended: boolean;
   readonly slot: string | undefined;
   readonly label: string | undefined;
   readonly kind: string | undefined;
@@ -16,8 +20,10 @@ interface OpenJob {
   readonly key: string | undefined;
   readonly slot: string | undefined;
   readonly queuedAt: number;
+  readonly ahead: number | undefined;
   label: string | undefined;
   kind: string | undefined;
+  group: string | undefined;
   lane?: string;
   startedAt?: number;
   endedAt?: number;
@@ -36,8 +42,10 @@ function opened(event: ReportEvent, queuedAt: number): OpenJob {
     key: detailText(event, 'job'),
     slot: event.slot,
     queuedAt,
+    ahead: detailNumber(event, 'ahead'),
     label: detailText(event, 'label'),
     kind: detailText(event, 'kind'),
+    group: detailText(event, 'group'),
   };
 }
 
@@ -61,6 +69,7 @@ function queuedAtOf(event: ReportEvent): number {
 function closing(job: OpenJob, event: ReportEvent): void {
   job.label ??= detailText(event, 'label');
   job.kind ??= detailText(event, 'kind');
+  job.group ??= detailText(event, 'group');
   if (event.event === 'heavy-started') {
     const lane = laneOf(event);
     if (lane !== undefined) job.lane = lane;
@@ -79,6 +88,10 @@ function factsOf(job: OpenJob, until: number, stops: readonly number[]): HeavyJo
   const endedAt = job.endedAt ?? stops.find((at) => at >= job.queuedAt) ?? until;
   const startedAt = job.startedAt ?? endedAt;
   return {
+    job: job.key,
+    group: job.group,
+    ahead: job.ahead,
+    ended: job.endedAt !== undefined,
     slot: job.slot,
     label: job.label,
     kind: job.kind,

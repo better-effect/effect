@@ -8,6 +8,8 @@ const LABEL_MAX = 50;
 const DESCRIPTION_MAX = 140;
 const TITLE_MAX = 256;
 const MESSAGE_MAX = 1000;
+const NAME = '[A-Za-z_$][A-Za-z0-9_$]*';
+const TRAILER_LINE = `^(?:Rename-only: ${NAME} -> ${NAME}|Formatter-only: true)$`;
 
 function text(maxLength: number): { readonly type: 'string'; readonly maxLength: number } {
   return { type: 'string', maxLength };
@@ -56,6 +58,11 @@ export const RESULT_SCHEMA = Object.freeze(
             type: 'array',
             maxItems: 100,
             items: { type: 'string', maxLength: 400 },
+          },
+          trailers: {
+            type: 'array',
+            maxItems: 100,
+            items: { type: 'string', maxLength: MESSAGE_MAX, pattern: TRAILER_LINE },
           },
         },
       },
@@ -262,6 +269,22 @@ function withCommentTarget(effect: unknown): unknown {
     !('on' in effect)
     ? { ...effect, on: 'issue' }
     : effect;
+}
+
+function stepNameOf(step: string): string {
+  return step
+    .trim()
+    .replace(/^.*[\\/]/u, '')
+    .replace(/\.md$/u, '');
+}
+
+export function withStepName(value: unknown): unknown {
+  return typeof value === 'object' &&
+    value !== null &&
+    'step' in value &&
+    typeof value.step === 'string'
+    ? { ...value, step: stepNameOf(value.step) }
+    : value;
 }
 
 function withDefaultComments(value: object): unknown {

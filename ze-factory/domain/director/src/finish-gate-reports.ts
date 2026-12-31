@@ -21,21 +21,27 @@ export type Reports =
 
 const KEPT: Reports = Object.freeze({ kind: 'kept', notes: Object.freeze([]) });
 
-function committedReports(
+function canRepair(a: ActInput, held: Held): boolean {
+  return Boolean(a.order.workflow) && held.run.effectsDone === 0;
+}
+
+export function committedOutputs(
   a: ActInput,
   held: Held,
   input: {
     readonly path: string;
+    readonly expected: string | undefined;
+    readonly message: string;
     readonly written: readonly string[];
     readonly notes: readonly string[];
   },
 ): Op<Reports, StateError> {
   return op<{ errors: StateError }>('reports-committed')(async (ctx) => {
-    const { path, written, notes } = input;
+    const { path, expected, message, written, notes } = input;
     const { proposal } = held.run;
     const head = await ctx.use(attempt(a.d.git.head(path)));
     if (head.kind !== 'ok') return { kind: 'ended', step: stop('director-commit-failed') };
-    if (proposal !== undefined && proposal.head !== head.value) {
+    if (expected !== undefined && expected !== head.value) {
       return { kind: 'ended', step: stop('worktree-changed-outside-director') };
     }
     const outputs = written.map((file) => ({ path: file, regular: true }));
@@ -43,7 +49,7 @@ function committedReports(
       commitChecked(a, held, {
         path,
         head: head.value,
-        change: { base: proposal?.base ?? head.value, message: REPORTS_MESSAGE },
+        change: { base: proposal?.base ?? head.value, message },
         digestOf: (after) => proposal?.digest ?? digestOfEdit(outputs, after),
         allowed: written,
         notes,
@@ -57,6 +63,10 @@ function committedReports(
   });
 }
 
+function proposalHead(held: Held): string | undefined {
+  return held.run.proposal?.head;
+}
+
 export function reportsWritten(
   a: ActInput,
   held: Held,
@@ -65,13 +75,16 @@ export function reportsWritten(
   return op<{ errors: StateError }>('reports-written')(async (ctx) => {
     const path = held.run.worktree?.path;
     if (outcome.kind !== 'follow-up' || path === undefined) return KEPT;
-    if (!a.order.workflow || held.run.effectsDone > 0) return KEPT;
+    if (!canRepair(a, held)) return KEPT;
     const failedTasks = outcome.tasks ?? [];
     const made = await ctx.use(regenerated(a, held, { path, files: [], failedTasks }));
     if (made.kind === 'stuck') return { kind: 'ended', step: stuckStep(made.cause) };
+    if (made.kind === 'broken') return { kind: 'kept', notes: made.notes };
     if (made.kind !== 'done') return { kind: 'ended', step: stop('director-commit-failed') };
     const { written, notes } = made;
     if (written.length === 0) return { kind: 'kept', notes };
-    return ctx.use(committedReports(a, held, { path, written, notes }));
+    const expected = proposalHead(held);
+    const input = { path, expected, message: REPORTS_MESSAGE, written, notes };
+    return ctx.use(committedOutputs(a, held, input));
   });
 }

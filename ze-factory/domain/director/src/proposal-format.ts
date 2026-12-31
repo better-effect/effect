@@ -49,7 +49,7 @@ export function formatChanged(a: ActInput, held: Held, input: UpkeepInput): Op<v
 
 const MAIN = 'origin/main';
 
-function namesOf(a: ActInput, cwd: string, to: string): Op<readonly string[] | undefined> {
+export function namesOf(a: ActInput, cwd: string, to: string): Op<readonly string[] | undefined> {
   return op('format-names')(async (inner) => {
     const read = await inner.use(attempt(a.d.git.diff(cwd, `${MAIN}...${to}`, true)));
     if (read.kind !== 'ok') return undefined;

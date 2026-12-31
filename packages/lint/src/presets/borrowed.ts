@@ -1,22 +1,22 @@
 import { STRICT_BOOLEAN_OPTIONS } from '../catalogue/strict-boolean.ts';
 import { NAMING_OPTIONS } from '../catalogue/rows/naming.ts';
 import { STRICT_TYPE_CHECKED_BORROWED } from '../catalogue/rows/strict-type-checked/table.ts';
+import { LIMIT_RULES } from '../limits.ts';
+import { UNICORN_RULES } from './unicorn.ts';
 import type { Severity } from '../types.ts';
 
-/**
- * A rule of ESLint or typescript-eslint that a preset switches on.
- * @see https://better-effect.dev/api/lint/BorrowedRule
- */
 export interface BorrowedRule {
   readonly id: string;
   readonly level: Severity;
   readonly options: readonly unknown[];
+  readonly strict?: { readonly level: Severity; readonly options: readonly unknown[] };
   readonly note: string;
 }
 
 export interface Borrowed {
   readonly recommended: readonly BorrowedRule[];
   readonly typed: readonly BorrowedRule[];
+  readonly unicorn: readonly BorrowedRule[];
 }
 
 const SWITCH_EXHAUSTIVENESS_OPTIONS = Object.freeze({
@@ -24,10 +24,6 @@ const SWITCH_EXHAUSTIVENESS_OPTIONS = Object.freeze({
   requireDefaultForNonUnion: false,
 });
 
-/**
- * The rules that the presets borrow from ESLint and typescript-eslint.
- * @see https://better-effect.dev/api/lint/borrowed
- */
 export const borrowed: Borrowed = Object.freeze({
   recommended: Object.freeze([
     Object.freeze({
@@ -86,6 +82,7 @@ export const borrowed: Borrowed = Object.freeze({
       ]),
       note: 'A type is imported as a value; use a top-level "import type" statement so the import is erased.',
     }),
+    ...LIMIT_RULES,
   ]),
   typed: Object.freeze([
     Object.freeze({
@@ -147,7 +144,7 @@ export const borrowed: Borrowed = Object.freeze({
       id: '@typescript-eslint/naming-convention',
       level: 'error',
       options: NAMING_OPTIONS,
-      note: 'A boolean property carries no `is` prefix (`closed`, not `isClosed`), and an initialism is written in capitals (`toJSON`, `userID`).',
+      note: 'A boolean property carries no `is` prefix (`closed`, not `isClosed`), and an initialism is written in capitals (`toJSON`, `baseURL`).',
     }),
     Object.freeze({
       id: '@typescript-eslint/no-unsafe-type-assertion',
@@ -159,7 +156,8 @@ export const borrowed: Borrowed = Object.freeze({
       id: '@typescript-eslint/strict-boolean-expressions',
       level: 'error',
       options: Object.freeze([STRICT_BOOLEAN_OPTIONS]),
-      note: "A condition must be a boolean, so compare the value explicitly: write `if (items.length > 0)` in place of `if (items.length)` and `if (name !== '')` in place of `if (name)`. A nullable object may stand alone in a condition.",
+      note: "Compare strings and numbers explicitly. Write `if (items.length > 0)` in place of `if (items.length)` and `if (name !== '')` in place of `if (name)`. A nullable boolean or a nullable object may stand alone in a condition.",
     }),
   ]),
+  unicorn: UNICORN_RULES,
 });

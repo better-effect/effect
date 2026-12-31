@@ -18,6 +18,7 @@ const MAX_FENCE_INDENT = 3;
 export const TAB_WIDTH = 4;
 
 export interface Block {
+  readonly info: string;
   readonly fenceLine: number;
   readonly code: string;
 }
@@ -39,6 +40,7 @@ interface Step {
   readonly role: LineRole;
   readonly container: number;
   readonly language: string;
+  readonly info: string;
   readonly open: OpenBlock | undefined;
 }
 
@@ -47,6 +49,7 @@ interface Fence {
   readonly stop: number;
   readonly last: number;
   readonly language: string;
+  readonly info: string;
 }
 
 export function leadingColumns(line: string): number {
@@ -216,25 +219,26 @@ function insideBlock(block: OpenBlock, line: string): Step {
   const { container, fence } = block;
   if (fence === undefined) {
     const open = line.includes(COMMENT_CLOSE) ? undefined : block;
-    return { role: 'comment-body', container, language: '', open };
+    return { role: 'comment-body', container, language: '', info: '', open };
   }
   if (closesFence(line, fence, container)) {
-    return { role: 'fence-close', container, language: '', open: undefined };
+    return { role: 'fence-close', container, language: '', info: '', open: undefined };
   }
-  return { role: 'fence-body', container, language: '', open: block };
+  return { role: 'fence-body', container, language: '', info: '', open: block };
 }
 
 function outsideBlock(line: string, container: number, comments: boolean): Step {
   const fence = fenceIn(FENCE_OPEN, line, container);
   if (fence?.[2] !== undefined) {
     const open = { container, fence: fence[2] };
-    return { role: 'fence-open', container, language: fence[3] ?? '', open };
+    const info = line.slice((fence[1]?.length ?? 0) + fence[2].length).trim();
+    return { role: 'fence-open', container, language: fence[3] ?? '', info, open };
   }
   if (!comments || !opensComment(line, leadingColumns(line) - container)) {
-    return { role: 'text', container, language: '', open: undefined };
+    return { role: 'text', container, language: '', info: '', open: undefined };
   }
   const open = line.includes(COMMENT_CLOSE) ? undefined : { container, fence: undefined };
-  return { role: 'comment-open', container, language: '', open };
+  return { role: 'comment-open', container, language: '', info: '', open };
 }
 
 function staysIn(block: OpenBlock | undefined, line: string): block is OpenBlock {
@@ -272,7 +276,7 @@ function fences(lines: readonly string[]): readonly Fence[] {
     const after = steps.findIndex((next, at) => at > start && next.role !== 'fence-body');
     const stop = after < 0 ? lines.length : after;
     const last = steps[stop]?.role === 'fence-close' ? stop : stop - 1;
-    return [{ start, stop, last, language: step.language }];
+    return [{ start, stop, last, language: step.language, info: step.info }];
   });
 }
 
@@ -280,7 +284,8 @@ export function fencedBlocks(text: string): readonly Block[] {
   const lines = text.split('\n');
   return fences(lines)
     .filter((fence) => CODE_FENCES.includes(fence.language))
-    .map(({ start, stop }) => ({
+    .map(({ start, stop, info }) => ({
+      info,
       fenceLine: start + 1,
       code: lines.slice(start + 1, stop).join('\n'),
     }));

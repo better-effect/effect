@@ -1,10 +1,10 @@
 import { orElse } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
-import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { isArray, isNumber, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { isTrustedAuthor } from './author-trust.ts';
-import type { AuthorTrust } from './author-trust.ts';
+import type { AuthorTrust } from './acting-login.ts';
 import { accessOf } from './gh-access.ts';
 import type { GhAccess } from './gh-access.ts';
 import type { Cache } from './cache.ts';
@@ -17,11 +17,11 @@ export const DEFAULT_REPOSITORY = 'better-effect/effect';
 export const PAGE_ROWS = 100;
 export const PAGE = `per_page=${String(PAGE_ROWS)}`;
 const ISSUE_SHAPE =
-  'number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), updated_at';
+  'number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), comments, updated_at';
 export const ISSUE_FIELDS = `.[] | select(.pull_request == null) | {${ISSUE_SHAPE}}`;
 export const ISSUE_CHANGE_FIELDS = `.[] | select(.pull_request == null) | {state, ${ISSUE_SHAPE}}`;
 export const PULL_FIELDS =
-  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at, login: .user.login, author_association, head_repo: .head.repo.full_name}';
+  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at, login: .user.login, author_association, head_repo: .head.repo.full_name, base: .base.ref}';
 export const COMMENT_FIELDS =
   '.[] | {created_at, updated_at, body: (.body // ""), login: .user.login, author_association}';
 export const BLOCKER_FIELDS = '.[] | {number, state, labels: [.labels[].name]}';
@@ -119,6 +119,7 @@ export function toIssue(row: Row): Issue {
     body: text(row, 'body'),
     blockedBy: number(row, 'blocked_by'),
     blocking: number(row, 'blocking'),
+    ...(isNumber(row['comments']) ? { comments: row['comments'] } : {}),
     updatedAt: text(row, 'updated_at'),
   };
 }
@@ -141,6 +142,7 @@ export function toPull(row: Row, trust: AuthorTrust, repository: string): PullRe
     updatedAt: text(row, 'updated_at'),
     trusted: trustedOf(row, trust),
     sameRepository: text(row, 'head_repo').toLowerCase() === repository.toLowerCase(),
+    ...(text(row, 'base') === '' ? {} : { baseBranch: text(row, 'base') }),
   };
 }
 

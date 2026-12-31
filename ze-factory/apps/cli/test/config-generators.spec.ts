@@ -11,7 +11,7 @@ function decoded(patch: Record<string, unknown>) {
   return decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
 }
 
-describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report and the doc pages of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04), and each source that the generator of the oxlint config reads starts it (CGN-05)', () => {
+describe('the generators key of the config', () => {
   it('[CGN-01] a good list is kept as it is, and an empty list stays empty (valid)', () => {
     for (const generators of [[GOOD], [{ ...GOOD, repairs: '^a:b$' }], []]) {
       const found = decoded({ generators });
@@ -32,6 +32,9 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'pnpm nx run kernel:api-report-write',
       'pnpm run gen:lint-config',
       'pnpm nx run tools:doc-pages --output-style=static -- --package kernel',
+      'pnpm run gen:kit-reexports',
+      'pnpm nx run tools:rules-page',
+      'pnpm nx run cli:effect-deny-bundle',
     ]);
     expect(
       generatorRunsForTasks(generators, ['cli:api-report', 'cli:lint']).map((run) => run.writes),
@@ -77,5 +80,112 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'package.json',
     ];
     expect(other.filter(starts)).toStrictEqual([]);
+  });
+
+  it('[CGN-06] the sources of the export pages, of the migration guide and of the rules page each start their own generators, and another source starts none of the three (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const pages = 'pnpm nx run tools:export-migration';
+    const guide = 'pnpm nx run tools:migration-guide';
+    const rules = 'pnpm nx run tools:rules-page';
+    const started = (file: string): readonly string[] =>
+      generatorRunsOf(generators, [file])
+        .map((run) => run.command.join(' '))
+        .filter((command) => [pages, guide, rules].includes(command));
+    const expected: readonly [string, readonly string[]][] = [
+      ['docs/conversion/a.md', [pages]],
+      ['packages/lint/src/mapping/effect.ts', [pages, guide, rules]],
+      ['packages/lint/src/rules/a.ts', [guide, rules]],
+      ['docs/architecture/arc42/effect-deviations.md', [guide]],
+      ['docs/architecture/arc42/effect-deviations-part2.md', [guide]],
+      ['tools/config/lint/index.ts', [rules]],
+      ['packages/tools/lint-config/src/discover.ts', [rules]],
+      ['packages/kernel/src/scope.ts', []],
+      ['packages/lint/test/a.spec.ts', []],
+    ];
+    expect(expected.map(([file]) => [file, started(file)])).toStrictEqual(expected);
+  });
+
+  it('[CGN-07] an entry that writes a list of outputs is kept as it is (valid)', () => {
+    const generators = [{ ...GOOD, writes: ['a.json', 'a/'] }];
+    const found = decoded({ generators });
+    expect(found.kind === 'ok' ? found.value.generators : undefined).toStrictEqual(generators);
+  });
+
+  it('[CGN-08] [regression] an empty list of outputs and a list with an absolute path are refused by their place (invalid)', () => {
+    for (const writes of [[], ['a.json', '/etc/x']]) {
+      const found = decoded({ generators: [GOOD, { ...GOOD, writes }] });
+      expect(found.kind === 'failure' ? found.error.message : 'ok').toContain('generators.1');
+    }
+  });
+
+  it('[CGN-09] two sources of one page write it once, and a generated page or another document writes no page (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const pagesOf = (...files: readonly string[]): readonly string[] =>
+      generatorRunsOf(generators, files)
+        .flatMap((run) => run.writes)
+        .filter((writes) => writes.startsWith('docs/'));
+    expect(pagesOf('packages/lint/src/mapping.ts', 'packages/lint/src/types.ts')).toStrictEqual([
+      'docs/migration/exports/',
+      'docs/migration/effect-to-better-effect.md',
+      'docs/agent-guide/llms-migration.txt',
+      'docs/rules/lint-rules.md',
+      'docs/agent-guide/agent-guide.md',
+    ]);
+    expect(pagesOf('docs/rules/lint-rules.md', 'docs/architecture/arc42/index.md')).toStrictEqual(
+      [],
+    );
+  });
+
+  it('[CGN-10] a cli, a core and a kernel source and the cli project file start the bundle of the repository config, and a schedule source and a cli test do not (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const bundle = 'tools/gates/effect-deny.mjs';
+    const bundled = (file: string): readonly unknown[] =>
+      generatorRunsOf(generators, [file]).filter(
+        (run) =>
+          [run.writes].flat().includes(bundle) ||
+          run.command.join(' ').includes('cli:effect-deny-bundle'),
+      );
+    const command = [{ writes: bundle, command: ['pnpm', 'nx', 'run', 'cli:effect-deny-bundle'] }];
+    const expected: readonly [string, typeof command][] = [
+      ['packages/cli/src/exit-codes.ts', command],
+      ['packages/core/src/result.ts', command],
+      ['packages/kernel/src/scope.ts', command],
+      ['packages/cli/project.json', command],
+      ['packages/schedule/src/index.ts', []],
+      ['packages/cli/test/exit-codes.spec.ts', []],
+    ];
+    expect(expected.map(([file]) => [file, bundled(file)])).toStrictEqual(expected);
+  });
+
+  it('[CGN-5565-1] a lint source and the guarantee matrix start the tables of the agent guide once, and a lint test, another architecture page, the guide and another package do not (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const guide = 'docs/agent-guide/agent-guide.md';
+    const tables = (...files: readonly string[]): readonly unknown[] =>
+      generatorRunsOf(generators, files).filter(
+        (run) =>
+          [run.writes].flat().includes(guide) ||
+          run.command.join(' ').includes('tools-repo-checks:catalogue-tables'),
+      );
+    const wanted = [
+      { writes: guide, command: ['pnpm', 'nx', 'run', 'tools-repo-checks:catalogue-tables'] },
+    ];
+    const row = 'packages/lint/src/catalogue/rows/migrate/schema.ts';
+    const matrix = 'docs/architecture/arc42/G3.md';
+    expect([row, matrix].map((file) => tables(file))).toStrictEqual([wanted, wanted]);
+    expect(tables(row, matrix)).toStrictEqual(wanted);
+    const other = [
+      'packages/lint/test/a.spec.ts',
+      'packages/lint/package.json',
+      'docs/architecture/arc42/G30.md',
+      'docs/architecture/arc42/G3.md.bak',
+      'docs/x/docs/architecture/arc42/G3.md',
+      guide,
+      'packages/kernel/src/scope.ts',
+    ];
+    expect(other.filter((file) => tables(file).length > 0)).toStrictEqual([]);
   });
 });
