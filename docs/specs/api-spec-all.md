@@ -208,7 +208,7 @@ Rules are numbered S-ai-nn (package) and S-mcp-nn (MCP recipe). Each cites the b
 ### 4.4 Embeddings, telemetry, recipes of the AI page
 
 - **S-ai-19** `embed`. One `embed(values)` makes one `embedMany` call with all values (the SDK may split very large inputs itself, SDK-owned); the value lists one vector per value in input order plus `usage`. `embed([])` settles `ok` with no vectors and `usage.tokens` undefined without touching the model. A response with fewer or more vectors than values is `AiInvalidOutput { text: undefined }`; vectors are never padded or cut. A provider failure is classified (S-ai-03); an already classified failure is not wrapped again. B-ids: B-EmbeddingModel-ai01-01, B-EmbeddingModel-ai01-03, B-EmbeddingModel-ai01-04, B-EmbeddingModel-ai01-05.
-- **S-ai-20** Coalescing embeds. With `const embedOne = batch(async (texts, signal) => { const r = await run(embed(texts), { embedder }, { signal }); return r.kind === 'ok' ? ok(r.value.embeddings.map(ok)) : r })`, three `embedOne` calls made in one tick reach the model in one call with the texts in call order, and each caller gets its own vector (⚑ Q-C11-02, ⚑ D-49; batching is opt-in, never inside `embed`). B-ids: B-EmbeddingModel-ai01-02.
+- **S-ai-20** Coalescing embeds. With `const embedOne = batch(async (texts: readonly string[], { signal }) => { const r = await run(embed(texts), { embedder }, { signal }); return r.kind === 'ok' ? ok(r.value.embeddings.map(ok)) : r })`, three `embedOne` calls made in one tick reach the model in one call with the texts in call order, and each caller gets its own vector (⚑ Q-C11-02, ⚑ D-49; batching is opt-in, never inside `embed`). B-ids: B-EmbeddingModel-ai01-02.
 - **S-ai-21** Telemetry. The integration writes no GenAI attributes and opens no span. The app registers the SDK integration once (`registerTelemetry(new OpenTelemetry())` from `ai` and `@ai-sdk/otel`); when `generate` runs inside `withSpan('answer', …)`, the integration's spans are children of `answer` (needs an OpenTelemetry context manager, see `@better-effect/opentelemetry` S-otel-05). Recording of inputs and outputs is the SDK's `telemetry: { recordInputs, recordOutputs }` option (⚑ D-58 / Q-C07-05). B-ids: B-LanguageModel-ai01-16.
 - **S-ai-22** Workload-identity recipe (⚑ D-28 / Q-C03-01, Q-C04-03, user-owned: recipes only). Where the provider SDK has no native credential exchange: `accessToken = memo(() => exchange, { ttl: (r) => r.kind === 'ok' ? r.value.expiresIn - 60_000 : 0 })` (spelling per ⚑ Q-API-cache-02) shares one exchange among concurrent callers and refreshes 60 s before expiry (calls at 0 s and 3539 s use one token, a call at 3541 s runs a second exchange; the identity-token function runs once per exchange). Every API request carries `authorization: Bearer <token>`. On a 401 the recipe's `authFetch` returns the response unchanged (no replay) and invalidates the cached token only if `peek()` still holds the rejected token (a late 401 never evicts a newer token, ⚑ Q-B-ai04-10, N-C08-01). A failed exchange is `TokenExchangeFailed { status }` (`undefined` for a transport error) with no `cause` and no body; the identity token appears nowhere in its JSON, string, inspect output or message. A throwing identity-token source is a defect and no request is sent. The exchange uses `redirect: 'error'` (a 307 sends nothing to the new location and fails with `status: undefined`); a non-`https:` token URL throws when the recipe is wired. B-ids: B-WorkloadIdentity-ai04-01, B-WorkloadIdentity-ai04-02, B-WorkloadIdentity-ai04-03, B-WorkloadIdentity-ai04-04, B-WorkloadIdentity-ai04-05.
 
@@ -576,7 +576,7 @@ if (outcome.kind === "failure") console.warn(outcome.error.name);
 **4. Embeddings coalesced across callers.**
 
 ```ts reference
-const embedOne = batch(async (texts: readonly string[], signal) => {
+const embedOne = batch(async (texts: readonly string[], { signal }) => {
   const r = await run(embed(texts), { embedder }, { signal });
   return r.kind === "ok" ? ok(r.value.embeddings.map((vector) => ok(vector))) : r;
 }, { maxBatch: 64 });
@@ -655,7 +655,7 @@ Generated from the conversion ledgers (`ledger/conv-C0*.jsonl`); link: Migration
 | C07:68 | `effect/ai/AiError#isAiError` | core | AiFailure family | `r.kind === 'failure' && r.error.name.startsWith('Ai')` is rarely needed; `recover(op, { AiRateLimited: …, AiUnavailable: … })` handles by tag and na… |
 | C07:71 | `effect/ai/AiError#reasonFromHttpStatus` | new-in-be | toAiFailure | `toAiFailure(cause)`, used as the second argument of `airlock` or inside `generate` |
 | C07:73 | `effect/ai/EmbeddingModel#EmbeddingModel` | new-in-be | embed | `op<{ errors: AiFailure; deps: { embedder: EmbeddingModel } }>('name')(…)` with `import type { EmbeddingModel } from 'ai'`; wired: `wire({ embedder: … |
-| C07:82 | `effect/ai/EmbeddingModel#EmbeddingRequest` | package | embed | `const embedOne = batch(async (texts: readonly string[], signal: AbortSignal) => { const r = await run(embed([...texts]), { embedder }, { signal }); … |
+| C07:82 | `effect/ai/EmbeddingModel#EmbeddingRequest` | package | embed | `const embedOne = batch(async (texts: readonly string[], { signal }) => { const r = await run(embed([...texts]), { embedder }, { signal }); … |
 | C07:83 | `effect/ai/EmbeddingModel#EmbeddingModel` | new-in-be | embed | `const { embeddings } = await use(embed(['first text', 'second text']))` → `Op<Embeddings, AiFailure, { embedder: EmbeddingModel }>` (`Embeddings` is… |
 | C07:130 | `effect/ai/Tool` | new-in-be | toTool | `toTool(config, { deps, failures })` in the AI recipe (`airlocks/ai.ts`) (proposed, N-C07-04): an `Op` exposed as an AI SDK tool, with the input sche… |
 | C07:141 | `effect/ai/Tool#Tool` | new-in-be | toTool | `const getInvoiceTool = toTool({ description: 'Look up one invoice by id', inputSchema: toStandardJsonSchema(v.object({ id: v.string() })), op: ({ id… |
@@ -831,7 +831,7 @@ One row per question (consistency pass, 29 Nov: the earlier bullet list became t
 | Ledger row | Upstream export | Change |
 |---|---|---|
 | C07:52 | `effect/ai/AiError#InvalidResponseError` | Re-classify: `InvalidResponseDataError`, `JSONParseError`, `TypeValidationError` → `AiInvalidOutput { text: undefined, cause }` (B-AiError-ai01-09, S-ai-03), not `AiError`. |
-| C07:82 | `effect/ai/EmbeddingModel#EmbeddingRequest` | Loader must return one `Result` per key: `batch(async (texts, signal) => { const r = await run(embed(texts), { embedder }, { signal }); return r.kind === "ok" ? ok(r.value.embeddings.map(ok)) : r })` (S-ai-20, ⚑ Q-API-ai-15). |
+| C07:82 | `effect/ai/EmbeddingModel#EmbeddingRequest` | Loader must return one `Result` per key: `batch(async (texts: readonly string[], { signal }) => { const r = await run(embed(texts), { embedder }, { signal }); return r.kind === "ok" ? ok(r.value.embeddings.map(ok)) : r })` (S-ai-20, ⚑ Q-API-ai-15). |
 | C07:83 | `effect/ai/EmbeddingModel#EmbeddingModel` | Value is `Embeddings` (`{ embeddings, usage }`), not `number[][]` (⚑ Q-API-ai-15): `const { embeddings } = await use(embed([...]))`. |
 | C07:179 | `effect/ai/Tool#make` | Without the helper, a tool must not let a defect reach the model: the hand-written `execute` should rethrow a generic error (S-ai-15); prefer `toTool`. |
 
@@ -9494,7 +9494,7 @@ Generated from the conversion ledgers (`ledger/conv-*.jsonl`): every row whose d
 | C08:1269 | `Effect#fn` | core | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `withSpan('loadUser', …)` for a span |
 | C08:1283 | `Effect#withLogSpan` | package | `withSpan('step', sub)` from `@better-effect/opentelemetry` |
 | C09:8 | `ErrorReporter#report` | package | `withSpan('charge', charge)` from `@better-effect/opentelemetry` records the failure tag or defect on the span; by hand: `if (r.kind !== 'ok') deps.report(r.error)` |
-| C11:149 | `RequestResolver#withSpan` | package | `batch((ids, signal) => run(withSpan("users.batch", loadUsers(ids)), deps, { signal }))` |
+| C11:149 | `RequestResolver#withSpan` | package | `batch<string, User, NotFound \| DbError>((ids, { signal }) => run(withSpan("users.batch", loadUsersOp(ids)), deps, { signal }))` |
 | C11:317 | `Semaphore#withPermitsTraced` | package | `withSpan("db.permit", acquire)` around the acquire only, then run the body outside that span |
 | C12:581 | `Stream#withSpan` | package | `withSpan("import.users", consume)` |
 | C22:167 | `http/HttpClient#SpanNameGenerator` | package | `withSpan('GET /users/:id', send(url))` |
