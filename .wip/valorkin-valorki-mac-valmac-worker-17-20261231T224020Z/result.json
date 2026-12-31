@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261231T224020Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5590 at 1058f07675. Two critical bugs reproduced in 22 of 74 scratch cases. Hard-linked agent files are replaced and upgrade hides failed cleanup on abort. Return #307 to plan for the missing upgrade.ts change.",
+  "verification": "Reviewed all 27 files in inputs/files-changed.txt against inputs/diff.patch and the approved issue at 1058f0767525602b04b319fac7c6f0f3dc717b98, including init, Fs, both writers, Node and upgrade wrappers, skill generator, packaged guide, docs, config and specs. No later plan edit or frozen change per body-history.json and frozen-diff.md. All 8 threads resolved.\nAC1 Claude gets its section and skill only (IAF-01, DG-15). AC2 repeated edits retain outside bytes and one section (IAF-02/03). AC3 no harness gives the exact note and no agent file (IAF-04). AC4 inputs/pr-checks.json shows successful static, unit, CLI, e2e, tools shards, Gates and smoke checks. inputs/gate-logs/index.md gate-4 logs show lint/types, changed-lint 20 files clean, API report, vocabulary, repository gates and clean-room 0 shared lines. AC5 evidence wins, then PATH (IAF-05/11). AC6 Codex, Cursor and Gemini get correct files on rerun (IAF-05/06/25). AC7 unsafe edits kept with notes (IAF-07–09). AC8 project failures stop with notes and unreadable PATH is skipped (IAF-10/11/14/24). AC9 stale guide names generator (ASG-01–04 via Gates). AC10 callers pass CLI suite. AC11 private edits verify rights first or keep file (IAF-12–18/22).\ninputs/test-report-r1.md and inputs/test-runs/r1-1-review-307-r6.spec.ts.log show 52 passed, 22 failed. AC12 shared files should stay unchanged. F01–14 replaced hard-linked agents, 28 symlink and independent controls passed. AC13 failed cleanup must name both errors and temp path. F15–22 lost removal error and path through upgrade. Direct writers and successful removal controls passed.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 6 by gpt-6.3-astra"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
