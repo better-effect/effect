@@ -1,6 +1,0 @@
-TRACE worker=valorkin/win-valorkin/walorkin-worker-1 model=claude-opus-5-6 run=valorkin/win-valorkin/walorkin-worker-1@20261231T150709Z outcome=handed-off off-path=1 tokens=5376974 tokens-in=359874 tokens-cached=4934414 tokens-out=82686 cost=4.4319 price=2026-12-24 usage=reported issue=1258 stage=plan round=5 harness=claude stage-since=2026-12-31T15:04:31Z claimed=2026-12-31T15:07:17Z ended=2026-12-31T15:25:55Z agent-s=587 gates-s=0 heavy-wait-s=1 class=none gate=none
-read: common-knowledge/planning/plan-sections.md repository/knowledge/scope.md responsibilities/red/commit-the-tests.md repository/knowledge/planning.md common-knowledge/gates/gates.md repository/knowledge/stubs.md
-steps: claim-an-item:64,in-plan:1054
-search in ai-sdlc/common-knowledge/gates/gates.md: which failure of an old case the gate red-proof counts as a RED failure; found in ze-factory/docs/runner/gates.md and ze-factory/domain/gates/src/gate-red-cases.ts
-self-check: no worktree
-summary: Closes the plan gap in exports.spec.ts: the first RED commit also gets the new failing case RAT-28, which red-proof counts. Refreshes the plan on 2cd256b7: new mapping hash, preset sizes 80 and 82, 20 recipes, three conversions gone and one new (KnownName).

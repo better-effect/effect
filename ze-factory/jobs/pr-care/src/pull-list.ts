@@ -4,6 +4,9 @@ import type { PullFacts } from './pull-facts.ts';
 export interface PassDone {
   readonly returned: number;
   readonly rest: number;
+  readonly linked: number;
+  readonly adopted: number;
+  readonly updated: number;
 }
 
 export type PullCounts = Readonly<
@@ -15,6 +18,10 @@ export type PullCounts = Readonly<
     | 'conflicts'
     | 'stale'
     | 'returnedBefore'
+    | 'linked'
+    | 'adopted'
+    | 'updated'
+    | 'forAPerson'
     | 'notRead',
     number
   >
@@ -40,6 +47,10 @@ export function countsOf(facts: readonly PullFacts[], done: PassDone): PullCount
     conflicts: countOf(facts, has('conflict')),
     stale: countOf(facts, has('stale')),
     returnedBefore: countOf(facts, (row) => has('returned-before')(row) && row.stage !== 'plan'),
+    linked: done.linked,
+    adopted: done.adopted,
+    updated: done.updated,
+    forAPerson: countOf(facts, has('for-a-person')),
     notRead: done.rest + countOf(facts, has('not-read')),
   };
 }
@@ -67,10 +78,19 @@ export function pullListOf(facts: readonly PullFacts[]): JobFile {
   };
 }
 
+function tailOf(counts: PullCounts): string {
+  const parts: readonly (readonly [number, string])[] = [
+    [counts.returnedBefore, 'returned before'],
+    [counts.linked, 'linked'],
+    [counts.adopted, 'adopted'],
+    [counts.updated, 'updated'],
+    [counts.forAPerson, 'for a person'],
+    [counts.notRead, 'not read'],
+  ];
+  return parts.flatMap(([n, name]) => (n === 0 ? [] : [`, ${String(n)} ${name}`])).join('');
+}
+
 export function summaryOf(facts: readonly PullFacts[], done: PassDone): string {
   const counts = countsOf(facts, done);
-  const before =
-    counts.returnedBefore === 0 ? '' : `, ${String(counts.returnedBefore)} returned before`;
-  const unread = counts.notRead === 0 ? '' : `, ${String(counts.notRead)} not read`;
-  return `${String(counts.pulls)} PRs: ${String(counts.lost)} lost, ${String(counts.process)} process, ${String(counts.returned)} returned, ${String(counts.conflicts)} conflicts, ${String(counts.stale)} stale${before}${unread}`;
+  return `${String(counts.pulls)} PRs: ${String(counts.lost)} lost, ${String(counts.process)} process, ${String(counts.returned)} returned, ${String(counts.conflicts)} conflicts, ${String(counts.stale)} stale${tailOf(counts)}`;
 }

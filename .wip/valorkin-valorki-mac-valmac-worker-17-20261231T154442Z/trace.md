@@ -1,5 +1,0 @@
-TRACE worker=valorkin/valorki-mac/valmac-worker-17 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-17@20261231T154442Z outcome=handed-off off-path=0 tokens=4869611 tokens-in=127565 tokens-cached=4722619 tokens-out=19427 cost=3.6718 price=2026-12-24 usage=reported issue=1258 stage=plan round=6 harness=codex stage-since=2026-12-31T15:40:09Z claimed=2026-12-31T15:44:54Z ended=2026-12-31T15:56:19Z agent-s=357 gates-s=0 heavy-wait-s=0 class=none gate=none
-read: common-knowledge/review/round-number.md common-knowledge/planning/plan-sections.md common-knowledge/places/decision-log.md common-knowledge/review/acceptance-criterion-rewording.md repository/knowledge/planning.md
-steps: claim-an-item:104,in-plan:582
-self-check: no worktree
-summary: Revised #1258 for plan round 6 at 50324d3a. Tie generated imports to actual Rational edits, suppress duplicate pipe-step reports, and propagate incomplete project scans before writes. Included probe patches, regression and retry coverage, and the exhaustive doc sample in RED.
