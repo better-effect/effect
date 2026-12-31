@@ -20,9 +20,9 @@ const HEADING = /^#{1,3} /;
 const OLD_IDENTIFIERS =
   /\b(?:IoKind|UdpFailure|UdpBindFailed|UdpReceiveFailed|UdpSendFailed|UdpClosed)\b/g;
 const GUARD_NAME_FIRST =
-  /\berror\s*(?:\?\.|\.)\s*name\s*[!=]==?\s*(['"\x60])DatagramSocket(?:Read|Write)Error\1/;
+  /\berror\s*(?:\?\.|\.)\s*name\s*===?\s*(['"\x60])DatagramSocket(?:Read|Write)Error\1/;
 const GUARD_CLASS_FIRST =
-  /(['"\x60])DatagramSocket(?:Read|Write)Error\1\s*[!=]==?\s*(?:[\w$]+\s*(?:\?\.|\.)\s*)*\berror\s*(?:\?\.|\.)\s*name\b/;
+  /(['"\x60])DatagramSocket(?:Read|Write)Error\1\s*===?\s*(?:[\w$]+\s*(?:\?\.|\.)\s*)*\berror\s*(?:\?\.|\.)\s*name\b/;
 const LIFECYCLE_NAMES = Object.freeze(['DatagramSocketOpenError', 'DatagramSocketClosedError']);
 const LIFECYCLE_INCLUSION = /\b(?:adds?|belongs?|declares?|includes?|lists?|puts?)\b/i;
 const LIFECYCLE_CONDITION =
