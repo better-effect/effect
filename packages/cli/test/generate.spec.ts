@@ -15,7 +15,9 @@ import {
   writeTree,
 } from './support/project.ts';
 
-const IDS = Object.values(TEMPLATES).map((template) => template.path);
+const IDS = Object.entries(TEMPLATES)
+  .filter(([id]) => id !== 'airlocks/policies.ts')
+  .map(([, template]) => template.path);
 const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const nodeTypes = dirname(createRequire(import.meta.url).resolve('@types/node/package.json'));
@@ -131,7 +133,7 @@ async function fixture(): Promise<Fixture> {
     };
     for (const id of IDS) files[id] = TEMPLATES[id].text(PACKAGES_STYLE);
     const dir = await makeProject(files);
-    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test', 'sync']);
     await writeTree(dir, { 'tsconfig.json': NODE_TSCONFIG });
     await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
     await symlink(nodeTypes, join(dir, 'node_modules', '@types', 'node'));
@@ -290,15 +292,18 @@ describe('generate', () => {
     expect((await fixture()).tsc.output).not.toContain('abandonAfter');
   }, 60_000);
 
-  it('[generate] importStyle kit changes the import specifiers inside templates', () => {
+  it('[generate][regression] importStyle kit changes the import specifiers inside templates', () => {
+    expect(IDS).not.toHaveLength(0);
     for (const id of IDS) {
       const kit = TEMPLATES[id].text({ importStyle: 'kit', extension: '.ts' });
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
-      expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test)'/);
+      expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test|sync)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-      expect(kit).not.toContain("'@better-effect/kit'");
-      if (packages.includes("from '@better-effect/"))
-        expect(kit).toContain("from '@better-effect/kit/");
+      const expected = packages.replaceAll(
+        /from '@better-effect\/(core|wire|cache|schedule|test|sync)'/gu,
+        (_match, name: string) => `from '@better-effect/kit/${name}'`,
+      );
+      expect(kit).toBe(expected);
     }
   });
 

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { PLUGIN_PREFIX, presets } from '@better-effect/lint';
+import { isRecord } from './support/json-read.ts';
+import { PLUGIN_PREFIX, presets } from '@better-effect/lint/internal';
 import { parser } from 'typescript-eslint';
 import { TEMPLATES } from '../src/generate.ts';
 import { cleanupProjects, loadRealPlugin, makeProject, PACKAGES_DIR } from './support/project.ts';
@@ -147,10 +148,6 @@ async function fixtureFiles(directory: string, prefix = ''): Promise<readonly st
     }),
   );
   return nested.flat().toSorted();
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function hasExpectedGlob(project: unknown): boolean {

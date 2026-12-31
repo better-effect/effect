@@ -63,19 +63,19 @@ interface ReportFile {
 
 function siteOf(value: unknown): ReportSite {
   const row = isRecord(value) ? value['row'] : undefined;
-  const rowKey = isRecord(row) ? row['id'] : undefined;
+  const rowID = isRecord(row) ? row['id'] : undefined;
   const group = isRecord(value) ? value['group'] : undefined;
   const semantics = isRecord(value) ? value['semantics'] : undefined;
   const decisions = isRecord(value) ? value['decisions'] : undefined;
   if (
-    typeof rowKey !== 'string' ||
+    typeof rowID !== 'string' ||
     typeof group !== 'string' ||
     !isStrings(semantics) ||
     !isStrings(decisions)
   ) {
     return unreachable('a report site lacks its row id, group, semantics or decisions');
   }
-  return { rowId: rowKey, group, semantics, decisions };
+  return { rowId: rowID, group, semantics, decisions };
 }
 
 function reportFilesOf(text: string): readonly ReportFile[] {

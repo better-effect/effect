@@ -308,9 +308,9 @@ function writeTypedKitProject(root: string, from: Spelling): void {
     }),
   );
   const core = join(root, 'node_modules', '@better-effect', 'core');
-  const kit = join(root, 'node_modules', '@better-effect', 'kit');
+  const kitPath = join(root, 'node_modules', '@better-effect', 'kit');
   mkdirSync(core, { recursive: true });
-  mkdirSync(kit, { recursive: true });
+  mkdirSync(kitPath, { recursive: true });
   mkdirSync(join(root, 'src'), { recursive: true });
   writeFileSync(
     join(core, 'package.json'),

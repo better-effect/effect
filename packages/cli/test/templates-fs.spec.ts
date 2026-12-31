@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules } from '../src/generate.ts';
 import { FS_ID, PACKAGES_STYLE, TIMEOUT, fsTemplate } from './support/templates-fs-shared.ts';
+import { policyFiles } from './support/policies.ts';
 import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
@@ -219,7 +220,11 @@ function containing(shape: object): unknown {
 const modeIt = it.skipIf(RUNS_AS_ROOT);
 
 async function nodeProject(files: Readonly<Record<string, string>>): Promise<string> {
-  const dir = await makeProject({ ...files, 'package.json': '{"type":"module"}' });
+  const dir = await makeProject({
+    ...policyFiles(),
+    ...files,
+    'package.json': '{"type":"module"}',
+  });
   await writeTree(dir, { 'tsconfig.json': FIXTURE_TSCONFIG.replace(NO_TYPES, NODE_TYPES) });
   await linkWorkspace(dir, ['core']);
   await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
@@ -312,7 +317,8 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     const imported = [...kit.matchAll(/from '([^']+)'/gu)]
       .map((match) => match[1] ?? '')
       .toSorted();
-    expect([...new Set(imported)]).toEqual([
+    expect([...new Set(imported)]).toStrictEqual([
+      '../src/policies.ts',
       '@better-effect/kit/core',
       'node:fs/promises',
       'node:path',

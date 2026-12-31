@@ -1,8 +1,8 @@
 import { ok as assert } from 'node:assert/strict';
 import ts from 'typescript';
 import { describe, expect, it } from '@rstest/core';
-import { callSpecOf } from '@better-effect/lint';
-import type { NodeRecord } from '@better-effect/lint';
+import { callSpecOf } from '@better-effect/lint/internal';
+import type { NodeRecord } from '@better-effect/lint/internal';
 import { coreCalleeOfFile, estreeView } from '../src/repair-estree.ts';
 import type { EstreeView } from '../src/repair-estree.ts';
 import { parseSource } from './support/parse-source.ts';
