@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261231T223518Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 6 closes the finding of plan review round 5. The as const repair now follows the property path of a binary operand from the initializer and permits only a plain scalar or the length of an array literal. RED adds case MSP-4590-16 to the saved spec. Base is 728761f2. The red-files block is repeated.",
+  "verification": "Scenario: an author runs the lint fix on a private constant. A valid program must still compile.\nAC1: readonly, as const and plain regex forms pass: MS-4590-1, 3, 7, 16, MSP-4590-1, 2, 6, 13.\nAC2: published literals need a freeze at each level: MS-4590-2, 13, 17, MSP-4590-11, BR-1.\nAC3: an unprotected literal is reported, and X.push.length > 0 gets no edit: MSP-4590-7 to 9, 14 to 16.\nAC4: stateful regex, let, var, Map and Set are reported as today: MS-4590-12, MS-01 to 06.\nAC5: a mutable part is reported: MS-4590-4, MSP-4590-1 to 5, 8 to 10, 12.\nAC6: a fully frozen value passes: MS-4590-11, MSP-4590-5, 13.\nAC7: pnpm check and CI are open for the revised head.\nAC8: no new finding in unchanged callers: BR-1 and module-state-root MS-01 to 04.\nEvidence: inputs/test-report-r1.md: extended spec on f9754fc9, exit 1, 12 of 16 failed (1 to 9, 12, 13, 16). inputs/test-report-r1-2.md: the same spec and six related specs with the scratch repair, exit 0 each, 113 passed (16, 17, 14, 11, 17, 4, 34). inputs/target-runs/r2-1-tools-changed-lint.log: exit 0, 11 files, 0 findings. inputs/target-runs/r2-2-tools-repo-checks-typecheck.log: exit 0. Both target runs used the branch merged with main and the repair, without the new spec. inputs/plan-base-check.txt: exit 0 on the saved body, no listed file changed.\nNot run: lint, format and typecheck of MSP-4590-16, tools:lint on the corrected repair, red-scope with the repeated block, pnpm check, CI, and the plan-base check on the new body.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
