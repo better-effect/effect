@@ -47,10 +47,6 @@ const BOTH: readonly string[] = Object.freeze([COMMENTS, READS]);
 export function indexedDBStore(host: IdbHost): SyncResult<CommentStore, BoardError> {
   return airlockSync(
     () => {
-      const access = airlock({
-        classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
-        retryOnError: false,
-      });
       const requested = async <T>(request: IdbRequest<T>): Promise<T> => {
         const { promise, resolve, reject } = Promise.withResolvers<T>();
         request.addEventListener('success', () => {
@@ -97,6 +93,10 @@ export function indexedDBStore(host: IdbHost): SyncResult<CommentStore, BoardErr
           if (!isOpen && opening === pending) opening = undefined;
         }
       };
+      const access = airlock({
+        classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
+        retryOnError: false,
+      });
       return {
         load: async () => {
           const read = access(async () => {
