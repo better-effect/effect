@@ -1,4 +1,5 @@
 export { standOnBase } from './base-stand.ts';
+export { settingsOf } from './scratch-convert.ts';
 export { BASE_FETCH_WAITS_MS } from './base-stand.ts';
 export type { BaseStand, NewerSelf } from './base-stand.ts';
 export { PREPARE_STEPS, HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
@@ -11,6 +12,8 @@ export {
   LOCKFILE_STEP_MS,
   lockfileMismatch,
 } from './lockfile-repair.ts';
+export { checkLock } from './lock-check.ts';
+export { METADATA_FILL_ARGS, fillMetadata, metadataMissing } from './metadata-fill.ts';
 export {
   SYNC_ARGS,
   SYNC_MISMATCH,

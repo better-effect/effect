@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { isString } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { isoOf, RUN_ID_TIME_PATTERN } from '@better-effect/zf-model';
 import type { PullCheck, TrackerError, TrackerReview } from '@better-effect/zf-model';
 import type { WriteJob } from './effect-types.ts';
@@ -53,9 +53,9 @@ interface ReviewFile {
 }
 
 function reviewFileOf(text: string): ReviewFile | undefined {
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { body, commit_id: commit } = parsed.value;
+  const parsed = recordOfJSON(text);
+  if (parsed === undefined) return undefined;
+  const { body, commit_id: commit } = parsed;
   return isString(body) ? { body, commitId: isString(commit) ? commit : undefined } : undefined;
 }
 

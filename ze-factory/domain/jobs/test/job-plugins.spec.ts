@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
-import { vendorPairOf } from '@better-effect/zf-job-contract';
+import { askModel, vendorPairOf } from '@better-effect/zf-job-contract';
 import { leaseSelfOf, twinOf, leasesOf } from '../src/job-lease.ts';
 import { minutesOf } from '../src/job-kit.ts';
 import { jobIntervals, tickJobs } from '../src/jobs.ts';
@@ -16,8 +16,18 @@ import {
 } from '../src/testkit/index.ts';
 import { SAMPLE_SWEEP_LOG, SAMPLE_TIME } from '@better-effect/zf-testkit';
 
-const LEAD: JobPlugin = { name: 'lead', fallbackMinutes: 7, model: { phrase: 'lead the way' } };
-const CHECK: JobPlugin = { name: 'check', fallbackMinutes: 20, otherVendorThan: 'lead' };
+const LEAD: JobPlugin = {
+  name: 'lead',
+  fallbackMinutes: 7,
+  model: { phrase: 'lead the way' },
+  prepare: askModel,
+};
+const CHECK: JobPlugin = {
+  name: 'check',
+  fallbackMinutes: 20,
+  otherVendorThan: 'lead',
+  prepare: askModel,
+};
 const PLUGINS = [LEAD, CHECK];
 
 function rigOf(plugins: readonly JobPlugin[]) {
@@ -110,7 +120,8 @@ describe('the runtime reads the jobs from its list', () => {
       });
       const taken = { refs: [`claim/job-${job}`], sends: 1, standby: [] };
       expect(await tickWith(job, partner, { vendor: 'codex', plugins: pair })).toStrictEqual(taken);
-      const alone = pair.map(({ name, fallbackMinutes, model }) => ({
+      const alone = pair.map(({ name, fallbackMinutes, model, prepare }) => ({
+        prepare,
         name,
         fallbackMinutes,
         ...(model === undefined ? {} : { model }),

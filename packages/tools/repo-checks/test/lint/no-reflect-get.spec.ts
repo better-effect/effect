@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { reportsOfRule } from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
+import { reportsOfRule } from '../lint-rules/support/local-rule-lint.ts';
 
 const RULE = 'no-reflect-get';
 const PORT_FILE = 'ze-factory/contracts/ports/src/sample.ts';

@@ -6,7 +6,7 @@ import { createStopMemory } from '../../src/stop.ts';
 import type { StopMemory, StopPorts } from '../../src/stop.ts';
 import type { BeatHandle } from '@better-effect/zf-claims';
 import type { EndInput } from '@better-effect/zf-sessions';
-import type { EndLineInput, EndLineResult } from '@better-effect/zf-jobs';
+import type { EndLineInput, EndLineResult } from '@better-effect/zf-team-log';
 import type { Abortable, FinishInput, FinishOutcome, RunControls } from '../../src/steps.ts';
 import { rig } from '@better-effect/zf-claims/testkit';
 import type { Rig, RigSeed } from '@better-effect/zf-claims/testkit';

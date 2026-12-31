@@ -13,6 +13,7 @@ import {
   cleanupProjects,
   makeProject,
   projectInfo,
+  quietTscPorts,
   realPorts,
 } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
@@ -129,15 +130,15 @@ async function printed(
   args: readonly string[],
 ): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
   const dir = await makeProject(files);
-  return valueOfOp(runCheckCommand(args, await projectInfo(dir), realPorts));
+  return valueOfOp(runCheckCommand(args, await projectInfo(dir), quietTscPorts));
 }
 
 function notesOf(result: CheckResult, rule: string): readonly CheckFinding[] {
   return (result.notes ?? [])
     .filter((note) => note.rule === rule)
-    .toSorted((a, b) => {
-      const nameResult = a.file.localeCompare(b.file);
-      const lineDelta = (a.line ?? 0) - (b.line ?? 0);
+    .toSorted((left, right) => {
+      const nameResult = left.file.localeCompare(right.file);
+      const lineDelta = (left.line ?? 0) - (right.line ?? 0);
       return nameResult !== 0 ? nameResult : lineDelta;
     });
 }
@@ -337,19 +338,20 @@ describe('check notes', () => {
   );
 
   it(
-    '[CN-13] the JSON and agent outputs leave the notes out',
+    '[CN-13] [regression] notes leave JSON, agent lines and agent exit status unchanged',
     async () => {
       const dir = await makeProject({ ...NOTED_PROJECT, ...NOTE_SOURCES });
       const project = await projectInfo(dir);
       const result = await valueOfOp(check(project, OPTIONS, realPorts));
       expect(result.notes).toHaveLength(2);
-      const json = await valueOfOp(runCheckCommand(['--format=json'], project, realPorts));
+      const json = await valueOfOp(runCheckCommand(['--format=json'], project, quietTscPorts));
       expect(json.lines).toStrictEqual([
         JSON.stringify({ presets: result.presets, findings: result.findings }),
       ]);
-      const agent = await valueOfOp(runCheckCommand(['--format=agent'], project, realPorts));
+      const agent = await valueOfOp(runCheckCommand(['--format=agent'], project, quietTscPorts));
       const plain = await printed(NOTED_PROJECT, ['--format=agent']);
       expect(agent.lines).toStrictEqual(plain.lines);
+      expect(agent.exitCode).toBe(plain.exitCode);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

@@ -148,8 +148,8 @@ function countOf(line: string): LimitRead {
     : { kind: 'invalid', line };
 }
 
-function durationOf(line: string): LimitRead {
-  const found = /(\d+)\s+(seconds?|minutes?|hours?|days?)\b/u.exec(bodyOf(line));
+function durationOf(line: string, text = bodyOf(line)): LimitRead {
+  const found = /(\d+)\s+(seconds?|minutes?|hours?|days?)\b/u.exec(text);
   if (found?.[1] === undefined || found[2] === undefined || Number(found[1]) === 0) {
     return { kind: 'invalid', line };
   }
@@ -171,6 +171,12 @@ export function limitOf(text: string, key: string): LimitRead {
   if (key.startsWith('wip-')) return flowLimitOf(text, key);
   const line = lineOfKey(text, key);
   return line === undefined ? { kind: 'invalid', line: undefined } : durationOf(line);
+}
+
+export function intervalOf(text: string, key: string): LimitRead {
+  const line = lineOfKey(text, key);
+  if (line === undefined) return { kind: 'invalid', line };
+  return durationOf(line, /\bruns every (\d+ [a-z]+)/u.exec(bodyOf(line))?.[1] ?? '');
 }
 
 function isFailureClass(name: string): name is FailureClass {

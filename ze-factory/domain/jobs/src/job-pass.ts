@@ -7,6 +7,7 @@ import {
   causeNoted,
   causesCleared,
   holdLifted,
+  isCodeHarness,
   isoOf,
   traceClassOf,
 } from '@better-effect/zf-model';
@@ -92,9 +93,21 @@ function lifted(ports: JobPorts, slot: string): Op<void, StateError> {
   });
 }
 
+function endSession(ports: JobPorts, slot: string): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-end-session')(async (ctx) => {
+    const record = recordOf(ports, slot);
+    if (record === undefined || isCodeHarness(record.harness)) return;
+    await ctx.use(ports.clear(slot, `Job order ${record.run?.runId ?? ''}`));
+  });
+}
+
+function hasUsage(record: SlotRecord, start: number | undefined): boolean {
+  return start !== undefined && !isCodeHarness(record.harness);
+}
+
 function trip(ports: JobPorts, input: EndInput, record: SlotRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('job-trip')(async (ctx) => {
-    await ctx.use(ports.clear(input.slot, `Job order ${record.run?.runId ?? ''}`));
+    await ctx.use(endSession(ports, input.slot));
     const failed = tripText(record, ports.failedPasses);
     await ctx.use(
       parkSlot(ports.state, {
@@ -170,10 +183,9 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
     const now = ports.clock.now();
     input.memory.blocked.delete(run.runId);
     const start = passStartOf(run.runId);
-    const usage =
-      start === undefined
-        ? undefined
-        : await ctx.use(ports.usageOf({ slot: input.slot, run, endedAt: now }));
+    const usage = hasUsage(before, start)
+      ? await ctx.use(ports.usageOf({ slot: input.slot, run, endedAt: now }))
+      : undefined;
     ports.log.event({
       slot: input.slot,
       runId: run.runId,
@@ -192,7 +204,7 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
       await ctx.use(trip(ports, input, after));
       return;
     }
-    await ctx.use(ports.clear(input.slot, `Job order ${run.runId}`));
+    await ctx.use(endSession(ports, input.slot));
   });
 }
 

@@ -21,6 +21,10 @@ export type Reports =
 
 const KEPT: Reports = Object.freeze({ kind: 'kept', notes: Object.freeze([]) });
 
+function canRepair(a: ActInput, held: Held): boolean {
+  return Boolean(a.order.workflow) && held.run.effectsDone === 0;
+}
+
 export function committedOutputs(
   a: ActInput,
   held: Held,
@@ -71,10 +75,11 @@ export function reportsWritten(
   return op<{ errors: StateError }>('reports-written')(async (ctx) => {
     const path = held.run.worktree?.path;
     if (outcome.kind !== 'follow-up' || path === undefined) return KEPT;
-    if (!a.order.workflow || held.run.effectsDone > 0) return KEPT;
+    if (!canRepair(a, held)) return KEPT;
     const failedTasks = outcome.tasks ?? [];
     const made = await ctx.use(regenerated(a, held, { path, files: [], failedTasks }));
     if (made.kind === 'stuck') return { kind: 'ended', step: stuckStep(made.cause) };
+    if (made.kind === 'broken') return { kind: 'kept', notes: made.notes };
     if (made.kind !== 'done') return { kind: 'ended', step: stop('director-commit-failed') };
     const { written, notes } = made;
     if (written.length === 0) return { kind: 'kept', notes };

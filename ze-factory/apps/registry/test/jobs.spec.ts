@@ -1,11 +1,19 @@
 import { describe, expect, it } from '@rstest/core';
-import { vendorPairsOf } from '@better-effect/zf-job-contract';
+import { askModel, vendorPairsOf } from '@better-effect/zf-job-contract';
 import { JOB_NAMES, JOBS } from '../src/index.ts';
 
 describe('the jobs of the registry', () => {
-  it('[ZFR-24] [regression] the jobs stand in the order of the start, each name is valid and stands once (valid)', () => {
+  it('[ZFR-24] the jobs stand in the order of the start, each name is valid and stands once (valid)', () => {
     expect(JOB_NAMES).toStrictEqual(JOBS.map((job) => job.name));
-    expect(JOB_NAMES).toStrictEqual(['sweep', 'watch', 'polish', 'heal', 'triage']);
+    expect(JOB_NAMES).toStrictEqual([
+      'sweep',
+      'watch',
+      'polish',
+      'heal',
+      'triage',
+      'main-care',
+      'pr-care',
+    ]);
     expect(JOB_NAMES.every((name) => /^[a-z][a-z0-9-]{0,19}$/u.test(name))).toBe(true);
     expect(new Set(JOB_NAMES).size).toBe(JOB_NAMES.length);
   });
@@ -17,5 +25,11 @@ describe('the jobs of the registry', () => {
       expect(fallbackMinutes).toBeLessThanOrEqual(1440);
     }
     expect(vendorPairsOf(JOBS)).toStrictEqual([{ job: 'watch', other: 'sweep' }]);
+  });
+
+  it('[ZFR-5283-1] the triage of the list makes its own input and has work between two passes (valid)', () => {
+    const triage = JOBS.find(({ name }) => name === 'triage');
+    expect(triage?.between).toBeDefined();
+    expect(triage?.prepare).not.toBe(askModel);
   });
 });

@@ -36,7 +36,7 @@ const STRICT_BOOLEAN_VALUE = [
     allowString: false,
     allowNumber: false,
     allowNullableObject: true,
-    allowNullableBoolean: false,
+    allowNullableBoolean: true,
     allowNullableString: false,
     allowNullableNumber: false,
     allowNullableEnum: false,
@@ -65,8 +65,8 @@ const STRICT_RULES = Object.fromEntries(
   ]),
 );
 const OXLINT_PRESETS = [
-  ['recommended', 66],
-  ['migrate-from-effect', 78],
+  ['recommended', 67],
+  ['migrate-from-effect', 79],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;

@@ -27,17 +27,6 @@ export interface BetterEffectLintPlugin {
 }
 
 // @public
-export interface CallSpec {
-    // (undocumented)
-    readonly deps: string | undefined;
-    // (undocumented)
-    readonly error: string;
-}
-
-// @public
-export function callSpecOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf, site?: NodeRecord, hoisted?: ReadonlySet<string>): CallSpec | undefined;
-
-// @public
 export interface CatalogueRow {
     // (undocumented)
     readonly docRow: string;
@@ -102,9 +91,6 @@ export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;
 
 // @public
 export type Confidence = 'high' | 'medium' | 'low';
-
-// @public
-export type CoreCallee = (callee: unknown) => string | undefined;
 
 // @public
 export const DEFAULT_RECOMMENDED_COMPLEXITY = 15;
@@ -197,19 +183,6 @@ export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-$
 export type GuideAnchor = 'workflow' | 'hosts' | 'imports' | 'tagged-errors' | 'generators' | 'combinators' | 'flip' | 'pipe' | 'recover' | 'promise-interop' | 'error-handling' | 'compensation-settle' | 'time' | 'concurrency' | 'timeout' | 'retry' | 'retry-on-value' | 'cache-memo' | 'services-wire' | 'runtime-lazy' | 'running' | 'resources' | 'logging' | 'pr55-worked-example' | 'offline-install' | 'not-yet-covered' | `rule-${string}`;
 
 // @public
-export const KNOWN_NAMES: readonly KnownName[];
-
-// @public
-export interface KnownName {
-    // (undocumented)
-    readonly from: Exclude<TargetPackage, 'platform'>;
-    // (undocumented)
-    readonly name: string;
-    // (undocumented)
-    readonly typeOnly: boolean;
-}
-
-// @public
 export interface LeftOutRule {
     // (undocumented)
     readonly flag: CompilerFlag;
@@ -262,9 +235,6 @@ export interface MappingEntry {
     // (undocumented)
     readonly testOnlyIntroduces: readonly string[];
 }
-
-// @public
-export type NodeRecord = Readonly<Record<string, unknown>>;
 
 // @public
 const plugin: YagniPlugin;
@@ -326,7 +296,7 @@ export interface RuleModule {
 }
 
 // @public
-export type RuleName = 'airlock-needs-library-call' | 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'fallible-returns-result' | 'forward-signal' | 'check-signal-in-loops' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-option' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-wildcard-module-syntax' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-traced-single-op' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-foreign-fail' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-hand-rolled-cache' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-cause' | 'no-manual-release' | 'no-mixed-breakers' | 'no-mixed-rate-limiters' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-ok-flag-union' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-library-call' | 'no-raw-throw' | 'no-unchecked-path' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-io-outside-op' | 'no-repo-paths' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-untyped-failure' | 'no-unused-deps' | 'no-unwrap-as-throw' | 'no-use-in-stream-callback' | 'no-wire-deps' | 'race-semantics' | 'no-race-with-sleep' | 'bound-hard-deadlines' | 'no-undisposed-handle' | 'see-link-resolves' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges' | 'transient-flag';
+export type RuleName = 'airlock-needs-library-call' | 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'fallible-returns-result' | 'forward-signal' | 'check-signal-in-loops' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-option' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-wildcard-module-syntax' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-traced-single-op' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-foreign-fail' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-airlock' | 'no-generic-error' | 'no-hand-rolled-cache' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-cause' | 'no-manual-release' | 'no-mixed-breakers' | 'no-mixed-rate-limiters' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-ok-flag-union' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-library-call' | 'no-raw-throw' | 'no-unchecked-path' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'no-settled-as-catch' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-io-outside-op' | 'no-repo-paths' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-error-reporting-fields' | 'no-untyped-failure' | 'no-unused-deps' | 'no-unwrap-as-throw' | 'no-use-in-stream-callback' | 'no-wire-deps' | 'race-semantics' | 'no-race-with-sleep' | 'bound-hard-deadlines' | 'no-undisposed-handle' | 'see-link-resolves' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges' | 'transient-flag';
 
 // @public
 export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
@@ -357,6 +327,15 @@ export interface RuleOptions {
         readonly scope?: 'package' | 'workspace';
         readonly platformNames?: 'errors' | 'all';
         readonly namedErrorModules?: readonly string[];
+    };
+    // (undocumented)
+    'no-error-reporting-fields': {
+        readonly fieldNames?: readonly string[];
+    };
+    // (undocumented)
+    'no-generic-airlock': {
+        readonly airlockDirs?: readonly string[];
+        readonly airlockModules?: readonly string[];
     };
     // (undocumented)
     'no-handle-in-op-body': {
@@ -407,9 +386,6 @@ export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | '@better-effect/cache' | '@better-effect/wire' | '@better-effect/test' | '@better-effect/schema' | 'platform';
 
 // @public
-export type TextOf = (node: NodeRecord) => string;
-
-// @public
 export interface YagniPlugin {
     // Warning: (ae-forgotten-export) The symbol "Borrowed" needs to be exported by the entry point lint.plugin.d.ts
     //
@@ -430,7 +406,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:121:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point lint.plugin.d.ts
+// dist/types.d.ts:128:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point lint.plugin.d.ts
 
 // (No @packageDocumentation comment for this package)
 

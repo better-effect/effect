@@ -15,6 +15,8 @@ import type {
   ScratchCompile,
   ScratchProject,
 } from '../../../kernel/test/support/scratch-compile.ts';
+import { samplesOfPage } from '../../doc-samples/test/support/doc-sample-guide.ts';
+import { CHECK_TIMEOUT_MS, checkedSamples } from './support/checked-samples.ts';
 import { SCAN_ROOT, sourceFiles } from './support/source-scan.ts';
 
 const CORE_DIR = path.join(SCAN_ROOT, 'packages/core');
@@ -369,4 +371,14 @@ probeShow({
     expect(exported).toContainEqual({ file: 'packages/kernel/src/outcome.ts', name: 'settle' });
     expect(exported.filter(({ name }) => HELPERS.includes(name))).toStrictEqual([]);
   });
+
+  it(
+    '[TMY-5530-1] the sample compiles with the built packages and passes both lint hosts of the repository',
+    () => {
+      const { samples } = samplesOfPage(PAGE_PATH, readText(PAGE_PATH));
+      expect(samples).toHaveLength(1);
+      expect(checkedSamples(samples)).toStrictEqual({ typeErrors: '', findings: [] });
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });

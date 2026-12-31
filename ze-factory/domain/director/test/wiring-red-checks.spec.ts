@@ -108,11 +108,16 @@ async function kindOf(check: PullCheck, codeReview?: CodeReviewConfig): Promise<
   const main = { mainSha: SAMPLE_SHA, dirty: [], newerSelf: false };
   const { signal } = stopper();
   const ended: string[] = [];
-  const work = run(
-    orderWithRedChecks(c, prepareContextOf(c, { claimed, base: main, signal }), claimed),
-  ).finally(() => {
-    ended.push('ended');
-  });
+  const runOrder = async () => {
+    try {
+      return await run(
+        orderWithRedChecks(c, prepareContextOf(c, { claimed, base: main, signal }), claimed),
+      );
+    } finally {
+      ended.push('ended');
+    }
+  };
+  const work = runOrder();
   while (ended.length === 0) {
     for (let turn = 0; turn < TURNS; turn += 1) await Promise.resolve();
     await base.clock.advance(STEP_MS);

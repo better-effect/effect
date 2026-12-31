@@ -62,6 +62,12 @@
       "path": "../packages/tools/queue-verdict/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/pr-size/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/lint-rules/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/io/tsconfig.lib.json"
     },
     {
@@ -78,9 +84,6 @@
     },
     {
       "path": "../packages/tools/changed-files/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/tools/pr-size/tsconfig.lib.json"
     }
   ]
 }

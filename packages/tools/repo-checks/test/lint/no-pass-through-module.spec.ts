@@ -1,10 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { cleanRoots, makeTree } from '@better-effect/tools-test-support/no-stubs-fixtures';
-import {
-  lintRule,
-  reportsOfRule,
-} from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
+import { lintRule, reportsOfRule } from '../lint-rules/support/local-rule-lint.ts';
 
 const RULE_NAME = 'no-pass-through-module';
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');

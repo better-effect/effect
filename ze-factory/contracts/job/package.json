@@ -13,10 +13,22 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./testkit": {
+      "@better-effect/source": "./src/testkit/index.ts",
+      "types": "./src/testkit/index.ts",
+      "import": "./src/testkit/index.ts",
+      "default": "./src/testkit/index.ts"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@better-effect/zf-model": "workspace:*"
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/zf-model": "workspace:*",
+    "@better-effect/zf-ports": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/tools-pick": "workspace:*",
+    "@better-effect/zf-testkit": "workspace:*"
   },
   "engines": {
     "node": ">=24"
