@@ -4,6 +4,8 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
 import { generateModules } from '../src/generate.ts';
+import { loadGeneratedNames, loadMappingTable } from '../src/mapping-table.ts';
+import { resolveSite } from '../src/report-sites.ts';
 import type { ImportStyle, SiteDraft } from '../src/types.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
@@ -68,6 +70,18 @@ async function typecheck(dir: string, importStyle: ImportStyle): Promise<readonl
     dir,
   );
   return [ran.code, ran.stdout + ran.stderr];
+}
+
+async function reportedSites(result: CodemodResult): Promise<readonly (readonly unknown[])[]> {
+  const table = await valueOfOp(loadMappingTable());
+  const names = await valueOfOp(loadGeneratedNames());
+  return (result.applied ?? [])
+    .filter((draft) => siteOf(draft) === 'migrate-rational:autoFraction')
+    .map((draft) => {
+      const { site, row } = resolveSite(draft, 'applied', table, names);
+      return [draft.key, row.group, site.to.module] as const;
+    })
+    .toSorted((left, right) => String(left[0]).localeCompare(String(right[0])));
 }
 
 const siteOf = (draft: SiteDraft): string => `${draft.rule}:${draft.messageID}`;
@@ -144,7 +158,7 @@ describe('codemod over Rational', () => {
         '  Rational.multiply(Rational.sum(left, right), Rational.makeUnsafe(1n, 3n));',
       );
       for (const style of STYLES) {
-        const { dir, text } = await migrate(source, style);
+        const { dir, text, result } = await migrate(source, style);
         expect(text).toBe(
           lines(
             `import type { Fraction } ${FROM}`,
@@ -153,6 +167,13 @@ describe('codemod over Rational', () => {
             '  multiplyFractions(addFractions(left, right), makeFraction(1n, 3n));',
           ),
         );
+        expect(await reportedSites(result)).toStrictEqual([
+          ['Rational.makeUnsafe', 'OS-15', ID],
+          ['Rational.multiply', 'OS-15', ID],
+          ['Rational.Rational', 'OS-15', ID],
+          ['Rational.Rational', 'OS-15', ID],
+          ['Rational.sum', 'OS-15', ID],
+        ]);
         expect(await typecheck(dir, style)).toStrictEqual([0, '']);
         expect(await readFileText(dir, ID)).not.toBe('');
       }

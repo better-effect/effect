@@ -133,7 +133,7 @@ async function behaviour(expression: string): Promise<readonly [number | null, s
   const { dir } = await generate({ 'src/input.ts': EVERYTHING }, ['src/input.ts']);
   return node(
     dir,
-    `import * as f from './${ID}';
+    `const f = await import('./${ID}');
 const make = f.makeFraction;
 const show = (value) => typeof value === 'object' ? String(value.num) + '/' + String(value.den) : value;
 const outcome = (run) => { try { return show(run()); } catch (error) { return error.name; } };
@@ -144,6 +144,12 @@ process.stdout.write(JSON.stringify(${expression}));`,
 const outcomes = (values: readonly unknown[]): readonly [number, string] => [
   0,
   JSON.stringify(values),
+];
+
+const typeOnlyParts = (text: string): readonly boolean[] => [
+  /^export (?:interface|type) Fraction\b/m.test(text),
+  text.includes('reducedFraction'),
+  text.includes('exactRoot'),
 ];
 
 const rationalTemplate = () => Object.entries(TEMPLATES).find(([id]) => id === ID)?.[1];
@@ -186,6 +192,24 @@ describe('cli/templates-rational', () => {
         text.includes('exactRoot'),
       ]).toStrictEqual([false, true, true, false]);
       expect(await readFileText(dir, 'package.json')).toBe('{"name":"app"}');
+
+      const root = await generate(
+        {
+          'src/input.ts': `import { nthRootOfFraction } from ${SPEC};\nexport const root = nthRootOfFraction;\n`,
+        },
+        ['src/input.ts'],
+        realPorts,
+        { importStyle },
+      );
+      expect(root.generated).toStrictEqual(written);
+      expect(
+        await node(
+          root.dir,
+          `const f = await import('./${ID}');
+const root = f.nthRootOfFraction({ num: 4n, den: 9n }, 2);
+process.stdout.write(JSON.stringify([String(root.num) + '/' + String(root.den), Object.keys(f)]));`,
+        ),
+      ).toStrictEqual(outcomes(['2/3', ['nthRootOfFraction']]));
     }
   });
 
@@ -226,6 +250,12 @@ describe('cli/templates-rational', () => {
   outcome(() => f.multiplyFractions(make(9007199254740993n, 2n), make(2n, 3n))),
   outcome(() => f.addFractions(make(1n, 2n), make(1n, 2n))),
   outcome(() => f.subtractFractions(make(1n, 2n), make(1n, 2n))),
+  outcome(() => f.subtractFractions(make(9007199254740993n, 1n), make(9007199254740992n, 1n))),
+  outcome(() => f.divideFractions(make(9007199254740993n, 1n), make(3n, 1n))),
+  outcome(() => f.multiplyFractions(make(0n, 1n), make(3n, 4n))),
+  outcome(() => f.divideFractions(make(0n, 1n), make(3n, 4n))),
+  outcome(() => f.subtractFractions(make(1n, 2n), make(-1n, 2n))),
+  outcome(() => f.absFraction(make(3n, 7n))),
 ]`),
     ).toStrictEqual(
       outcomes([
@@ -243,6 +273,12 @@ describe('cli/templates-rational', () => {
         '3002399751580331/1',
         '1/1',
         '0/1',
+        '1/1',
+        '3002399751580331/1',
+        '0/1',
+        '0/1',
+        '1/1',
+        '3/7',
       ]),
     );
   });
@@ -574,9 +610,7 @@ describe('cli/templates-rational', () => {
       await exportsOf(dir, 'all.ts'),
       await exportsOf(dir, 'none.ts'),
     ]).toStrictEqual([exported(['addFractions']), exported(ALL_NAMES), exported([])]);
-    expect(/^export (?:interface|type) Fraction\b/m.test(await readFileText(dir, 'none.ts'))).toBe(
-      true,
-    );
+    expect(typeOnlyParts(await readFileText(dir, 'none.ts'))).toStrictEqual([true, false, false]);
     expect(() => textOf({ names: null })).toThrow();
     expect(() => textOf({ names: 5 })).toThrow();
     expect(() => textOf({ names: new Set([5]) })).toThrow();
@@ -664,9 +698,7 @@ describe('cli/templates-rational', () => {
       );
       results.push(generated.length === 0 ? 'none' : await exportsOf(dir));
       if (index === 6) {
-        expect(/^export (?:interface|type) Fraction\b/m.test(await readFileText(dir, ID))).toBe(
-          true,
-        );
+        expect(typeOnlyParts(await readFileText(dir, ID))).toStrictEqual([true, false, false]);
       }
     }
     expect(results).toStrictEqual(
