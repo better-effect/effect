@@ -1,10 +1,10 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { flushAll, gate } from './support/async.ts';
-import { defectOf, reasonOf } from './support/outcomes.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, reasonOf, valueOf } from './support/outcomes.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 import type { Res } from './support/resources.ts';
 import { FLUSHES, count, gated, label, marking, tolerate } from './support/provisional-log.ts';
@@ -16,9 +16,8 @@ describe('wire/provisional-release', () => {
     const shared = acquire(log, 'shared');
     let runs = 0;
     const app = wire({
-      client: async (deps: { readonly config: string }) => {
+      client: ({ config: _config }: { readonly config: string }) => {
         runs += 1;
-        await tolerate(() => deps.config);
         return shared;
       },
       config: async () => {
@@ -29,7 +28,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     expect(runs).toBe(2);
     expect(shared.live).toBe(true);
     expect(log).toEqual(['acquire shared', 'outcome']);
@@ -61,7 +60,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     secondGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     expect(runs).toBe(3);
     expect(log).toEqual(['acquire shared', 'outcome']);
     await app[Symbol.asyncDispose]();
@@ -75,8 +74,7 @@ describe('wire/provisional-release', () => {
     const boom = new Error('boom');
     const app = wire({
       earlier: () => acquire(log, 'earlier'),
-      client: async (deps: { readonly config: string }) => {
-        await tolerate(() => deps.config);
+      client: async ({ config: _config }: { readonly config: string }) => {
         await lateGate.promise;
         return failingRelease(log, 'client 1', new Error('dispose failed'));
       },
@@ -146,9 +144,8 @@ describe('wire/provisional-release', () => {
     const shared = acquire(log, 'shared');
     let runs = 0;
     const app = wire({
-      client: async (deps: { readonly config: Res }) => {
+      client: ({ config: _config }: { readonly config: Res }) => {
         runs += 1;
-        await tolerate(() => deps.config);
         return runs === 1 ? shared : acquire(log, 'client');
       },
       config: async () => {
@@ -159,7 +156,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    const outcome = assertOk(await pending);
+    const outcome = valueOf(await pending);
     expect(outcome.config).toBe(shared);
     expect(outcome.client.name).toBe('client');
     expect(count(log, 'release shared')).toBe(0);
@@ -168,17 +165,14 @@ describe('wire/provisional-release', () => {
     expect(count(log, 'release client')).toBe(1);
   });
 
-  it('[PA-13] [regression] a dropped value that became another key is released once when a sibling closes the build', async () => {
+  it('[PA-13] a dropped value that became another key is released once when a sibling closes the build', async () => {
     const log: string[] = [];
     const configGate = gate();
     const boomGate = gate();
     const boom = new Error('boom');
     const shared = acquire(log, 'shared');
     const app = wire({
-      client: async (deps: { readonly config: Res }) => {
-        await tolerate(() => deps.config);
-        return shared;
-      },
+      client: ({ config: _config }: { readonly config: Res }) => shared,
       config: async () => {
         await configGate.promise;
         return shared;
@@ -198,21 +192,19 @@ describe('wire/provisional-release', () => {
     expect(count(log, 'release shared')).toBe(1);
   });
 
-  it('[PA-14] [regression] one object dropped by two entries is released once, at the end of the build', async () => {
+  it('[PA-14] one object dropped by two entries is released once, at the end of the build', async () => {
     const log: string[] = [];
     const laterGate = gate();
     const shared = acquire(log, 'shared');
     let aRuns = 0;
     let bRuns = 0;
     const app = wire({
-      a: async (deps: { readonly later: string }) => {
+      a: ({ later: _later }: { readonly later: string }) => {
         aRuns += 1;
-        await tolerate(() => deps.later);
         return aRuns === 1 ? shared : 'a';
       },
-      b: async (deps: { readonly later: string }) => {
+      b: ({ later: _later }: { readonly later: string }) => {
         bRuns += 1;
-        await tolerate(() => deps.later);
         return bRuns === 1 ? shared : 'b';
       },
       later: async () => {
@@ -223,7 +215,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     laterGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     expect(log).toEqual(['acquire shared', 'release shared', 'outcome']);
   });
 });

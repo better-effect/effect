@@ -1,4 +1,4 @@
-import { run as runOp, unwrap } from '@better-effect/core';
+import { run as runOp, unwrap } from '@better-effect/kit/core';
 
 declare const double: (n: number) => unknown;
 

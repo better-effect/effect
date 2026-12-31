@@ -51,7 +51,7 @@ Package fate: see package summary (`packages/platform/node-shared/index`, stated
 ## Notes and gaps
 
 - No better-effect API is added. The recipe page suggested in C30, "Sockets: use the runtime", covers this module: open with `net.connect` / `tls.connect`, lift the open step with `airlock`, read with `for await`, close with `using` or the op's `signal`.
-- Failure tags follow C30 (`SocketOpenFailed { kind }`, `SocketReadFailed`, `SocketWriteFailed`, `SocketCloseError { code, reason }`, `TlsUpgradeFailed`). Upstream folds end-of-stream into an error with a WebSocket-style close code (1000 clean, 1006 abnormal); here the `for await` loop simply ends on a clean close and throws on an abnormal one.
+- Failure tags follow C30 (`SocketOpenFailed { kind }`, `SocketReadFailed`, `SocketWriteFailed`, `SocketClosed { code, reason }`, `TlsUpgradeFailed`). Upstream folds end-of-stream into an error with a WebSocket-style close code (1000 clean, 1006 abnormal); here the `for await` loop simply ends on a clean close and throws on an abnormal one.
 - Deno caveat that upstream works around (its `node:net` shim misbehaves after an explicit `pause()`): not relevant when you do not pause; `for await` and `Duplex.toWeb` manage flow themselves.
 - A WebSocket-to-stream bridge in `@better-effect/stream` remains the already-open Q-C30-02; nothing new is asked here.
 
@@ -515,7 +515,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `*` (star re-export of `@effect/platform-node-shared/NodeDatagramSocket`) | star-re-export | `platform` | `const sock = createSocket({ type: 'udp4', reuseAddr: true, signal }); sock.bind(41234); for await (const [msg, rinfo] of on(sock, 'message', { signal })) sock.send(msg, rinfo.port, rinfo.address)` (`node:dgram`, `on` from `node:events`) | Star re-export of `@effect/platform-node-shared/NodeDatagramSocket`; its exports are mapped one by one in C34, and this row covers the re-export. Same mapping as C33 `DenoDatagramSocket`. Bounded receive buffer: a `channel({ capacity, overflow: 'drop' })` from `@better-effect/sync` between the listener and the consumer. Failure classes `DatagramSocketOpenError` / `DatagramSocketWriteError` / `DatagramSocketClosedError` (C30) |
+| `*` (star re-export of `@effect/platform-node-shared/NodeDatagramSocket`) | star-re-export | `platform` | `const sock = createSocket({ type: 'udp4', reuseAddr: true, signal }); sock.bind(41234); for await (const [msg, rinfo] of on(sock, 'message', { signal })) sock.send(msg, rinfo.port, rinfo.address)` (`node:dgram`, `on` from `node:events`) | Star re-export of `@effect/platform-node-shared/NodeDatagramSocket`; its exports are mapped one by one in C34, and this row covers the re-export. Same mapping as C33 `DenoDatagramSocket`. Bounded receive buffer: a `channel({ capacity, overflow: 'drop' })` from `@better-effect/sync` between the listener and the consumer. Failure tags `UdpBindFailed` / `UdpSendFailed` / `UdpClosed` (C30) |
 
 ## You already have this
 
@@ -551,7 +551,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 | `Options` | re-export | `platform` | `const r = new Resolver({ timeout: 2_000, tries: 2 }); r.setServers(['1.1.1.1', '[2606:4700:4700::1111]:53'])` (`Resolver` from `node:dns/promises`) | Re-export of the shared type (mapped in C34). Name servers are strings at the boundary (C23 `NetAddress`); durations are milliseconds |
 | `layer` | re-export | `not-needed` | `import { lookup, resolve4 } from 'node:dns/promises'`; when tests need a fake: `deps: { resolve4: (name: string) => Promise<string[]> }` wired as `{ resolve4 }` | Re-export; `not-needed` as the shared row in C34 (an import, not a layer). A port only where it buys a test (C-07) |
 | `layerConfig` | re-export | `package` | `const cfg = unwrap(await run(config(z.object({ DNS_SERVER: z.optional(z.string().check(z.refine((s: string) => z.safeParse(z.union([z.ipv4(), z.ipv6()]), s).success))) }), envSource(process.env)), {})); const r = new Resolver(); if (cfg.DNS_SERVER) r.setServers([cfg.DNS_SERVER])` | Re-export; `package` (`@better-effect/config`) as the shared row in C34. Options from config, validated by a Standard Schema validator (`config(schema, source)` as in the G1 parity table; C33 rows spell the loader `loadConfig`, to normalise at reconciliation) |
-| `make` | re-export | `platform` | `const mx = await resolveMx('example.com')`; system resolver (hosts file included): `await lookup(host, { all: true })` | Re-export. In an op: `airlock({ classify: toDnsError(name) })((signal) => { const r = new Resolver(); return queryDns(r, signal, () => r.resolve4(name)); })`. `toDnsError` maps the common resolver codes to a `kind` and keeps the code; `queryDns` cancels the pending query on `signal` abort and needs one `Resolver` per op (both are in the example on `platform/node-shared/NodeDns`, with the reason in the note after it) |
+| `make` | re-export | `platform` | `const mx = await resolveMx('example.com')`; system resolver (hosts file included): `await lookup(host, { all: true })` | Re-export. In an op: `airlock({ classify: toDnsError(name) })((signal) => queryDns(r, signal, () => r.resolve4(name)))`. `toDnsError` maps the common resolver codes to a `kind` and keeps the code; `queryDns` cancels the pending query on `signal` abort (both are in the example on `platform/node-shared/NodeDns`) |
 
 ## You already have this
 
@@ -1032,7 +1032,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 ## Notes and gaps
 
-- Same fate as C33 `BunRedis` and C25: KV use goes through an app port (`KeyValueStore { get, set(key, value, ttlMs?), delete }`) or the client directly; queues are `bullmq` territory ("Queues and Redis: bring a client library").
+- Same fate as C33 `BunRedis` and C25: KV use goes through an app port (`Kv { get, set(key, value, ttlMs?), delete }`) or the client directly; queues are `bullmq` territory ("Queues and Redis: bring a client library").
 - Open, already recorded: Q-C25-02 (a user-owned redis recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/redis.ts`) vs recipe), Q-C10-02 (pool). No new question.
 
 ---

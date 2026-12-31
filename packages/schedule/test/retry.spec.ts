@@ -186,12 +186,12 @@ describe('schedule/retry', () => {
     const pending = run(retry(s.op, { times: 1, delay: 1000 }), {}, { clock });
     await flush();
     expect(s.runs()).toBe(1);
-    expect(clock.pending()).toEqual([1000]);
+    expect(clock.pending).toEqual([1000]);
     await clock.advance(999);
     expect(s.runs()).toBe(1);
     await clock.advance(1);
     expect(s.runs()).toBe(2);
     expect(await pending).toEqual({ kind: 'failure', error: fail(1) });
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending).toEqual([]);
   });
 });

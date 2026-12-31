@@ -1,6 +1,6 @@
 # MainSignal
 
-The name of a process signal that `runMain` can listen to.
+No summary yet.
 
 ```dts
 export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { main } from '../src/main.ts';
 import type { Io } from '../src/ports.ts';
-import { parseUpgradeArgs } from '../src/upgrade/args.ts';
+import { parseUpgradeArgs } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { PACKAGES_DIR } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
@@ -119,15 +119,15 @@ describe('the public surface of the cli', () => {
     expect(llmsGuide).not.toContain('5 a harness gate was exceeded (only with --gate)');
   });
 
-  it('[AC9][regression] upgrade with no flags keeps the options its defaults gave', () => {
+  it('[AC9] upgrade with no flags keeps the options its defaults gave', () => {
     const parsed = parseUpgradeArgs([]);
 
-    expect(parsed.kind).toBe('ok');
-    expect(parsed.kind === 'ok' ? parsed.options : {}).toMatchObject({
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok ? parsed.options : {}).toMatchObject({
       install: true,
       bench: true,
       reportDir: 'be-migration',
-      importStyle: 'packages',
+      importStyle: 'kit',
       timeout: 'wait-for-cleanup',
       airlockTransient: 'preserve',
       allowNodeMismatch: false,

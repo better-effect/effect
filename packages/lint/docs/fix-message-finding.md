@@ -1,6 +1,6 @@
 # FixMessageFinding
 
-One rule message that has no fix part.
+No summary yet.
 
 ```dts
 export interface FixMessageFinding {

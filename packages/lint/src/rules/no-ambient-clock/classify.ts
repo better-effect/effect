@@ -1,19 +1,11 @@
-import type { Context, Node } from '@oxlint/plugins';
+import type { Context } from '@oxlint/plugins';
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { scopeAt } from '../../kit/node-guards.ts';
 import { declaredVariable } from './suggest.ts';
 import type { ClockMember } from './suggest.ts';
-import { makeCryptoClassifier } from './crypto-source.ts';
-import type { CryptoSource } from './crypto-source.ts';
 
-export type AmbientSource =
-  | 'Date.now'
-  | 'new Date'
-  | 'setTimeout'
-  | 'setInterval'
-  | 'Math.random'
-  | CryptoSource;
+type AmbientSource = 'Date.now' | 'new Date' | 'setTimeout' | 'setInterval' | 'Math.random';
 
 export interface Classified {
   readonly source: AmbientSource;
@@ -37,11 +29,7 @@ function memberCallShape(node: NodeRecord, object: string, property: string): bo
   );
 }
 
-export function makeClassifier(
-  context: Context,
-  program: Node,
-): (node: NodeRecord) => Classified | undefined {
-  const classifyCrypto = makeCryptoClassifier(context, program);
+export function makeClassifier(context: Context): (node: NodeRecord) => Classified | undefined {
   const isGlobal = (name: string, at: NodeRecord): boolean =>
     declaredVariable(scopeAt(context.sourceCode, at), name) === undefined;
   const memberCall = (node: NodeRecord, object: string, property: string): boolean =>
@@ -71,8 +59,6 @@ export function makeClassifier(
     if (node['type'] !== 'CallExpression') return undefined;
     if (memberCall(node, 'Date', 'now')) return { source: 'Date.now', member: 'now' };
     if (memberCall(node, 'Math', 'random')) return { source: 'Math.random', member: 'random' };
-    const crypto = classifyCrypto(node);
-    if (crypto !== undefined) return { source: crypto };
     return classifyTimer(node);
   };
 }

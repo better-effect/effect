@@ -13,8 +13,7 @@ import {
   readJsonFile,
 } from '../../../packages/tools/global-changes/src/airlocks/global-changes-io.ts';
 import { GlobalProbeError } from '../../../packages/tools/global-changes/src/errors.ts';
-import { messageOf } from '@better-effect/tools-test-support/results';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 
 const ERROR_NAME = 'GlobalProbeError';
 const MISSING_NAME = 'missing';
@@ -61,7 +60,7 @@ describe('global-changes airlocks', () => {
       EXEC_OPTIONS,
       toProbeError,
     );
-    expect(assertOk(result)).toBe('probe output');
+    expect(valueOf(result)).toBe('probe output');
   });
 
   it('[GCI-02] execProbe maps a failing child through the callback (invalid)', () => {
@@ -79,7 +78,7 @@ describe('global-changes airlocks', () => {
   it('[GCI-04] readJsonFile gives the parsed value of a JSON file (valid)', () => {
     const file = path.join(root, 'data.json');
     writeFileSync(file, '{"entries":[1,2]}');
-    expect(assertOk(readJsonFile(file, toProbeError))).toStrictEqual({ entries: [1, 2] });
+    expect(valueOf(readJsonFile(file, toProbeError))).toStrictEqual({ entries: [1, 2] });
   });
 
   it('[GCI-05] readJsonFile of a missing file maps the ENOENT error through the callback (invalid)', () => {
@@ -99,7 +98,7 @@ describe('global-changes airlocks', () => {
     touch('bare', 'index.ts');
     touch('tools', 'inner', MANIFEST);
     const result = listPackageDirectories(root, ['.', 'tools', 'absent'], MANIFEST);
-    expect(assertOk(result).toSorted()).toStrictEqual(['plain', path.join('tools', 'inner')]);
+    expect(valueOf(result).toSorted()).toStrictEqual(['plain', path.join('tools', 'inner')]);
   });
 
   it('[GCI-08] listPackageDirectories of a path that is a file is a GlobalProbeError that keeps the file error as cause (exceptional)', () => {
@@ -114,7 +113,7 @@ describe('global-changes airlocks', () => {
   it('[GCI-09] pathExists says true for a file and false for a missing path (valid)', () => {
     const file = path.join(root, 'a.txt');
     writeFileSync(file, 'x');
-    expect(assertOk(pathExists(file))).toBe(true);
-    expect(assertOk(pathExists(path.join(root, MISSING_NAME)))).toBe(false);
+    expect(valueOf(pathExists(file))).toBe(true);
+    expect(valueOf(pathExists(path.join(root, MISSING_NAME)))).toBe(false);
   });
 });

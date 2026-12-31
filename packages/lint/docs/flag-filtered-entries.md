@@ -1,6 +1,6 @@
 # FlagFilteredEntries
 
-The config entries that stay after the flag filter, and the rules that it left out.
+No summary yet.
 
 ```dts
 export interface FlagFilteredEntries {

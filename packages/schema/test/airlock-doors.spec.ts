@@ -2,8 +2,7 @@ import { getEventListeners } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { run, scope } from '@better-effect/core';
 import { codec, decode, encode } from '../src/index.ts';
-import { defectOf } from '../../kernel/test/support/ops.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, valueOf } from '../../kernel/test/support/ops.ts';
 import { validator } from './support/validators.ts';
 
 const NO_ENCODE_MESSAGE =
@@ -60,14 +59,14 @@ describe('schema/airlock-doors', () => {
       scope(
         async ({ signal }) => {
           const before = getEventListeners(signal, 'abort').length;
-          const decoded = assertOk(await run(decode(Plain)('a'), {}, { signal }));
-          const encoded = assertOk(await run(encode(Paired)('a'), {}, { signal }));
+          const decoded = valueOf(await run(decode(Plain)('a'), {}, { signal }));
+          const encoded = valueOf(await run(encode(Paired)('a'), {}, { signal }));
           return { before, after: getEventListeners(signal, 'abort').length, decoded, encoded };
         },
         { onExit: 'join' },
       ),
     );
-    const { before, after, decoded, encoded } = assertOk(counts);
+    const { before, after, decoded, encoded } = valueOf(counts);
     expect([decoded, encoded]).toEqual(['a', 'A']);
     expect(after).toBe(before);
   });

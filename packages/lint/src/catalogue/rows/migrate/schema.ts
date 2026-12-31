@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../row-types.ts';
+import type { CatalogueRow } from '../../../catalogue.ts';
 import { migrate } from '../factory.ts';
 
 const SEE_RULE = 'see `#rule-migrate-schema`';
@@ -62,10 +62,6 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
           'This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue',
           `Write a \`z.check\` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; ${SEE_RULE}`,
         ],
-        fallbackFilterAsyncOrGenerator: [
-          'This filter is an async or generator function: it returns a promise or an iterator, never `true` or a message',
-          `Write a synchronous test, as in \`z.refine<T>(test, { error: 'message' })\`, and move async work out of the schema into the op that calls \`decode(schema)(input)\`; an exception the test throws still propagates as a defect; ${SEE_RULE}`,
-        ],
         autoSchemaType: [
           'The decoded and encoded types come from the zod types',
           `Write \`z.infer<typeof S>\` and \`z.input<typeof S>\`; ${SEE_RULE}`,
@@ -103,28 +99,8 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
           `Call \`formatIssues(issues)\` by hand; ${SEE_RULE}`,
         ],
         fallbackTransform: [
-          'A transformation, class or brand has no automatic rewrite',
+          'A transformation, class, brand or tagged struct has no automatic rewrite',
           `Write a \`z.codec\` by hand and read the report entry; ${SEE_RULE}`,
-        ],
-        autoTaggedStruct: [
-          'A tagged struct schema is an object schema with a `kind` literal',
-          `Write \`z.object({ kind: z.literal('Circle'), ... })\` from \`zod/mini\`; ${SEE_RULE}`,
-        ],
-        autoTaggedUnion: [
-          'A tagged union schema is a discriminated union on `kind`',
-          `Write \`z.discriminatedUnion('kind', [Circle, Square])\` from \`zod/mini\`; ${SEE_RULE}`,
-        ],
-        fallbackTagged: [
-          'This tagged schema has no automatic rewrite: it needs a different literal tag for each member, and plain fields with no `kind` and no `_tag`',
-          `Write \`z.object({ kind: z.literal('Circle'), ... })\` by hand, and \`z.discriminatedUnion('kind', [...])\` for a union; ${SEE_RULE}`,
-        ],
-        fallbackTaggedWire: [
-          'This tagged schema keeps `_tag`, because `kind` is not safe here: it, or a schema of the same union, is exported, decoded, encoded, used as a value or not mapped, or a comment or another `z` is in the way',
-          `Write the \`kind\` schema by hand, with a \`z.codec\` that maps \`_tag\` to \`kind\` where the other side still sends \`_tag\`; ${SEE_RULE}`,
-        ],
-        fallbackModelClass: [
-          'A `Model.Class` has no automatic rewrite yet',
-          `Write the sibling schemas by hand: \`User = z.object({ ... })\`, \`UserInsert = z.omit(User, { id: true })\`, \`UserUpdate = z.partial(UserInsert)\`, \`UserJson = z.omit(User, { passwordHash: true })\`, from \`zod/mini\`; ${SEE_RULE}`,
         ],
       },
     ),

@@ -1,52 +1,39 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { err, ok } from '@better-effect/core';
+import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { gitSync } from '@better-effect/tools-io/git';
-import { isRecord } from '@better-effect/kernel/guards';
-import { ApiReportUsageError } from './api-report-error.ts';
+import type { ApiReportUsageError } from './api-report-error.ts';
 import {
+  CHECK_TARGET,
   MANIFEST_FILE,
   SCRIPT_PATH,
+  SOURCE_CONDITION,
   WRITE_FLAG,
   WRITE_TARGET,
   field,
+  isRecord,
   posix,
   projectRootOf,
-  readJSONFile,
+  readJsonFile,
   reportPathOf,
+  trackedFiles,
 } from './api-report-settings.ts';
-import type { JSONRecord } from './api-report-settings.ts';
+import type { JsonRecord } from './api-report-settings.ts';
 
-const CHECK_TARGET = 'api-report';
-const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const REQUIRED_DEPENDS_ON: readonly string[] = ['build', '^build'];
 const NX_FILE = 'nx.json';
 const PROJECT_FILE = 'project.json';
 
 type Checked<A> = Promise<Result<A, ApiReportUsageError>>;
 
-function trackedFiles(root: string): Result<ReadonlySet<string>, ApiReportUsageError> {
-  const listed = gitSync(root, ['ls-files', '-z']);
-  if (listed.kind === 'failure') {
-    const message = `git ls-files failed in ${root}: ${listed.error.message}`;
-    return err(new ApiReportUsageError({ message }));
-  }
-  return listed.kind === 'ok' ? ok(new Set(listed.value.split('\0'))) : listed;
-}
-
-function isReportable(manifest: unknown): boolean {
+function hasRootEntry(manifest: unknown): boolean {
   const exports = field(manifest, 'exports');
   const publishedExports = field(field(manifest, 'publishConfig'), 'exports');
-  const hasRootEntry =
-    field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
-  if (hasRootEntry) return true;
-  if (field(manifest, 'private') === true) return false;
-  return field(manifest, 'name') !== '@better-effect/cli';
+  return field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
 }
 
 async function manifestOf(root: string, folder: string): Checked<unknown> {
-  return await readJSONFile(
+  return await readJsonFile(
     path.join(projectRootOf(root, folder), MANIFEST_FILE),
     posix('packages', folder, MANIFEST_FILE),
   );
@@ -64,37 +51,37 @@ export async function reportedPackages(root: string): Checked<readonly string[]>
   for (const folder of candidates) {
     const manifest = await manifestOf(root, folder);
     if (manifest.kind !== 'ok') return manifest;
-    if (isReportable(manifest.value)) {
+    if (field(manifest.value, 'private') !== true || hasRootEntry(manifest.value)) {
       reportable.push(folder);
     }
   }
   return ok(reportable.toSorted());
 }
 
-async function targetDefaults(root: string): Checked<JSONRecord> {
+async function targetDefaults(root: string): Checked<JsonRecord> {
   const file = path.join(root, NX_FILE);
   if (!existsSync(file)) {
     return ok({});
   }
-  const parsed = await readJSONFile(file, NX_FILE);
+  const parsed = await readJsonFile(file, NX_FILE);
   if (parsed.kind !== 'ok') return parsed;
   const defaults = field(parsed.value, 'targetDefaults');
   return ok(isRecord(defaults) ? defaults : {});
 }
 
-async function projectTargets(root: string, folder: string): Checked<JSONRecord | undefined> {
+async function projectTargets(root: string, folder: string): Checked<JsonRecord | undefined> {
   const relative = posix('packages', folder, PROJECT_FILE);
   const file = path.join(root, relative);
   if (!existsSync(file)) {
     return ok(undefined);
   }
-  const parsed = await readJSONFile(file, relative);
+  const parsed = await readJsonFile(file, relative);
   if (parsed.kind !== 'ok') return parsed;
   const targets = field(parsed.value, 'targets');
   return ok(isRecord(targets) ? targets : {});
 }
 
-function effective(target: JSONRecord, defaults: JSONRecord, key: string): unknown {
+function effective(target: JsonRecord, defaults: JsonRecord, key: string): unknown {
   return field(target, key) ?? field(defaults, key);
 }
 
@@ -102,7 +89,7 @@ function targetProblems(
   folder: string,
   name: string,
   target: unknown,
-  defaults: JSONRecord,
+  defaults: JsonRecord,
 ): readonly string[] {
   const where = `packages/${folder}/${PROJECT_FILE}`;
   const flag = name === WRITE_TARGET ? ` ${WRITE_FLAG}` : '';
@@ -133,7 +120,7 @@ async function folderProblems(
   root: string,
   folder: string,
   tracked: ReadonlySet<string>,
-  defaults: JSONRecord,
+  defaults: JsonRecord,
 ): Checked<readonly string[]> {
   const manifest = await manifestOf(root, folder);
   if (manifest.kind !== 'ok') return manifest;

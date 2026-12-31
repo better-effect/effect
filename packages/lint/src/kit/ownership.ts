@@ -1,14 +1,6 @@
 import type { Node } from '@oxlint/plugins';
 import { lookup } from '../mapping.ts';
-import {
-  asNode,
-  asRecord,
-  childNodes,
-  isRecord,
-  nodesOf,
-  parentOf,
-  pushChildNodes,
-} from './ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { enclosingFunction } from './core-ops.ts';
 import { resolveEffectMember } from './effect-bindings.ts';
@@ -38,7 +30,7 @@ export function isOwnedCallbackReturn(node: Node, bindings: Bindings): boolean {
 
 function callbackCalleeOf(callback: NodeRecord): NodeRecord | undefined {
   const call = parentOf(callback);
-  if (call?.['type'] !== 'CallExpression') return undefined;
+  if (call === undefined || call['type'] !== 'CallExpression') return undefined;
   if (!nodesOf(call['arguments']).includes(callback)) return undefined;
   const callee = call['callee'];
   return isRecord(callee) ? callee : undefined;
@@ -68,7 +60,7 @@ function scanDescendants(root: NodeRecord, bindings: Bindings, includeCallee: bo
     const current = stack.pop();
     if (current === undefined) return false;
     if (isOwnedElsewhere(current, bindings)) return true;
-    pushChildNodes(stack, current);
+    stack.push(...childNodes(current));
   }
   return false;
 }

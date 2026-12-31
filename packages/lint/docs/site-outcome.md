@@ -1,6 +1,6 @@
 # SiteOutcome
 
-How the replacement of a migration site was decided.
+No summary yet.
 
 ```dts
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';

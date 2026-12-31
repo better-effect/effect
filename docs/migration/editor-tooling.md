@@ -1,8 +1,6 @@
 # Coming from the Effect editor tooling
 
-Effect ships a TypeScript language-service plugin and the same service inside TypeScript-Go. This page says, for each upstream feature that decides how checks are delivered, what better-effect does instead. The check groups of the upstream tools are mapped in the sections below or on a page of their own.
-
-Three groups have a page of their own: [correctness](./editor-tooling-correctness.md), [anti-patterns](./editor-tooling-anti-patterns.md), and [completions and quick info](./editor-tooling-completions.md).
+Effect ships a TypeScript language-service plugin and the same service inside TypeScript-Go. This page says, for each upstream feature that decides how checks are delivered, what better-effect does instead. The check groups of the upstream tools are mapped in the sections below, one section for each group.
 
 ## Editor setup
 
@@ -40,7 +38,7 @@ Upstream prefers the library's own API over platform APIs. For us it flips: outs
 | `abortControllerInEffect`  | covered by  | `forward-signal` (`unlinkedControllerSignal`, #2883, DL-458)                                                                     |           |
 | `asyncFunction`            | not needed  | `async` functions are our op bodies (DL-66)                                                                                      |           |
 | `cryptoRandomUUID`         | not needed  | outside ops the platform API is right (DL-66)                                                                                    |           |
-| `cryptoRandomUUIDInEffect` | covered by  | `no-ambient-clock` (`ambientUUID`); fix: the `IdSource` dep (DL-454)                                                             |           |
+| `cryptoRandomUUIDInEffect` | open        | `no-ambient-clock` will report it and name the `IdSource` dep (DL-454)                                                           | #2847     |
 | `extendsNativeError`       | covered by  | `no-generic-error` (`platformErrorSubclass`, #2860, DL-457)                                                                      |           |
 | `globalConsole`            | not needed  | apps may print outside ops                                                                                                       |           |
 | `globalConsoleInEffect`    | covered by  | `no-ambient-deps` (`ambientDep`)                                                                                                 |           |
@@ -69,7 +67,7 @@ Upstream prefers the library's own API over platform APIs. For us it flips: outs
 
 ## Style and simplification
 
-Most rows of this group rewrite one Effect combinator into another. Our API has none of these combinators, so the rewrite does not apply, and each such row says so. Five rows are covered by a rule, and one open row names the follow-up issue that carries its rule.
+Most rows of this group rewrite one Effect combinator into another. Our API has none of these combinators, so the rewrite does not apply, and each such row says so. Three rows are covered by a rule, and three open rows name the follow-up issue that carries their rule.
 
 | Upstream item                                 | Disposition | Our rule or reason                                                                                                                 | Follow-up |
 | --------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------- |
@@ -136,14 +134,14 @@ Most rows of this group rewrite one Effect combinator into another. Our API has 
 | `preferSchemaTaggedError`                     | not needed  | errors are `NamedError` classes (DL-58); `no-underscore-tag` (row 58)                                                              |           |
 | `preferSchemaTypeProperty`                    | not needed  | schema types come from the validator (`z.infer`)                                                                                   |           |
 | `preferTypedSchemaDecoder`                    | not needed  | `decode(schema)` is one typed function (G2 §5.1)                                                                                   |           |
-| `raceFirstWithSleepToTimeout`                 | covered by  | `no-race-with-sleep` reports a core `race` between an op and an op that only sleeps, and names `timeout` (DL-465)                  |           |
+| `raceFirstWithSleepToTimeout`                 | open        | new rule `no-race-with-sleep` names `timeout` (DL-465)                                                                             | #2900     |
 | `redundantSchemaTagIdentifier`                | not needed  | no `_tag` (DL-58)                                                                                                                  |           |
 | `schemaNumber`                                | not needed  | validator concern (zod/mini)                                                                                                       |           |
 | `schemaStructWithTag`                         | not needed  | no `_tag`; data unions use `kind` (`no-tag-on-data`, row 10)                                                                       |           |
 | `schemaUnionOfLiterals`                       | not needed  | validator concern (zod/mini)                                                                                                       |           |
 | `serviceNotAsClass`                           | not needed  | deps are plain objects; no service classes                                                                                         |           |
 | `sqlTaggedRowTypeToSqlSchema`                 | not needed  | SQL goes through user-owned airlocks (DL-05, DL-134)                                                                               |           |
-| `strictBooleanExpressions`                    | covered by  | `strict-boolean-expressions` (borrowed, `error` in the strict-type-checked preset, DL-464) reports a condition that is not boolean |           |
+| `strictBooleanExpressions`                    | open        | `strict-boolean-expressions` joins the borrowed `strict-type-checked` list with the repository options (DL-464)                    | #2898     |
 | `typeUnionToSchemaUnion`                      | not needed  | validator concern (zod/mini)                                                                                                       |           |
 | `unnecessaryArrowBlock`                       | not needed  | `arrow-body-style` is not borrowed (DL-464)                                                                                        |           |
 | `unnecessaryEffectGen`                        | not needed  | no generators                                                                                                                      |           |
@@ -152,38 +150,3 @@ Most rows of this group rewrite one Effect combinator into another. Our API has 
 | `unnecessaryPipeChain`                        | not needed  | no package exports `pipe` (DL-465)                                                                                                 |           |
 | `unnecessaryTypeofType`                       | not needed  | validator concern; our types are named exports                                                                                     |           |
 | `yieldInCallArgument`                         | not needed  | no generators                                                                                                                      |           |
-
-## Refactors and code generators
-
-Upstream refactors move code between forms of one library; our target form is an op over an `async` body, and most rows ask for a form that we do not have.
-
-| Upstream item                                        | Disposition | Our rule or reason                                                                                                                                                                                           | Follow-up |
-| ---------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| `asyncAwaitToGen`                                    | open        | nothing rewrites a plain `async` function into `op('name')(async (ctx) => …)` today: the adopt path of `upgrade` only reports (#369, read-only) and `no-io-outside-op` runs in this repository only (DL-484) | #3693     |
-| `asyncAwaitToGenTryPromise`                          | open        | same gap as `asyncAwaitToGen`; once the function is an op, `no-raw-library-call` reports the awaited library promise and #493 writes a missing `NamedError` class                                            | #3693     |
-| `asyncAwaitToFn`                                     | open        | same gap as `asyncAwaitToGen` (one target form for us)                                                                                                                                                       | #3693     |
-| `asyncAwaitToFnTryPromise`                           | open        | same gap as `asyncAwaitToGenTryPromise`                                                                                                                                                                      | #3693     |
-| `debugPerformance`                                   | not needed  | a debugging aid of their tool; the live ops view of DL-161 (built by #466 and #693) is our way to see running ops                                                                                            |           |
-| `effectGenToFn`                                      | not needed  | no generators (`no-generator-ops`)                                                                                                                                                                           |           |
-| `functionToArrow`                                    | not needed  | TypeScript's own editor refactor does it                                                                                                                                                                     |           |
-| `layerMagic`                                         | not needed  | `wire` resolves factories in dependency order, so nobody composes layers by hand                                                                                                                             |           |
-| `makeSchemaOpaque`                                   | not needed  | a validator concern (zod/mini brands)                                                                                                                                                                        |           |
-| `makeSchemaOpaqueWithNs`                             | not needed  | no namespaces: `erasableSyntaxOnly` is on in `tsconfig.base.json`                                                                                                                                            |           |
-| `pipeableToDatafirst`                                | not needed  | one call shape for each export; no pipe (DL-392)                                                                                                                                                             |           |
-| `removeUnnecessaryEffectGen`                         | not needed  | no generators (`no-generator-ops`)                                                                                                                                                                           |           |
-| `structuralTypeToSchema`                             | not needed  | the schema is the source and the type comes from it with `z.infer`; writing a schema for an existing type is a one-time step, so we ship no generator (#4471)                                                |           |
-| `toggleLazyConst`                                    | not needed  | an op body already runs only when `run` starts it (QG-02)                                                                                                                                                    |           |
-| `togglePipeStyle`                                    | not needed  | no pipe (DL-392)                                                                                                                                                                                             |           |
-| `toggleReturnTypeAnnotation`                         | not needed  | TypeScript's built-in refactors do it                                                                                                                                                                        |           |
-| `toggleTypeAnnotation`                               | not needed  | TypeScript's built-in refactors do it                                                                                                                                                                        |           |
-| `typeToEffectSchema`                                 | not needed  | same reason as `structuralTypeToSchema`                                                                                                                                                                      |           |
-| `typeToEffectSchemaClass`                            | not needed  | no schema classes; the plain-schema case is `structuralTypeToSchema`                                                                                                                                         |           |
-| `wrapWithEffectGen`                                  | not needed  | no generators (`no-generator-ops`)                                                                                                                                                                           |           |
-| `wrapWithPipe`                                       | not needed  | no pipe (DL-392)                                                                                                                                                                                             |           |
-| `writeTagClassAccessors`                             | not needed  | no service classes: deps are plain objects                                                                                                                                                                   |           |
-| `function calls to pipe (LS list)`                   | not needed  | no pipe (DL-392)                                                                                                                                                                                             |           |
-| `service class to tag with static layer (LS list)`   | not needed  | no service classes or layers                                                                                                                                                                                 |           |
-| `codegen: annotate exported constants (LS)`          | not needed  | TypeScript's quick fix adds the annotation, and the API report (DL-173) lists each public export with its type                                                                                               |           |
-| `codegen: service accessors (LS)`                    | not needed  | no service classes                                                                                                                                                                                           |           |
-| `codegen: type to schema (LS)`                       | not needed  | same reason as `structuralTypeToSchema`                                                                                                                                                                      |           |
-| `misc: renaming a class renames its identifier (LS)` | covered by  | `no-name-class-mismatch` (`tagMismatch`): after a class is renamed, its `NamedError` string differs, and the suggestion `renameTag` sets the string to the new name                                          |           |

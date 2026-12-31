@@ -234,7 +234,7 @@ A reverse proxy for three URLs, as a layer. Reverse proxies have been spotted in
 
 better-effect ships no HTTP server (C21, C22), so this is a route in your framework. Hono version:
 
-```ts reference
+```ts
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { proxy } from 'hono/proxy';
@@ -385,7 +385,7 @@ Dependency injection for the choice between two import paths.
 
 Upstream purpose: Creates a tracer for upstream's tracing system whose spans, when they end and are sampled, are converted to OTLP spans (ids, parent, kind, timestamps, attributes, events, links, status from the exit value) and pushed to the batch exporter. Supports a ratio sampler (optionally parent-based, decided from the trace id), a hook to run code with the span installed in a foreign context, and configuration from `OTEL_*` variables including `OTEL_TRACES_SAMPLER`.
 
-Module disposition: standard → the OpenTelemetry trace SDK: `BatchSpanProcessor` + `OTLPTraceExporter` + a `Sampler`; spans are created by `traced('loadUser', op)` from `@better-effect/opentelemetry` or directly with `@opentelemetry/api` (CC-07, ST-16, ST-17; C12 `Tracer`)
+Module disposition: standard → the OpenTelemetry trace SDK: `BatchSpanProcessor` + `OTLPTraceExporter` + a `Sampler`; spans are created by `traced('name', op)` from `@better-effect/opentelemetry` or directly with `@opentelemetry/api` (CC-07, ST-16, ST-17; C12 `Tracer`)
 
 Package fate: see package summary (`observability/index`)
 
@@ -534,7 +534,7 @@ An OpenTelemetry exporter that avoids depending on OpenTelemetry. Nine modules o
 - This barrel is the answer to "how does telemetry leave the process". In better-effect the question has no library-specific answer: ops emit through `@opentelemetry/api` (C10 `Metric` → standard, C12 `Tracer` → standard, `LogLevel` → `SeverityNumber`, `Logger` → the app logger in deps or OTel Logs), and whichever OpenTelemetry SDK the application registers exports it. `@better-effect/opentelemetry` only adds `traced(name, op)`.
 - Composition-root sketch (the whole of upstream's `Otlp.layer`, in SDK terms):
 
-  ```ts reference
+  ```ts
   import { NodeSDK } from '@opentelemetry/sdk-node';
   import { resourceFromAttributes } from '@opentelemetry/resources';
   import { BatchSpanProcessor } from '@opentelemetry/sdk-trace';

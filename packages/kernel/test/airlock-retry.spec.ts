@@ -12,8 +12,7 @@ import {
 } from './support/airlock-retry.ts';
 import type { Failure } from './support/airlock-retry.ts';
 import { manualClock } from './support/manual-clock.ts';
-import { defectOf, spy } from './support/ops.ts';
-import { assertFailure } from './support/outcomes.ts';
+import { defectOf, failureOf, spy } from './support/ops.ts';
 import { thenableOf } from './support/thenable.ts';
 
 class Throttled extends NamedError('Throttled')<{ cause: unknown; retryAfter: number }> {
@@ -65,7 +64,7 @@ describe('core/airlock-retry: default retry', () => {
     await clock.advance(ALL_WAITS);
     expect(at).toEqual([0, 50, 150, 350]);
     expect(made).toHaveLength(4);
-    expect(assertFailure(outcome)).toBe(made[3]);
+    expect(failureOf(outcome)).toBe(made[3]);
   });
 
   it('[AR-02] a retry that succeeds ends ok and classify ran once per failed try', async () => {
@@ -85,7 +84,7 @@ describe('core/airlock-retry: default retry', () => {
       const { at, call } = flaky(clock, always, 0, message);
       const outcome = await finish(airlock({ classify })(call), clock);
       expect(at).toHaveLength(1);
-      expect(assertFailure(outcome)).toBe(made[0]);
+      expect(failureOf(outcome)).toBe(made[0]);
     });
   }
 
@@ -115,7 +114,7 @@ describe('core/airlock-retry: retryOnError', () => {
       random.fn,
     );
     expect(at).toHaveLength(1);
-    expect(assertFailure(outcome)).toBe(made[0]);
+    expect(failureOf(outcome)).toBe(made[0]);
     expect(random.calls).toHaveLength(0);
   });
 
@@ -137,7 +136,7 @@ describe('core/airlock-retry: retryOnError', () => {
     const { at, call } = flaky(clock, always);
     const outcome = await finish(airlock({ classify, retryOnError: () => false })(call), clock);
     expect(at).toHaveLength(1);
-    expect(assertFailure(outcome)).toBe(made[0]);
+    expect(failureOf(outcome)).toBe(made[0]);
   });
 
   for (const [kind, answer] of LATER_ANSWERS) {
@@ -149,7 +148,7 @@ describe('core/airlock-retry: retryOnError', () => {
       const retryOnError = (): PromiseLike<boolean> => answer(asked++ === 0);
       const outcome = await finish(airlock({ classify, retryOnError })(call), clock);
       expect(at).toHaveLength(2);
-      expect(assertFailure(outcome)).toBe(made[1]);
+      expect(failureOf(outcome)).toBe(made[1]);
     });
   }
 
@@ -175,7 +174,7 @@ describe('core/airlock-retry: policy fields', () => {
     const { at, call } = flaky(clock, always);
     const outcome = await finish(airlock({ classify, times: 1 })(call), clock);
     expect(at).toHaveLength(2);
-    expect(assertFailure(outcome)).toBe(made[1]);
+    expect(failureOf(outcome)).toBe(made[1]);
   });
 
   it('[AR-11] [regression] times 0 makes one call and ends with a typed failure', async () => {
@@ -184,7 +183,7 @@ describe('core/airlock-retry: policy fields', () => {
     const { at, call } = flaky(clock, always);
     const outcome = await finish(airlock({ classify, times: 0 })(call), clock);
     expect(at).toHaveLength(1);
-    expect(assertFailure(outcome)).toBe(made[0]);
+    expect(failureOf(outcome)).toBe(made[0]);
   });
 
   it('[AR-12] a fixed delay spaces the tries and reads no random number', async () => {
@@ -220,7 +219,7 @@ describe('core/airlock-retry: policy fields', () => {
     await clock.advance(15);
     clock.setWall(100);
     await clock.advance(ALL_WAITS);
-    expect(assertFailure(await pending)).toBe(made[2]);
+    expect(failureOf(await pending)).toBe(made[2]);
     expect(at).toEqual([0, 10, 30]);
     expect(records.map((record) => record.attempt)).toEqual([1, 2, 3]);
     expect(records.map((record) => record.startedAt)).toEqual([500, 500, 500]);
@@ -279,7 +278,7 @@ describe('core/airlock-retry: policy fields', () => {
       expect(clock.pending()).toBe(0);
       const stopped = flaky(clock, always);
       const target = airlock({ classify, policy: () => undefined });
-      expect(assertFailure(await start(target(stopped.call), clock))).toBe(made[1]);
+      expect(failureOf(await start(target(stopped.call), clock))).toBe(made[1]);
       expect(stopped.at).toHaveLength(1);
     });
   }

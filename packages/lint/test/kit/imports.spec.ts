@@ -37,7 +37,7 @@ describe('importSources', () => {
     const { program } = parse(
       `import def from 'a';\nimport { x, y as z } from 'b';\nimport * as ns from 'c';`,
     );
-    expect([...importSources(program)]).toStrictEqual([
+    expect([...importSources(program)]).toEqual([
       ['def', 'a'],
       ['x', 'b'],
       ['z', 'b'],

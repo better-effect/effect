@@ -3,7 +3,7 @@ import { op, provide, recover, run } from '@better-effect/core';
 import type { ErrorOf, ValueOf } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
-import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
+import { failureOf, valueOf } from './support/outcomes.ts';
 import {
   ConfigInvalid,
   TlsUnavailable,
@@ -35,7 +35,7 @@ describe('wire/typed-failures', () => {
       ConfigInvalid: (failure) => `config:${failure.field}`,
       TlsUnavailable: () => 'tls',
     });
-    expect(assertOk(await run(handled))).toBe('config:URL');
+    expect(valueOf(await run(handled))).toBe('config:URL');
   });
 
   it('[DL-32] router config from the environment through use', async () => {
@@ -59,17 +59,17 @@ describe('wire/typed-failures', () => {
         return { for: config.secret };
       },
     });
-    const failure = assertFailure(await run(app));
+    const failure = failureOf(await run(app));
     expect(failure).toBeInstanceOf(ConfigInvalid);
     expect(failure.field).toBe('STRIPE_SECRET');
     expect(started).toEqual([]);
     env['STRIPE_SECRET'] = 'sk_x';
-    const second = assertOk(await run(app));
+    const second = valueOf(await run(app));
     expect(started.toSorted((left, right) => left.localeCompare(right))).toEqual([
       'secrets',
       'targets',
     ]);
-    expect(assertOk(await run(app))).toBe(second);
+    expect(valueOf(await run(app))).toBe(second);
     expect(configRuns).toBe(2);
   });
 
@@ -106,7 +106,7 @@ describe('wire/typed-failures', () => {
       config: async (_deps: object, { use }: FactoryContext<ConfigInvalid>) => use(parsed),
     });
     expect(typeof refused).toBe('function');
-    expect(assertOk(await run(complete))).toEqual({ clock: 7, config: { url: 'https://x' } });
+    expect(valueOf(await run(complete))).toEqual({ clock: 7, config: { url: 'https://x' } });
   });
 
   it('[DL-187] a returned two-parameter function is stored, never called', async () => {
@@ -116,7 +116,7 @@ describe('wire/typed-failures', () => {
       return left + right;
     };
     const app = wire({ add: () => add });
-    const deps = assertOk(await run(app));
+    const deps = valueOf(await run(app));
     expect(deps.add).toBe(add);
     expect(calls).toBe(0);
     expectMutual<typeof deps.add, (left: number, right: number) => number>();
@@ -129,7 +129,7 @@ describe('wire/typed-failures', () => {
       return Promise.resolve(1);
     });
     const app = wire({ anOp: () => anOp });
-    const deps = assertOk(await run(app));
+    const deps = valueOf(await run(app));
     expect(deps.anOp).toBe(anOp);
     expect(runs).toBe(0);
     expectMutual<typeof deps.anOp, typeof anOp>();
@@ -142,7 +142,7 @@ describe('wire/typed-failures', () => {
       return name.toUpperCase();
     };
     const app = wire({ upper: () => upper });
-    expect(assertOk(await run(app)).upper).toBe(upper);
+    expect(valueOf(await run(app)).upper).toBe(upper);
     expect(calls).toBe(0);
   });
 });

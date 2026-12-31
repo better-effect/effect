@@ -32,27 +32,17 @@ export function isolatedGitEnvironment(home: string): GitEnvironment {
   };
 }
 
-export const FIXTURE_GIT_TIMEOUT_MS = 30_000;
-
 export function fixtureGit(
   cwd: string,
   args: readonly string[],
   environment: GitEnvironment,
-  timeoutMs: number = FIXTURE_GIT_TIMEOUT_MS,
 ): string {
   const result = spawnSync('git', [...FIXTURE_IDENTITY, ...args], {
     cwd,
     env: environment,
     encoding: 'utf8',
-    timeout: timeoutMs,
-    killSignal: 'SIGKILL',
   });
-  const command = `git ${args.join(' ')}`;
-  const failure =
-    result.error === undefined
-      ? result.stderr
-      : `${result.error.message} (deadline ${String(timeoutMs)} ms)`;
-  expect(result.status, `${command}\n${failure}`).toBe(0);
+  expect(result.status, `git ${args.join(' ')}\n${result.stderr}`).toBe(0);
   return result.stdout;
 }
 

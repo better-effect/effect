@@ -3,7 +3,6 @@ import { asNode, entityPath, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts
 import type { NodeRecord } from '../../kit/ast.ts';
 import { soleArgument } from '../../kit/call-shapes.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { separateWords } from '../../kit/separate-words.ts';
 import { indentBefore } from '../../kit/text.ts';
 import type { Guard, ParsedCatch } from './catch-cause-handler.ts';
 import { memberOf, ownNodes } from './catch-cause-nodes.ts';
@@ -32,7 +31,7 @@ export interface CatchEnv {
 }
 
 function applyEdits(source: string, start: number, end: number, edits: readonly Edit[]): string {
-  const sorted = separateWords(source, edits).toSorted((leftEdit, rightEdit) => {
+  const sorted = [...edits].toSorted((leftEdit, rightEdit) => {
     const byStart = leftEdit.range[0] - rightEdit.range[0];
     return byStart !== 0 ? byStart : leftEdit.range[1] - rightEdit.range[1];
   });

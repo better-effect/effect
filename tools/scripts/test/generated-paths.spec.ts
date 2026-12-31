@@ -30,7 +30,6 @@ const HAND_WRITTEN: readonly string[] = ['docs/specs/**', 'ai-plans/**'];
 const BLOCK: readonly string[] = [EXPORTS, REPORT, LOCK, PRESETS];
 const REAL_PATTERNS: readonly string[] = [
   EXPORTS,
-  'docs/rules/lint-rules.md',
   LOCK,
   '**/__snapshots__/**',
   KIT_SOURCE,
@@ -41,7 +40,6 @@ const REAL_PATTERNS: readonly string[] = [
   '/packages/*/tsconfig.lib.json',
   'packages/*/docs/*.md',
   'docs/agent-guide/llms-migration.txt',
-  'docs/site/nav/*.json',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/migration/exports/core.md',
@@ -54,7 +52,6 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/core/tsconfig.lib.json',
   'packages/cache/docs/memo.md',
   'docs/agent-guide/llms-migration.txt',
-  'docs/site/nav/guide.json',
 ];
 const temporary: string[] = [];
 const captured = useConsoleCapture();

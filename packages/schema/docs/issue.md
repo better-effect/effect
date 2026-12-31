@@ -1,6 +1,6 @@
 # Issue
 
-One problem that a validator found: a message and the path to the value.
+No summary yet.
 
 ```dts
 export interface Issue {

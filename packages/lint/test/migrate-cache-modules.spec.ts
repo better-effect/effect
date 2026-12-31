@@ -16,7 +16,7 @@ const KEY_VALUE = 'k';
 const KEY_MODULE = 'migrate-cache/memo-call.ts';
 const MODULE_LINE_LIMIT = 400;
 
-const ENTRY_EXPORTS: readonly string[] = ['migrateCacheRule'];
+const ENTRY_EXPORTS: readonly string[] = [KEY_NAME, 'migrateCacheRule'];
 
 const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'migrate-cache/cache-file.ts': [
@@ -29,7 +29,6 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   [KEY_MODULE]: [KEY_NAME, 'SHAPE_PROBLEM', 'memoCallOf', 'memoText'],
   'migrate-cache/construction.ts': ['migrateMake'],
   'migrate-cache/cache-use.ts': ['checkAwait', 'checkYield', 'migrateCall'],
-  'migrate-cache/resolver.ts': ['checkResolverUse'],
 };
 const MODULE_NAMES = Object.keys(MODULE_EXPORTS);
 
@@ -84,48 +83,47 @@ function declaredVariables(file: string, text: string): readonly string[] {
 }
 
 describe('lint/migrate-cache-modules', () => {
-  it('[MC-01] the entry keeps only the rule runtime export (valid)', async () => {
+  it('[MC-01] [regression] the entry keeps its two runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
+    expect(entry[KEY_NAME]).toBe(KEY_VALUE);
   });
 
-  it('[MC-02] each module keeps its names and the key stays private to its module (valid)', async () => {
-    expect(missingModules()).toStrictEqual([]);
+  it('[MC-02] each module exports its own names and the entry passes the key name on (valid)', async () => {
+    expect(missingModules()).toEqual([]);
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
-      expect(Object.keys(await load(name)).toSorted(), name).toStrictEqual(
-        [...exported].toSorted(),
-      );
+      expect(Object.keys(await load(name)).toSorted(), name).toEqual([...exported].toSorted());
     }
     const keyModule = await load(KEY_MODULE);
-    expect(keyModule[KEY_NAME]).toBe(KEY_VALUE);
+    expect(entry[KEY_NAME]).toBe(keyModule[KEY_NAME]);
     const text = readFileSync(ENTRY_PATH, 'utf8');
-    expect(relativeTargets(ENTRY_PATH, text)).not.toContain(rulePath(KEY_MODULE));
+    expect(relativeTargets(ENTRY_PATH, text)).toContain(rulePath(KEY_MODULE));
     expect(declaredVariables(ENTRY_PATH, text)).not.toContain(KEY_NAME);
   });
 
-  it('[MC-03] the entry and its modules stay within 400 lines (valid)', () => {
+  it('[MC-03] the entry and its four modules stay within 400 lines (valid)', () => {
     const full = 'line\n'.repeat(MODULE_LINE_LIMIT);
     expect(lineCount(`${full}line\n`)).toBe(MODULE_LINE_LIMIT + 1);
     expect(lineCount(`${full}line`)).toBe(MODULE_LINE_LIMIT + 1);
     expect(lineCount(full)).toBe(MODULE_LINE_LIMIT);
     expect(lineCount('')).toBe(0);
 
-    expect(missingModules()).toStrictEqual([]);
+    expect(missingModules()).toEqual([]);
     const tooLong = [ENTRY_NAME, ...MODULE_NAMES].filter(
       (name) => lineCount(readFileSync(rulePath(name), 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toStrictEqual([]);
+    expect(tooLong).toEqual([]);
   });
 
   it('[MC-04] no extracted module depends on the entry (invalid)', () => {
     for (const [spelling, text] of ENTRY_SPELLINGS) {
-      expect(relativeTargets(join(MODULE_DIR, 'spelling.ts'), text), spelling).toStrictEqual([
+      expect(relativeTargets(join(MODULE_DIR, 'spelling.ts'), text), spelling).toEqual([
         ENTRY_PATH,
       ]);
     }
-    expect(missingModules()).toStrictEqual([]);
+    expect(missingModules()).toEqual([]);
     for (const name of MODULE_NAMES) {
       const file = rulePath(name);
       expect(relativeTargets(file, readFileSync(file, 'utf8')), name).not.toContain(ENTRY_PATH);

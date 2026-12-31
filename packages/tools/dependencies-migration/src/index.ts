@@ -15,7 +15,7 @@ export type { Link, OpenIssue, Plan } from './migration.ts';
 export {
   addLink,
   existingBlockers,
-  issueNodeOf,
+  issueID,
   NUMBER_FIELDS,
   OPEN_ISSUE_FIELDS,
   PAGE,

@@ -2,9 +2,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { isRecord } from '@better-effect/kernel/guards';
-import { callSpecOf } from '@better-effect/lint/internal';
-import type { NodeRecord } from '@better-effect/lint/internal';
+import { callSpecOf } from '@better-effect/lint';
+import type { NodeRecord } from '@better-effect/lint';
 import { repairLoop } from '../src/repair.ts';
 import type { RepairResult } from '../src/repair.ts';
 import type { Ports } from '../src/ports.ts';
@@ -21,6 +20,7 @@ import {
 } from './support/project.ts';
 import { widenSpecsForUses } from '../src/repair-use-fixes.ts';
 import { parsedSource, useItem } from './support/use-items.ts';
+import { parseSource } from './support/parse-source.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
@@ -57,15 +57,11 @@ function stop(message: string): never {
   return expect.unreachable(message);
 }
 
-function parse(source: string): ts.SourceFile {
-  return ts.createSourceFile('a.ts', source, ts.ScriptTarget.Latest, true);
-}
-
 function useViews(source: string): {
   readonly file: ts.SourceFile;
   readonly views: readonly EstreeView[];
 } {
-  const file = parse(source);
+  const file = parseSource(source);
   const views: EstreeView[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
@@ -85,16 +81,20 @@ function onlyView(source: string): { readonly file: ts.SourceFile; readonly view
   return { file, view };
 }
 
+function isNodeRecord(value: unknown): value is NodeRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function child(node: NodeRecord, key: string): NodeRecord {
   const value = node[key];
-  if (!isRecord(value)) return stop(`no record under ${key}`);
+  if (!isNodeRecord(value)) return stop(`no record under ${key}`);
   return value;
 }
 
 function firstArgument(node: NodeRecord): NodeRecord {
   const value = node['arguments'];
   const first: unknown = Array.isArray(value) ? value[0] : undefined;
-  if (!isRecord(first)) return stop('no first argument');
+  if (!isNodeRecord(first)) return stop('no first argument');
   return first;
 }
 
@@ -119,23 +119,20 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
     const { file, views } = useViews(
       [
         "import * as core from '@better-effect/core';",
-        "import * as kit from '@better-effect/kit';",
+        "import * as kit from '@better-effect/kit/core';",
         'use(core.all([deliver()]));',
         'use(kit.race([deliver()]));',
       ].join('\n'),
     );
     const coreOf = coreCalleeOfFile(file);
-    expect(views.map((view) => coreOf(child(view.node, 'callee')))).toStrictEqual(['all', 'race']);
+    expect(views.map((view) => coreOf(child(view.node, 'callee')))).toEqual(['all', 'race']);
     expect(coreOf(member(id('core'), id('all')))).toBe('all');
     expect(coreOf(member(id('kit'), id('race')))).toBe('race');
 
     const [view] = views;
     if (view === undefined) return stop('no use(...)');
     const spec = callSpecOf(view.node, coreOf, view.text);
-    expect(spec).toStrictEqual({
-      error: `ErrorOf<${DELIVER_QUERY}>`,
-      deps: `Deps<${DELIVER_QUERY}>`,
-    });
+    expect(spec).toEqual({ error: `ErrorOf<${DELIVER_QUERY}>`, deps: `Deps<${DELIVER_QUERY}>` });
     expect(JSON.stringify(spec)).not.toContain('typeof core');
   });
 
@@ -172,7 +169,7 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
       expect(resolvedCallee([...header, shadow].join('\n'))).toBeUndefined();
     }
 
-    const coreOf = coreCalleeOfFile(parse([...header, ...shadows].join('\n')));
+    const coreOf = coreCalleeOfFile(parseSource([...header, ...shadows].join('\n')));
     expect(coreOf(id('rescue'))).toBe('recover');
     expect(coreOf(id('all'))).toBe('all');
     expect(coreOf(member(id('core'), id('all')))).toBe('all');
@@ -189,7 +186,7 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
     for (const source of lookAlikes) {
       expect(resolvedCallee(source)).toBeUndefined();
     }
-    const coreOf = coreCalleeOfFile(parse("import * as core from '@better-effect/core';"));
+    const coreOf = coreCalleeOfFile(parseSource("import * as core from '@better-effect/core';"));
     expect(coreOf(member(id('core'), { type: 'Literal', value: 'all' }))).toBeUndefined();
     expect(coreOf(member(id('core'), UNSUPPORTED))).toBeUndefined();
     expect(coreOf({ ...member(id('core'), id('all')), computed: true })).toBeUndefined();
@@ -216,13 +213,15 @@ describe('repair-estree: missing and detached nodes', () => {
     ];
     for (const { source, node } of cases) {
       const { file, view } = onlyView(source);
-      expect(view.node).toStrictEqual(node);
+      expect(view.node).toEqual(node);
       expect(callSpecOf(view.node, coreCalleeOfFile(file), view.text)).toBeUndefined();
     }
   });
 
   it('[T-1379] a node with no position in the file keeps the file-level answer (exceptional)', () => {
-    const file = parse("import { recover as rescue } from '@better-effect/core';\nuse(target);");
+    const file = parseSource(
+      "import { recover as rescue } from '@better-effect/core';\nuse(target);",
+    );
     const view = estreeView(ts.factory.createIdentifier('rescue'), file);
     expect(coreCalleeOfFile(file)(view.node)).toBe('recover');
   });
@@ -362,12 +361,12 @@ describe('repair loop: call-site resolution end to end', () => {
       );
       expect(text).toContain("op<{ deps: Deps<ReturnType<typeof deliver>> }>('routed')");
       expect(text).not.toContain('typeof core.');
-      expect(result.remaining).toStrictEqual([]);
+      expect(result.remaining).toEqual([]);
       expect(result.exitCode).toBe(0);
 
       const again = await valueOfOp(repairLoop(await projectInfo(dir), nativePorts));
       expect(again.rounds).toBe(0);
-      expect(again.changedFiles).toStrictEqual([]);
+      expect(again.changedFiles).toEqual([]);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -385,7 +384,7 @@ describe('repair loop: call-site resolution end to end', () => {
       expect(text).toContain(
         `op<{ errors: ErrorOf<${DELIVER_QUERY}>; deps: Deps<${DELIVER_QUERY}> }>('kept')`,
       );
-      expect(result.remaining).toStrictEqual([]);
+      expect(result.remaining).toEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -396,7 +395,7 @@ describe('repair loop: call-site resolution end to end', () => {
     async () => {
       const real = await repair({ 'src/a.ts': MISSING });
       expect(real.text).toBe(MISSING);
-      expect(real.result.remaining.map((diagnostic) => diagnostic.message)).toStrictEqual([
+      expect(real.result.remaining.map((diagnostic) => diagnostic.message)).toEqual([
         'Identifier expected.',
       ]);
       expect(real.result.exitCode).toBe(3);

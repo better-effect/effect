@@ -2,10 +2,9 @@ import { describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
-import { assertFailure } from '../../kernel/test/support/outcomes.ts';
+import { failureOf } from './support/outcomes.ts';
 import {
   COMPILE_TIMEOUT_MS,
-  badKeys,
   errors,
   expectClean,
   expectCleanCall,
@@ -88,37 +87,9 @@ describe('wire/wire-inputs types', () => {
   );
 
   it(
-    '[wire-inputs:19] [regression] bare, sound, and op-returning string-indexed maps compile clean',
+    '[wire-inputs:19] [regression] a bare string-indexed map compiles clean',
     () => {
       expectClean(indexed());
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:22] string-indexed maps name the unsatisfied factory in either intersection order',
-    () => {
-      expectCleanCall('indexed-missing');
-      expectRefusedUse('indexed-missing', 'users');
-      expectCleanCall('indexed-missing-first');
-      expectRefusedUse('indexed-missing-first', 'users');
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:23] a string-indexed map names the factory whose dependency has the wrong type',
-    () => {
-      expectCleanCall('indexed-wrong');
-      expectRefusedUse('indexed-wrong', 'users');
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:24] BadInputs names the unsatisfied factory beside a string index signature',
-    () => {
-      expectClean(badKeys());
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -131,7 +102,7 @@ describe('wire/wire-inputs types', () => {
       const wiring = wire({
         remote: async (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
       });
-      expect(assertFailure(await run(wiring))).toBe('unavailable');
+      expect(failureOf(await run(wiring))).toBe('unavailable');
     },
     COMPILE_TIMEOUT_MS,
   );

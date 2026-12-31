@@ -83,7 +83,7 @@ Nothing to install: `node:dns/promises`.
 
 The failure class, the classifier and the cancellation wrapper that every DNS page in this guide refers to, in one piece. `toDnsError(hostname)` reads Node's error code; `toDnsError(hostname, DENO_DNS_ERROR_KIND, readDenoDnsName)` reads Deno's error name. `queryDns` hands the op's `signal` to the resolver and keeps a cancelled query an abort, not a failure:
 
-```ts reference
+```ts
 import { NamedError } from '@better-effect/core';
 
 type DnsErrorKind = 'NotFound' | 'Timeout' | 'Refused' | 'Temporary' | 'Unknown';
@@ -150,7 +150,7 @@ const queryDns = async <T>(
 };
 ```
 
-A query cancelled from outside, while the op's `signal` is still active, is not an abort: it fails as `DnsError` with kind `Unknown` and code `ECANCELLED`. So `queryDns` needs one `Resolver` per op, or one for each group of queries that abort together: make it inside the op body. `resolver.cancel()` drops every pending query on that resolver, so with a shared one the abort of one op also fails the queries of the other ops in this way.
+A query cancelled from outside, while the op's `signal` is still active, is not an abort: it fails as `DnsError` with kind `Unknown` and code `ECANCELLED`.
 
 ## Notes and gaps
 

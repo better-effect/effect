@@ -12,8 +12,9 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { canIntroduceName } from '../kit/names.ts';
 import { isProgramNode, scopeAt } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideURL } from '../mapping.ts';
+import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { isCausePretty, planDefectText } from './migrate-error-handling/defect-text.ts';
 import {
@@ -24,6 +25,7 @@ import {
 } from './migrate-error-handling/recover.ts';
 import type { RecoverContext, RecoverPlan } from './migrate-error-handling/recover.ts';
 import { exitUsage } from './migrate-run/exit-usage.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -77,9 +79,11 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
       schema: [],
       docs: {
         description: 'Replace Effect error handling combinators with recover, orElse and settle.',
-        url: guideURL('error-handling'),
+        url: guideUrl('error-handling'),
       },
+      messages: messagesOf('migrate-error-handling'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
 
@@ -241,7 +245,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
       ]);
 
       const checkCausePretty = (node: Node, call: NodeRecord): void => {
-        const plan = planDefectText(context.sourceCode, call, bindings);
+        const plan = planDefectText(context.sourceCode.text, call, bindings);
         if (plan.kind === 'fallback') {
           context.report({ node, messageId: 'fallbackCausePretty' });
           return;
@@ -272,7 +276,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
           calleeRange: rangeOf(callee),
         };
         const swap = CALLEE_SWAPS[used.member];
-        if (site.args.length === swap?.arity) {
+        if (swap !== undefined && site.args.length === swap.arity) {
           checkSwap(site, swap);
           return;
         }
@@ -290,4 +294,6 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
     },
   });
 
-export const migrateErrorHandlingRule: YagniRule = Object.freeze(createMigrateErrorHandlingRule());
+export const migrateErrorHandlingRule: YagniRule = Object.freeze(
+  withEslintCreate('migrate-error-handling', createMigrateErrorHandlingRule()),
+);

@@ -47,7 +47,7 @@ A migration runner inside the effect system, so that `CREATE TABLE` can have a r
 
 ### Recipe: a migrate script (Kysely), run by the deploy pipeline
 
-```ts reference
+```ts
 // scripts/migrate.ts: `node scripts/migrate.ts` (Node type stripping, no build)
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -184,7 +184,7 @@ The transaction travels in a per-client context service keyed by a counter, so t
 
 Query builders roll back when the callback throws. An op reports expected failures as values, so the one thing a recipe has to add is "a typed failure also rolls back, and comes out typed". This is what the assumed `transaction(body)` helper does (Q-C29-01), written out by hand for one op:
 
-```ts reference
+```ts
 import { NamedError, op, run, type Op } from '@better-effect/core';
 import type { Kysely } from 'kysely';
 
@@ -300,7 +300,7 @@ Package fate: see package summary (`sql/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `ConnectionError` | class | `core` | `ConnectionFailed` from the SQL recipe (`airlocks/sql.ts`), raised by `toDbFailure(cause)` (socket errors such as `ECONNREFUSED` / `ECONNRESET`, SQLSTATE class `08`, `57P01`). `ConnectionFailed` means nothing was committed. Upstream has no separate reason for an unknown commit outcome. For a connection lost after COMMIT was sent, only the runner reports `CommitOutcomeUnknown` with the raw driver `code`. It is not transient and the runner never retries it (DL-234). Authentication failures stay the catch-all `DbError` (⚑ D-57) | Only ordinary connection failures are transient here. Check whether a lost COMMIT landed before repeating work (CC-06). |
+| `ConnectionError` | class | `core` | `ConnectionFailed` from the SQL recipe (`airlocks/sql.ts`), raised by `toDbFailure(cause)` (socket errors such as `ECONNREFUSED` / `ECONNRESET`, SQLSTATE class `08`, `57P01`); authentication failures stay the catch-all `DbError` (⚑ D-57) | Upstream marks it retryable; here that is `retry(op, { times: 3, retryOnError: isTransient })` (CC-06; `isTransient` from the recipes accepts `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`). The tag is `ConnectionFailed`, so it does not shadow anything called `ConnectionError` in drivers |
 | `AuthenticationError` | class | `core` | `toDbFailure(cause)`: authentication failures (SQLSTATE class `28`) arrive as the catch-all `DbError` (not a separate tag, B-toDbFailure-misc02-01); or let it throw as a defect (⚑ D-57) | Bad credentials (SQLSTATE class `28`) are a deployment fault, not something an op recovers from; DL-27 says such things are defects (`run` reports `kind: 'defect'`). Declare a tag only if you really branch on it |
 | `AuthorizationError` | class | `core` | no separate tag: `toDbFailure(cause)` gives the catch-all `DbError`; branch on the driver code it keeps: `e.name === 'DbError' && e.code === '42501'` (⚑ D-57) | Useful with row-level security, where "permission denied" is an expected outcome. Otherwise fold it into `DbError` |
 | `SqlSyntaxError` | class | `core` | A typed `DbError` (the catch-all): `toDbFailure(cause)` places syntax errors there, they are not defects (⚑ D-57, B-toDbFailure-misc02-01) | Syntax errors that reach the database are typed `DbError` in the recipes (⚑ D-57, B-toDbFailure-misc02-01), not defects; a typed builder makes most of these compile errors anyway |
@@ -311,9 +311,9 @@ Package fate: see package summary (`sql/index`)
 | `LockTimeoutError` | class | `core` | `DbTimeout` from the SQL recipe (`airlocks/sql.ts`), raised by `toDbFailure(cause)` (lock timeout, pg `55P03`; one tag for lock and statement timeouts, SQLite busy) (⚑ D-57) | mysql2: `errno === 1205`; SQLite: `SQLITE_BUSY`. Retryable, with a bound (CC-06) |
 | `StatementTimeoutError` | class | `core` | `DbTimeout` from the SQL recipe (`airlocks/sql.ts`), raised by `toDbFailure(cause)` (pg `57014`); one tag for lock and statement timeouts (⚑ D-57) | Upstream marks it retryable; CC-06 is stricter: never retry a timed-out non-idempotent statement unless marked idempotent. Client-side deadlines are `timeout(op, ms)` and surface as the bare timeout failure (Q-C08-01) |
 | `UnknownError` | class | `core` | `DbError` from the SQL recipe (`airlocks/sql.ts`), the catch-all of `toDbFailure(cause)` (⚑ D-57) | The catch-all from G2 section 4.2. The driver error stays intact in `cause`, so Sentry and logs see the native stack and code |
-| `SqlErrorReason` | type | `open` | Q-C29-02 (recommended answer ⚑ D-57: the recipes ship the classifier). Today: `type DbFailure = ConnectionFailed \| CommitOutcomeUnknown \| Deadlock \| SerializationFailure \| DbTimeout \| UniqueViolation \| ConstraintViolation \| DbError` from the SQL recipe (`airlocks/sql.ts`). For a connection lost after COMMIT was sent, only the runner reports `CommitOutcomeUnknown` with the raw driver `code`. It is not transient and the runner never retries it (DL-234). The other members come from `toDbFailure(cause)`. Syntax and permission errors stay inside `DbError` | A ready-made union only exists if a recipe ships the classifier; failures are a flat union either way (C20 convention), never a wrapper with a reason inside |
+| `SqlErrorReason` | type | `open` | Q-C29-02 (recommended answer ⚑ D-57: the recipes ship the classifier). Today: `type DbFailure = ConnectionFailed \| Deadlock \| SerializationFailure \| DbTimeout \| UniqueViolation \| ConstraintViolation \| DbError` from the SQL recipe (`airlocks/sql.ts`), built by `toDbFailure(cause)`; syntax and permission errors stay inside `DbError` | A ready-made union only exists if a recipe ships the classifier; failures are a flat union either way (C20 convention), never a wrapper with a reason inside |
 | `SqlErrorReason` | const | `open` | Q-C11-09. Today a database failure does not cross a process boundary as itself: map it at the edge, `recover(op, { DbError: () => fail(new ServiceUnavailable()) })` (`DbError` is the catch-all of the recipe tags, `toDbFailure`, ⚑ D-57), and send the public failure | Upstream needs a schema because its errors are serialised over RPC and cluster. Schema-backed `NamedError` for cross-process errors is the already-open Q-C11-09; shipping driver errors to clients is rarely wanted |
-| `SqlError` | class | `not-needed` | No wrapper: the op's error set is the flat union itself, `op<{ errors: UniqueViolation \| DbError; deps: { db: Kysely<DB> } }>()` with the eight recipe tags (⚑ D-57 and DL-234) including `ConnectionFailed`, `CommitOutcomeUnknown`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`. For a connection lost after COMMIT was sent, only the runner reports `CommitOutcomeUnknown` with the raw driver `code`. It is not transient and the runner never retries it (DL-234). The other members come from `toDbFailure(cause)`. Syntax and permission errors stay inside `DbError`. Handle with `recover(op, { UniqueViolation: … })` | One level instead of wrapper → reason → cause. `message` and `cause` come from the driver error kept in `cause`; `isRetryable` becomes the `retryOnError` option of `retry`, with `isTransient` from the recipes (C20 convention: retryability lives in retry options; ⚑ D-57) |
+| `SqlError` | class | `not-needed` | No wrapper: the op's error set is the flat union itself, `op<{ errors: UniqueViolation \| DbError; deps: { db: Kysely<DB> } }>()` with the seven recipe tags of ⚑ D-57: `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, catch-all `DbError`; syntax and permission errors stay inside `DbError`), built by `toDbFailure(cause)` from the SQL recipe (`airlocks/sql.ts`); handle with `recover(op, { UniqueViolation: … })` | One level instead of wrapper → reason → cause. `message` and `cause` come from the driver error kept in `cause`; `isRetryable` becomes the `retryOnError` option of `retry`, with `isTransient` from the recipes (C20 convention: retryability lives in retry options; ⚑ D-57) |
 | `isSqlError` | const | `core` | `e instanceof DbError`, or on a result: `r.kind === 'failure' && r.error.name === 'DbError'` | Usually not needed: `recover` and `settle(op)` (`{ kind: 'failure' }`) narrow by `name` |
 | `isSqlErrorReason` | const | `not-needed` | Nothing to check: there is no reason object inside a wrapper; narrow the flat union with `switch (e.name)` | The guard exists upstream only because of the two-level shape |
 | `classifySqliteError` | const | `open` | Q-C29-02. Today: `(cause: unknown) => (cause as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE' ? new UniqueViolation({ cause }) : toDbError(cause)` | Upstream reads SQLite string codes and numeric extended codes (`code & 0xff`: 19 constraint, 5/6 busy/locked, 14 cannot open, 23 auth, 3 permission). Whether a recipe carries such tables per driver is the open question |
@@ -325,7 +325,7 @@ Eleven reason classes, each with an `isRetryable` getter, inside a wrapper whose
 
 **Already in `@better-effect/core`** (`core`, 12)
 
-- `SqlError.ConnectionError` → `ConnectionFailed` from the SQL recipe (`airlocks/sql.ts`), raised by `toDbFailure(cause)` (socket errors such as `ECONNREFUSED` / `ECONNRESET`, SQLSTATE class `08`, `57P01`). `ConnectionFailed` means nothing was committed. Upstream has no separate reason for an unknown commit outcome. For a connection lost after COMMIT was sent, only the runner reports `CommitOutcomeUnknown` with the raw driver `code`. It is not transient and the runner never retries it (DL-234). Authentication failures stay the catch-all `DbError` (⚑ D-57)
+- `SqlError.ConnectionError` → `ConnectionFailed` from the SQL recipe (`airlocks/sql.ts`), raised by `toDbFailure(cause)` (socket errors such as `ECONNREFUSED` / `ECONNRESET`, SQLSTATE class `08`, `57P01`); authentication failures stay the catch-all `DbError` (⚑ D-57)
 - `SqlError.AuthenticationError` → `toDbFailure(cause)`: authentication failures (SQLSTATE class `28`) arrive as the catch-all `DbError` (not a separate tag, B-toDbFailure-misc02-01); or let it throw as a defect (⚑ D-57)
 - `SqlError.AuthorizationError` → no separate tag: `toDbFailure(cause)` gives the catch-all `DbError`; branch on the driver code it keeps: `e.name === 'DbError' && e.code === '42501'` (⚑ D-57)
 - `SqlError.SqlSyntaxError` → A typed `DbError` (the catch-all): `toDbFailure(cause)` places syntax errors there, they are not defects (⚑ D-57, B-toDbFailure-misc02-01)
@@ -340,19 +340,19 @@ Eleven reason classes, each with an `isRetryable` getter, inside a wrapper whose
 
 **The concept is gone; write this instead** (`not-needed`, 3)
 
-- `SqlError.SqlError` → No wrapper: the op's error set is the flat union itself, `op<{ errors: UniqueViolation | DbError; deps: { db: Kysely<DB> } }>()` with the eight recipe tags (⚑ D-57 and DL-234) including `ConnectionFailed`, `CommitOutcomeUnknown`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`. For a connection lost after COMMIT was sent, only the runner reports `CommitOutcomeUnknown` with the raw driver `code`. It is not transient and the runner never retries it (DL-234). The other members come from `toDbFailure(cause)`. Syntax and permission errors stay inside `DbError`. Handle with `recover(op, { UniqueViolation: … })`
+- `SqlError.SqlError` → No wrapper: the op's error set is the flat union itself, `op<{ errors: UniqueViolation | DbError; deps: { db: Kysely<DB> } }>()` with the seven recipe tags of ⚑ D-57: `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, catch-all `DbError`; syntax and permission errors stay inside `DbError`), built by `toDbFailure(cause)` from the SQL recipe (`airlocks/sql.ts`); handle with `recover(op, { UniqueViolation: … })`
 - `SqlError.isSqlErrorReason` → Nothing to check: there is no reason object inside a wrapper; narrow the flat union with `switch (e.name)`
 - `SqlError.ResultLengthMismatch` → `if (rows.length !== ids.length) throw new Error('expected ' + ids.length + ' rows, got ' + rows.length)` inside the batch loader
 
 **Still open; what you write today** (`open`, 3)
 
-- `SqlError.SqlErrorReason` (type) → Q-C29-02 (recommended answer ⚑ D-57: the recipes ship the classifier). Today: `type DbFailure = ConnectionFailed | CommitOutcomeUnknown | Deadlock | SerializationFailure | DbTimeout | UniqueViolation | ConstraintViolation | DbError` from the SQL recipe (`airlocks/sql.ts`). For a connection lost after COMMIT was sent, only the runner reports `CommitOutcomeUnknown` with the raw driver `code`. It is not transient and the runner never retries it (DL-234). The other members come from `toDbFailure(cause)`. Syntax and permission errors stay inside `DbError`
+- `SqlError.SqlErrorReason` (type) → Q-C29-02 (recommended answer ⚑ D-57: the recipes ship the classifier). Today: `type DbFailure = ConnectionFailed | Deadlock | SerializationFailure | DbTimeout | UniqueViolation | ConstraintViolation | DbError` from the SQL recipe (`airlocks/sql.ts`), built by `toDbFailure(cause)`; syntax and permission errors stay inside `DbError`
 - `SqlError.SqlErrorReason` (const) → Q-C11-09. Today a database failure does not cross a process boundary as itself: map it at the edge, `recover(op, { DbError: () => fail(new ServiceUnavailable()) })` (`DbError` is the catch-all of the recipe tags, `toDbFailure`, ⚑ D-57), and send the public failure
 - `SqlError.classifySqliteError` → Q-C29-02. Today: `(cause: unknown) => (cause as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE' ? new UniqueViolation({ cause }) : toDbError(cause)`
 
 ### Recipe: mapping driver errors today (PostgreSQL through `pg`)
 
-```ts reference
+```ts
 import { NamedError, airlock, op, recover } from '@better-effect/core';
 import { PostgresError } from 'pg-error-enum';
 
@@ -409,7 +409,7 @@ Package fate: see package summary (`sql/index`)
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `makeRepository` | const | `open` | Q-C28-01. Today: `const users = { insert: (input: UserInsert) => query((db, signal) => db.insertInto('users').values(input).returningAll().executeTakeFirstOrThrow({ signal })), findById, update, remove }`, each an op traced with `traced('users.insert', …)` | Standard Schema cannot enumerate a schema's keys (C18 convention), so a schema-driven generic repository is not implementable validator-neutrally; a table-driven one is, which is why this hangs on Q-C28-01. `query` is the assumed recipe helper (Q-C29-01); without it, `airlock({ classify: toDbError })(…)` |
-| `makeResolvers` | const | `package` | `const loadUser = batch(async (ids: readonly string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | `@better-effect/cache` `batch` over the same queries (see `sql/SqlResolver`). If Q-C28-01 lands on a repository helper, batched variants are an option of it rather than a second factory |
+| `makeResolvers` | const | `package` | `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | `@better-effect/cache` `batch` over the same queries (see `sql/SqlResolver`). If Q-C28-01 lands on a repository helper, batched variants are an option of it rather than a second factory |
 
 ## You already have this
 
@@ -417,7 +417,7 @@ A generic repository generator. The query builder already knows the table; a typ
 
 **Provided by a `@better-effect/*` package** (`package`, 1)
 
-- `SqlModel.makeResolvers` → `const loadUser = batch(async (ids: readonly string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })`
+- `SqlModel.makeResolvers` → `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })`
 
 **Still open; what you write today** (`open`, 1)
 
@@ -425,7 +425,7 @@ A generic repository generator. The query builder already knows the table; a typ
 
 ### Recipe: the repository, written out (Kysely)
 
-```ts reference
+```ts
 import { NamedError, airlock, op } from '@better-effect/core';
 import { traced } from '@better-effect/opentelemetry';
 import type { Insertable, Kysely, Updateable } from 'kysely';
@@ -492,10 +492,10 @@ Package fate: see package summary (`sql/index`)
 | `SqlRequest` | interface | `not-needed` | No request object: the key is the request, `loadUser(id)` where `const loadUser = batch(loadUsers)` | Same as C11 `Request`: nothing to construct |
 | `request` | const | `package` | `const user = await use(loadUser(id))` | Calling the batched loader is the request. Both upstream call styles (direct and curried) collapse into a function call |
 | `SqlRequest` | const | `not-needed` | `loadUser(id)`; for composite keys a literal: `loadMembership({ teamId, userId })` with `batch(loader, { key: (k) => k.teamId + ':' + k.userId })` | Upstream derives equality and hashing from the payload; `batch` takes a `key` function (option names: Q-C11-02) |
-| `ordered` | const | `package` | `const insertEvents = batch(async (rows: readonly NewEvent[]) => { const saved = await db.insertInto('events').values(rows).returningAll().execute(); return saved.map((r) => ok(r)); })` | Positional matching: fine for `insert … returning`, where databases return rows in input order. For lookups prefer keyed matching (`findById`), which cannot go out of step. A count mismatch is a defect (see `SqlError.ResultLengthMismatch`) |
-| `grouped` | const | `package` | `const loadPosts = batch(async (userIds: readonly string[]) => { const rows = await db.selectFrom('posts').selectAll().where('user_id', 'in', userIds).execute(); const by = Map.groupBy(rows, (r) => r.user_id); return userIds.map((id) => ok(by.get(id) ?? [])); })` | `Map.groupBy` (ES2024) is the grouping step; a key with no rows gets an empty array, not a failure |
-| `findById` | const | `package` | `const loadUser = batch(async (ids: readonly string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | One `Result` per key, in key order (contract: Q-C11-02). `NotFound` is typed per key, so one missing id does not fail its neighbours |
-| `void` | re-export | `package` | `const touch = batch(async (ids: readonly string[]) => { await db.updateTable('users').set({ seen_at: new Date() }).where('id', 'in', ids).execute(); return ids.map(() => ok(undefined)); })` | Write batching with nothing to return. For plain bulk inserts you usually already hold the array: `db.insertInto('events').values(rows)` needs no batching layer |
+| `ordered` | const | `package` | `const insertEvents = batch(async (rows: NewEvent[]) => { const saved = await db.insertInto('events').values(rows).returningAll().execute(); return saved.map((r) => ok(r)); })` | Positional matching: fine for `insert … returning`, where databases return rows in input order. For lookups prefer keyed matching (`findById`), which cannot go out of step. A count mismatch is a defect (see `SqlError.ResultLengthMismatch`) |
+| `grouped` | const | `package` | `const loadPosts = batch(async (userIds: string[]) => { const rows = await db.selectFrom('posts').selectAll().where('user_id', 'in', userIds).execute(); const by = Map.groupBy(rows, (r) => r.user_id); return userIds.map((id) => ok(by.get(id) ?? [])); })` | `Map.groupBy` (ES2024) is the grouping step; a key with no rows gets an empty array, not a failure |
+| `findById` | const | `package` | `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | One `Result` per key, in key order (contract: Q-C11-02). `NotFound` is typed per key, so one missing id does not fail its neighbours |
+| `void` | re-export | `package` | `const touch = batch(async (ids: string[]) => { await db.updateTable('users').set({ seen_at: new Date() }).where('id', 'in', ids).execute(); return ids.map(() => ok(undefined)); })` | Write batching with nothing to return. For plain bulk inserts you usually already hold the array: `db.insertInto('events').values(rows)` needs no batching layer |
 
 ## You already have this
 
@@ -504,10 +504,10 @@ A request class, a resolver class and four constructors to say "collect the ids,
 **Provided by a `@better-effect/*` package** (`package`, 5)
 
 - `SqlResolver.request` → `const user = await use(loadUser(id))`
-- `SqlResolver.ordered` → `const insertEvents = batch(async (rows: readonly NewEvent[]) => { const saved = await db.insertInto('events').values(rows).returningAll().execute(); return saved.map((r) => ok(r)); })`
-- `SqlResolver.grouped` → `const loadPosts = batch(async (userIds: readonly string[]) => { const rows = await db.selectFrom('posts').selectAll().where('user_id', 'in', userIds).execute(); const by = Map.groupBy(rows, (r) => r.user_id); return userIds.map((id) => ok(by.get(id) ?? [])); })`
-- `SqlResolver.findById` → `const loadUser = batch(async (ids: readonly string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })`
-- `SqlResolver.void` → `const touch = batch(async (ids: readonly string[]) => { await db.updateTable('users').set({ seen_at: new Date() }).where('id', 'in', ids).execute(); return ids.map(() => ok(undefined)); })`
+- `SqlResolver.ordered` → `const insertEvents = batch(async (rows: NewEvent[]) => { const saved = await db.insertInto('events').values(rows).returningAll().execute(); return saved.map((r) => ok(r)); })`
+- `SqlResolver.grouped` → `const loadPosts = batch(async (userIds: string[]) => { const rows = await db.selectFrom('posts').selectAll().where('user_id', 'in', userIds).execute(); const by = Map.groupBy(rows, (r) => r.user_id); return userIds.map((id) => ok(by.get(id) ?? [])); })`
+- `SqlResolver.findById` → `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })`
+- `SqlResolver.void` → `const touch = batch(async (ids: string[]) => { await db.updateTable('users').set({ seen_at: new Date() }).where('id', 'in', ids).execute(); return ids.map(() => ok(undefined)); })`
 
 **The concept is gone; write this instead** (`not-needed`, 2)
 
@@ -516,13 +516,13 @@ A request class, a resolver class and four constructors to say "collect the ids,
 
 ### Recipe: a batched, checked lookup
 
-```ts reference
+```ts
 import { err, ok, op } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
 
 // built once per `db` in the composition root: wire({ loadUser: ({ db }: { db: Db }) => makeLoadUser(db) })
 export const makeLoadUser = (db: Kysely<DB>) =>
-  batch(async (ids: readonly string[]) => {
+  batch(async (ids: string[]) => {
     const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute();
     const byId = new Map(rows.map((r) => [r.id, r]));
     return ids.map((id) => (byId.has(id) ? ok(byId.get(id)!) : err(new NotFound({ id }))));
@@ -587,7 +587,7 @@ Five combinators for "run the query, then validate the rows". It is two lines; h
 
 ### Recipe: one checked query, start to finish
 
-```ts reference
+```ts
 import { NamedError, airlock, op } from '@better-effect/core';
 import { decode, type ParseError } from '@better-effect/schema';
 import * as z from 'zod/mini';
@@ -646,7 +646,7 @@ Backpressure, reinvented with a queue and two callbacks. `ReadableStream` alread
 
 ### Recipe: streaming rows through an op
 
-```ts reference
+```ts
 import { op } from '@better-effect/core';
 
 export const exportEvents = (write: (line: string) => Promise<void>) =>
@@ -860,7 +860,7 @@ Package fate: not kept as a package: there is no `@better-effect/sql`. The area 
 | `SqlConnection` | namespace-re-export | `out-of-scope` | `new Pool({ connectionString })` from `pg`, handed to the dialect: `new PostgresDialect({ pool })` | See `sql/SqlConnection`: the connection contract is the driver's (Q-C10-02: rely on driver pools) |
 | `SqlError` | namespace-re-export | `core` | `class DbError extends NamedError('DbError')<{ cause: unknown }> {}` plus the tags you handle, e.g. `class EmailTaken extends NamedError('EmailTaken')<{ email: string }> {}` | See `sql/SqlError`: flat NamedError failures; whether a recipe classifies driver errors is Q-C29-02 |
 | `SqlModel` | namespace-re-export | `open` | Q-C28-01. Today: five short ops over the query builder, grouped in a plain object: `const users = { insert, update, findById, remove }` | See `sql/SqlModel`: repository helper vs recipe is part of Q-C28-01 |
-| `SqlResolver` | namespace-re-export | `package` | `const loadUser = batch(async (ids: readonly string[]) => { … })` from `@better-effect/cache` | See `sql/SqlResolver` |
+| `SqlResolver` | namespace-re-export | `package` | `const loadUser = batch(async (ids: string[]) => { … })` from `@better-effect/cache` | See `sql/SqlResolver` |
 | `SqlSchema` | namespace-re-export | `package` | `const users = await use(decode(z.array(User))(rows))` from `@better-effect/schema` | See `sql/SqlSchema` |
 | `SqlStream` | namespace-re-export | `platform` | `for await (const row of db.selectFrom('users').selectAll().stream())`; from a callback source, `new ReadableStream({ start, pull, cancel })` | See `sql/SqlStream` |
 | `Statement` | namespace-re-export | `out-of-scope` | `` sql<User>`select * from ${sql.table('users')} where id = ${id}`.execute(db, { signal }) `` (Kysely `sql` tag), or the typed builder: `db.selectFrom('users').selectAll().where('id', '=', id)` | See `sql/Statement`; recipe: airlocks/sql.ts (Q-P3-18 open: disposition word) |
@@ -879,7 +879,7 @@ A query builder, a compiler, a pool protocol, a migrator and an ORM-shaped repos
 
 **Provided by a `@better-effect/*` package** (`package`, 2)
 
-- `sql.SqlResolver` → `const loadUser = batch(async (ids: readonly string[]) => { … })` from `@better-effect/cache`
+- `sql.SqlResolver` → `const loadUser = batch(async (ids: string[]) => { … })` from `@better-effect/cache`
 - `sql.SqlSchema` → `const users = await use(decode(z.array(User))(rows))` from `@better-effect/schema`
 
 **The query builder does it (behind the SQL recipe)** (`out-of-scope`, recipe (Q-P3-18), 2)

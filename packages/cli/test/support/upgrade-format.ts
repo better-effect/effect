@@ -9,7 +9,6 @@ import type { CheckResult, GeneratedFile } from '../../src/types.ts';
 import type { UpgradeOptions, UpgradeStages } from '../../src/upgrade.ts';
 import { fakeWorld } from './fake-ports.ts';
 import type { ExecCall, FakeWorld } from './fake-ports.ts';
-import { isRecord } from './json-read.ts';
 import { OXFMT_WRAPPER, makeProject, readFileText, realPorts } from './project.ts';
 
 const OK: ExecResult = { code: 0, stdout: '', stderr: '' };
@@ -67,7 +66,6 @@ export function fakeStages(
   return {
     codemod: async () => Promise.resolve(codemodResult(choices.codemodChanged)),
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    appLayout: async () => Promise.resolve({ written: [], lines: [] }),
     generate: async () => Promise.resolve(choices.generated),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () => Promise.resolve(choices.install),
@@ -143,6 +141,9 @@ export interface StoredUpgrade {
   readonly node: { readonly mismatch: boolean; readonly allowed: boolean };
   readonly harness: { readonly exitCode: number } | undefined;
 }
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
 
 const isStoredNode = (value: unknown): value is StoredUpgrade['node'] =>
   isRecord(value) &&

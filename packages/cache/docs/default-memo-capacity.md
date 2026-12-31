@@ -1,6 +1,6 @@
 # DEFAULT_MEMO_CAPACITY
 
-The number of keys that one `memo` keeps when `capacity` is not given.
+No summary yet.
 
 ```dts
 export declare const DEFAULT_MEMO_CAPACITY = 1000;

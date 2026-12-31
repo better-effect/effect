@@ -1,13 +1,10 @@
 import path from 'node:path';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-import { op, settle } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
-import type { ToolMain } from '@better-effect/tools-entry';
 import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
 import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
-import { CleanRoomError, CleanRoomFindingsError } from './errors.ts';
-import type { CleanRoomFailure } from './errors.ts';
-import { loadSize, optionsOf } from './options.ts';
+import { loadSize, parseArgs } from './options.ts';
 import type { Options, Size } from './options.ts';
 
 export const SKIPPED_DIRECTORIES: readonly string[] = Object.freeze([
@@ -120,21 +117,19 @@ function isAbsent(found: SyncResult<boolean, unknown>): boolean {
   return found.kind !== 'ok' || !found.value;
 }
 
-function failureOf(message: string): CleanRoomError {
-  return new CleanRoomError({ message });
-}
-
-const scanClones = (scan: Scan): Op<readonly CrossClone[], CleanRoomError> =>
-  op<{ errors: CleanRoomError }>('scanClones')(async (ctx) => {
+const scanClones = (scan: Scan): Op<readonly CrossClone[] | undefined> =>
+  op('scanClones')(async () => {
     const shared = readJsonFile(jscpdConfigFile());
     if (shared.kind !== 'ok') {
-      return ctx.fail(failureOf(`${JSCPD_CONFIG}: ${outcomeMessage(shared)}`));
+      console.error(`${JSCPD_CONFIG}: ${outcomeMessage(shared)}`);
+      return undefined;
     }
     const configFile = path.join(scan.dir, 'config.json');
     const reportFile = path.join(scan.dir, REPORT_FILE);
     const removed = removePath(reportFile);
     if (removed.kind !== 'ok') {
-      return ctx.fail(failureOf(`jscpd failed: ${outcomeMessage(removed)}`));
+      console.error(`jscpd failed: ${outcomeMessage(removed)}`);
+      return undefined;
     }
     const written = writeFile(
       configFile,
@@ -148,19 +143,23 @@ const scanClones = (scan: Scan): Op<readonly CrossClone[], CleanRoomError> =>
       }),
     );
     if (written.kind !== 'ok') {
-      return ctx.fail(failureOf(`jscpd failed: ${outcomeMessage(written)}`));
+      console.error(`jscpd failed: ${outcomeMessage(written)}`);
+      return undefined;
     }
     const ran = await runJscpd(['--config', configFile, scan.upstream, ...scan.roots], scan.cwd);
     if (ran.kind !== 'ok') {
-      return ctx.fail(failureOf(`jscpd failed: ${outcomeMessage(ran)}`));
+      console.error(`jscpd failed: ${outcomeMessage(ran)}`);
+      return undefined;
     }
     const { status, stderr } = ran.value;
     if ((status !== 0 && status !== 1) || isAbsent(pathExists(reportFile))) {
-      return ctx.fail(failureOf(`jscpd failed: ${stderr}`));
+      console.error(`jscpd failed: ${stderr}`);
+      return undefined;
     }
     const clones = parseReport(reportFile);
     if (clones === undefined) {
-      return ctx.fail(failureOf('jscpd report cannot be read'));
+      console.error('jscpd report cannot be read');
+      return undefined;
     }
     return clones.flatMap((clone) => crossClone(clone, scan.upstream, scan.roots) ?? []);
   });
@@ -200,12 +199,18 @@ const scanInTemp = (
   roots: readonly string[],
   cwd: string,
   upstreamDir: string,
-): Op<number, CleanRoomError> =>
-  op<{ errors: CleanRoomError }>('scanInTemp')(async (ctx) => {
+): Op<number> =>
+  op('scanInTemp')(async (ctx) => {
     const realCwd = realPath(cwd);
     const realUpstream = realPath(upstreamDir);
-    if (realCwd.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(realCwd)));
-    if (realUpstream.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(realUpstream)));
+    if (realCwd.kind !== 'ok') {
+      console.error(outcomeMessage(realCwd));
+      return 2;
+    }
+    if (realUpstream.kind !== 'ok') {
+      console.error(outcomeMessage(realUpstream));
+      return 2;
+    }
     const clones = await ctx.use(
       scanClones({
         dir,
@@ -216,38 +221,38 @@ const scanInTemp = (
         ignore: options.skips,
       }),
     );
-    return report(clones);
+    if (clones === undefined) return 2;
+    return report(clones) > 0 ? 1 : 0;
   });
 
-export const checkCleanRoom: ToolMain<CleanRoomFailure> = Object.freeze(
-  op<{
-    errors: CleanRoomFailure;
-    deps: { readonly args: readonly string[]; readonly cwd: string };
-  }>('clean-room')(async (ctx) => {
-    const { args, cwd } = ctx.deps;
-    const parsed = optionsOf(args);
-    if (parsed.kind !== 'ok') return ctx.fail(parsed.error);
-    const options = parsed.value;
+export const main: (args: readonly string[], cwd: string) => Op<number> = (args, cwd) =>
+  op('main')(async (ctx) => {
+    const options = parseArgs(args);
+    if (typeof options === 'string') {
+      console.error(options);
+      return 2;
+    }
     const roots = resolveRoots(options, cwd);
-    if (typeof roots === 'string') return ctx.fail(failureOf(roots));
+    if (typeof roots === 'string') {
+      console.error(roots);
+      return 2;
+    }
     const upstreamDir = path.resolve(cwd, options.upstream);
-    if (isAbsent(pathExists(upstreamDir))) {
+    const upstreamThere = pathExists(upstreamDir);
+    if (upstreamThere.kind !== 'ok' || !upstreamThere.value) {
       console.warn(`warning: upstream not found at ${options.upstream}; clean-room check skipped`);
-      return undefined;
+      return 0;
     }
     const size = loadSize(options.size, cwd);
-    if (size.kind !== 'ok') return ctx.fail(size.error);
+    if (typeof size === 'string') {
+      console.error(size);
+      return 2;
+    }
     const outcome = await withTempDirectory(
       TEMP_PREFIX,
-      async (dir) =>
-        await ctx.use(settle(scanInTemp(dir, size.value, options, roots, cwd, upstreamDir))),
+      async (dir) => await ctx.use(scanInTemp(dir, size, options, roots, cwd, upstreamDir)),
     );
-    const shared = outcome.kind === 'ok' ? outcome.value : outcome;
-    if (shared.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(shared)));
-    if (shared.value > 0) {
-      const message = `${String(shared.value)} lines are shared with upstream`;
-      return ctx.fail(new CleanRoomFindingsError({ message }));
-    }
-    return undefined;
-  }),
-);
+    if (outcome.kind === 'ok') return outcome.value;
+    console.error(outcomeMessage(outcome));
+    return 2;
+  });

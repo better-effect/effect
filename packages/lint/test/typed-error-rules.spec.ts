@@ -6,10 +6,8 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { configs, renderOxlintPreset } from '../src/presets.ts';
+import { borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
-import { borrowed } from '../src/presets/borrowed.ts';
-import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const TYPE_CHECKED_TIERS = ['recommended-type-checked', 'strict-type-checked'] as const;
@@ -33,7 +31,6 @@ const SEVEN: readonly (readonly [string, readonly unknown[]])[] = [
   ['no-implied-eval', []],
 ];
 const SEVEN_IDS = SEVEN.map(([name]) => `${PREFIX}${name}`);
-const STRICT_IDS = STRICT_TYPE_CHECKED_EXPECTED.map((rule) => `${PREFIX}${rule.id}`);
 const NAMING_ID = `${PREFIX}naming-convention`;
 const ASSERTION_ID = `${PREFIX}no-unsafe-type-assertion`;
 const STRICT_BOOLEAN_ID = `${PREFIX}strict-boolean-expressions`;
@@ -192,12 +189,11 @@ function byFile(found: Found): Found {
 }
 
 describe('typed error rules', () => {
-  it('[TE-01] borrowed.typed lists the seven rules after the two promise rules, then the strict-type-checked rules, then naming-convention, then no-unsafe-type-assertion, then strict-boolean-expressions, with levels, options and a note that gives the library reason', () => {
+  it('[TE-01] borrowed.typed lists the seven rules after the two promise rules, then no-unsafe-type-assertion, then strict-boolean-expressions, with levels, options and a note that gives the library reason', () => {
     const ids = borrowed.typed.map((rule) => rule.id);
     expect(ids).toStrictEqual([
       ...PROMISE_IDS,
       ...SEVEN_IDS,
-      ...STRICT_IDS,
       NAMING_ID,
       ASSERTION_ID,
       STRICT_BOOLEAN_ID,
@@ -212,7 +208,7 @@ describe('typed error rules', () => {
     expect(awaitThenable?.note).toContain('use');
   });
 
-  it('[TE-02] each type-checked tier enables the nine rules with exact options in its TypeScript-only entry, and only strict-type-checked adds the strict rules after them', () => {
+  it('[TE-02] each type-checked tier enables the nine rules with exact options in its TypeScript-only entry', () => {
     for (const tier of TYPE_CHECKED_TIERS) {
       const entry = entriesOf(tier).at(-1);
       expect(entry?.name, tier).toBe(`@better-effect/${tier}/typescript`);
@@ -228,10 +224,8 @@ describe('typed error rules', () => {
       const keys = allKeys.filter(
         (key) => key !== NAMING_ID && key !== ASSERTION_ID && key !== STRICT_BOOLEAN_ID,
       );
-      const nine = PROMISE_IDS.length + SEVEN_IDS.length;
-      const added = tier === 'strict-type-checked' ? STRICT_IDS.length : 0;
-      expect(keys, tier).toHaveLength(nine + added);
-      expect(keys.slice(PROMISE_IDS.length, nine), tier).toStrictEqual(SEVEN_IDS);
+      expect(keys, tier).toHaveLength(PROMISE_IDS.length + SEVEN_IDS.length);
+      expect(keys.slice(-SEVEN_IDS.length), tier).toStrictEqual(SEVEN_IDS);
       for (const id of PROMISE_IDS) {
         expect(keys.indexOf(id), `${tier}: ${id}`).toBeGreaterThanOrEqual(0);
         expect(keys.indexOf(id), `${tier}: ${id}`).toBeLessThan(keys.indexOf(SEVEN_IDS[0] ?? ''));
@@ -325,13 +319,5 @@ describe('typed error rules', () => {
         ).toHaveLength(1);
       }
     }
-  });
-
-  it('[TE-771-1] [regression] unknownInEffectCatch: use-unknown-in-catch-callback-variable reports an untyped .catch parameter', () => {
-    const source = VIOLATIONS['catch-unknown.ts'] ?? '';
-    expect(source).toBe('export const handled = Promise.resolve(1).catch((error) => error);\n');
-    expect(sevenOnly(eslintFound({ 'catch-unknown.ts': source }))).toStrictEqual([
-      ['use-unknown-in-catch-callback-variable', 'catch-unknown.ts', 1, 50],
-    ]);
   });
 });

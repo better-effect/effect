@@ -2,7 +2,6 @@ import type { Fix, Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { nodesOf, rangeOf, span } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { importDeclarations } from './imports.ts';
-import { separateWords } from './separate-words.ts';
 
 export interface Edit {
   readonly range: readonly [number, number];
@@ -14,9 +13,7 @@ export function applyEdits(
   outer: readonly [number, number],
   edits: readonly Edit[],
 ): string {
-  const ordered = separateWords(sourceCode.text, edits).toSorted(
-    (left, right) => right.range[0] - left.range[0],
-  );
+  const ordered = [...edits].toSorted((left, right) => right.range[0] - left.range[0]);
   let text = sourceCode.text.slice(outer[0], outer[1]);
   for (const edit of ordered) {
     text = `${text.slice(0, edit.range[0] - outer[0])}${edit.text}${text.slice(edit.range[1] - outer[0])}`;

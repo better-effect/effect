@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
-import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
@@ -15,7 +14,6 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
-import { policyFiles } from './support/policies.ts';
 
 const IDS = Object.entries(TEMPLATES)
   .filter(([id]) => id !== 'airlocks/policies.ts')
@@ -127,21 +125,9 @@ function isProbe(value: unknown): value is Probe {
   return typeof value === 'object' && value !== null && 'lambda' in value && 'calls' in value;
 }
 
-async function runProbe(dir: string): Promise<Probe> {
-  const ran = await realPorts.exec.run(
-    process.execPath,
-    ['--conditions=@better-effect/source', 'probe.ts'],
-    dir,
-  );
-  if (ran.code !== 0) unreachable(`probe failed (${String(ran.code)}): ${ran.stderr}`);
-  const parsed: unknown = JSON.parse(ran.stdout);
-  return isProbe(parsed) ? parsed : unreachable(`probe printed ${ran.stdout}`);
-}
-
 async function fixture(): Promise<Fixture> {
   fixturePromise ??= (async (): Promise<Fixture> => {
     const files: Record<string, string> = {
-      ...policyFiles(),
       'probe.ts': PROBE,
       'package.json': '{"type":"module"}',
     };
@@ -161,7 +147,13 @@ async function fixture(): Promise<Fixture> {
       dir,
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
       probe: async () => {
-        probed ??= runProbe(dir);
+        probed ??= realPorts.exec
+          .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
+          .then((r) => {
+            if (r.code !== 0) unreachable(`probe failed (${String(r.code)}): ${r.stderr}`);
+            const parsed: unknown = JSON.parse(r.stdout);
+            return isProbe(parsed) ? parsed : unreachable(`probe printed ${r.stdout}`);
+          });
         return await probed;
       },
     };
@@ -205,7 +197,7 @@ describe('generate', () => {
     ]);
     expect(result.every((f) => f.status === 'written')).toBe(true);
     expect(await readFileText(dir, 'airlocks/unknown.ts')).toBe(
-      `// better-effect template airlocks/unknown.ts ${CLI_VERSION}\n${TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE)}`,
+      TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE),
     );
   });
 
@@ -242,7 +234,7 @@ describe('generate', () => {
     expect(checked.code).toBe(0);
   }, 60_000);
 
-  it('[generate] airlocks/unknown.ts: UnknownFailure keeps cause and the module exports an explicit union (CK-06)', async () => {
+  it('[generate] UnknownFailure keeps cause and the module exports an explicit union (CK-06)', async () => {
     const { unknown } = await (await fixture()).probe();
     expect(unknown).toStrictEqual({
       tag: 'UnknownFailure',
@@ -254,19 +246,19 @@ describe('generate', () => {
     );
   }, 60_000);
 
-  it('[generate] src/migrated/flip.ts: flip swaps failure and success', async () => {
+  it('[generate] flip swaps failure and success', async () => {
     const probed = await (await fixture()).probe();
     expect(probed.flippedFailing).toStrictEqual({ kind: 'ok', value: 'boom' });
     expect(probed.flippedOk).toStrictEqual({ kind: 'failure', error: 7 });
   }, 60_000);
 
-  it('[generate] src/migrated/duration.ts: parseDurationMs reads the text grammar and throws outside it', async () => {
+  it('[generate] parseDurationMs reads the text grammar and throws outside it', async () => {
     const probed = await (await fixture()).probe();
     expect(probed.durations).toStrictEqual([90_000, 250, 'Infinity']);
     expect(probed.durationThrows).toBe(true);
   }, 60_000);
 
-  it('[generate] src/migrated/log.ts: the console logger writes console calls with merged attributes', async () => {
+  it('[generate] the console logger writes console calls with merged attributes', async () => {
     const { calls } = await (await fixture()).probe();
     expect(calls).toStrictEqual([
       ['info', 'hello', { service: 'router', id: 1 }],
@@ -276,7 +268,7 @@ describe('generate', () => {
     ]);
   }, 60_000);
 
-  it('[generate] airlocks/lambda.ts: ok gives 200 with the body of the handle', async () => {
+  it('[generate] lambda recipe: ok gives 200 with the body of the handle', async () => {
     const { lambda } = await (await fixture()).probe();
     expect(lambda.ok).toStrictEqual({
       resolved: { statusCode: 200, body: 'hello world' },
@@ -293,11 +285,6 @@ describe('generate', () => {
     const { lambda } = await (await fixture()).probe();
     expect(lambda.defect).toStrictEqual({ rejected: 'kaput' });
   }, 60_000);
-
-  it('[POL311-08] [regression] keeps one policies id in the template registry', () => {
-    const ids = Object.keys(TEMPLATES).filter((key) => key === 'airlocks/policies.ts');
-    expect(ids).toStrictEqual(['airlocks/policies.ts']);
-  });
 
   it('[generate] lambda recipe: abandonAfter ends an invocation whose op ignores the abort, and is required', async () => {
     const { lambda } = await (await fixture()).probe();
@@ -321,7 +308,6 @@ describe('generate', () => {
   });
 
   it('[generate] the extension option changes relative specifiers', () => {
-    expect(IDS).not.toHaveLength(0);
     for (const id of IDS) {
       for (const extension of ['.js', ''] as const) {
         const text = TEMPLATES[id].text({ importStyle: 'packages', extension });

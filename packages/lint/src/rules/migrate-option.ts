@@ -13,7 +13,8 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
-import { guideURL } from '../mapping.ts';
+import { messagesOf } from '../catalogue.ts';
+import { guideUrl } from '../mapping.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import {
@@ -27,40 +28,20 @@ import {
   typeReferenceFinding,
 } from './migrate-option/representation.ts';
 import type { Finding, Scan } from './migrate-option/representation.ts';
-import {
-  bridgeFinding,
-  extractFinding,
-  isBridgeMember,
-  isExtractMember,
-} from './migrate-option/bridges.ts';
-import type { BridgeMember, ExtractMember } from './migrate-option/bridges.ts';
 import { getOrElseFinding, matchFinding, valueCallFinding } from './migrate-option/rewrites.ts';
 
 type ValueMember = 'some' | 'none' | 'isSome' | 'isNone';
-type OptionMember = ValueMember | BridgeMember | ExtractMember | 'match' | 'getOrElse';
+type OptionMember = ValueMember | 'match' | 'getOrElse';
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 const LOGICAL: ReadonlySet<string> = new Set(['&&', '||']);
-const NEVER_OPTION: ReadonlySet<string> = new Set([
-  'ArrayExpression',
-  'ArrowFunctionExpression',
-  'BinaryExpression',
-  'ClassExpression',
-  'FunctionExpression',
-  'Literal',
-  'ObjectExpression',
-  'TemplateLiteral',
-  'UnaryExpression',
-  'UpdateExpression',
-]);
 
 function isValueMember(member: string): member is ValueMember {
   return member === 'some' || member === 'none' || member === 'isSome' || member === 'isNone';
 }
 
 function isOptionMember(member: string): member is OptionMember {
-  if (isValueMember(member) || member === 'match' || member === 'getOrElse') return true;
-  return isBridgeMember(member) || isExtractMember(member);
+  return isValueMember(member) || member === 'match' || member === 'getOrElse';
 }
 
 function optionMemberOf(
@@ -117,7 +98,6 @@ function typedOptionOperand(
   node: NodeRecord,
 ): NodeRecord | undefined {
   return truthinessOperands(node).find((candidate) => {
-    if (NEVER_OPTION.has(String(candidate['type']))) return false;
     const type = typeOfNode(scan, candidate);
     return type !== undefined && isOptionLike(checker, type);
   });
@@ -139,8 +119,6 @@ function callFinding(scan: Scan, node: NodeRecord): Finding | undefined {
   if (member === undefined) return undefined;
   if (member === 'match') return matchFinding(scan, node);
   if (member === 'getOrElse') return getOrElseFinding(scan, node);
-  if (isBridgeMember(member)) return bridgeFinding(scan, node, member);
-  if (isExtractMember(member)) return extractFinding(scan, node, member);
   return valueCallFinding(scan, node, member);
 }
 
@@ -188,9 +166,11 @@ export const migrateOptionRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description: 'Replace Effect Option with T | undefined, or with a some/none data union.',
-        url: guideURL('rule-migrate-option'),
+        url: guideUrl('rule-migrate-option'),
       },
+      messages: messagesOf('migrate-option'),
     },
+    defaultOptions: [],
     createOnce: (context) => ({
       'Program:exit'(program: Node): void {
         for (const finding of collectFindings(context, program)) {

@@ -37,7 +37,7 @@ const IN = {
 } as const satisfies Readonly<Record<string, Scope>>;
 const CORE_FILE = 'packages/core/src/index.ts';
 const SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
-const OTHER_SPEC_FILE = 'packages/core/test/named-error-reexport.spec.ts';
+const OTHER_SPEC_FILE = 'packages/core/test/named-error.spec.ts';
 
 const buildHostBlocks = (
   host: LintHost,
@@ -131,7 +131,7 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     expect(await eslintSeverityAt(blocks, SPEC_FILE, 'no-eval')).toBe(0);
   });
 
-  it('[RC-04] [regression] one rule keeps different options for each host', () => {
+  it('[RC-04] one rule keeps different options for each host', () => {
     const rows = [
       row('complexity', [
         setting({ options: [10], hosts: ['eslint'] }),

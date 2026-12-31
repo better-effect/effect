@@ -7,7 +7,7 @@ const lines = (...rows: string[]): string => rows.join('\n');
 
 const PRELUDE = lines(
   "import { op } from '@better-effect/core';",
-  "import type { Op } from '@better-effect/core';",
+  "import type { Op, OpContext } from '@better-effect/core';",
   "interface DbError { readonly name: 'DbError' }",
   "interface NetError { readonly name: 'NetError' }",
   'interface Db { readonly query: (sql: string) => number }',
@@ -46,13 +46,12 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
     const found = findUndeclaredUses(program, file);
     expect(summarize(found, file)).toStrictEqual([dbMissing("op<{ errors: NetError }>('parent')")]);
     const [item] = found;
-    const opNode = item?.opNode;
     expect(item?.callNode.getText(file)).toBe('ctx.use(failsDb)');
-    expect(opNode?.getText(file).startsWith("op<{ errors: NetError }>('parent')(")).toBe(true);
-    expect(opNode?.getText(file).endsWith('})')).toBe(true);
-    expect(opNode?.expression.getText(file)).toBe("op<{ errors: NetError }>('parent')");
+    expect(item?.opNode.getText(file).startsWith("op<{ errors: NetError }>('parent')(")).toBe(true);
+    expect(item?.opNode.getText(file).endsWith('})')).toBe(true);
+    expect(item?.opNode.expression.getText(file)).toBe("op<{ errors: NetError }>('parent')");
     expect(item?.callNode.getSourceFile()).toBe(file);
-    expect(opNode?.getSourceFile()).toBe(file);
+    expect(item?.opNode.getSourceFile()).toBe(file);
   });
 
   it('[UU-02] an undeclared dep gives one dep item that names the key', () => {
@@ -328,7 +327,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
     ]);
   });
 
-  it('[UU-10] [regression] the use member of another object gives no item', () => {
+  it('[UU-10] the use member of another object, or a helper without an enclosing op, gives no item', () => {
     expect(
       itemsOf(
         lines(
@@ -337,6 +336,15 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '  other.use(failsDb);',
           '  return 1;',
           '});',
+        ),
+      ),
+    ).toStrictEqual([]);
+    expect(
+      itemsOf(
+        lines(
+          'export async function helper(ctx: OpContext<NetError, {}>): Promise<number> {',
+          '  return ctx.use(failsDb);',
+          '}',
         ),
       ),
     ).toStrictEqual([]);

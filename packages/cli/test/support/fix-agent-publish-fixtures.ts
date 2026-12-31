@@ -1,63 +1,103 @@
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ValueOf } from '@better-effect/core';
+import { expect } from '@rstest/core';
 import { runCheckCommand } from '../../src/check.ts';
 import type { CheckAgentHooks } from '../../src/check/fix-agent.ts';
 import type { PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
-import {
-  LATE_SOURCE,
-  USER_SOURCE,
-  fixBatch,
-  git,
-  gitProject,
-  head,
-  lateFiles,
-  lateName,
-  makeProject,
-  projectInfo,
-  quietTsc,
-  realPorts,
-  writeTree,
-} from './project.ts';
+import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
 import { valueOfOp } from './op-value.ts';
 
-export {
-  FIXED_SOURCE,
-  LATE_SOURCE,
-  USER_SOURCE,
-  committedFiles,
-  expectBytes,
-  expectNoCheckout,
-  fixBatch,
-  git,
-  head,
-  lateFiles,
-  lateName,
-  staged,
-  status,
-  subjects,
-} from './project.ts';
+const FIXTURE_GIT_CONFIG =
+  '[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n';
+
+const AGENT_PACKAGE = JSON.stringify({
+  name: 'fixture',
+  dependencies: { '@better-effect/core': '1.0.0' },
+});
+
+export const LATE_SOURCE =
+  "import { Schedule } from 'effect/Schedule';\nexport const later = Schedule;\n";
+
+export const FIXED_SOURCE = 'export const later = 1;\n';
+
+export const USER_SOURCE = 'export const user = 1;\n';
 
 export const USER_LATE = `${LATE_SOURCE}${USER_SOURCE}`;
+
+const IGNORED_OUTPUT = 'node_modules/\nbe-check.jsonl\n';
+
+export const lateName = (n: number): string => `src/f${String(n).padStart(2, '0')}.ts`;
 
 export const userTextFor = (file: string): string =>
   file === lateName(1) ? USER_LATE : USER_SOURCE;
 
-export const changeDetail = (
-  counts: readonly [number, number],
-  files: readonly string[] = [],
-): string => {
-  const [before, after] = counts;
-  const change =
-    files.length > 0 ? `the agent changed ${files.join(', ')}` : 'the agent changed no files';
-  return `${change}; findings ${String(before)} before, ${String(after)} after`;
-};
+export function lateFiles(count: number): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (let n = 1; n <= count; n += 1) files[lateName(n)] = LATE_SOURCE;
+  return files;
+}
 
-export const noProgressLine = (
-  batch: number,
-  counts: readonly [number, number],
-  files: readonly string[] = [],
-): string =>
-  `check --fix: batch ${String(batch)} stopped: no progress; rolled back; ${changeDetail(counts, files)}`;
+export function git(dir: string, ...args: readonly string[]): string {
+  return execFileSync('git', [...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+}
+
+function commitAll(dir: string): void {
+  git(dir, 'init', '-q', '-b', 'main');
+  appendFileSync(join(dir, '.git', 'config'), FIXTURE_GIT_CONFIG);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'base');
+}
+
+async function gitProject(files: Readonly<Record<string, string>>): Promise<string> {
+  const dir = await makeProject({
+    'package.json': AGENT_PACKAGE,
+    '.gitignore': IGNORED_OUTPUT,
+    ...files,
+  });
+  commitAll(dir);
+  return dir;
+}
+
+export const head = (dir: string): string => git(dir, 'rev-parse', 'HEAD').trim();
+
+export const status = (dir: string): string => git(dir, 'status', '--porcelain');
+
+export const staged = (dir: string): string => git(dir, 'diff', '--cached');
+
+export const subjects = (dir: string): readonly string[] =>
+  git(dir, 'log', '--reverse', '--format=%s').trim().split('\n');
+
+export const committedFiles = (dir: string, commit = 'HEAD'): readonly string[] =>
+  git(dir, 'show', '--name-only', '--format=', commit).trim().split('\n');
+
+const filesOfBatch = (batch: string): readonly string[] =>
+  [...batch.matchAll(/^([^:\n]+\.ts):\d+: /gm)].map((match) => String(match[1]));
+
+export async function fixBatch(request: PolishRequest): Promise<void> {
+  const files = filesOfBatch(request.batch).map((file) => [file, FIXED_SOURCE] as const);
+  return writeTree(request.repo, Object.fromEntries(files));
+}
+
+export function expectNoCheckout(dir: string, requests: readonly PolishRequest[] = []): void {
+  const listed = git(dir, 'worktree', 'list', '--porcelain').match(/^worktree /gm);
+  expect(listed).toHaveLength(1);
+  expect(requests.filter((request) => existsSync(request.repo))).toStrictEqual([]);
+}
+
+export async function expectBytes(
+  dir: string,
+  expected: Readonly<Record<string, string>>,
+): Promise<void> {
+  for (const [file, text] of Object.entries(expected)) {
+    expect(await readFileText(dir, file), join(dir, file)).toBe(text);
+  }
+}
+
+export const noProgressLine = (batch: number): string =>
+  `check --fix: batch ${String(batch)} stopped: no progress; rolled back`;
 
 interface ExecCall {
   readonly command: string;
@@ -67,7 +107,7 @@ interface ExecCall {
 const NO_DUPLICATE_SCAN: ExecResult = { code: 127, stdout: '', stderr: '' };
 
 function interceptingPorts(intercept: (call: ExecCall) => Promise<ExecResult | undefined>): Ports {
-  return quietTsc({
+  return {
     ...realPorts,
     exec: {
       run: async (command, args, cwd) => {
@@ -75,7 +115,7 @@ function interceptingPorts(intercept: (call: ExecCall) => Promise<ExecResult | u
         return (await intercept({ command, args })) ?? realPorts.exec.run(command, args, cwd);
       },
     },
-  });
+  };
 }
 
 interface PublicationFixture {

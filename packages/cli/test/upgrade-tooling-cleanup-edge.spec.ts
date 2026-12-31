@@ -1,7 +1,7 @@
 import { parseConfigFileTextToJson } from 'typescript';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
-import type { DependencyOutcome } from '../src/deps-types.ts';
+import type { DependencyOutcome } from '../src/deps.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import type { CheckResult, ToolingChange } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
@@ -125,7 +125,7 @@ describe('[tooling-edge] quoted scripts', () => {
     };
     const { dir, outcome } = await applyTo({ 'package.json': manifestWith(scripts) });
     const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
-    expect(written.scripts).toStrictEqual(scripts);
+    expect(written.scripts).toEqual(scripts);
     for (const name of ['prepare', 'setup']) {
       expect(outcome.tooling).toContainEqual(containing({ kind: 'script-left', name }));
     }
@@ -195,7 +195,6 @@ async function formattedFirst(tooling: readonly ToolingChange[]): Promise<readon
     [`${CWD}/pnpm-lock.yaml`]: 'lockfileVersion: 9\n',
     [`${CWD}/tsconfig.json`]: '{}',
     [`${CWD}/node_modules/.bin/oxfmt`]: '',
-    [`${CWD}/src/policies.ts`]: 'export const network = {} as const;\n',
   };
   const world = fakeWorld({ files });
   await valueOfOp(upgrade({ ...BASE, stages: stagesWith(tooling) }, world.ports));
@@ -207,19 +206,19 @@ async function formattedFirst(tooling: readonly ToolingChange[]): Promise<readon
 
 describe('[tooling-edge] package.json changed flag', () => {
   it('[tooling-edge] a left script does not mark package.json', async () => {
-    expect(await formattedFirst([change('script-left', 'package.json', 'lint')])).toStrictEqual([]);
+    expect(await formattedFirst([change('script-left', 'package.json', 'lint')])).toEqual([]);
   });
 
   it('[tooling-edge] a removed script marks package.json', async () => {
-    expect(
-      await formattedFirst([change('script-removed', 'package.json', 'prepare')]),
-    ).toStrictEqual(['package.json']);
+    expect(await formattedFirst([change('script-removed', 'package.json', 'prepare')])).toEqual([
+      'package.json',
+    ]);
   });
 
   it('[tooling-edge] a removed tsconfig plugin marks tsconfig.json only', async () => {
-    expect(
-      await formattedFirst([change('tsconfig-plugin-removed', 'tsconfig.json', LS)]),
-    ).toStrictEqual(['tsconfig.json']);
+    expect(await formattedFirst([change('tsconfig-plugin-removed', 'tsconfig.json', LS)])).toEqual([
+      'tsconfig.json',
+    ]);
   });
 });
 
@@ -251,6 +250,6 @@ describe('[tooling-edge] report on disk', () => {
       hasFields({ dependencies: hasFields({ tooling: isListOf(isRecord) }) }),
       'report.json',
     );
-    expect(report.dependencies.tooling).toStrictEqual(tooling);
+    expect(report.dependencies.tooling).toEqual(tooling);
   });
 });

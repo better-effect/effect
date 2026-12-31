@@ -1,7 +1,6 @@
 import type { SourceCode } from '@oxlint/plugins';
 import {
   childNodes,
-  identifierName,
   isMemberPropertyName,
   isPlainPropertyKey,
   isRecord,
@@ -13,9 +12,13 @@ import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
+function nameOf(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
+}
+
 function patternNames(pattern: unknown, into: Set<string>): void {
   if (!isRecord(pattern)) return;
-  const name = identifierName(pattern);
+  const name = nameOf(pattern);
   if (name !== undefined) into.add(name);
   else for (const child of childNodes(pattern)) patternNames(child, into);
 }
@@ -33,7 +36,7 @@ function boundNames(node: NodeRecord, into: Set<string>): void {
 export function identifierNames(node: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
   const walk = (current: NodeRecord): void => {
-    const name = identifierName(current);
+    const name = nameOf(current);
     if (name !== undefined) names.add(name);
     for (const child of childNodes(current)) walk(child);
   };
@@ -42,7 +45,7 @@ export function identifierNames(node: NodeRecord): ReadonlySet<string> {
 }
 
 function shorthandReadEdit(node: NodeRecord, reads: ReadonlyMap<string, string>): Edit | undefined {
-  const key = identifierName(node['key']);
+  const key = nameOf(node['key']);
   const read = key === undefined ? undefined : reads.get(key);
   return key !== undefined && read !== undefined
     ? { range: rangeOf(node), text: `${key}: ${read}` }
@@ -58,7 +61,7 @@ function identifierReadEdit(
   node: NodeRecord,
   reads: ReadonlyMap<string, string>,
 ): Edit | undefined {
-  const name = identifierName(node);
+  const name = nameOf(node);
   const read = name === undefined ? undefined : reads.get(name);
   if (read === undefined || isNonReadPosition(node)) return undefined;
   return { range: rangeOf(node), text: read };

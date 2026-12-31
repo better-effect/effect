@@ -1,15 +1,6 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import {
-  asNode,
-  asRecord,
-  childNodes,
-  identifierName,
-  isRecord,
-  nodesOf,
-  parentOf,
-  rangeOf,
-} from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -20,7 +11,7 @@ import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { localNameOf } from '../kit/core-ops.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideURL } from '../mapping.ts';
+import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { coreCalleeOf } from '../kit/core-callee.ts';
 import type { CoreCallee } from '../kit/core-callee.ts';
@@ -30,15 +21,20 @@ import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
 import { LAYER_MERGE_MEMBERS, layerCallMember } from './migrate-services/layers.ts';
 import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
+import { messagesOf } from '../catalogue.ts';
 import { lineIndent } from '../kit/text.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
+function nameOf(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
+}
+
 function awaitedStatement(call: NodeRecord): NodeRecord | undefined {
   const wrapper = parentOf(call);
   const useName = localNameOf(enclosingFunction(call), 'use');
-  if (wrapper?.['type'] !== 'CallExpression' || identifierName(wrapper['callee']) !== useName) {
+  if (wrapper?.['type'] !== 'CallExpression' || nameOf(wrapper['callee']) !== useName) {
     return undefined;
   }
   const awaited = parentOf(wrapper);
@@ -113,9 +109,11 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect log calls and logger layers with the declared logger dependency.',
-        url: guideURL('logging'),
+        url: guideUrl('logging'),
       },
+      messages: messagesOf('migrate-logging'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let groups = new WeakMap<object, GroupPlan>();
@@ -283,18 +281,15 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
         const named = resolveEffectMember(asNode(typeName), bindings);
         if (named?.module !== 'Logger' || named.member !== 'Logger') return false;
         const [typeStart, typeEnd] = rangeOf(typeNode);
-        const [, bodyEnd] = rangeOf(record);
-        const arrow = context.sourceCode.getTokenBefore(asNode(record), {
-          filter: (token) => token.value === '=>',
-        });
+        const [bodyStart, bodyEnd] = rangeOf(record);
         const block = standaloneLoggerBlock(
           context.sourceCode,
           record,
           lineIndent(context.sourceCode, record),
           lineIndent(context.sourceCode, fn),
         );
-        if (block === undefined || arrow === null) return false;
-        const between = context.sourceCode.text.slice(typeEnd, arrow.range[1]);
+        if (block === undefined) return false;
+        const between = context.sourceCode.text.slice(typeEnd, bodyStart).trimEnd();
         context.report({
           node,
           messageId: 'autoLogger',

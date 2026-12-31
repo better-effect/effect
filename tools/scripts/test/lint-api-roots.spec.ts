@@ -15,10 +15,7 @@ import {
   parameterView,
   required,
 } from './support/lint-api-spec-helpers.ts';
-import {
-  createFixtureRoot,
-  removeFixtureRoots,
-} from '@better-effect/tools-test-support/lint-api-root';
+import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { reportOk } from './support/lint-api-entries.ts';
 
 describe('lint-api roots and routes', () => {

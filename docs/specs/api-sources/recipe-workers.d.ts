@@ -21,13 +21,12 @@
  * Runtime exports: 2 (`workerHandler`, `WORKER_DEFAULTS`). Budget: 1 function + 1 named-defaults
  * constant (⚑ Q-API-recipe-node-02, same rule for every runtime integration). Type-only: 9.
  *
- * Host types hold only the members this package uses. The retry options of a queue come from
- * `@cloudflare/workers-types` 5.20261129.1 as a type-only import, so the runtime gets no dependency
- * (checked in recipe-workers.typetest.ts). Peer dependencies: `@better-effect/core`, `@better-effect/wire`
+ * Host types are written structurally (a subset of `@cloudflare/workers-types` 5.20261129.1,
+ * checked in recipe-workers.typetest.ts), so the declarations do not depend on that package
+ * or on `wrangler types` output. Peer dependencies: `@better-effect/core`, `@better-effect/wire`
  * (the per-isolate deps use `lazy`). In the published package the core import reads
  * `"@better-effect/core"`; here it is the sibling spec file.
  */
-import type { Message, MessageBatch } from "@cloudflare/workers-types";
 import type { Op } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -44,7 +43,7 @@ export declare const WORKER_DEFAULTS: {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Host shapes (the used members of @cloudflare/workers-types)
+// 1. Host shapes (structural subsets of @cloudflare/workers-types)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** The `ctx` argument of a Workers handler: only what this package uses. */
@@ -62,27 +61,21 @@ export interface WorkersScheduledController {
   noRetry(): void;
 }
 
-/**
- * One message of a Queues batch.
- * @mirrors @cloudflare/workers-types
- */
+/** One message of a Queues batch. */
 export interface WorkersQueueMessage<Body = unknown> {
   readonly id: string;
   readonly timestamp: Date;
   readonly body: Body;
   readonly attempts: number;
-  retry(options?: Parameters<Message["retry"]>[0]): void;
+  retry(options?: { delaySeconds?: number }): void;
   ack(): void;
 }
 
-/**
- * The `batch` argument of a `queue` handler.
- * @mirrors @cloudflare/workers-types
- */
+/** The `batch` argument of a `queue` handler. */
 export interface WorkersMessageBatch<Body = unknown> {
   readonly messages: readonly WorkersQueueMessage<Body>[];
   readonly queue: string;
-  retryAll(options?: Parameters<MessageBatch["retryAll"]>[0]): void;
+  retryAll(options?: { delaySeconds?: number }): void;
   ackAll(): void;
 }
 
@@ -110,11 +103,10 @@ export interface QueueHandlerOptions<Env, Body, E, D> {
   /** The op for one message. Runs with this invocation's deps view and signal. */
   readonly message: (body: Body, message: WorkersQueueMessage<Body>, inv: WorkerInvocation<Env>) => Op<unknown, E, NoInfer<D>>;
   /**
-   * Delay before redelivery of a message whose op ended in a typed failure, in ms; the recipe
-   * rounds it up to whole seconds for the `delaySeconds` of the platform. `undefined`: the
-   * queue's configured delay.
+   * Delay before redelivery of a message whose op ended in a typed failure, in seconds
+   * (the platform's unit). `undefined`: the queue's configured delay.
    */
-  readonly retryDelay?: (error: E, message: WorkersQueueMessage<Body>) => number | undefined;
+  readonly retryDelaySeconds?: (error: E, message: WorkersQueueMessage<Body>) => number | undefined;
   /** Messages processed at once. Default `WORKER_DEFAULTS.queueConcurrency`. `1` keeps batch order. */
   readonly concurrency?: number | "unbounded";
 }

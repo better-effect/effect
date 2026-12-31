@@ -32,7 +32,7 @@ Longer equivalents from the table, as readable code (better-effect TypeScript, e
 
 ### `make`
 
-```ts reference
+```ts
 const openRouterDecider = (client: OpenRouter, model: string): Decider => ({
   provider: 'openrouter',
   decide: async (req, signal) => checkDistributions((await client.alpha.decisions.create({ model, state: req.state, questions: toQuestions(req.questions) }, { signal })).answers),

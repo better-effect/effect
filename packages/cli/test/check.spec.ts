@@ -11,7 +11,6 @@ import {
   cleanupProjects,
   makeProject,
   projectInfo,
-  quietTscPorts,
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
@@ -361,7 +360,7 @@ describe('check', () => {
         'package.json': CLEAN_PACKAGE,
       });
       const outcome = await valueOfOp(
-        runCheckCommand(['--format=json'], await projectInfo(dir), quietTscPorts),
+        runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
       );
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toHaveLength(1);
@@ -384,24 +383,24 @@ describe('check', () => {
 
   it('[check] arguments are read', () => {
     expect(parseCheckArgs(['--format=json'])).toStrictEqual({
-      kind: 'ok',
-      value: { strict: false, json: true },
+      ok: true,
+      options: { strict: false, json: true },
     });
-    expect(parseCheckArgs([])).toStrictEqual({ kind: 'ok', value: { strict: false, json: false } });
+    expect(parseCheckArgs([])).toStrictEqual({ ok: true, options: { strict: false, json: false } });
   });
 
   it('[AC4] --strict is an unknown option that lists the valid ones', () => {
     const parsed = parseCheckArgs(['--strict', '--format=json']);
 
-    expect(parsed.kind).toBe('failure');
-    expect(parsed.kind === 'failure' ? parsed.error : '').toContain(
+    expect(parsed.ok).toBe(false);
+    expect(parsed.ok ? '' : parsed.message).toContain(
       'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]',
     );
   });
 
   it('[FA-07] --json names --format=json', async () => {
     const dir = await makeProject({ 'src/late.ts': LATE_SOURCE, 'package.json': CLEAN_PACKAGE });
-    expect(parseCheckArgs(['--json']).kind).toBe('failure');
+    expect(parseCheckArgs(['--json']).ok).toBe(false);
     const tsc = fixedTsc('');
     const outcome = await valueOfOp(runCheckCommand(['--json'], await projectInfo(dir), tsc.ports));
     expect(outcome.exitCode).toBe(2);
@@ -416,7 +415,7 @@ describe('check', () => {
       const dir = await makeProject(textOutputProject());
       const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings).toHaveLength(1);
-      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), quietTscPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toStrictEqual([
         ...result.findings.map(formatFinding),
@@ -434,9 +433,9 @@ describe('check', () => {
     '[FA-16] --format=text prints the same lines as no output option',
     async () => {
       const dir = await makeProject(textOutputProject());
-      const plain = await valueOfOp(runCheckCommand([], await projectInfo(dir), quietTscPorts));
+      const plain = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       const text = await valueOfOp(
-        runCheckCommand(['--format=text'], await projectInfo(dir), quietTscPorts),
+        runCheckCommand(['--format=text'], await projectInfo(dir), realPorts),
       );
       expect(text.exitCode).toBe(plain.exitCode);
       expect(text.lines).toStrictEqual(plain.lines);
@@ -447,7 +446,7 @@ describe('check', () => {
   it('[check] a bad flag is a usage error with exit 2', async () => {
     const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
     const parsed = parseCheckArgs(['--bogus']);
-    expect(parsed.kind).toBe('failure');
+    expect(parsed.ok).toBe(false);
     const tsc = fixedTsc('');
     const outcome = await valueOfOp(
       runCheckCommand(['--bogus'], await projectInfo(dir), tsc.ports),

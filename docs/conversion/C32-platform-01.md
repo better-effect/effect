@@ -108,7 +108,7 @@ An HTTP client abstraction with two browser back ends, so you can choose between
 
 Upload with progress (the remaining reason to touch XHR), as a promise you lift with `airlock`:
 
-```ts reference
+```ts
 const upload = (url: string, body: Blob, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
   new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -147,17 +147,17 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `layerLocalStorage` | const | `platform` | `wire({ store: () => storageKeyValueStore(localStorage) })` (recipe below); or directly `localStorage.setItem(key, JSON.stringify(value))` | Survives browser restarts. No layers (CC-08); the composition root is `wire()` |
-| `layerSessionStorage` | const | `platform` | `wire({ store: () => storageKeyValueStore(sessionStorage) })` | Lives as long as the tab. Same five lines, different `Storage` object |
-| `layerIndexedDb` | const | `platform` | `wire({ store: () => indexedDbKeyValueStore('app-store') })` with `idb-keyval` (recipe below): `await set(key, value, store)`, `await get(key, store)` | IndexedDB stores structured-clone values, so `Uint8Array` needs no base64. Upstream's default database name is `effect_key_value_store`; data written there stays there unless you copy it over |
+| `layerLocalStorage` | const | `platform` | `wire({ kv: () => storageKv(localStorage) })` (recipe below); or directly `localStorage.setItem(key, JSON.stringify(value))` | Survives browser restarts. No layers (CC-08); the composition root is `wire()` |
+| `layerSessionStorage` | const | `platform` | `wire({ kv: () => storageKv(sessionStorage) })` | Lives as long as the tab. Same five lines, different `Storage` object |
+| `layerIndexedDb` | const | `platform` | `wire({ kv: () => idbKv('app-kv') })` with `idb-keyval` (recipe below): `await set(key, value, store)`, `await get(key, store)` | IndexedDB stores structured-clone values, so `Uint8Array` needs no base64. Upstream's default database name is `effect_key_value_store`; data written there stays there unless you copy it over |
 
 ## You already have this
 
 **The platform already does it** (`platform`, 3)
 
-- `BrowserKeyValueStore.layerLocalStorage` → `wire({ store: () => storageKeyValueStore(localStorage) })` (recipe below); or directly `localStorage.setItem(key, JSON.stringify(value))`
-- `BrowserKeyValueStore.layerSessionStorage` → `wire({ store: () => storageKeyValueStore(sessionStorage) })`
-- `BrowserKeyValueStore.layerIndexedDb` → `wire({ store: () => indexedDbKeyValueStore('app-store') })` with `idb-keyval` (recipe below): `await set(key, value, store)`, `await get(key, store)`
+- `BrowserKeyValueStore.layerLocalStorage` → `wire({ kv: () => storageKv(localStorage) })` (recipe below); or directly `localStorage.setItem(key, JSON.stringify(value))`
+- `BrowserKeyValueStore.layerSessionStorage` → `wire({ kv: () => storageKv(sessionStorage) })`
+- `BrowserKeyValueStore.layerIndexedDb` → `wire({ kv: () => idbKv('app-kv') })` with `idb-keyval` (recipe below): `await set(key, value, store)`, `await get(key, store)`
 
 ## Use these instead
 
@@ -168,39 +168,39 @@ A service in front of `localStorage.getItem`. The method was already named `getI
 - [keyv](https://www.npmjs.com/package/keyv): one KV interface over many stores, with TTL and namespaces. Fits because: promise-based; the same port then works on the server with another store
 - [idb](https://www.npmjs.com/package/idb): thin typed promise wrapper over the whole IndexedDB API. Fits because: for when a key-value store grows indexes; no runtime of its own
 
-A port over the stores the browser already has (same `KeyValueStore` shape as in C25 `KeyValueStore`):
+A port over the stores the browser already has (same `Kv` shape as in C25 `KeyValueStore`):
 
-```ts reference
+```ts
 import { createStore, del, get, set } from "idb-keyval";
 
-type KeyValueStore = {
+type Kv = {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
 };
 
 // localStorage / sessionStorage: synchronous, strings only, about 5 MB per origin
-const storageKeyValueStore = (s: Storage): KeyValueStore => ({
+const storageKv = (s: Storage): Kv => ({
   get: async (k) => s.getItem(k) ?? undefined,
   set: async (k, v) => s.setItem(k, v), // throws QuotaExceededError when full
   delete: async (k) => s.removeItem(k),
 });
 
 // IndexedDB: asynchronous, structured-clone values, large quota
-const indexedDbKeyValueStore = (database = "app-store"): KeyValueStore => {
+const idbKv = (database = "app-kv"): Kv => {
   const store = createStore(database, "entries");
   return { get: (k) => get(k, store), set: (k, v) => set(k, v, store), delete: (k) => del(k, store) };
 };
 
-// composition root: wire({ store: () => storageKeyValueStore(localStorage) })
+// composition root: wire({ kv: () => storageKv(localStorage) })
 ```
 
 ## Notes and gaps
 
 - Whether a `@better-effect/*` package exports a general key-value port type (get / set with optional TTL / delete) is Q-C25-01, already recorded; these three rows do not depend on the answer, because the recipe is the same object literal either way.
 - Reading typed values: `const r = await run(decode(Settings)(JSON.parse(raw)), {})`. Browser storage is user-editable, so treat it as untrusted input.
-- Storage failures worth a typed failure: quota exceeded and storage disabled (private mode). `class KeyValueStoreError extends NamedError('KeyValueStoreError')<{ method: string; key?: string; cause: unknown }> {}` as in C25, lifted with `airlock`.
-- In tests the same port over `new Map()` is the fake (`fakeDeps({ store: memoryKeyValueStore() })`, C25).
+- Storage failures worth a typed failure: quota exceeded and storage disabled (private mode). `class KvError extends NamedError('KvError')<{ method: string; key?: string; cause: unknown }> {}` as in C25, lifted with `airlock`.
+- In tests the same port over `new Map()` is the fake (`fakeDeps({ kv: memoryKv() })`, C25).
 - Target docs page: "Batching and caching", section "Persistent caches", subsection "Key-value stores in the browser (upstream `BrowserKeyValueStore`)".
 
 ---
@@ -242,7 +242,7 @@ A persistence layer for the persistence layer, now in the browser. IndexedDB was
 
 An expiring store over IndexedDB (timestamps in ms; `now` comes from the op so `fakeClock` controls it):
 
-```ts reference
+```ts
 import { clear, createStore, del, get, set } from "idb-keyval";
 
 type Entry<T> = { value: T; expires: number | undefined };
@@ -256,8 +256,8 @@ const idbStore = <T>(namespace: string, database = "app-cache") => {
       if (e.expires !== undefined && e.expires <= now) { await del(key, store); return undefined; }
       return e.value;
     },
-    set: (key: string, value: T, now: number, ttl?: number) =>
-      set(key, { value, expires: ttl === undefined ? undefined : now + ttl } satisfies Entry<T>, store),
+    set: (key: string, value: T, now: number, ttlMs?: number) =>
+      set(key, { value, expires: ttlMs === undefined ? undefined : now + ttlMs } satisfies Entry<T>, store),
     delete: (key: string) => del(key, store),
     clear: () => clear(store),
   };
@@ -303,7 +303,7 @@ A main-function runner for an environment with no exit code, no signals and no g
 
 The whole entry point:
 
-```ts reference
+```ts
 import { run } from "@better-effect/core";
 
 const leaving = new AbortController();
@@ -360,9 +360,9 @@ A layer that provides the `WebSocket` constructor, for programs unsure whether `
 
 Connect inside an op, with an open timeout and cancellation:
 
-```ts reference
+```ts
 class SocketOpenFailed extends NamedError("SocketOpenFailed")<{ url: string; cause: unknown }> {}
-class SocketCloseError extends NamedError("SocketCloseError")<{ code: number; reason: string }> {}
+class SocketClosed extends NamedError("SocketClosed")<{ code: number; reason: string }> {}
 
 const connect = (url: string, protocols?: string[]) =>
   airlock({ classify: (cause) => new SocketOpenFailed({ url, cause }) })((signal) =>
@@ -378,7 +378,7 @@ const messages = (ws: WebSocket) =>
   new ReadableStream<string | ArrayBuffer | Blob>({
     start(c) {
       ws.addEventListener("message", (e) => c.enqueue(e.data));
-      ws.addEventListener("close", (e) => (e.wasClean ? c.close() : c.error(new SocketCloseError({ code: e.code, reason: e.reason }))));
+      ws.addEventListener("close", (e) => (e.wasClean ? c.close() : c.error(new SocketClosed({ code: e.code, reason: e.reason }))));
     },
     cancel: () => ws.close(),
   });
@@ -386,7 +386,7 @@ const messages = (ws: WebSocket) =>
 
 ## Notes and gaps
 
-- Coherent with C30 (`socket/Socket` → platform): `WebSocket` for messages, opened inside an op, failures as a flat `NamedError` union with C30's names (`SocketOpenFailed`, `SocketCloseError`). Whether `@better-effect/stream` ships a WebSocket-to-stream bridge is Q-C30-02 (already recorded); the `messages(ws)` function above is today's recipe from that row.
+- Coherent with C30 (`socket/Socket` → platform): `WebSocket` for messages, opened inside an op, failures as a flat `NamedError` union with C30's names (`SocketOpenFailed`, `SocketClosed`). Whether `@better-effect/stream` ships a WebSocket-to-stream bridge is Q-C30-02 (already recorded); the `messages(ws)` function above is today's recipe from that row.
 - Typed errors inside a `ReadableStream` are Q-C08-10 (stream error typing), already recorded.
 - Browsers give `WebSocket` no backpressure: a slow reader buffers in memory. `WebSocketStream` fixes that where available (Chromium); do not rely on it under C-02 yet.
 - Reconnect is a policy, not a socket feature: `retry(connect(url), { policy })` from `@better-effect/schedule`, or `partysocket`.
@@ -425,7 +425,7 @@ Two functions whose difference is the word `window` versus the word `document`.
 
 One function for every `EventTarget`, typed by the target's event map through overloads you add as needed:
 
-```ts reference
+```ts
 const events = <E extends Event>(target: EventTarget, type: string, signal: AbortSignal, capacity = 16) =>
   new ReadableStream<E>(
     {
@@ -535,7 +535,7 @@ A runner platform for the runner of the worker. The worker was already running.
 
 A worker entry file without any library:
 
-```ts reference
+```ts
 // worker.ts
 import { settle } from "@better-effect/core";
 
@@ -661,7 +661,7 @@ A flat union of three error classes named after the three error codes, with no w
 
 Both operations, with flat typed failures:
 
-```ts reference
+```ts
 import { NamedError, airlock } from "@better-effect/core";
 
 class PermissionDenied extends NamedError("PermissionDenied")<{ cause: unknown }> {}
@@ -807,9 +807,9 @@ A typed migration framework for a database that lives in a browser tab and can b
 
 The four upstream modules in one file with Dexie (table, version, database with a migration, queries, a transaction):
 
-```ts reference
+```ts
 import { Dexie, liveQuery, type EntityTable } from "dexie";
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 
 const User = z.object({ id: z.uuid(), email: z.email(), name: z.string() });
 type User = z.output<typeof User>;
@@ -1130,7 +1130,7 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 |---|---|---|---|---|
 | `BrowserCrypto` | namespace-re-export | `not-needed` | `crypto.subtle`, `crypto.getRandomValues` called directly | See `BrowserCrypto`: ten layers, nothing to provide |
 | `BrowserHttpClient` | namespace-re-export | `platform` | `deps: { fetch: typeof fetch }`; `XMLHttpRequest` only for upload progress | See `BrowserHttpClient` |
-| `BrowserKeyValueStore` | namespace-re-export | `not-needed` | `wire({ store: () => storageKeyValueStore(localStorage) })` or an `idb-keyval` store behind your own port | See `BrowserKeyValueStore` (C25: KV is an app port) |
+| `BrowserKeyValueStore` | namespace-re-export | `not-needed` | `wire({ kv: () => storageKv(localStorage) })` or an `idb-keyval` store behind your own port | See `BrowserKeyValueStore` (C25: KV is an app port) |
 | `BrowserPersistence` | namespace-re-export | `not-needed` | `wire({ users: () => idbStore<User>('users') })`: `{ value, expires }` records in IndexedDB | See `BrowserPersistence` (Q-C11-03 for the tier under `memo`) |
 | `BrowserRuntime` | namespace-re-export | `core` | `await run(main, deps, { signal: leaving.signal })` with `leaving` aborted on `pagehide` | See `BrowserRuntime`; `run` from `@better-effect/core` |
 | `BrowserSocket` | namespace-re-export | `platform` | `new WebSocket(url, protocols)` | See `BrowserSocket` |
@@ -1163,7 +1163,7 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 **The concept is gone; write this instead** (`not-needed`, 3)
 
 - `platform-browser.BrowserCrypto` → `crypto.subtle`, `crypto.getRandomValues` called directly
-- `platform-browser.BrowserKeyValueStore` → `wire({ store: () => storageKeyValueStore(localStorage) })` or an `idb-keyval` store behind your own port
+- `platform-browser.BrowserKeyValueStore` → `wire({ kv: () => storageKv(localStorage) })` or an `idb-keyval` store behind your own port
 - `platform-browser.BrowserPersistence` → `wire({ users: () => idbStore<User>('users') })`: `{ value, expires }` records in IndexedDB
 
 **Not our product area; write this instead** (`out-of-scope`, 4)
@@ -1270,7 +1270,7 @@ Three re-exports from another package, which itself wraps `child_process`, which
 
 Run a command from an op, with cancellation and a typed failure:
 
-```ts reference
+```ts
 class CommandFailed extends NamedError("CommandFailed")<{ command: string; exitCode: number | null; stderr: string }> {}
 
 const git = (...args: string[]) =>
@@ -1457,16 +1457,16 @@ Six hundred lines to send a packet that, by design, may not arrive.
 
 Bind, receive as an async iterator, send, and close with the op:
 
-```ts reference
+```ts
 import { createSocket } from "node:dgram";
 import { on } from "node:events";
 
-// The error classes and classifiers come from the "Error classification" example of the `DatagramSocket` page.
+class UdpBindFailed extends NamedError("UdpBindFailed")<{ port: number; cause: unknown }> {}
 
 const listen = (port: number, handle: (msg: Buffer, from: { address: string; port: number }) => void) =>
-  op<{ errors: DatagramSocketOpenError }>('bindSocket')(async ({ signal, use }) => {
+  op<{ errors: UdpBindFailed }>('bindSocket')(async ({ signal, use }) => {
     const socket = createSocket({ type: "udp4", reuseAddr: true, signal }); // abort closes the socket
-    await use(airlock({ classify: (cause) => toDatagramSocketOpenError(cause) })(() => new Promise<void>((resolve, reject) => { socket.once("error", reject); socket.bind(port, resolve); })));
+    await use(airlock({ classify: (cause) => new UdpBindFailed({ port, cause }) })(() => new Promise<void>((ok, no) => { socket.once("error", no); socket.bind(port, ok); })));
     socket.setBroadcast(true);
     try {
       for await (const [msg, rinfo] of on(socket, "message", { signal })) handle(msg, rinfo);
@@ -1475,12 +1475,12 @@ const listen = (port: number, handle: (msg: Buffer, from: { address: string; por
     }
   });
 
-// send: await new Promise<void>((resolve, reject) => socket.send(bytes, 41234, "192.0.2.10", (error) => (error ? reject(error) : resolve()))) lifted with toDatagramSocketWriteError(cause, { host, port }) into DatagramSocketWriteError
+// send: await new Promise<void>((ok, no) => socket.send(bytes, 41234, "192.0.2.10", (e) => (e ? no(e) : ok()))) lifted into UdpSendFailed
 ```
 
 ## Notes and gaps
 
-- Coherent with C30 (`socket/DatagramSocket` → `node:dgram`, packets as an async iterable with `on(sock, 'message', { signal })`, a `channel` from `@better-effect/sync` when the consumer can fall behind). Failure classes are C30's: `DatagramSocketOpenError`, `DatagramSocketWriteError`, `DatagramSocketReadError`, `DatagramSocketClosedError`.
+- Coherent with C30 (`socket/DatagramSocket` → `node:dgram`, packets as an async iterable with `on(sock, 'message', { signal })`, a `channel` from `@better-effect/sync` when the consumer can fall behind). Failure tags are C30's: `UdpBindFailed`, `UdpSendFailed`, `UdpReceiveFailed`, `UdpClosed`.
 - `node:dgram` is the portable choice (C-02: Node ≥ 24, Bun, Deno). `Bun.udpSocket` is faster and has `sendMany`, at the cost of running only on Bun.
 - Upstream resolves a host-name peer once when the socket opens and handles IPv6 zone ids itself. `dgram` resolves on each send unless you `connect()`; zone ids go in the address string (`fe80::1%eth0`).
 - UDP has no backpressure and no delivery guarantee: a typed "send failed" covers local errors only.
@@ -1503,8 +1503,8 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 |---|---|---|---|---|
 | `Options` | re-export | `platform` | `ResolverOptions` from `node:dns` (`{ timeout: 2_000, tries: 2 }`) plus `resolver.setServers(['1.1.1.1', '[2606:4700:4700::1111]:53'])` | Re-export from node-shared: servers, timeout, tries |
 | `make` | const | `platform` | `const resolver = new Resolver({ timeout: 2_000, tries: 2 }); const mx = await resolver.resolveMx('example.com')`; addresses: `await lookup(host, { all: true })`; Bun-native: `await Bun.dns.lookup(host, { family: 4 })` | `Resolver` and `lookup` from `node:dns/promises`. Pending queries are dropped with `resolver.cancel()`; wire it to the op's `signal` with `queryDns`, and classify with `toDnsError(host)` (both from the example on `platform/node-shared/NodeDns`) |
-| `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ newResolver: () => () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()`. The op calls `newResolver()` for a `Resolver` of its own: `queryDns` needs one per op (the note after the example on `platform/node-shared/NodeDns`) |
-| `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), newResolver: ({ settings }: { settings: Settings }) => () => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root. The op calls `newResolver()`, as in the `layer` row |
+| `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()` |
+| `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root |
 
 ## You already have this
 
@@ -1515,11 +1515,11 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 
 **The concept is gone; write this instead** (`not-needed`, 1)
 
-- `BunDns.layer` → Nothing to wire: `await lookup(host)` in the op body; or `wire({ newResolver: () => () => new Resolver() })` if tests replace it
+- `BunDns.layer` → Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it
 
 **In another `@better-effect/*` package** (`package`, 1)
 
-- `BunDns.layerConfig` → `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), newResolver: ({ settings }: { settings: Settings }) => () => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })`
+- `BunDns.layerConfig` → `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })`
 
 ## Use these instead
 
@@ -1708,7 +1708,7 @@ Eight hundred lines between your handler and a function called `serve` that take
 
 A Bun entry file: server, graceful stop, deps disposal.
 
-```ts reference
+```ts
 import { Hono } from "hono";
 import { op, run } from "@better-effect/core";
 import { runMain } from "./airlocks/main.ts"; // Bun support: Q-C33-01

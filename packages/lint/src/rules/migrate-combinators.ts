@@ -12,7 +12,7 @@ import { visibleVariable } from '../kit/node-guards.ts';
 import type { ScopeVariable } from '../kit/core-callee.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { hasPendingInnerUse, isOwnedCallbackReturn } from '../kit/ownership.ts';
-import { guideURL } from '../mapping.ts';
+import { guideUrl } from '../mapping.ts';
 import {
   generatedImportStyle,
   relativeModuleSpecifier,
@@ -22,6 +22,7 @@ import { planCombinator } from './migrate-combinators/plans.ts';
 import type { FailureInfo, Plan } from './migrate-combinators/plans.ts';
 import { newClassOf, textOf } from './migrate-combinators/suggest.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -35,6 +36,8 @@ const POSITION_SENSITIVE_COMMENT: RegExp = Object.freeze(
 
 const LINE_TERMINATOR: RegExp = Object.freeze(/[\n\r\u2028\u2029]/);
 
+const NAME_CHARACTER: RegExp = Object.freeze(/[\p{ID_Continue}$]/u);
+
 const isValueImport = (variable: ScopeVariable): boolean => {
   const definition: unknown = variable.defs[0];
   if (!isRecord(definition) || definition['type'] !== 'ImportBinding') return false;
@@ -46,6 +49,9 @@ const isValueImport = (variable: ScopeVariable): boolean => {
   );
 };
 
+const joinsToken = (before: string, after: string): boolean =>
+  (NAME_CHARACTER.test(before) && NAME_CHARACTER.test(after)) || (before === '/' && after === '/');
+
 export const migrateCombinatorsRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'migrate-combinators',
@@ -55,14 +61,14 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description: 'Replace Effect value combinators with better-effect combinators and ops.',
-        url: guideURL('combinators'),
+        url: guideUrl('combinators'),
       },
+      messages: messagesOf('migrate-combinators'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
-      let bindings: Bindings;
-      let program: NodeRecord;
-      bindings = new Map();
-      program = {};
+      let bindings: Bindings = new Map();
+      let program: NodeRecord = {};
       const sourceCode = () => context.sourceCode;
 
       const memberOfCall = (node: unknown): string | undefined => {
@@ -179,7 +185,7 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
         if (comments === undefined) return undefined;
         const text = [...comments.map((comment) => `${comment} `), name].join('');
         const before = sourceCode().text.charAt(start - 1);
-        return before === '/' && text.startsWith('/') ? ` ${text}` : text;
+        return joinsToken(before, text.charAt(0)) ? ` ${text}` : text;
       };
 
       const reportRename = (

@@ -2,13 +2,11 @@ import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { PROBE_SUFFIX } from './probe-suffix.ts';
-import { airlockPlacementOf } from '../init/placement.ts';
 import { runTsc } from '../repair.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
-export { PROBE_SUFFIX };
+export const PROBE_SUFFIX = '.be-probe.ts';
 
 export const AIRLOCK_DIR = 'airlocks';
 
@@ -39,14 +37,9 @@ interface Probe {
   readonly probe: string;
 }
 
-export const checkAirlocks = (
-  project: ProjectInfo,
-  ports: Ports,
-  checking = false,
-): Op<readonly CheckFinding[]> =>
-  op('checkAirlocks')(async (ctx): Promise<readonly CheckFinding[]> => {
-    const placement = await ctx.use(airlockPlacementOf(project, ports));
-    const dir = join(project.cwd, placement.moduleFolder);
+export const checkAirlocks = (project: ProjectInfo, ports: Ports): Op<readonly CheckFinding[]> =>
+  op('checkAirlocks')(async (): Promise<readonly CheckFinding[]> => {
+    const dir = join(project.cwd, AIRLOCK_DIR);
     if (!(await ports.fs.exists(dir))) return [];
     const names = [...(await ports.fs.list(dir))]
       .filter(
@@ -57,7 +50,7 @@ export const checkAirlocks = (
     const probes: Probe[] = [];
     try {
       for (const name of names) {
-        const airlock = `${placement.moduleFolder}/${name}`;
+        const airlock = `${AIRLOCK_DIR}/${name}`;
         const source = await ports.fs.readText(join(project.cwd, airlock));
         if (!EXPORTS_CLASSIFY.test(source)) continue;
         const union = unionName(source);
@@ -71,7 +64,7 @@ export const checkAirlocks = (
           continue;
         }
         const base = name.slice(0, -'.ts'.length);
-        const probe = `${placement.moduleFolder}/${base}${PROBE_SUFFIX}`;
+        const probe = `${AIRLOCK_DIR}/${base}${PROBE_SUFFIX}`;
         await ports.fs.writeText(
           join(project.cwd, probe),
           probeSource(base, union, project.extension),
@@ -79,7 +72,7 @@ export const checkAirlocks = (
         probes.push({ airlock, probe });
       }
       if (probes.length === 0) return findings;
-      const { diagnostics } = await runTsc(project, ports, checking);
+      const { diagnostics } = await runTsc(project, ports);
       for (const { airlock, probe } of probes) {
         const failing = diagnostics.find((diagnostic) => diagnostic.file === probe);
         if (failing === undefined) continue;

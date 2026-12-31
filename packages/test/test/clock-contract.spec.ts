@@ -9,7 +9,6 @@ let current: FakeClock = fakeClock();
 
 clockContract({
   name: 'default clock',
-  zeroSleepHostTimers: 1,
   context: () => ({}),
   pass: hostWait,
   idle: async () => hostWait(20),
@@ -17,7 +16,6 @@ clockContract({
 
 clockContract({
   name: 'fakeClock',
-  zeroSleepHostTimers: 0,
   context: () => {
     current = fakeClock({ now: 1_000 });
     return { clock: current };

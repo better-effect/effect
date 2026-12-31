@@ -46,12 +46,8 @@ function valueHolders({ target, value }: EntryExport, checker: ts.TypeChecker): 
   const type = checker.getNonNullableType(checker.getTypeOfSymbol(target));
   const properties = checker.getPropertiesOfType(type);
   if ((target.flags & ts.SymbolFlags.Class) === 0) return [{ type, properties }];
-  const own = properties.filter(
-    (property) =>
-      target.exports?.has(property.escapedName) === true ||
-      (property.declarations ?? []).some(isStatic),
-  );
-  return [{ type, properties: own }];
+  const statics = properties.filter((property) => (property.declarations ?? []).some(isStatic));
+  return [{ type, properties: statics }];
 }
 
 function asMember(

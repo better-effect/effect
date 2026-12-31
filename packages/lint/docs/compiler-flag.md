@@ -1,6 +1,6 @@
 # CompilerFlag
 
-A TypeScript compiler flag that decides if a rule applies.
+No summary yet.
 
 ```dts
 export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';

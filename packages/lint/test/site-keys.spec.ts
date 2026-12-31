@@ -10,8 +10,6 @@ const OFF_MEMBER_MESSAGES: readonly string[] = [
 ];
 
 const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
-  ['migrate-cache/autoBatch', 'RequestResolver.makeBatched'],
-  ['migrate-cache/autoBatchCall', 'Effect.request'],
   ['migrate-cache/autoCacheGet', 'Cache.get'],
   ['migrate-cache/autoCacheMember', 'Cache.invalidate'],
   ['migrate-cache/autoMemo', 'Cache.makeWith'],
@@ -44,9 +42,6 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-schema/autoMissingKey', 'Schema.annotateKey'],
   ['migrate-schema/autoSchemaError', 'Schema.SchemaError'],
   ['migrate-schema/autoSchemaType', 'Schema.Type'],
-  ['migrate-schema/autoTaggedStruct', 'Schema.Struct'],
-  ['migrate-schema/autoTaggedUnion', 'Schema.Struct'],
-  ['migrate-schema/fallbackFilterAsyncOrGenerator', 'Checks.canThrow'],
   ['migrate-schema/fallbackFilterThrows', 'Checks.canThrow'],
   ['migrate-services/autoLayerEntry', 'Layer.succeed'],
   ['migrate-services/autoLayerMerge', 'Layer.mergeAll'],
@@ -63,9 +58,7 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-time/autoClockMover', 'TestClock'],
   ['migrate-time/autoDuration', 'Duration.millis'],
   ['migrate-time/autoFakeClock', 'TestClock'],
-  ['migrate-time/autoFakeRandom', 'Random.next'],
   ['migrate-time/autoNow', 'Clock.currentTimeMillis'],
-  ['migrate-time/autoRandom', 'Random.next'],
 ];
 
 const keyOf = (id: string): string | undefined =>

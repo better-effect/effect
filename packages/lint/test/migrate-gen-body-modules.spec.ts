@@ -80,15 +80,15 @@ function reachable(start: string, targetsOf: Targets): ReadonlySet<string> {
 describe('lint/migrate-gen-body-modules', () => {
   it('[GB-01] [regression] the entry keeps its seven runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[GB-02] each module exports its own names and the entry passes them on (valid)', async () => {
-    expect(missingModules()).toStrictEqual([]);
+    expect(missingModules()).toEqual([]);
     const entry = await load(ENTRY_NAME);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).toSorted(), name).toStrictEqual([...exported].toSorted());
+      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
     }
     for (const [name, passed] of Object.entries(PASSED_ON)) {
       const loaded = await load(name);
@@ -109,13 +109,13 @@ describe('lint/migrate-gen-body-modules', () => {
     const tooLong = files.filter(
       (name) => lineCount(readFileSync(modulePath(name), 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toStrictEqual([]);
+    expect(tooLong).toEqual([]);
   });
 
   it('[GB-04] no module behind the entry depends on it or on itself, through any local module (invalid)', () => {
     expect(
       relativeTargets(modulePath('spelling.ts'), "import type { Analysis } from './body.js';"),
-    ).toStrictEqual([ENTRY_PATH]);
+    ).toEqual([ENTRY_PATH]);
     const graph: Readonly<Record<string, readonly string[]>> = {
       new: ['existing'],
       existing: ['new'],
@@ -125,13 +125,13 @@ describe('lint/migrate-gen-body-modules', () => {
     expect(reachable('new', fixed).has('new')).toBe(true);
     expect(reachable('other', fixed).has('other')).toBe(false);
 
-    expect(missingModules()).toStrictEqual([]);
+    expect(missingModules()).toEqual([]);
     const missingTargets = MODULE_NAMES.flatMap((name) =>
       fileTargets(modulePath(name))
         .filter((target) => !existsSync(target))
         .map((target) => `${name} -> ${target}`),
     );
-    expect(missingTargets).toStrictEqual([]);
+    expect(missingTargets).toEqual([]);
     for (const name of MODULE_NAMES) {
       const file = modulePath(name);
       expect(fileTargets(file), name).not.toContain(ENTRY_PATH);

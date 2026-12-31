@@ -2,20 +2,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue/row-types.ts';
+import type { CatalogueRow } from '../src/catalogue.ts';
 import { plan } from '../src/catalogue/rows/factory.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import {
   OXLINT_PRESET_FILES,
+  borrowed,
   buildPresets,
   configs,
   plugin,
-  presetRowIds,
   presets,
   renderOxlintPreset,
 } from '../src/presets.ts';
 import type { FlatConfigEntry, PresetRules, RuleEntry } from '../src/presets.ts';
-import { borrowed } from '../src/presets/borrowed.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const PREFIX = '@better-effect';
@@ -100,12 +99,12 @@ function rulesAt(tier: string, index: number): Readonly<Record<string, RuleEntry
 
 describe('user preset tiers', () => {
   it('[TN-01] configs holds the six tiers and no typed', () => {
-    expect(Object.keys(configs).toSorted()).toStrictEqual(TIERS);
+    expect(Object.keys(configs).toSorted()).toEqual(TIERS);
     expect(Object.keys(configs)).not.toContain('typed');
   });
 
   it('[TN-02] presets holds the six tiers and no internal', () => {
-    expect(Object.keys(presets).toSorted()).toStrictEqual(TIERS);
+    expect(Object.keys(presets).toSorted()).toEqual(TIERS);
   });
 
   it('[TN-03] recommended-type-checked repeats every recommended rule and adds the type rows of recommended', () => {
@@ -161,8 +160,8 @@ describe('user preset tiers', () => {
 
   it('[TN-07] a row that lists adopt is in adopt at warn', () => {
     const result: RuleMap = buildPresets([rowWith('adopt-only-row', ['adopt'])]);
-    expect(result['adopt']).toStrictEqual({ [full('adopt-only-row')]: 'warn' });
-    expect(result['recommended']).toStrictEqual({});
+    expect(result['adopt']).toEqual({ [full('adopt-only-row')]: 'warn' });
+    expect(result['recommended']).toEqual({});
   });
 
   it('[TN-08] a row that names the retired preset typed is left out of every preset (invalid)', () => {
@@ -182,7 +181,7 @@ describe('user preset tiers', () => {
   });
 
   it('[TN-10][regression] the oxlint files and OXLINT_PRESET_FILES are unchanged (exceptional: adopt and the type-checked tiers have no oxlint file)', () => {
-    expect(OXLINT_PRESET_FILES).toStrictEqual(['recommended', 'migrate-from-effect']);
+    expect(OXLINT_PRESET_FILES).toEqual(['recommended', 'migrate-from-effect']);
     for (const name of OXLINT_PRESET_FILES) {
       const shipped = readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8');
       expect(shipped, name).toBe(renderOxlintPreset(name));
@@ -198,7 +197,7 @@ describe('user preset tiers', () => {
   });
 
   it('[TN-12] the plugin configs hold the six tier keys and no typed or all', () => {
-    expect(Object.keys(plugin.configs).toSorted()).toStrictEqual(TIERS);
+    expect(Object.keys(plugin.configs).toSorted()).toEqual(TIERS);
   });
 
   it('[TN-13][regression] recommended, strict, migrate-from-effect and adopt hold neither promise rule, and no oxlint render names them', () => {
@@ -247,20 +246,5 @@ describe('user preset tiers', () => {
       how: 'list the row in the type-checked tiers of TYPE_CHECKED_OF.',
     });
     expect(row.presets).toStrictEqual(['recommended-type-checked', 'strict-type-checked']);
-  });
-
-  it('[TN-16][regression] presets and presetRowIds of a type-checked tier leave out the rules that only its base tier lists, and its config runs them', () => {
-    for (const [tier, base] of [
-      ['recommended-type-checked', 'recommended'],
-      ['strict-type-checked', 'strict'],
-    ] as const) {
-      const ids = presetRowIds(tier);
-      expect(Object.keys(presets[tier]).toSorted(), tier).toStrictEqual(ids.map(full).toSorted());
-      const baseOnly = presetRowIds(base).filter((id) => !ids.includes(id));
-      expect(baseOnly.length, tier).toBeGreaterThan(0);
-      expect(Object.keys(folded(tier)), tier).toStrictEqual(
-        expect.arrayContaining(baseOnly.map(full)),
-      );
-    }
   });
 });

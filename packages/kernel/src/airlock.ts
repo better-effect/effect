@@ -6,10 +6,7 @@ import {
   isString,
   propertyOf,
 } from './guards.ts';
-import { settle } from './outcome.ts';
 import { panic } from './panic.ts';
-import { Adoption, ADOPT_RUN } from './internal/abandon.ts';
-import { waitOrAbort } from './internal/abort-wait.ts';
 import { isAborted, monotonicNow, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { retryAfterOf } from './internal/retry-after.ts';
@@ -18,48 +15,15 @@ import type { OpResult } from './result.ts';
 import type { Policy, PolicyInfo, RetryDelay, RetryOnError } from './retry.ts';
 import type { Clock, Op, RunContext } from './types.ts';
 
-/**
- * The options that every `airlock` needs: how it turns a thrown value into a failure.
- *
- * @see https://better-effect.dev/api/core/AirlockBaseOptions
- */
 export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
 }
 
-/**
- * The type of any failure class, whatever arguments its constructor takes.
- *
- * @see https://better-effect.dev/api/core/FailureClass
- */
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
-/**
- * The largest number of retries that `airlock` makes when the caller gives no `times`.
- *
- * @see https://better-effect.dev/api/core/AIRLOCK_RETRY_TIMES
- */
 export const AIRLOCK_RETRY_TIMES = 3;
-
-/**
- * The upper limit, in milliseconds, of the first default wait of `airlock` before a retry.
- *
- * @see https://better-effect.dev/api/core/AIRLOCK_RETRY_BASE
- */
 export const AIRLOCK_RETRY_BASE = 100;
-
-/**
- * The number that multiplies the upper limit of the default wait of `airlock` after each retry.
- *
- * @see https://better-effect.dev/api/core/AIRLOCK_RETRY_FACTOR
- */
 export const AIRLOCK_RETRY_FACTOR = 2;
-
-/**
- * The value, in milliseconds, that the upper limit of the default wait of `airlock` never passes.
- *
- * @see https://better-effect.dev/api/core/AIRLOCK_RETRY_MAX_DELAY
- */
 export const AIRLOCK_RETRY_MAX_DELAY = 2000;
 
 const TIMES_MESSAGE = 'airlock: times must be a count';
@@ -67,23 +31,10 @@ const DELAY_MESSAGE = 'airlock: delay must be whole milliseconds';
 const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
 
-/**
- * The options of `airlock`: how it classifies a thrown value, which failures it retries, how often and how far apart, and whether it abandons a pending call on abort (default: `false`).
- *
- * @see https://better-effect.dev/api/core/AirlockOptions
- */
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
-  readonly abandonOnAbort?: boolean;
   readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
   readonly times?: number;
 } & RetryDelay<NoInfer<E>>;
-
-/**
- * Whether an airlock abandons a pending call when its run signal aborts by default.
- *
- * @see https://better-effect.dev/api/core/DEFAULT_ABANDON_ON_ABORT
- */
-export const DEFAULT_ABANDON_ON_ABORT = false;
 
 interface RetryRules<E> {
   readonly retryOnError: RetryOnError<E> | false;
@@ -92,27 +43,15 @@ interface RetryRules<E> {
   readonly policy: Policy<E> | undefined;
 }
 
-/**
- * Tells whether a failure carries the flag `transient: true`.
- *
- * @see https://better-effect.dev/api/core/isTransient
- */
 export const isTransient = (failure: unknown): boolean =>
   propertyOf(failure, 'transient', isBoolean) === true;
 
-/**
- * The function that `airlock` returns: it turns a call that can throw or reject into an op with typed failures.
- *
- * @see https://better-effect.dev/api/core/Airlock
- */
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
-function isAbortEcho(thrown: unknown, signal: AbortSignal, abandons: boolean): boolean {
+function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
   return (
     isAborted(signal) &&
-    (abandons ||
-      Object.is(thrown, signal.reason) ||
-      (thrown instanceof Error && thrown.name === 'AbortError'))
+    (Object.is(thrown, signal.reason) || (thrown instanceof Error && thrown.name === 'AbortError'))
   );
 }
 
@@ -199,22 +138,8 @@ async function waitedForRetry<E>(
   return true;
 }
 
-function joinAbandoned(ctx: RunContext | undefined, work: Promise<unknown> | undefined): void {
-  if (ctx === undefined || work === undefined) return;
-  const owner: unknown = Reflect.get(ctx, ADOPT_RUN);
-  if (owner instanceof Adoption) {
-    owner.adopt('airlock', settle(async () => ok(await work))({}));
-  }
-}
-
-/**
- * Makes a function that turns a call that can throw or reject into an op, and retries the failures that the options select.
- *
- * @see https://better-effect.dev/api/core/airlock
- */
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
   const { classify, retryOnError = isTransient, times = AIRLOCK_RETRY_TIMES } = options;
-  const abandons = options.abandonOnAbort === true;
   const rules: RetryRules<E> = {
     retryOnError,
     times,
@@ -230,17 +155,10 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
       for (let attempt = 1; ; attempt += 1) {
         signal.throwIfAborted();
         let value: A;
-        let work: Promise<A> | undefined;
         try {
-          if (abandons) {
-            work = Promise.resolve(call(signal));
-            value = await waitOrAbort(work, signal);
-          } else {
-            value = await call(signal);
-          }
+          value = await call(signal);
         } catch (error_) {
-          if (isAbortEcho(error_, signal, abandons)) {
-            joinAbandoned(ctx, work);
+          if (isAbortEcho(error_, signal)) {
             return panic(signal.reason);
           }
           const error = classify(error_);

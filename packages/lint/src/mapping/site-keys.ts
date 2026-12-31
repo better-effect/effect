@@ -1,6 +1,6 @@
-import type { RuleID } from './entry-types.ts';
+import type { RuleId } from '../mapping.ts';
 
-export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Object.freeze({
+export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',
   'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
   'migrate-gen/autoOpContext': 'Effect.gen',
@@ -33,16 +33,12 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-time/autoFakeClock': 'TestClock',
   'migrate-time/autoClockMover': 'TestClock',
   'migrate-time/autoNow': 'Clock.currentTimeMillis',
-  'migrate-time/autoRandom': 'Random.next',
-  'migrate-time/autoFakeRandom': 'Random.next',
   'migrate-time/autoDuration': 'Duration.millis',
   'migrate-combinators/autoFlip': 'Effect.flip',
   'migrate-combinators/autoShield': 'Effect.uninterruptible',
   'migrate-cache/autoMemo': 'Cache.makeWith',
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
-  'migrate-cache/autoBatch': 'RequestResolver.makeBatched',
-  'migrate-cache/autoBatchCall': 'Effect.request',
   'migrate-schema/autoAnnotate': 'Schema.annotate',
   'migrate-schema/autoMissingKey': 'Schema.annotateKey',
   'migrate-schema/autoSchemaType': 'Schema.Type',
@@ -51,12 +47,9 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-schema/autoIssueFormat': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoIssueFormatter': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoSchemaError': 'Schema.SchemaError',
-  'migrate-schema/autoTaggedStruct': 'Schema.Struct',
-  'migrate-schema/autoTaggedUnion': 'Schema.Struct',
   'migrate-schema/autoFilterThrows': 'Checks.canThrow',
   'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
-  'migrate-schema/fallbackFilterAsyncOrGenerator': 'Checks.canThrow',
 });
 
 export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
@@ -65,5 +58,4 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-schema/autoFilterThrows',
   'migrate-schema/autoFilterCheckThrows',
   'migrate-schema/fallbackFilterThrows',
-  'migrate-schema/fallbackFilterAsyncOrGenerator',
 ]);

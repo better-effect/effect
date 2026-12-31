@@ -1,0 +1,24 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../ai-sdlc/tools/pick/tsconfig.lib.json"
+    },
+    {
+      "path": "../otel-report/tsconfig.lib.json"
+    },
+    {
+      "path": "../../kernel/tsconfig.lib.json"
+    }
+  ]
+}

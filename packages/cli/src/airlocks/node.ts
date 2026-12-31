@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process';
-import type { ChildProcess } from 'node:child_process';
 import {
   access,
   lstat,
@@ -19,8 +18,8 @@ import { airlock, causeOf, err, NamedError, ok, panic } from '@better-effect/cor
 import type { Op, Result } from '@better-effect/core';
 import type { EntryKind } from '../dist-scan.ts';
 import { incompleteFileError } from '../atomic-write.ts';
-import { isMissingPath, kindOf, makeParent, stoppedBy } from '../node-support.ts';
-import type { ExecOptions, ExecResult } from '../ports.ts';
+import { isMissingPath, kindOf, makeParent } from '../node-support.ts';
+import type { Exec, ExecResult } from '../ports.ts';
 import { attempt } from './attempt.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
@@ -159,7 +158,7 @@ export const execOp = (
   command: string,
   args: readonly string[],
   cwd: string,
-  options?: ExecOptions,
+  options?: Parameters<Exec['run']>[3],
 ): Op<ExecResult, NodeProcessError> =>
   airlock({
     classify: (thrown: unknown) =>
@@ -169,25 +168,13 @@ export const execOp = (
         cause: thrown,
       }),
     retryOnError: false,
-  })(async () => {
-    const limits: ExecOptions = { ...options };
-    const killSignal = limits.timeout === undefined ? 'SIGTERM' : 'SIGKILL';
-    const { promise, resolve } = Promise.withResolvers<ExecResult>();
-    const child: ChildProcess = execFile(
-      command,
-      [...args],
-      { cwd, ...limits, killSignal },
-      (error, stdout, stderr) => {
-        const failure = typeof error?.code === 'number' ? error.code : 1;
-        const code = error === null ? 0 : failure;
-        const settle = (): void => {
-          resolve({ code, stdout, stderr, ...stoppedBy(error) });
-        };
-        const running =
-          child.pid !== undefined && child.exitCode === null && child.signalCode === null;
-        if (running && limits.signal?.aborted === true) child.once('exit', settle);
-        else settle();
-      },
-    );
-    return promise;
-  });
+  })(
+    async () =>
+      new Promise<ExecResult>((resolve) => {
+        execFile(command, [...args], { cwd, ...options }, (error, stdout, stderr) => {
+          const failure = typeof error?.code === 'number' ? error.code : 1;
+          const code = error === null ? 0 : failure;
+          resolve({ code, stdout, stderr });
+        });
+      }),
+  );

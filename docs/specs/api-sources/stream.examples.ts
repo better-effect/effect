@@ -8,10 +8,10 @@ import type { Result } from "./core.js";
 import { decode, ParseError } from "./schema.js";
 import { channel } from "./sync.js";
 import type { Channel } from "./sync.js";
-import { withSpan } from "./otel.js";
-import { z } from 'zod/mini';
+import { traced } from "./otel.js";
+import * as z from 'zod/mini';
 import {
-  map, filter, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
+  map, filter, mapOp, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
 } from "./stream.js";
 
 // #region ex1
@@ -31,7 +31,7 @@ export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
   op<{ errors: ParseError | LineTooLong | DbError; deps: { db: Db } }>("importLog")(async ({ use, fail }) => {
     const lines = splitLines(body.pipeThrough(new TextDecoderStream()), { maxLength: 64_000, fail });
     const nonBlank = filter(lines, (l) => l.trim() !== "");
-    const entries = map((l: string) => decode(LogEntry)(JSON.parse(l)), { use })(nonBlank);
+    const entries = mapOp(nonBlank, (l) => decode(LogEntry)(JSON.parse(l)), { use });
     await use(forEach(chunk(entries, { size: 500 }), (rows) => insertLogs(rows)));
   });
 // #endregion ex1
@@ -50,7 +50,7 @@ const loadOrder = (id: string) =>
 
 export const totalOf = (ids: AsyncIterable<string>) =>
   op<{ errors: NotFound; deps: { orders: Orders } }>("totalOf")(async ({ use }) => {
-    const orders = map((id: string) => withSpan("orders.load", loadOrder(id)), { concurrency: 8, use })(ids);
+    const orders = mapOp(ids, (id) => traced("orders.load", loadOrder(id)), { concurrency: 8, use });
     let total = 0;
     for await (const o of orders) total += o.total;
     return total;
@@ -86,7 +86,7 @@ export const firstTen = (res: Response) =>
       if (r.kind === "failure") return fail(r.error);
       if (r.kind === "ok") out.push(r.value);
     }
-    return use(collect(map((p: number) => Math.round(p * 100) / 100)(out)));
+    return use(collect(map(out, (p) => Math.round(p * 100) / 100)));
   });
 // #endregion ex4
 
@@ -103,11 +103,11 @@ export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: A
           await use(forEach(events, async (e) => {
             let ch = groups.get(e.user);
             if (ch === undefined) {
-              const fresh = channel<Ev>(16);
+              const fresh = channel<Ev>({ capacity: 16 });
               groups.set(e.user, (ch = fresh));
               group.spawn(op("fresh")(async () => { try { await handle(e.user, fresh); } finally { fresh.close(); } }));
             }
-            await ch.send(e, { signal }); // false once that group's consumer has stopped: the item is dropped
+            await ch.send(e, signal); // false once that group's consumer has stopped: the item is dropped
           }));
         } finally {
           for (const ch of groups.values()) ch.close();
@@ -119,10 +119,13 @@ export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: A
 
 // #region ex6
 // 6. At the edge: drain a pipeline and look at every way it can end.
-const EXIT_CODES = { ok: 0, failure: 1, defect: 2, aborted: 130 } as const;
 export const main = async (src: AsyncIterable<number>) => {
   const outcome = await run(drain(take(src, 1_000)));
-  if (outcome.kind === "defect") console.error(outcome.defect);
-  return EXIT_CODES[outcome.kind];
+  switch (outcome.kind) {
+    case "ok": return 0;
+    case "failure": return 1;
+    case "defect": console.error(outcome.defect); return 2;
+    case "aborted": return 130;
+  }
 };
 // #endregion ex6

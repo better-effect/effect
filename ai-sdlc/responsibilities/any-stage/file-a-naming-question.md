@@ -17,7 +17,7 @@
 
 <do-not>
 
-- Do not file a second question for a key that an issue holds.
+- Do not file more questions in one pass than the limit.
 
 </do-not>
 
@@ -35,5 +35,6 @@
 - `ai-sdlc/common-knowledge/questions/ai-first.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
+- `ai-sdlc/common-knowledge/limits.md`
 
 </knowledge>

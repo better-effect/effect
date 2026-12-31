@@ -1,4 +1,4 @@
-import { GENERATED_ATTRIBUTE } from '@better-effect/tools-pr-size/pr-size';
+import { GENERATED_ATTRIBUTE } from './pr-size-claims.ts';
 
 export const GENERATOR_ATTRIBUTE = 'generator';
 

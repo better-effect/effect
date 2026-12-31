@@ -1,6 +1,6 @@
 # default
 
-The lint plugin with its rules, presets and borrowed rules.
+No summary yet.
 
 ```dts
 export declare const plugin: YagniPlugin;

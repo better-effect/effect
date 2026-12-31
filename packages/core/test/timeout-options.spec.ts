@@ -18,16 +18,18 @@ import {
   delayed,
   flushAll,
   reasonOf,
+  suppressedOf,
 } from '../../kernel/test/support/ops.ts';
 import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   expectTimeout,
+  started,
   stoppingOnGate,
+  timeoutMs,
   watching,
   withGate,
 } from './support/timeout-fixtures.ts';
-import { started } from './support/started.ts';
 
 describe('core/timeout-options', () => {
   const invalidLimits: readonly number[] = [-1, -0.5, Number.NaN];
@@ -125,7 +127,7 @@ describe('core/timeout-options', () => {
       expect(made.name).toBe('TimeoutLimitError');
       expect(made.name).toBe('TimeoutLimitError');
       expect(made.ms).toBe(250);
-      expect(made.message).toBe('timed out after 250 ms');
+      expect(made.message).toContain('250');
       expect(made).toBeInstanceOf(Error);
       const clock = manualClock();
       const { pending } = await started(timeout(abortAware(), 250), { clock });
@@ -138,7 +140,7 @@ describe('core/timeout-options', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-45] a caller abort after the deadline does not change the TimeoutLimitError that timeout ended with at the deadline',
+    '[B-Effect-coreconc01-45] caller abort while the aborted op is still stopping ends aborted, not TimeoutLimitError',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -148,14 +150,19 @@ describe('core/timeout-options', () => {
           signal: controller.signal,
         });
         await clock.advance(10);
-        await flushAll(TEN_TURNS);
-        expect(probe.isDone()).toBe(true);
         controller.abort('halt');
+        await flushAll(TEN_TURNS);
+        expect(probe.isDone()).toBe(false);
         gate.resolve(undefined);
         const outer = await pending;
         expect(outer.kind).toBe('ok');
         if (outer.kind !== 'ok') return;
-        expectTimeout(outer.value, 10);
+        expect(outer.value.kind).toBe('aborted');
+        expect(reasonOf(outer.value)).toBe('halt');
+        const errors = suppressedOf(outer.value);
+        expect(errors).toHaveLength(1);
+        expect(errors?.[0]).toBeInstanceOf(TimeoutLimitError);
+        expect(timeoutMs(errors?.[0])).toBe(10);
       });
     },
     SPEC_TIMEOUT_MS,

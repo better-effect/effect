@@ -5,10 +5,9 @@ import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { flushAll, gate, watch } from './support/async.ts';
-import { defectOf } from './support/outcomes.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, valueOf } from './support/outcomes.ts';
 import { acquire } from './support/resources.ts';
-import { FLUSHES, count, label, marking, tolerate } from './support/provisional-log.ts';
+import { FLUSHES, count, label, marking } from './support/provisional-log.ts';
 
 describe('wire/provisional-release', () => {
   it('[PA-15] [regression] a value that one entry retains after another entry dropped it is not released while the build runs', async () => {
@@ -18,9 +17,8 @@ describe('wire/provisional-release', () => {
     const shared = acquire(log, 'shared');
     let runs = 0;
     const app = wire({
-      a: async (deps: { readonly later: string }) => {
+      a: ({ later: _later }: { readonly later: string }) => {
         runs += 1;
-        await tolerate(() => deps.later);
         log.push(label('a run', runs));
         return runs === 1 ? shared : 'a';
       },
@@ -39,7 +37,7 @@ describe('wire/provisional-release', () => {
     await flushAll(FLUSHES);
     expect(log).toContain('a run 2');
     retainGate.resolve();
-    const outcome = assertOk(await pending);
+    const outcome = valueOf(await pending);
     expect(outcome.b).toBe(shared);
     expect(shared.live).toBe(true);
     expect(count(log, 'release shared')).toBe(0);
@@ -47,7 +45,7 @@ describe('wire/provisional-release', () => {
     expect(count(log, 'release shared')).toBe(1);
   });
 
-  it('[PA-15] [regression] two final keys that return a dropped value keep one registration at the position of the first', async () => {
+  it('[PA-15] two final keys that return a dropped value keep one registration at the position of the first', async () => {
     const log: string[] = [];
     const laterGate = gate();
     const firstGate = gate();
@@ -56,9 +54,8 @@ describe('wire/provisional-release', () => {
     const shared = acquire(log, 'shared');
     let runs = 0;
     const app = wire({
-      a: async (deps: { readonly later: string }) => {
+      a: ({ later: _later }: { readonly later: string }) => {
         runs += 1;
-        await tolerate(() => deps.later);
         log.push(label('a run', runs));
         return runs === 1 ? shared : 'a';
       },
@@ -89,7 +86,7 @@ describe('wire/provisional-release', () => {
     middleGate.resolve();
     await flushAll(FLUSHES);
     lastGate.resolve();
-    const outcome = assertOk(await pending);
+    const outcome = valueOf(await pending);
     expect(outcome.b).toBe(shared);
     expect(outcome.c).toBe(shared);
     expect(shared.live).toBe(true);
@@ -101,7 +98,7 @@ describe('wire/provisional-release', () => {
     ]);
   });
 
-  it('[PA-16] [regression] a value dropped, then stored under another key, then closed over is released once in total', async () => {
+  it('[PA-16] a value dropped, then stored under another key, then closed over is released once in total', async () => {
     const log: string[] = [];
     const laterGate = gate();
     const boomGate = gate();
@@ -109,15 +106,11 @@ describe('wire/provisional-release', () => {
     const shared = acquire(log, 'shared');
     let runs = 0;
     const app = wire({
-      a: async (deps: { readonly later: string }) => {
+      a: ({ later: _later }: { readonly later: string }) => {
         runs += 1;
-        await tolerate(() => deps.later);
         return runs === 1 ? shared : 'a';
       },
-      third: async () => {
-        await flushAll();
-        return shared;
-      },
+      third: () => shared,
       boom: async (): Promise<string> => {
         await boomGate.promise;
         return assert.fail(boom);
@@ -136,7 +129,7 @@ describe('wire/provisional-release', () => {
     expect(count(log, 'release shared')).toBe(1);
   });
 
-  it('[PA-17] [regression] the build is closed with the reason of a final throw before a dropped value is released', async () => {
+  it('[PA-17] the build is closed with the reason of a final throw before a dropped value is released', async () => {
     const log: string[] = [];
     const laterGate = gate();
     const throwGate = gate();
@@ -146,11 +139,10 @@ describe('wire/provisional-release', () => {
     let runs = 0;
     const app = wire({
       client: async (
-        deps: { readonly later: string },
+        { later: _later }: { readonly later: string },
         { signal }: FactoryContext,
       ): Promise<AsyncDisposable | string> => {
         runs += 1;
-        await tolerate(() => deps.later);
         log.push(label('client run', runs));
         if (runs > 1) {
           await throwGate.promise;
@@ -197,12 +189,11 @@ describe('wire/provisional-release', () => {
     const seen: { aborted?: boolean; reason?: unknown } = {};
     let runs = 0;
     const app = wire({
-      a: async (
-        deps: { readonly b: string },
+      a: (
+        { b: _b }: { readonly b: string },
         { signal }: FactoryContext,
-      ): Promise<AsyncDisposable | string> => {
+      ): AsyncDisposable | string => {
         runs += 1;
-        await tolerate(() => deps.b);
         log.push(label('a run', runs));
         if (runs > 1) return 'a';
         return {
@@ -234,17 +225,16 @@ describe('wire/provisional-release', () => {
     expect(count(log, 'release a 1')).toBe(1);
   });
 
-  it('[PA-17] [regression] a provisional value created before the own park of the entry finds a cycle is released once', async () => {
+  it('[PA-17] a provisional value created before the own park of the entry finds a cycle is released once', async () => {
     const log: string[] = [];
     const disposal = gate();
     const aReturns = gate();
     const seen: { aborted?: boolean; reason?: unknown } = {};
     const app = wire({
       a: async (
-        deps: { readonly b: string },
+        { b: _b }: { readonly b: string },
         { signal }: FactoryContext,
       ): Promise<AsyncDisposable> => {
-        await tolerate(() => deps.b);
         await aReturns.promise;
         return {
           [Symbol.asyncDispose]: async () => {
@@ -271,7 +261,7 @@ describe('wire/provisional-release', () => {
     expect(count(log, 'release a 1')).toBe(1);
   });
 
-  it('[PA-18] [regression] a dropped value that another entry returns after the closure is released once in total', async () => {
+  it('[PA-18] a dropped value that another entry returns after the closure is released once in total', async () => {
     const log: string[] = [];
     const laterGate = gate();
     const lateReturn = gate();
@@ -279,19 +269,15 @@ describe('wire/provisional-release', () => {
     const shared = acquire(log, 'shared');
     let runs = 0;
     const app = wire({
-      a: async (deps: { readonly later: string }) => {
+      a: ({ later: _later }: { readonly later: string }) => {
         runs += 1;
-        await tolerate(() => deps.later);
         return runs === 1 ? shared : 'a';
       },
       b: async () => {
         await lateReturn.promise;
         return shared;
       },
-      boom: async (): Promise<string> => {
-        await flushAll();
-        return assert.fail(boom);
-      },
+      boom: (): string => assert.fail(boom),
       later: async () => {
         await laterGate.promise;
         return 'later';

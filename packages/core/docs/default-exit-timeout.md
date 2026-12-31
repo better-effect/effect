@@ -1,6 +1,6 @@
 # DEFAULT_EXIT_TIMEOUT
 
-The most milliseconds that the shutdown of `runMain` may take when the options have no `exitTimeout`.
+No summary yet.
 
 ```dts
 export declare const DEFAULT_EXIT_TIMEOUT = 10000;

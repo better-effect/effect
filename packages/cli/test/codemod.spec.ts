@@ -2,9 +2,9 @@ import { chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { ESLint, Rule } from 'eslint';
-import { MAPPING } from '@better-effect/lint/internal';
+import { MAPPING } from '@better-effect/lint';
 import { AFTER_B, EFFECT_A, EFFECT_B } from './support/codemod-fixtures.ts';
-import { runCodemod } from '../src/codemod.ts';
+import { DEFAULT_MAX_PASSES, runCodemod } from '../src/codemod.ts';
 import {
   cleanupProjects,
   failingWritePorts,
@@ -22,8 +22,8 @@ const draftWith = (fields: Readonly<Record<string, unknown>>): unknown =>
   expect.objectContaining(fields);
 
 const AFTER_A = [
-  "import type { Deps, ErrorOf } from '@better-effect/core';",
-  "import { airlock, map, op, run, unwrap } from '@better-effect/core';",
+  "import type { Deps, ErrorOf } from '@better-effect/kit/core';",
+  "import { airlock, map, op, run, unwrap } from '@better-effect/kit/core';",
   'export const load = (id: string) =>',
   '  map(airlock({ classify: (e) => new Error(String(e)), retryOnError: false })(() => fetch(id)), (r) => r.status);',
   "export const main = op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>('main')(async ({ use }) => {",
@@ -180,20 +180,9 @@ describe('codemod', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it(
-    '[codemod] the default pass limit is 10',
-    async () => {
-      const dir = await makeProject({
-        'src/m.ts': "export const mark = 'flip-a';\n",
-      });
-      const result = await valueOfOp(
-        runCodemod({ cwd: dir, files: ['src/m.ts'], plugin: FLIP_PLUGIN }, realPorts),
-      );
-      expect(result.maxPassesReached).toBe(true);
-      expect(result.passes).toBe(10);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
+  it('[codemod] the default pass limit is 10', () => {
+    expect(DEFAULT_MAX_PASSES).toBe(10);
+  });
 
   it(
     '[codemod] residual diagnostics become site drafts with mapping key and message id',

@@ -1,6 +1,6 @@
 # QualifiedRuleName
 
-The name of a rule with the plugin prefix, as a lint config writes it.
+No summary yet.
 
 ```dts
 export type QualifiedRuleName = `@better-effect/${RuleName}`;

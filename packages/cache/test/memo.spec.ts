@@ -86,8 +86,9 @@ describe('cache/memo', () => {
         const slow = (key: string): Op<number> =>
           op('slow')(async (ctx) => {
             await Promise.resolve();
-            const o = await call(l.factory(key), { signal: ctx.signal });
-            return o.kind === 'ok' ? o.value : 0;
+            return call(l.factory(key), { signal: ctx.signal }).then((o) =>
+              o.kind === 'ok' ? o.value : 0,
+            );
           });
         const m = memo(slow, { key: id, capacity: 1 });
         const started = performance.now();

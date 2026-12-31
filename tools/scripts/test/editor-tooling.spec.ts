@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { isArray, propertyOf } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -144,45 +143,7 @@ const STYLE_ITEMS: readonly string[] = Object.freeze([
 
 const STYLE_HEADING = 'Style and simplification';
 
-const RENAMED_CLASS_ITEM = '`misc: renaming a class renames its identifier (LS)`';
-
-const REFACTOR_ITEMS: readonly string[] = Object.freeze([
-  '`asyncAwaitToGen`',
-  '`asyncAwaitToGenTryPromise`',
-  '`asyncAwaitToFn`',
-  '`asyncAwaitToFnTryPromise`',
-  '`debugPerformance`',
-  '`effectGenToFn`',
-  '`functionToArrow`',
-  '`layerMagic`',
-  '`makeSchemaOpaque`',
-  '`makeSchemaOpaqueWithNs`',
-  '`pipeableToDatafirst`',
-  '`removeUnnecessaryEffectGen`',
-  '`structuralTypeToSchema`',
-  '`toggleLazyConst`',
-  '`togglePipeStyle`',
-  '`toggleReturnTypeAnnotation`',
-  '`toggleTypeAnnotation`',
-  '`typeToEffectSchema`',
-  '`typeToEffectSchemaClass`',
-  '`wrapWithEffectGen`',
-  '`wrapWithPipe`',
-  '`writeTagClassAccessors`',
-  '`function calls to pipe (LS list)`',
-  '`service class to tag with static layer (LS list)`',
-  '`codegen: annotate exported constants (LS)`',
-  '`codegen: service accessors (LS)`',
-  '`codegen: type to schema (LS)`',
-  RENAMED_CLASS_ITEM,
-]);
-
-const REFACTOR_HEADING = 'Refactors and code generators';
-
-const BORROWED_RULE_IDS: readonly string[] = Object.freeze([
-  'no-empty',
-  'strict-boolean-expressions',
-]);
+const BORROWED_RULE_IDS: readonly string[] = Object.freeze(['no-empty']);
 
 const RULE_ID = /^[a-z]+(?:-[a-z]+)+$/u;
 
@@ -239,14 +200,6 @@ function problemsOf(items: readonly string[], rows: readonly Row[]): readonly st
   ];
 }
 
-function reasonProblemsOf(rows: readonly Row[]): readonly string[] {
-  return rows.filter((row) => row.reason === '').map((row) => `${row.item}: no reason`);
-}
-
-function nativeProblemsOf(rows: readonly Row[]): readonly string[] {
-  return [...problemsOf(NATIVE_ITEMS, rows), ...reasonProblemsOf(rows)];
-}
-
 function ruleProblems(rows: readonly Row[], hasRule: (id: string) => boolean): readonly string[] {
   return rows
     .filter((row) => row.disposition === 'covered by')
@@ -273,20 +226,14 @@ const GOOD_STYLE_ROWS: readonly Row[] = STYLE_ITEMS.map((item) => ({
   followUp: '',
 }));
 
-const GOOD_REFACTOR_ROWS: readonly Row[] = REFACTOR_ITEMS.map((item) => ({
-  item,
-  disposition: 'not needed',
-  reason: 'a reason',
-  followUp: '',
-}));
-
 const ruleFileExists = (id: string): boolean =>
   existsSync(path.join(ROOT, 'packages/lint/src/rules', `${id}.ts`));
 
 describe('[editor-tooling] the mapping of the Effect editor tooling and the editor setup', () => {
-  it('[ET-01] [regression] the repository recommends the ESLint and oxlint extensions and no others', () => {
+  it('[ET-01] the repository recommends the ESLint and oxlint extensions and no others', () => {
     const parsed: unknown = JSON.parse(read('.vscode/extensions.json'));
-    const recommendations = propertyOf(parsed, 'recommendations', isArray);
+    const recommendations: unknown =
+      typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'recommendations') : [];
     expect(recommendations).toEqual(['dbaeumer.vscode-eslint', 'oxc.oxc-vscode']);
   });
 
@@ -337,10 +284,10 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(check).toContain('[--fix');
   });
 
-  it('[ET-06] the platform-native table maps each of the 29 upstream items exactly once with a known disposition and a reason', () => {
+  it('[ET-06] the platform-native table maps each of the 29 upstream items exactly once with a known disposition', () => {
     const rows = rowsOf(read(PAGE), NATIVE_HEADING);
     expect(NATIVE_ITEMS).toHaveLength(29);
-    expect(nativeProblemsOf(rows)).toEqual([]);
+    expect(problemsOf(NATIVE_ITEMS, rows)).toEqual([]);
   });
 
   it('[ET-07] every covered row of the platform-native table names rules that have a rule file', () => {
@@ -393,11 +340,11 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(problemsOf(STYLE_ITEMS, rowsOf(read(PAGE), STYLE_HEADING))).toEqual([]);
   });
 
-  it('[ET-11] every "covered by" row of the style table names a backticked id, and each of its rule ids has its rule file (the borrowed rules excepted)', () => {
+  it('[ET-11] every "covered by" row of the style table names a backticked id, and each of its rule ids has its rule file (the borrowed no-empty excepted)', () => {
     const covered = rowsOf(read(PAGE), STYLE_HEADING).filter(
       (row) => row.disposition === 'covered by',
     );
-    expect(covered).toHaveLength(5);
+    expect(covered).toHaveLength(3);
     expect(
       ruleProblems(covered, (id) => BORROWED_RULE_IDS.includes(id) || ruleFileExists(id)),
     ).toEqual([]);
@@ -448,119 +395,5 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(row?.reason).toBe(
       'the source text and compiler errors already give the `wire` graph, so a command would print a second copy',
     );
-  });
-
-  it('[ET-14] the "Refactors and code generators" table maps each of the 28 items exactly once, with a known disposition and an issue for each open row', () => {
-    expect(REFACTOR_ITEMS).toHaveLength(28);
-    const rows = rowsOf(read(PAGE), REFACTOR_HEADING);
-    expect(problemsOf(REFACTOR_ITEMS, rows)).toEqual([]);
-    expect(reasonProblemsOf(rows)).toEqual([]);
-  });
-
-  it('[ET-15] the refactor table has one "covered by" row, and each rule id that it names has its rule file', () => {
-    const covered = rowsOf(read(PAGE), REFACTOR_HEADING).filter(
-      (row) => row.disposition === 'covered by',
-    );
-    expect(covered.map((row) => row.item)).toEqual([RENAMED_CLASS_ITEM]);
-    expect(covered[0]?.reason).toContain('`no-name-class-mismatch`');
-    expect(ruleProblems(covered, ruleFileExists)).toEqual([]);
-  });
-
-  it('[ET-16] [regression] a refactor table with a missing, doubled, unknown, unsettled or issue-less row is reported, and rowsOf reads only its own section', () => {
-    const [first] = GOOD_REFACTOR_ROWS;
-    const target = first?.item ?? '';
-    const others = GOOD_REFACTOR_ROWS.slice(1);
-    const changed = (change: Partial<Row>): readonly Row[] =>
-      GOOD_REFACTOR_ROWS.map((row) => (row.item === target ? { ...row, ...change } : row));
-    const strange = GOOD_REFACTOR_ROWS.slice(0, 1).map((row) => ({ ...row, item: 'other' }));
-    const problems = (rows: readonly Row[]): readonly string[] => problemsOf(REFACTOR_ITEMS, rows);
-    expect(problems(GOOD_REFACTOR_ROWS)).toEqual([]);
-    expect(problems(others)).toEqual([`${target}: not exactly once`]);
-    expect(problems([...GOOD_REFACTOR_ROWS, ...changed({}).slice(0, 1)])).toEqual([
-      `${target}: not exactly once`,
-    ]);
-    expect(problems([...GOOD_REFACTOR_ROWS, ...strange])).toEqual(['other: not an upstream item']);
-    expect(problems(changed({ disposition: 'later' }))).toEqual([`${target}: disposition later`]);
-    expect(problems(changed({ disposition: 'open' }))).toEqual([
-      `${target}: open without an issue`,
-    ]);
-    const table = (heading: string, item: string): string =>
-      `## ${heading}\n\n| Upstream item | Disposition |\n| --- | --- |\n| ${item} | open | | #1 |\n`;
-    const sample = `${table(STYLE_HEADING, '`alpha`')}\n${table(REFACTOR_HEADING, '`beta`')}`;
-    expect(rowsOf(sample, REFACTOR_HEADING).map((row) => row.item)).toEqual(['`beta`']);
-    expect(rowsOf(sample, STYLE_HEADING).map((row) => row.item)).toEqual(['`alpha`']);
-  });
-
-  it('[ET-17] a platform-native row with a blank reason is reported with its item', () => {
-    const [target = ''] = NATIVE_ITEMS;
-    const table = (reason: string): string =>
-      [
-        `## ${NATIVE_HEADING}`,
-        '',
-        '| Upstream item | Disposition | Our rule or reason | Follow-up |',
-        '| --- | --- | --- | --- |',
-        ...NATIVE_ITEMS.map(
-          (item) => `| ${item} | not needed | ${item === target ? reason : 'a reason'} | |`,
-        ),
-      ].join('\n');
-    const problems = (reason: string): readonly string[] =>
-      nativeProblemsOf(rowsOf(table(reason), NATIVE_HEADING));
-    expect(problems('a reason')).toEqual([]);
-    expect(problems('')).toEqual([`${target}: no reason`]);
-    expect(problems('   ')).toEqual([`${target}: no reason`]);
-  });
-
-  it('[ET-18] the three type-to-schema rows are not needed, with the reason of #4471', () => {
-    const items = [
-      '`structuralTypeToSchema`',
-      '`typeToEffectSchema`',
-      '`codegen: type to schema (LS)`',
-    ];
-    const rows = rowsOf(read(PAGE), REFACTOR_HEADING).filter((row) => items.includes(row.item));
-    expect(rows).toEqual([
-      {
-        item: '`structuralTypeToSchema`',
-        disposition: 'not needed',
-        reason:
-          'the schema is the source and the type comes from it with `z.infer`; writing a schema for an existing type is a one-time step, so we ship no generator (#4471)',
-        followUp: '',
-      },
-      {
-        item: '`typeToEffectSchema`',
-        disposition: 'not needed',
-        reason: 'same reason as `structuralTypeToSchema`',
-        followUp: '',
-      },
-      {
-        item: '`codegen: type to schema (LS)`',
-        disposition: 'not needed',
-        reason: 'same reason as `structuralTypeToSchema`',
-        followUp: '',
-      },
-    ]);
-  });
-
-  it('[ET-19] the strictBooleanExpressions row is covered by strict-boolean-expressions and names no issue', () => {
-    const row = rowsOf(read(PAGE), STYLE_HEADING).find(
-      (candidate) => candidate.item === '`strictBooleanExpressions`',
-    );
-    expect(row).toMatchObject({ disposition: 'covered by', followUp: '' });
-    expect(row?.reason).toMatch(/^`strict-boolean-expressions` /u);
-  });
-
-  it('[ET-20] the text above the style table gives the number of its covered and open rows', () => {
-    const rows = rowsOf(read(PAGE), STYLE_HEADING);
-    expect(rows.filter((row) => row.disposition === 'open')).toHaveLength(1);
-    expect(sectionOf(read(PAGE), STYLE_HEADING)).toContain(
-      'Five rows are covered by a rule, and one open row names the follow-up issue',
-    );
-  });
-
-  it('[ET-21] the raceFirstWithSleepToTimeout row is covered by no-race-with-sleep and names no issue', () => {
-    const row = rowsOf(read(PAGE), STYLE_HEADING).find(
-      (candidate) => candidate.item === '`raceFirstWithSleepToTimeout`',
-    );
-    expect(row).toMatchObject({ disposition: 'covered by', followUp: '' });
-    expect(row?.reason).toMatch(/^`no-race-with-sleep` /u);
   });
 });

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { formatFinding, publicEntries } from '../lint-api.ts';
-import type { PublicApi } from '../lint-api-types.ts';
+import type { PublicApi } from '../lint-api.ts';
 import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -23,10 +23,7 @@ import {
   shippedEntries,
   sourceShape,
 } from './support/lint-api-spec-helpers.ts';
-import {
-  createFixtureRoot,
-  removeFixtureRoots,
-} from '@better-effect/tools-test-support/lint-api-root';
+import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { entriesOk, reportOk } from './support/lint-api-entries.ts';
 
 describe('lint-api', () => {

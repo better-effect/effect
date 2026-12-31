@@ -8,9 +8,9 @@ import type {
   ApiRule,
   PublicApi,
   PublicSignature,
-} from '../../lint-api-types.ts';
-import { createFixtureRoot } from '@better-effect/tools-test-support/lint-api-root';
-import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
+} from '../../lint-api.ts';
+import { createFixtureRoot } from './lint-api-root.ts';
+import type { FixturePackage } from './lint-api-root.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');

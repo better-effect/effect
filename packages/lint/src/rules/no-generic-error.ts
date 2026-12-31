@@ -1,10 +1,11 @@
-import type { Definition, Node } from '@oxlint/plugins';
+import type { Definition, Node, Reference, Scope } from '@oxlint/plugins';
+import { messagesOf } from '../catalogue.ts';
 import { asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isUnderRootDir } from '../kit/edges.ts';
-import { referenceTo, scopeAt } from '../kit/node-guards.ts';
+import { scopeAt } from '../kit/node-guards.ts';
 import { GLOBAL_HOLDERS } from '../kit/platform-globals.ts';
 import { isTestFile } from '../kit/test-file.ts';
 
@@ -38,6 +39,16 @@ const GENERIC_ERROR_NAMES: ReadonlySet<string> = new Set([GENERIC_ERROR_NAME]);
 const TYPE_DEFINITIONS: ReadonlySet<string> = new Set(['Type']);
 
 const bindsValue = (definition: Definition): boolean => !TYPE_DEFINITIONS.has(definition.type);
+
+function referenceTo(identifier: unknown, innermost: Scope | null): Reference | undefined {
+  for (let scope: Scope | null = innermost; scope !== null; scope = scope.upper) {
+    const found = scope.references.find(
+      (candidate: Reference) => candidate.identifier === identifier,
+    );
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
 
 function classNameOf(node: NodeRecord): string {
   const own = identifierName(node['id']);
@@ -73,7 +84,9 @@ export const noGenericErrorRule: YagniRule = Object.freeze(
         description:
           'Report a bare Error built in non-test code, and a class that extends a platform error class; declare a NamedError class instead.',
       },
+      messages: messagesOf('no-generic-error'),
     },
+    defaultOptions: [DEFAULT_NO_GENERIC_ERROR_OPTIONS],
     createOnce: (context) => {
       let exempt = false;
       let kernel = false;

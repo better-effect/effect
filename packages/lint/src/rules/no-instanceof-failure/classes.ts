@@ -1,12 +1,9 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../../kit/better-effect-imports.ts';
-import { failureBaseOf, isValueDefinition, valueVariable } from '../../kit/const-base.ts';
-import type { BetterEffectImports, FailureBase } from '../../kit/const-base.ts';
-import { scopeOf } from '../../kit/imports.ts';
-import { nodeKey } from '../../kit/local-binding.ts';
-import { listOf, visibleVariable } from '../../kit/node-guards.ts';
+import { taggedHeritage } from '../../kit/failure-tag.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 export const TIMEOUT_TAG = 'TimeoutLimitError';
 
@@ -15,17 +12,13 @@ export interface FailureClass {
   readonly derived: boolean;
 }
 
-export interface FailureClasses {
-  readonly at: (scope: Scope | null, name: string) => FailureClass | undefined;
-  readonly visibleFrom: (scope: Scope | null) => ReadonlyMap<string, FailureClass>;
+function classId(node: NodeRecord): string | undefined {
+  const id = node['id'];
+  return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
 }
 
-type BaseOf = (cls: NodeRecord) => FailureBase | undefined;
-
-interface Registry {
-  readonly listed: ReadonlyMap<string, FailureClass>;
-  readonly imported: ReadonlyMap<string, FailureClass>;
-  readonly declared: Map<string, FailureClass>;
+function heritageOf(cls: NodeRecord, program: Node): NodeRecord | undefined {
+  return taggedHeritage(cls, betterEffectNames(program), betterEffectNamespaces(program));
 }
 
 function declaredClasses(program: Node): readonly NodeRecord[] {
@@ -38,107 +31,47 @@ function declaredClasses(program: Node): readonly NodeRecord[] {
   return found;
 }
 
-function isImportDefinition(definition: { readonly type: string }): boolean {
-  return definition.type === 'ImportBinding';
-}
-
-function isTypeName(scope: Scope | null, name: string): boolean {
-  const nearest = visibleVariable(scope, name);
-  if (nearest === undefined || nearest.defs.length === 0) return false;
-  return !nearest.defs.some(isValueDefinition);
-}
-
-function classAt(
-  { listed, imported, declared }: Registry,
-  scope: Scope | null,
-  name: string,
-): FailureClass | undefined {
-  const variable = valueVariable(scope, name);
-  const node: unknown = variable?.defs.find(({ type }) => type === 'ClassName')?.node;
-  if (isRecord(node)) return declared.get(nodeKey(node)) ?? listed.get(name);
-  if (variable?.defs.some(isImportDefinition) === true) return imported.get(name);
-  return listed.get(name);
-}
-
 function addTaggedClasses(
-  { declared }: Registry,
+  found: Map<string, FailureClass>,
   classes: readonly NodeRecord[],
-  baseOf: BaseOf,
+  program: Node,
 ): void {
   for (const cls of classes) {
-    const base = baseOf(cls);
-    if (base === undefined) continue;
-    const first: unknown = listOf(base.call['arguments'])[0];
-    const tag = base.shared ? undefined : stringTextOf(first);
-    declared.set(nodeKey(cls), { tag, derived: false });
+    const name = classId(cls);
+    const call = heritageOf(cls, program);
+    if (name === undefined || call === undefined) continue;
+    const args = call['arguments'];
+    const first: unknown = listOf(args)[0];
+    found.set(name, { tag: stringTextOf(first), derived: false });
   }
 }
 
-function addDerived(
-  context: Context,
-  registry: Registry,
-  cls: NodeRecord,
-  baseOf: BaseOf,
-): boolean {
-  const key = nodeKey(cls);
+function addDerived(found: Map<string, FailureClass>, cls: NodeRecord, program: Node): boolean {
+  const name = classId(cls);
   const base = cls['superClass'];
-  if (registry.declared.get(key)?.derived === true) return false;
+  if (name === undefined || found.get(name)?.derived === true) return false;
   if (!isRecord(base) || base['type'] !== 'Identifier') return false;
-  const parent = classAt(registry, scopeOf(context, base), String(base['name']));
-  if (parent === undefined || baseOf(cls) !== undefined) return false;
-  registry.declared.set(key, { tag: undefined, derived: true });
+  if (!found.has(String(base['name'])) || heritageOf(cls, program) !== undefined) return false;
+  found.set(name, { tag: undefined, derived: true });
   return true;
 }
 
-function registryOf(timeoutNames: readonly string[], listed: readonly string[]): Registry {
-  const plain: FailureClass = { tag: undefined, derived: false };
-  const timeout: FailureClass = { tag: TIMEOUT_TAG, derived: false };
-  const configured = new Map(listed.map((name) => [name, plain]));
-  const imported = new Map([
-    ...configured,
-    ...timeoutNames.map((name) => [name, timeout] as const),
-  ]);
-  return { listed: configured, imported, declared: new Map() };
-}
-
-function visibleClasses(
-  registry: Registry,
-  names: ReadonlySet<string>,
-  scope: Scope | null,
-): ReadonlyMap<string, FailureClass> {
-  const found = new Map<string, FailureClass>();
-  for (const name of names) {
-    const visible = isTypeName(scope, name) ? undefined : classAt(registry, scope, name);
-    if (visible !== undefined) found.set(name, visible);
-  }
-  return found;
-}
-
 export function failureClassesOf(
-  context: Context,
   program: Node,
   timeoutNames: readonly string[],
   listed: readonly string[],
-): FailureClasses {
-  const imports: BetterEffectImports = {
-    names: betterEffectNames(program),
-    namespaces: betterEffectNamespaces(program),
-  };
-  const baseOf: BaseOf = (cls) => failureBaseOf(context, cls, imports);
-  const registry = registryOf(timeoutNames, listed);
+): ReadonlyMap<string, FailureClass> {
+  const found = new Map<string, FailureClass>();
+  for (const name of listed) found.set(name, { tag: undefined, derived: false });
+  for (const local of timeoutNames) found.set(local, { tag: TIMEOUT_TAG, derived: false });
   const classes = declaredClasses(program);
-  addTaggedClasses(registry, classes, baseOf);
+  addTaggedClasses(found, classes, program);
   let changed = true;
   while (changed) {
     changed = false;
     for (const cls of classes) {
-      if (addDerived(context, registry, cls, baseOf)) changed = true;
+      if (addDerived(found, cls, program)) changed = true;
     }
   }
-  const ids = classes.map((cls) => cls['id']).filter(isRecord);
-  const names = new Set([...registry.imported.keys(), ...ids.map((id) => String(id['name']))]);
-  return {
-    at: (scope, name) => classAt(registry, scope, name),
-    visibleFrom: (scope) => visibleClasses(registry, names, scope),
-  };
+  return found;
 }

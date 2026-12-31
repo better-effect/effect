@@ -109,7 +109,7 @@ Arbitrary-precision decimals are a fine thing to need and an odd thing to get fr
 
 - Nothing to install: `bigint` minor units plus `Intl.NumberFormat` cover most money code.
 - [decimal.js](https://www.npmjs.com/package/decimal.js): Arbitrary-precision decimal arithmetic with rounding modes. Immutable values, no runtime of its own, runs on every runtime listed in C-02; MIT.
-- [bignumber.js](https://www.npmjs.com/package/bignumber.js): The default of the migration. Decimal places and rounding mode are settings; immutable values, no dependencies; MIT.
+- [big.js](https://www.npmjs.com/package/big.js): Smaller decimal library for plain arithmetic. A few kB, enough for prices and rates; MIT.
 - [dinero.js](https://www.npmjs.com/package/dinero.js): Money values with currency and allocation. When the domain is money rather than numbers; immutable, plain functions; MIT.
 
 ## Notes and gaps

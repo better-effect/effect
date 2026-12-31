@@ -1,23 +1,22 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { flushAll, gate } from './support/async.ts';
-import { defectOf } from './support/outcomes.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, valueOf } from './support/outcomes.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 import type { Res } from './support/resources.ts';
 import { FLUSHES, count, label, marking, releasable, tolerate } from './support/provisional-log.ts';
 
 describe('wire/provisional-release', () => {
-  it('[PA-01] [regression] a dropped provisional value is released once at the end of the build, before the outcome', async () => {
+  it('[PA-01] a dropped provisional value is released once at the end of the build, before the outcome', async () => {
     const log: string[] = [];
     const configGate = gate();
     let runs = 0;
     const app = wire({
-      client: async (deps: { readonly config: string }) => {
+      client: ({ config: _config }: { readonly config: string }) => {
         runs += 1;
-        await tolerate(() => deps.config);
         return acquire(log, label('client', runs));
       },
       config: async () => {
@@ -37,7 +36,7 @@ describe('wire/provisional-release', () => {
       'release client 1',
       'outcome',
     ]);
-    expect(assertOk(outcome).client.name).toBe('client 2');
+    expect(valueOf(outcome).client.name).toBe('client 2');
     await app[Symbol.asyncDispose]();
     expect(log.slice(5)).toEqual(['release client 2']);
   });
@@ -76,19 +75,18 @@ describe('wire/provisional-release', () => {
       'release client 2',
       'outcome',
     ]);
-    expect(assertOk(outcome).client.name).toBe('client 3');
+    expect(valueOf(outcome).client.name).toBe('client 3');
     await app[Symbol.asyncDispose]();
     expect(log.slice(6)).toEqual(['release client 3']);
   });
 
-  it('[PA-03] [regression] a dropped value with only a synchronous disposal is released too, once', async () => {
+  it('[PA-03] a dropped value with only a synchronous disposal is released too, once', async () => {
     const log: string[] = [];
     const configGate = gate();
     let runs = 0;
     const app = wire({
-      client: async (deps: { readonly config: string }) => {
+      client: ({ config: _config }: { readonly config: string }) => {
         runs += 1;
-        await tolerate(() => deps.config);
         return runs === 1 ? releasable(log, 'sync 1') : 'client';
       },
       config: async () => {
@@ -99,7 +97,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     expect(log).toEqual(['acquire sync 1', 'release sync 1', 'outcome']);
   });
 
@@ -108,9 +106,8 @@ describe('wire/provisional-release', () => {
     const configGate = gate();
     let runs = 0;
     const app = wire({
-      client: async (deps: { readonly config: string }) => {
+      client: ({ config: _config }: { readonly config: string }) => {
         runs += 1;
-        await tolerate(() => deps.config);
         if (runs === 1) return assert.fail(new Error('provisional'));
         return acquire(log, label('client', runs));
       },
@@ -122,7 +119,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     expect(runs).toBe(2);
     expect(log).toEqual(['acquire client 2', 'outcome']);
   });
@@ -133,9 +130,8 @@ describe('wire/provisional-release', () => {
     const returned: unknown[] = [{ plain: true }, 7, undefined];
     let runs = 0;
     const app = wire({
-      client: async (deps: { readonly config: string }) => {
+      client: ({ config: _config }: { readonly config: string }) => {
         runs += 1;
-        await tolerate(() => deps.config);
         return returned[runs - 1] ?? acquire(log, 'client');
       },
       config: async () => {
@@ -146,7 +142,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     await flushAll();
     expect(log).toEqual(['outcome']);
   });
@@ -172,23 +168,22 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    const outcome = assertOk(await pending);
+    const outcome = valueOf(await pending);
     expect(outcome.earlier.live).toBe(true);
     expect(log).toEqual(['acquire earlier', 'acquire client', 'outcome']);
     await app[Symbol.asyncDispose]();
     expect(log.slice(3)).toEqual(['release client', 'release earlier']);
   });
 
-  it('[PA-07] [regression] a dropped value whose disposal throws ends the build as a defect, and the built entries are disposed in reverse order', async () => {
+  it('[PA-07] a dropped value whose disposal throws ends the build as a defect, and the built entries are disposed in reverse order', async () => {
     const log: string[] = [];
     const configGate = gate();
     const boom = new Error('dispose failed');
     let runs = 0;
     const app = wire({
       earlier: () => acquire(log, 'earlier'),
-      client: async (deps: { readonly config: string }) => {
+      client: ({ config: _config }: { readonly config: string }) => {
         runs += 1;
-        await tolerate(() => deps.config);
         return runs === 1 ? failingRelease(log, 'client 1', boom) : acquire(log, 'client 2');
       },
       config: async () => {
@@ -217,10 +212,8 @@ describe('wire/provisional-release', () => {
     const boomGate = gate();
     const boom = new Error('boom');
     const app = wire({
-      client: async (deps: { readonly config: string }) => {
-        await tolerate(() => deps.config);
-        return failingRelease(log, 'client 1', new Error('dispose failed'));
-      },
+      client: ({ config: _config }: { readonly config: string }) =>
+        failingRelease(log, 'client 1', new Error('dispose failed')),
       config: async () => {
         await configGate.promise;
         return 'cfg';

@@ -10,7 +10,7 @@
 <do>
 
 - Find the open event issues with <action>tracker:list-event-issues</action>.
-- For each one with a check command, ask the director to run the command once, and read its report.
+- For each one with a check command, run the command once.
 - When the result is the result that the body names as "happened", close the issue with the output: <action>tracker:close-event</action>.
 - When the result is another one, or the command fails, leave the issue open.
 
@@ -20,7 +20,7 @@
 
 - Do not close an event issue that has no check command.
 - Do not close an event issue that only the owner can call.
-- Ask for no command that changes anything outside a worktree.
+- Do not run a command that changes anything outside your worktree.
 
 </do-not>
 

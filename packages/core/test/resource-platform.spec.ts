@@ -17,8 +17,7 @@ import {
   untilAborted,
 } from '../../kernel/test/support/ops.ts';
 import { resource } from '../src/resource.ts';
-import { SPEC_TIMEOUT_MS, handleOf, keep, usingBlock } from './support/resource.ts';
-import { started } from './support/started.ts';
+import { SPEC_TIMEOUT_MS, handleOf, keep, started, usingBlock } from './support/resource.ts';
 
 interface TempParent extends AsyncDisposable {
   readonly path: string;

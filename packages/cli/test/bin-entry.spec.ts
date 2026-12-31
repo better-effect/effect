@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { scanBuiltText } from '../src/dist-scan.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { exitCodeOf } from '../src/main.ts';
@@ -59,7 +58,7 @@ describe('the cli bin entry', () => {
   it('[BE-04] [regression] a rejection value that cannot be turned into text still gets one report line', async () => {
     const reports: string[] = [];
     const pending = Promise.reject(unshowable());
-    expect((await attempt(async () => pending)).kind).toBe('failure');
+    await Promise.allSettled([pending]);
     const code = await valueOfOp(
       exitCodeOf(pending, (text) => {
         reports.push(text);

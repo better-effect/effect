@@ -1,7 +1,5 @@
 # Route: in code review, by the condition of the PR
 
-The runner takes this route from data. A session reads it only when its order names it.
-
 <switch>
 
 - When the PR conflicts with the main branch: read `ai-sdlc/responsibilities/code-review/return-a-pr-with-a-conflict.md`.

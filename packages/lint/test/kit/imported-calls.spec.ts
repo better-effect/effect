@@ -18,7 +18,7 @@ function inspectFile(code: string, inspect: (context: Context, program: Node) =>
       },
     }),
   });
-  expect(lintWith(probe, code)).toStrictEqual([]);
+  expect(lintWith(probe, code)).toEqual([]);
 }
 
 function listedRetries(...lines: readonly string[]): readonly string[] {
@@ -44,7 +44,7 @@ describe('importedCallMatcher and importedCallsOf', () => {
       'again(second);',
       'schedule.retry(third);',
     );
-    expect(listed).toStrictEqual(['retry(first)', 'again(second)', 'schedule.retry(third)']);
+    expect(listed).toEqual(['retry(first)', 'again(second)', 'schedule.retry(third)']);
   });
 
   it('[IC-02] other calls are not listed', () => {
@@ -53,13 +53,13 @@ describe('importedCallMatcher and importedCallsOf', () => {
       'function f(retry) { retry(first); }',
       'repeat(second);',
     );
-    expect(shadowed).toStrictEqual([]);
+    expect(shadowed).toEqual([]);
     const foreign = listedRetries("import { retry } from './own.ts';", 'retry(third);');
-    expect(foreign).toStrictEqual([]);
+    expect(foreign).toEqual([]);
   });
 
   it('[IC-03] a file without imports has no such call', () => {
-    expect(listedRetries('retry(first);')).toStrictEqual([]);
+    expect(listedRetries('retry(first);')).toEqual([]);
   });
 
   it('[IC-04] a node that is no call never matches', () => {
@@ -85,7 +85,7 @@ describe('importedCallMatcher and importedCallsOf', () => {
     );
     expect(others.length).toBeGreaterThanOrEqual(3);
     expect(others).not.toContain(true);
-    expect(calls).toStrictEqual([true]);
+    expect(calls).toEqual([true]);
   });
 
   it('[IC-05] the list keeps source order and puts an outer call before the call inside it', () => {
@@ -93,7 +93,7 @@ describe('importedCallMatcher and importedCallsOf', () => {
       `import { retry } from '${SCHEDULE}';`,
       'retry(first); retry(second); retry(retry(inner));',
     );
-    expect(listed).toStrictEqual([
+    expect(listed).toEqual([
       'retry(first)',
       'retry(second)',
       'retry(retry(inner))',

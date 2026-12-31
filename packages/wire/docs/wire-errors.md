@@ -1,6 +1,6 @@
 # WireErrors
 
-The union of the error types that the factories of a record declare.
+No summary yet.
 
 ```dts
 export type WireErrors<F> = F extends unknown ? {

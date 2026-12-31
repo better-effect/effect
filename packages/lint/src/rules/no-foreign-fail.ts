@@ -1,34 +1,25 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
-import type { Node, SourceCode } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
+import { messagesOf } from '../catalogue.ts';
 import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
+  accessOfParam,
   contextAccessOf,
   createCoreImports,
+  enclosingFunction,
   isContextCallee,
   isOpBody,
-  opBodyAt,
 } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { scopeAt, visibleVariable } from '../kit/node-guards.ts';
 
 export const UNNAMED_OP = 'an op without a name';
 
-type ContextMember = 'fail' | 'use';
-
-const MEMBERS: readonly ContextMember[] = Object.freeze(['fail', 'use']);
-
-const MESSAGE_IDS: Readonly<Record<ContextMember, 'foreignFail' | 'foreignUse'>> = Object.freeze({
-  fail: 'foreignFail',
-  use: 'foreignUse',
-});
-
-interface ForeignCall {
+interface OpPair {
   readonly outer: NodeRecord;
   readonly inner: NodeRecord;
-  readonly member: ContextMember;
 }
 
 function calleeRoot(callee: unknown): string | undefined {
@@ -39,6 +30,16 @@ function calleeRoot(callee: unknown): string | undefined {
   return isMember && object['type'] === 'Identifier' ? String(object['name']) : undefined;
 }
 
+function bindsRoot(fn: NodeRecord, root: string): boolean {
+  const params = fn['params'];
+  if (!Array.isArray(params)) return false;
+  return params.some((param) => {
+    if (!isRecord(param)) return false;
+    if (param['type'] === 'Identifier') return param['name'] === root;
+    return accessOfParam(param, 'fail')?.name === root;
+  });
+}
+
 function opNameOf(body: NodeRecord): string {
   const build = parentOf(body);
   const factory = build === undefined ? undefined : build['callee'];
@@ -47,46 +48,25 @@ function opNameOf(body: NodeRecord): string {
   return isRecord(first) && typeof first['value'] === 'string' ? first['value'] : UNNAMED_OP;
 }
 
-function ownsCallee(body: NodeRecord, callee: unknown, member: ContextMember): boolean {
-  const access = contextAccessOf(body, member);
-  return access !== undefined && isContextCallee(callee, access, member);
+function ownsCallee(body: NodeRecord, callee: unknown): boolean {
+  const access = contextAccessOf(body, 'fail');
+  return access !== undefined && isContextCallee(callee, access, 'fail');
 }
 
-function ownerOf(
-  sourceCode: SourceCode,
-  callee: unknown,
-  names: CoreNames,
-): NodeRecord | undefined {
+function foreignPairOf(call: NodeRecord, names: CoreNames): OpPair | undefined {
+  const callee = call['callee'];
   const root = calleeRoot(callee);
   if (root === undefined) return undefined;
-  const definition = visibleVariable(scopeAt(sourceCode, callee), root)?.defs[0];
-  const body = definition?.node;
-  if (definition?.type !== 'Parameter' || !isRecord(body) || !isOpBody(body, names)) {
-    return undefined;
-  }
-  return body;
-}
-
-function calledMember(body: NodeRecord, callee: unknown): ContextMember | undefined {
-  for (const member of MEMBERS) {
-    if (ownsCallee(body, callee, member)) return member;
+  let inner: NodeRecord | undefined;
+  for (let fn = enclosingFunction(call); fn !== undefined; fn = enclosingFunction(fn)) {
+    const isBody = isOpBody(fn, names);
+    if (isBody && ownsCallee(fn, callee)) {
+      return inner === undefined ? undefined : { outer: fn, inner };
+    }
+    if (bindsRoot(fn, root)) return undefined;
+    if (isBody) inner ??= fn;
   }
   return undefined;
-}
-
-function foreignCallOf(
-  sourceCode: SourceCode,
-  call: NodeRecord,
-  names: CoreNames,
-): ForeignCall | undefined {
-  const callee = call['callee'];
-  const outer = ownerOf(sourceCode, callee, names);
-  if (outer === undefined) return undefined;
-  const inner = opBodyAt(call, names);
-  if (inner === undefined || inner === outer) return undefined;
-  const member = calledMember(outer, callee);
-  if (member === undefined) return undefined;
-  return { outer, inner, member };
 }
 
 function noForeignFail(): YagniRule {
@@ -96,7 +76,9 @@ function noForeignFail(): YagniRule {
       type: 'problem',
       schema: [],
       docs: { description: 'Report a fail call taken from an enclosing op inside a sub-op.' },
+      messages: messagesOf('no-foreign-fail'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
       const imports = createCoreImports(context);
       return {
@@ -105,12 +87,12 @@ function noForeignFail(): YagniRule {
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);
-          const found = foreignCallOf(context.sourceCode, call, imports.names());
-          if (found === undefined) return;
+          const pair = foreignPairOf(call, imports.names());
+          if (pair === undefined) return;
           context.report({
             node: asNode(call),
-            messageId: MESSAGE_IDS[found.member],
-            data: { outer: opNameOf(found.outer), inner: opNameOf(found.inner) },
+            messageId: 'foreignFail',
+            data: { outer: opNameOf(pair.outer), inner: opNameOf(pair.inner) },
           });
         },
       };

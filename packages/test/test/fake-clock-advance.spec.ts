@@ -14,25 +14,25 @@ describe('test/fake-clock', () => {
     await clock.advance(1000);
     expect(clock.now() - wall0).toBe(1000);
     expect(clock.monotonic() - mono0).toBe(1000);
-    await clock.setTime(500);
+    await clock.set(500);
     expect(clock.now()).toBe(500);
     expect(clock.monotonic() - mono0).toBe(1000);
-    await clock.setTime(1000);
+    await clock.set(1000);
     expect(clock.monotonic() - mono0).toBe(1500);
   });
 
   it('[B-TestClock-coreconc05-12] invalid movement is rejected', () => {
     const clock = fakeClock({ now: 42 });
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
     expect(() => clock.advance(Number.NaN)).toThrow(RangeError);
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
     expect(() => clock.advance(-1)).toThrow(RangeError);
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
     expect(() => clock.advance(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
-    expect(() => clock.setTime(Number.NaN)).toThrow(RangeError);
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
-    expect(() => clock.setTime(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
+    expect(() => clock.set(Number.NaN)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
+    expect(() => clock.set(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(42);
   });
 
@@ -40,18 +40,18 @@ describe('test/fake-clock', () => {
     const clock = fakeClock();
     let stop = false;
     let secondRan = false;
-    async function yieldUntilStopped(): Promise<void> {
-      await clock.sleep(1000);
-      while (!stop) {
-        await flush();
-      }
-    }
-    async function runSecond(): Promise<void> {
-      await clock.sleep(2000);
-      secondRan = true;
-    }
-    const busy = early(yieldUntilStopped());
-    const second = early(runSecond());
+    const busy = early(
+      clock.sleep(1000).then(async () => {
+        while (!stop) {
+          await flush();
+        }
+      }),
+    );
+    const second = early(
+      clock.sleep(2000).then(() => {
+        secondRan = true;
+      }),
+    );
     try {
       await clock.advance(5000);
       expect(secondRan).toBe(true);
@@ -64,14 +64,14 @@ describe('test/fake-clock', () => {
   it('[B-TestClock-coreconc05-16] woken code finishes its awaits before advance resolves', async () => {
     const clock = fakeClock();
     let done = false;
-    async function wakeThenAwait(): Promise<void> {
-      await clock.sleep(1000);
-      for (let i = 0; i < 6; i += 1) {
-        await Promise.resolve();
-      }
-      done = true;
-    }
-    const work = early(wakeThenAwait());
+    const work = early(
+      clock.sleep(1000).then(async () => {
+        for (let i = 0; i < 6; i += 1) {
+          await Promise.resolve();
+        }
+        done = true;
+      }),
+    );
     await clock.advance(1000);
     expect(done).toBe(true);
     await work;
@@ -107,10 +107,10 @@ describe('test/fake-clock', () => {
     const aborted = early(clock.sleep(10_000, { signal: controller.signal }));
     controller.abort(reason);
     await expect(aborted).rejects.toBe(reason);
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending).toEqual([]);
     await clock.advance(1000);
     expect(clock.now()).toBe(NOW + 1000);
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending).toEqual([]);
   });
 
   it('[DL-25] an already aborted signal', async () => {
@@ -119,7 +119,7 @@ describe('test/fake-clock', () => {
     for (const mode of ['virtual', 'real'] as const) {
       const clock = fakeClock({ sleep: mode });
       await expect(clock.sleep(100, { signal })).rejects.toBe(reason);
-      expect(clock.pending()).toEqual([]);
+      expect(clock.pending).toEqual([]);
     }
   });
 
@@ -135,7 +135,7 @@ describe('test/fake-clock', () => {
     await flushAll();
     expect(watcher.isDone()).toBe(false);
     expect(Date.now() - began).toBeLessThan(2000);
-    expect(clock.pending()).toEqual([100_000]);
+    expect(clock.pending).toEqual([100_000]);
     await clock.advance(100_000);
     expect(await pending).toEqual({ kind: 'ok', value: 'woke' });
   });
@@ -165,14 +165,14 @@ describe('test/fake-clock', () => {
     // @ts-expect-error -- tick was dropped in favour of advance (CF-18)
     expect(clock.tick).toBeUndefined();
     expect(typeof clock.advance).toBe('function');
-    expect(typeof clock.setTime).toBe('function');
+    expect(typeof clock.set).toBe('function');
     await clock.advance(0);
   });
 
   it('[new] time inputs are epoch milliseconds only', async () => {
     const a = fakeClock({ now: Date.UTC(2023, 11, 31, 11) });
     const b = fakeClock();
-    await b.setTime(Date.UTC(2023, 11, 31, 11));
+    await b.set(Date.UTC(2023, 11, 31, 11));
     expect(a.now()).toBe(1_704_020_400_000);
     expect(b.now()).toBe(a.now());
   });
@@ -182,9 +182,9 @@ describe('test/fake-clock', () => {
     const options: FakeClockOptions = { now: new Date(0) };
     expect(options).toBeDefined();
     const clock = fakeClock();
-    // @ts-expect-error -- setTime takes epoch milliseconds only (DL-58)
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that setTime throws synchronously, not as a rejection
-    expect(() => clock.setTime(new Date(0))).toThrow(RangeError);
+    // @ts-expect-error -- set takes epoch milliseconds only (DL-58)
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that set throws synchronously, not as a rejection
+    expect(() => clock.set(new Date(0))).toThrow(RangeError);
   });
 
   it('[new] a Date that gets past the types is rejected like any non-finite time', () => {
@@ -192,16 +192,16 @@ describe('test/fake-clock', () => {
     // @ts-expect-error -- the case hands a Date past the types to the start time
     expect(() => fakeClock({ now: smuggled })).toThrow(RangeError);
     const clock = fakeClock({ now: 7 });
-    // @ts-expect-error -- the case hands a Date past the types to setTime
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that setTime throws synchronously, not as a rejection
-    expect(() => clock.setTime(smuggled)).toThrow(RangeError);
+    // @ts-expect-error -- the case hands a Date past the types to set
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that set throws synchronously, not as a rejection
+    expect(() => clock.set(smuggled)).toThrow(RangeError);
     expect(clock.now()).toBe(7);
   });
 
   it('[new] a reading before the epoch is a valid time', async () => {
     const clock = fakeClock({ now: -5000 });
     expect(clock.now()).toBe(-5000);
-    await clock.setTime(-1);
+    await clock.set(-1);
     expect(clock.now()).toBe(-1);
   });
 
@@ -210,14 +210,14 @@ describe('test/fake-clock', () => {
     const controller = abortController();
     const reason = new Error('R');
     let ran = false;
-    async function sleepThenRun(): Promise<void> {
-      await clock.sleep(60_000, { signal: controller.signal });
-      ran = true;
-    }
-    const sleeper = early(sleepThenRun());
+    const sleeper = early(
+      clock.sleep(60_000, { signal: controller.signal }).then(() => {
+        ran = true;
+      }),
+    );
     controller.abort(reason);
     await expect(sleeper).rejects.toBe(reason);
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending).toEqual([]);
     await clock.advance(60_000);
     expect(ran).toBe(false);
   });
@@ -225,30 +225,37 @@ describe('test/fake-clock', () => {
   it('[new] a timer scheduled by a fired timer inside the window is fired', async () => {
     const clock = fakeClock();
     const record: number[] = [];
-    async function sleepTwice(): Promise<void> {
-      await clock.sleep(1000);
-      await clock.sleep(500);
-      record.push(clock.now());
-    }
-    const chain = early(sleepTwice());
+    const chain = early(
+      clock
+        .sleep(1000)
+        // eslint-disable-next-line @typescript-eslint/promise-function-async -- the callback returns the second sleep unchanged; an async wrapper would add a microtask turn to the chain the case measures
+        .then(() => clock.sleep(500))
+        .then(() => {
+          record.push(clock.now());
+        }),
+    );
     await clock.advance(2000);
     expect(record).toEqual([1500]);
     expect(clock.now()).toBe(2000);
     await chain;
   });
 
-  it('[new] advance(0) wakes no virtual timer that is not due; a 0 ms sleep resolves on the next settle turn', async () => {
+  it('[new] advance(0) wakes no virtual timer that is not due; a 0 ms sleep resolves on the host timer', async () => {
     const clock = fakeClock();
     const woke: string[] = [];
-    async function wakeAfter(ms: number, name: string): Promise<void> {
-      await clock.sleep(ms);
-      woke.push(name);
-    }
-    const zero = early(wakeAfter(0, 'zero'));
-    const ten = early(wakeAfter(10, 'ten'));
+    const zero = early(
+      clock.sleep(0).then(() => {
+        woke.push('zero');
+      }),
+    );
+    const ten = early(
+      clock.sleep(10).then(() => {
+        woke.push('ten');
+      }),
+    );
     await clock.advance(0);
     expect(woke).not.toContain('ten');
-    expect(clock.pending()).toEqual([10]);
+    expect(clock.pending).toEqual([10]);
     await zero;
     expect(woke).toContain('zero');
     await clock.advance(10);
@@ -265,9 +272,8 @@ describe('test/fake-clock', () => {
     expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => false),
     );
-    expect(clocks.map((clock) => clock.pending())).toEqual([[], []]);
+    expect(clocks.map((clock) => clock.pending)).toEqual([[], []]);
     await hostTimerTurn();
-    await flush();
     expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => true),
     );
@@ -278,16 +284,16 @@ describe('test/fake-clock', () => {
 
   it('[CF-18] invalid advance values', () => {
     const clock = fakeClock({ now: 9 });
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
     expect(() => clock.advance(-1)).toThrow(RangeError);
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
     expect(() => clock.advance(Number.NaN)).toThrow(RangeError);
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
     expect(() => clock.advance(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
-    expect(() => clock.setTime(Number.NaN)).toThrow(RangeError);
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and setTime throw synchronously, not as a rejection
-    expect(() => clock.setTime(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
+    expect(() => clock.set(Number.NaN)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
+    expect(() => clock.set(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(9);
   });
 });

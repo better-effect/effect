@@ -1,6 +1,6 @@
 # CompilerFlagNeed
 
-The value that a rule needs for one compiler flag.
+No summary yet.
 
 ```dts
 export interface CompilerFlagNeed {

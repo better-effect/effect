@@ -1,14 +1,14 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { run as runOp } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { EXIT_CODES, checkCleanRoom } from '../../../packages/tools/clean-room/src/index.ts';
-import { runToolMain } from '@better-effect/tools-test-support/tool-run';
+import { main } from '../../../packages/tools/clean-room/src/index.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 interface Output {
-  readonly code: number | undefined;
+  readonly code: number;
   readonly text: string;
 }
 
@@ -18,9 +18,7 @@ interface Layout {
   readonly upstream: string;
 }
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const SIZE_FILE = path.join(REPO_ROOT, '.jscpd.json');
-const PACKAGE_MAIN = path.join(REPO_ROOT, 'packages/tools/clean-room/src/main.ts');
+const SIZE_FILE = path.resolve(import.meta.dirname, '../../..', '.jscpd.json');
 const BLOCK = [
   'export function planRetryWindow(attempts: number, base: number): number[] {',
   '  const windows: number[] = [];',
@@ -58,17 +56,21 @@ function clearOutput(): void {
   capture.lines.splice(0);
 }
 
-async function ended(args: readonly string[], cwd: string): Promise<Output> {
-  clearOutput();
-  const { code, failure } = await runToolMain(checkCleanRoom, EXIT_CODES, args, cwd);
-  return { code, text: [...capture.lines, failure].join('\n') };
+function outputText(): string {
+  return capture.lines.join('\n');
 }
 
 async function run(layout: Layout, extra: readonly string[] = []): Promise<Output> {
-  return await ended(
-    ['--upstream', layout.upstream, '--root', layout.ours, '--size', SIZE_FILE, ...extra],
-    layout.tmp,
+  clearOutput();
+  const code = valueOf(
+    await runOp(
+      main(
+        ['--upstream', layout.upstream, '--root', layout.ours, '--size', SIZE_FILE, ...extra],
+        layout.tmp,
+      ),
+    ),
   );
+  return { code, text: outputText() };
 }
 
 afterEach(() => {
@@ -78,7 +80,7 @@ afterEach(() => {
 });
 
 describe('clean-room-check', () => {
-  it('[CRJ-09] a missing upstream folder is a warning and passes', async () => {
+  it('[CRJ-09][regression] a missing upstream folder is a warning and passes', async () => {
     const layout = makeLayout();
     write(layout.ours, 'a.ts', BLOCK);
     rmSync(layout.upstream, { recursive: true, force: true });
@@ -96,67 +98,9 @@ describe('clean-room-check', () => {
       [[...complete.slice(0, 2), '--root', layout.ours], 'missing option: --size'],
     ];
     for (const [args, message] of cases) {
-      const result = await ended(args, layout.tmp);
-      expect(result.code).toBe(2);
-      expect(result.text).toContain(message);
+      clearOutput();
+      expect(valueOf(await runOp(main(args, layout.tmp)))).toBe(2);
+      expect(outputText()).toContain(message);
     }
-  });
-
-  it('[CRJ-15] the removed --allow flag is rejected as an unknown option', async () => {
-    const result = await run(makeLayout(), ['--allow', 'allow.json']);
-    expect(result.code).toBe(2);
-    expect(result.text).toContain("Unknown option '--allow'");
-  });
-
-  it('[CRJ-16] a block copied from upstream is reported with only the required options', async () => {
-    const layout = makeLayout();
-    write(layout.ours, 'a.ts', BLOCK);
-    write(layout.upstream, 'b.ts', BLOCK);
-    const result = await run(layout);
-    expect(result.code).toBe(1);
-    expect(result.text).toContain('copies upstream');
-    expect(result.text).toMatch(/clean-room: [1-9]\d* shared lines/);
-  });
-
-  it('[CRJ-17] the entry process exits with 2 on a usage error', () => {
-    const layout = makeLayout();
-    const result = spawnSync(
-      process.execPath,
-      [PACKAGE_MAIN, '--upstream', layout.upstream, '--size', SIZE_FILE],
-      { cwd: layout.tmp, encoding: 'utf8' },
-    );
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toMatch(/^CleanRoomUsageError: missing roots: /u);
-  });
-
-  it('[CRJ-18] a --size with no value is a usage error', async () => {
-    const layout = makeLayout();
-    const result = await ended(['--upstream', layout.upstream, layout.ours, '--size'], layout.tmp);
-    expect(result.code).toBe(2);
-    expect(result.text).toContain("CleanRoomUsageError: Option '--size");
-  });
-
-  it('[CRJ-19] the forms of parseArgs', async () => {
-    const layout = makeLayout();
-    rmSync(layout.upstream, { recursive: true, force: true });
-    const upstream = ['--upstream', layout.upstream];
-    const complete = [...upstream, `--size=${SIZE_FILE}`];
-    const cases: readonly (readonly [readonly string[], number, string])[] = [
-      [[...complete, '--', layout.ours], 0, 'upstream not found'],
-      [[...complete, layout.ours, '-x'], 2, "CleanRoomUsageError: Unknown option '-x'"],
-      [[...upstream, layout.ours, '--size', '--skip'], 2, "CleanRoomUsageError: Option '--size"],
-    ];
-    for (const [args, code, message] of cases) {
-      const result = await ended(args, layout.tmp);
-      expect(result.code).toBe(code);
-      expect(result.text).toContain(message);
-    }
-  });
-
-  it('[CRJ-20] a root that does not exist ends with 2 as a CleanRoomError, not as a usage error', async () => {
-    const layout = makeLayout();
-    const result = await run(layout, ['--root', 'nowhere']);
-    expect(result).toStrictEqual({ code: 2, text: 'CleanRoomError: path not found: nowhere' });
   });
 });

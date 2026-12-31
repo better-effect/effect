@@ -11,6 +11,9 @@ import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
+export { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
+export type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
+
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   '@better-effect/core': '0.1.0-alpha.0',
   '@better-effect/wire': '0.1.0-alpha.0',
@@ -19,11 +22,9 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
   '@better-effect/test': '0.1.0-alpha.0',
   '@better-effect/kit': '0.1.0-alpha.0',
   '@better-effect/schema': '0.1.0-alpha.0',
-  '@better-effect/sync': '0.1.0-alpha.0',
 });
 
 const SCOPE_PREFIX = '@better-effect/';
-const KIT_PACKAGE = '@better-effect/kit';
 
 type DependencyField = DependencyChange['field'];
 
@@ -92,7 +93,7 @@ function planRemovals(
   const changes: DependencyChange[] = [];
   const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
   for (const field of fields) {
-    for (const [name, spec] of entriesOf(project.packageJSON, field)) {
+    for (const [name, spec] of entriesOf(project.packageJson, field)) {
       if (!isEffectPackage(name)) continue;
       if (stillImported.has(name)) kept.add(name);
       else changes.push({ name, field, action: 'removed', spec });
@@ -101,14 +102,11 @@ function planRemovals(
   return { kept, changes };
 }
 
-function neededPackages(
-  project: ProjectInfo,
-  usedImports: readonly UsedImport[],
-): Map<string, boolean> {
+function neededPackages(usedImports: readonly UsedImport[]): Map<string, boolean> {
   const production = new Map<string, boolean>();
   for (const used of usedImports) {
     if (isZodSpecifier(used.specifier)) continue;
-    const name = project.importStyle === 'kit' ? KIT_PACKAGE : packageOf(used.specifier);
+    const name = packageOf(used.specifier);
     if (name === undefined) continue;
     production.set(name, (production.get(name) ?? false) || used.production);
   }
@@ -116,12 +114,11 @@ function neededPackages(
 }
 
 function productionFlags(
-  project: ProjectInfo,
   changed: readonly UsedImport[],
   everywhere: readonly UsedImport[],
 ): Map<string, boolean> {
-  const flags = neededPackages(project, changed);
-  for (const [name, isProduction] of neededPackages(project, everywhere)) {
+  const flags = neededPackages(changed);
+  for (const [name, isProduction] of neededPackages(everywhere)) {
     if (isProduction && flags.has(name)) flags.set(name, true);
   }
   return flags;
@@ -181,7 +178,7 @@ function planZod(
   const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
   if (zodImports.length === 0) return { changes: [], notes: [] };
   const existing = ZOD_DECLARING_FIELDS.flatMap((field) =>
-    entriesOf(project.packageJSON, field).filter(([name]) => name === 'zod'),
+    entriesOf(project.packageJson, field).filter(([name]) => name === 'zod'),
   );
   const first = existing[0];
   if (first !== undefined) {
@@ -189,7 +186,7 @@ function planZod(
     const notes =
       major !== undefined && major < 4
         ? [
-            `deps: zod ${first[1]} is kept, but the migrated schemas need zod ^4.1.0 (the peer range of \`@better-effect/schema\`); upgrade zod`,
+            `deps: zod ${first[1]} is kept, but \`zod/mini\` needs zod >= 4.1; upgrade zod (the migrated schemas import \`zod/mini\`)`,
           ]
         : [];
     return { changes: [], notes };
@@ -204,8 +201,8 @@ function packageAdditions(
   production: ReadonlyMap<string, boolean>,
 ): DependencyChange[] {
   const current = {
-    dependencies: new Map(entriesOf(project.packageJSON, 'dependencies')),
-    devDependencies: new Map(entriesOf(project.packageJSON, 'devDependencies')),
+    dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
+    devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
   };
   return [...production.keys()].toSorted().flatMap((name) => {
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
@@ -224,7 +221,7 @@ export function planDependencies(
   },
 ): DependencyPlan {
   const { kept, changes } = planRemovals(project, new Set(options?.stillImported ?? []));
-  const production = productionFlags(project, usedImports, options?.projectImports ?? []);
+  const production = productionFlags(usedImports, options?.projectImports ?? []);
   changes.push(...packageAdditions(project, source, production));
   const zod = planZod(project, usedImports);
   changes.push(...zod.changes);
@@ -254,7 +251,7 @@ function planToolingCleanup(
   ].toSorted();
   if (removedTooling.length === 0) return {};
   const binaries = removedTooling.flatMap((name) => TOOLING_BINARIES[name] ?? []);
-  const scripts = project.packageJSON['scripts'];
+  const scripts = project.packageJson['scripts'];
   const edits: ScriptEdit[] = [];
   const tooling: ToolingChange[] = [];
   const names = removedTooling.join(', ');
@@ -309,7 +306,7 @@ export const applyDependencies = (
       };
     }
     const manager = await packageManager(project, parsed, ports);
-    const result = await ports.exec.run(manager, ['install'], project.cwd, { signal: ctx.signal });
+    const result = await ports.exec.run(manager, ['install'], project.cwd);
     const failed = result.code !== 0;
     return {
       changes: plan.changes,

@@ -38,7 +38,7 @@ Longer equivalents from the table, as readable code (better-effect TypeScript, e
 
 ### `make`
 
-```ts reference
+```ts
 const token = lazy(async (signal) => exchange(await readFile(tokenPath, 'utf8'), signal)); // N-C09-05
 group.spawn(repeat(settle(airlock({ classify: (cause) => new TokenUnavailable({ cause }) })(() => token.refresh())), { delay: 20 * 60_000 })); // S-wire-15
 const authedFetch = async (u: RequestInfo, i?: RequestInit) => fetch(u, { ...i, headers: { ...i?.headers, authorization: `Bearer ${(await token()).accessToken}` } });

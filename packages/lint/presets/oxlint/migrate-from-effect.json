@@ -79,11 +79,9 @@
     "@better-effect/no-traced-single-op": "error",
     "@better-effect/no-unused-deps": "error",
     "@better-effect/fallible-returns-result": "error",
-    "@better-effect/no-error-reporting-fields": "error",
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
-    "@better-effect/no-zod-classic-in-mini": "error",
     "no-empty": [
       "error",
       {

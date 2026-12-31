@@ -1,6 +1,6 @@
 # ParseError
 
-The failure of `decode` and `encode`: it holds the list of issues that the validator found.
+No summary yet.
 
 ```dts
 export declare class ParseError extends ParseError_base<{

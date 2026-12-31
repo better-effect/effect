@@ -1,4 +1,4 @@
-import type { ModuleFate } from '../entry-types.ts';
+import type { ModuleFate } from '../../mapping.ts';
 
 export const BUNDLE_C10_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({
@@ -205,15 +205,14 @@ export const BUNDLE_C10_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Random',
     disposition: 'platform',
     target:
-      '`random()` from the op context for non-security randomness, `crypto.getRandomValues` / `crypto.randomUUID` for anything security-relevant; a test seeds it with `run(op, deps, { random: fakeRandom({ seed }) })`',
+      '`Math.random()` for non-security randomness, `crypto.getRandomValues` / `crypto.randomUUID` for anything security-relevant; seeding for tests is Q-C10-05',
     anchor: 'not-yet-covered',
     source: 'C10:2019',
   }),
   Object.freeze({
     module: 'Rational',
     disposition: 'out-of-scope',
-    target:
-      'a reduced `{ num: bigint; den: bigint }` pair with a positive `den`, in `src/migrated/rational.ts`',
+    target: '`fraction.js`, or a `bigint` numerator and denominator pair',
     anchor: 'not-yet-covered',
     source: 'C10:2074',
   }),

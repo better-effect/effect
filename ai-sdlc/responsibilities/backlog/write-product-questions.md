@@ -8,14 +8,13 @@
 
 <do>
 
-- Write each open product question in the question format.
-- Send each one to the model decision quorum, unless the list of what models never decide holds it: `ai-sdlc/routes/when-you-need-a-decision.md`.
+- Write each open product question for the person who decides product requirements.
 
 </do>
 
 <then>
 
-- Next: `ai-sdlc/routes/when-you-need-a-decision.md`.
+- Next: `ai-sdlc/responsibilities/any-stage/ask-a-question.md`.
 
 </then>
 

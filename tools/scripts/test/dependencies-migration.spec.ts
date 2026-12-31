@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { GhRateLimitError, PickError } from '../../../ze-factory/support/pick/src/index.ts';
-import type { GhFailure } from '../../../ze-factory/support/pick/src/index.ts';
+import { GhRateLimitError, PickError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import type { GhFailure } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
 import {
   dependsOn,
   EXIT_FAILURE,
@@ -21,7 +21,7 @@ import type {
   Outcome,
   Tracker,
 } from '../../../packages/tools/dependencies-migration/src/index.ts';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 interface Fake {
   readonly tracker: Tracker;
@@ -45,7 +45,7 @@ function fake(failures: readonly GhFailure[] = []): Fake {
         { number: 4, body: 'No dependencies here.' },
       ]),
     existingBlockers: (_repository, issue) => resolved(new Set(issue === 1 ? [3] : [])),
-    issueNodeOf: (_repository, issue) => resolved(`id-${String(issue)}`),
+    issueID: (_repository, issue) => resolved(`id-${String(issue)}`),
     post: (_repository, link) =>
       op<{ errors: GhFailure }>('post')(async (ctx) => {
         posts.push(link);
@@ -64,9 +64,7 @@ function fake(failures: readonly GhFailure[] = []): Fake {
 }
 
 async function runMigration(args: readonly string[], probe: Fake): Promise<Outcome> {
-  return assertOk(
-    await runOp(migrateDependencies(args, probe.tracker), {}, { clock: probe.clock }),
-  );
+  return valueOf(await runOp(migrateDependencies(args, probe.tracker), {}, { clock: probe.clock }));
 }
 
 const rateLimit = (): GhRateLimitError =>
@@ -106,7 +104,7 @@ describe('dependencies migration', () => {
       dryRun: true,
       repository: 'org/repo',
     });
-    expect(assertOk(await runOp(migrateDependencies(['--force'])))).toStrictEqual({
+    expect(valueOf(await runOp(migrateDependencies(['--force'])))).toStrictEqual({
       code: EXIT_USAGE,
       lines: [USAGE],
     });
@@ -128,7 +126,7 @@ describe('dependencies migration', () => {
     expect(Object.keys(probe.tracker)).toStrictEqual([
       'openIssues',
       'existingBlockers',
-      'issueNodeOf',
+      'issueID',
       'post',
     ]);
   });

@@ -5,7 +5,7 @@ import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { TypedServices } from '../../kit/typed.ts';
 
-export function isSignatureDeclaration(node: TsNode): node is SignatureDeclaration {
+function isSignatureDeclaration(node: TsNode): node is SignatureDeclaration {
   return 'parameters' in node && Array.isArray(node.parameters);
 }
 

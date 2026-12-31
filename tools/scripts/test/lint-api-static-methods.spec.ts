@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { PublicApi } from '../lint-api-types.ts';
-import {
-  createFixtureRoot,
-  removeFixtureRoots,
-} from '@better-effect/tools-test-support/lint-api-root';
+import type { PublicApi } from '../lint-api.ts';
+import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk } from './support/lint-api-entries.ts';
 

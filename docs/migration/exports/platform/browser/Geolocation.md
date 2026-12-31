@@ -66,7 +66,7 @@ A flat union of three error classes named after the three error codes, with no w
 
 Both operations, with flat typed failures:
 
-```ts reference
+```ts
 import { NamedError, airlock } from "@better-effect/core";
 
 class PermissionDenied extends NamedError("PermissionDenied")<{ cause: unknown }> {}

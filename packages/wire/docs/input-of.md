@@ -1,6 +1,6 @@
 # InputOf
 
-The type of the dependencies that a factory reads.
+No summary yet.
 
 ```dts
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;

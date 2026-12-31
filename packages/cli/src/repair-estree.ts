@@ -39,7 +39,7 @@ import type {
   TypeChecker,
 } from 'typescript';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
-import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint/internal';
+import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint';
 
 export interface EstreeView {
   readonly node: NodeRecord;
@@ -50,7 +50,10 @@ type Convert = (node: Node) => NodeRecord;
 
 type Converter = (node: Node, convert: Convert) => NodeRecord | undefined;
 
-const CORE_SOURCES: ReadonlySet<string> = new Set(['@better-effect/core', '@better-effect/kit']);
+const CORE_SOURCES: ReadonlySet<string> = new Set([
+  '@better-effect/core',
+  '@better-effect/kit/core',
+]);
 
 function unsupported(): NodeRecord {
   return { type: 'Unsupported' };

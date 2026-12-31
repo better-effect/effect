@@ -74,23 +74,17 @@ export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     airlockTransient: 'preserve',
-    importStyle: 'packages',
+    importStyle: 'kit',
     allowNodeMismatch: false,
   };
-  const { length } = args;
-  const given = new Map<number, string | undefined>();
-  const argAt = (index: number): string | undefined => {
-    if (!given.has(index)) given.set(index, args[index]);
-    return given.get(index);
-  };
-  for (let index = 0; index < length; index += 1) {
-    const read = readFlag(state, argAt(index) ?? '', argAt(index + 1));
-    if (read.error !== undefined) return { kind: 'invalid', message: read.error };
+  for (let index = 0; index < args.length; index += 1) {
+    const read = readFlag(state, args[index] ?? '', args[index + 1]);
+    if (read.error !== undefined) return { ok: false, message: read.error };
     if (read.takesValue) index += 1;
   }
   const { only, ...rest } = state;
   return {
-    kind: 'ok',
+    ok: true,
     options: {
       ...(only === undefined ? {} : { only }),
       ...rest,

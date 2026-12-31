@@ -3,7 +3,8 @@ import { asRecord, nodesOf } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { collectEffectBindings } from '../kit/effect-bindings.ts';
-import { guideURL } from '../mapping.ts';
+import { guideUrl } from '../mapping.ts';
+import { messagesOf } from '../catalogue.ts';
 import {
   additionFindings,
   blockEdit,
@@ -14,7 +15,7 @@ import {
 } from './migrate-imports/edits.ts';
 import { planAdditions } from './migrate-imports/plan.ts';
 import { scanDeclarations, scanManualMembers, scanUnresolved } from './migrate-imports/scan.ts';
-import type { ReferenceIDs } from './migrate-imports/scan.ts';
+import type { ReferenceIds } from './migrate-imports/scan.ts';
 import {
   DEFAULT_IMPORT_STYLE,
   PACKAGE_ORDER,
@@ -23,6 +24,9 @@ import {
 } from './migrate-imports/support.ts';
 import type { Finding, ImportStyle } from './migrate-imports/support.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
+
+export { DEFAULT_IMPORT_STYLE, PACKAGE_ORDER } from './migrate-imports/support.ts';
+export type { ImportStyle } from './migrate-imports/support.ts';
 
 function collectFindings(
   context: Context,
@@ -37,11 +41,11 @@ function collectFindings(
   if (!isProgramNode(programNode)) return [];
   const bindings = new Map(collectEffectBindings(programNode));
   const eol = lineEnding(text);
-  const referenceIDs: ReferenceIDs = [];
+  const referenceIds: ReferenceIds = [];
 
-  const deadDeclarations = scanDeclarations(sourceCode, body, findings, referenceIDs);
-  const firstUse = scanUnresolved(sourceCode, bindings, findings, referenceIDs);
-  scanManualMembers(context, referenceIDs, bindings, findings);
+  const deadDeclarations = scanDeclarations(sourceCode, body, findings, referenceIds);
+  const firstUse = scanUnresolved(sourceCode, bindings, findings, referenceIds);
+  scanManualMembers(referenceIds, bindings, findings);
   reexportFindings(program, findings);
 
   const declarations = body.filter((statement) => statement['type'] === 'ImportDeclaration');
@@ -73,9 +77,11 @@ export const migrateImportsRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Move effect imports to the better-effect packages.',
-        url: guideURL('imports'),
+        url: guideUrl('imports'),
       },
+      messages: messagesOf('migrate-imports'),
     },
+    defaultOptions: [{ importStyle: DEFAULT_IMPORT_STYLE }],
     createOnce: (context) => {
       let style: ImportStyle = DEFAULT_IMPORT_STYLE;
       return {

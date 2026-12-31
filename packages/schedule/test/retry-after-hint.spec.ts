@@ -28,7 +28,7 @@ async function start(target: Target, options: Options) {
   const controller = abortController();
   const outcome = run(retry(target.op, options), {}, { clock, signal: controller.signal });
   await flush();
-  return { clock, controller, outcome, waits: clock.pending(), runs: target.runs() };
+  return { clock, controller, outcome, waits: [...clock.pending], runs: target.runs() };
 }
 
 async function firstWait(retryAfter: unknown, options: Options) {
@@ -78,14 +78,14 @@ describe('retry and the Retry-After hint', () => {
     });
   });
 
-  it('[RA-06] a value is never read as a hint', async () => {
+  it('[RA-06] [regression] a value is never read as a hint', async () => {
     const value = { retryAfter: 900 };
     const target = scripted<typeof value, never>(() => succeed(value));
     const clock = fakeClock();
     const retried = retry(target.op, { times: 1, delay: 250, retryIf: () => target.runs() === 1 });
     const outcome = run(retried, {}, { clock });
     await flush();
-    expect(clock.pending()).toEqual([250]);
+    expect(clock.pending).toEqual([250]);
     expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value });
   });
 
@@ -95,7 +95,7 @@ describe('retry and the Retry-After hint', () => {
     expect(started.waits).toEqual([1200]);
     started.controller.abort('halt');
     expect(await started.outcome).toEqual({ kind: 'aborted', reason: 'halt' });
-    expect(started.clock.pending()).toEqual([]);
+    expect(started.clock.pending).toEqual([]);
     expect(target.runs()).toBe(1);
   });
 });

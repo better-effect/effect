@@ -2,7 +2,6 @@ import { panic } from '@better-effect/core';
 import { fakeClock } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { readEntries } from '../src/bench/bundle.ts';
 import { runInvocations } from '../src/bench/driver.ts';
 import type { Invoke } from '../src/bench/driver.ts';
@@ -106,12 +105,12 @@ describe('cli/bench-failure-paths', () => {
   it('[regression] disposing a fake upstream with a request still waiting finishes within a second and the request settles', async () => {
     const upstream = await startFakeUpstreams(50);
     const waiter = await startFakeUpstreams(10);
-    const waiting = attempt(async () => fetch(upstream.url));
+    const waiting = Promise.allSettled([fetch(upstream.url)]);
     await fetch(waiter.url);
     const started = performance.now();
     await upstream[Symbol.asyncDispose]();
     expect(performance.now() - started).toBeLessThan(1000);
-    expect(['ok', 'failure']).toContain((await waiting).kind);
+    expect(await waiting).toHaveLength(1);
     await waiter[Symbol.asyncDispose]();
   });
 });

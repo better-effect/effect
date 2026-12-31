@@ -51,12 +51,9 @@ describe('namesContextMember and isContextCallee', () => {
     const binding = record(parsed, 'Identifier', 'step');
     const plain = record(parsed, 'MemberExpression', 'ctx.use');
     const computed = record(parsed, 'MemberExpression', 'ctx[use]');
-    expect([loose(binding, BOUND, 'use'), strict(binding, BOUND, 'use')]).toStrictEqual([
-      true,
-      true,
-    ]);
-    expect([loose(plain, MEMBER, 'use'), strict(plain, MEMBER, 'use')]).toStrictEqual([true, true]);
-    expect([loose(computed, MEMBER, 'use'), strict(computed, MEMBER, 'use')]).toStrictEqual([
+    expect([loose(binding, BOUND, 'use'), strict(binding, BOUND, 'use')]).toEqual([true, true]);
+    expect([loose(plain, MEMBER, 'use'), strict(plain, MEMBER, 'use')]).toEqual([true, true]);
+    expect([loose(computed, MEMBER, 'use'), strict(computed, MEMBER, 'use')]).toEqual([
       true,
       false,
     ]);
@@ -72,20 +69,14 @@ describe('namesContextMember and isContextCallee', () => {
       [record(parsed, 'MemberExpression', 'ctx.step'), BOUND],
     ];
     for (const [callee, access] of cases) {
-      expect(MEMBER_READERS.map((reads) => reads(callee, access, 'use'))).toStrictEqual([
-        false,
-        false,
-      ]);
+      expect(MEMBER_READERS.map((reads) => reads(callee, access, 'use'))).toEqual([false, false]);
     }
   });
 
   it('[CM-03] a missing or malformed callee names nothing (exceptional)', () => {
     for (const callee of [undefined, null, {}, { type: 'MemberExpression' }]) {
       for (const access of [BOUND, MEMBER]) {
-        expect(MEMBER_READERS.map((reads) => reads(callee, access, 'use'))).toStrictEqual([
-          false,
-          false,
-        ]);
+        expect(MEMBER_READERS.map((reads) => reads(callee, access, 'use'))).toEqual([false, false]);
       }
     }
   });
@@ -100,7 +91,7 @@ describe('the rules that read a callee in their own way', () => {
       "import { op } from '@better-effect/core';",
       "export const wait = op()(async (ctx) => { await ctx[sleep]('5s'); });",
     ].join('\n');
-    expect(reportsOf(lintWith(noDurationStringRule, code))).toStrictEqual(['durationString']);
+    expect(reportsOf(lintWith(noDurationStringRule, code))).toEqual(['durationString']);
   });
 
   it('[CM-05] [regression] no-nested-run still reports a namespace run when the namespace is redeclared', () => {
@@ -109,7 +100,7 @@ describe('the rules that read a callee in their own way', () => {
       "import * as core from '@better-effect/core';",
       'export const outer = op()(async ({ other }) => { const core = other; await core.run(sub); });',
     ].join('\n');
-    expect(reportsOf(lintWith(noNestedRunRule, code))).toStrictEqual(['nestedRun']);
+    expect(reportsOf(lintWith(noNestedRunRule, code))).toEqual(['nestedRun']);
   });
 });
 
@@ -126,8 +117,8 @@ describe('droppedCallOf', () => {
         node === undefined ? undefined : code.slice(...rangeOf(node)),
       );
     };
-    expect(textsOf('run(a);')).toStrictEqual(['run(a)', 'run(a)']);
-    expect(textsOf('void run(b);')).toStrictEqual(['void run(b)', 'run(b)']);
+    expect(textsOf('run(a);')).toEqual(['run(a)', 'run(a)']);
+    expect(textsOf('void run(b);')).toEqual(['void run(b)', 'run(b)']);
   });
 
   it('[DC-02] other statements drop no call (invalid)', () => {

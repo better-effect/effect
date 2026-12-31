@@ -17,12 +17,6 @@
       "import": "./dist/cache.js",
       "default": "./dist/cache.js"
     },
-    "./config": {
-      "@better-effect/source": "./src/config.ts",
-      "types": "./dist/config.d.ts",
-      "import": "./dist/config.js",
-      "default": "./dist/config.js"
-    },
     "./core": {
       "@better-effect/source": "./src/core.ts",
       "types": "./dist/core.d.ts",
@@ -40,12 +34,6 @@
       "types": "./dist/schema.d.ts",
       "import": "./dist/schema.js",
       "default": "./dist/schema.js"
-    },
-    "./sql-pg": {
-      "@better-effect/source": "./src/sql-pg.ts",
-      "types": "./dist/sql-pg.d.ts",
-      "import": "./dist/sql-pg.js",
-      "default": "./dist/sql-pg.js"
     },
     "./sync": {
       "@better-effect/source": "./src/sync.ts",
@@ -74,11 +62,6 @@
         "import": "./dist/cache.js",
         "default": "./dist/cache.js"
       },
-      "./config": {
-        "types": "./dist/config.d.ts",
-        "import": "./dist/config.js",
-        "default": "./dist/config.js"
-      },
       "./core": {
         "types": "./dist/core.d.ts",
         "import": "./dist/core.js",
@@ -93,11 +76,6 @@
         "types": "./dist/schema.d.ts",
         "import": "./dist/schema.js",
         "default": "./dist/schema.js"
-      },
-      "./sql-pg": {
-        "types": "./dist/sql-pg.d.ts",
-        "import": "./dist/sql-pg.js",
-        "default": "./dist/sql-pg.js"
       },
       "./sync": {
         "types": "./dist/sync.d.ts",
@@ -119,11 +97,9 @@
   },
   "dependencies": {
     "@better-effect/cache": "workspace:^",
-    "@better-effect/config": "workspace:^",
     "@better-effect/core": "workspace:^",
     "@better-effect/schedule": "workspace:^",
     "@better-effect/schema": "workspace:^",
-    "@better-effect/sql-pg": "workspace:^",
     "@better-effect/sync": "workspace:^",
     "@better-effect/test": "workspace:^",
     "@better-effect/wire": "workspace:^"

@@ -13,15 +13,15 @@ export interface UndeclaredUse {
   readonly kind: 'error' | 'dep';
   readonly name: string;
   readonly callNode: CallExpression;
-  readonly opNode: CallExpression | undefined;
+  readonly opNode: CallExpression;
 }
 
 export const OPTIONAL_SYMBOL_FLAG = 16_777_216;
-export const OP_CONTEXT_QUALIFIER = '.OpContext.';
+export const USE_QUALIFIED_SUFFIX = '.OpContext.use';
 
 interface Candidate {
   readonly callNode: CallExpression;
-  readonly opNode: CallExpression | undefined;
+  readonly opNode: CallExpression;
   readonly needs: readonly Need[];
 }
 
@@ -30,16 +30,10 @@ interface Need {
   readonly name: string;
 }
 
-interface DeclaredNeeds {
+interface OpContextTypes {
+  readonly use: Type;
   readonly failures: Type | undefined;
   readonly deps: Type | undefined;
-}
-
-type FunctionNode = Node & { readonly parameters: readonly Node[] };
-
-interface ContextOwner {
-  readonly body: FunctionNode;
-  readonly declared: DeclaredNeeds;
 }
 
 function isTsNode(value: unknown): value is Node {
@@ -56,7 +50,7 @@ const isCall = (node: Node): node is CallExpression =>
   'arguments' in node &&
   Array.isArray(node.arguments);
 
-const isFunctionNode = (node: Node): node is FunctionNode =>
+const isFunctionLike = (node: Node): boolean =>
   'parameters' in node && Array.isArray(node.parameters) && 'body' in node;
 
 const membersOf = (type: Type): readonly Type[] => (type.isUnion() ? type.types : [type]);
@@ -84,60 +78,50 @@ function firstParameterType(checker: TypeChecker, type: Type, at: Node): Type | 
   return parameter === undefined ? undefined : checker.getTypeOfSymbolAtLocation(parameter, at);
 }
 
-function contextMember(
-  checker: TypeChecker,
-  context: Type,
-  name: 'use' | 'waitUntil',
-  at: Node,
-): Type | undefined {
-  const member = context.getProperty(name);
-  return member !== undefined &&
-    checker.getFullyQualifiedName(member).endsWith(`${OP_CONTEXT_QUALIFIER}${name}`)
-    ? checker.getTypeOfSymbolAtLocation(member, at)
-    : undefined;
-}
-
-function declaredNeeds(
-  checker: TypeChecker,
-  parameter: Node,
-  callee: Type,
-): DeclaredNeeds | undefined {
-  const context = checker.getTypeAtLocation(parameter);
-  const isUse = contextMember(checker, context, 'use', parameter) === callee;
-  if (!isUse && contextMember(checker, context, 'waitUntil', parameter) !== callee)
+function contextTypes(checker: TypeChecker, body: Node): OpContextTypes | undefined {
+  const [signature] = checker.getTypeAtLocation(body).getCallSignatures();
+  const [parameter] = signature?.getParameters() ?? [];
+  if (parameter === undefined) return undefined;
+  const context = checker.getTypeOfSymbolAtLocation(parameter, body);
+  const use = context.getProperty('use');
+  if (use === undefined || !checker.getFullyQualifiedName(use).endsWith(USE_QUALIFIED_SUFFIX)) {
     return undefined;
-  const fail = isUse ? context.getProperty('fail') : undefined;
+  }
+  const fail = context.getProperty('fail');
   const deps = context.getProperty('deps');
   return {
+    use: checker.getTypeOfSymbolAtLocation(use, body),
     failures:
       fail === undefined
         ? undefined
-        : firstParameterType(
-            checker,
-            checker.getTypeOfSymbolAtLocation(fail, parameter),
-            parameter,
-          ),
-    deps: deps === undefined ? undefined : checker.getTypeOfSymbolAtLocation(deps, parameter),
+        : firstParameterType(checker, checker.getTypeOfSymbolAtLocation(fail, body), body),
+    deps: deps === undefined ? undefined : checker.getTypeOfSymbolAtLocation(deps, body),
   };
 }
 
-function contextOwner(checker: TypeChecker, callee: Node): ContextOwner | undefined {
+function ownsUse(checker: TypeChecker, call: CallExpression, use: Type): boolean {
+  const [body] = call.arguments;
+  return (
+    isCall(call.expression) &&
+    body !== undefined &&
+    isFunctionLike(body) &&
+    contextTypes(checker, body)?.use === use
+  );
+}
+
+function owningOp(checker: TypeChecker, callee: Node): CallExpression | undefined {
   const symbol = checker.getSymbolAtLocation(leftmostIdentifier(callee));
-  const member = checker.getTypeAtLocation(callee);
+  const use = checker.getTypeAtLocation(callee);
   const [declaration] = symbol?.declarations ?? [];
   for (let node = declaration?.parent; node !== undefined; node = node.parent) {
-    if (!isFunctionNode(node)) continue;
-    for (const parameter of node.parameters) {
-      const declared = declaredNeeds(checker, parameter, member);
-      if (declared !== undefined) return { body: node, declared };
-    }
+    if (isCall(node) && ownsUse(checker, node, use)) return node;
   }
   return undefined;
 }
 
-function opOf(body: Node): CallExpression | undefined {
-  const call = body.parent;
-  return isCall(call) && isCall(call.expression) && call.arguments[0] === body ? call : undefined;
+function declaredNeeds(checker: TypeChecker, op: CallExpression): OpContextTypes | undefined {
+  const body = op.arguments[0];
+  return body === undefined ? undefined : contextTypes(checker, body);
 }
 
 function missingErrors(checker: TypeChecker, argument: Type, declared: Type): readonly string[] {
@@ -205,13 +189,10 @@ function missingDeps(
   return sortedUnique(names);
 }
 
-function needsOf(
-  checker: TypeChecker,
-  call: CallExpression,
-  declared: DeclaredNeeds,
-): readonly Need[] {
+function needsOf(checker: TypeChecker, call: CallExpression, op: CallExpression): readonly Need[] {
   const [argument] = call.arguments;
-  if (argument === undefined) return [];
+  const declared = declaredNeeds(checker, op);
+  if (argument === undefined || declared === undefined) return [];
   const type = checker.getTypeAtLocation(argument);
   const errors =
     declared.failures === undefined ? [] : missingErrors(checker, type, declared.failures);
@@ -225,10 +206,10 @@ function needsOf(
 
 function candidateOf(checker: TypeChecker, call: CallExpression): Candidate | undefined {
   if (call.arguments.length === 0) return undefined;
-  const owner = contextOwner(checker, call.expression);
-  if (owner === undefined) return undefined;
-  const needs = needsOf(checker, call, owner.declared);
-  return needs.length === 0 ? undefined : { callNode: call, opNode: opOf(owner.body), needs };
+  const op = owningOp(checker, call.expression);
+  if (op === undefined) return undefined;
+  const needs = needsOf(checker, call, op);
+  return needs.length === 0 ? undefined : { callNode: call, opNode: op, needs };
 }
 
 function collect(checker: TypeChecker, file: SourceFile): readonly Candidate[] {

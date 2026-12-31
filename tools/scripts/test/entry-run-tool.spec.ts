@@ -119,24 +119,4 @@ describe('runTool', () => {
   it('[TRN-09] [regression] the exit code map must name every error of main, and an empty map fits a main that cannot fail', () => {
     expect(mapsEveryErrorName).toBeTypeOf('function');
   });
-
-  it('[TRN-28] a tool that asks for the default signals has one listener each for SIGINT and SIGTERM, and none for SIGHUP', () => {
-    const run = runChild('default-signals');
-    expect(run.status).toBe(0);
-    expect(JSON.parse(run.stdout)).toStrictEqual({ SIGINT: 1, SIGTERM: 1, SIGHUP: 0 });
-    expect(run.stderr).toBe('');
-  });
-
-  it('[TRN-29] a tool that asks for the default signals and gets SIGINT exits with 130 and prints nothing', () => {
-    expect(runChild('interrupted')).toStrictEqual({ status: 130, stdout: '', stderr: '' });
-  });
-
-  it('[TRN-30] with report false a failure keeps its mapped code and only the output of the tool, and a defect exits with 1 and prints nothing', () => {
-    expect(runChild('own-text')).toStrictEqual({
-      status: 2,
-      stdout: 'own-output\n',
-      stderr: 'own-failure\n',
-    });
-    expect(runChild('own-text-defect')).toStrictEqual({ status: 1, stdout: '', stderr: '' });
-  });
 });

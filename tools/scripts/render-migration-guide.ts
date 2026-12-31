@@ -13,7 +13,12 @@ import type {
 } from './render-guide-input.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
-export { CATALOGUE_SOURCE, DEVIATIONS_FILES, MAPPING_SOURCE } from './render-guide-input.ts';
+export {
+  CATALOGUE_SOURCE,
+  DEVIATIONS_FILE,
+  MAPPING_SOURCE,
+  parseDeviations,
+} from './render-guide-input.ts';
 export type {
   GuideCatalogueRow,
   GuideDeviation,
@@ -116,10 +121,6 @@ function referencedDeviations(
   return ok(referenced);
 }
 
-function withOpName(text: string): string {
-  return text.replaceAll("('name')", "('loadUser')");
-}
-
 export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGuideError> {
   const mapping = input.mapping.toSorted(byMappingEntry);
   const known = new Map(input.deviations.map((deviation) => [deviation.id, deviation]));
@@ -178,7 +179,7 @@ export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGui
     '',
   ].join('\n');
   return ok({
-    markdownBlocks: { naming, rules: ruleTable, deviations: withOpName(deviations), retired },
+    markdownBlocks: { naming, rules: ruleTable, deviations, retired },
     llms,
   });
 }

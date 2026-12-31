@@ -44,9 +44,9 @@ A class for a folder with a Markdown file in it.
 
 ### Recipe: read and write a skill bundle
 
-```ts reference
+```ts
 import { parse, stringify } from 'yaml';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 
 const Frontmatter = z.looseObject({
   name: z.string().check(z.maxLength(64), z.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)),

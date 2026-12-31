@@ -17,7 +17,6 @@ import {
 import type { Node } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
 import { readEntries } from './bench/bundle.ts';
-import { PROBE_SUFFIX } from './check/probe-suffix.ts';
 import type { Ports } from './ports.ts';
 import type { ImportStyle, ProjectInfo } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -34,10 +33,9 @@ export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
-const LINT_IGNORED_DIRECTORY = 'out-tsc';
 
-export const readPackageJSON = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
-  op('readPackageJSON')(async (): Promise<Readonly<Record<string, unknown>>> => {
+export const readPackageJson = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
+  op('readPackageJson')(async (): Promise<Readonly<Record<string, unknown>>> => {
     const parsed = await attempt(async (): Promise<unknown> =>
       JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
     );
@@ -62,7 +60,7 @@ export const loadProject = (
     return {
       cwd,
       tsconfig: 'tsconfig.json',
-      packageJSON: await ctx.use(readPackageJSON(cwd, ports)),
+      packageJson: await ctx.use(readPackageJson(cwd, ports)),
       bundlerEntries,
       importStyle,
       extension: '.ts',
@@ -74,7 +72,7 @@ function isSourceFile(name: string): boolean {
 }
 
 function isLintFile(name: string): boolean {
-  return LINT_FILE.test(name) && !DECLARATION_FILE.test(name) && !name.endsWith(PROBE_SUFFIX);
+  return LINT_FILE.test(name) && !DECLARATION_FILE.test(name);
 }
 
 const walk = (
@@ -109,7 +107,7 @@ export const listLintableFiles = (cwd: string, ports: Ports): Op<readonly string
   op('listLintableFiles')(async (ctx): Promise<readonly string[]> => {
     const found: string[] = [];
     await ctx.use(walk(cwd, '', ports, isLintFile, found));
-    return found.filter((file) => !file.split('/').includes(LINT_IGNORED_DIRECTORY));
+    return found;
   });
 
 export const listMarkdownFiles = (cwd: string, ports: Ports): Op<readonly string[]> =>
@@ -151,10 +149,9 @@ export const effectStillImported = (
   });
 
 const EFFECT_SPECIFIER = Object.freeze(/^(?:effect(?:\/|$)|@effect\/[^/]+(?:\/|$))/u);
-const REGISTRY_SPECIFIER = Object.freeze(/^(?:npm|jsr):((?:@[^/]+\/)?[^/@]+)(?:@[^/]*)?/u);
 
 function isEffectSpecifier(specifier: string): boolean {
-  return EFFECT_SPECIFIER.test(specifier.replace(REGISTRY_SPECIFIER, '$1'));
+  return EFFECT_SPECIFIER.test(specifier);
 }
 
 function textOfModuleSpecifier(node: Node | undefined): string | undefined {

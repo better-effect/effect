@@ -3,8 +3,9 @@ import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { coreBuilderOf, coreNames, isOpBuild } from '../kit/core-ops.ts';
+import { coreExportOf, coreNames, isOpBuild } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
+import { messagesOf } from '../catalogue.ts';
 
 function stringValue(node: unknown): string | undefined {
   if (!isRecord(node) || node['type'] !== 'Literal') return undefined;
@@ -20,7 +21,9 @@ export const nameYourOpsRule: YagniRule = Object.freeze(
       hasSuggestions: true,
       schema: [],
       docs: { description: 'Require every op to be named by the argument of op<Spec>(name).' },
+      messages: messagesOf('name-your-ops'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
 
@@ -76,7 +79,7 @@ export const nameYourOpsRule: YagniRule = Object.freeze(
           const build = asRecord(node);
           if (!isOpBuild(build, names)) return;
           const factory = build['callee'];
-          if (!isRecord(factory) || coreBuilderOf(factory['callee'], names) !== 'op') return;
+          if (!isRecord(factory) || coreExportOf(factory['callee'], names) !== 'op') return;
           const factoryArgs = factory['arguments'];
           const first: unknown = Array.isArray(factoryArgs) ? factoryArgs[0] : undefined;
           const literal = stringValue(first);

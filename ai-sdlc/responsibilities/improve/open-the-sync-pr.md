@@ -8,7 +8,7 @@
 
 <do>
 
-- Run <action>build:preflight</action>.
+- Run the preflight.
 - Open a tracking issue for the sync, in code review.
 - Open the PR. It closes that issue. List the changed docs and, for each, the headings that changed.
 

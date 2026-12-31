@@ -1,4 +1,3 @@
-import { LINE_BREAK } from '../../kit/directive-scope.ts';
 import { isHttpsLink } from './links.ts';
 
 export const WORKAROUND_FORM: RegExp = Object.freeze(/^workaround:\s+(\S+)$/);
@@ -10,10 +9,6 @@ export const DIRECTIVE_FORM: RegExp = Object.freeze(
 );
 
 export const DIRECTIVE_REASON_FORM: RegExp = Object.freeze(/\s--\s+\S/);
-
-const REASON_GAP_FORM = Object.freeze(
-  /^\s*@ts-expect-error(\s+(?:(?:-{2,}|[:\u2013\u2014]+|-(?=\s))\s*)?)(?=.*[\p{L}\p{N}])/u,
-);
 
 export const WORKAROUND_WORD: RegExp = Object.freeze(/^workaround\b/);
 
@@ -44,12 +39,4 @@ export function hasReason(text: string): boolean {
   const trimmed = text.trim();
   const word = DIRECTIVE_FORM.exec(trimmed)?.[0] ?? '';
   return DIRECTIVE_REASON_FORM.test(trimmed.slice(word.length));
-}
-
-export function reasonGapOf(text: string): readonly [number, number] | undefined {
-  if (LINE_BREAK.test(text)) return undefined;
-  const found = REASON_GAP_FORM.exec(text);
-  if (found === null) return undefined;
-  const end = found[0].length;
-  return [end - (found[1] ?? '').length, end];
 }

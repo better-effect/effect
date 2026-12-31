@@ -1,0 +1,27 @@
+{
+  "name": "@better-effect/tools-worker-report",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The worker-report tool joins each agent session to its worker, issue, worktree and runs, and names the fault: hung, died, files not committed, commits not pushed.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-otel-report": "workspace:*",
+    "@better-effect/tools-pick": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

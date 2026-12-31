@@ -1,6 +1,6 @@
 # FlatConfigEntry
 
-One entry of an ESLint flat config.
+No summary yet.
 
 ```dts
 export interface FlatConfigEntry {

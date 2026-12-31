@@ -3,7 +3,6 @@ import { asNode, identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf } from '../../kit/call-shapes.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
-import { applyEdits } from '../../kit/edits.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { hasPendingInnerUse } from '../../kit/ownership.ts';
 import { wireCall } from '../../kit/wire-options.ts';
@@ -112,10 +111,9 @@ export function provideCheck(env: RunEnv): (record: NodeRecord) => boolean {
     const call = `${runName()}(${wrappedOp(record, operand, wiring, specSource)}, {}${optionsTail(options)})`;
     if (plan === undefined) return { range: rangeOf(record), text: call };
     const [from, to] = rangeOf(record);
-    const rewritten = applyEdits(code, [plan.anchor, to], [{ range: [from, to], text: call }]);
     return {
       range: [plan.anchor, to],
-      text: `const ${plan.name} = ${wireCall(map, wireName)};\n${rewritten}`,
+      text: `const ${plan.name} = ${wireCall(map, wireName)};\n${code.text.slice(plan.anchor, from)}${call}`,
     };
   };
 

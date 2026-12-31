@@ -1,4 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Expression, Node as TsNode, Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
 import { asNode, asRecord, droppedValues, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -6,9 +7,11 @@ import { droppedCallOf } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { declaredVariablesAt } from '../kit/node-guards.ts';
+import { packageSource } from '../kit/package-source.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { aliasTargetOf, isTypeParameterType, substitutionBaseOf } from '../kit/type-flags.ts';
+import { messagesOf } from '../catalogue.ts';
 import {
   contextAccessOf,
   coreNames,
@@ -72,7 +75,7 @@ function isOpType(
 }
 
 const isCoreSpecifier = (node: unknown): node is TsNode =>
-  isRecord(node) && node['text'] === CORE_MODULE;
+  isRecord(node) && packageSource(node['text']) === CORE_MODULE;
 
 function opExportOf(checker: TypeChecker, specifier: TsNode): readonly TsSymbol[] {
   const core = checker.getSymbolAtLocation(specifier);
@@ -117,7 +120,9 @@ const createNoFloatingOpRule = (): YagniRule =>
         description:
           'Report a dropped result of use, settle or run, also in a compound statement, or an op that is never run.',
       },
+      messages: messagesOf('no-floating-op'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
       const coreOps: CoreOpCache = new WeakMap();
@@ -332,4 +337,11 @@ const createNoFloatingOpRule = (): YagniRule =>
     },
   });
 
-export const noFloatingOpRule: YagniRule = Object.freeze(createNoFloatingOpRule());
+const withEslintCreate = (rule: YagniRule): YagniRule => {
+  eslintCompatPlugin({ rules: { 'no-floating-op': rule } });
+  return rule;
+};
+
+export const noFloatingOpRule: YagniRule = Object.freeze(
+  withEslintCreate(createNoFloatingOpRule()),
+);

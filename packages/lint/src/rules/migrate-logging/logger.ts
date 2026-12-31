@@ -1,7 +1,11 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, nodesOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { childOf } from '../../kit/node-guards.ts';
+
+function nameOf(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
+}
 
 function messageName(fn: NodeRecord): string | undefined {
   const params = nodesOf(fn['params']);
@@ -14,9 +18,7 @@ function messageName(fn: NodeRecord): string | undefined {
   if (!isRecord(property) || property['type'] !== 'Property' || property['computed'] === true) {
     return undefined;
   }
-  return identifierName(property['key']) === 'message'
-    ? identifierName(property['value'])
-    : undefined;
+  return nameOf(property['key']) === 'message' ? nameOf(property['value']) : undefined;
 }
 
 function loggerLines(

@@ -1,33 +1,33 @@
-import type { Context, Node } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, nameOrValueOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
-import { failureBaseOf } from '../../kit/const-base.ts';
-import type { BetterEffectImports } from '../../kit/const-base.ts';
+import { taggedHeritage } from '../../kit/failure-tag.ts';
 import { importDeclarations } from '../../kit/imports.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
 export interface TagUse {
   readonly node: NodeRecord;
   readonly tag: string | undefined;
-  readonly reportAt: NodeRecord | undefined;
+  readonly tagNode: NodeRecord | undefined;
 }
 
 export function tagUses(
-  context: Context,
   program: Node,
-  imports: BetterEffectImports,
+  names: ReadonlyMap<string, BeName>,
+  namespaces: ReadonlyMap<string, string>,
 ): readonly TagUse[] {
   const found: TagUse[] = [];
   function visit(node: NodeRecord): void {
     if (node['type'] === 'ClassDeclaration' || node['type'] === 'ClassExpression') {
-      const base = failureBaseOf(context, node, imports);
-      if (base !== undefined) {
-        const first: unknown = listOf(base.call['arguments'])[0];
+      const call = taggedHeritage(node, names, namespaces);
+      if (call !== undefined) {
+        const args = call['arguments'];
+        const first: unknown = listOf(args)[0];
         found.push({
           node,
           tag: stringTextOf(first),
-          reportAt: base.heldAt ?? (isRecord(first) ? first : undefined),
+          tagNode: isRecord(first) ? first : undefined,
         });
       }
     }

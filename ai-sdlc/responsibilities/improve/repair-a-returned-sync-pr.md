@@ -11,7 +11,7 @@
 - Merge the main branch into the sync branch.
 - Regenerate the mirror when Drive changed.
 - Answer each review finding and each PR comment.
-- Run <action>build:preflight</action>. Push.
+- Run the preflight. Push.
 - Move the tracking issue back to code review.
 
 </do>
@@ -33,7 +33,6 @@
 
 - `ai-sdlc/common-knowledge/review/sync-pr.md`
 - `ai-sdlc/common-knowledge/commands/merge-main.md`
-- `ai-sdlc/common-knowledge/commands/preflight.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 

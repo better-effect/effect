@@ -17,7 +17,7 @@ describe('fenceCheck', () => {
       new Set(),
       dir,
     );
-    expect(report.violations).toStrictEqual([
+    expect(report.violations).toEqual([
       'be-migration/x.json: edit under the report folder be-migration',
       'a.spec.ts: test file deleted',
       'b.spec.ts: test skipped or marked todo',
@@ -25,7 +25,7 @@ describe('fenceCheck', () => {
       'c.spec.ts: assertion removed or changed',
     ]);
     expect(report.assertionsRemoved).toBe(true);
-    expect(report.testsRewritten).toStrictEqual([]);
+    expect(report.testsRewritten).toEqual([]);
   });
 
   it('records marked tests as rewritten and rejects unmarked ones', () => {
@@ -39,10 +39,10 @@ describe('fenceCheck', () => {
       marked,
       dir,
     );
-    expect(report.testsRewritten).toStrictEqual([
+    expect(report.testsRewritten).toEqual([
       { file: 'm.spec.ts', testId: 'm.spec.ts', reason },
       { file: 'n.spec.ts', testId: 'n.spec.ts', reason },
     ]);
-    expect(report.violations).toStrictEqual(['o.spec.ts: assertion removed or changed']);
+    expect(report.violations).toEqual(['o.spec.ts: assertion removed or changed']);
   });
 });

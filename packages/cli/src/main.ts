@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
-import { causeOf, DEFAULT_SIGNALS, NamedError, op, panic, runMain } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, runMain } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { nodeIo } from './node-host.ts';
@@ -13,10 +13,8 @@ import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
 import type { DetectEnv } from './polish/launchers.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
-import { parseUpgradeArgs } from './upgrade/args.ts';
-import { upgrade } from './upgrade.ts';
+import { parseUpgradeArgs, upgrade } from './upgrade.ts';
 import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import { projectBenchSummary } from './report-project-benches.ts';
 
 const NO_ENV: DetectEnv = Object.freeze({});
 
@@ -37,11 +35,10 @@ Options:
 const runCheck = (args: readonly string[], io: Io): Op<ExitCode> =>
   op('runCheck')(async (ctx): Promise<ExitCode> => {
     const parsed = parseCheckArgs(args);
-    if (parsed.kind === 'failure') {
-      io.err(`${parsed.error}\n`);
+    if (!parsed.ok) {
+      io.err(`${parsed.message}\n`);
       return ExitCode.USAGE;
     }
-    if (parsed.kind !== 'ok') return panic(causeOf(parsed));
     const project = await ctx.use(loadProject(io.cwd, 'packages', io));
     const ask = io.ask;
     const hooks = {
@@ -58,7 +55,7 @@ const runCheck = (args: readonly string[], io: Io): Op<ExitCode> =>
 const runUpgrade = (args: readonly string[], io: Io): Op<ExitCode> =>
   op('runUpgrade')(async (ctx): Promise<ExitCode> => {
     const parsed = parseUpgradeArgs(args);
-    if (parsed.kind === 'invalid') {
+    if (!parsed.ok) {
       io.err(`${parsed.message}\n`);
       return ExitCode.USAGE;
     }
@@ -83,28 +80,27 @@ const SITE_OUTCOMES: readonly string[] = Object.freeze([
   'fallback',
 ]);
 
-export function reportLines(report: string): readonly string[] {
+function sitesLine(report: string): string {
   const parsed: unknown = JSON.parse(report);
   if (parsed === null) {
-    return [NO_REPORT_LINE];
+    return NO_REPORT_LINE;
   }
   const byOutcome = propertyOf(propertyOf(parsed, 'summary', isRecord), 'byOutcome', isRecord);
   const text = SITE_OUTCOMES.map((name) => {
     const count = propertyOf(byOutcome, name, isNumber);
     return `${name} ${String(count ?? 0)}`;
   }).join(' · ');
-  const benches = projectBenchSummary(propertyOf(parsed, 'harness', isRecord));
-  return [`sites: ${text}`, ...(benches === undefined ? [] : [benches])];
+  return `sites: ${text}`;
 }
 
 const summaryOf = (code: ExitCode, reportDir: string, io: Io): Op<string> =>
   op('summaryOf')(async (): Promise<string> => {
     const read = await attempt(async () =>
-      reportLines(await io.fs.readText(join(io.cwd, reportDir, 'report.json'))),
+      sitesLine(await io.fs.readText(join(io.cwd, reportDir, 'report.json'))),
     );
     const lines = [
       `better-effect upgrade: exit code ${String(code)}`,
-      ...(read.kind === 'ok' ? read.value : [NO_REPORT_LINE]),
+      read.kind === 'ok' ? read.value : NO_REPORT_LINE,
       `report: ${posix.join(reportDir, 'report.md')}`,
     ];
     return `${lines.join('\n')}\n`;
@@ -136,35 +132,37 @@ const UNSHOWABLE_REJECTION = 'the rejection value cannot be turned into text';
 
 class CommandFailed extends NamedError('CommandFailed')<{ readonly code: number }> {}
 
+const internalErrorLine = (error: unknown): Op<string> =>
+  op('internalErrorLine')(async (): Promise<string> => {
+    const detail = await attempt(() =>
+      error instanceof Error ? (error.stack ?? error.message) : String(error),
+    );
+    return `${INTERNAL_ERROR_PREFIX}${detail.kind === 'ok' ? detail.value : UNSHOWABLE_REJECTION}\n`;
+  });
+
 export const exitCodeOf = (pending: Promise<number>, report: (text: string) => void): Op<number> =>
   op('exitCodeOf')(async (ctx): Promise<number> => {
     const settled = await attempt(async () => await pending);
     if (settled.kind === 'ok') {
       return settled.value;
     }
-    const error = causeOf(settled);
-    if (ctx.signal.aborted && error === ctx.signal.reason) return panic(error);
-    const detail = await attempt(() =>
-      error instanceof Error ? (error.stack ?? error.message) : String(error),
-    );
-    await attempt(() => {
-      const text = detail.kind === 'ok' ? detail.value : UNSHOWABLE_REJECTION;
-      report(`${INTERNAL_ERROR_PREFIX}${text}\n`);
+    await attempt(async () => {
+      report(await ctx.use(internalErrorLine(causeOf(settled))));
     });
     return ExitCode.INTERNAL;
   });
 
-const runCli = (args: readonly string[]): Op<number> =>
+const runCli = (): Op<number> =>
   op('runCli')(async (ctx): Promise<number> => {
     const cwd = workingDirectory();
     if (cwd.kind !== 'ok') return panic(causeOf(cwd));
-    return ctx.use(main(args, nodeIo(cwd.value)));
+    return ctx.use(main(commandLineArgs(), nodeIo(cwd.value)));
   });
 
-const startCli = (args: readonly string[]): Op<number> =>
+const startCli = (): Op<number> =>
   op('startCli')(async (ctx): Promise<number> =>
     ctx.use(
-      exitCodeOf(ctx.use(runCli(args)), (text) => {
+      exitCodeOf(ctx.use(runCli()), (text) => {
         const written = writeStderr(text);
         if (written.kind !== 'ok') panic(causeOf(written));
       }),
@@ -172,16 +170,11 @@ const startCli = (args: readonly string[]): Op<number> =>
   );
 
 if (entryPath() === import.meta.filename) {
-  const args = commandLineArgs();
-  const stopping =
-    args[0] === 'upgrade'
-      ? { signals: { once: DEFAULT_SIGNALS }, exitTimeout: Number.POSITIVE_INFINITY }
-      : { signals: [] };
   runMain(
     op<{ errors: CommandFailed }>('better-effect')(async (context) => {
-      const code = await context.use(startCli(args));
+      const code = await context.use(startCli());
       return code === ExitCode.OK ? undefined : context.fail(new CommandFailed({ code }));
     }),
-    { exitCode: ({ code }) => code, report: false, ...stopping },
+    { exitCode: ({ code }) => code, report: false, signals: [] },
   );
 }

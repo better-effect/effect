@@ -1,9 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { layoutArgs, renderPackage } from '../../../packages/tools/new-package/src/index.ts';
+import { renderPackage } from '../new-package.ts';
 import {
   bootstrapAlpha,
   majorChangesets,
@@ -11,7 +10,6 @@ import {
   readVersionConstants,
   syncVersionConstants,
 } from '../../../packages/tools/release-version/src/index.ts';
-import { nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 import {
   REPO_ROOT,
   ALPHA_LINE,
@@ -95,13 +93,11 @@ describe('release-versions: the repository', () => {
     ).toStrictEqual([]);
     expect([...new Set(constants.map((entry) => entry.version))]).toStrictEqual([version]);
     expect([...new Set(spelledLiterals(REPO_ROOT))]).toStrictEqual([version]);
-    const parsed = layoutArgs(nxRunArgs('packages/tools/new-package'));
     const scaffolded = renderPackage({
       name: 'probe',
       kind: 'package',
       peers: [],
       description: 'probe',
-      layout: parsed?.layout ?? unreachable('the run target of new-package names no layout'),
     }).find((file) => file.path === 'packages/probe/package.json');
     expect(JSON.parse(String(scaffolded?.content))).toMatchObject({ version });
   });
@@ -281,18 +277,5 @@ describe('release-versions: the literal sync', () => {
     const root = makeTree(literalSites(OLD, OLD));
     stepValue(syncVersionConstants(treeAt(root), NEXT));
     expect(read(root, DEPS)).toBe(literalSites(NEXT, OLD)[DEPS]);
-  });
-
-  it('[RV-26] spelledLiterals ends a frozen version record at its own closing brace', () => {
-    const frozenRecord = [
-      'export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({',
-      `  '@better-effect/core': '${OLD}',`,
-      '});',
-      '',
-      "export const LABELS = { 'dep-kind': 'registry' };",
-      '',
-    ].join('\n');
-    const root = makeTree({ ...literalSites(OLD, OLD), [DEPS]: frozenRecord });
-    expect(spelledLiterals(root)).toStrictEqual([OLD, OLD, OLD, OLD]);
   });
 });

@@ -7,31 +7,25 @@
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 
-// @public
+// @public (undocumented)
 export function codec<S extends StandardSchema>(schema: S, encodeWith: (value: InferOutput<S>) => InferInput<S> | Promise<InferInput<S>>): StandardSchema<InferInput<S>, InferOutput<S>>;
 
-// @public
+// @public (undocumented)
 export function decode<S extends StandardSchema>(schema: S): Decoder<InferOutput<S>>;
 
-// @public
-export function decodeJSON<S extends StandardSchema>(schema: S): (text: string) => Op<InferOutput<S>, ParseError>;
-
-// @public
+// @public (undocumented)
 export type Decoder<Out> = (input: unknown) => Op<Out, ParseError>;
 
-// @public
+// @public (undocumented)
 export function encode<S extends StandardSchema>(schema: S): Encoder<InferInput<S>, InferOutput<S>>;
 
-// @public
-export function encodeJSON<S extends StandardSchema>(schema: S): (value: InferOutput<S>) => Op<string, ParseError>;
-
-// @public
+// @public (undocumented)
 export type Encoder<In, Out> = (value: Out) => Op<In, ParseError>;
 
-// @public
+// @public (undocumented)
 export function formatIssues(issues: readonly Issue[], options?: FormatIssuesOptions): string;
 
-// @public
+// @public (undocumented)
 export type FormatIssuesOptions = {
     readonly includeInput?: false;
 } | {
@@ -39,13 +33,13 @@ export type FormatIssuesOptions = {
     readonly input: unknown;
 };
 
-// @public
+// @public (undocumented)
 export type InferInput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['input'];
 
-// @public
+// @public (undocumented)
 export type InferOutput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['output'];
 
-// @public
+// @public (undocumented)
 export interface Issue {
     // (undocumented)
     readonly message: string;
@@ -53,10 +47,10 @@ export interface Issue {
     readonly path: readonly PropertyKey[];
 }
 
-// @public
+// @public (undocumented)
 export function jsonSchema(schema: StandardJSONSchema, options?: JSONSchemaOptions): JSONSchemaDocument;
 
-// @public
+// @public (undocumented)
 export interface JSONSchemaDocument {
     // (undocumented)
     readonly $schema: string;
@@ -64,7 +58,7 @@ export interface JSONSchemaDocument {
     readonly [keyword: string]: unknown;
 }
 
-// @public
+// @public (undocumented)
 export interface JSONSchemaOptions {
     // (undocumented)
     readonly strict?: boolean;
@@ -72,12 +66,12 @@ export interface JSONSchemaOptions {
     readonly target?: JSONSchemaTarget;
 }
 
-// @public
+// @public (undocumented)
 export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';
 
 // Warning: (ae-forgotten-export) The symbol "ParseError_base" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export class ParseError extends ParseError_base<{
     readonly issues: readonly Issue[];
     readonly message: string;

@@ -910,7 +910,7 @@ Nothing to install: `node:dgram` (Node, and Bun and Deno through their Node comp
 
 One errno table and one classifier build the open, read and write errors. `code` is the raw errno string and is left out when the cause has none; `kind` is then `Unknown`, as it is for an errno outside the table.
 
-```ts reference
+```ts
 import { NamedError } from '@better-effect/core';
 
 type IoErrorKind = 'MessageTooLarge' | 'Unreachable' | 'ConnectionRefused' | 'PermissionDenied' | 'Unknown';
@@ -995,15 +995,15 @@ Package fate: see package summary (`socket/index`)
 | `isCloseEvent` | const | `platform` | `ev.type === 'close'` | Events arrive on separate listeners, so there is rarely a union to narrow |
 | `SocketErrorTypeId` | type | `not-needed` | Nothing to write | No runtime type-id brands (CC-08) |
 | `SocketErrorTypeId` | const | `not-needed` | Nothing to write | No runtime type-id brands (CC-08) |
-| `isSocketError` | const | `core` | `if (r.kind === 'failure' && r.error.name === 'SocketCloseError') …` on the op's `Result` | Failures are narrowed by `name` (CC-01); no guard function |
+| `isSocketError` | const | `core` | `if (r.kind === 'failure' && r.error.name === 'SocketClosed') …` on the op's `Result` | Failures are narrowed by `name` (CC-01); no guard function |
 | `SocketReadError` | class | `core` | `class SocketReadFailed extends NamedError('SocketReadFailed')<{ cause: unknown }> {}` | Declared by the app; produced where the stream is consumed. Stream error typing is Q-C08-10 |
 | `SocketWriteError` | class | `core` | `class SocketWriteFailed extends NamedError('SocketWriteFailed')<{ cause: unknown }> {}`; `airlock({ classify: (cause) => new SocketWriteFailed({ cause }) })(() => writer.write(bytes))` | `ws.send` throws only when the socket is not open (`InvalidStateError`) |
 | `SocketOpenError` | class | `core` | `class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' \| 'unknown'; cause: unknown }> {}` | Returned by the `openWebSocket` recipe. Same two kinds as upstream |
 | `SocketUpgradeError` | class | `core` | `class TlsUpgradeFailed extends NamedError('TlsUpgradeFailed')<{ cause: unknown }> {}` | From the `error` event of the socket `tlsConnect` returns. A `WebSocket` cannot be upgraded; that case is a type error here, not a run-time failure |
-| `SocketCloseError` | class | `core` | `class SocketCloseError extends NamedError('SocketCloseError')<{ code: number; reason: string }> {}` | Built from the `close` event. Upstream treats every close as an error and lets callers ignore code 1000; the recipe ends the stream on 1000 and errors otherwise |
-| `SocketErrorReason` | const | `open` | Q-C11-09. Today, if a socket failure must be sent to another process, a wire schema next to the classes: `const SocketFailureWire = z.discriminatedUnion('name', [z.object({ name: z.literal('SocketCloseError'), code: z.number(), reason: z.string() }), z.object({ name: z.literal('SocketOpenFailed'), kind: z.enum(['timeout', 'unknown']) })])` | Q-C11-09 (open since C11): does `NamedError` get a schema-backed variant for failures that cross a process boundary? Upstream's socket errors are schemas so that its RPC layer can serialise them; here that need only arises if you forward them yourself |
-| `SocketErrorReason` | type | `core` | `type SocketFailure = SocketOpenFailed \| SocketReadFailed \| SocketWriteFailed \| SocketCloseError \| TlsUpgradeFailed` | A flat union (C20 convention), listed in `errors` of the ops that can produce them |
-| `SocketError` | class | `not-needed` | Nothing to write: there is no wrapper around the union; `errors: SocketOpenFailed \| SocketCloseError` names the cases directly | Failures are flat `NamedError` unions; a `reason` field one level down is the nesting we avoid (CC-01) |
+| `SocketCloseError` | class | `core` | `class SocketClosed extends NamedError('SocketClosed')<{ code: number; reason: string }> {}` | Built from the `close` event. Upstream treats every close as an error and lets callers ignore code 1000; the recipe ends the stream on 1000 and errors otherwise |
+| `SocketErrorReason` | const | `open` | Q-C11-09. Today, if a socket failure must be sent to another process, a wire schema next to the classes: `const SocketFailureWire = z.discriminatedUnion('name', [z.object({ name: z.literal('SocketClosed'), code: z.number(), reason: z.string() }), z.object({ name: z.literal('SocketOpenFailed'), kind: z.enum(['timeout', 'unknown']) })])` | Q-C11-09 (open since C11): does `NamedError` get a schema-backed variant for failures that cross a process boundary? Upstream's socket errors are schemas so that its RPC layer can serialise them; here that need only arises if you forward them yourself |
+| `SocketErrorReason` | type | `core` | `type SocketFailure = SocketOpenFailed \| SocketReadFailed \| SocketWriteFailed \| SocketClosed \| TlsUpgradeFailed` | A flat union (C20 convention), listed in `errors` of the ops that can produce them |
+| `SocketError` | class | `not-needed` | Nothing to write: there is no wrapper around the union; `errors: SocketOpenFailed \| SocketClosed` names the cases directly | Failures are flat `NamedError` unions; a `reason` field one level down is the nesting we avoid (CC-01) |
 | `toChannel` | const | `open` | Q-C30-02. Today: `const pair = { readable: messages(ws), writable: new WritableStream<Uint8Array \| string>({ write: (chunk) => ws.send(chunk), close: () => ws.close(1000) }) }`; TCP needs nothing: `Duplex.toWeb(socket)` Recommended (⚑ D-45 / Q-C30-02, not decided): a recipe on "Sockets: use the runtime". | Q-C30-02 (open): a `WebSocket` is event-based and has no receive backpressure, while everything else in better-effect that moves bytes is a Web Stream (C12). Should `@better-effect/stream` ship a small bridge, say `fromWebSocket(ws, { capacity, overflow })` returning `{ readable, writable }` with a bounded receive buffer and close codes mapped to stream end or error; or is the twenty-line `ReadableStream` wrapper in the docs enough? Working assumption: recipe (shown in `socket/Socket`), no operator. Related: Q-P03-01 (stream operator scope), Q-C08-10 (stream error typing). |
 | `toChannelString` | const | `platform` | `pair.readable.pipeThrough(new TextDecoderStream())` | The text variant is one `pipeThrough` on the byte variant. No Channel type under streams (C12) |
 | `toChannelWith` | const | `not-needed` | Nothing to write: a type-parameter helper for the channel's input error | No Channel type (C12) |
@@ -1029,13 +1029,13 @@ Forty-one exports to make a WebSocket look like a TCP socket and a TCP socket lo
 
 **In `@better-effect/core`** (`core`, 7)
 
-- `Socket.isSocketError` → `if (r.kind === 'failure' && r.error.name === 'SocketCloseError') …` on the op's `Result`
+- `Socket.isSocketError` → `if (r.kind === 'failure' && r.error.name === 'SocketClosed') …` on the op's `Result`
 - `Socket.SocketReadError` → `class SocketReadFailed extends NamedError('SocketReadFailed')<{ cause: unknown }> {}`
 - `Socket.SocketWriteError` → `class SocketWriteFailed extends NamedError('SocketWriteFailed')<{ cause: unknown }> {}`; `airlock({ classify: (cause) => new SocketWriteFailed({ cause }) })(() => writer.write(bytes))`
 - `Socket.SocketOpenError` → `class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}`
 - `Socket.SocketUpgradeError` → `class TlsUpgradeFailed extends NamedError('TlsUpgradeFailed')<{ cause: unknown }> {}`
-- `Socket.SocketCloseError` → `class SocketCloseError extends NamedError('SocketCloseError')<{ code: number; reason: string }> {}`
-- `Socket.SocketErrorReason` (type) → `type SocketFailure = SocketOpenFailed | SocketReadFailed | SocketWriteFailed | SocketCloseError | TlsUpgradeFailed`
+- `Socket.SocketCloseError` → `class SocketClosed extends NamedError('SocketClosed')<{ code: number; reason: string }> {}`
+- `Socket.SocketErrorReason` (type) → `type SocketFailure = SocketOpenFailed | SocketReadFailed | SocketWriteFailed | SocketClosed | TlsUpgradeFailed`
 
 **In another `@better-effect/*` package** (`package`, 1)
 
@@ -1071,7 +1071,7 @@ Forty-one exports to make a WebSocket look like a TCP socket and a TCP socket lo
 - `Socket.make` → Nothing to construct in production. For a test, depend on a narrow port instead of the socket: `type Conn = { send(data: Uint8Array): void; incoming: AsyncIterable<Uint8Array>; close(): void }` and hand in a fake with `fakeDeps`
 - `Socket.SocketErrorTypeId` (type) → Nothing to write
 - `Socket.SocketErrorTypeId` (const) → Nothing to write
-- `Socket.SocketError` → Nothing to write: there is no wrapper around the union; `errors: SocketOpenFailed | SocketCloseError` names the cases directly
+- `Socket.SocketError` → Nothing to write: there is no wrapper around the union; `errors: SocketOpenFailed | SocketClosed` names the cases directly
 - `Socket.toChannelWith` → Nothing to write: a type-parameter helper for the channel's input error
 - `Socket.makeChannel` → `const { ws } = deps`, then as `toChannel`
 - `Socket.WebSocket` → `const ws = await use(openWebSocket(url))`: the socket is a local variable
@@ -1080,7 +1080,7 @@ Forty-one exports to make a WebSocket look like a TCP socket and a TCP socket lo
 
 **Still open; what you write today** (`open`, 2)
 
-- `Socket.SocketErrorReason` (const) → Q-C11-09. Today, if a socket failure must be sent to another process, a wire schema next to the classes: `const SocketFailureWire = z.discriminatedUnion('name', [z.object({ name: z.literal('SocketCloseError'), code: z.number(), reason: z.string() }), z.object({ name: z.literal('SocketOpenFailed'), kind: z.enum(['timeout', 'unknown']) })])`
+- `Socket.SocketErrorReason` (const) → Q-C11-09. Today, if a socket failure must be sent to another process, a wire schema next to the classes: `const SocketFailureWire = z.discriminatedUnion('name', [z.object({ name: z.literal('SocketClosed'), code: z.number(), reason: z.string() }), z.object({ name: z.literal('SocketOpenFailed'), kind: z.enum(['timeout', 'unknown']) })])`
 - `Socket.toChannel` → Q-C30-02. Today: `const pair = { readable: messages(ws), writable: new WritableStream<Uint8Array | string>({ write: (chunk) => ws.send(chunk), close: () => ws.close(1000) }) }`; TCP needs nothing: `Duplex.toWeb(socket)` Recommended (⚑ D-45 / Q-C30-02, not decided): a recipe on "Sockets: use the runtime".
 
 ## Use these instead
@@ -1097,9 +1097,9 @@ import { NamedError, op } from '@better-effect/core';
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}
 
 // Open a WebSocket inside an op: resolves when the socket is open, fails typed on error or timeout.
-export const openWebSocket = (url: string, openTimeout = 10_000) =>
+export const openWebSocket = (url: string, openTimeoutMs = 10_000) =>
   op<{ errors: SocketOpenFailed; deps: {} }>('openWebSocket')(async ({ fail, signal }) => {
-    const timer = AbortSignal.timeout(openTimeout);
+    const timer = AbortSignal.timeout(openTimeoutMs);
     const until = AbortSignal.any([signal, timer]);
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
@@ -1250,7 +1250,7 @@ One abstraction over TCP, WebSocket and transform streams, so that all three can
 
 Upstream purpose: A clock implementation for tests in which time only moves when the test says so: `adjust` moves it forward by a duration and wakes, in order, every sleeper whose deadline has passed; `setTime` jumps to an absolute timestamp; `withLive` runs one effect against the real clock. It is installed as a layer together with a tracking scheduler, can warn when a test sleeps but never advances time, and exposes its pending sleeps for inspection.
 
-Module disposition: package → `fakeClock()` from `@better-effect/test`, passed per run: `run(op, deps, { clock })`; `clock.advance(ms)` and `clock.setTime(time)` (surface to confirm: Q-P03-05)
+Module disposition: package → `fakeClock()` from `@better-effect/test`, passed per run: `run(op, deps, { clock })`; `clock.advance(ms)` and `clock.set(time)` (surface to confirm: Q-P03-05)
 
 Package fate: see package summary (`testing/index`)
 
@@ -1258,13 +1258,13 @@ Package fate: see package summary (`testing/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `TestClock` | interface | `package` | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending()` | `@better-effect/test` (G2). Names and whether `advance` is async are Q-P03-05; rows use the P03 reading (both return promises that resolve after due sleepers have run) ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
-| `TestClock` | namespace | `open` | Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending()`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`) | Q-P03-05 (open since P03: `fakeClock` control surface) decides this row. DL-250 decided `pending()`. Sub-question from this batch: upstream's `Options.warningDelay` prints a warning when an op sleeps and the test never advances the clock, and `State` exposes the current timestamp and pending sleeps. Should `fakeClock` (a) expose `pending` and nothing else, leaving stalls to the test runner's timeout (assumed), or (b) also take a `stallWarningMs` option that names the op that is waiting? ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
+| `TestClock` | interface | `package` | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.set(time)`, `clock.pending` | `@better-effect/test` (G2). Names and whether `advance` is async are Q-P03-05; rows use the P03 reading (both return promises that resolve after due sleepers have run) ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
+| `TestClock` | namespace | `open` | Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`) | Q-P03-05 (open since P03: `fakeClock` control surface) decides this row. Sub-question from this batch: upstream's `Options.warningDelay` prints a warning when an op sleeps and the test never advances the clock, and `State` exposes the current timestamp and pending sleeps. Should `fakeClock` (a) expose `pending` and nothing else, leaving stalls to the test runner's timeout (assumed), or (b) also take a `stallWarningMs` option that names the op that is waiting? ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
 | `make` | const | `package` | `const clock = fakeClock()` | A plain object; no scope to open, nothing to dispose ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
 | `layer` | const | `not-needed` | `await run(op, deps, { clock })` | No layers (CC-08); the composition root is `wire({ … })`. The clock is ambient on the op context and set per run (DL-08, CC-04) |
 | `testClockWith` | const | `not-needed` | Nothing to write: `clock` is the variable you created in the test | Upstream fetches the clock from fiber state because the test did not create it |
 | `adjust` | const | `package` | `await clock.advance(60_000)` | Milliseconds (convention). Wakes sleepers in deadline order. Q-P03-05 for the exact name |
-| `setTime` | const | `package` | `await clock.setTime(new Date('2026-01-01T09:00:00Z'))` | Timestamps are `Date` (convention). Q-P03-05 |
+| `setTime` | const | `package` | `await clock.set(new Date('2026-01-01T09:00:00Z'))` | Timestamps are `Date` (convention). Q-P03-05 |
 | `withLive` | const | `not-needed` | `await run(realTimeStep, deps)` (no `clock` option) for the part that needs real time | The clock is chosen per `run`, so "live" is simply a run without the fake. Inside one faked run there is no switch; split the test instead |
 
 ## You already have this
@@ -1273,10 +1273,10 @@ To fake time upstream you swap a clock service and a scheduler and reach both th
 
 **In another `@better-effect/*` package** (`package`, 4)
 
-- `TestClock.TestClock` (interface) → `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending()`
+- `TestClock.TestClock` (interface) → `const clock = fakeClock()`: `clock.advance(ms)`, `clock.set(time)`, `clock.pending`
 - `TestClock.make` → `const clock = fakeClock()`
 - `TestClock.adjust` → `await clock.advance(60_000)`
-- `TestClock.setTime` → `await clock.setTime(new Date('2026-01-01T09:00:00Z'))`
+- `TestClock.setTime` → `await clock.set(new Date('2026-01-01T09:00:00Z'))`
 
 **The concept is gone; write this instead** (`not-needed`, 3)
 
@@ -1286,7 +1286,7 @@ To fake time upstream you swap a clock service and a scheduler and reach both th
 
 **Still open; what you write today** (`open`, 1)
 
-- `TestClock.TestClock` (namespace) → Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending()`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`)
+- `TestClock.TestClock` (namespace) → Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`)
 
 ## Use these instead
 
@@ -1360,7 +1360,7 @@ Nothing to install beyond your test runner. `node:test` has the same facility: `
 
 ## Notes and gaps
 
-- Preferred style: ops do not print. They return values and emit spans (`traced('importUsers', op)`, `@better-effect/opentelemetry`); output happens at the edge (CLI entry, HTTP handler). Then there is little console output to assert on, and what there is goes through a port you can fake (C11 `Console`, C12 `Stdio`).
+- Preferred style: ops do not print. They return values and emit spans (`traced('name', op)`, `@better-effect/opentelemetry`); output happens at the edge (CLI entry, HTTP handler). Then there is little console output to assert on, and what there is goes through a port you can fake (C11 `Console`, C12 `Stdio`).
 - Spying on the global console is process-wide; tests that run concurrently in one worker will see each other's output. The logger-in-deps route does not have that problem.
 
 ---

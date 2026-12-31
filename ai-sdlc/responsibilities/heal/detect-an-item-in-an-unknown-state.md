@@ -30,7 +30,6 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/team-tools/runner.md`
 - `ai-sdlc/common-knowledge/healing/signs.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`

@@ -40,7 +40,7 @@ import type {
 export const OPS_SPANS_NOTE =
   'Every migrated op is named where it is defined and now records a span of that name; the old code recorded spans only where it asked for them, so with tracing on a trace holds more spans than before.';
 
-const OP_MODULES: ReadonlySet<string> = new Set(['@better-effect/core', '@better-effect/kit']);
+const OP_MODULES: ReadonlySet<string> = new Set(['@better-effect/core', '@better-effect/kit/core']);
 
 const FUNCTION_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.FunctionDeclaration,

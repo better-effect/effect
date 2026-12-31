@@ -196,7 +196,6 @@ export function bindsAround(index: DottedIndex, node: NodeRecord, name: string):
 
 function isTypeOnlyStatement(statement: NodeRecord): boolean {
   switch (statement['type']) {
-    case 'TSImportEqualsDeclaration':
     case 'TSInterfaceDeclaration':
     case 'TSTypeAliasDeclaration':
       return true;
@@ -211,8 +210,7 @@ function isTypeOnlyStatement(statement: NodeRecord): boolean {
 
 function isTypeOnlyExport(statement: NodeRecord): boolean {
   const { declaration, exportKind } = statement;
-  if (!isRecord(declaration)) return exportKind === 'type';
-  return declaration['type'] !== 'TSImportEqualsDeclaration' && isTypeOnlyStatement(declaration);
+  return isRecord(declaration) ? isTypeOnlyStatement(declaration) : exportKind === 'type';
 }
 
 export function isTypeOnlyNamespace(namespace: NodeRecord): boolean {

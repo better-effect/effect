@@ -4,7 +4,7 @@
 
 ```ts
 
-// @public
+// @public (undocumented)
 export class AbandonedWork extends Error {
     constructor(fields: {
         readonly names: readonly string[];
@@ -18,33 +18,32 @@ export class AbandonedWork extends Error {
     readonly names: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
-// @public
+// @public (undocumented)
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E>;
 
-// @public
+// @public (undocumented)
 export const AIRLOCK_RETRY_BASE = 100;
 
-// @public
+// @public (undocumented)
 export const AIRLOCK_RETRY_FACTOR = 2;
 
-// @public
+// @public (undocumented)
 export const AIRLOCK_RETRY_MAX_DELAY = 2000;
 
-// @public
+// @public (undocumented)
 export const AIRLOCK_RETRY_TIMES = 3;
 
-// @public
+// @public (undocumented)
 export interface AirlockBaseOptions<E> {
     // (undocumented)
     readonly classify: (thrown: unknown) => E;
 }
 
-// @public
+// @public (undocumented)
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
-    readonly abandonOnAbort?: boolean;
     readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
 } & RetryDelay<NoInfer<E>>;
@@ -61,7 +60,7 @@ export interface AllOptions {
 // @public (undocumented)
 export type AnyOp = Op<unknown, unknown, never>;
 
-// @public
+// @public (undocumented)
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
@@ -77,11 +76,8 @@ export interface Clock {
     readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
 }
 
-// @public
+// @public (undocumented)
 export const DEFAULT_ABANDON_AFTER: number;
-
-// @public
-export const DEFAULT_ABANDON_ON_ABORT = false;
 
 // @public (undocumented)
 export const DEFAULT_ATTEMPT = 1;
@@ -92,13 +88,13 @@ export const DEFAULT_CLOCK: Clock;
 // @public (undocumented)
 export const DEFAULT_DETACH_GRACE = 30000;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_ON_EXIT = "abort";
 
 // @public (undocumented)
@@ -107,7 +103,7 @@ export const DEFAULT_RANDOM: () => number;
 // @public (undocumented)
 export const DEFAULT_SIGNAL: AbortSignal;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_SIGNALS: readonly MainSignal[];
 
 // @public (undocumented)
@@ -132,25 +128,25 @@ export function err<E>(error: E): Err<E>;
 // @public (undocumented)
 export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 
-// @public
+// @public (undocumented)
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
-// @public
+// @public (undocumented)
 export interface FakeClock extends Clock {
     // (undocumented)
     readonly advance: (ms: number) => Promise<void>;
     // (undocumented)
     readonly monotonic: () => number;
     // (undocumented)
-    readonly pending: () => number[];
+    readonly pending: readonly number[];
     // (undocumented)
-    readonly setTime: (time: number) => Promise<void>;
+    readonly set: (time: number) => Promise<void>;
 }
 
-// @public
+// @public (undocumented)
 export function fakeClock(options?: FakeClockOptions): FakeClock;
 
-// @public
+// @public (undocumented)
 export interface FakeClockOptions {
     // (undocumented)
     readonly now?: number;
@@ -176,37 +172,22 @@ export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'w
 // @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
 
-// @public
+// @public (undocumented)
 export const INVALID_ABANDON_AFTER_MESSAGE = "abandonAfter must be a positive number of milliseconds, or Infinity";
 
-// @public
+// @public (undocumented)
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
-// @public
+// @public (undocumented)
 export const isTransient: (failure: unknown) => boolean;
 
-// @public
-export interface KeyValueStore<V = unknown> {
-    // (undocumented)
-    readonly delete: (key: string) => unknown;
-    // (undocumented)
-    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
-    // (undocumented)
-    readonly set: (key: string, value: V, ttl?: number) => unknown;
-}
-
-// @public
+// @public (undocumented)
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
     readonly deps: R;
 }];
 
-// @public
-export type MainContext = Omit<RunContext, 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
-
-// @public
+// @public (undocumented)
 export interface MainOptions<A, E, R> {
-    // (undocumented)
-    readonly context?: MainContext;
     // (undocumented)
     readonly deps?: R;
     // (undocumented)
@@ -218,12 +199,10 @@ export interface MainOptions<A, E, R> {
     // (undocumented)
     readonly report?: false | ((result: Result<A, E>) => void);
     // (undocumented)
-    readonly signals?: readonly MainSignal[] | {
-        readonly once: readonly MainSignal[];
-    };
+    readonly signals?: readonly MainSignal[];
 }
 
-// @public
+// @public (undocumented)
 export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';
 
 // @public (undocumented)
@@ -268,7 +247,7 @@ export function ok<A>(value: A): Ok<A>;
 // @public (undocumented)
 export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
-// @public
+// @public (undocumented)
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
 // @public (undocumented)
@@ -415,7 +394,7 @@ export interface RunContext {
 // @public (undocumented)
 export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
 
-// @public
+// @public (undocumented)
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
 
 // @public (undocumented)
@@ -433,10 +412,10 @@ export interface Scope<E, R> {
     readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
 }
 
-// @public
+// @public (undocumented)
 export function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Promise<A>, options?: ScopeOptions): Op<A, E, R>;
 
-// @public
+// @public (undocumented)
 export interface ScopeOptions {
     // (undocumented)
     readonly abandonAfter?: number;
@@ -444,7 +423,7 @@ export interface ScopeOptions {
     readonly onExit?: 'abort' | 'join';
 }
 
-// @public
+// @public (undocumented)
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)

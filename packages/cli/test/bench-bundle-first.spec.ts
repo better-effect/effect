@@ -122,7 +122,7 @@ describe('[bench-bundle-first]', () => {
     await valueOfOp(
       runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     );
-    expect(r.log).toStrictEqual([
+    expect(r.log).toEqual([
       'before:bundle',
       'before:tests',
       'before:typecheck',

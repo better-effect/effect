@@ -4,13 +4,13 @@ import { CATALOGUE } from '../src/catalogue.ts';
 import {
   BORROWED_TYPESCRIPT_FILES,
   OXLINT_PRESET_FILES,
+  borrowed,
   buildPresets,
   configs,
   plugin,
   presets,
 } from '../src/presets.ts';
 import type { FlatConfigEntry, PresetRules } from '../src/presets.ts';
-import { borrowed } from '../src/presets/borrowed.ts';
 import { PRESET_NAMES } from './support/preset-rows.ts';
 
 const RULES_LABEL = 'plugin.rules';

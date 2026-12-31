@@ -17,14 +17,8 @@
   },
   "dependencies": {
     "@better-effect/kernel": "workspace:*",
-    "@better-effect/tools-entry": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
     "typescript": "catalog:"
-  },
-  "devDependencies": {
-    "@better-effect/core": "workspace:*",
-    "@better-effect/tools-repo-checks": "workspace:*",
-    "@better-effect/tools-test-support": "workspace:*"
   },
   "engines": {
     "node": ">=24"

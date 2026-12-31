@@ -1,7 +1,6 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asRecord, isHostNode, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { isInsideModelClass } from './model-class.ts';
 import { nameOf, schemaMember } from './model.ts';
 import type { Bindings } from './model.ts';
 import { declaredVariablesAt, listOf } from '../../kit/node-guards.ts';
@@ -53,10 +52,7 @@ function formatterOf(
       isHostNode(reference.identifier) ? [asRecord(reference.identifier)] : [],
     )
     .filter((identifier) => identifier !== declarator['id']);
-  const removable = uses.every(
-    (use) => isConvertibleUse(use) && !isInsideModelClass(use, bindings),
-  );
-  return [name, { declaration: statement, removable }];
+  return [name, { declaration: statement, removable: uses.every(isConvertibleUse) }];
 }
 
 export function collectFormatters(

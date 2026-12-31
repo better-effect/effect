@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import { batchOf } from '../src/polish.ts';
 import type { Ports } from '../src/ports.ts';
-import { REPORT_DIR } from '../src/report-model.ts';
+import { REPORT_DIR } from '../src/report.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
@@ -16,8 +16,10 @@ import {
   projectInfo,
   realPorts,
 } from './support/project.ts';
-import { isRecord } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
 
 const isFinding = (value: unknown): value is CheckFinding =>
   isRecord(value) &&
@@ -91,7 +93,7 @@ async function checked(files: Readonly<Record<string, string>>): Promise<CheckRe
 function removed(findings: readonly CheckFinding[]): readonly CheckFinding[] {
   return findings
     .filter((finding) => finding.rule === 'CK-12')
-    .toSorted((left, right) => (left.line ?? 0) - (right.line ?? 0));
+    .toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0));
 }
 
 function placesOf(findings: readonly CheckFinding[]): readonly string[] {

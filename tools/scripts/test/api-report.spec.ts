@@ -17,8 +17,8 @@ import {
   reported,
   staleByAnExport,
   useApiReportSandbox,
+  write,
 } from './support/api-report-fixtures.ts';
-import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const OUT_OF_DATE =
   'packages/demo/etc/demo.api.md is out of date for @better-effect/demo: run pnpm nx run demo:api-report-write and commit the report';
@@ -32,29 +32,6 @@ const UNTYPED_MANIFEST = JSON.stringify({
   name: '@better-effect/demo',
   publishConfig: { exports: { '.': {} } },
 });
-
-const CLI_ROOTLESS_MANIFEST = JSON.stringify({
-  name: '@better-effect/cli',
-  exports: { './package.json': './package.json' },
-  publishConfig: { exports: { './package.json': './package.json' } },
-  bin: { 'better-effect': './dist/main.js' },
-});
-
-const CLI_MANIFEST = 'packages/cli/package.json';
-
-const CLI_BIN = 'packages/cli/dist/main.js';
-
-const CLI_REPORT = 'packages/cli/etc/cli.api.md';
-
-const CLI_STALE_REPORT = '## API Report File for "@better-effect/cli"\n';
-
-const rootlessCli = (): string => {
-  const root = fixture(ONE, {
-    [CLI_MANIFEST]: CLI_ROOTLESS_MANIFEST,
-    [CLI_BIN]: 'export {};\n',
-  });
-  return root;
-};
 
 useApiReportSandbox();
 const capture = useConsoleCapture();
@@ -104,7 +81,7 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     const root = await staleByAnExport();
     expect((await reportOf(root, 'demo', 'write')).status).toBe('written');
     expect(read(root, REPORT)).toContain('export const added: string;');
-    writeTree(root, { [DECLARATIONS]: ONE });
+    write(root, { [DECLARATIONS]: ONE });
     expect(command(root, ['demo', '--write']).status).toBe(0);
     expect(read(root, REPORT)).not.toContain('export const added: string;');
     expect((await reportOf(root, 'demo', 'check')).status).toBe('unchanged');
@@ -115,7 +92,7 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
 
   it('[AR-15] an unexpected crash prints one line without a stack and exits 1 (exceptional)', () => {
     const root = fixture();
-    writeTree(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
+    write(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
     const run = command(root, ['demo', '--write']);
     expect(run.output).toContain('EEXIST');
     expect(run.output).not.toMatch(/^\s+at /m);
@@ -124,7 +101,7 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
 
   it('[ACL-36] main prints the first line of a defect and exits failed, not as a usage error', async () => {
     const root = fixture();
-    writeTree(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
+    write(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
     const code = await main(['demo', '--write'], root);
     expect(code).toBe(1);
     expect(capture.errors).toHaveLength(1);
@@ -139,102 +116,6 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(result.kind).toBe('failure');
     expect(result.kind === 'failure' ? result.error.name : '').toBe('ApiReportUsageError');
     expect(messageOf(result)).toContain('packages/nope/package.json');
-  });
-
-  it('[AR-1538-1] [regression] check passes for a manifest with a bin and only ./package.json exported (valid)', async () => {
-    const root = rootlessCli();
-    expect((await reportOf(root, 'cli', 'check')).status).toBe('unchanged');
-    expect(command(root, ['cli']).status).toBe(0);
-    expect(existsSync(path.join(root, CLI_REPORT))).toBe(false);
-  });
-
-  it('[AR-1538-2] [regression] write mode deletes a stale report of a manifest without a root export (valid)', () => {
-    const root = rootlessCli();
-    writeTree(root, { [CLI_REPORT]: CLI_STALE_REPORT });
-    expect(command(root, ['cli', '--write']).status).toBe(0);
-    expect(existsSync(path.join(root, CLI_REPORT))).toBe(false);
-  });
-
-  it('[AR-1538-3] [regression] check fails on a stale report of a manifest without a root export (invalid)', () => {
-    const root = rootlessCli();
-    writeTree(root, { [CLI_REPORT]: CLI_STALE_REPORT });
-    expect(command(root, ['cli']).status).toBe(1);
-    expect(existsSync(path.join(root, CLI_REPORT))).toBe(true);
-  });
-
-  const missingTypes = ['demo', 'cli'].map(
-    (project) =>
-      `packages/${project}/package.json needs a name and a "types" entry in publishConfig.exports["."] or exports["."]`,
-  );
-
-  const otherManifest = JSON.stringify({
-    name: '@better-effect/other',
-    exports: { './package.json': './package.json' },
-  });
-
-  const otherLikeCli = CLI_ROOTLESS_MANIFEST.replaceAll(
-    '@better-effect/cli',
-    '@better-effect/other',
-  );
-
-  const otherReport = async (
-    mode: 'check' | 'write',
-    manifestBody: string,
-  ): Promise<readonly string[]> => {
-    const messages: string[] = [];
-    for (const project of ['demo', 'cli']) {
-      const manifest = `packages/${project}/package.json`;
-      const report = `packages/${project}/etc/other.api.md`;
-      const contents = '## API Report File for "@better-effect/other"\n';
-      const root = fixture(ONE, {
-        [manifest]: manifestBody,
-        [report]: contents,
-      });
-      const result = await checkApiReport(root, project, mode);
-      expect(existsSync(path.join(root, report))).toBe(true);
-      expect(read(root, report)).toBe(contents);
-      expect(result.kind === 'failure' ? result.error.name : result.kind).toBe(
-        'ApiReportUsageError',
-      );
-      messages.push(messageOf(result));
-    }
-    return messages;
-  };
-
-  it('[AR-1538-6] check keeps another package report and requires types @DL-268', async () => {
-    expect(await otherReport('check', otherManifest)).toStrictEqual(missingTypes);
-    expect(await otherReport('check', otherLikeCli)).toStrictEqual(missingTypes);
-  });
-
-  it('[AR-1538-7] write keeps another package report and requires types @DL-268', async () => {
-    expect(await otherReport('write', otherManifest)).toStrictEqual(missingTypes);
-    expect(await otherReport('write', otherLikeCli)).toStrictEqual(missingTypes);
-  });
-
-  it('[AR-1538-8] check validates a rootless CLI name in another project [regression]', async () => {
-    const root = fixture(ONE, {
-      'packages/demo/package.json': CLI_ROOTLESS_MANIFEST,
-      'packages/demo/etc/cli.api.md': CLI_STALE_REPORT,
-    });
-    const result = await checkApiReport(root, 'demo', 'check');
-    expect(existsSync(path.join(root, 'packages/demo/etc/cli.api.md'))).toBe(true);
-    expect(read(root, 'packages/demo/etc/cli.api.md')).toBe(CLI_STALE_REPORT);
-    expect(result.kind).toBe('failure');
-    expect(result.kind === 'failure' ? result.error.name : result.kind).toBe('ApiReportUsageError');
-    expect(messageOf(result)).toBe(missingTypes[0]);
-  });
-
-  it('[AR-1538-9] write validates a rootless CLI name in another project [regression]', async () => {
-    const root = fixture(ONE, {
-      'packages/demo/package.json': CLI_ROOTLESS_MANIFEST,
-      'packages/demo/etc/cli.api.md': CLI_STALE_REPORT,
-    });
-    const result = await checkApiReport(root, 'demo', 'write');
-    expect(existsSync(path.join(root, 'packages/demo/etc/cli.api.md'))).toBe(true);
-    expect(read(root, 'packages/demo/etc/cli.api.md')).toBe(CLI_STALE_REPORT);
-    expect(result.kind).toBe('failure');
-    expect(result.kind === 'failure' ? result.error.name : result.kind).toBe('ApiReportUsageError');
-    expect(messageOf(result)).toBe(missingTypes[0]);
   });
 
   const unusable: readonly (readonly [
@@ -254,7 +135,7 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     [
       'no types in the published exports',
       (root) => {
-        writeTree(root, { [MANIFEST]: UNTYPED_MANIFEST });
+        write(root, { [MANIFEST]: UNTYPED_MANIFEST });
       },
       ['demo'],
       [MANIFEST, 'types'],

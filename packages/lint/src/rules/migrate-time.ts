@@ -1,14 +1,6 @@
 import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import {
-  asNode,
-  asRecord,
-  childNodes,
-  parentOf,
-  pushChildNodes,
-  rangeOf,
-  nodesOf,
-} from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, parentOf, rangeOf, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -16,7 +8,8 @@ import { isInsideEffectGenerator } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
-import { guideURL } from '../mapping.ts';
+import { guideUrl } from '../mapping.ts';
+import { messagesOf } from '../catalogue.ts';
 import {
   clockEffectLayerPlan,
   clockLayerPlan,
@@ -45,7 +38,6 @@ import {
   memberOf,
 } from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
-import { randomPlan } from './migrate-time/random.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -170,7 +162,6 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
     return isOwnedTestClockCallee(node, context) ? undefined : fallbackClock();
   }
   if (use.module === 'Clock') return clockMemberPlan(node, use.member, context);
-  if (use.module === 'Random') return randomPlan(node, context);
   return use.module === 'Duration' ? durationMemberPlan(node, context) : undefined;
 }
 
@@ -227,7 +218,6 @@ function sleepCallPlan(node: NodeRecord, context: ClockContext): Plan | undefine
 function timeCallPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   const use = memberOf(node['callee'], context.bindings);
   if (use?.module === 'Duration') return durationCallPlan(node, use.member, context);
-  if (use?.module === 'Random') return randomPlan(node, context);
   const isSleep = use?.module === 'Effect' && use.member === 'sleep';
   return isSleep ? sleepCallPlan(node, context) : undefined;
 }
@@ -265,9 +255,11 @@ export const migrateTimeRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
-        url: guideURL('time'),
+        url: guideUrl('time'),
       },
+      messages: messagesOf('migrate-time'),
     },
+    defaultOptions: DEFAULT_OPTIONS,
     createOnce: (context) => {
       let factories: ReadonlySet<string> = new Set();
       let clock: ClockContext | undefined;
@@ -285,7 +277,7 @@ export const migrateTimeRule: YagniRule = Object.freeze(
           const next = stack.pop();
           if (next === undefined) break;
           if (planOf(next, current)?.auto === true) return true;
-          pushChildNodes(stack, next);
+          stack.push(...childNodes(next));
         }
         return false;
       };

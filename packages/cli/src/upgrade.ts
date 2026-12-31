@@ -10,7 +10,6 @@ import { MAPPINGS_HASH_UNAVAILABLE } from './mapping-table.ts';
 import { generateModules } from './generate.ts';
 import { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
-import { generateAppLayout } from './init/app-layout.ts';
 import { runInit } from './init/stage.ts';
 import { runPolish } from './polish.ts';
 import type { HarnessName, PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
@@ -19,10 +18,9 @@ import { preflight } from './preflight.ts';
 import { buildReport, writeReport } from './report.ts';
 import { repairLoop } from './repair.ts';
 import type { ImportStyle } from './types.ts';
-import { abortableRun, recordAbort } from './upgrade/abort.ts';
 import { failRun, runPipeline } from './upgrade/pipeline.ts';
-import { checkSignal, newRun } from './upgrade/run.ts';
-import { removeDetached } from './worktree.ts';
+import { newRun } from './upgrade/run.ts';
+import { removeWorktree } from './worktree.ts';
 
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
@@ -35,7 +33,6 @@ export type Promised<F extends (...args: never[]) => Op<unknown>> = (
 export interface UpgradeStages {
   readonly preflight: Promised<typeof preflight>;
   readonly init: Promised<typeof runInit>;
-  readonly appLayout: Promised<typeof generateAppLayout>;
   readonly codemod: Promised<typeof runCodemod>;
   readonly compose: Promised<typeof compose>;
   readonly generate: typeof generateModules;
@@ -59,7 +56,6 @@ const promised =
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   preflight: Object.freeze(promised(preflight)),
   init: Object.freeze(promised(runInit)),
-  appLayout: Object.freeze(promised(generateAppLayout)),
   codemod: Object.freeze(promised(runCodemod)),
   compose: Object.freeze(promised(compose)),
   generate: generateModules,
@@ -98,13 +94,13 @@ export interface UpgradeOptions {
 
 export type ParsedUpgradeArgs =
   | {
-      readonly kind: 'ok';
+      readonly ok: true;
       readonly options: Omit<
         UpgradeOptions,
         'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'
       > & { readonly polishHarness?: 'auto' | HarnessName };
     }
-  | { readonly kind: 'invalid'; readonly message: string };
+  | { readonly ok: false; readonly message: string };
 
 export interface UpgradeRecord {
   readonly exitCode: number;
@@ -122,6 +118,8 @@ export interface UpgradeRecord {
 }
 
 export { MAPPINGS_HASH_UNAVAILABLE };
+export { parseUpgradeArgs } from './upgrade/args.ts';
+export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
 export const upgrade = (
   options: UpgradeOptions,
@@ -129,24 +127,10 @@ export const upgrade = (
   context?: RunContext,
 ): Op<ExitCode> =>
   op('upgrade')(async (ctx): Promise<ExitCode> => {
-    const signal = context?.signal;
-    checkSignal(signal);
-    const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
-    const run = signal === undefined ? started : abortableRun(started, signal);
-    const finished = await attempt(async () => {
-      const piped = await attempt(async () => ctx.use(runPipeline(run)));
-      if (piped.kind === 'ok') return piped.value;
-      const cause = causeOf(piped);
-      return signal?.aborted === true ? panic(cause) : ctx.use(failRun(run, cause));
-    });
-    if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
-    const live = await attempt(() => {
-      checkSignal(signal);
-    });
-    if (live.kind !== 'ok') {
-      const reason = causeOf(live);
-      await attempt(async () => promised(recordAbort)(run, reason));
-      return panic(reason);
-    }
-    return finished.kind === 'ok' ? finished.value : panic(causeOf(finished));
+    const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+    const finished = await attempt(async () => ctx.use(runPipeline(run)));
+    const code =
+      finished.kind === 'ok' ? finished.value : await ctx.use(failRun(run, causeOf(finished)));
+    if (run.before !== undefined) await ctx.use(removeWorktree(run.cwd, run.before.root, ports));
+    return code;
   });

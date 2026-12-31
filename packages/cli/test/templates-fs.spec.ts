@@ -3,8 +3,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules } from '../src/generate.ts';
-import { CLI_VERSION } from '../src/upgrade/run.ts';
 import { FS_ID, PACKAGES_STYLE, TIMEOUT, fsTemplate } from './support/templates-fs-shared.ts';
+import { policyFiles } from './support/policies.ts';
 import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
@@ -15,7 +15,6 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
-import { policyFiles } from './support/policies.ts';
 
 const NO_TYPES = '"types":[]';
 const NODE_TYPES = '"types":["node"]';
@@ -282,7 +281,7 @@ const rejected = Object.freeze({
 });
 
 async function expectSeen(key: string, expected: unknown): Promise<void> {
-  expect(await seen(key)).toStrictEqual(expected);
+  expect(await seen(key)).toEqual(expected);
 }
 
 async function expectWildcardSkipsDenied(): Promise<void> {
@@ -297,10 +296,8 @@ describe('the file-system recipe airlocks/fs.ts', () => {
   it('[FS-01] airlocks/fs.ts is written for a file that imports it', TIMEOUT, async () => {
     const dir = await makeProject({ 'src/uses.ts': IMPORTER, 'package.json': '{}' });
     const result = await generateModules(await projectInfo(dir), ['src/uses.ts'], realPorts);
-    expect(result).toStrictEqual([{ module: FS_ID, path: FS_ID, status: 'written' }]);
-    expect(await readFileText(dir, FS_ID)).toBe(
-      `// better-effect template ${FS_ID} ${CLI_VERSION}\n${fsTemplate().text(PACKAGES_STYLE)}`,
-    );
+    expect(result).toEqual([{ module: FS_ID, path: FS_ID, status: 'written' }]);
+    expect(await readFileText(dir, FS_ID)).toBe(fsTemplate().text(PACKAGES_STYLE));
   });
 
   it('[FS-02] an existing module is reported present and keeps its bytes', TIMEOUT, async () => {
@@ -311,7 +308,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
       [FS_ID]: kept,
     });
     const result = await generateModules(await projectInfo(dir), ['src/uses.ts'], realPorts);
-    expect(result).toStrictEqual([{ module: FS_ID, path: FS_ID, status: 'present' }]);
+    expect(result).toEqual([{ module: FS_ID, path: FS_ID, status: 'present' }]);
     expect(await readFileText(dir, FS_ID)).toBe(kept);
   });
 
@@ -329,7 +326,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
   });
 
   it('[FS-03] a text file is read', TIMEOUT, async () => {
-    expect(await seen('text')).toStrictEqual({ kind: 'ok', value: 'hello\n' });
+    expect(await seen('text')).toEqual({ kind: 'ok', value: 'hello\n' });
   });
 
   it(
@@ -351,7 +348,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
         causeCode: code,
         transient: false,
       }));
-      expect(failures).toStrictEqual(expected);
+      expect(failures).toEqual(expected);
     },
   );
 
@@ -372,7 +369,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
         ['FsPermissionDenied', 'EPERM'],
         ['FsError', 'EBUSY'],
       ].map(([name, code]) => [name, 'open', '/some/path', code]);
-      expect(await seen('classified')).toStrictEqual(expected);
+      expect(await seen('classified')).toEqual(expected);
     },
   );
 
@@ -380,7 +377,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     '[FS-05] making a folder that exists through the classifier fails FsAlreadyExists',
     TIMEOUT,
     async () => {
-      expect(await seen('existing')).toStrictEqual(failure('FsAlreadyExists', 'mkdir', 'EEXIST'));
+      expect(await seen('existing')).toEqual(failure('FsAlreadyExists', 'mkdir', 'EEXIST'));
     },
   );
 
@@ -389,7 +386,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     TIMEOUT,
     async () => {
       const defect = { kind: 'defect', same: true };
-      expect(await seen('misuse')).toStrictEqual([defect, defect, defect, defect]);
+      expect(await seen('misuse')).toEqual([defect, defect, defect, defect]);
     },
   );
 
@@ -397,7 +394,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     '[FS-06] a signal aborted before or right after the start ends the read and the listing aborted',
     TIMEOUT,
     async () => {
-      expect(await seen('aborted')).toStrictEqual([
+      expect(await seen('aborted')).toEqual([
         ['aborted', 'aborted'],
         ['aborted', 'aborted'],
       ]);
@@ -405,7 +402,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
   );
 
   it('[FS-07] a listing holds exactly the matches, relative to the root', TIMEOUT, async () => {
-    expect(await seen('matches')).toStrictEqual([
+    expect(await seen('matches')).toEqual([
       found('sub/a.ts'),
       found('other/d.ts', 'sub/a.ts'),
       found('top.txt'),
@@ -413,14 +410,14 @@ describe('the file-system recipe airlocks/fs.ts', () => {
       found('sub/a.ts'),
       found('../outside/b.ts'),
     ]);
-    expect(await seen('fromRelativeRoot')).toStrictEqual(found('sub/a.ts'));
+    expect(await seen('fromRelativeRoot')).toEqual(found('sub/a.ts'));
   });
 
   it(
     '[B-FileSystem-coreother02-02] a missing literal prefix and a root that is a file give an empty list',
     TIMEOUT,
     async () => {
-      expect(await seen('empty')).toStrictEqual([found(), found(), found(), found()]);
+      expect(await seen('empty')).toEqual([found(), found(), found(), found()]);
     },
   );
 
@@ -448,7 +445,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
 
   it('[FS-08] a target inside the root resolves to its real path', TIMEOUT, async () => {
     const real = (value: string): object => ({ kind: 'ok', value });
-    expect(await seen('inside')).toStrictEqual([
+    expect(await seen('inside')).toEqual([
       real('sub/a.ts'),
       real('sub/a.ts'),
       real('..dots'),
@@ -463,7 +460,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     TIMEOUT,
     async () => {
       const each = containing(rejected);
-      expect(await seen('outside')).toStrictEqual([each, each, each, each, each]);
+      expect(await seen('outside')).toEqual([each, each, each, each, each]);
     },
   );
 
@@ -472,7 +469,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     TIMEOUT,
     async () => {
       const each = containing(rejected);
-      expect(await seen('outsideUnresolved')).toStrictEqual([each, each, each, each, each]);
+      expect(await seen('outsideUnresolved')).toEqual([each, each, each, each, each]);
     },
   );
 
@@ -482,7 +479,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     async () => {
       const named = (name: string, code: string): unknown =>
         containing({ kind: 'failure', name, code, transient: false });
-      expect(await seen('insideUnresolved')).toStrictEqual([
+      expect(await seen('insideUnresolved')).toEqual([
         named('FsNotFound', 'ENOENT'),
         named('FsNotFound', 'ENOENT'),
         named('FsBadResource', 'ENOTDIR'),

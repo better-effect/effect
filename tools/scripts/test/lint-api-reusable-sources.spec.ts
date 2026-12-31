@@ -5,10 +5,7 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { createReusableSources, formatFinding } from '../lint-api.ts';
 import type { ReusableSources } from '../lint-api.ts';
 import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
-import {
-  createFixtureRoot,
-  removeFixtureRoots,
-} from '@better-effect/tools-test-support/lint-api-root';
+import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;

@@ -7,7 +7,6 @@ import { inScopeAt } from '../../kit/spec-scope.ts';
 import { queryOf } from '../migrate-combinators/suggest.ts';
 import type { TextOf } from '../migrate-combinators/suggest.ts';
 import { cacheGetMemoOf } from '../migrate-cache/memo-names.ts';
-import type { MemoNames } from '../migrate-cache/memo-names.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -22,12 +21,8 @@ function readableAtSpec(site: NodeRecord | undefined, query: string): boolean {
   return site === undefined || inScopeAt(query, site) !== undefined;
 }
 
-export function generatorMemoRead(
-  call: NodeRecord,
-  bindings: Bindings,
-  memoNames: MemoNames,
-): string | undefined {
-  const name = cacheGetMemoOf(call, bindings, memoNames);
+export function generatorMemoRead(call: NodeRecord, bindings: Bindings): string | undefined {
+  const name = cacheGetMemoOf(call, bindings);
   return name !== undefined && readableAtSpec(enclosingGenerator(call), `typeof ${name}`)
     ? name
     : undefined;

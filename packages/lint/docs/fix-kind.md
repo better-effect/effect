@@ -1,6 +1,6 @@
 # FixKind
 
-How a migration site is fixed: automatically, by a suggestion, or by hand.
+No summary yet.
 
 ```dts
 export type FixKind = 'auto' | 'suggest' | 'manual';

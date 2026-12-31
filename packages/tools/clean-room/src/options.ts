@@ -1,10 +1,14 @@
 import { readJsonFile } from '@better-effect/tools-io';
 import path from 'node:path';
-import { parseArgs } from 'node:util';
-import { err, ok, settleSync } from '@better-effect/kernel';
-import type { Err, Ok } from '@better-effect/kernel';
-import { errorMessage, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-import { CleanRoomError, CleanRoomUsageError } from './errors.ts';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+
+const VALUE_OPTIONS: readonly string[] = Object.freeze([
+  '--upstream',
+  '--root',
+  '--size',
+  '--skip',
+]);
+const REQUIRED_OPTIONS: readonly string[] = Object.freeze(['--upstream', '--size']);
 
 export interface Options {
   readonly paths: readonly string[];
@@ -18,44 +22,51 @@ export interface Size {
   readonly minLines: number;
 }
 
-function refused(message: string): Err<CleanRoomUsageError> {
-  return err(new CleanRoomUsageError({ message }));
+function optionsOf(
+  paths: readonly string[],
+  skips: readonly string[],
+  settings: ReadonlyMap<string, string>,
+): Options | string {
+  const missing = REQUIRED_OPTIONS.find((option) => !settings.has(option));
+  if (missing !== undefined) return `missing option: ${missing}`;
+  if (paths.length === 0) return 'missing roots: name each folder to scan';
+  return {
+    paths,
+    skips,
+    upstream: settings.get('--upstream') ?? '',
+    size: settings.get('--size') ?? '',
+  };
 }
 
-export function optionsOf(args: readonly string[]): Ok<Options> | Err<CleanRoomUsageError> {
-  const parsed = settleSync(() =>
-    parseArgs({
-      args,
-      allowPositionals: true,
-      options: {
-        upstream: { type: 'string' },
-        size: { type: 'string' },
-        root: { type: 'string', multiple: true, default: [] },
-        skip: { type: 'string', multiple: true, default: [] },
-      },
-    }),
-  );
-  if (parsed.kind !== 'ok') return refused(errorMessage(parsed.defect));
-  const { upstream, size, root, skip } = parsed.value.values;
-  const paths = [...parsed.value.positionals, ...root];
-  if (upstream === undefined) return refused('missing option: --upstream');
-  if (size === undefined) return refused('missing option: --size');
-  if (paths.length === 0) return refused('missing roots: name each folder to scan');
-  return ok({ paths, skips: skip, upstream, size });
+export function parseArgs(args: readonly string[]): Options | string {
+  const paths: string[] = [];
+  const skips: string[] = [];
+  const settings = new Map<string, string>();
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index] ?? '';
+    if (!VALUE_OPTIONS.includes(arg)) {
+      if (arg.startsWith('--')) return `unknown option: ${arg}`;
+      paths.push(arg);
+      continue;
+    }
+    const value = args[index + 1];
+    if (value === undefined) return `missing value for ${arg}`;
+    index++;
+    if (arg === '--skip') skips.push(value);
+    else if (arg === '--root') paths.push(value);
+    else settings.set(arg, value);
+  }
+  return optionsOf(paths, skips, settings);
 }
 
-function badSize(message: string): Err<CleanRoomError> {
-  return err(new CleanRoomError({ message }));
-}
-
-export function loadSize(file: string, cwd: string): Ok<Size> | Err<CleanRoomError> {
+export function loadSize(file: string, cwd: string): Size | string {
   const name = path.basename(file);
   const data = readJsonFile(path.resolve(cwd, file));
-  if (data.kind !== 'ok') return badSize(`${name}: ${outcomeMessage(data)}`);
-  if (!isRecord(data.value)) return badSize(`${name}: expected an object`);
+  if (data.kind !== 'ok') return `${name}: ${outcomeMessage(data)}`;
+  if (!isRecord(data.value)) return `${name}: expected an object`;
   const { minTokens, minLines } = data.value;
   if (typeof minTokens !== 'number' || typeof minLines !== 'number') {
-    return badSize(`${name}: needs numbers minTokens and minLines`);
+    return `${name}: needs numbers minTokens and minLines`;
   }
-  return ok({ minTokens, minLines });
+  return { minTokens, minLines };
 }

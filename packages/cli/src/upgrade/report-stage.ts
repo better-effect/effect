@@ -4,20 +4,18 @@ import type { Op, ValueOf } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
-import type { UsedImport } from '../deps-types.ts';
+import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
 import type { MappingTable } from '../mapping-table.ts';
 import type { CheckResult, ProjectInfo, SiteDraft } from '../types.ts';
-import { buildReport, renderMarkdown } from '../report.ts';
-import { REPORT_DIR } from '../report-model.ts';
-import type { DependencyRecord, MappingRow, SiteInput } from '../report-model.ts';
+import { REPORT_DIR, buildReport, renderMarkdown } from '../report.ts';
+import type { DependencyRecord, MappingRow, SiteInput } from '../report.ts';
 import { resolveSite } from '../report-sites.ts';
 import type { DraftFate } from '../report-sites.ts';
-import { followSites } from '../site-positions.ts';
 import type { UpgradeStages } from '../upgrade.ts';
-import { sha256, textsOf } from './files.ts';
+import { sha256 } from './files.ts';
 import { CLI_VERSION, exitCodeOf, portableFor, wallNow } from './run.ts';
 import type { Run } from './run.ts';
 
@@ -33,7 +31,6 @@ export interface ReportInputs {
   readonly sourceAfter: readonly string[];
   readonly hashAfter: ReadonlyMap<string, string>;
   readonly codemod: CodemodResult;
-  readonly codemodTexts: ReadonlyMap<string, string>;
   readonly used: readonly UsedImport[];
   readonly plan: Plan;
   readonly outcome: Applied;
@@ -112,12 +109,9 @@ function addedDependencies(
 }
 
 function generatedPaths(generated: Generated): ReportOf['generated'] {
-  const policies = generated.find((file) => file.module === 'airlocks/policies.ts');
-  const recipes = generated.filter((file) => file.module !== 'airlocks/policies.ts');
   return {
-    airlocks: recipes.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
-    helpers: recipes.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
-    ...(policies === undefined ? {} : { policies: policies.path }),
+    airlocks: generated.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
+    helpers: generated.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
   };
 }
 
@@ -138,13 +132,6 @@ function dependenciesOf(
   };
 }
 
-type CallsBefore = Pick<ReportOf['files'][number], 'idempotentCallsBefore'>;
-
-function callsBeforeOf(codemod: CodemodResult, file: string): CallsBefore {
-  const count = codemod.idempotentCallsBefore?.get(file);
-  return count === undefined ? {} : { idempotentCallsBefore: count };
-}
-
 function changedSources(inputs: ReportInputs): readonly string[] {
   return inputs.sourceAfter.filter(
     (file) => inputs.hashBefore.get(file) !== inputs.hashAfter.get(file),
@@ -160,17 +147,6 @@ const spansNoteOf = (run: Run, inputs: ReportInputs): Op<string | undefined> =>
     return undefined;
   });
 
-const sitesAtReport = (run: Run, inputs: ReportInputs): Op<CodemodResult> =>
-  op('sitesAtReport')(async (ctx): Promise<CodemodResult> => {
-    const { codemod, codemodTexts } = inputs;
-    const texts = await ctx.use(textsOf(run.cwd, [...codemodTexts.keys()], run.ports));
-    return {
-      ...codemod,
-      applied: followSites(codemod.applied ?? [], codemodTexts, texts),
-      residual: followSites(codemod.residual, codemodTexts, texts),
-    };
-  });
-
 const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof buildReport>> =>
   op('buildRunReport')(async (ctx): Promise<ReturnType<typeof buildReport>> => {
     const finishedAt = new Date(wallNow(run.context)).toISOString();
@@ -179,8 +155,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
     const emittedNames = generatedNames.filter((entry) =>
       inputs.generated.some((file) => file.module === entry.module),
     );
-    const codemod = await ctx.use(sitesAtReport(run, inputs));
-    const { sites, rows } = sitesOf(codemod, table, emittedNames);
+    const { sites, rows } = sitesOf(inputs.codemod, table, emittedNames);
     const split = splitMoves(inputs.outcome.changes);
     const added = addedDependencies(split.rest, inputs.used, finishedAt);
     const { polished, harness } = run;
@@ -203,7 +178,6 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
         file,
         sha256Before: inputs.hashBefore.get(file) ?? '',
         sha256After: inputs.hashAfter.get(file) ?? '',
-        ...callsBeforeOf(inputs.codemod, file),
       })),
       sites,
       mapping: rows,

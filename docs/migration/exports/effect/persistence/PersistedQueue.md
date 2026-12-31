@@ -85,7 +85,7 @@ A job queue, with visibility timeouts and dead letters, filed under "persistence
 
 Recipe (the same shape as C15/C16 cluster recipes):
 
-```ts reference
+```ts
 import { Queue, Worker, UnrecoverableError } from 'bullmq';
 import { run } from '@better-effect/core';
 import { decode } from '@better-effect/schema';

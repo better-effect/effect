@@ -9,7 +9,6 @@ import { coreCalleeOf } from '../../kit/core-callee.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { cacheFlatMapQueryAt } from '../migrate-gen/cache-read.ts';
 import { cacheGetMemoOf, memoCallOf } from '../migrate-cache/memo-names.ts';
-import type { MemoNames } from '../migrate-cache/memo-names.ts';
 import { effectFormOf } from '../migrate-combinators/suggest.ts';
 import { descendantsOf } from './edits.ts';
 import type { Edit } from './edits.ts';
@@ -49,36 +48,29 @@ function flatMapReadQuery(
   return cacheFlatMapQueryAt(operand, bindings, combinatorOf, text, operand);
 }
 
-export interface RuntimeFile {
-  readonly sourceCode: SourceCode;
-  readonly filename: string;
-  readonly memoNames: MemoNames;
-}
-
-function cacheReadSpec(file: RuntimeFile, operand: NodeRecord): string {
+function cacheReadSpec(sourceCode: SourceCode, operand: NodeRecord): string {
   const program = programOf(operand);
   if (!isProgram(program) || operand['type'] !== 'CallExpression') return '';
   const bindings = collectEffectBindings(program);
-  const memo =
-    cacheGetMemoOf(operand, bindings, file.memoNames) ?? memoCallOf(operand, file.memoNames);
+  const memo = cacheGetMemoOf(operand, bindings) ?? memoCallOf(operand, bindings);
   const query =
     memo === undefined
-      ? flatMapReadQuery(file.sourceCode, operand, bindings)
+      ? flatMapReadQuery(sourceCode, operand, bindings)
       : `ReturnType<typeof ${memo}>`;
   return query === undefined ? '' : `<{ errors: ErrorOf<${query}> }>`;
 }
 
 function runPromiseEdit(
-  file: RuntimeFile,
+  sourceCode: SourceCode,
+  filename: string,
   name: string,
   call: NodeRecord,
   operand: NodeRecord,
   runOptions = '{}',
 ): Edit {
-  const { sourceCode, filename } = file;
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
   const wrapper = withOpName(
-    `${emittedName(sourceCode, 'op')}${cacheReadSpec(file, operand)}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}))))`,
+    `${emittedName(sourceCode, 'op')}${cacheReadSpec(sourceCode, operand)}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}))))`,
     site,
   );
   const runName = emittedName(sourceCode, 'run');
@@ -102,7 +94,8 @@ function isCacheConstruction(operand: NodeRecord): boolean {
 }
 
 function methodUseEdits(
-  file: RuntimeFile,
+  sourceCode: SourceCode,
+  filename: string,
   name: string,
   member: NodeRecord,
   call: NodeRecord,
@@ -116,7 +109,7 @@ function methodUseEdits(
   const operand: unknown = args[0];
   if (method !== 'runPromise' || args.length !== 1 || !isRecord(operand)) return undefined;
   if (isCacheConstruction(operand)) return undefined;
-  return [runPromiseEdit(file, name, call, operand, runOptions)];
+  return [runPromiseEdit(sourceCode, filename, name, call, operand, runOptions)];
 }
 
 function isPlainMemberOf(member: NodeRecord, node: NodeRecord): boolean {
@@ -128,7 +121,8 @@ function isPlainMemberOf(member: NodeRecord, node: NodeRecord): boolean {
 }
 
 function referenceUseEdits(
-  file: RuntimeFile,
+  sourceCode: SourceCode,
+  filename: string,
   name: string,
   node: NodeRecord,
   runOptions?: string,
@@ -142,11 +136,12 @@ function referenceUseEdits(
   if (call?.['type'] !== 'CallExpression' || call['callee'] !== member || !Array.isArray(args)) {
     return undefined;
   }
-  return methodUseEdits(file, name, member, call, args, runOptions);
+  return methodUseEdits(sourceCode, filename, name, member, call, args, runOptions);
 }
 
 export function runtimeUseEdits(
-  file: RuntimeFile,
+  sourceCode: SourceCode,
+  filename: string,
   program: NodeRecord,
   name: string,
   skip: ReadonlySet<unknown>,
@@ -155,7 +150,7 @@ export function runtimeUseEdits(
   const edits: Edit[] = [];
   for (const node of descendantsOf(program)) {
     if (identifierName(node) !== name || skip.has(node)) continue;
-    const used = referenceUseEdits(file, name, node, runOptions);
+    const used = referenceUseEdits(sourceCode, filename, name, node, runOptions);
     if (used === undefined) return undefined;
     edits.push(...used);
   }

@@ -1,6 +1,6 @@
 # RuleNeeds
 
-What a rule reads to do its check: syntax only, a syntax subset, or types.
+No summary yet.
 
 ```dts
 export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';

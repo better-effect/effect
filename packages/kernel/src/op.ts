@@ -48,35 +48,14 @@ function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
   }
 }
 
-function isActiveReason(signal: AbortSignal, value: unknown): boolean {
-  return signal.aborted && Object.is(value, signal.reason);
-}
-
 function rejectEscaped(
   error: unknown,
   name: string,
   raised: readonly FailSignal[],
   ctx: ResolvedContext,
 ): never {
-  const escaped =
-    isActiveReason(ctx.signal, error) || !isFailSignal(error) ? error : foreignFailure(error, name);
+  const escaped = isFailSignal(error) ? foreignFailure(error, name) : error;
   return panic(boundaryDefect(escaped, raised.at(-1), ctx));
-}
-
-interface Unwound {
-  readonly cleanups: readonly unknown[];
-  readonly suppressed: unknown;
-}
-
-function unwind(thrown: unknown, signal: AbortSignal): Unwound {
-  const cleanups: unknown[] = [];
-  let base: unknown = thrown;
-  while (!isActiveReason(signal, base) && base instanceof SuppressedError) {
-    cleanups.unshift(base.error);
-    base = base.suppressed;
-  }
-  const suppressed = isActiveReason(signal, base) || !isFailSignal(base) ? base : base.error;
-  return { cleanups, suppressed };
 }
 
 function boundaryDefect(
@@ -86,16 +65,21 @@ function boundaryDefect(
 ): unknown {
   const { signal } = ctx;
   const reason: unknown = signal.reason;
-  const { cleanups, suppressed } = unwind(thrown, signal);
   let defect = thrown;
   const lost: unknown[] = [];
+  const cleanups: unknown[] = [];
+  let base: unknown = thrown;
+  while (base instanceof SuppressedError) {
+    cleanups.unshift(base.error);
+    base = base.suppressed;
+  }
   if (cleanups.length > 0) {
     defect = cleanups[0];
-    lost.push(suppressed, ...cleanups.slice(1));
+    lost.push(isFailSignal(base) ? base.error : base, ...cleanups.slice(1));
   } else if (failed !== undefined) {
     lost.push(failed.error);
   }
-  if (signal.aborted && !isActiveReason(signal, defect)) {
+  if (signal.aborted && defect !== reason) {
     noteAbort(defect, reason, lost);
   }
   if (lost.length > 0) {
@@ -104,11 +88,6 @@ function boundaryDefect(
   return defect;
 }
 
-/**
- * Makes an op from a name and an async body.
- *
- * @see https://better-effect.dev/api/core/op
- */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function op<Spec extends OpSpec = {}>(
   name: string,

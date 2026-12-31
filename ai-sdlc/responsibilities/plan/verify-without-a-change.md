@@ -9,11 +9,10 @@
 
 <do>
 
-- Ask the director to run the check on the main branch: send a `run-tests` request with `base` `origin/main` for a spec, or a `run-target` request for a target, and read the report (`ai-sdlc/common-knowledge/worktree.md`). A CI run of the main commit does not stand in for the rerun.
-- When it has no findings: add the effect `comment` with the marker <fact>tracker.markers:verified</fact>, the commit, the file count and the command.
+- Rerun the check on the main branch yourself, in a detached scratch worktree on `origin/main` (`ai-sdlc/common-knowledge/worktree.md`). A CI run of the main commit does not stand in for the rerun.
+- When it has no findings: post the <fact>tracker.markers:verified</fact> marker with the commit, the file count and the command.
 - For a delivered issue: name the PR that delivered it. Give the evidence for each criterion.
-- No request runs the full check of the repository. For a criterion that asks for it, the evidence is the green CI of the PR that delivered the issue. When no PR delivered it, ask for the targets `test`, `typecheck` and `lint` of each project that the issue names, and give those reports.
-- Add the effect `swap-state-label` from the label of the issue (`plan`, or `green` when the green route sent you) to `plan-review`, with the row `plan-verify`. The outcome is `handed-off` with the release reason `handoff`.
+- Move the issue to plan review (<fact>tracker.labels:swap</fact>). Release the claim.
 - When the check still has findings: write a normal plan.
 
 </do>

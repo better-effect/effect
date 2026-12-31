@@ -5,12 +5,14 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { guideURL } from '../mapping.ts';
+import { guideUrl } from '../mapping.ts';
+import { messagesOf } from '../catalogue.ts';
 import type { Bindings, CacheFile } from './migrate-cache/cache-file.ts';
 import { migrateMake } from './migrate-cache/construction.ts';
 import { checkAwait, checkYield, migrateCall } from './migrate-cache/cache-use.ts';
-import { checkResolverUse } from './migrate-cache/resolver.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
+
+export { DEFAULT_KEY_PARAM } from './migrate-cache/memo-call.ts';
 
 type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
 
@@ -19,11 +21,9 @@ const DEFAULT_OPTIONS: Options = Object.freeze([Object.freeze({ memoExports: Obj
 function checkCall(context: Context, file: CacheFile, node: Node): void {
   const record = asRecord(node);
   const callee = record['callee'];
-  if (!isRecord(callee)) return;
+  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
   const use = resolveEffectMember(asNode(callee), file.bindings);
-  if (use === undefined) return;
-  checkResolverUse(context, file, record, use);
-  if (callee['type'] !== 'MemberExpression' || use.module !== 'Cache') return;
+  if (use?.module !== 'Cache') return;
   if (use.member === 'make' || use.member === 'makeWith')
     migrateMake(context, file, record, use.member);
   else migrateCall(context, file, record, use.member);
@@ -44,13 +44,14 @@ export const migrateCacheRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect Cache with a memoised factory built by memo.',
-        url: guideURL('cache-memo'),
+        url: guideUrl('cache-memo'),
       },
+      messages: messagesOf('migrate-cache'),
     },
+    defaultOptions: DEFAULT_OPTIONS,
     createOnce: (context) => {
-      let bindings: Bindings;
-      let hinted = new Set<string>();
-      bindings = new Map();
+      let bindings: Bindings = new Map();
+      let hinted: ReadonlySet<string> = new Set();
       const file = (): CacheFile => ({ sourceCode: context.sourceCode, bindings, hinted });
       return {
         before(): void {

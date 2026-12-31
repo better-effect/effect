@@ -1,6 +1,6 @@
 # RetrySafe
 
-The type check of `retry` that asks for `idempotent` when the op can end with a `TimeoutLimitError`.
+No summary yet.
 
 ```dts
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O> ? [

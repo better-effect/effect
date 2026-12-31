@@ -1,5 +1,4 @@
 import { spawnSync } from 'node:child_process';
-import type { SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,11 +11,6 @@ import {
   writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
-import type { Linter } from 'eslint';
-import { repoLint } from '@better-effect/tools-lint-config';
-import type { RuleEntry } from '../../../../packages/lint/src/presets.ts';
-import { LINT_CONFIG } from '../../../config/lint/index.ts';
-import type { ChangedBlock } from '../../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
@@ -29,8 +23,6 @@ export const BASE_REF = 'refs/remotes/origin/main';
 export const NO_CONFIG = '';
 
 export const PROCESS_TIMEOUT_MS = 240_000;
-
-export const CLI_TIMEOUT_MS = 120_000;
 
 const CONFIG_FILE = 'eslint.config.ts';
 
@@ -73,14 +65,7 @@ export const NO_MERGE_BASE =
 export const NOT_ENFORCED =
   'changed-lint: not enforced until packages/kernel is on the base (DL-224)';
 
-export const KERNEL: Readonly<Record<string, string>> = {
-  'packages/kernel/package.json':
-    '{"exports":{".":"./src/index.ts","./internal":"./src/internal/index.ts"}}\n',
-};
-
-const SYNC_MANIFEST: Readonly<Record<string, string>> = {
-  'packages/sync/package.json': '{"exports":{".":"./src/index.ts"}}\n',
-};
+export const KERNEL: Readonly<Record<string, string>> = { 'packages/kernel/package.json': '{}\n' };
 
 export const NO_KERNEL: Readonly<Record<string, string>> = {};
 
@@ -195,42 +180,6 @@ export function expectRefusal(result: Run, message: RegExp): void {
   expect(result.status, result.stderr).toBe(2);
 }
 
-export function spawnChangedLint(
-  { root, environment }: Pick<Fixture, 'environment' | 'root'>,
-  args: readonly string[] = [],
-  timeoutMs: number = CLI_TIMEOUT_MS,
-): SpawnSyncReturns<string> {
-  const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
-    cwd: root,
-    env: environment,
-    encoding: 'utf8',
-    timeout: timeoutMs,
-    killSignal: 'SIGKILL',
-  });
-  const command = ['changed-lint.ts', ...args].join(' ');
-  const failure = result.error === undefined ? '' : result.error.message;
-  expect(failure, `${command} (deadline ${String(timeoutMs)} ms)\n${failure}`).toBe('');
-  return result;
-}
-
-function changedEntry(entry: RuleEntry): Linter.RuleEntry {
-  if (typeof entry !== 'object') return entry;
-  const [level, ...ruleOptions] = entry;
-  return [level, ...ruleOptions];
-}
-
-export function rootBlocksFor(ids: readonly string[]): readonly ChangedBlock[] {
-  const { gateBlocks } = repoLint(ROOT, LINT_CONFIG);
-  return gateBlocks('eslint', 'root', []).map((block) => ({
-    ...block,
-    rules: Object.fromEntries(
-      Object.entries(block.rules)
-        .filter(([id]) => ids.includes(id))
-        .map(([id, entry]) => [id, changedEntry(entry)]),
-    ),
-  }));
-}
-
 interface FixtureSet {
   readonly repository: (
     files?: Readonly<Record<string, string>>,
@@ -263,7 +212,7 @@ export function createFixtures(): FixtureSet {
     });
     symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
     fixtureGit(root, ['init', '--quiet'], environment);
-    const base = { ...SYNC_MANIFEST, ...kernel, ...files };
+    const base = { ...kernel, ...files };
     commitAll(root, config === NO_CONFIG ? base : { ...base, [CONFIG_FILE]: config }, environment);
     fixtureGit(root, ['update-ref', BASE_REF, 'HEAD'], environment);
     return { folder, root, environment };
@@ -275,8 +224,12 @@ export function createFixtures(): FixtureSet {
     return fixture;
   }
 
-  function run(fixture: Fixture, ...args: readonly string[]): Run {
-    const result = spawnChangedLint(fixture, args);
+  function run({ root, environment }: Fixture, ...args: readonly string[]): Run {
+    const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
+      cwd: root,
+      env: environment,
+      encoding: 'utf8',
+    });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   }
 

@@ -2,14 +2,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import {
-  EXIT_CODES,
   ExceptionsError,
   FP_REPLACEMENT,
   FP_WORDS,
-  checkBannedWords,
   exportNameHits,
+  main,
   parseExceptions,
   scan,
 } from '../../../packages/tools/banned-words/src/index.ts';
@@ -21,11 +20,9 @@ import {
   useBannedWorkspaces,
 } from './support/banned-words-workspace.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
-import { runToolMain } from '@better-effect/tools-test-support/tool-run';
 
 interface Output {
-  readonly code: number | undefined;
-  readonly printed: string;
+  readonly code: number;
   readonly text: string;
 }
 
@@ -58,24 +55,18 @@ function pairs(hits: readonly ExportNameHit[]): readonly (readonly [string, stri
   return hits.map((hit) => [hit.name, hit.word]);
 }
 
-async function run(root: string, args: readonly string[] = []): Promise<Output> {
+function run(root: string, args: readonly string[] = []): Output {
   capture.lines.splice(0);
-  const { code, failure } = await runToolMain(
-    checkBannedWords,
-    EXIT_CODES,
-    [...BANNED_ARGS, ...args],
-    root,
-  );
-  const printed = capture.lines.join('\n');
-  return { code, printed, text: [printed, failure].join('\n') };
+  const code = main([...BANNED_ARGS, ...args], root);
+  return { code, text: capture.lines.join('\n') };
 }
 
-async function runWithExceptions(text: string): Promise<Output> {
+function runWithExceptions(text: string): Output {
   const root = workspace({
     'packages/core/etc/core.api.md': report(['export function CauseOf(): Error;']),
     'exceptions.json': text,
   });
-  return await run(root, ['--api-reports', 'packages', '--exceptions-file', 'exceptions.json']);
+  return run(root, ['--api-reports', 'packages', '--exceptions-file', 'exceptions.json']);
 }
 
 function failureMessage(text: string): string | undefined {
@@ -84,7 +75,7 @@ function failureMessage(text: string): string | undefined {
 }
 
 describe('banned-words exported names', () => {
-  it('[BX-01] flatMap exported from core is a finding with the word, the exported name and the replacement text', async () => {
+  it('[BX-01] flatMap exported from core is a finding with the word, the exported name and the replacement text', () => {
     expect(
       pairs(exportNameHits([apiReport('core', ['export function flatMap(): void;'])], [])),
     ).toStrictEqual([['flatMap', 'flatMap']]);
@@ -92,12 +83,7 @@ describe('banned-words exported names', () => {
       'packages/core/etc/core.api.md': report(['export function flatMap(): void;']),
       'exceptions.json': '[]',
     });
-    const result = await run(root, [
-      '--api-reports',
-      'packages',
-      '--exceptions-file',
-      'exceptions.json',
-    ]);
+    const result = run(root, ['--api-reports', 'packages', '--exceptions-file', 'exceptions.json']);
     expect(result.code).toBe(1);
     expect(result.text).toContain('be/banned-word "flatMap"');
     expect(result.text).toContain(FP_REPLACEMENT);
@@ -173,7 +159,7 @@ describe('banned-words exported names', () => {
   });
 
   it('[BX-05] an exception with a one-line reason lets the name pass', () => {
-    const exceptions = assertOk(
+    const exceptions = valueOf(
       parseExceptions(
         '[{"package":"core","name":"CauseOf","word":"Cause","reason":"Error cause value"}]',
       ),
@@ -191,7 +177,7 @@ describe('banned-words exported names', () => {
   });
 
   it('[BX-06] an exception for one package or one word does not pass the same name elsewhere', () => {
-    const exceptions = assertOk(
+    const exceptions = valueOf(
       parseExceptions(
         '[{"package":"core","name":"exitCodeOf","word":"Exit","reason":"Process exit code"},{"package":"core","name":"ExitLayer","word":"Exit","reason":"Process exit code"}]',
       ),
@@ -207,7 +193,7 @@ describe('banned-words exported names', () => {
     expect(found).toStrictEqual(['cli:exitCodeOf:Exit', 'core:ExitLayer:Layer']);
   });
 
-  it('[BX-07] an exception without a reason fails the check with exit code 2 and names the entry', async () => {
+  it('[BX-07] an exception without a reason fails the check with exit code 2 and names the entry', () => {
     const text = '[{"package":"core","name":"CauseOf","word":"Cause"}]';
     const message = failureMessage(text);
     expect(message).toContain('entry 0');
@@ -217,13 +203,13 @@ describe('banned-words exported names', () => {
     if (result.kind === 'failure') {
       expect(result.error).toBeInstanceOf(ExceptionsError);
     }
-    const command = await runWithExceptions(text);
+    const command = runWithExceptions(text);
     expect(command.code).toBe(2);
     expect(command.text).toContain('entry 0');
     expect(command.text).toContain('one-line reason');
   });
 
-  it('[BX-08] a blank reason or a reason over several lines fails with exit code 2', async () => {
+  it('[BX-08] a blank reason or a reason over several lines fails with exit code 2', () => {
     const texts = [
       '[{"package":"core","name":"CauseOf","word":"Cause","reason":"  "}]',
       '[{"package":"core","name":"CauseOf","word":"Cause","reason":"first\\nsecond"}]',
@@ -231,14 +217,14 @@ describe('banned-words exported names', () => {
     ];
     for (const text of texts) {
       expect(failureMessage(text)).toContain('entry 0');
-      const command = await runWithExceptions(text);
+      const command = runWithExceptions(text);
       expect(command.code).toBe(2);
       expect(command.text).toContain('entry 0');
       expect(command.text).toContain('one-line reason');
     }
   });
 
-  it('[BX-09] missing fields, an unknown word, a non-array file and broken JSON fail with exit code 2', async () => {
+  it('[BX-09] missing fields, an unknown word, a non-array file and broken JSON fail with exit code 2', () => {
     const cases = [
       { text: '[{"name":"CauseOf","word":"Cause","reason":"value"}]', diagnostic: 'entry 0' },
       { text: '[{"package":"core","word":"Cause","reason":"value"}]', diagnostic: 'entry 0' },
@@ -256,14 +242,14 @@ describe('banned-words exported names', () => {
       if (result.kind === 'failure') {
         expect(result.error).toBeInstanceOf(ExceptionsError);
       }
-      const command = await runWithExceptions(text);
+      const command = runWithExceptions(text);
       expect(command.code).toBe(2);
       expect(command.text).toContain(diagnostic);
     }
     expect(failureMessage('{"package":"core"}')).toContain('expected an array');
     expect(failureMessage('{ not json')).toContain('not valid JSON');
-    expect((await runWithExceptions('{"package":"core"}')).text).toContain('expected an array');
-    expect((await runWithExceptions('{ not json')).text).toContain('not valid JSON');
+    expect(runWithExceptions('{"package":"core"}').text).toContain('expected an array');
+    expect(runWithExceptions('{ not json').text).toContain('not valid JSON');
   });
 
   it('[BX-10] names in comments, indented interface members and text outside the ts fence are not scanned', () => {
@@ -302,7 +288,7 @@ describe('banned-words exported names', () => {
       exceptionsFile: 'exceptions.json',
     });
     expect(
-      assertOk(result).map((finding) => [finding.file, finding.line, finding.word]),
+      valueOf(result).map((finding) => [finding.file, finding.line, finding.word]),
     ).toStrictEqual([['packages/cli/src/index.ts', 1, 'adapter']]);
   });
 
@@ -311,7 +297,7 @@ describe('banned-words exported names', () => {
     expect(found).toStrictEqual([['flatMap', 'flatMap']]);
   });
 
-  it('[BX-13] the failure line has the report path, line, id, word, replacement text and exported name', async () => {
+  it('[BX-13] the failure line has the report path, line, id, word, replacement text and exported name', () => {
     const text = report(['export function flatMap(): void;']);
     const line =
       text.split('\n').findIndex((entry) => entry.includes('export function flatMap')) + 1;
@@ -322,12 +308,7 @@ describe('banned-words exported names', () => {
       'packages/core/etc/core.api.md': text,
       'exceptions.json': '[]',
     });
-    const result = await run(root, [
-      '--api-reports',
-      'packages',
-      '--exceptions-file',
-      'exceptions.json',
-    ]);
+    const result = run(root, ['--api-reports', 'packages', '--exceptions-file', 'exceptions.json']);
     expect(result.text).toContain(
       `packages/core/etc/core.api.md:${String(line)}: be/banned-word "flatMap": ${FP_REPLACEMENT} (exported name flatMap)`,
     );
@@ -341,20 +322,20 @@ describe('banned-words exported names', () => {
       'packages/core/etc/core.api.md': report(['export function flatMap(): void;']),
       'exceptions.json': '[]',
     });
-    const result = await run(root, [
+    const result = run(root, [
       '--api-reports',
       'packages',
       '--exceptions-file',
       'exceptions.json',
       '--json',
     ]);
-    const parsed = assertOk(await parseJson(result.printed, 'banned-words output'));
+    const parsed = valueOf(await parseJson(result.text, 'banned-words output'));
     const first = field(parsed, '0');
     expect(result.code).toBe(1);
     expect(field(first, 'name')).toBe('flatMap');
   });
 
-  it('[BX-15] the adapter and onExit findings keep their text next to the new findings', async () => {
+  it('[BX-15] [regression] the adapter and onExit findings keep their text next to the new findings', () => {
     const root = workspace({
       'packages/demo/src/index.ts': [
         'export interface AdapterOptions {',
@@ -363,16 +344,16 @@ describe('banned-words exported names', () => {
         '',
       ].join('\n'),
     });
-    const result = await run(root);
+    const result = run(root);
     expect(result.code).toBe(1);
     expect(result.text).toContain('packages/demo/src/index.ts:1: be/banned-word "adapter"');
     expect(result.text).toContain('packages/demo/src/index.ts:2: be/banned-word "onExit"');
   });
 
   it('[BX-16] every exception of the repository has a reason and matches an exported name of a committed report', () => {
-    expect(assertOk(parseExceptions('[]'))).toStrictEqual([]);
+    expect(valueOf(parseExceptions('[]'))).toStrictEqual([]);
     const file = path.join(REPO_ROOT, 'tools/scripts/banned-words-exceptions.json');
-    const exceptions = assertOk(parseExceptions(readFileSync(file, 'utf8')));
+    const exceptions = valueOf(parseExceptions(readFileSync(file, 'utf8')));
     const packages = [...new Set(exceptions.map((entry) => entry.package))];
     const reports = packages.map((packageName) => {
       const reportFile = `packages/${packageName}/etc/${packageName}.api.md`;
@@ -389,13 +370,13 @@ describe('banned-words exported names', () => {
     expect(exportNameHits(reports, exceptions)).toStrictEqual([]);
   });
 
-  it('[BX-17] the repository passes the gate with the committed exceptions', async () => {
-    const result = await run(REPO_ROOT);
+  it('[BX-17] [regression] the repository passes the gate with the committed exceptions', () => {
+    const result = run(REPO_ROOT);
     expect(result.text).toContain('banned words: 0 findings');
     expect(result.code).toBe(0);
   });
 
-  it('[BX-18] the command reads reports and exceptions only from caller-supplied locations', async () => {
+  it('[BX-18] the command reads reports and exceptions only from caller-supplied locations', () => {
     expect(
       pairs(exportNameHits([apiReport('core', ['export function flatMap(): void;'])], [])),
     ).toStrictEqual([['flatMap', 'flatMap']]);
@@ -406,7 +387,7 @@ describe('banned-words exported names', () => {
       'ignored-exceptions.json':
         '[{"package":"core","name":"flatMap","word":"flatMap","reason":"not selected"}]',
     });
-    const result = await run(root, [
+    const result = run(root, [
       '--api-reports',
       'selected',
       '--exceptions-file',

@@ -1,3 +1,0 @@
-// Effect-style sketch (not compiled).
-// tryPromise makes the call once; a retry is always written by hand.
-const answer = Effect.tryPromise({ try: () => request(), catch: () => new Unavailable() });

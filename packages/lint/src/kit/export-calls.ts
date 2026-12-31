@@ -8,6 +8,7 @@ import { keyName } from './failure-provenance.ts';
 import { importDeclarations, scopeOf } from './imports.ts';
 import { propertyKeyName } from './options.ts';
 import { listOf } from './node-guards.ts';
+import { packageSource } from './package-source.ts';
 
 export const BORDER_EXPORT_SOURCES: readonly string[] = Object.freeze([
   '@better-effect/core',
@@ -142,7 +143,7 @@ export function exportCallees(
     program,
     origin.name,
     (source) =>
-      BORDER_EXPORT_SOURCES.includes(source) ||
+      BORDER_EXPORT_SOURCES.some((border) => border === packageSource(source)) ||
       importsModule(context.filename, context.cwd, source, origin.modules),
   );
   const file: FileReading = { context, exportName: origin.name, imports };

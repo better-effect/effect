@@ -1,6 +1,6 @@
 # InferInput
 
-The type of the input that a schema accepts.
+No summary yet.
 
 ```dts
 export type InferInput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['input'];

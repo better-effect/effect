@@ -1,11 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { run, settle } from '@better-effect/core';
-import { describe, expect, it, onTestFinished } from '@rstest/core';
+import { afterAll, describe, expect, it, onTestFinished } from '@rstest/core';
 import { decode } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { CHILD_TIMEOUT_MS, runNode } from '../../kernel/test/support/node-child.ts';
-import { COMPILE_TIMEOUT_MS } from '../../kernel/test/support/scratch-compile.ts';
+import { VALIBOT_FIXTURE_SOURCE } from './airlocks/conformance-valibot-source.ts';
 import {
   EXPECTED,
   readManifest,
@@ -19,6 +19,8 @@ import {
 import type { CaseSummary, ChildFamily, ChildReport, Family } from './support/conformance-cases.ts';
 import { validator } from './support/validators.ts';
 
+const CHILD_TIMEOUT_MS = 30_000;
+const TYPECHECK_TIMEOUT_MS = 120_000;
 const SCHEMA_DIR = join(import.meta.dirname, '..');
 const CHILD_PATH = join(import.meta.dirname, 'support', 'conformance-child.ts');
 const TSC_PATH = join(SCHEMA_DIR, '..', '..', 'node_modules', 'typescript-7', 'bin', 'tsc');
@@ -75,7 +77,8 @@ interface ChildOptions {
 }
 
 function runChild(family: ChildFamily, options: ChildOptions): ChildReport {
-  const done = runNode(
+  const done = spawnSync(
+    process.execPath,
     [
       ...(options.disallowCodegen ? ['--disallow-code-generation-from-strings'] : []),
       '--conditions=@better-effect/source',
@@ -83,7 +86,12 @@ function runChild(family: ChildFamily, options: ChildOptions): ChildReport {
       family,
       ...(options.setup === undefined ? [] : ['--setup', options.setup]),
     ],
-    { env: { NODE_OPTIONS: '' } },
+    {
+      cwd: SCHEMA_DIR,
+      encoding: 'utf8',
+      timeout: CHILD_TIMEOUT_MS,
+      env: { ...process.env, NODE_OPTIONS: '' },
+    },
   );
   expect(done.status, done.stderr).toBe(0);
   return readReport(done.stdout);
@@ -91,20 +99,29 @@ function runChild(family: ChildFamily, options: ChildOptions): ChildReport {
 
 const reports = new Map<string, ChildReport>();
 
-function temporaryDirectory(prefix: string): string {
-  mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
-  const dir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', prefix));
-  onTestFinished(() => {
-    rmSync(dir, { recursive: true, force: true });
-  });
-  return dir;
+let fixtureDir: string | undefined;
+
+function valibotFixture(): string {
+  if (fixtureDir === undefined) {
+    mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
+    fixtureDir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', 'conformance-valibot-'));
+    writeFileSync(join(fixtureDir, 'schemas.ts'), VALIBOT_FIXTURE_SOURCE);
+  }
+  return join(fixtureDir, 'schemas.ts');
 }
+
+afterAll(() => {
+  if (fixtureDir !== undefined) rmSync(fixtureDir, { recursive: true, force: true });
+});
 
 function sharedRun(family: Family, disallowCodegen: boolean): ChildReport {
   const key = `${family} ${String(disallowCodegen)}`;
   const known = reports.get(key);
   if (known !== undefined) return known;
-  const report = runChild(family, { disallowCodegen });
+  const report = runChild(family, {
+    disallowCodegen,
+    ...(family === 'valibot' ? { setup: valibotFixture() } : {}),
+  });
   reports.set(key, report);
   return report;
 }
@@ -205,7 +222,12 @@ describe('the README', () => {
         const block = setupBlock(label);
         expect(block).toContain(`from '${label}'`);
         expect(block).toContain(NON_GENERATING);
-        const setup = join(temporaryDirectory('conformance-setup-'), 'setup.ts');
+        mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
+        const dir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', 'conformance-setup-'));
+        onTestFinished(() => {
+          rmSync(dir, { recursive: true, force: true });
+        });
+        const setup = join(dir, 'setup.ts');
         writeFileSync(setup, block);
         const report = runChild(family, { disallowCodegen: true, setup });
         expect(report.codegen).toBe('blocked');
@@ -276,7 +298,8 @@ describe('the Valibot family', () => {
   it(
     '[AC5] [B-SchemaParser-schema04-02] [regression] valibot: the fixture typechecks under strict flags against the pinned package',
     () => {
-      const config = join(temporaryDirectory('conformance-valibot-'), 'tsconfig.fixture.json');
+      const dir = dirname(valibotFixture());
+      const config = join(dir, 'tsconfig.fixture.json');
       writeFileSync(
         config,
         JSON.stringify({
@@ -291,13 +314,17 @@ describe('the Valibot family', () => {
             isolatedDeclarations: false,
             rootDir: '../../../..',
           },
-          files: [join(SCHEMA_DIR, 'test', 'support', 'conformance-valibot.ts')],
+          files: ['schemas.ts'],
         }),
       );
-      const done = runNode([TSC_PATH, '-p', config], { timeoutMs: COMPILE_TIMEOUT_MS });
+      const done = spawnSync(process.execPath, [TSC_PATH, '-p', config], {
+        cwd: SCHEMA_DIR,
+        encoding: 'utf8',
+        timeout: TYPECHECK_TIMEOUT_MS,
+      });
       expect(done.status, `${done.stdout}${done.stderr}`).toBe(0);
     },
-    COMPILE_TIMEOUT_MS,
+    TYPECHECK_TIMEOUT_MS,
   );
 
   it('[AC6] [Q-B-schema01-01] valibot: the README lists the family, its version and its mode', () => {

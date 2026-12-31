@@ -1,6 +1,6 @@
 # FixMessagePlugin
 
-The part of a lint plugin that `checkFixMessages` reads.
+No summary yet.
 
 ```dts
 export interface FixMessagePlugin {

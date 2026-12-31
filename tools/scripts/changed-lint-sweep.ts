@@ -8,9 +8,8 @@ import { calculatedConfig, eslintFor, formatText, lintedOutput } from './airlock
 import { fixedText, printedConfig } from './airlocks/oxlint-fix.ts';
 import type { SweepError } from './sweep-error.ts';
 import { SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
-import { git } from '@better-effect/tools-changed-files/changed-files';
-import type { SweepRange } from '@better-effect/tools-changed-files/changed-files';
-import type { Environment } from '@better-effect/tools-changed-files/pr-identity';
+import { git } from './changed-lint-files.ts';
+import type { Environment, SweepRange } from './changed-lint-files.ts';
 
 export const SWEEP_TRAILER = 'Mechanical-sweep';
 export const NO_AUTOFIX = 'changed-lint has no autofix for this rule';
@@ -351,11 +350,7 @@ function isFixable(calculated: unknown, rule: string): boolean {
   return fixable !== undefined && FIXABLE_VALUES.includes(fixable);
 }
 
-export function createSweeper(
-  config: readonly Linter.Config[],
-  root: string,
-  configRoot = root,
-): Sweeper {
+export function createSweeper(config: readonly Linter.Config[], root: string): Sweeper {
   const eslints = new Map<string, ESLint>();
   const eslintOf = (rule: string | undefined): Result<ESLint, SweepError> => {
     const key = rule ?? '';
@@ -365,7 +360,7 @@ export function createSweeper(
     if (created.kind === 'ok') eslints.set(key, created.value);
     return created;
   };
-  const oxlint = createOxlintReplay(configRoot, (file, text) => formatText(configRoot, file, text));
+  const oxlint = createOxlintReplay(root, (file, text) => formatText(root, file, text));
   return {
     hasAutofix: async (file, rule) => {
       if (isOxlintEntry(rule)) return await oxlint.hasReplay(ruleOfEntry(rule));
@@ -380,7 +375,7 @@ export function createSweeper(
       if (fixer.kind !== 'ok') return fixer;
       const linted = await lintedOutput(fixer.value, text, path.join(root, file));
       if (linted.kind !== 'ok') return linted;
-      return formatText(configRoot, file, linted.value ?? text);
+      return formatText(root, file, linted.value ?? text);
     },
   };
 }

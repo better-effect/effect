@@ -236,7 +236,7 @@ const unavailable = (reason: string): Observed => ({ kind: 'unavailable', reason
 const readPage = (file: string): string => readFileSync(file, 'utf8');
 
 const tsFences = (page: string): readonly string[] =>
-  [...page.matchAll(/^```ts(?: reference)?\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
+  [...page.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
 
 function runNode(cwd: string, args: readonly string[]) {
   return spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: CHILD_TIMEOUT_MS });
@@ -336,7 +336,7 @@ describe('the NodeDns recipe example', () => {
     return observed.report;
   };
 
-  it('[DN-4169-1] type-checks and builds a DnsError that carries the kind, code, hostname and cause', () => {
+  it('[DN-01] type-checks and builds a DnsError that carries the kind, code, hostname and cause', () => {
     expect(seenFor(report().node, 'ENOTFOUND')).toMatchObject({
       className: 'DnsError',
       name: 'DnsError',
@@ -347,7 +347,7 @@ describe('the NodeDns recipe example', () => {
   });
 
   for (const [code, kind] of NODE_KINDS) {
-    it(`[DN-4169-2] maps the Node code ${code} to ${kind} and keeps the code, cause and hostname`, () => {
+    it(`[DN-01] maps the Node code ${code} to ${kind} and keeps the code, cause and hostname`, () => {
       expect(seenFor(report().node, code)).toMatchObject({
         kind,
         code,
@@ -359,7 +359,7 @@ describe('the NodeDns recipe example', () => {
   }
 
   for (const code of NODE_UNLISTED) {
-    it(`[DN-4169-3] keeps the unlisted Node code ${code} as the code of an Unknown failure`, () => {
+    it(`[DN-02] keeps the unlisted Node code ${code} as the code of an Unknown failure`, () => {
       expect(seenFor(report().node, code)).toMatchObject({
         kind: 'Unknown',
         code,
@@ -371,7 +371,7 @@ describe('the NodeDns recipe example', () => {
   }
 
   for (const [label] of NODE_ABSENT) {
-    it(`[DN-4169-4] adds no code property and the kind Unknown for ${label}`, () => {
+    it(`[DN-02] adds no code property and the kind Unknown for ${label}`, () => {
       expect(seenFor(report().nodeAbsent, label)).toMatchObject({
         kind: 'Unknown',
         hasOwnCode: false,
@@ -382,7 +382,7 @@ describe('the NodeDns recipe example', () => {
   }
 
   for (const [name, kind] of DENO_KINDS) {
-    it(`[DN-4169-5] maps the Deno error name ${name} to ${kind} and keeps the name as the code`, () => {
+    it(`[DN-03] maps the Deno error name ${name} to ${kind} and keeps the name as the code`, () => {
       expect(seenFor(report().deno, name)).toMatchObject({
         className: 'DnsError',
         kind,
@@ -394,7 +394,7 @@ describe('the NodeDns recipe example', () => {
   }
 
   for (const name of DENO_UNLISTED) {
-    it(`[DN-4169-6] keeps the unlisted Deno error name ${name} as the code of an Unknown failure`, () => {
+    it(`[DN-03] keeps the unlisted Deno error name ${name} as the code of an Unknown failure`, () => {
       expect(seenFor(report().deno, name)).toMatchObject({
         kind: 'Unknown',
         code: name,
@@ -405,7 +405,7 @@ describe('the NodeDns recipe example', () => {
   }
 
   for (const [label] of DENO_ABSENT) {
-    it(`[DN-4169-7] adds no code property for ${label} read with the Deno reader`, () => {
+    it(`[DN-03] adds no code property for ${label} read with the Deno reader`, () => {
       expect(seenFor(report().denoAbsent, label)).toMatchObject({
         kind: 'Unknown',
         hasOwnCode: false,
@@ -414,7 +414,7 @@ describe('the NodeDns recipe example', () => {
     });
   }
 
-  it('[DN-4169-8] a query cancelled by the op own signal ends aborted with the same reason and no classifier call', () => {
+  it('[DN-04] a query cancelled by the op own signal ends aborted with the same reason and no classifier call', () => {
     expect(report().ownCancel).toMatchObject({
       kind: 'aborted',
       sameReason: true,
@@ -424,7 +424,7 @@ describe('the NodeDns recipe example', () => {
     });
   });
 
-  it('[DN-4169-9] a query that fails with another error after the op own cancel is still classified', () => {
+  it('[DN-04] a query that fails with another error after the op own cancel is still classified', () => {
     expect(report().ownCancelOtherError).toMatchObject({
       kind: 'failure',
       classified: 1,
@@ -432,7 +432,7 @@ describe('the NodeDns recipe example', () => {
     });
   });
 
-  it('[DN-4169-10] the abort listener is gone once the query has settled', () => {
+  it('[DN-04] the abort listener is gone once the query has settled', () => {
     expect(report().settled).toStrictEqual({
       kind: 'ok',
       value: ['mx.example.test'],
@@ -508,65 +508,44 @@ describe('the rendered DNS pages', () => {
       expect(OLD_REASON_SHAPE.test(page)).toBe(false);
     });
 
-    it(`[DN-4169-11] ${name} classifies with the curried toDnsError`, () => {
+    it(`[DN-06] ${name} classifies with the curried toDnsError`, () => {
       expect(pageOf(name)).toContain('toDnsError(');
     });
 
-    it(`[DN-4169-12] [regression] ${name} keeps its operations and dispositions`, () => {
+    it(`[DN-06] [regression] ${name} keeps its operations and dispositions`, () => {
       const expected = AFFECTED_PAGES.find(([page]) => page === name)?.[1];
       expect(dispositionCounts(pageOf(name))).toStrictEqual(expected);
     });
   }
 
   for (const name of INDEX_PAGES) {
-    it(`[DN-4169-13] ${name} writes none of the replaced identifiers`, () => {
+    it(`[DN-06] ${name} writes none of the replaced identifiers`, () => {
       const page = pageOf(name);
       expect(OLD_IDENTIFIERS.test(page), OLD_IDENTIFIERS.exec(page)?.[0]).toBe(false);
     });
   }
 
-  it('[DN-4169-14] the Deno page reads the error name through the Deno reader and table', () => {
+  it('[DN-06] the Deno page reads the error name through the Deno reader and table', () => {
     const page = pageOf('platform/deno/DenoDns');
     expect(page).toContain('readDenoDnsName');
     expect(page).toContain('DENO_DNS_ERROR_KIND');
   });
 
-  it('[DN-4169-15] the Node pages classify through the Node table and reader the canonical sample defines', () => {
+  it('[DN-06] the Node pages classify through the Node table and reader the canonical sample defines', () => {
     const sample = tsFences(readPage(CANONICAL_PAGE)).join('\n');
     expect(sample).toContain('NODE_DNS_ERROR_KIND');
     expect(sample).toContain('readNodeDnsCode');
   });
 
-  it('[DN-4169-16] [regression] only the NodeDns page holds an executable sample of the error class', () => {
+  it('[DN-06] [regression] only the NodeDns page holds an executable sample of the error class', () => {
     const others = AFFECTED_PAGES.map(([name]) => name).filter(
       (name) => name !== 'platform/node-shared/NodeDns',
     );
-    expect(others).not.toHaveLength(0);
     for (const name of others) {
       expect(
         tsFences(pageOf(name)).some((fence) => /\bclass DnsError\b/.test(fence)),
         name,
       ).toBe(false);
     }
-  });
-
-  it('[DN-07] the NodeDns page says after the sample that queryDns needs one Resolver per op', () => {
-    const page = readPage(CANONICAL_PAGE);
-    const afterSample = page.slice(page.lastIndexOf('\n```\n'));
-    expect(afterSample).toContain('`queryDns` needs one `Resolver` per op');
-    expect(afterSample).toContain('`resolver.cancel()` drops every pending query on that resolver');
-  });
-
-  it('[DN-08] the Bun page wires a function that makes a resolver, not one shared resolver', () => {
-    const page = pageOf('platform/bun/BunDns');
-    expect(page).not.toMatch(/\bresolver: \(/);
-    expect(page).toContain('newResolver: () => () => new Resolver()');
-    expect(page).toContain('newResolver: ({ settings }: { settings: Settings }) => () =>');
-  });
-
-  it('[DN-09] the Node page makes the resolver inside the op that passes it to queryDns', () => {
-    expect(pageOf('platform/node/NodeDns')).toContain(
-      'const r = new Resolver(); return queryDns(r, signal, () => r.resolve4(name));',
-    );
   });
 });

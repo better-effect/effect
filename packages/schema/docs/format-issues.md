@@ -1,6 +1,6 @@
 # formatIssues
 
-Writes a list of issues as text, one line for each issue with its path and message.
+No summary yet.
 
 ```dts
 export declare function formatIssues(issues: readonly Issue[], options?: FormatIssuesOptions): string;

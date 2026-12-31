@@ -1,6 +1,5 @@
-import { isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { commentFreeText } from '../../kit/comment-free-text.ts';
 import { descendantsOf, enclosingFunction } from '../migrate-services/edits.ts';
 import { isClockFixture } from './clock-fixture.ts';
 import type { ClockContext } from './clock.ts';
@@ -98,11 +97,10 @@ export function clockOptionPlan(
     entries.length === 1 && entries[0] !== undefined ? clockEntryBody(entries[0]) : undefined;
   if (body === undefined || factoryCallsAround(call, factories).length !== 1) return undefined;
   const end = rangeOf(first)[1];
-  const clock = commentFreeText(context.sourceCode, rangeOf(body));
   return {
     messageId: 'autoFakeClock',
     auto: true,
-    fix: { range: [end, end], text: `, { clock: ${clock} }` },
+    fix: { range: [end, end], text: `, { clock: ${context.sourceCode.getText(asNode(body))} }` },
   };
 }
 

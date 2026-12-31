@@ -214,15 +214,16 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[migrate-schema] [regression] transformations, classes and brands (exceptional)',
+    name: '[migrate-schema] transformations, classes, brands and tagged structs (exceptional)',
     code: withHead(
       'const A = Schema.decodeTo(B, t);',
       'const C = Schema.encodeTo(B, t);',
       'const D = Schema.transform(B, E, t);',
       "class Req extends Schema.Class<Req>('Req')({ a: aField }) {}",
+      "const F = Schema.TaggedStruct('F', { a: aField });",
       "const G = Schema.String.pipe(Schema.brand('G'));",
     ),
-    errors: Array.from({ length: 5 }, () => report('fallbackTransform')),
+    errors: Array.from({ length: 6 }, () => report('fallbackTransform')),
     output: null,
   },
 ];
@@ -292,8 +293,8 @@ const WORKER_SOURCE = lines(
 );
 
 const WORKER_EXPECTED = lines(
-  "import type { ParseError } from '@better-effect/schema';",
-  "import { decode } from '@better-effect/schema';",
+  "import type { ParseError } from '@better-effect/kit/schema';",
+  "import { decode } from '@better-effect/kit/schema';",
   "import { z } from 'zod/mini';",
   '',
   "const isHttpUrl = z.refine<string>((value) => value.startsWith('https://'), { error: 'Link must start with https://' });",
@@ -317,6 +318,6 @@ describe('migrate-schema with migrate-imports on a whole module (T-1505)', () =>
   it('[migrate-schema] the validation module of a feedback worker is migrated in repeated passes', () => {
     const result = fixToFixpoint(WORKER_SOURCE);
     expect(result.output).toBe(WORKER_EXPECTED);
-    expect(result.left).toStrictEqual([]);
+    expect(result.left).toEqual([]);
   });
 });

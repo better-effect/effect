@@ -79,12 +79,9 @@ describe('createCoreImports', () => {
     const { core, parsed } = readerOf(ALIASED);
     const bare = calleeOf(parsed, 'go(first)');
     const member = calleeOf(parsed, 'core.scope(second)');
-    expect([...core.names()]).toStrictEqual([['go', 'run']]);
-    expect([core.memberOf(bare), core.memberOf(member)]).toStrictEqual(['run', 'scope']);
-    expect([core.isImported(bare, 'run'), core.isImported(member, 'scope')]).toStrictEqual([
-      true,
-      true,
-    ]);
+    expect([...core.names()]).toEqual([['go', 'run']]);
+    expect([core.memberOf(bare), core.memberOf(member)]).toEqual(['run', 'scope']);
+    expect([core.isImported(bare, 'run'), core.isImported(member, 'scope')]).toEqual([true, true]);
   });
 
   it('[CI-02] another library, a shadowed name and another member are told apart (invalid)', () => {
@@ -95,13 +92,10 @@ describe('createCoreImports', () => {
     const plain = calleeOf(parsed, 'race(fourth)');
     expect(core.memberOf(foreign)).toBeUndefined();
     expect(core.isImported(foreign, 'run')).toBe(false);
-    expect([core.memberOf(shadowed), core.memberOf(shadowedMember)]).toStrictEqual([
-      'race',
-      'scope',
-    ]);
+    expect([core.memberOf(shadowed), core.memberOf(shadowedMember)]).toEqual(['race', 'scope']);
     expect(core.isImported(shadowed, 'race')).toBe(false);
     expect(core.isImported(shadowedMember, 'scope')).toBe(false);
-    expect([core.isImported(plain, 'race'), core.isImported(plain, 'scope')]).toStrictEqual([
+    expect([core.isImported(plain, 'race'), core.isImported(plain, 'scope')]).toEqual([
       true,
       false,
     ]);
@@ -116,13 +110,13 @@ describe('createCoreImports', () => {
       core.isImported(callee, 'run'),
     ];
     const unknown = [0, undefined, false];
-    expect(answers(bare)).toStrictEqual(unknown);
-    expect(answers(undefined)).toStrictEqual(unknown);
-    expect(answers(null)).toStrictEqual(unknown);
+    expect(answers(bare)).toEqual(unknown);
+    expect(answers(undefined)).toEqual(unknown);
+    expect(answers(null)).toEqual(unknown);
     core.read(programOf(parsed));
-    expect(answers(bare)).toStrictEqual([1, 'run', true]);
+    expect(answers(bare)).toEqual([1, 'run', true]);
     core.read(asNode({}));
-    expect(answers(bare)).toStrictEqual(unknown);
+    expect(answers(bare)).toEqual(unknown);
   });
 
   it('[CI-04] an airlock applied directly or named by a const in scope is a local airlock', () => {
@@ -131,7 +125,7 @@ describe('createCoreImports', () => {
       core.isLocalAirlock(calleeOf(parsed, 'airlock({ times: 0 })(first)')),
       core.isLocalAirlock(calleeOf(parsed, 'wrap(third)')),
       core.isLocalAirlock(calleeOf(parsed, 'inner(fifth)')),
-    ]).toStrictEqual([true, true, true]);
+    ]).toEqual([true, true, true]);
   });
 
   it('[CI-05] other callees are no local airlock (invalid)', () => {
@@ -143,7 +137,7 @@ describe('createCoreImports', () => {
       plain.core.isLocalAirlock(calleeOf(plain.parsed, 'wrap(third)')),
       plain.core.isLocalAirlock(calleeOf(plain.parsed, 'kept(sixth)')),
       plain.core.isLocalAirlock(calleeOf(plain.parsed, 'ghost(seventh)')),
-    ]).toStrictEqual([false, false, false, false, false]);
+    ]).toEqual([false, false, false, false, false]);
   });
 
   it('[CI-06] a malformed callee is no local airlock (exceptional)', () => {

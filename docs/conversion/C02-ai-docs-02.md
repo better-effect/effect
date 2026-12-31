@@ -20,9 +20,9 @@ Package fate: `ai-docs` is not a library: a private cookbook of runnable example
 
 ## Recipe
 
-```ts reference
+```ts
 import { oc } from '@orpc/contract';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 
 // UserId, UserJson, UserCreateBody, UserPatchBody: see domain/User
 export const usersContract = oc.tag('users').prefix('/users').router({
@@ -101,8 +101,8 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
-import { z } from 'zod/mini';
+```ts
+import * as z from 'zod/mini';
 
 export const UserId = z.uuid().brand<'UserId'>();
 export type UserId = z.output<typeof UserId>;
@@ -234,7 +234,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { ORPCError, os } from '@orpc/server';
 import { reveal, type Redacted } from '@better-effect/config';
 import { timingSafeEqual } from 'node:crypto';
@@ -256,7 +256,7 @@ export const makeRequireUser = (opts: { token: Redacted<string>; devUser: User }
   });
 ```
 Hono spelling of the same check:
-```ts reference
+```ts
 import { bearerAuth } from 'hono/bearer-auth';
 app.use('/users/*', bearerAuth({ verifyToken: async (t, c) => { const ok = same(t, reveal(token)); if (ok) c.set('user', devUser); return ok; } }));
 ```
@@ -301,11 +301,11 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { op, type Op } from '@better-effect/core';
 import type { Kysely } from 'kysely';
 import { trace } from '@opentelemetry/api';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 // User, UserId, UserCreateBody, UserPatchBody: see domain/User; failures: see domain/UserErrors
 
 export type Users = {
@@ -444,7 +444,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { implement } from '@orpc/server';
 import { opHandler } from './airlocks/orpc-server.ts'; // assumed spelling, Q-C21-01
 import { op, orElse, NamedError } from '@better-effect/core';
@@ -558,9 +558,9 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { op } from '@better-effect/core';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 // gqlOp, GqlTransport, GqlFailure, GqlMiddleware, mapRequest, httpTransport: app-owned recipe, see graphql/index
 
 const repoIssues = gqlOp({ name: 'RepoIssues', document: repoIssuesDoc, /* variables, result as in the table */ });
@@ -657,16 +657,16 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 | `RepoNodes` | namespace | `not-needed` | `type RepoNodesVariables = z.input<>…variables schema…>; type RepoNodesResult = z.output<>…result schema…>;` | Two type aliases next to the const; no merged namespace (type aliases are the better-effect style; no merged namespaces) |
 | `RepoNodesGraphQLGroup` | const | `not-needed` | `export const ops = { repoNodes };` | A module or an object literal (`graphql/GraphQLGroup`) |
 | `GitHubGraphQLGroup` | const | `not-needed` | `const github = { ...ops };` with middleware on the transport: `withAuth(token)(transport)` | "Your code attaches the middleware" is a function application on the transport, not a group method |
-| `GitHub` | class | `package` | `const getRepo = batch<string, Repository, GqlFailure \| RepoNotFound>((ids, { signal }) => run(loadRepos(ids), deps, { signal }), { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below) | `GraphQLResolver.ordered` + `RequestResolver.batchN(100)` + `request` are one `batch` call (see `graphql/GraphQLResolver`). A per-user `batchKey` is a separate `batch` instance per key (Q-C11-02, Q-C20-02: whose deps and signal a shared loader runs with) |
-| `repoNames` | const | `core` | `const repoNames = (ids: readonly string[]) => op<…>('repoNames')(async ({ use }) => (await use(all(ids.map(getRepo), { concurrency: 'unbounded' }))).map((r) => r.nameWithOwner));` | `Effect.forEach(…, { concurrency: 'unbounded' })` is `all(xs.map(f), …)` (R3 mapping); the span is `withSpan('repoNames', …)` |
+| `GitHub` | class | `package` | `const getRepo = batch(loadRepos, { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below) | `GraphQLResolver.ordered` + `RequestResolver.batchN(100)` + `request` are one `batch` call (see `graphql/GraphQLResolver`). A per-user `batchKey` is a separate `batch` instance per key (Q-C11-02, Q-C20-02: whose deps and signal a shared loader runs with) |
+| `repoNames` | const | `core` | `const repoNames = (ids: readonly string[]) => op<…>('repoNames')(async ({ use }) => (await use(all(ids.map(getRepo), { concurrency: 'unbounded' }))).map((r) => r.nameWithOwner));` | `Effect.forEach(…, { concurrency: 'unbounded' })` is `all(xs.map(f), …)` (R3 mapping); the span is `traced('repoNames', …)` |
 | `program` | const | `core` | `await run(repoNames(['R_1', 'R_2']), deps)` | The two lookups are one POST because both calls land in the same batch window |
 
 ## Recipe
 
-```ts reference
-import { op, ok, err, all, run, NamedError } from '@better-effect/core';
+```ts
+import { op, ok, err, all, NamedError } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
-import { withSpan } from '@better-effect/opentelemetry';
+import { traced } from '@better-effect/opentelemetry';
 
 class RepoNotFound extends NamedError('RepoNotFound')<{ id: string }> {}
 
@@ -679,11 +679,11 @@ const loadRepos = (ids: readonly string[]) =>
     );
   });
 
-// GitHub accepts at most 100 ids per request; `deps` is closed over where the app is wired
-export const getRepo = batch<string, Repository, GqlFailure | RepoNotFound>((ids, { signal }) => run(loadRepos(ids), deps, { signal }), { maxBatch: 100 });
+// GitHub accepts at most 100 ids per request
+export const getRepo = batch(loadRepos, { maxBatch: 100 });
 
 export const repoNames = (ids: readonly string[]) =>
-  withSpan(
+  traced(
     'repoNames',
     op<{ errors: GqlFailure | RepoNotFound; deps: { gql: GqlTransport } }>('repoNames')(async ({ use }) => {
       const repos = await use(all(ids.map(getRepo), { concurrency: 'unbounded' }));
@@ -703,7 +703,7 @@ await run(repoNames(['R_1', 'R_2']), deps);
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
 
-- `GitHub` → `const getRepo = batch<string, Repository, GqlFailure | RepoNotFound>((ids, { signal }) => run(loadRepos(ids), deps, { signal }), { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below)
+- `GitHub` → `const getRepo = batch(loadRepos, { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below)
 
 **Covered by an open standard or ecosystem contract** (`standard`, 4)
 
@@ -760,14 +760,14 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 | `PullRequest` | namespace | `not-needed` | `type PrVariables = z.input<typeof prVariables>; type PrResult = z.output<typeof prResult>;` | Two aliases; no merged namespace |
 | `PrGraphQLGroup` | const | `not-needed` | `export const ops = { pullRequest };` | A module or an object literal |
 | `GitHubGraphQLGroup` | const | `not-needed` | `const transport = withAuth(token)(httpTransport({ url }));` | Middleware is applied to the transport |
-| `GitHub` | class | `package` | `const getPullRequest = batch<PrKey, Repository, GqlFailure \| PrLookupFailed>((keys, { signal }) => run(loadPullRequests(keys), deps, { signal }), { maxBatch: 10 });` (recipe below) | `GraphQLResolver.aliased` + `request` become `batch` plus a loader that writes the aliased document (the aliasing itself is app code and out-of-scope, C20 row `aliased`). The default of 10 slices is stated as `maxBatch: 10`, because GitHub's query cost grows with query size. Q-C11-02 / Q-C20-02 apply |
-| `pullRequestTitles` | const | `core` | `const titles = (numbers: readonly number[]) => withSpan('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));` | `all` with `concurrency: 'unbounded'`; `?? null` is `Option.getOrElse`; a missing pull request is `null` and fails nobody |
+| `GitHub` | class | `package` | `const getPullRequest = batch(loadPullRequests, { maxBatch: 10 });` (recipe below) | `GraphQLResolver.aliased` + `request` become `batch` plus a loader that writes the aliased document (the aliasing itself is app code and out-of-scope, C20 row `aliased`). The default of 10 slices is stated as `maxBatch: 10`, because GitHub's query cost grows with query size. Q-C11-02 / Q-C20-02 apply |
+| `pullRequestTitles` | const | `core` | `const titles = (numbers: readonly number[]) => traced('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));` | `all` with `concurrency: 'unbounded'`; `?? null` is `Option.getOrElse`; a missing pull request is `null` and fails nobody |
 | `program` | const | `core` | `await run(titles([1, 2, 3]), deps)` | One POST for three lookups, one aliased root field each |
 
 ## Recipe
 
-```ts reference
-import { op, ok, err, all, run, NamedError } from '@better-effect/core';
+```ts
+import { op, ok, err, all, NamedError } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
 
 type PrKey = { owner: string; name: string; number: number };
@@ -796,8 +796,8 @@ const loadPullRequests = (keys: readonly PrKey[]) =>
     });
   });
 
-// GitHub's query cost and timeouts grow with query size: keep batches small; `deps` is closed over where the app is wired
-export const getPullRequest = batch<PrKey, Repository, GqlFailure | PrLookupFailed>((keys, { signal }) => run(loadPullRequests(keys), deps, { signal }), { maxBatch: 10 });
+// GitHub's query cost and timeouts grow with query size: keep batches small
+export const getPullRequest = batch(loadPullRequests, { maxBatch: 10 });
 ```
 Two properties to check in your own copy: that `GqlTransport.execute` hands back partial `data` together with `errors` (the recipe's `GqlAnswer` does), and that the loader's `signal` is the first caller's or a shared one (Q-C20-02).
 
@@ -805,12 +805,12 @@ Two properties to check in your own copy: that `GqlTransport.execute` hands back
 
 **Provided by `@better-effect/core`** (`core`, 2)
 
-- `pullRequestTitles` → `const titles = (numbers: readonly number[]) => withSpan('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));`
+- `pullRequestTitles` → `const titles = (numbers: readonly number[]) => traced('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));`
 - `program` → `await run(titles([1, 2, 3]), deps)`
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
 
-- `GitHub` → `const getPullRequest = batch<PrKey, Repository, GqlFailure | PrLookupFailed>((keys, { signal }) => run(loadPullRequests(keys), deps, { signal }), { maxBatch: 10 });` (recipe below)
+- `GitHub` → `const getPullRequest = batch(loadPullRequests, { maxBatch: 10 });` (recipe below)
 
 **Covered by an open standard or ecosystem contract** (`standard`, 4)
 
@@ -866,7 +866,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { retry, exponential } from '@better-effect/schedule';
 import { recover } from '@better-effect/core';
 // GqlFailure = GqlResponseError | GqlTransportError | ParseError (graphql/index); the two app-defined
@@ -963,18 +963,18 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `DevToolsError` | class | `core` | `export class DevToolsError extends NamedError('DevToolsError')<{ cause: unknown }> {}` | Or use C30's `CommandFailed { file, code, signal, stderr }` directly and skip the wrapper; kept here so the example's error type survives. The `Schema.Defect()` field is `unknown` |
-| `DevTools` | class | `platform` | `type Exec = (file: string, args: string[], opts?: { env?: Record<string, string> }) => Op<{ stdout: string; stderr: string }, CommandFailed, {}>;` and four functions over `deps.exec` (recipe below) | The service tag, `layer` and `NodeServices.layer` vanish: the port is a function type, the Node implementation is `promisify(execFile)`, tests pass a fake `Exec`. Span names are `withSpan('DevTools.changedTypeScriptFiles', …)`; `annotateCurrentSpan` is `trace.getActiveSpan()?.setAttribute('baseRef', baseRef)` |
+| `DevTools` | class | `platform` | `type Exec = (file: string, args: string[], opts?: { env?: Record<string, string> }) => Op<{ stdout: string; stderr: string }, CommandFailed, {}>;` and four functions over `deps.exec` (recipe below) | The service tag, `layer` and `NodeServices.layer` vanish: the port is a function type, the Node implementation is `promisify(execFile)`, tests pass a fake `Exec`. Span names are `traced('DevTools.changedTypeScriptFiles', …)`; `annotateCurrentSpan` is `trace.getActiveSpan()?.setAttribute('baseRef', baseRef)` |
 | `program` | const | `core` | `const program = op<{ errors: CommandFailed; deps: { exec: Exec } }>('program')(async ({ use }) => { console.info(`node=${await use(nodeVersion)}`); });` | `Effect.provide(DevTools.layer)` is "run with the deps you wired": `await run(program, { exec: nodeExec })` |
 
 ## Recipe
 
-```ts reference
+```ts
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { op, airlock, NamedError, type Op } from '@better-effect/core';
-import { withSpan } from '@better-effect/opentelemetry';
+import { traced } from '@better-effect/opentelemetry';
 import { trace } from '@opentelemetry/api';
 
 class CommandFailed extends NamedError('CommandFailed')<{ file: string; code: number | null; signal: string | null; stderr: string }> {}
@@ -993,7 +993,7 @@ export const nodeVersion = op<{ errors: CommandFailed; deps: { exec: Exec } }>('
   (await use(deps.exec('node', ['--version']))).stdout.trim());
 
 export const changedTypeScriptFiles = (baseRef: string) =>
-  withSpan('DevTools.changedTypeScriptFiles', op<{ errors: CommandFailed; deps: { exec: Exec } }>('changedTypeScriptFiles')(async ({ use, deps }) => {
+  traced('DevTools.changedTypeScriptFiles', op<{ errors: CommandFailed; deps: { exec: Exec } }>('changedTypeScriptFiles')(async ({ use, deps }) => {
     trace.getActiveSpan()?.setAttribute('baseRef', baseRef);
     const { stdout } = await use(deps.exec('git', ['diff', '--name-only', `${baseRef}...HEAD`]));
     return lines(stdout).filter((f) => f.endsWith('.ts'));
@@ -1063,12 +1063,12 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { op, NamedError } from '@better-effect/core';
 import { fallback } from '@better-effect/schedule'; // N-C09-01
-import { withSpan } from '@better-effect/opentelemetry';
+import { traced } from '@better-effect/opentelemetry';
 import { config, envSource } from '@better-effect/config';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 import { generate, type AiFailure } from './airlocks/ai.ts'; // proposed, N-C07-01 (or the recipe in C07)
 import type { LanguageModel } from 'ai';
 import { openai } from '@ai-sdk/openai';
@@ -1087,7 +1087,7 @@ const draft = (product: string) =>
 
 // Cheaper model first (3 tries), then a stronger one from another provider (2 tries): N-C09-01
 export const draftAnnouncement = (product: string) =>
-  withSpan(
+  traced(
     'AiWriter.draftAnnouncement',
     fallback(draft(product), [
       { deps: { model: openai('<cheaper-model-id>') }, times: 3 },
@@ -1145,11 +1145,11 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { op, settle, NamedError, type Op } from '@better-effect/core';
 import { generate, type AiFailure } from './airlocks/ai.ts'; // proposed, N-C07-01
 import type { LanguageModel } from 'ai';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 
 const ProductId = z.string().brand<'ProductId'>().check(z.describe("A unique identifier for a product, e.g. 'p-123'"));
 const Product = z.object({ id: ProductId, name: z.string(), price: z.number() });
@@ -1187,7 +1187,7 @@ export const getInventory = tool({
 export const productTools = { SearchProducts: searchProducts, GetInventory: getInventory };
 ```
 Handing tools to a model: convert each `input` to JSON Schema (`@valibot/to-json-schema` or `@standard-community/standard-json`), pass name, description and schema to the SDK's tool list, and execute calls with `run(tool.run(decoded), deps, { signal })`. `failureMode: 'error'` (the default) is "let the failure propagate"; `failureMode: 'return'` is `settle`:
-```ts reference
+```ts
 const execute = async (t: typeof searchProducts, raw: unknown, deps: {}, signal: AbortSignal) => {
   const input = z.parse(t.input, raw);
   const r = await use(settle(t.run(input), deps, { signal })); // { kind: 'ok' | 'failure' | 'defect' | 'aborted', … }
@@ -1195,10 +1195,10 @@ const execute = async (t: typeof searchProducts, raw: unknown, deps: {}, signal:
 };
 ```
 The service itself:
-```ts reference
+```ts
 export const answer = (question: string) =>
   op<{ errors: AiFailure; deps: { model: LanguageModel; tools: typeof productTools } }>('answer')(async ({ use, deps }) => {
-    // tools: the SDK tool map; build each entry from deps.tools with toTool (C07, N-C07-04)
+    // tools: the SDK tool map; build each entry from deps.tools with opTool (C07, N-C07-04)
     const res = await use(generate({ prompt: question, tools: toSdkTools(deps.tools), toolChoice: 'required' }));
     for (const call of res.toolCalls) console.info(`Tool call: ${call.toolName} id=${call.toolCallId}`);
     for (const r of res.toolResults) console.info(`Tool result: ${r.toolName} id=${r.toolCallId}`);
@@ -1256,11 +1256,11 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { op, NamedError } from '@better-effect/core';
 import { generate, type AiFailure } from './airlocks/ai.ts'; // proposed, N-C07-01
 import { stepCountIs, type LanguageModel, type ModelMessage, type ToolSet } from 'ai';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 
 const Message = z.discriminatedUnion('role', [
   z.object({ role: z.literal('system'), content: z.string() }),
@@ -1345,8 +1345,8 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
-import { z } from 'zod/mini';
+```ts
+import * as z from 'zod/mini';
 
 export const LaunchPlan = z.object({
   audience: z.enum(['developers', 'operators', 'platform teams']),
@@ -1409,10 +1409,10 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts reference
+```ts
 import { DurableObject } from 'cloudflare:workers';
 import { op, run } from '@better-effect/core';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 
 type Store = { get(key: string): Promise<number | undefined>; put(key: string, value: number): Promise<void> };
 

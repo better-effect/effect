@@ -5,14 +5,10 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { isRecord } from '@better-effect/kernel/guards';
-import { SOURCE_CONDITION } from '../lint-api-model.ts';
-import type { PublicApi } from '../lint-api-types.ts';
+import { SOURCE_CONDITION } from '../lint-api.ts';
+import type { PublicApi } from '../lint-api.ts';
 import { apiOk } from './support/lint-api-entries.ts';
-import {
-  createFixtureRoot,
-  removeFixtureRoots,
-} from '@better-effect/tools-test-support/lint-api-root';
+import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -90,7 +86,7 @@ function readFromInside(root: string): unknown {
 }
 
 function field(value: unknown, key: string): unknown {
-  return isRecord(value) ? value[key] : undefined;
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
 afterEach(removeFixtureRoots);

@@ -5,7 +5,6 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { calledEffectMember, soleArgument } from '../../kit/call-shapes.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { endsInLineComment } from '../../kit/replacement-comments.ts';
 import { identifierNames, valueReadText } from './rename.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -170,10 +169,6 @@ function releaseParam(
   return { param: `${fresh}${text.slice(name.length)}`, renames: new Map([[name, fresh]]) };
 }
 
-function blockOf(statements: string): string {
-  return `{ ${statements}${endsInLineComment(statements) ? '\n' : ''} }`;
-}
-
 function migratedRelease(
   sourceCode: SourceCode,
   thunk: NodeRecord,
@@ -185,7 +180,7 @@ function migratedRelease(
   const text = valueReadText(sourceCode, thunkBody, reads.names, reads.renames);
   if (text === undefined) return UNSUPPORTED;
   const statements = thunkBody['type'] === 'BlockStatement' ? text.slice(1, -1).trim() : `${text};`;
-  return { kind: 'ok', text: `async (${param}) => ${blockOf(statements)}` };
+  return { kind: 'ok', text: `async (${param}) => { ${statements} }` };
 }
 
 function swallowedRelease(
@@ -239,6 +234,6 @@ function plainRelease(
   const isPromise = shape.member === 'promise';
   if (isPromise && isBlock) return UNSUPPORTED;
   const statements = isBlock ? text.slice(1, -1).trim() : `${isPromise ? 'await ' : ''}${text};`;
-  const guarded = shape.ignored ? `try ${blockOf(statements)} catch {}` : statements;
-  return { kind: 'ok', text: `${isPromise ? 'async ' : ''}(${param}) => ${blockOf(guarded)}` };
+  const guarded = shape.ignored ? `try { ${statements} } catch {}` : statements;
+  return { kind: 'ok', text: `${isPromise ? 'async ' : ''}(${param}) => { ${guarded} }` };
 }

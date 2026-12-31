@@ -8,8 +8,6 @@ export const MISSING_SUMMARY = 'No summary yet.';
 export const SIGNATURE_FENCE = 'dts';
 export const TYPE_ONLY_NOTICE = 'Exported as a type only: it cannot be used as a value.';
 export const API_URL_PREFIX = '/api';
-export const DOCS_SITE_URL = 'https://better-effect.website';
-export const PLACEHOLDER_NOTE = 'placeholder, no examples yet';
 export const NAME_SEPARATOR_PATTERN = /_+/;
 export const WORD_BOUNDARY_PATTERN = /(?<=[a-z0-9$])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/;
 export const WORD_JOINER = '-';
@@ -54,12 +52,6 @@ export interface Page {
   readonly fileName: string;
   readonly title: string;
   readonly specs: readonly PageSpec[];
-}
-
-export interface DocPage {
-  readonly folder: string;
-  readonly title: string;
-  readonly placeholder: boolean;
 }
 
 export interface EntryRead {

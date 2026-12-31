@@ -1,7 +1,6 @@
-import { childNodes, isRecord, nodesOf, parentOf, pushChildNodes, rangeOf } from './ast.ts';
+import { childNodes, isRecord, nodesOf, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import type { Edit } from './edits.ts';
-import { commentsIn } from './replacement-comments.ts';
 
 export type NameUse = 'value' | 'type' | 'none';
 
@@ -62,7 +61,7 @@ function allNodes(root: NodeRecord): readonly NodeRecord[] {
   const stack = [...childNodes(root)];
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     out.push(node);
-    pushChildNodes(stack, node);
+    stack.push(...childNodes(node));
   }
   return out;
 }
@@ -174,8 +173,7 @@ function specifierText(text: string, entry: Planned, hoisted: boolean): string {
 function separatorOf(text: string, named: readonly Planned[]): string {
   const [first, second] = named;
   if (first === undefined || second === undefined) return ', ';
-  const gap = text.slice(rangeOf(first.specifier)[1], rangeOf(second.specifier)[0]);
-  return commentsIn(gap).comments.length > 0 ? ', ' : gap;
+  return text.slice(rangeOf(first.specifier)[1], rangeOf(second.specifier)[0]);
 }
 
 function namedListEdit(

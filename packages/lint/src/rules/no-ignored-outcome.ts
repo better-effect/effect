@@ -4,8 +4,7 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { floatingOwnedCall } from '../kit/core-callee.ts';
-import { coreNames } from '../kit/core-ops.ts';
+import { coreExportOf, coreNames, isContextCallee, opContextAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { declaredVariablesAt, listOf } from '../kit/node-guards.ts';
@@ -27,18 +26,23 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
-      let assertOkName: string | undefined;
+      let expectOkName: string | undefined;
 
-      const ownedCall = (node: unknown): string | undefined =>
-        isRecord(node) && node['type'] === 'CallExpression'
-          ? floatingOwnedCall(context.sourceCode, node, names)
-          : undefined;
+      const isUseCall = (call: NodeRecord): boolean => {
+        const access = opContextAt(call, names);
+        return access !== undefined && isContextCallee(call['callee'], access, 'use');
+      };
 
       const isProducer = (node: unknown): boolean => {
-        const owned = ownedCall(node);
-        if (owned === 'run') return true;
-        if (owned !== 'use' || !isRecord(node) || !Array.isArray(node['arguments'])) return false;
-        return ownedCall(listOf(node['arguments'])[0]) === 'settle';
+        if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
+        if (coreExportOf(node['callee'], names) === 'run') return true;
+        if (!isUseCall(node) || !Array.isArray(node['arguments'])) return false;
+        const inner = listOf(node['arguments'])[0];
+        return (
+          isRecord(inner) &&
+          inner['type'] === 'CallExpression' &&
+          coreExportOf(inner['callee'], names) === 'settle'
+        );
       };
 
       const awaitedProducer = (node: unknown): node is NodeRecord =>
@@ -48,7 +52,7 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
         const expression = asRecord(node)['expression'];
         if (!awaitedProducer(expression)) return;
         const [start, end] = rangeOf(expression);
-        const suggestible = assertOkName !== undefined && isTestFile(context.filename);
+        const suggestible = expectOkName !== undefined && isTestFile(context.filename);
         context.report({
           node: asNode(expression),
           messageId: 'ignoredOutcome',
@@ -56,11 +60,11 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
             ? {
                 suggest: [
                   {
-                    messageId: 'assertOk',
+                    messageId: 'expectOk',
                     fix: (fixer: Fixer) =>
                       fixer.replaceTextRange(
                         [start, end],
-                        `${String(assertOkName)}(${context.sourceCode.getText(asNode(expression))})`,
+                        `${String(expectOkName)}(${context.sourceCode.getText(asNode(expression))})`,
                       ),
                   },
                 ],
@@ -89,9 +93,9 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
       return {
         Program(program: Node): void {
           names = coreNames(program);
-          assertOkName = undefined;
+          expectOkName = undefined;
           for (const [local, bound] of betterEffectNames(program)) {
-            if (bound.pkg === 'test' && bound.name === 'assertOk') assertOkName = local;
+            if (bound.pkg === 'test' && bound.name === 'expectOk') expectOkName = local;
           }
         },
         ExpressionStatement: checkStatement,

@@ -1,6 +1,6 @@
 # Confidence
 
-How sure the mapping is that a replacement is correct.
+No summary yet.
 
 ```dts
 export type Confidence = 'high' | 'medium' | 'low';

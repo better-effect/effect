@@ -17,27 +17,6 @@ import type { Entry } from './support/vocabulary-check.ts';
 
 useVocabularyFixtures();
 
-function importTypeRoot(): string {
-  return makeRoot({
-    demo: {
-      files: {
-        'src/index.ts': [
-          "export function go(options: import('./x.js').Opts): void {}",
-          "export function deep(options: import('./x.js').Space.Opts): void {}",
-          '',
-        ].join('\n'),
-        'src/x.ts': [
-          'export interface Opts { readonly timeoutMs: number }',
-          'export namespace Space {',
-          '  export interface Opts { readonly idleMs: number }',
-          '}',
-          '',
-        ].join('\n'),
-      },
-    },
-  });
-}
-
 describe('finding names', () => {
   it('[V-08] banned declared names of the public surface are found (valid)', () => {
     const root = makeRoot({
@@ -183,33 +162,5 @@ describe('finding names', () => {
         [],
       ]);
     }
-  });
-
-  it('[V-1239-1] [regression] a member of a default-exported class, named or anonymous, is found like one of a named export (valid)', () => {
-    const heads = ['class Runner', 'default class Runner', 'default class'];
-    for (const head of heads) {
-      const root = makeRoot({ demo: `export ${head} { readonly timeoutMs = 1; }\n` });
-      expect(places(inSurface(root, [DURATION]))).toEqual([`${INDEX}:1 timeoutMs`]);
-    }
-  });
-
-  it('[V-1239-2] [regression] default is not recorded as an export name (valid)', () => {
-    for (const head of ['default class Runner', 'default class']) {
-      const root = makeRoot({ demo: `export ${head} { readonly timeoutMs = 1; }\n` });
-      const names = surfaceOccurrences(root).map((found) => `${found.kind} ${found.name}`);
-      expect(names).toEqual(['member timeoutMs']);
-    }
-  });
-
-  it('[V-1239-3] [regression] a member reached only through an import type, also a qualified one, is found at its declaration (valid)', () => {
-    expect(places(inSurface(importTypeRoot(), [DURATION]))).toEqual([
-      'packages/demo/src/x.ts:1 timeoutMs',
-      'packages/demo/src/x.ts:3 idleMs',
-    ]);
-  });
-
-  it('[V-1239-4] [regression] the module specifier of an import type is not recorded as a literal (valid)', () => {
-    const occurrences = surfaceOccurrences(importTypeRoot());
-    expect(occurrences.filter((found) => found.kind === 'literal')).toEqual([]);
   });
 });

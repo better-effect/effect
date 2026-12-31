@@ -77,7 +77,7 @@ Eight hundred lines between your handler and a function called `serve` that take
 
 A Bun entry file: server, graceful stop, deps disposal.
 
-```ts reference
+```ts
 import { Hono } from "hono";
 import { op, run } from "@better-effect/core";
 import { runMain } from "./airlocks/main.ts"; // Bun support: Q-C33-01

@@ -36,7 +36,6 @@
   "dependencies": {
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
-    "@better-effect/tools-changed-files": "workspace:*",
     "@better-effect/tools-io": "workspace:*"
   },
   "devDependencies": {

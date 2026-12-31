@@ -10,6 +10,7 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { listOf } from '../kit/node-guards.ts';
+import { messagesOf } from '../catalogue.ts';
 
 function isConstantText(node: unknown): boolean {
   if (!isRecord(node)) return false;
@@ -32,16 +33,15 @@ function isDynamicName(node: unknown): boolean {
   return node['type'] === 'CallExpression';
 }
 
-type ExportMatcher = (callee: unknown, pkgs: readonly string[], name: string) => boolean;
-
-function exportMatcher(
+function isExport(
+  callee: unknown,
   names: ReadonlyMap<string, BeName>,
   namespaces: ReadonlyMap<string, string>,
-): ExportMatcher {
-  return (callee, pkgs, name) => {
-    const found = beCallee(callee, names, namespaces);
-    return found?.name === name && pkgs.includes(found.pkg);
-  };
+  pkgs: readonly string[],
+  name: string,
+): boolean {
+  const found = beCallee(callee, names, namespaces);
+  return found?.name === name && pkgs.includes(found.pkg);
 }
 
 export const noDynamicSpanNameRule: YagniRule = Object.freeze(
@@ -51,9 +51,12 @@ export const noDynamicSpanNameRule: YagniRule = Object.freeze(
       type: 'suggestion',
       schema: [],
       docs: { description: 'Report a span name that is built from a run-time value.' },
+      messages: messagesOf('no-dynamic-span-name'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
-      let isExport: ExportMatcher = () => false;
+      let names: ReadonlyMap<string, BeName> = new Map();
+      let namespaces: ReadonlyMap<string, string> = new Map();
 
       const firstArgument = (call: NodeRecord): NodeRecord | undefined => {
         const args = call['arguments'];
@@ -62,17 +65,22 @@ export const noDynamicSpanNameRule: YagniRule = Object.freeze(
       };
 
       return {
+        before(): void {
+          names = new Map();
+          namespaces = new Map();
+        },
         Program(program: Node): void {
-          isExport = exportMatcher(betterEffectNames(program), betterEffectNamespaces(program));
+          names = betterEffectNames(program);
+          namespaces = betterEffectNamespaces(program);
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);
           const callee = call['callee'];
           let judged: NodeRecord | undefined;
-          if (isExport(callee, ['otel', 'core'], 'traced')) {
+          if (isExport(callee, names, namespaces, ['otel', 'core'], 'traced')) {
             judged = call;
           } else if (isRecord(callee) && callee['type'] === 'CallExpression') {
-            if (isExport(callee['callee'], ['core'], 'op')) judged = callee;
+            if (isExport(callee['callee'], names, namespaces, ['core'], 'op')) judged = callee;
           }
           const name = judged === undefined ? undefined : firstArgument(judged);
           if (name !== undefined && isDynamicName(name)) {

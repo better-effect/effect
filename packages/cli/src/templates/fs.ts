@@ -1,5 +1,5 @@
 import type { Template } from '../generate.ts';
-import { networkImports } from './policies.ts';
+import { importLines } from './imports.ts';
 
 function moduleBody(): string {
   return String.raw`/** What every file-system failure carries: the call, its path, the code and the native error. */
@@ -82,12 +82,7 @@ export function toFsFailure(method: string, path: string): (thrown: unknown) => 
 }
 
 function fsCall(method: string, path: string): Airlock<FsFailure> {
-  return airlock({
-    classify: toFsFailure(method, path),
-    retryOnError: false,
-    times: network.times,
-    policy: network.policy,
-  });
+  return airlock({ classify: toFsFailure(method, path), retryOnError: false });
 }
 
 /** Reads a UTF-8 text file. */
@@ -197,9 +192,11 @@ export function resolveWithin(
 
 export const fsTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/fs.ts',
-  text: (options) =>
+  text: ({ importStyle }) =>
     [
-      ...networkImports(options, ['Airlock', 'Op']),
+      ...importLines(importStyle, [
+        { from: 'core', values: ['NamedError', 'airlock', 'op'], types: ['Airlock', 'Op'] },
+      ]),
       "import { glob, opendir, readFile, readlink, realpath } from 'node:fs/promises';",
       "import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';",
       '',

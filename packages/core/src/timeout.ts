@@ -5,9 +5,7 @@ import {
   invoke,
   reportEnding,
   resolveContext,
-  startAbandonable,
 } from '@better-effect/kernel/internal';
-import type { Abandonable } from '@better-effect/kernel/internal';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
 import { okValue } from './ok-value.ts';
@@ -23,6 +21,7 @@ import type {
   RunContext,
   RunnableOp,
   Scope,
+  Task,
   TimeoutOptions,
 } from '@better-effect/kernel';
 
@@ -32,7 +31,7 @@ type Outcome = Result<unknown, unknown>;
 type Ending = Exclude<Outcome, Ok<unknown>>;
 interface Racing {
   expired: boolean;
-  work: Abandonable<unknown, unknown> | undefined;
+  work: Task<Outcome, unknown> | undefined;
 }
 
 function lostWith(outcome: Ending, expiry: TimeoutLimitError): readonly unknown[] {
@@ -69,11 +68,11 @@ interface Expired {
 }
 
 async function afterDeadline(
-  outcome: Outcome | undefined,
+  outcome: Outcome,
   expired: Expired,
 ): Promise<OpResult<unknown, unknown>> {
   const { expiry, caller, fallback, deps, ctx } = expired;
-  if (outcome !== undefined && outcome.kind !== 'ok' && surfaced(outcome, expiry)) {
+  if (outcome.kind !== 'ok' && surfaced(outcome, expiry)) {
     return endsWithDefect(ctx, outcome, expiry);
   }
   if (caller.aborted) {
@@ -107,46 +106,32 @@ async function runTimeout(
   ): Promise<OpResult<undefined, never>> => {
     await resolveContext(own).clock.sleep(ms, { signal: own?.signal });
     racing.expired = true;
-    racing.work?.abandon(expiry);
+    racing.work?.abort(expiry);
     return ok(undefined);
   };
-  const body = async (racers: Scope<never, unknown>): Promise<Outcome | undefined> => {
+  const body = async (racers: Scope<never, unknown>): Promise<Outcome> => {
     if (ms !== Infinity) {
       racers.spawn(settle(deadline));
     }
-    racing.work = startAbandonable(target, deps, ctx);
-    return racing.work.answer;
+    racing.work = racers.spawn(settle(target), { signal: caller.signal });
+    const settled = await racing.work.done;
+    return settled.kind === 'ok' ? settled.value : settled;
   };
   const outcome = okValue(await invoke(scope(body), deps, unlinked));
-  if (!racing.expired && outcome !== undefined) {
+  if (!racing.expired) {
     return outcome.kind === 'ok' ? outcome : passThrough(ctx, outcome);
   }
   return afterDeadline(outcome, { expiry, caller: caller.signal, fallback, deps, ctx });
 }
 
-/**
- * Ends with `TimeoutLimitError`, or with the fallback, when the op has not finished within the limit.
- *
- * @see https://better-effect.dev/api/core/timeout
- */
 export function timeout<A, E, R>(
   op: Op<A, E, R> & Idempotent,
   ms: number,
 ): NoInfer<Op<A, E | TimeoutLimitError, R> & Idempotent>;
-/**
- * Ends with `TimeoutLimitError`, or with the fallback, when the op has not finished within the limit.
- *
- * @see https://better-effect.dev/api/core/timeout
- */
 export function timeout<A, E, R>(
   op: Op<A, E, R>,
   ms: number,
 ): NoInfer<Op<A, E | TimeoutLimitError, R>>;
-/**
- * Ends with `TimeoutLimitError`, or with the fallback, when the op has not finished within the limit.
- *
- * @see https://better-effect.dev/api/core/timeout
- */
 export function timeout<A, E, R, X extends AnyOp>(
   op: Op<A, E, R>,
   ms: number,

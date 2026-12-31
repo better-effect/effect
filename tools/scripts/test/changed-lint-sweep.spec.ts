@@ -1,19 +1,22 @@
+import { spawnSync } from 'node:child_process';
 import type { SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { execPath } from 'node:process';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '@better-effect/tools-changed-files/pr-identity';
+import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '../pr-size.ts';
 import {
   commitAll,
   fixtureGit,
   isolatedGitEnvironment,
   writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
-import { spawnChangedLint } from './support/changed-lint.ts';
+import { SOURCE_CONDITION } from './support/changed-lint.ts';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
+const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
 const BASE_REF = 'refs/remotes/origin/main';
 const PROCESS_TIMEOUT_MS = 240_000;
 const TRAILER = 'Mechanical-sweep';
@@ -113,7 +116,11 @@ function run(
   args: readonly string[] = [],
   extra: GitEnvironment = {},
 ): Run {
-  return spawnChangedLint({ root, environment: { ...environment, ...extra } }, args);
+  return spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
+    cwd: root,
+    env: { ...environment, ...extra },
+    encoding: 'utf8',
+  });
 }
 
 function linesOf(stdout: string): readonly string[] {
@@ -287,9 +294,9 @@ describe('[changed-lint] mechanical sweep commits', () => {
   );
 
   it(
-    '[MS-11] [regression] a trailer naming a rule that has no autofix fails the same way',
+    '[MS-11] a trailer naming a rule that has no autofix fails the same way',
     () => {
-      expectBadTrailer('@better-effect/no-raw-throw');
+      expectBadTrailer(NO_COMMENTS);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -365,10 +372,10 @@ describe('[changed-lint] mechanical sweep commits', () => {
   );
 
   it(
-    '[MS-17] [regression] --sweep with an unknown rule or a rule without autofix names the rule and writes nothing',
+    '[MS-17] --sweep with an unknown rule or a rule without autofix names the rule and writes nothing',
     () => {
       const fixture = repository({ [MEMO]: DOT_BASE });
-      for (const rule of [UNKNOWN, '@better-effect/no-raw-throw']) {
+      for (const rule of [UNKNOWN, NO_COMMENTS]) {
         const result = run(fixture, ['--sweep', rule, MEMO]);
         expect(result.stderr).toContain(rule);
         expect(result.status).toBe(2);

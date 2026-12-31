@@ -192,7 +192,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-cache] invalidate and invalidateAll become members of the memoised function',
     code: withHeader(lines('Cache.invalidate(c, k);', 'Cache.invalidateAll(c);')),
     errors: [report('autoCacheMember'), report('autoCacheMember')],
-    output: withHeader(lines('c.invalidate(k);', 'c.invalidateAll();')),
+    output: withHeader(lines('c.invalidate(k);', 'c.clear();')),
   },
   {
     name: '[migrate-cache] makeWith with a TTL that reads the exit tag and returns duration strings',

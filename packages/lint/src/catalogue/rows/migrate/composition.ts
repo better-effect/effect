@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../row-types.ts';
+import type { CatalogueRow } from '../../../catalogue.ts';
 import { migrate } from '../factory.ts';
 
 export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
@@ -136,11 +136,11 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoBody: [
         'A callback that returns an effect becomes an op body',
-        "Write `op<Spec>('loadUser')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`",
+        "Write `op<Spec>('name')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`",
       ],
       autoOp: [
         'A standalone value, failure or defect is an op',
-        "Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`",
+        "Write `op('name')(async ({ fail }) => fail(e))` for a failure and `op('name')(async () => { throw e; })` for a defect; see `#combinators`",
       ],
       autoFlip: [
         '`flip` has no core counterpart',
@@ -174,21 +174,13 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The ambient clock is `now()` in the op context',
           'Use `now()` instead of `Clock.currentTimeMillis`; see `#time`',
         ],
-        autoRandom: [
-          'Random numbers come from `random()` in the op context',
-          'Use `random()` instead of `Random.next`, with plain arithmetic for a range; see `#time`',
-        ],
         autoFakeClock: [
           'A pinned clock layer is a fake clock passed to the run',
           "Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`",
         ],
-        autoFakeRandom: [
-          'A seed is a fake random passed to the run, and it draws other values than Effect did',
-          'Use `run(op, deps, { random: fakeRandom({ seed }) })` and update the expected values; see `#time`',
-        ],
         autoClockMover: [
           'TestClock moves with async mover calls',
-          'Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`',
+          'Write `await clock.advance(ms)` to move by a delta and `await clock.set(time)` to move to a time; see `#time`',
         ],
         autoParseDuration: [
           'This duration text is not a plain literal of the duration grammar',
@@ -201,10 +193,6 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         fallbackClock: [
           'This clock use has no automatic rewrite',
           'Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`',
-        ],
-        fallbackRandom: [
-          'This random use has no automatic rewrite',
-          'Write it by hand over `random()` from the op context; see `#time`',
         ],
         pendingInner: [
           'The clock is provided to a runner that is not migrated yet',

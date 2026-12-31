@@ -5,7 +5,6 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import {
   contextAccessOf,
   emptyParens,
-  hasUseStrictDirective,
   isAirlockCallback,
   isFunctionNode,
   isOpBody,
@@ -18,7 +17,6 @@ export interface SignalPlace {
   readonly edits: (fixer: Fixer) => readonly Fix[];
   readonly guardName: string;
   readonly adds: boolean;
-  readonly writable: boolean;
 }
 
 export type AirlockCallee = (callee: NodeRecord) => boolean;
@@ -58,7 +56,6 @@ function placeInEmptyParens(
   fn: NodeRecord,
   sourceText: string,
   parameters: string,
-  writable: boolean,
 ): SignalPlace | undefined {
   const parens = emptyParens(fn, sourceText);
   if (parens === undefined) return undefined;
@@ -67,43 +64,33 @@ function placeInEmptyParens(
     edits: (fixer) => [fixer.replaceTextRange(parens, parameters)],
     guardName: 'signal',
     adds: true,
-    writable,
   };
 }
 
 function opBodyPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefined {
   const present = contextAccessOf(fn, 'signal');
   if (present !== undefined) {
-    return {
-      valueText: present.text,
-      edits: NO_EDITS,
-      guardName: present.name,
-      adds: false,
-      writable: true,
-    };
+    return { valueText: present.text, edits: NO_EDITS, guardName: present.name, adds: false };
   }
   const params = fn['params'];
   const first: unknown = Array.isArray(params) ? params[0] : undefined;
-  if (first === undefined) {
-    return placeInEmptyParens(fn, sourceText, '({ signal })', !hasUseStrictDirective(fn));
-  }
+  if (first === undefined) return placeInEmptyParens(fn, sourceText, '({ signal })');
   if (!isRecord(first) || first['type'] !== 'ObjectPattern') return undefined;
   return {
     valueText: 'signal',
     edits: (fixer) => [addToObjectPattern(fixer, first, 'signal')],
     guardName: 'signal',
     adds: true,
-    writable: true,
   };
 }
 
 function airlockPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefined {
   const params = fn['params'];
   const first: unknown = Array.isArray(params) ? params[0] : undefined;
-  if (first === undefined) return placeInEmptyParens(fn, sourceText, '(signal)', true);
+  if (first === undefined) return placeInEmptyParens(fn, sourceText, '(signal)');
   if (!isRecord(first) || first['type'] !== 'Identifier') return undefined;
   const name = String(first['name']);
-  return { valueText: name, edits: NO_EDITS, guardName: name, adds: false, writable: true };
+  return { valueText: name, edits: NO_EDITS, guardName: name, adds: false };
 }
 
 export function signalPlace(

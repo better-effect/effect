@@ -1,0 +1,36 @@
+{
+  "name": "ai-sdlc-tools",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools", "tools-pick", "tools-process-docs"],
+  "targets": {
+    "test": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/AGENTS.md",
+        "{workspaceRoot}/ai-sdlc/**/*"
+      ],
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "oxlint {projectRoot}/test {projectRoot}/rstest.config.ts",
+          "eslint {projectRoot}/test {projectRoot}/rstest.config.ts"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

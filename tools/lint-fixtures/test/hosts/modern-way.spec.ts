@@ -1,5 +1,5 @@
 import { beforeAll, describe, it } from '@rstest/core';
-import { HOSTS, expectRowReported, loadRuns } from './expectations.ts';
+import { expectRowReported, loadRuns, hostsOf } from './expectations.ts';
 import type { HostRow } from './expectations.ts';
 
 const ROWS: readonly HostRow[] = [
@@ -104,7 +104,7 @@ const ROWS: readonly HostRow[] = [
 
 describe('lint hosts', () => {
   beforeAll(async () => {
-    await loadRuns(HOSTS, ['violations']);
+    await loadRuns(hostsOf(ROWS), ['violations']);
   });
 
   for (const row of ROWS) {

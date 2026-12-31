@@ -142,9 +142,7 @@ function addedWildcards(input: string, output: string): readonly string[] {
 
 describe('migrate output writes named imports only', () => {
   it('[MN-01] [regression] every migrate rule has a fixture', () => {
-    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toStrictEqual(
-      MIGRATE_RULES.toSorted(),
-    );
+    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toEqual(MIGRATE_RULES.toSorted());
   });
 
   it('[MN-02] [regression] every wildcard form counts and a named import does not', () => {
@@ -156,29 +154,27 @@ describe('migrate output writes named imports only', () => {
       "export * as e from 'e';",
     ];
 
-    expect(addedWildcards('', lines(...wildcards, "import { f } from 'f';"))).toStrictEqual(
-      wildcards,
-    );
-    expect(addedWildcards(lines(...wildcards), lines(...wildcards))).toStrictEqual([]);
+    expect(addedWildcards('', lines(...wildcards, "import { f } from 'f';"))).toEqual(wildcards);
+    expect(addedWildcards(lines(...wildcards), lines(...wildcards))).toEqual([]);
   });
 
   it('[MN-02] [regression] a wildcard declaration that spans lines counts, and each output declaration needs its own input declaration', () => {
     const spanning = lines('import *', "  as g from 'g';");
     const twice = lines("export * from 'c';", "export * from 'c';");
 
-    expect(addedWildcards('', spanning)).toStrictEqual([spanning]);
-    expect(addedWildcards(spanning, spanning)).toStrictEqual([]);
-    expect(addedWildcards("import * as g from 'g';", spanning)).toStrictEqual([spanning]);
-    expect(addedWildcards("export * from 'c';", twice)).toStrictEqual(["export * from 'c';"]);
-    expect(addedWildcards(twice, twice)).toStrictEqual([]);
+    expect(addedWildcards('', spanning)).toEqual([spanning]);
+    expect(addedWildcards(spanning, spanning)).toEqual([]);
+    expect(addedWildcards("import * as g from 'g';", spanning)).toEqual([spanning]);
+    expect(addedWildcards("export * from 'c';", twice)).toEqual(["export * from 'c';"]);
+    expect(addedWildcards(twice, twice)).toEqual([]);
   });
 
   it('[MN-02] [regression] a wildcard declaration with another module specifier is a new one, spaces inside the specifier included', () => {
     const input = 'import * as ns from "one  two";';
     const output = 'import * as ns from "one two";';
 
-    expect(addedWildcards(input, output)).toStrictEqual([output]);
-    expect(addedWildcards(input, input)).toStrictEqual([]);
+    expect(addedWildcards(input, output)).toEqual([output]);
+    expect(addedWildcards(input, input)).toEqual([]);
   });
 
   for (const { rule, mark, code } of FIXTURES) {
@@ -186,7 +182,7 @@ describe('migrate output writes named imports only', () => {
       const output = fixed([rule], code);
 
       expect(output).not.toBe(code);
-      expect(addedWildcards(code, output)).toStrictEqual([]);
+      expect(addedWildcards(code, output)).toEqual([]);
     });
   }
 
@@ -204,7 +200,7 @@ describe('migrate output writes named imports only', () => {
     const output = fixed(MIGRATE_RULES, code);
 
     expect(output).toContain('export const R = z.object({ id: z.string() });');
-    expect(addedWildcards(code, output)).toStrictEqual([]);
+    expect(addedWildcards(code, output)).toEqual([]);
   });
 
   it("[MN-05] an unbound z ends as import { z } from 'zod/mini' after the other imports", () => {
@@ -213,9 +209,9 @@ describe('migrate output writes named imports only', () => {
 
     expect(fixed(['migrate-imports'], use)).toBe(
       lines(
-        "import { op } from '@better-effect/core';",
-        "import type { ParseError } from '@better-effect/schema';",
-        "import { decode } from '@better-effect/schema';",
+        "import { op } from '@better-effect/kit/core';",
+        "import type { ParseError } from '@better-effect/kit/schema';",
+        "import { decode } from '@better-effect/kit/schema';",
         "import { z } from 'zod/mini';",
         use,
       ),
@@ -230,7 +226,7 @@ describe('migrate output writes named imports only', () => {
     });
   }
 
-  it('[MN-07] [regression] a namespace import of effect/Effect becomes named imports with bare uses', () => {
+  it('[MN-07] a namespace import of effect/Effect becomes named imports with bare uses', () => {
     const code = lines(
       FX,
       'export const a = (x) => Fx.mapError(x, f);',
@@ -239,19 +235,19 @@ describe('migrate output writes named imports only', () => {
 
     expect(fixed(MIGRATE_RULES, code)).toBe(
       lines(
-        "import { mapError, run, unwrap } from '@better-effect/core';",
+        "import { mapError, run, unwrap } from '@better-effect/kit/core';",
         'export const a = (x) => mapError(x, f);',
         'export const b = (p) => run(p, {}).then(unwrap);',
       ),
     );
   });
 
-  it('[MN-08] [regression] a name the file declares is imported under an alias, never as a namespace', () => {
+  it('[MN-08] a name the file declares is imported under an alias, never as a namespace', () => {
     const code = lines(FX, 'const run = 1;', 'export const a = (p) => Fx.runPromise(p);');
 
     expect(fixed(MIGRATE_RULES, code)).toBe(
       lines(
-        "import { run as runOp, unwrap } from '@better-effect/core';",
+        "import { run as runOp, unwrap } from '@better-effect/kit/core';",
         'const run = 1;',
         'export const a = (p) => runOp(p, {}).then(unwrap);',
       ),

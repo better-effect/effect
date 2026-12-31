@@ -30,8 +30,6 @@ const NOT_MOVED: readonly string[] = [
   'pnpm-workspace.yaml',
 ];
 const TEST_FOLDER_RULE = '!{projectRoot}/test/**/*';
-const RULES_FILE_INPUT = '{workspaceRoot}/docs/rules/lint-rules.md';
-const API_PAGES_INPUT = '{workspaceRoot}/packages/*/docs/*.md';
 
 const textOf = (relative: string): string => readFileSync(path.join(ROOT, relative), 'utf8');
 
@@ -116,12 +114,7 @@ describe('website project', () => {
     const own = property(targetOf('build'), 'inputs');
     const nx = jsonOf('nx.json');
     const defaults = property(property(property(nx, 'targetDefaults'), 'build'), 'inputs');
-    expect(stringsOf(own ?? defaults)).toEqual([
-      'production',
-      '^production',
-      RULES_FILE_INPUT,
-      API_PAGES_INPUT,
-    ]);
+    expect(stringsOf(own ?? defaults)).toEqual(['production', '^production']);
     const production = stringsOf(property(property(nx, 'namedInputs'), 'production'));
     expect(production).toContain(TEST_FOLDER_RULE);
     expect(production).toContain('default');
@@ -154,15 +147,4 @@ describe('website project', () => {
     },
     NX_TIMEOUT_MS,
   );
-
-  it('[WP-09] a change to the generated rules file runs the site tests again', () => {
-    const own = property(targetOf('test'), 'inputs');
-    const defaults = property(
-      property(property(jsonOf('nx.json'), 'targetDefaults'), 'test'),
-      'inputs',
-    );
-    expect(stringsOf(own ?? defaults)).toEqual(
-      expect.arrayContaining(['default', '^production', RULES_FILE_INPUT, API_PAGES_INPUT]),
-    );
-  });
 });

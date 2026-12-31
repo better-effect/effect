@@ -3,30 +3,18 @@ import { panic } from './panic.ts';
 import { DEFAULT_CLOCK } from './clock.ts';
 import type { Clock, SleepOptions } from './types.ts';
 
-/**
- * The time, in epoch milliseconds, that `fakeClock` starts at when the options have no `now`.
- * @see https://better-effect.dev/api/test/DEFAULT_FAKE_CLOCK_START
- */
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
-/**
- * The options of `fakeClock`: the start time, and whether its sleeps are virtual or real.
- * @see https://better-effect.dev/api/test/FakeClockOptions
- */
 export interface FakeClockOptions {
   readonly now?: number;
   readonly sleep?: 'virtual' | 'real';
 }
 
-/**
- * A clock for tests: its wall time stands still until the test moves it.
- * @see https://better-effect.dev/api/test/FakeClock
- */
 export interface FakeClock extends Clock {
   readonly monotonic: () => number;
   readonly advance: (ms: number) => Promise<void>;
-  readonly setTime: (time: number) => Promise<void>;
-  readonly pending: () => number[];
+  readonly set: (time: number) => Promise<void>;
+  readonly pending: readonly number[];
 }
 
 interface Timer {
@@ -38,29 +26,14 @@ declare const setImmediate: ((callback: () => void) => unknown) | undefined;
 
 const immediate = typeof setImmediate === 'function' ? setImmediate : undefined;
 
-function onNextSettle(callback: () => void): void {
-  if (immediate !== undefined) {
-    immediate(callback);
-    return;
-  }
-  const { port1, port2 } = new MessageChannel();
-  port1.addEventListener(
-    'message',
-    () => {
-      port1.close();
-      port2.close();
-      callback();
-    },
-    { once: true },
-  );
-  port1.start();
-  port2.postMessage(undefined);
-}
-
 // eslint-disable-next-line @typescript-eslint/promise-function-async -- return the host turn directly so each timer settles before the next wake
 function settle(): Promise<void> {
   return new Promise((resolve) => {
-    onNextSettle(resolve);
+    if (immediate !== undefined) {
+      immediate(resolve);
+    } else {
+      setTimeout(resolve, 0);
+    }
   });
 }
 
@@ -79,36 +52,6 @@ function insertTimer(timers: readonly Timer[], timer: Timer): Timer[] {
   return [...timers.slice(0, index), timer, ...timers.slice(index)];
 }
 
-async function abortableWait(
-  signal: AbortSignal | null | undefined,
-  arm: (wake: () => void) => () => void,
-): Promise<void> {
-  signal?.throwIfAborted();
-  const aborted = await new Promise<boolean>((resolve) => {
-    const onAbort = (): void => {
-      disarm();
-      resolve(true);
-    };
-    const disarm = arm(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve(false);
-    });
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-  if (aborted) {
-    signal?.throwIfAborted();
-  }
-}
-
-function armSettleTurn(wake: () => void): () => void {
-  onNextSettle(wake);
-  return () => undefined;
-}
-
-/**
- * Makes a `FakeClock` with virtual sleeps, which wake when the test moves the time, or with real sleeps.
- * @see https://better-effect.dev/api/test/fakeClock
- */
 export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   const real = options.sleep === 'real';
   let time = toMillis(options.now ?? DEFAULT_FAKE_CLOCK_START, 'fakeClock');
@@ -116,25 +59,34 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   const realStart = performance.now();
   let timers: Timer[] = [];
 
-  function armTimer(ms: number): (wake: () => void) => () => void {
-    return (wake) => {
-      const timer: Timer = { at: time + ms, wake };
-      timers = insertTimer(timers, timer);
-      return () => {
+  async function virtualSleep(ms: number, signal: AbortSignal | null | undefined): Promise<void> {
+    signal?.throwIfAborted();
+    const aborted = await new Promise<boolean>((resolve) => {
+      const onAbort = (): void => {
         timers = timers.filter((other) => other !== timer);
+        resolve(true);
       };
-    };
+      const timer: Timer = {
+        at: time + ms,
+        wake: () => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve(false);
+        },
+      };
+      timers = insertTimer(timers, timer);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+    if (aborted) {
+      signal?.throwIfAborted();
+    }
   }
 
   // eslint-disable-next-line @typescript-eslint/promise-function-async -- forward the clock promise without another microtask
   function sleep(ms: number, sleepOptions?: SleepOptions): Promise<void> {
-    if (!real && ms === 0) {
-      return abortableWait(sleepOptions?.signal, armSettleTurn);
-    }
     if (real || !(ms > 0)) {
       return DEFAULT_CLOCK.sleep(ms > 0 ? ms : 0, sleepOptions);
     }
-    return abortableWait(sleepOptions?.signal, armTimer(ms));
+    return virtualSleep(ms, sleepOptions?.signal);
   }
 
   async function moveTo(target: number): Promise<void> {
@@ -168,7 +120,9 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
     monotonic: () => (real ? performance.now() - realStart : monotonicTime),
     advance,
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid times must throw synchronously
-    setTime: (next) => moveTo(toMillis(next, 'setTime')),
-    pending: () => timers.map((timer) => timer.at),
+    set: (next) => moveTo(toMillis(next, 'set')),
+    get pending() {
+      return timers.map((timer) => timer.at);
+    },
   };
 }

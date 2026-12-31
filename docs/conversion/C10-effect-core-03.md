@@ -1781,12 +1781,12 @@ Package fate: see package summary
 | `PubSub` | namespace | `not-needed` | Nothing to write; topic internals are not exported | Upstream exports its internal buffer and strategy interfaces |
 | `isPubSub` | const | `not-needed` | Nothing to write; `const t = topic<Event>()` is typed where it is created | No runtime type-id brands |
 | `isSubscription` | const | `not-needed` | Nothing to write; `using sub = t.subscribe()` is typed at the call | No runtime type-id brands |
-| `Subscription` | interface | `new-in-be` | `Subscription<T>` returned by `t.subscribe()` | N-C10-02; its own type: `receive(signal)` and `drain(max)` keep their form until #284 |
+| `Subscription` | interface | `new-in-be` | `Receiver<T> & Disposable` returned by `t.subscribe()` | N-C10-02; same read-side type as a channel |
 | `make` | const | `not-needed` | `topic<Event>({ capacity: 256, overflow: 'slide' })` | No custom buffer implementations or strategy objects; three overflow modes |
 | `bounded` | const | `new-in-be` | `topic<Event>({ capacity: 256 })` (`overflow: 'wait'` default) | N-C10-02; publisher waits for the slowest subscriber |
 | `dropping` | const | `new-in-be` | `topic<Event>({ capacity: 256, overflow: 'drop' })` | N-C10-02; a full subscriber misses the new message |
 | `sliding` | const | `new-in-be` | `topic<Event>({ capacity: 256, overflow: 'slide' })` | N-C10-02; a full subscriber loses its oldest message |
-| `unbounded` | const | `new-in-be` | `topic<Event>(capacity)` | Always bounded (DL-109); the migration writes a large capacity |
+| `unbounded` | const | `open` | Q-P01-04 (are unbounded channels/topics allowed at all?). Today, if yes: `topic<Event>({ capacity: Infinity })` | R-B: user-owned Q-P01-04 was still open; the row had answered it |
 | `makeAtomicBounded` | const | `not-needed` | `topic<Event>({ capacity: 256, replay: 10 })` | Internal buffer constructor; `replay` is an option of `topic` |
 | `makeAtomicUnbounded` | const | `not-needed` | `topic<Event>({ capacity: Infinity, replay: 10 })` | Same |
 | `capacity` | const | `new-in-be` | `t.capacity` | N-C10-02; getter |
@@ -1841,11 +1841,11 @@ Optional, for in-process events where nobody needs backpressure.
 ## Notes and gaps
 
 - G1's parity table maps `Queue` and `PubSub` both to `channel`. A channel delivers each item to exactly one receiver; broadcast needs a buffer per subscriber and a rule for slow subscribers. That is a second primitive, so this file records a proposal instead of stretching `channel`.
-- Proposal N-C10-02 (new-in-be): `@better-effect/sync` `topic<T>({ capacity, overflow, replay })`. `await t.publish(x, signal)` delivers to every current subscription (waits under `overflow: 'wait'` until the slowest has room; `'slide'` and `'drop'` apply per subscriber). `using sub = t.subscribe()` returns a `Subscription<T>`, which reads like a channel (`receive`, `tryReceive`, `drain`, `for await`) and is unsubscribed on disposal (CC-05). `replay: n` gives a new subscriber the last `n` messages. `t.close()` ends every subscription after it drains. Rationale: fan-out with backpressure (config reloads, cache invalidation, live updates to several consumers) has no home in G2; `EventTarget` has neither backpressure nor async iteration nor disposal.
-- A `Subscription<T>` reads like a channel (see Queue), so everything said there about `receive`, `drain`, `for await` and `@better-effect/stream` applies.
+- Proposal N-C10-02 (new-in-be): `@better-effect/sync` `topic<T>({ capacity, overflow, replay })`. `await t.publish(x, signal)` delivers to every current subscription (waits under `overflow: 'wait'` until the slowest has room; `'slide'` and `'drop'` apply per subscriber). `using sub = t.subscribe()` returns a receive-only channel view (`Receiver<T>`: `receive`, `tryReceive`, `drain`, `for await`), unsubscribed on disposal (CC-05). `replay: n` gives a new subscriber the last `n` messages. `t.close()` ends every subscription after it drains. Rationale: fan-out with backpressure (config reloads, cache invalidation, live updates to several consumers) has no home in G2; `EventTarget` has neither backpressure nor async iteration nor disposal.
+- A subscription is the same receiver type as the read side of a channel (see Queue), so everything said there about `receive`, `drain`, `for await` and `@better-effect/stream` applies.
 - Subscribing is synchronous and scoped by `using`; a message published before `subscribe()` returns is not seen unless `replay` covers it. This matches upstream, where the subscription must exist before the publish.
 - Upstream's pluggable "atomic" implementations and strategy classes are internal building blocks that it exports. The proposal exposes three overflow modes as a string option, like `channel`.
-- Typed failure of a topic (Q-C10-03) is decided: a topic only closes, DL-103.
+- Typed failure of a topic follows Q-C10-03 (same question as for `channel`).
 
 ---
 <!-- file: api/packages/effect/Pull.md -->
@@ -1941,20 +1941,20 @@ Package fate: see package summary
 | `Enqueue` | namespace | `not-needed` | Nothing to write; `T` is the only type parameter | Variance helpers |
 | `Dequeue` | interface | `package` | `Receiver<T>`: a `Pick` of `Channel<T>`; also `AsyncIterable<T>` | Read side |
 | `Dequeue` | namespace | `not-needed` | Nothing to write; `T` is the only type parameter | Variance helpers |
-| `Queue` | interface | `package` | `Channel<T>` from `@better-effect/sync` | No typed failure parameter: channels only close (DL-103) |
+| `Queue` | interface | `package` | `Channel<T>` from `@better-effect/sync` | Typed failure parameter depends on Q-C10-03 |
 | `Queue` | namespace | `not-needed` | Nothing to write; channel internals are not exported | Upstream exports its internal state types |
 | `make` | const | `package` | `channel<Job>({ capacity: 100, overflow: 'wait' })` | One constructor with options |
 | `bounded` | const | `package` | `channel<Job>({ capacity: 100 })` (`overflow: 'wait'` is the default) | Backpressure |
 | `sliding` | const | `package` | `channel<Job>({ capacity: 100, overflow: 'slide' })` | Drops the oldest |
 | `dropping` | const | `package` | `channel<Job>({ capacity: 100, overflow: 'drop' })` | Drops the newest |
-| `unbounded` | const | `package` | `channel<Job>(capacity)` | Always bounded (DL-109); the migration writes a large capacity |
+| `unbounded` | const | `open` | Q-P01-04 (are unbounded channels/topics allowed at all?). Today, if yes: `channel<Job>({ capacity: Infinity })` | R-B: user-owned Q-P01-04 was still open; the row had answered it |
 | `offer` | const | `package` | `const accepted = await ch.send(job, signal)` | Waits when full (`'wait'`); `false` if closed or dropped |
 | `offerUnsafe` | const | `package` | `const accepted = ch.trySend(job)` | Never waits |
 | `offerAll` | const | `package` | `for (const job of jobs) await ch.send(job, signal)` | A loop; stop on `false` to know what was left |
 | `offerAllUnsafe` | const | `package` | `const rest = jobs.filter((job) => !ch.trySend(job))` | Returns what did not fit |
-| `fail` | const | `package` | On a `channel<Result<Job, E>>`, in a producer op with `fail`, write `const failure = err(error);`. For zero-capacity slide: `if (!ch.close({ reason: failure })) return fail(error);` with no send. In every other case, in a distinct branch: `const sent = await ch.send(failure, { signal }); if (!ch.close(sent ? undefined : { reason: failure })) return fail(error);`. Determine slide from the options used to create the channel; the handle has no overflow getter | DL-103, DL-62: channels only close; see the note |
-| `failCause` | const | `package` | For an expected failure use the `fail` row. Throw a defect in the producer so it reaches its scope | No Cause (CC-01); DL-103 |
-| `failCauseUnsafe` | const | `package` | As the `fail` row, with the same two branches and `const sent = ch.trySend(failure);` in place of the awaited send. For an expected error use the same fallback. Throw a defect in the producer | DL-103, DL-62; see the note |
+| `fail` | const | `open` | Today: `await ch.send({ ok: false, error })` on a `channel<Result<Job, E>>`, then `ch.close()`. Q-C10-03 | Can a channel carry a typed failure (`channel<T, E>` with `ch.fail(error)`)? |
+| `failCause` | const | `open` | Today: same as `fail`; a defect is thrown in the producer and reaches its scope. Q-C10-03 | No Cause (CC-01); same question |
+| `failCauseUnsafe` | const | `open` | Today: `ch.trySend({ ok: false, error }); ch.close()`. Q-C10-03 | Same question |
 | `end` | const | `package` | `ch.close()` | Receivers drain the buffer, then `receive` resolves `undefined` and `for await` ends |
 | `endUnsafe` | const | `package` | `ch.close()` | Already synchronous |
 | `interrupt` | const | `package` | `ch.close()` | Graceful close: no new sends, buffered items still delivered |
@@ -1967,7 +1967,7 @@ Package fate: see package summary
 | `takeBetween` | const | `package` | `const items: Job[] = []; while (items.length < min) { const x = await ch.receive(signal); if (x === undefined) break; items.push(x, ...ch.drain(max - items.length - 1)); }` | A loop; or `batch` from `@better-effect/stream` |
 | `take` | const | `package` | `const job = await ch.receive(signal)` | `undefined` once closed and drained |
 | `poll` | const | `package` | `const job = ch.tryReceive()` | `undefined` instead of Option |
-| `peek` | const | `package` | `const head = await ch.receive({ signal })` | No `peek` (DL-172(4)); keep the head in a variable |
+| `peek` | const | `open` | Today: not in the assumed shape; keep the head in a local variable after `receive`. Q-C10-04 | Does `channel` need `peek()` (wait for the next item without removing it)? |
 | `takeUnsafe` | const | `package` | `const job = ch.tryReceive()` | Already synchronous |
 | `flushUnsafe` | const | `not-needed` | Nothing to write; a waiting `receive` resolves as soon as an item is sent | Upstream batches wake-ups of waiting takers and exposes the manual trigger |
 | `flush` | const | `not-needed` | Nothing to write; a waiting `receive` resolves as soon as an item is sent | Same |
@@ -1976,7 +1976,7 @@ Package fate: see package summary
 | `isFull` | const | `package` | `ch.size >= ch.capacity` | Expression over two getters |
 | `sizeUnsafe` | const | `package` | `ch.size` | One accessor, no safe/unsafe pair |
 | `isFullUnsafe` | const | `package` | `ch.size >= ch.capacity` | Same |
-| `into` | const | `package` | `group.spawn(op<{}>('pumpToChannel')(async ({ use }) => { try { await use(producer(ch)); } finally { ch.close(); } }))` | Run the producer as a child of the scope and close the channel when it finishes; channels only close (DL-103); for a typed failure, use the recipe of `fail` before the close |
+| `into` | const | `package` | `group.spawn(op<{}>('pumpToChannel')(async ({ use }) => { try { await use(producer(ch)); } finally { ch.close(); } }))` | Run the producer as a child of the scope and close the channel when it finishes; failure signalling depends on Q-C10-03 |
 
 ## You already have this
 
@@ -2004,7 +2004,7 @@ Forty-five exports, of which a third are the same function again with `Unsafe` o
 - G1 parity table: `Queue` becomes `channel` (bounded, sliding, dropping) in `@better-effect/sync`. G2 names the primitive but not its methods, so this file uses an assumed shape, to confirm in the `@better-effect/sync` design: `const ch = channel<T>({ capacity: 100, overflow: 'wait' })` where `overflow` is `'wait'` (backpressure), `'slide'` (drop oldest) or `'drop'` (drop newest), and `capacity: Infinity` is unbounded. Methods: `await ch.send(x, signal)` (resolves `false` if closed or dropped), `ch.trySend(x)`, `await ch.receive(signal)` (resolves `undefined` once closed and drained), `ch.tryReceive()`, `ch.drain(max?)` (what is buffered now, as an array), `ch.close()`, getters `ch.size`, `ch.capacity`, `ch.closed`, promise `ch.done`. A channel is an `AsyncIterable<T>`, so `for await (const x of ch)` is the normal consumer and `@better-effect/stream` operators apply directly.
 - One method per operation (DL-04, CC-08). Upstream's safe/unsafe pairs exist because the safe form returns an effect; here `trySend`, `tryReceive`, `drain`, `close` and the getters are plain synchronous calls, and only the two operations that can wait (`send`, `receive`) are async and take a `signal` (CC-02).
 - Read-only and write-only views (`Enqueue`, `Dequeue`) are TypeScript `Pick` types over the same object; pass `ch as Sender<T>` to producers. No wrapper objects.
-- DL-103 and DL-62. Channels only close. For a terminal failure have one producer own the last send and graceful close. Reserve a tagged failure reason for a refused item or zero-capacity slide. Full positive buffers under drop refuse both calls. Under wait, send waits and trySend refuses. Under slide, both accept and evict the oldest item. At zero, wait needs a receiver, trySend never waits, and drop refuses without a receiver. Zero slide can discard even on success, so close with the failure directly. A closed channel refuses new sends. A losing close leaves the first reason intact and the producer reports the failure. After reading all items, check the reason: handle `item.kind === "failure"` during iteration; after the end use `const r = ch.closeReason;` and `typeof r === "object" && r !== null && "kind" in r && r.kind === "failure" && "error" in r`. Handle `r.error` as unknown and validate it for the domain. The tag distinguishes `err(undefined)` from ordinary completion (DL-394). A channel read never fails with the reason. An aborted wait rejects, so propagate cancellation and close in `finally` (S-sync-07, BP-04).
+- Open question Q-C10-03: can a channel be failed with a typed error? Upstream's `Queue<A, E>` has `fail(error)`, and consumers see `E` in their error channel. Options: (a) `channel<T>` only closes; producers that hit an error send a `Result<T, E>` element or a domain "error" message, and the consumer's op declares the failure itself; (b) `channel<T, E>` with `ch.fail(error)`, and `receive` is an `Op<T | undefined, E>`; iteration with `for await` then needs the same decision as Q-C08-10 (how expected failures are typed in `@better-effect/stream`). The two questions should be answered together.
 - Shutdown versus end: upstream distinguishes "end" (consumers drain, then see completion) from "shutdown" (discard the buffer, wake everyone now). Assumed mapping: `ch.close()` is "end"; `ch.close({ discard: true })` is "shutdown". Waiting senders and receivers of a discarded channel resolve `false` / `undefined`; they are not rejected.
 - Batch takes (`takeN`, `takeBetween`) are a short loop over `receive` plus `drain`; they are not separate methods in the assumed shape. If `@better-effect/stream` gets `batch(stream, { size, maxWait })` (listed in N-C08-05), that is the better tool for "up to N or every 50 ms".
 - For work queues with concurrency limits (process jobs, at most 5 at a time) the usual answer is not a channel at all: `all(jobs.map(run), { concurrency: 5 })` inside a scope.
@@ -2176,7 +2176,7 @@ Exact fractions, bundled with your error handling in case a retry ever needs to 
 Arbitrary-precision fractions are a fine thing to need and an odd thing to get from an effect system.
 
 - Nothing to install: `bigint` for the numerator and denominator; integer minor units cover most money and ratio code without any fraction type
-- A reduced `{ num: bigint; den: bigint }` pair with a positive `den`, in your own `src/migrated/rational.ts`: the default of the migration, which adds no package for fractions. Fits because: exact, and only the functions that you use
+- [fraction.js](https://www.npmjs.com/package/fraction.js): exact rational arithmetic on bigint (`new Fraction(1, 3).add('1/6')`). Fits because: immutable values, parsing and formatting included, no runtime of its own; MIT
 - [mathjs](https://www.npmjs.com/package/mathjs): full maths toolkit with `fraction`, `bignumber` and expression parsing. Fits because: when fractions are one part of a larger numeric problem; plain synchronous functions; Apache-2.0
 
 ## Notes and gaps

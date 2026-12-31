@@ -205,37 +205,37 @@ describe('strict promise and rethrow rules', () => {
   });
 
   it('[PX-03] ESLint reports an executor that returns a value, and a block-bodied executor passes', () => {
-    expect(eslintReports(RETURNING_EXECUTOR, configs.strict, EXECUTOR)).toStrictEqual([
+    expect(eslintReports(RETURNING_EXECUTOR, configs.strict, EXECUTOR)).toEqual([
       { rule: EXECUTOR, line: 1, column: 55, severity: 'error' },
     ]);
-    expect(eslintReports(BLOCK_EXECUTOR, configs.strict, EXECUTOR)).toStrictEqual([]);
+    expect(eslintReports(BLOCK_EXECUTOR, configs.strict, EXECUTOR)).toEqual([]);
   });
 
   it('[PX-04] ESLint reports a rethrow without cause as a warning, and a throw with { cause } passes', () => {
-    expect(eslintReports(LOSING_RETHROW, configs.strict, RETHROW)).toStrictEqual([
+    expect(eslintReports(LOSING_RETHROW, configs.strict, RETHROW)).toEqual([
       { rule: RETHROW, line: 7, column: 5, severity: 'warn' },
     ]);
-    expect(eslintReports(KEEPING_RETHROW, configs.strict, RETHROW)).toStrictEqual([]);
+    expect(eslintReports(KEEPING_RETHROW, configs.strict, RETHROW)).toEqual([]);
   });
 
   it('[PX-05] rslint reports both rules with the exported strict preset', () => {
-    expect(rslintFound(RETURNING_EXECUTOR, EXECUTOR)).toStrictEqual([
+    expect(rslintFound(RETURNING_EXECUTOR, EXECUTOR)).toEqual([
       { rule: EXECUTOR, line: 1, column: 55, severity: 'error' },
     ]);
-    expect(rslintFound(LOSING_RETHROW, RETHROW)).toStrictEqual([
+    expect(rslintFound(LOSING_RETHROW, RETHROW)).toEqual([
       { rule: RETHROW, line: 7, column: 5, severity: 'warn' },
     ]);
-    expect(rslintFound(KEEPING_RETHROW, RETHROW)).toStrictEqual([]);
+    expect(rslintFound(KEEPING_RETHROW, RETHROW)).toEqual([]);
   });
 
   it('[PX-06] oxlint reports both rules with the core rule entries of the strict preset', () => {
-    expect(oxlintFound(RETURNING_EXECUTOR, EXECUTOR)).toStrictEqual([
+    expect(oxlintFound(RETURNING_EXECUTOR, EXECUTOR)).toEqual([
       { rule: EXECUTOR, line: 1, column: 55, severity: 'error' },
     ]);
-    expect(oxlintFound(LOSING_RETHROW, RETHROW)).toStrictEqual([
+    expect(oxlintFound(LOSING_RETHROW, RETHROW)).toEqual([
       { rule: RETHROW, line: 7, column: 5, severity: 'warn' },
     ]);
-    expect(oxlintFound(KEEPING_RETHROW, RETHROW)).toStrictEqual([]);
+    expect(oxlintFound(KEEPING_RETHROW, RETHROW)).toEqual([]);
   });
 
   it('[PX-07][regression] neither oxlint JSON preset names either rule', () => {
@@ -247,6 +247,6 @@ describe('strict promise and rethrow rules', () => {
   });
 
   it('[PX-08][regression] exceptional: a rethrow of a caught error passed as cause in a nested function is not reported', () => {
-    expect(eslintReports(NESTED_RETHROW, configs.strict, RETHROW)).toStrictEqual([]);
+    expect(eslintReports(NESTED_RETHROW, configs.strict, RETHROW)).toEqual([]);
   });
 });

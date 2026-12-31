@@ -20,7 +20,6 @@ export function analyzeSite(site: GenSite, env: BodyEnv): Analysis {
   const renderer = new Renderer(env, bodyNode);
   const body = renderer.node(bodyNode);
   if (renderer.rejected.length > 0) return { kind: 'manual', nodes: renderer.rejected };
-  const callees = [...renderer.waitingCallees];
-  if (callees.length > 0) return { kind: 'pendingSpec', callees };
+  if (renderer.calleePending) return { kind: 'pendingSpec' };
   return { kind: 'ok', state: renderer.state, body };
 }

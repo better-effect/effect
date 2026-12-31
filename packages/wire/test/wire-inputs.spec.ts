@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { Factories } from '../src/index.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { valueOf } from './support/outcomes.ts';
 
 interface Db {
   query: (sql: string) => number;
@@ -22,6 +22,6 @@ describe('wire/wire-inputs', () => {
     } satisfies Factories<AppDeps>);
     const outcome = await run(typed);
     expect(outcome).toEqual({ kind: 'ok', value: { db, users: 1 } });
-    expect(assertOk(outcome).db).toBe(db);
+    expect(valueOf(outcome).db).toBe(db);
   });
 });

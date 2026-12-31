@@ -13,11 +13,8 @@ import {
 } from '../../vocabulary-check.ts';
 import type { Finding, Occurrence } from '../../vocabulary-check.ts';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
-import {
-  createFixtureRoot,
-  removeFixtureRoots,
-} from '@better-effect/tools-test-support/lint-api-root';
-import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
+import { createFixtureRoot, removeFixtureRoots } from './lint-api-root.ts';
+import type { FixturePackage } from './lint-api-root.ts';
 
 export type Entry = Readonly<Record<string, unknown>>;
 

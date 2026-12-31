@@ -1,3 +1,0 @@
-// Effect-style sketch (not compiled).
-// Only a function made with the traced helper has a name in traces.
-const loadUser = Effect.fn('loadUser')(function* () { return 'ada'; });

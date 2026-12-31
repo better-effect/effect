@@ -1,6 +1,6 @@
 # timeout
 
-Ends with `TimeoutLimitError`, or with the fallback, when the op has not finished within the limit.
+No summary yet.
 
 ```dts
 export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoInfer<Op<A, E | TimeoutLimitError, R> & Idempotent>;

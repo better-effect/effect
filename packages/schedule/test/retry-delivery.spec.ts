@@ -75,7 +75,7 @@ describe('schedule/retry', () => {
       );
       await flush();
       expect(sends).toBe(1);
-      expect(clock.pending()).toEqual([250]);
+      expect(clock.pending).toEqual([250]);
       await clock.advance(250);
       expect(await pending).toEqual({
         kind: 'ok',
@@ -125,7 +125,7 @@ describe('schedule/retry', () => {
       const first = run(retry(flaky.op, options), {}, { clock });
       await flush();
       expect(flaky.runs()).toBe(1);
-      expect(clock.pending()).toEqual([250]);
+      expect(clock.pending).toEqual([250]);
       await clock.advance(250);
       expect(flaky.runs()).toBe(2);
       expect(await first).toEqual({ kind: 'ok', value: 'sent' });
@@ -134,7 +134,7 @@ describe('schedule/retry', () => {
       const permanent = scripted<string, Delivery>(() => failWith(new PermanentOutcome()));
       const second = await run(retry(permanent.op, options), {}, { clock: permanentClock });
       expect(permanent.runs()).toBe(1);
-      expect(permanentClock.pending()).toEqual([]);
+      expect(permanentClock.pending).toEqual([]);
       expect(second.kind === 'failure' && second.error.name).toBe('PermanentOutcome');
 
       const repeatClock = fakeClock();
@@ -154,10 +154,10 @@ describe('schedule/retry', () => {
     const host = abortable(retry(s.op, { times: 5, delay: 1000 }), clock);
     const pending = host.start();
     await flush();
-    expect(clock.pending()).toEqual([1000]);
+    expect(clock.pending).toEqual([1000]);
     host.abort('halt');
     expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending).toEqual([]);
     expect(s.runs()).toBe(1);
   });
 

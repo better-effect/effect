@@ -47,7 +47,7 @@ A runner platform for the runner of the worker. The worker was already running.
 
 A worker entry file without any library:
 
-```ts reference
+```ts
 // worker.ts
 import { settle } from "@better-effect/core";
 

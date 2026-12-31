@@ -1,11 +1,6 @@
 import { isArray } from '@better-effect/kernel/guards';
 import type { ESTree, Node } from '@oxlint/plugins';
 
-/**
- * A syntax tree node, read as a record of unknown properties.
- *
- * @see https://better-effect.dev/api/lint/NodeRecord
- */
 export type NodeRecord = Readonly<Record<string, unknown>>;
 
 const RANGE_LENGTH = 2;
@@ -74,10 +69,6 @@ export function childNodes(node: NodeRecord): readonly NodeRecord[] {
   );
 }
 
-export function pushChildNodes(stack: NodeRecord[], node: NodeRecord): void {
-  for (const child of childNodes(node)) stack.push(child);
-}
-
 export function nodesOf(list: unknown): readonly NodeRecord[] {
   return Array.isArray(list) ? list.filter(isRecord) : [];
 }
@@ -122,7 +113,7 @@ export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
     const current = stack.pop();
     if (current === undefined) break;
     found.push(current);
-    pushChildNodes(stack, current);
+    for (const child of childNodes(current)) stack.push(child);
   }
   return found;
 }
@@ -229,11 +220,6 @@ export function nameOrValueOf(node: unknown): string | undefined {
   if (!isRecord(node)) return undefined;
   if (typeof node['name'] === 'string') return node['name'];
   return typeof node['value'] === 'string' ? node['value'] : undefined;
-}
-
-export function keyTextOf(member: NodeRecord): string | undefined {
-  const key = member['key'];
-  return member['computed'] === true ? stringTextOf(key) : nameOrValueOf(key);
 }
 
 export function rootIdentifier(node: unknown): NodeRecord | undefined {

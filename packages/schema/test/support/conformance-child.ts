@@ -7,7 +7,6 @@ import type { StandardSchema } from '../../src/index.ts';
 import { abortController } from '../../../kernel/test/support/abort-controller.ts';
 import { deadline } from '../../../kernel/test/support/host-timers.ts';
 import { throwNow } from '../../../kernel/test/support/ops.ts';
-import { loadClassicZodFixture } from '../airlocks/conformance-zod.ts';
 import type {
   CaseSummary,
   ChildFamily,
@@ -22,11 +21,28 @@ const WRONG_USER = { name: 1, age: 'x' };
 const SECRET = 'hunter2';
 const ADOPTED = 'adopted';
 
-const LOADERS: Record<Family, () => Promise<{ readonly schemas: FamilySchemas }>> = {
-  zod: loadClassicZodFixture,
+const LOADERS: Record<
+  Exclude<Family, 'valibot'>,
+  () => Promise<{ readonly schemas: FamilySchemas }>
+> = {
+  zod: async () => import('../airlocks/conformance-zod.ts'),
   'zod-mini': async () => import('../airlocks/conformance-zod-mini.ts'),
-  valibot: async () => import('./conformance-valibot.ts'),
 };
+
+const FAMILY_MEMBERS = [
+  'jitless',
+  'user',
+  'refinedUser',
+  'numberFromString',
+  'password',
+  'refinedString',
+  'anything',
+  'objectSet',
+  'optionalValue',
+  'isoDate',
+  'datedObject',
+  'throwingCodec',
+] as const;
 
 type Field = 'value' | 'errorName' | 'issuePaths';
 type Checks = Readonly<Record<string, boolean>>;
@@ -155,7 +171,7 @@ async function passThroughCase(schemas: FamilySchemas): Promise<CaseSummary> {
     functionCalls += 1;
   };
   const thenable = {
-    // eslint-disable-next-line unicorn/no-thenable -- a thenable nested in an array is the input under test
+    // oxlint-disable-next-line unicorn/no-thenable -- a thenable nested in an array is the input under test
     then(): void {
       thenCalls += 1;
     },
@@ -294,7 +310,7 @@ async function abortedDuringCase(schemas: FamilySchemas): Promise<CaseSummary> {
 async function thenableOutputCase(schemas: FamilySchemas): Promise<CaseSummary> {
   let calls = 0;
   const thenable = {
-    // eslint-disable-next-line unicorn/no-thenable -- a thenable output is the input under test
+    // oxlint-disable-next-line unicorn/no-thenable -- a thenable output is the input under test
     then(resolve: (value: string) => void): void {
       calls += 1;
       resolve(ADOPTED);
@@ -372,6 +388,22 @@ function familyOf(argument: string | undefined): ChildFamily {
   return unreachable(`unknown family: ${String(argument)}`);
 }
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isFamilySchemas(value: unknown): value is FamilySchemas {
+  return isRecord(value) && FAMILY_MEMBERS.every((member) => typeof value[member] === 'function');
+}
+
+function fixtureSchemas(fixture: unknown): FamilySchemas {
+  ok(
+    isRecord(fixture) && isFamilySchemas(fixture['schemas']),
+    'the valibot fixture exports no complete schemas',
+  );
+  return fixture['schemas'];
+}
+
 async function exactOptionalCase(schemas: FamilySchemas): Promise<CaseSummary> {
   const result = await run(decode(schemas.optionalValue())({ value: undefined }), {});
   return summary('V01', result, ['errorName', 'issuePaths']);
@@ -380,16 +412,21 @@ async function exactOptionalCase(schemas: FamilySchemas): Promise<CaseSummary> {
 async function report(args: readonly string[]): Promise<ChildReport> {
   const [first, option, file] = args;
   const family = familyOf(first);
+  let fixture: unknown;
   if (option !== undefined) {
     if (option !== '--setup' || file === undefined)
       return unreachable(`unknown argument: ${option}`);
-    await import(pathToFileURL(file).href);
+    fixture = await import(pathToFileURL(file).href);
   }
   const codegen = await codegenState();
   if (family === 'codegen-fixture') {
     return { codegen, jitless: false, summaries: [await userCase(codegenFixture)] };
   }
-  const { schemas } = await LOADERS[family]();
+  if (family === 'valibot' && fixture === undefined) {
+    return unreachable('the valibot family needs --setup <fixture>');
+  }
+  const schemas =
+    family === 'valibot' ? fixtureSchemas(fixture) : (await LOADERS[family]()).schemas;
   const jitless = schemas.jitless();
   const summaries: CaseSummary[] = [];
   for (const runCase of CASES) summaries.push(await runCase(schemas));

@@ -16,14 +16,14 @@
  * point and bundles its own copy (⚑ Q-API-sql-01): match failures by `name`, never by
  * `instanceof` across the two integrations (same rule as `ParseError`, schema.d.ts).
  *
- * Runtime exports defined here (re-exported by each integration): 9 — the eight failure classes and
- * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
+ * Runtime exports defined here (re-exported by each integration): 8 — the seven failure classes and
+ * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
  * `DbFailureJson`, `DbFailure`, `TransientDbFailure`, `IsolationLevel`, `TransactionOptions`).
  */
 import type { NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Failure classes: eight flat tags (⚑ D-57 / Q-C29-02, DL-234)
+// 1. Failure classes: seven flat tags (⚑ D-57 / Q-C29-02)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Fields every database failure is built from. */
@@ -69,7 +69,7 @@ export type DbFailureJson<Tag extends string> = {
 /**
  * The connection could not be opened, was lost, or the server refused or dropped it
  * (socket errors, SQLSTATE class 08, server shutdown, too many connections, pool connect
- * timeout). Transient. Nothing was committed. A loss after COMMIT was sent is `CommitOutcomeUnknown` (DL-234).
+ * timeout). Transient. A loss during COMMIT leaves the outcome unknown (S-sql-05, Q-API-sql-15).
  */
 export declare class ConnectionFailed extends Error implements NamedError<"ConnectionFailed"> {
   constructor(fields: DbFailureFields);
@@ -79,19 +79,6 @@ export declare class ConnectionFailed extends Error implements NamedError<"Conne
   readonly cause: unknown;
   readonly code?: string;
   toJSON(): DbFailureJson<"ConnectionFailed">;
-}
-
-/**
- * The connection was lost after COMMIT was sent. The transaction may have committed.
- * Keeps the raw driver `code`. Not transient and never retried by the runner (DL-234).
- * Check an idempotency key or read back the result before repeating the work.
- */
-export declare class CommitOutcomeUnknown extends Error implements NamedError<"CommitOutcomeUnknown"> {
-  constructor(fields: DbFailureFields);
-  readonly name: "CommitOutcomeUnknown";
-  readonly cause: unknown;
-  readonly code?: string;
-  toJSON(): DbFailureJson<"CommitOutcomeUnknown">;
 }
 
 /** The database chose this transaction as a deadlock victim (pg 40P01, MySQL 1213, SQL Server 1205). Transient. */
@@ -118,7 +105,7 @@ export declare class SerializationFailure extends Error implements NamedError<"S
 
 /**
  * A server-side or driver-side time limit ended the statement or a lock wait (statement
- * timeout, lock timeout, SQLite busy or locked). Not the core `TimeoutLimitError` of `timeout(op, ms)`,
+ * timeout, lock timeout, SQLite busy or locked). Not the core `TimeoutError` of `timeout(op, ms)`,
  * which stays a separate tag (⚑ D-03). Transient.
  */
 export declare class DbTimeout extends Error implements NamedError<"DbTimeout"> {
@@ -167,7 +154,6 @@ export declare class DbError extends Error implements NamedError<"DbError"> {
 /** The flat union every integration op can fail with (C20 convention: no wrapper, no reason field). */
 export type DbFailure =
   | ConnectionFailed
-  | CommitOutcomeUnknown
   | Deadlock
   | SerializationFailure
   | DbTimeout
@@ -183,7 +169,7 @@ export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFail
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Classifies a cause alone. Only the transaction runner can report `CommitOutcomeUnknown`
+ * Turns a rejection from a driver or query builder into exactly one `DbFailure`
  * (tables in recipe-sql-common.md §5; ⚑ D-57 / Q-C29-02, Q-API-sql-04).
  *
  * - Never throws, never returns `undefined`; unknown input gives `DbError` with that input as `cause`.
@@ -197,12 +183,11 @@ export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFail
 export declare function toDbFailure(cause: unknown): DbFailure;
 
 /*
- * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41; core exports its own, DL-169): retry
+ * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41): retry
  * safety comes from separate error classes. Retry the transaction-conflict classes by name,
  * `retry(transaction(body), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] })`;
- * the recipe's code table picks the class. `ConnectionFailed` is not in that list. Nothing was committed.
- * Statement airlocks treat it as transient (DL-203). Connection loss after COMMIT was sent
- * is `CommitOutcomeUnknown`, which the runner never retries (DL-234).
+ * the recipe's code table picks the class. `ConnectionFailed` is not in that list on purpose: a
+ * `COMMIT` that lost its connection may have committed (Effect's own guidance says the same).
  */
 
 // ─────────────────────────────────────────────────────────────────────────────

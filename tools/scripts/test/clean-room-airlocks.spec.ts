@@ -7,8 +7,7 @@ import {
   runJscpd,
   withTempDirectory,
 } from '../../../packages/tools/clean-room/src/airlocks/clean-room-io.ts';
-import { messageOf } from '@better-effect/tools-test-support/results';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 
 const ERROR_NAME = 'CleanRoomError';
 const TEMP_PREFIX = 'clean-room-door-';
@@ -37,7 +36,7 @@ describe('clean-room airlocks', () => {
       const inside = await Promise.resolve(existsSync(directory));
       return inside ? 'inside' : 'missing';
     });
-    expect(assertOk(result)).toBe('inside');
+    expect(valueOf(result)).toBe('inside');
     expect(seen).toHaveLength(1);
     expect(path.basename(seen[0] ?? '').startsWith(TEMP_PREFIX)).toBe(true);
     expect(existsSync(seen[0] ?? '')).toBe(false);
@@ -56,7 +55,7 @@ describe('clean-room airlocks', () => {
   });
 
   it('[CRI-11] runJscpd of --version is ok with status 0 (valid)', async () => {
-    const run = assertOk(await runJscpd(['--version'], root));
+    const run = valueOf(await runJscpd(['--version'], root));
     expect(run.status).toBe(0);
     expect(typeof run.stderr).toBe('string');
   });

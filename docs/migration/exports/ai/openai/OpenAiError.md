@@ -23,7 +23,7 @@ Longer equivalents from the table, as readable code (better-effect TypeScript, e
 
 ### `OpenAiErrorMetadata`
 
-```ts reference
+```ts
 class ProviderRejected extends NamedError('ProviderRejected')<{ status: number; code: string | null; type: string | undefined; requestId: string | null | undefined }> {}
 const fromOpenAi = (e: unknown) => e instanceof OpenAI.APIError ? new ProviderRejected({ status: e.status ?? 0, code: e.code ?? null, type: e.type, requestId: e.requestID }) : e;
 ```

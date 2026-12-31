@@ -6,10 +6,10 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 6 (no export limit, DL-356). Type-only exports: 13.
+ * Runtime exports: 2 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
-import type { Clock, Op, Result } from "./core.js";
+import type { Clock, Op, Result, RunContext } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Key-value port (type only, ⚑ D-23 / Q-C25-01)
@@ -21,16 +21,16 @@ import type { Clock, Op, Result } from "./core.js";
  * Redis, `localStorage` or a SQL table. `@better-effect/cache` ships no implementation.
  *
  * - `get` returns `undefined` for a missing key. It may answer synchronously.
- * - `set` replaces the value; `ttl`, in ms, is a hint the store may honour (expiry is also checked
+ * - `set` replaces the value; `ttlMs` is a hint the store may honour (expiry is also checked
  *   by `memo` itself from the stored `expiresAt`).
  * - `delete` of a missing key is not an error.
  * - Values are returned unchanged; the store decides which values it can hold
  *   (⚑ Q-B-misc01-05: generic value type; `memo` writes JSON-compatible values only).
  */
-export interface KeyValueStore<V = unknown> {
-  readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
-  readonly set: (key: string, value: V, ttl?: number) => unknown;
-  readonly delete: (key: string) => unknown;
+export interface Kv<V = unknown> {
+  get(key: string): V | undefined | PromiseLike<V | undefined>;
+  set(key: string, value: V, ttlMs?: number): unknown;
+  delete(key: string): unknown;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,16 +51,13 @@ export interface StandardSchemaLike<Out> {
   readonly "~standard": {
     readonly version: 1;
     readonly vendor: string;
-    readonly validate: (value: unknown) =>
-      | { readonly value: Out; readonly issues?: undefined }
-      | { readonly issues: readonly unknown[] }
-      | Promise<{ readonly value: Out; readonly issues?: undefined } | { readonly issues: readonly unknown[] }>;
-    readonly types?: { readonly input: unknown; readonly output: Out } | undefined;
+    readonly validate: (value: unknown) => unknown;
+    readonly types?: { readonly input: unknown; readonly output: Out };
   };
 }
 
 /**
- * What `memo` writes to a `KeyValueStore`: the `ok` or `failure` result as plain data plus its expiry
+ * What `memo` writes to a `Kv`: the `ok` or `failure` result as plain data plus its expiry
  * (epoch ms, `null` = never). Same `kind` field as `Result` (DL-62); defects and aborts are never stored.
  */
 export type StoredEntry =
@@ -71,8 +68,8 @@ export type StoredEntry =
  * Persistent second tier of a memo. Beta until D-24 settles the wire form of failures
  * (⚑ D-23 / Q-C11-03; object form with `namespace` and validators: ⚑ Q-B-misc01-04, Q-B-misc01-06, Q-API-cache-04).
  */
-export interface MemoPersistOptions<A, E> {
-  readonly store: KeyValueStore<StoredEntry>;
+export interface MemoStore<A, E> {
+  readonly kv: Kv<StoredEntry>;
   /** Store key is `JSON.stringify([namespace, typeof key, String(key)])`: two memos never alias. */
   readonly namespace: string;
   /** Checks a stored value on read; a value that does not pass is a miss and is overwritten. */
@@ -80,12 +77,6 @@ export interface MemoPersistOptions<A, E> {
   /** Checks a stored typed failure on read. Without it, typed failures are not written to the store. */
   readonly failure?: StandardSchemaLike<E>;
 }
-
-/** Most entries one `memo` keeps when `capacity` is not given (CC-15: a named default). */
-export declare const DEFAULT_MEMO_CAPACITY: 1000;
-
-/** The `inFlight` value of `memo` when none is given: calls for one key share one load (CC-15). */
-export declare const DEFAULT_MEMO_IN_FLIGHT: "share";
 
 /** Options of `memo`. */
 export interface MemoOptions<Args extends readonly unknown[], A, E, K extends MemoKey> {
@@ -102,10 +93,10 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   readonly inFlight?: 'share' | 'separate';
   /** Most entries kept; least recently used leaves first. Positive integer or `Infinity`. Default 1 000 (⚑ Q-API-cache-03). */
   readonly capacity?: number;
-  /** The clock that dates entries and that every expiry check reads, inside or outside a run. Default: the platform clock (DL-230). */
+  /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
   readonly clock?: Clock;
-  /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
-  readonly persist?: MemoPersistOptions<A, E>;
+  /** Beta. Second tier in a `Kv` (⚑ D-23). */
+  readonly store?: MemoStore<A, E>;
 }
 
 /** Arguments of a handle method that takes a key, optional when the key can be `undefined`. */
@@ -119,9 +110,11 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
   (...args: Args): Op<A, E, R>;
   /** Removes the entry (memory and store). A load in flight keeps serving its own callers only. No-op for an unknown key. */
   invalidate(...key: KeyArg<K>): void;
+  /** Removes every in-memory entry; store entries are left to expire (⚑ Q-B-misc01-04). */
+  clear(): void;
   /** An op that always runs a fresh load for these arguments, replaces the entry and returns the new outcome. Never shared. */
   refresh(...args: Args): Op<A, E, R>;
-  /** The live stored `Result`, or `undefined` (missing, expired, invalidated or still loading). Synchronous; starts nothing (⚑ D-49 / Q-B-coreconc01-02). */
+  /** The live stored `Result`, or `undefined` (missing, expired, cleared or still loading). Synchronous; starts nothing (⚑ D-49 / Q-B-coreconc01-02). */
   peek(...key: KeyArg<K>): Result<A, E> | undefined;
   /** Stores `ok(value)` with the memo's TTL, without running the loader; latest write wins. */
   set(key: K, value: A): void;
@@ -134,7 +127,7 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
    * `invalidate_entries_if`). There is no general key listing (D-23 decided 1 Dec, DL-112).
    */
   invalidateIf(predicate: (key: K, result: Result<A, E>) => boolean): void;
-  /** Removes every entry in memory and deletes the store key of each; an entry that only the store holds (evicted by `capacity`, or written by another process) stays until it expires or `invalidate(key)` deletes it (DL-112). */
+  /** Removes every entry, in memory and in the store (DL-112). */
   invalidateAll(): void;
 }
 
@@ -159,38 +152,35 @@ export declare function memo<Args extends readonly [] | readonly [key: MemoKey],
 // 3. batch
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** No limit on the number of keys in a loader call. */
-export declare const DEFAULT_MAX_BATCH: number;
-
-/** The default batching window: one host macrotask turn. */
-export declare const DEFAULT_BATCH_WINDOW: 0;
-
 /**
- * One result per key in key order, or one Result wrapping the array. Errors and defects
- * preserve their identity; malformed row counts and holes become defects. An aborted result
- * while the shared signal is live is a defect with its reason.
+ * What a loader returns: one `Result` per key, in key order; or one `Result` that wraps that
+ * array (a whole-batch typed failure is `err(e)`), which is also what `run` resolves to for an
+ * op that yields that array, so that `run(loadOp(keys), deps, { signal })` is a loader as it
+ * stands (DL-27, DL-62: one result type). For the wrapped form: `failure` is the whole-batch
+ * typed failure; `defect` ends every waiting call with that defect (same object); `aborted` is
+ * treated as the loader's abort. A per-key result of kind `defect` or `aborted` ends that
+ * key's callers the same way (⚑ D-49 / Q-C11-02; the wrapped form is ⚑ Q-API-cache-01).
  */
-export type BatchLoaderResult<V, E> =
+export type BatchResult<V, E> =
   | readonly Result<V, E>[]
   | Result<readonly Result<V, E>[], E>;
 
 /**
- * The shared signal of a loader chunk, with the opening caller's clock and random source.
- * Pass this context directly to `run` when the loader wraps an op.
+ * What a loader is told about the call that opened its window: that call's run context without
+ * its signal (the loader gets the shared signal separately). Fields that other packages add to
+ * `RunContext` travel with it, such as `otelContext` from `@better-effect/opentelemetry`, so
+ * `run(traced('users.batch', load(keys)), deps, { ...ctx, signal })` parents the loader's span under
+ * the first caller's span on every runtime. Later callers in the same window do not change it.
+ * ⚑ Q-API-cache-10 (new, consistency pass 29 Nov; recommended, not decided).
  */
-export interface BatchLoaderContext {
-  readonly signal: AbortSignal;
-  readonly clock?: Clock;
-  readonly random?: () => number;
-}
+export type LoaderContext = Omit<RunContext, "signal">;
 
 /**
- * The function that loads a chunk of keys with its shared context.
+ * The loader: a plain function of the keys, one shared signal and the opening call's context,
+ * built where its deps are known (inside a `wire` factory) (⚑ D-49 / Q-C11-02, Q-C20-02).
+ * A loader written with two parameters fits as well.
  */
-export type BatchLoader<K, V, E> = (
-  keys: readonly K[],
-  context: BatchLoaderContext,
-) => PromiseLike<BatchLoaderResult<V, E>>;
+export type BatchLoader<K, V, E> = (keys: readonly K[], signal: AbortSignal, ctx: LoaderContext) => PromiseLike<BatchResult<V, E>>;
 
 /** Options of `batch`. */
 export interface BatchOptions<K> {
@@ -199,7 +189,7 @@ export interface BatchOptions<K> {
   /** Most keys per loader call. Positive integer or `Infinity` (default). Otherwise `RangeError`. */
   readonly maxBatch?: number;
   /** How long a window stays open after its first key, in ms. Default 0: one macrotask turn. */
-  readonly window?: number;
+  readonly windowMs?: number;
 }
 
 /**

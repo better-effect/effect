@@ -15,7 +15,6 @@ import {
 import type { NodeRecord } from '../../kit/ast.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 import { listOf } from '../../kit/node-guards.ts';
-import { separateWords } from '../../kit/separate-words.ts';
 
 interface Edit {
   readonly range: readonly [number, number];
@@ -317,7 +316,7 @@ function retryEdit(
 }
 
 function mergeEdits(text: string, edits: readonly Edit[]): RetryOnValueFix | undefined {
-  const sorted = separateWords(text, edits).toSorted(
+  const sorted = [...edits].toSorted(
     (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
   );
   const start = sorted[0]?.range[0] ?? 0;

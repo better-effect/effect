@@ -1,6 +1,6 @@
 # Decoder
 
-A function that checks an unknown input and gives an op with the typed value or a `ParseError`.
+No summary yet.
 
 ```dts
 export type Decoder<Out> = (input: unknown) => Op<Out, ParseError>;

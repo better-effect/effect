@@ -1,43 +1,50 @@
-# Add the stubs that the backbone lacks
+# Add the stubs
 
 <when>
 
-- The spec needs a declaration that the backbone does not hold.
+- The spec needs a declaration that does not exist yet.
 
 </when>
 
 <contract>
 
 - changes:
-  - artifact: the missing types and stubs and their generated files, on the work branch.
-- retry: read-back: the files of your worktree before a second write.
+  - artifact: the stubs and the generated files, on the work branch.
+  - marker: <fact>tracker.markers:plan-gap</fact>, when the test-scope check refuses a listed file.
+  - label: the stage label, back to plan, with the plan gap.
+- retry: read-back: the files of your worktree before a second write, the comments of the issue before a second post, and the labels of the issue before a swap.
 - judgment: model: the declarations and the stubs.
 
 </contract>
 
 <do>
 
-- Add only the missing types and stubs, in the files that the plan lists, in the forms of the backbone. They go into the test commit.
-- Run no generator. Your `change` makes the director write the API reports, the doc pages and `.oxlintrc.json`. For another generated file, send a `run-tests` request whose `patch` holds your edits and a throwaway spec that prints the output, and copy that text into the file.
-- When the plan does not list the file, or the gate `red-scope` refuses it: add no `push`, and report a plan gap.
+- Add only type declarations and stubs, in the source files that the plan lists.
+- When a declaration changes a public API: write the generated API report and a changeset. Write the report with <action>build:api-report-write</action> for each package whose public API changes. Write the doc pages with <action>build:doc-pages</action> too, and keep what they change for the test commit: their gate fails at RED when the exports change. They are generated files, so the RED scope check allows them. Name them in the RED READY comment.
+- Check the stubs with the `typecheck` and `lint` targets of each changed project (<action>build:run-targets</action>). The `typecheck` target builds the source and the spec files of the project. The `lint` target reports unused declarations and imports.
+- When the test-scope check refuses a file that the plan lists: report a plan gap: post the marker, move the issue back to plan, and release the claim. Ask for the file in the red-files block of the plan.
 
 </do>
 
 <do-not>
 
 - Do not write real logic.
+- Do not edit the API report by hand.
 
 </do-not>
 
 <then>
 
-- Next: go back to your task.
+- Next: `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
 
 </then>
 
 <knowledge>
 
 - `ai-sdlc/repository/knowledge/stubs.md`
+- `ai-sdlc/repository/knowledge/scope.md`
+- `ai-sdlc/repository/knowledge/checks.md`
 - `ai-sdlc/common-knowledge/commands/red-scope-check.md`
+- `ai-sdlc/responsibilities/green/report-a-plan-gap.md`
 
 </knowledge>

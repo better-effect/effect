@@ -1,6 +1,6 @@
 # FactoryRecord
 
-The widest type of the factories that `wire` accepts.
+No summary yet.
 
 ```dts
 export type FactoryRecord = Readonly<Record<string, (deps: never, context: FactoryContext) => unknown>>;

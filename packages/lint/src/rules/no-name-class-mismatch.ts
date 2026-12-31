@@ -6,7 +6,6 @@ import {
   isRecord,
   nodesOf,
   rangeOf,
-  span,
   stringTextOf,
 } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -18,9 +17,10 @@ import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-
 import { taggedHeritage } from '../kit/failure-tag.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { superTypeArgs } from '../kit/text.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
-import { constBaseOf } from '../kit/const-base.ts';
-import type { BetterEffectImports } from '../kit/const-base.ts';
+import { constBaseOf } from './no-name-class-mismatch/const-base.ts';
+import type { BetterEffectImports } from './no-name-class-mismatch/const-base.ts';
 
 const RULE_NAME = 'no-name-class-mismatch';
 
@@ -49,7 +49,6 @@ interface Mismatch {
 
 interface HeldBase {
   readonly at: NodeRecord;
-  readonly literals: readonly NodeRecord[];
   readonly shared: boolean;
 }
 
@@ -77,15 +76,12 @@ function mismatchOf(node: NodeRecord, call: NodeRecord): Mismatch | undefined {
   return { name, tag };
 }
 
-function renameTag({ name, tag }: Mismatch, literals: readonly NodeRecord[]) {
-  const text = stringTextOf(tag);
-  const strings = [...literals.filter((literal) => stringTextOf(literal) === text), tag];
+function renameTag({ name, tag }: Mismatch) {
+  const quote = quoteOf(tag);
+  const [start, end] = rangeOf(tag);
   return {
     messageId: 'renameTag',
-    fix: (fixer: Fixer) =>
-      strings.map((node) =>
-        fixer.replaceTextRange(span(node), `${quoteOf(node)}${name}${quoteOf(node)}`),
-      ),
+    fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `${quote}${name}${quote}`),
   };
 }
 
@@ -141,11 +137,10 @@ const createNoNameClassMismatchRule = (): YagniRule =>
       const checkTagged = (node: NodeRecord, call: NodeRecord, held?: HeldBase): void => {
         const mismatch = mismatchOf(node, call);
         if (mismatch === undefined) return;
-        const literals = held?.literals ?? [];
         context.report({
           node: asNode(held?.at ?? mismatch.tag),
           messageId: 'tagMismatch',
-          ...(held?.shared === true ? {} : { suggest: [renameTag(mismatch, literals)] }),
+          ...(held?.shared === true ? {} : { suggest: [renameTag(mismatch)] }),
         });
       };
 
@@ -178,7 +173,7 @@ const createNoNameClassMismatchRule = (): YagniRule =>
           checkError(node, base);
           return;
         }
-        checkTagged(node, found.call, { at: base, literals: found.literals, shared: found.shared });
+        checkTagged(node, found.call, { at: base, shared: found.shared });
       };
 
       const checkClass = (node: Node): void => {
@@ -220,4 +215,6 @@ const createNoNameClassMismatchRule = (): YagniRule =>
     },
   });
 
-export const noNameClassMismatchRule: YagniRule = Object.freeze(createNoNameClassMismatchRule());
+export const noNameClassMismatchRule: YagniRule = Object.freeze(
+  withEslintCreate(RULE_NAME, createNoNameClassMismatchRule()),
+);

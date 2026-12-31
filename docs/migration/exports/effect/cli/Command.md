@@ -121,7 +121,7 @@ Pick one per job; none of them needs a runtime.
 ## Notes and gaps
 - Shape of a better-effect CLI: the library owns argv, help and dispatch; each handler is one line that runs an op with deps. Sketch:
 
-  ```ts reference
+  ```ts
   import { defineCommand, runMain as runCli } from "citty";
   import { runMain } from "./airlocks/main.ts";
 

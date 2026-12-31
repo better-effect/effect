@@ -51,7 +51,7 @@ const invalid: InvalidCase[] = [
     name: '[migrate-cache] const v = Cache.invalidateAll(cache);',
     code: withHeader('const v = Cache.invalidateAll(cache);'),
     errors: [report('autoCacheMember')],
-    output: withHeader('const v = cache.invalidateAll();'),
+    output: withHeader('const v = cache.clear();'),
   },
   {
     name: '[migrate-cache] const v = Cache.invalidateAll(cache, 1);',
@@ -187,10 +187,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoMemo'), report('autoCacheMember')],
     output: withHeader(
-      lines(
-        'const cache = memo(() => fetchAll(), { capacity: 1 });',
-        'const v = cache.invalidateAll();',
-      ),
+      lines('const cache = memo(() => fetchAll(), { capacity: 1 });', 'const v = cache.clear();'),
     ),
   },
   {

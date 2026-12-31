@@ -90,10 +90,7 @@ const reported = (
 });
 
 const valid: readonly ValidCase[] = [
-  {
-    ...allowed('AA-13', 'packages/kernel/src/memo.ts', callFrom('./airlock.js')),
-    name: `[AA-13][regression] ${BEHAVIOURS['AA-13']} (valid), packages/kernel/src/memo.ts`,
-  },
+  allowed('AA-13', 'packages/core/src/memo.ts', callFrom('./airlock.js')),
   allowed('AA-02', 'src/airlocks/store.ts', source),
   allowed('AA-02', projects.at('nx', 'src/airlocks/http/fetch.ts'), source),
   allowed(
@@ -191,6 +188,7 @@ const valid: readonly ValidCase[] = [
 const REPO_MODULES: unknown[] = [
   {
     airlockModules: [
+      'packages/core/src/airlock',
       'packages/kernel/src/airlock',
       'packages/kernel/src/airlock-sync',
       'packages/core/src/index',
@@ -255,12 +253,9 @@ const invalid: readonly InvalidCase[] = [
     options: GATEWAY_OPTIONS,
   },
   withModules(
-    pinned(
-      reported('AA-13', 'packages/kernel/test/memo.spec.ts', callFrom('../src/airlock.ts'), [
-        hit(2, 26),
-      ]),
-      'AA-13',
-    ),
+    reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src/airlock.ts'), [
+      hit(2, 26),
+    ]),
   ),
   withModules(
     reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src/index.ts'), [hit(2, 26)]),
@@ -269,10 +264,7 @@ const invalid: readonly InvalidCase[] = [
     reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src'), [hit(2, 26)]),
   ),
   withModules(
-    pinned(
-      reported('AA-13', 'packages/kernel/src/memo.ts', callFrom('./airlock.js'), [hit(2, 26)]),
-      'AA-13',
-    ),
+    reported('AA-13', 'packages/core/src/memo.ts', callFrom('./airlock.js'), [hit(2, 26)]),
   ),
   withModules(
     reported(

@@ -1,4 +1,4 @@
-import { NamedError, op, panic } from '@better-effect/core';
+import { NamedError, op } from '@better-effect/core';
 import type { Op, RunContext } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from '../atomic-write.ts';
@@ -43,11 +43,6 @@ export interface Run {
   readonly notes: string[];
   readonly results: ExitCode[];
   readonly changed: Set<string>;
-  readonly cleanup: Ports;
-  readonly signal: AbortSignal | undefined;
-  readonly committed: Set<string>;
-  commit: 'none' | 'pending';
-  startSha: string;
   node: UpgradeRecord['node'];
   harness?: HarnessResult;
   polished?: PolishOutcome;
@@ -72,39 +67,12 @@ export function newRun(
     notes: options.polishUnavailable === undefined ? [] : [options.polishUnavailable],
     results: [],
     changed: new Set<string>(),
-    cleanup: ports,
-    signal: undefined,
-    committed: new Set<string>(),
-    commit: 'none',
-    startSha: '',
     node: {
       version: options.nodeVersion ?? process.version,
       mismatch: false,
       allowed: false,
     },
   };
-}
-
-export function checkSignal(signal: AbortSignal | undefined): void {
-  if (signal?.aborted === true) panic(signal.reason);
-}
-
-export function beginStage(run: Run, name: string): void {
-  checkSignal(run.signal);
-  run.ran.push(name);
-}
-
-export function recordStart(run: Run, sha: string): void {
-  run.startSha = sha;
-}
-
-export function recordCommitPending(run: Run): void {
-  run.commit = 'pending';
-}
-
-export function recordCommitted(run: Run, files: readonly string[]): void {
-  for (const file of files) run.committed.add(file);
-  run.commit = 'none';
 }
 
 export function recordNode(run: Run, node: Run['node']): void {
@@ -128,16 +96,14 @@ export const portableFor = (run: Run): Op<Portable> =>
     ctx.use(portableOf(run.cwd, run.ports, run.before)),
   );
 
-const RESTORE_NOTE =
-  'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).';
-
-export const writeRecord = (
-  run: Run,
-  code: ExitCode,
-  filesRewritten: boolean = run.changed.size > 0 && code !== ExitCode.OK,
-): Op<void> =>
+export const writeRecord = (run: Run, code: ExitCode): Op<void> =>
   op('writeRecord')(async (ctx): Promise<void> => {
-    if (filesRewritten && !run.notes.includes(RESTORE_NOTE)) run.notes.push(RESTORE_NOTE);
+    const filesRewritten = run.changed.size > 0 && code !== ExitCode.OK;
+    if (filesRewritten) {
+      run.notes.push(
+        'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).',
+      );
+    }
     const record: UpgradeRecord = {
       exitCode: code,
       stages: run.ran,

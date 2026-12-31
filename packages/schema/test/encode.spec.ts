@@ -6,8 +6,14 @@ import type { StandardSchema } from '../src/index.ts';
 import { expectMutual, expectType, typeOnly } from './support/expect-type.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
-import { defectOf, flushAll, reasonOf, throwNow } from '../../kernel/test/support/ops.ts';
-import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
+import {
+  defectOf,
+  failureOf,
+  flushAll,
+  reasonOf,
+  throwNow,
+  valueOf,
+} from '../../kernel/test/support/ops.ts';
 import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import { validator } from './support/validators.ts';
 import { CODEC_FAULT, Event, FaultyCodec } from './airlocks/zod-fixtures.ts';
@@ -34,28 +40,28 @@ function toWire(money: MoneyValue): MoneyWire {
 describe('schema/encode', () => {
   it("[D-32] a zod codec encodes the program's value into the wire form", async () => {
     const outcome = await run(encode(Event)({ at: new Date(0), tags: ['a'] }));
-    expect(assertOk(outcome)).toEqual({ at: '1970-01-01T00:00:00.000Z', tags: ['a'] });
+    expect(valueOf(outcome)).toEqual({ at: '1970-01-01T00:00:00.000Z', tags: ['a'] });
   });
 
   it('[D-32] a value the codec cannot encode ends in a ParseError failure with flattened issues', async () => {
     const wrong: unknown = { at: 'not a date', tags: ['a'] };
     // @ts-expect-error -- a value of the wrong shape, on purpose
     const outcome = await run(encode(Event)(wrong));
-    const failure = assertFailure(outcome);
+    const failure = failureOf(outcome);
     expect(failure).toBeInstanceOf(ParseError);
     expect(failure.issues.map((issue) => issue.path)).toContainEqual(['at']);
   });
 
   it('[D-32] a codec-wrapped validator without encode uses the supplied function', async () => {
     const outcome = await run(encode(codec(Money, toWire))({ cents: 5 }));
-    expect(assertOk(outcome)).toEqual({ cents: '5' });
+    expect(valueOf(outcome)).toEqual({ cents: '5' });
   });
 
   it('[D-32] the supplied function may answer asynchronously', async () => {
     const outcome = await run(
       encode(codec(Money, async (money) => Promise.resolve(toWire(money))))({ cents: 7 }),
     );
-    expect(assertOk(outcome)).toEqual({ cents: '7' });
+    expect(valueOf(outcome)).toEqual({ cents: '7' });
   });
 
   it('[D-32] a codec-wrapped validator still decodes with the wrapped validator', async () => {
@@ -65,7 +71,7 @@ describe('schema/encode', () => {
       return toWire(money);
     });
     const outcome = await run(decode(wrapped)({ cents: '5' }));
-    expect(assertOk(outcome)).toEqual({ cents: 5 });
+    expect(valueOf(outcome)).toEqual({ cents: 5 });
     expect(calls).toBe(0);
   });
 
@@ -124,8 +130,8 @@ describe('schema/encode', () => {
     const first = encoder({ cents: 1 });
     const second = encoder({ cents: 2 });
     expect(calls).toBe(0);
-    expect(assertOk(await run(first))).toEqual({ cents: '1' });
-    expect(assertOk(await run(second))).toEqual({ cents: '2' });
+    expect(valueOf(await run(first))).toEqual({ cents: '1' });
+    expect(valueOf(await run(second))).toEqual({ cents: '2' });
     expect(calls).toBe(2);
   });
 

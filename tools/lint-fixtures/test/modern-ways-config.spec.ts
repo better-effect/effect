@@ -19,6 +19,7 @@ const THEN_RULE = 'promise/prefer-await-to-then';
 const PARAM_NAMES_RULE = 'promise/param-names';
 const OXLINT_FOR_EACH = 'unicorn/no-array-for-each';
 const TS_FILES: readonly string[] = ['**/*.ts'];
+const TEST_FILES: readonly string[] = ['**/test/**', '**/*.spec.ts'];
 const GLOBALS: readonly string[] = ['__dirname', '__filename', 'exports', 'module', 'require'];
 const ENTRIES: readonly Entry[] = [
   ['unicorn/no-for-each', []],
@@ -170,8 +171,13 @@ describe('modern-way rules in the root configs', () => {
     );
   });
 
-  it('[MW-2757-1] promise/prefer-await-to-then has no off setting, so test files get it too', async () => {
-    expect(await offSettingsOf(THEN_RULE)).toStrictEqual([]);
+  it('[MW-03] promise/prefer-await-to-then is off only for test files, with a reason', async () => {
+    const offs = await offSettingsOf(THEN_RULE);
+    expect(offs).toHaveLength(1);
+    expect(offs[0]?.['gate']).toBe('root');
+    expect(offs[0]?.['files']).toStrictEqual(TEST_FILES);
+    expect(typeof offs[0]?.['reason']).toBe('string');
+    expect(String(offs[0]?.['reason']).length).toBeGreaterThan(0);
   });
 
   it('[MW-04] promise/param-names has no off setting', async () => {

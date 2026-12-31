@@ -1,6 +1,6 @@
 # RuleOptions
 
-The options of each rule that takes options.
+No summary yet.
 
 ```dts
 export interface RuleOptions {
@@ -13,15 +13,11 @@ export interface RuleOptions {
         readonly airlockDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
-    'no-generic-airlock': {
-        readonly airlockDirs?: readonly string[];
-        readonly airlockModules?: readonly string[];
-    };
     'no-suspicious-duration': {
-        readonly minimum?: number;
+        readonly minMs?: number;
     };
     'no-ambient-clock': {
-        readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'setInterval' | 'Math.random' | 'crypto.randomUUID' | 'crypto.getRandomValues')[];
+        readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];
     };
     'no-handle-in-op-body': {
         readonly names?: readonly string[];
@@ -41,9 +37,6 @@ export interface RuleOptions {
     };
     'no-instant-network-retry': {
         readonly networkCallees?: readonly string[];
-    };
-    'no-error-reporting-fields': {
-        readonly fieldNames?: readonly string[];
     };
     'no-duplicate-error-name': {
         readonly scope?: 'package' | 'workspace';
@@ -65,10 +58,4 @@ export interface RuleOptions {
 
 ## Examples
 
-```ts
-import { strict as assert } from 'node:assert';
-import type { RuleOptions } from '@better-effect/lint';
-
-const options: RuleOptions['no-error-reporting-fields'] = { fieldNames: ['retryable'] };
-assert.deepEqual(options.fieldNames, ['retryable']);
-```
+No examples yet.

@@ -324,13 +324,13 @@ A typed client, a transport service, three transports and an ambient header bag.
 
 ### Recipe: a remote call as an op
 
-```ts reference
+```ts
 import { createORPCClient, isDefinedError } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
 import { airlock, NamedError } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
-import { withSpan } from '@better-effect/opentelemetry';
+import { traced } from '@better-effect/opentelemetry';
 import { contract } from './contract.ts';
 
 export class UserNotFound extends NamedError('UserNotFound')<{ id: string }> {}
@@ -345,14 +345,14 @@ const toApiFailure = (e: unknown) =>
   isDefinedError(e) && e.code === 'NOT_FOUND' ? new UserNotFound(e.data) : new RpcUnavailable({ cause: e });
 
 export const getUserRemote = (api: Api, id: string) =>
-  withSpan('rpc.users.get',
+  traced('rpc.users.get',
     retry(
       airlock({ classify: toApiFailure })((signal) => api.users.get({ id }, { signal })),
       { times: 3, delay: 200, retryOnError: (e) => e.name === 'RpcUnavailable' },
     ));
 ```
 
-The client is a dependency like any other: `deps: { api: Api }`, built once in `wire()`. Spelling of `airlock`, `retry` and `withSpan` follows the shared conventions; `toApiFailure` is app-owned until Q-C21-02 is answered.
+The client is a dependency like any other: `deps: { api: Api }`, built once in `wire()`. Spelling of `airlock`, `retry` and `traced` follows the shared conventions; `toApiFailure` is app-owned until Q-C21-02 is answered.
 
 ## Notes and gaps
 
@@ -893,7 +893,7 @@ Twenty exports: one server, six transports, each available as a function, as a f
 
 ### Recipe: one router, three transports
 
-```ts reference
+```ts
 import { implement, onError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { RPCHandler as WsRPCHandler } from '@orpc/server/ws';
@@ -934,7 +934,7 @@ No server object is "run" by better-effect. Ops are run by `opHandler` once per 
 ## Notes and gaps
 
 - Server-wide concurrency (upstream `concurrency: n`): oRPC runs every request as it arrives. To bound it, one root middleware: `const permits = semaphore(64); const limited = os.use(async ({ next }) => { await using _ = await permits.acquire(); return next() })` (`semaphore` from `@better-effect/sync`, assumed shape). HTTP servers usually bound this earlier, at the connection level.
-- Tracing (upstream `disableTracing`, `spanPrefix`, `spanAttributes`): register `ORPCInstrumentation` from `@orpc/otel` in the OpenTelemetry SDK setup (C24) for a span per procedure, and use `traced('loadUser', op)` inside for finer spans. Remote parent spans arrive through the `traceparent` header and the HTTP instrumentation, not through the RPC message.
+- Tracing (upstream `disableTracing`, `spanPrefix`, `spanAttributes`): register `ORPCInstrumentation` from `@orpc/otel` in the OpenTelemetry SDK setup (C24) for a span per procedure, and use `traced('name', op)` inside for finer spans. Remote parent spans arrive through the `traceparent` header and the HTTP instrumentation, not through the RPC message.
 - Client disconnects: over HTTP the request `AbortSignal` fires; over WebSocket and MessagePort the library aborts the handler's `signal` when the peer cancels or the socket closes. `opHandler` passes that signal to `run`, so scopes inside the op are cancelled and their cleanups run (CC-02 Cancellation). To finish regardless, `shield(op)` (N-C08-02).
 - Defects: upstream can treat a handler defect as fatal for the whole server unless told otherwise. Here a defect in one request answers that request with an internal error and reaches `onError`; the process keeps serving. Crash-on-defect, if wanted, is a line in that interceptor.
 - Out-of-scope transports: raw TCP and stdio. Both are JSON-RPC use cases in practice and are tied to Q-C27-02. They also touch `effect/socket` and `effect/process` (batch C30); the rows here use only Node built-ins plus one library, so they do not pre-empt that batch.

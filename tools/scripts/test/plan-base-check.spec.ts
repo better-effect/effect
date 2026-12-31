@@ -17,8 +17,8 @@ import {
   USAGE,
 } from '../../../packages/tools/plan-base-check/src/index.ts';
 import type { Outcome, PlanSource } from '../../../packages/tools/plan-base-check/src/index.ts';
-import { GhRateLimitError } from '../../../ze-factory/support/pick/src/index.ts';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { GhRateLimitError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { flagValue, nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 
 const GUIDE = flagValue(nxRunArgs('packages/tools/plan-base-check'), '--guide');
@@ -96,7 +96,7 @@ function failingSource(message = 'cannot read the plan', cause?: unknown): PlanS
 }
 
 async function runCheck(args: readonly string[], source: PlanSource): Promise<Outcome> {
-  return assertOk(await runOp(planBaseCheck([...GUIDE_ARGS, ...args], source)));
+  return valueOf(await runOp(planBaseCheck([...GUIDE_ARGS, ...args], source)));
 }
 
 function plan(base: string | undefined, body: readonly string[]): string {
@@ -246,8 +246,8 @@ describe('plan-base-check', () => {
     expect(outcome.lines).toStrictEqual([
       `${LINE_PREFIX} 2 listed files changed on main since the plan base ${short(base)}.`,
       FIX_LINE,
-      '  gone.ts (gone from main)',
-      '  old.ts (gone from main)',
+      '  gone.ts',
+      '  old.ts',
       `Guide: ${GUIDE}`,
     ]);
   });

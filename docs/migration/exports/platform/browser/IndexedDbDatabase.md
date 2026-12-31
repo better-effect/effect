@@ -71,9 +71,9 @@ A typed migration framework for a database that lives in a browser tab and can b
 
 The four upstream modules in one file with Dexie (table, version, database with a migration, queries, a transaction):
 
-```ts reference
+```ts
 import { Dexie, liveQuery, type EntityTable } from "dexie";
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 
 const User = z.object({ id: z.uuid(), email: z.email(), name: z.string() });
 type User = z.output<typeof User>;

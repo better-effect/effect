@@ -26,7 +26,7 @@ Backpressure, reinvented with a queue and two callbacks. `ReadableStream` alread
 
 ### Recipe: streaming rows through an op
 
-```ts reference
+```ts
 import { op } from '@better-effect/core';
 
 export const exportEvents = (write: (line: string) => Promise<void>) =>

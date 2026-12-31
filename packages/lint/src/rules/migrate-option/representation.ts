@@ -9,7 +9,6 @@ import { getTypedServices } from '../../kit/typed.ts';
 import type { TypedServices } from '../../kit/typed.ts';
 import { isUnknownType, typeArgumentsOf, typeTestOf } from '../../kit/type-flags.ts';
 import type { KnownTypeGetter } from '../../kit/type-flags.ts';
-import { isOpenArgument } from './open-argument.ts';
 
 export type Representation = 'plain' | 'union' | 'undecided';
 
@@ -50,17 +49,6 @@ const WHOLE_PARENTS: ReadonlySet<string> = new Set([
   'TSIntersectionType',
   'TSTypeOperator',
   'TSOptionalType',
-]);
-
-const OPERAND_SLOTS: ReadonlyMap<string, string> = new Map([
-  ['MemberExpression', 'object'],
-  ['CallExpression', 'callee'],
-  ['ConditionalExpression', 'test'],
-  ['TaggedTemplateExpression', 'tag'],
-  ['ClassDeclaration', 'superClass'],
-  ['ClassExpression', 'superClass'],
-  ['Decorator', 'expression'],
-  ['TSInstantiationExpression', 'expression'],
 ]);
 
 const WRAPPING_PARENTS: ReadonlySet<string> = new Set([
@@ -137,7 +125,21 @@ function isKnownType(checker: TypeChecker, getter: KnownTypeGetter, type: Type):
   return typeTestOf(checker, getter)?.(type) === true;
 }
 
-function isDeferred(type: Type): boolean {
+function constraintExcludesUndefined(
+  checker: TypeChecker,
+  constraint: Type | undefined,
+  undefinedType: Type,
+  strict: boolean,
+): boolean {
+  return (
+    constraint !== undefined &&
+    checker.typeToString(constraint) !== 'unknown' &&
+    excludesMember(checker, constraint, undefinedType, strict)
+  );
+}
+
+function isDeferred(type: Type, constraint: Type | undefined): boolean {
+  if (constraint !== undefined) return constraint !== type;
   return type.isTypeParameter() || 'checkType' in type || 'objectType' in type;
 }
 
@@ -150,7 +152,11 @@ function decideArgument(scan: Scan, argument: NodeRecord): Decision {
   if (type === undefined || isKnownType(checker, 'getNeverType', type)) return 'undecided';
   if (isEffectOption(checker, type)) return 'union';
   const undefinedType = checker.getUndefinedType();
-  return excludesMember(checker, type, undefinedType, scan.strict) ? 'plain' : 'union';
+  const constraint = checker.getBaseConstraintOfType(type);
+  const excludes = isDeferred(type, constraint)
+    ? constraintExcludesUndefined(checker, constraint, undefinedType, scan.strict)
+    : excludesMember(checker, type, undefinedType, scan.strict);
+  return excludes ? 'plain' : 'union';
 }
 
 function wrapsWhole(node: NodeRecord): boolean {
@@ -163,7 +169,10 @@ function wrapsWhole(node: NodeRecord): boolean {
 
 function argumentText(scan: Scan, argument: NodeRecord): string {
   const text = textOf(scan, argument);
-  return isOpenArgument(argument) ? `(${text})` : text;
+  const type = argument['type'];
+  return type === 'TSFunctionType' || type === 'TSConstructorType' || type === 'TSConditionalType'
+    ? `(${text})`
+    : text;
 }
 
 export function typeReferenceFinding(scan: Scan, node: NodeRecord): Finding {
@@ -242,22 +251,15 @@ export function needsParensAsOperand(node: NodeRecord): boolean {
 
 function wrapsInParent(node: NodeRecord, parent: NodeRecord): boolean {
   const type = String(parent['type']);
-  const slot = OPERAND_SLOTS.get(type);
-  return WRAPPING_PARENTS.has(type) || (slot !== undefined && parent[slot] === node);
-}
-
-export function placeOf(node: NodeRecord): {
-  readonly position: NodeRecord;
-  readonly parent: NodeRecord | undefined;
-} {
-  const outer = parentOf(node);
-  const position = outer?.['type'] === 'ChainExpression' ? outer : node;
-  return { position, parent: parentOf(position) };
+  if (WRAPPING_PARENTS.has(type)) return true;
+  if (type === 'MemberExpression') return parent['object'] === node;
+  if (type === 'CallExpression') return parent['callee'] === node;
+  return type === 'ConditionalExpression' && parent['test'] === node;
 }
 
 export function wrapInContext(node: NodeRecord, text: string): string {
-  const { position, parent } = placeOf(node);
-  return parent !== undefined && wrapsInParent(position, parent) ? `(${text})` : text;
+  const parent = parentOf(node);
+  return parent !== undefined && wrapsInParent(node, parent) ? `(${text})` : text;
 }
 
 function annotatedOptionName(scan: Scan, node: NodeRecord): string | undefined {
@@ -274,12 +276,10 @@ export function optionNamesOf(scan: Scan, nodes: readonly NodeRecord[]): Readonl
 }
 
 function declaredByEffect(checker: TypeChecker, symbol: TsSymbol): boolean {
-  const [, file] = checker.getFullyQualifiedName(symbol).split('"');
-  const source = file?.split('/node_modules/').at(-1);
-  return source === 'effect' || source?.startsWith('effect/') === true;
+  return checker.getFullyQualifiedName(symbol).includes('effect');
 }
 
-export function isOptionConstituent(checker: TypeChecker, part: Type): boolean {
+function isOptionConstituent(checker: TypeChecker, part: Type): boolean {
   const symbol = part.getSymbol();
   return (
     symbol !== undefined &&
@@ -296,7 +296,7 @@ export function isEffectOption(checker: TypeChecker, type: Type): boolean {
   );
 }
 
-export function hasKindTag(checker: TypeChecker, part: Type): boolean {
+function hasKindTag(checker: TypeChecker, part: Type): boolean {
   const kind = part.getProperty('kind');
   if (kind === undefined) return false;
   const tag = checker.getTypeOfSymbol(kind);
@@ -325,7 +325,7 @@ function isAnyOrVoid(checker: TypeChecker, type: Type): boolean {
   );
 }
 
-function constraintExcludes(
+function excludesTypeParameter(
   checker: TypeChecker,
   type: Type,
   nullish: Type,
@@ -355,20 +355,14 @@ export function excludesMember(
   if (type.isIntersection()) {
     return type.types.some((part) => excludesMember(checker, part, nullish, strict));
   }
-  return !isDeferred(type) || constraintExcludes(checker, type, nullish, strict);
+  if (!type.isTypeParameter()) return true;
+  return excludesTypeParameter(checker, type, nullish, strict);
 }
 
-export function representationOfValues(
-  checker: TypeChecker,
-  values: readonly Type[],
-  strict: boolean,
-): Representation {
-  const present = values.filter((value) => !isKnownType(checker, 'getNeverType', value));
-  if (present.length === 0) return 'undecided';
-  const undefinedType = checker.getUndefinedType();
-  return present.every((value) => excludesMember(checker, value, undefinedType, strict))
-    ? 'plain'
-    : 'union';
+function plainValues(checker: TypeChecker, type: Type): readonly Type[] {
+  return optionArguments(checker, type).filter(
+    (argument) => !isKnownType(checker, 'getNeverType', argument),
+  );
 }
 
 function unionWithUndefined(checker: TypeChecker, type: Type): boolean {
@@ -385,7 +379,13 @@ export function representationOf(
   strict: boolean,
 ): Representation {
   if (isEffectOption(checker, type)) {
-    return representationOfValues(checker, optionArguments(checker, type), strict);
+    const values = plainValues(checker, type);
+    if (values.length === 0) return 'undecided';
+    return values.every((argument) =>
+      excludesMember(checker, argument, checker.getUndefinedType(), strict),
+    )
+      ? 'plain'
+      : 'union';
   }
   if (isKindUnion(checker, type)) return 'union';
   return unionWithUndefined(checker, type) ? 'plain' : 'undecided';

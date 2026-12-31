@@ -1,10 +1,13 @@
-import { op } from '@better-effect/core';
+import { join } from 'node:path';
+import { all, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
-import type { GeneratedFile, ProjectInfo } from '../types.ts';
-import { loadProject } from '../project.ts';
+import { readPackageJson } from '../project.ts';
 import { KIT_PACKAGE } from '../templates/imports.ts';
 import {
+  AKAMAI_FILE,
+  FASTLY_FILE,
+  MONOREPO_FILES,
   NOT_DETECTED,
   dependencyNames,
   detectLayout,
@@ -13,21 +16,32 @@ import {
 } from './detect.ts';
 import type { Detection, ProjectSnapshot } from './detect.ts';
 import { overridePath, readInitOverrides } from './overrides.ts';
-import { snapshotOf } from './snapshot.ts';
-import { airlocksLine, readAirlockPlacement } from './placement.ts';
-import { writeRecipes } from './recipes.ts';
-import { IGNORE_UNCHANGED, ignoreCheckReport } from './git-ignore.ts';
 
-export type TemplateStyle = Pick<ProjectInfo, 'importStyle' | 'extension'>;
+export const SNAPSHOT_FILES: readonly string[] = Object.freeze([
+  ...MONOREPO_FILES,
+  FASTLY_FILE,
+  AKAMAI_FILE,
+  'package.json',
+]);
 
 export interface InitResult {
   readonly detections: readonly Detection[];
-  readonly policiesFile?: string;
-  readonly airlocks: readonly GeneratedFile[];
-  readonly changedFiles: readonly string[];
-  readonly stopped?: { readonly cause: unknown };
   readonly lines: readonly string[];
 }
+
+const fileExists = (path: string, ports: Ports): Op<boolean> =>
+  op('fileExists')(async (): Promise<boolean> => ports.fs.exists(path));
+
+const snapshotOf = (cwd: string, ports: Ports): Op<ProjectSnapshot> =>
+  op('snapshotOf')(async (ctx): Promise<ProjectSnapshot> => {
+    const present = await ctx.use(
+      all(SNAPSHOT_FILES.map((name) => fileExists(join(cwd, name), ports))),
+    );
+    return {
+      files: SNAPSHOT_FILES.filter((_, index) => present[index] === true),
+      manifest: await ctx.use(readPackageJson(cwd, ports)),
+    };
+  });
 
 function applied(found: Detection, override: string | undefined): Detection {
   if (override === undefined) return found;
@@ -57,14 +71,9 @@ function kitLine(manifest: ProjectSnapshot['manifest']): string {
     : `init: kit = ${KIT_PACKAGE} not in package.json (the dependency stage adds it)`;
 }
 
-export const runInit = (cwd: string, ports: Ports, style: TemplateStyle): Op<InitResult> =>
+export const runInit = (cwd: string, ports: Ports): Op<InitResult> =>
   op('runInit')(async (ctx): Promise<InitResult> => {
-    const loaded = await ctx.use(loadProject(cwd, style.importStyle, ports));
-    const project = { ...loaded, extension: style.extension };
-    const manifest = project.packageJSON;
-    const snapshot = await ctx.use(snapshotOf(cwd, manifest, ports));
-    const workspaceProblems: string[] = [];
-    const placement = await ctx.use(readAirlockPlacement(cwd, manifest, ports, workspaceProblems));
+    const snapshot = await ctx.use(snapshotOf(cwd, ports));
     const { overrides, problems } = readInitOverrides(snapshot.manifest);
     const results = [detectLayout, detectPlatform, detectReact].map((detect) => {
       const found = detect(snapshot);
@@ -72,25 +81,12 @@ export const runInit = (cwd: string, ports: Ports, style: TemplateStyle): Op<Ini
       const line = used.source === 'override' ? overrideLine(found, used) : detectedLine(found);
       return { used, line };
     });
-    const recipes = await ctx.use(writeRecipes(project, placement, ports));
-    const ignored =
-      recipes.stopped === undefined
-        ? await ctx.use(ignoreCheckReport(cwd, ports))
-        : IGNORE_UNCHANGED;
     return {
       detections: results.map((result) => result.used),
-      policiesFile: placement.policiesFile,
-      airlocks: recipes.airlocks,
-      changedFiles: [...recipes.changedFiles, ...ignored.changedFiles],
-      ...(recipes.stopped === undefined ? {} : { stopped: recipes.stopped }),
       lines: [
         ...results.map((result) => result.line),
-        airlocksLine(placement),
         kitLine(snapshot.manifest),
-        ...recipes.lines,
-        ...ignored.lines,
         ...problems.map((problem) => `init: ${problem}`),
-        ...workspaceProblems.map((problem) => `init: ${problem}`),
       ],
     };
   });

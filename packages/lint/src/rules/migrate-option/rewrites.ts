@@ -17,7 +17,6 @@ import {
   editOf,
   isStableSubject,
   needsParensAsOperand,
-  placeOf,
   renderEdits,
   textOf,
   typeOfNode,
@@ -56,8 +55,8 @@ function arrowExpectedType(
 }
 
 function expectedTypeOfCall(scan: Scan, call: NodeRecord): Type | undefined {
-  const { position, parent } = placeOf(call);
-  return variableExpectedType(scan, parent, position) ?? arrowExpectedType(scan, parent, position);
+  const parent = parentOf(call);
+  return variableExpectedType(scan, parent, call) ?? arrowExpectedType(scan, parent, call);
 }
 
 function representationOfCall(scan: Scan, call: NodeRecord): Representation {
@@ -72,7 +71,7 @@ function representationOfCall(scan: Scan, call: NodeRecord): Representation {
   return ownType === undefined ? 'undecided' : representationOf(checker, ownType, scan.strict);
 }
 
-export function representationOfOperand(scan: Scan, operand: NodeRecord): Representation {
+function representationOfOperand(scan: Scan, operand: NodeRecord): Representation {
   const checker = checkerOf(scan);
   const type = typeOfNode(scan, operand);
   return checker === undefined || type === undefined
@@ -80,22 +79,22 @@ export function representationOfOperand(scan: Scan, operand: NodeRecord): Repres
     : representationOf(checker, type, scan.strict);
 }
 
-export function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
+function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
   return nodesOf(call['arguments']);
 }
 
-export function hasSpread(args: readonly NodeRecord[]): boolean {
+function hasSpread(args: readonly NodeRecord[]): boolean {
   return args.some((argument) => argument['type'] === 'SpreadElement');
 }
 
 function asArrowBodyObject(call: NodeRecord, text: string): string {
-  const { position, parent } = placeOf(call);
-  return parent?.['type'] === 'ArrowFunctionExpression' && parent['body'] === position
+  const parent = parentOf(call);
+  return parent?.['type'] === 'ArrowFunctionExpression' && parent['body'] === call
     ? `(${text})`
     : text;
 }
 
-export function operandText(scan: Scan, operand: NodeRecord): string {
+function operandText(scan: Scan, operand: NodeRecord): string {
   const text = textOf(scan, operand);
   const type = operand['type'];
   return type === 'Identifier' || type === 'MemberExpression' || type === 'CallExpression'
@@ -103,7 +102,7 @@ export function operandText(scan: Scan, operand: NodeRecord): string {
     : `(${text})`;
 }
 
-export function unionText(member: 'some' | 'none', value: string): string {
+function unionText(member: 'some' | 'none', value: string): string {
   return member === 'some'
     ? `{ kind: 'some' as const, value: ${value} }`
     : `{ kind: 'none' as const }`;
@@ -260,11 +259,7 @@ function someText(
   return text === undefined ? undefined : branchText(body, text);
 }
 
-export function commentOutside(
-  scan: Scan,
-  call: NodeRecord,
-  handlers: readonly NodeRecord[],
-): boolean {
+function commentOutside(scan: Scan, call: NodeRecord, handlers: readonly NodeRecord[]): boolean {
   const [start, end] = rangeOf(call);
   let cursor = start;
   let outside = '';

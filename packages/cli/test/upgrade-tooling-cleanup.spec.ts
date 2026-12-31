@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
-import type { DependencyOutcome } from '../src/deps-types.ts';
+import type { DependencyOutcome } from '../src/deps.ts';
 import type { Exec, Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
-import type { ReportParts } from '../src/report-model.ts';
+import type { ReportParts } from '../src/report.ts';
 import type { ToolingChange } from '../src/types.ts';
 import { isManifest, readJson } from './support/json-read.ts';
 import { containing } from './support/matchers.ts';
@@ -73,7 +73,7 @@ describe('upgrade tooling cleanup', () => {
     const { dir, outcome } = await upgradeDeps({
       'package.json': manifest({ prepare: 'effect-language-service patch', test: 'vitest run' }),
     });
-    expect(await scriptsOf(dir)).toStrictEqual({ test: 'vitest run' });
+    expect(await scriptsOf(dir)).toEqual({ test: 'vitest run' });
     expect(toolingOf(outcome)).toContainEqual(
       containing({ kind: 'script-removed', name: 'prepare', file: 'package.json' }),
     );
@@ -83,14 +83,14 @@ describe('upgrade tooling cleanup', () => {
     const { dir } = await upgradeDeps({
       'package.json': manifest({ setup: 'pnpm exec effect-language-service patch', a: 'b' }),
     });
-    expect(await scriptsOf(dir)).toStrictEqual({ a: 'b' });
+    expect(await scriptsOf(dir)).toEqual({ a: 'b' });
   });
 
   it('[tooling] the binary segment of an && chain is stripped', async () => {
     const { dir, outcome } = await upgradeDeps({
       'package.json': manifest({ prepare: 'husky && effect-language-service patch' }),
     });
-    expect(await scriptsOf(dir)).toStrictEqual({ prepare: 'husky' });
+    expect(await scriptsOf(dir)).toEqual({ prepare: 'husky' });
     expect(toolingOf(outcome)).toContainEqual(
       containing({
         kind: 'script-changed',
@@ -105,9 +105,7 @@ describe('upgrade tooling cleanup', () => {
     const { dir, outcome } = await upgradeDeps({
       'package.json': manifest({ prepare: 'effect-language-service patch || true' }),
     });
-    expect(await scriptsOf(dir)).toStrictEqual({
-      prepare: 'effect-language-service patch || true',
-    });
+    expect(await scriptsOf(dir)).toEqual({ prepare: 'effect-language-service patch || true' });
     expect(toolingOf(outcome)).toContainEqual(containing({ kind: 'script-left', name: 'prepare' }));
   });
 
@@ -140,7 +138,7 @@ describe('upgrade tooling cleanup', () => {
     });
     const text = await readFileText(dir, 'tsconfig.json');
     expect(text).not.toContain('plugins');
-    expect(JSON.parse(text)).toStrictEqual({ compilerOptions: { strict: true } });
+    expect(JSON.parse(text)).toEqual({ compilerOptions: { strict: true } });
   });
 
   it('[tooling] nothing changes without the tooling package', async () => {
@@ -151,7 +149,7 @@ describe('upgrade tooling cleanup', () => {
     });
     expect(await readFileText(dir, 'package.json')).toBe(original);
     expect(await readFileText(dir, 'tsconfig.json')).toBe(TSCONFIG_OTHER);
-    expect(toolingOf(outcome)).toStrictEqual([]);
+    expect(toolingOf(outcome)).toEqual([]);
   });
 
   it('[tooling] the install step does not see the removed script', async () => {

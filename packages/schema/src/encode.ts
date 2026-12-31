@@ -1,15 +1,12 @@
 import { op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { encodedByCodec, encodedByZod } from './airlocks/guard.ts';
+import { guarded } from './airlocks/guard.ts';
+import { encodedByZod } from './airlocks/zod.ts';
 import { assertStandard, parseError } from './internal.ts';
 import { NO_ENCODE_MESSAGE } from './messages.ts';
 import type { ParseError } from './parse-error.ts';
 import type { InferInput, InferOutput, StandardSchema } from './types.ts';
 
-/**
- * A function that turns a typed value back into its input form and gives an op that can fail with a `ParseError`.
- * @see https://better-effect.dev/api/schema/Encoder
- */
 export type Encoder<In, Out> = (value: Out) => Op<In, ParseError>;
 
 type EncodeFn = (value: unknown) => unknown;
@@ -40,10 +37,6 @@ function encoderOf(schema: StandardSchema): EncodeFn | undefined {
     : undefined;
 }
 
-/**
- * Pairs a schema with a function that turns its output back into its input, so that `encode` can use the schema.
- * @see https://better-effect.dev/api/schema/codec
- */
 export function codec<S extends StandardSchema>(
   schema: S,
   encodeWith: (value: InferOutput<S>) => InferInput<S> | Promise<InferInput<S>>,
@@ -57,10 +50,6 @@ export function codec<S extends StandardSchema>(
   });
 }
 
-/**
- * Makes an encoder from a `codec` or a Zod schema: it turns a typed value back into its input form.
- * @see https://better-effect.dev/api/schema/encode
- */
 export function encode<S extends StandardSchema>(
   schema: S,
 ): Encoder<InferInput<S>, InferOutput<S>> {
@@ -73,7 +62,7 @@ export function encode<S extends StandardSchema>(
   return (value) =>
     op<{ errors: ParseError }>('encode')(async (ctx) => {
       if (own !== undefined) {
-        return await ctx.use(encodedByCodec(own, value));
+        return await ctx.use(guarded(() => own(value)));
       }
       const done = await ctx.use(encodedByZod(schema, value));
       if ('issues' in done) {

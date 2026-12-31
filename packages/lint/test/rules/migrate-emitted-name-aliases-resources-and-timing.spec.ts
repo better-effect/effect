@@ -192,33 +192,33 @@ const taggedErrorInvalid: InvalidCase[] = [
 
 const runInvalid: InvalidCase[] = [
   {
-    name: '[T-1339] assertOk',
+    name: '[T-1339] expectOk',
     code: lines(
       EFFECT,
-      'const assertOk = 1;',
+      'const expectOk = 1;',
       'await expect(Effect.runPromise(p)).rejects.toThrow(/x/);',
     ),
     errors: [report('autoRun')],
     output: lines(
       EFFECT,
-      'const assertOk = 1;',
-      'await expect(run(p, {}).then(assertOkOp)).rejects.toThrow(/x/);',
+      'const expectOk = 1;',
+      'await expect(run(p, {}).then(expectOkOp)).rejects.toThrow(/x/);',
     ),
     filename: 'src/sample.test.ts',
   },
   {
-    name: '[T-1339] assertFailure',
+    name: '[T-1339] expectFailure',
     code: lines(
       EFFECT,
-      'const assertFailure = 1;',
+      'const expectFailure = 1;',
       'const error = await Effect.runPromise(Effect.flip(write));',
       'expect(error).toBeInstanceOf(SecretWriteFailed);',
     ),
     errors: [report('autoRun')],
     output: lines(
       EFFECT,
-      'const assertFailure = 1;',
-      "const error = assertFailureOp(await run(write, {}), 'SecretWriteFailed');",
+      'const expectFailure = 1;',
+      "const error = expectFailureOp(await run(write, {}), 'SecretWriteFailed');",
       'expect(error).toBeInstanceOf(SecretWriteFailed);',
     ),
     filename: 'src/sample.test.ts',

@@ -3,20 +3,16 @@
 <when>
 
 - The checks of the plan are done.
-- Or the newest marker is an approving plan verdict, and the move of its label did not land.
 
 </when>
 
 <do>
 
-- When the newest marker is already an approving plan verdict, and the plan concludes `Not needed` or the verdict answers a <fact>tracker.markers:verified</fact> marker: the close did not land. Post the approving verdict again and add the effect `close-issue`, as `ai-sdlc/responsibilities/plan-review/approve-a-not-needed-plan.md` or `ai-sdlc/responsibilities/plan-review/confirm-a-verification.md` says. Do not review the plan again. Add no effect `swap-state-label`. Skip the rest of this list, and go back to your task.
-- When the newest marker is already an approving plan verdict of another plan: post no verdict and no follow-up issue. Add the effect `swap-state-label` from the label of the issue (`plan` or `plan-review`) to `red`, or to `green` when the plan lists no RED files, with the row `plan-verdict-swap-repair`. The outcome is `handed-off` with the release reason `handoff`. Skip the rest of this list, and go back to your task.
-- Add one effect `comment` with the verdict marker for this review, with its round. Its first three lines are the three lines of `ai-sdlc/common-knowledge/review/reviews-and-verdicts.md`, the `stage=plan-review` line included. The test-scope check finds the approving verdict of a plan by that line. Without it, RED gets the scope of an older verdict, and the red-files block of the plan is not read.
-- A finding about the text of the plan is always a `[note]` line of the verdict, and it goes into no issue. Samples: the `base refresh:` line, the When of a criterion, a wrong count that no step writes.
-- You approve: put each other finding that is not critical, and that needs a change of a repository file, into one follow-up issue with the effect `file-issue`. When there is none, file no issue. You request changes: write each such finding as a `[note]` line, and file no follow-up issue. `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md` holds the cases.
-- When you approve a plan that lists no RED files: add the effect `swap-state-label` from `plan-review` to `green`, with the row `plan-approve-no-red`, not to `red`. GREEN opens the PR without tests.
-- When you approve a plan that lists RED files: add the effect `swap-state-label` from `plan-review` to `red`, with the row `plan-approve`. Add no second verdict. The reviewer swaps the label, not the planner. The outcome is `handed-off` with the release reason `handoff`.
-- When you do not approve: add no effect `swap-state-label` here. The next route adds it and ends the run.
+- Post one verdict comment for this review, with its round. Its first three lines are the three lines of `ai-sdlc/common-knowledge/review/reviews-and-verdicts.md`, the `stage=plan-review` line included. The test-scope check finds the approving verdict of a plan by that line. Without it, RED gets the scope of an older verdict, and the red-files block of the plan is not read.
+- Put the findings that are not critical into one follow-up issue. When each finding is critical, file no follow-up issue, and say so in the verdict.
+- When you approve a plan that lists no RED files: swap `stage:plan-review` to `stage:green` (I09), not to `stage:red`. GREEN opens the PR without tests.
+- When you approve: swap `stage:plan-review` to `stage:red` with <action>tracker:swap-state-label</action>, and read the labels back. After a missed swap, the old label can be `stage:plan`: swap the stage label that is there. Post no second verdict. The reviewer swaps the label, not the planner. Then release the claim.
+- When you do not approve: keep the claim. The next route moves the label and releases it.
 
 </do>
 

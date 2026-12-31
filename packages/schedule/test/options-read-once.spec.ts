@@ -40,7 +40,7 @@ describe('schedule/retry options are read once at the call (PC-019)', () => {
     Reflect.set(options, 'delay', 5000);
     const pending = run(target, {}, { clock });
     await flush();
-    expect(clock.pending()).toEqual([250]);
+    expect(clock.pending).toEqual([250]);
     await clock.advance(250);
     expect(await pending).toEqual({ kind: 'failure', error: 'x' });
     expect(subject.runs()).toBe(2);

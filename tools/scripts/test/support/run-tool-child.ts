@@ -1,6 +1,5 @@
 import { writeSync } from 'node:fs';
 import { NamedError, op } from '@better-effect/core';
-import { DEFAULT_CLOCK, DEFAULT_SIGNALS } from '@better-effect/kernel';
 import { runTool } from '../../../../packages/tools/entry/src/index.ts';
 import type { ToolFailure, ToolInput } from '../../../../packages/tools/entry/src/index.ts';
 
@@ -8,7 +7,6 @@ const SCENARIO_VARIABLE = 'RUN_TOOL_SCENARIO';
 const CODE_VARIABLE = 'RUN_TOOL_CODE';
 const MAIN_RAN_MARKER = 'main-ran';
 const UNKNOWN_SCENARIO_EXIT = 99;
-const INTERRUPTED_WAIT_MS = 20_000;
 
 class FailureA extends NamedError('FailureA')<{ readonly message: string }> {}
 class FailureB extends NamedError('FailureB')<{ readonly message: string }> {}
@@ -77,53 +75,6 @@ function startListeners(): void {
   );
 }
 
-function startDefaultSignals(): void {
-  runTool(
-    op('defaultSignals')(async () => {
-      await Promise.resolve();
-      write(1, JSON.stringify(listenerCounts()));
-    }),
-    {},
-    { signals: DEFAULT_SIGNALS },
-  );
-}
-
-function interruptSelf(): void {
-  process.kill(process.pid, 'SIGINT');
-}
-
-function startInterrupted(): void {
-  runTool(
-    op('interrupted')(async (context) => {
-      interruptSelf();
-      await DEFAULT_CLOCK.sleep(INTERRUPTED_WAIT_MS, { signal: context.signal });
-    }),
-    {},
-    { signals: DEFAULT_SIGNALS },
-  );
-}
-
-function startOwnText(): void {
-  runTool(
-    op<{ errors: FailureA }>('ownText')(async (context) => {
-      await Promise.resolve();
-      write(1, 'own-output');
-      write(2, 'own-failure');
-      return context.fail(new FailureA({ message: 'a-marker' }));
-    }),
-    { FailureA: 2 },
-    { report: false },
-  );
-}
-
-function startOwnTextDefect(): void {
-  runTool(
-    op('ownTextDefect')(async () => Promise.reject(new TypeError('defect-marker'))),
-    {},
-    { report: false },
-  );
-}
-
 const SCENARIOS: Readonly<Record<string, () => void>> = Object.freeze({
   ok: () => {
     runTool(
@@ -149,10 +100,6 @@ const SCENARIOS: Readonly<Record<string, () => void>> = Object.freeze({
   },
   'bad-code': startRejectedCode,
   listeners: startListeners,
-  'default-signals': startDefaultSignals,
-  interrupted: startInterrupted,
-  'own-text': startOwnText,
-  'own-text-defect': startOwnTextDefect,
 });
 
 const start = SCENARIOS[process.env[SCENARIO_VARIABLE] ?? ''];

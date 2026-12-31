@@ -8,6 +8,7 @@ import {
   betterEffectNamespaces,
   isBeCall,
 } from '../kit/better-effect-imports.ts';
+import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isImportedCallee } from '../kit/imports.ts';
@@ -166,7 +167,14 @@ export const noRetryIfRule: YagniRule = Object.freeze(
     },
     defaultOptions: [],
     createOnce: (context) => {
-      let isScheduleRetry: (call: NodeRecord) => boolean = () => false;
+      let names: ReadonlyMap<string, BeName> = new Map();
+      let namespaces: ReadonlyMap<string, string> = new Map();
+
+      const isScheduleRetry = (call: NodeRecord): boolean => {
+        const callee = call['callee'];
+        if (!isBeCall(call, names, namespaces, 'schedule', 'retry')) return false;
+        return isRecord(callee) && isImportedCallee(context, callee);
+      };
 
       const report = (found: Predicate, fits: boolean): void => {
         const node = asNode(found.key);
@@ -188,16 +196,8 @@ export const noRetryIfRule: YagniRule = Object.freeze(
 
       return {
         Program(program: Node): void {
-          const names = betterEffectNames(program);
-          const namespaces = betterEffectNamespaces(program);
-          isScheduleRetry = (call) => {
-            const callee = call['callee'];
-            return (
-              isRecord(callee) &&
-              isBeCall(call, names, namespaces, 'schedule', 'retry') &&
-              isImportedCallee(context, callee)
-            );
-          };
+          names = betterEffectNames(program);
+          namespaces = betterEffectNamespaces(program);
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);

@@ -44,7 +44,6 @@ export type RuleName =
   | "no-leaked-secret"
   | "no-unlisted-secret"
   | "no-dynamic-span-name"
-  | "no-race-with-sleep"
   | "no-unmapped-failure"
   | "no-leaky-failure-body"
   | "name-your-ops"
@@ -71,10 +70,7 @@ export interface RuleMeta {
   readonly id: RuleName;
   /** 1 = recommended set of D-37, 2 = proposed addition (⚑ Q-API-lint-02). */
   readonly tier: 1 | 2;
-  /**
-   * Level of the rule in `configs.recommended` and `configs["recommended-type-checked"]`. It is an
-   * error in `strict`, `strict-type-checked` and `migrate-from-effect`, and a warning in `adopt`.
-   */
+  /** Level used when the rule is enabled by `configs.all` (and by `configs.recommended` for tier 1). */
   readonly severity: Exclude<Severity, "off">;
   readonly needs: RuleNeeds;
   readonly fix: FixKind;
@@ -88,7 +84,7 @@ export interface RuleMeta {
   readonly fixMessage: string;
   /**
    * Presets other than tier that hold the rule. `"migrate-from-effect"`: on only in code that came
-   * from Effect (the preset `configs["migrate-from-effect"]`), in no other preset.
+   * from Effect (the preset `configs["migrate-from-effect"]`), not in `recommended`, `all` or `strict`.
    */
   readonly only?: "migrate-from-effect";
 }
@@ -114,11 +110,11 @@ export interface RuleOptions {
   };
   "no-suspicious-duration": {
     /** Smallest literal (ms) that is accepted without a separator-style hint. Default 50; 0 is always accepted. */
-    readonly minimum?: number;
+    readonly minMs?: number;
   };
   "no-ambient-clock": {
-    /** Which ambient sources to flag inside an op body. Default all. */
-    readonly sources?: readonly ("Date.now" | "new Date" | "setTimeout" | "setInterval" | "Math.random" | "crypto.randomUUID" | "crypto.getRandomValues")[];
+    /** Which ambient sources to flag inside an op body. Default all four. */
+    readonly sources?: readonly ("Date.now" | "new Date" | "setTimeout" | "Math.random")[];
   };
   "no-undisposed-handle": {
     /** Extra factories whose result must be bound with `using` or `await using`. Name -> which keyword. */
@@ -196,19 +192,15 @@ export interface BetterEffectLintPlugin {
   readonly configs: {
     /** Tier 1 rules (D-37) at their default severity. */
     readonly recommended: readonly FlatConfigEntry[];
-    /** `recommended` plus the rules that need type information. */
-    readonly "recommended-type-checked": readonly FlatConfigEntry[];
-    /** Tier 1 and tier 2 rules, with every warning raised to error (for CI). */
+    /** Tier 1 and tier 2 rules at their default severity. */
+    readonly all: readonly FlatConfigEntry[];
+    /** `all`, with every warning raised to error (for CI). */
     readonly strict: readonly FlatConfigEntry[];
-    /** `strict` plus the rules that need type information. */
-    readonly "strict-type-checked": readonly FlatConfigEntry[];
     /**
-     * For code that came from Effect: the one preset with the rules marked `only: "migrate-from-effect"`
+     * For code that came from Effect: `all` plus the rules marked `only: "migrate-from-effect"`
      * (today `race-semantics`). "Done" for a migration is zero findings under this preset (DL-56).
      */
     readonly "migrate-from-effect": readonly FlatConfigEntry[];
-    /** The rules of `strict`, each a warning, for code that adopts the plugin step by step. */
-    readonly adopt: readonly FlatConfigEntry[];
   };
 }
 

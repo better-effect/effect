@@ -4,6 +4,7 @@ import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import { descendantsOf } from '../migrate-services/edits.ts';
+import { programOf } from './hoist.ts';
 import { effectRunnerOf } from './runner.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -36,44 +37,34 @@ function declaredMemo(node: NodeRecord, bindings: Bindings): string | undefined 
   return node['type'] === 'VariableDeclarator' ? memoBoundName(node) : undefined;
 }
 
-export type MemoNames = () => ReadonlySet<string>;
-
-function scanMemoNames(program: NodeRecord, bindings: Bindings): ReadonlySet<string> {
-  const declared = new Map<string, number>();
-  const memos = new Set<string>();
-  for (const node of descendantsOf(program)) {
-    const bound = node['type'] === 'VariableDeclarator' ? declaredName(node) : undefined;
-    if (bound !== undefined) declared.set(bound, (declared.get(bound) ?? 0) + 1);
-    const memo = declaredMemo(node, bindings);
-    if (memo !== undefined) memos.add(memo);
+function memoNamesOf(program: NodeRecord, bindings: Bindings): ReadonlySet<string> {
+  const all = descendantsOf(program);
+  const declared = all.flatMap((node) =>
+    node['type'] === 'VariableDeclarator' ? [declaredName(node)] : [],
+  );
+  const names = new Set<string>();
+  for (const node of all) {
+    const name = declaredMemo(node, bindings);
+    if (name !== undefined && declared.filter((other) => other === name).length === 1) {
+      names.add(name);
+    }
   }
-  return new Set([...memos].filter((name) => declared.get(name) === 1));
+  return names;
 }
 
-export function memoNamesOnce(program: NodeRecord, bindings: Bindings): MemoNames {
-  let names: ReadonlySet<string> | undefined;
-  return () => {
-    names ??= scanMemoNames(program, bindings);
-    return names;
-  };
-}
-
-function memoNamed(node: unknown, memoNames: MemoNames): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'Identifier') return undefined;
+function memoNamed(node: unknown, call: NodeRecord, bindings: Bindings): string | undefined {
+  const program = programOf(call);
+  if (!isRecord(node) || node['type'] !== 'Identifier' || program === undefined) return undefined;
   const name = String(node['name']);
-  return memoNames().has(name) ? name : undefined;
+  return memoNamesOf(program, bindings).has(name) ? name : undefined;
 }
 
-export function cacheGetMemoOf(
-  call: NodeRecord,
-  bindings: Bindings,
-  memoNames: MemoNames,
-): string | undefined {
+export function cacheGetMemoOf(call: NodeRecord, bindings: Bindings): string | undefined {
   const args = nodesOf(call['arguments']);
   const isGet = isMember(effectMemberOf(call['callee'], bindings), 'Cache', 'get');
-  return isGet && args.length === 2 ? memoNamed(args[0], memoNames) : undefined;
+  return isGet && args.length === 2 ? memoNamed(args[0], call, bindings) : undefined;
 }
 
-export function memoCallOf(call: NodeRecord, memoNames: MemoNames): string | undefined {
-  return memoNamed(call['callee'], memoNames);
+export function memoCallOf(call: NodeRecord, bindings: Bindings): string | undefined {
+  return memoNamed(call['callee'], call, bindings);
 }

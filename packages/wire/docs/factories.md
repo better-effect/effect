@@ -1,6 +1,6 @@
 # Factories
 
-A record with one factory for each dependency of `D`, where each factory receives all of `D`.
+No summary yet.
 
 ```dts
 export type Factories<D, E = never> = {

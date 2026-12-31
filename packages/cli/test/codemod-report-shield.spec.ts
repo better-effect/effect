@@ -15,7 +15,6 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { isRecord } from './support/json-read.ts';
 
 afterAll(cleanupProjects);
 
@@ -42,7 +41,10 @@ const FILES: Readonly<Record<string, string>> = {
 
 const REGION_FILES = ['src/namespace.ts', 'src/named.ts'] as const;
 const REGION_KEY = 'Effect.uninterruptible';
-const SHIELD_IMPORT = "import { shield } from '@better-effect/core';";
+const SHIELD_IMPORT = "import { shield } from '@better-effect/kit/core';";
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
 
 const isStrings = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');

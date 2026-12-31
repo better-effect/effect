@@ -4,162 +4,53 @@
 
 ```ts
 
-import type { Clock } from '@better-effect/core';
-import { KeyValueStore } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
-// @public
+// @public (undocumented)
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
     // (undocumented)
     readonly capacity?: number;
     // (undocumented)
-    readonly clock?: Clock;
-    // (undocumented)
     readonly inFlight?: 'share' | 'separate';
-    // (undocumented)
-    readonly persist?: MemoPersistOptions<A, E>;
     // (undocumented)
     readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
 }
 
-// @public
-export function batch<K, V, E = never>(loader: BatchLoader<K, V, E>, options?: BatchOptions<K>): (key: K) => Op<V, E>;
-
-// @public
-export type BatchLoader<K, V, E> = (keys: readonly K[], context: BatchLoaderContext) => PromiseLike<BatchLoaderResult<V, E>>;
-
-// @public
-export interface BatchLoaderContext {
-    // (undocumented)
-    readonly clock?: Clock;
-    // (undocumented)
-    readonly random?: () => number;
-    // (undocumented)
-    readonly signal: AbortSignal;
-}
-
-// @public
-export type BatchLoaderResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
-
-// @public
-export interface BatchOptions<K> {
-    // (undocumented)
-    readonly key?: (key: K) => MemoKey;
-    // (undocumented)
-    readonly maxBatch?: number;
-    // (undocumented)
-    readonly window?: number;
-}
-
-// @public
-export const DEFAULT_BATCH_WINDOW = 0;
-
-// @public
-export const DEFAULT_MAX_BATCH: number;
-
-// @public
+// @public (undocumented)
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_MEMO_IN_FLIGHT = "share";
 
-// @public
+// @public (undocumented)
 export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly [] ? undefined : Args[0];
 
-// @public
+// @public (undocumented)
 export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 
-export { KeyValueStore }
-
-// @public
+// @public (undocumented)
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(factory: (...args: Args) => Op<A, E, R>, options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & {
     readonly key: (...args: Args) => K;
-}): Memoized<Args, A, E, R, K>;
+}): Memoized<Args, A, E, R>;
 
-// @public
+// @public (undocumented)
 export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R>(factory: (...args: Args) => Op<A, E, R>, options?: BaseMemoOptions<NoInfer<A>, NoInfer<E>, DefaultKey<Args>> & {
     readonly key?: undefined;
-}): Memoized<Args, A, E, R, DefaultKey<Args>>;
+}): Memoized<Args, A, E, R>;
 
-// @public
-export interface Memoized<Args extends readonly unknown[], A, E, R, K extends MemoKey = Extract<DefaultKey<Args>, MemoKey>> {
-    // (undocumented)
-    (...args: Args): Op<A, E, R>;
-    // (undocumented)
-    readonly has: (...key: KeyArg<K>) => boolean;
-    // (undocumented)
-    readonly invalidate: (...key: KeyArg<K>) => void;
-    // (undocumented)
-    readonly invalidateAll: () => void;
-    // (undocumented)
-    readonly invalidateIf: (predicate: (key: K, result: Result<A, E>) => boolean) => void;
-    // (undocumented)
-    readonly peek: (...key: KeyArg<K>) => Result<A, E> | undefined;
-    // (undocumented)
-    readonly refresh: (...args: Args) => Op<A, E, R>;
-    // (undocumented)
-    readonly set: (key: K, value: A) => void;
-    // (undocumented)
-    readonly size: number;
-}
+// @public (undocumented)
+export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
 
-// @public
+// @public (undocumented)
 export type MemoKey = string | number | bigint | boolean | null | undefined;
 
-// @public
+// @public (undocumented)
 export type MemoOptions<Args extends readonly unknown[], A, E, K extends MemoKey = MemoKey> = BaseMemoOptions<A, E, K> & (Args extends readonly [] ? {
     readonly key?: undefined;
 } : {
     readonly key: (...args: Args) => K;
 });
-
-// @public
-export interface MemoPersistOptions<A, E> {
-    // (undocumented)
-    readonly failure?: StandardSchemaLike<E>;
-    // (undocumented)
-    readonly namespace: string;
-    // (undocumented)
-    readonly store: KeyValueStore<StoredEntry>;
-    // (undocumented)
-    readonly value: StandardSchemaLike<A>;
-}
-
-// @public
-export interface StandardSchemaLike<Out> {
-    // (undocumented)
-    readonly '~standard': {
-        readonly version: 1;
-        readonly vendor: string;
-        readonly validate: (value: unknown) => {
-            readonly value: Out;
-            readonly issues?: undefined;
-        } | {
-            readonly issues: readonly unknown[];
-        } | Promise<{
-            readonly value: Out;
-            readonly issues?: undefined;
-        } | {
-            readonly issues: readonly unknown[];
-        }>;
-        readonly types?: {
-            readonly input: unknown;
-            readonly output: Out;
-        } | undefined;
-    };
-}
-
-// @public
-export type StoredEntry = {
-    readonly kind: 'ok';
-    readonly value: unknown;
-    readonly expiresAt: number | null;
-} | {
-    readonly kind: 'failure';
-    readonly error: unknown;
-    readonly expiresAt: number | null;
-};
 
 // (No @packageDocumentation comment for this package)
 

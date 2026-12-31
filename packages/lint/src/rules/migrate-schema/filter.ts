@@ -1,11 +1,6 @@
 import { childNodes, isRecord, nodesOf, rangeOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { unwrapped } from '../../kit/local-binding.ts';
 import { childOf, listOf } from '../../kit/node-guards.ts';
-
-const ARROW_AND_OPENING = Object.freeze(
-  /=>(?:[\s(]|\/\*[^*]*\*+(?:[^*/][^*]*\*+)*\/|\/\/[^\n\r\u2028\u2029]*[\n\r\u2028\u2029])*$/u,
-);
 
 export interface FilterParts {
   readonly fn: string;
@@ -17,8 +12,6 @@ function literalText(text: string, node: unknown): string | undefined {
   const [start, end] = rangeOf(node);
   return text.slice(start, end);
 }
-
-const SHORT_CIRCUIT = '||';
 
 interface Condition {
   readonly test: NodeRecord;
@@ -43,25 +36,14 @@ function ternaryCondition(text: string, body: NodeRecord): Condition | undefined
 }
 
 function conditionAndMessage(text: string, body: NodeRecord): Condition | undefined {
-  if (body['type'] === 'LogicalExpression' && body['operator'] === SHORT_CIRCUIT) {
+  if (body['type'] === 'LogicalExpression' && body['operator'] === '||') {
     return orCondition(text, body);
   }
   return body['type'] === 'ConditionalExpression' ? ternaryCondition(text, body) : undefined;
 }
 
-function isSynchronous(fn: NodeRecord): boolean {
-  return fn['async'] !== true && fn['generator'] !== true;
-}
-
-export function fallbackFilterMessage(call: NodeRecord, throws: boolean): string {
-  const fn = unwrapped(nodesOf(call['arguments'])[0]);
-  if (fn !== undefined && !isSynchronous(fn)) return 'fallbackFilterAsyncOrGenerator';
-  return throws ? 'fallbackFilterThrows' : 'fallbackFilter';
-}
-
 export function filterParts(text: string, fn: unknown): FilterParts | undefined {
-  if (!isRecord(fn) || fn['type'] !== 'ArrowFunctionExpression' || !isSynchronous(fn))
-    return undefined;
+  if (!isRecord(fn) || fn['type'] !== 'ArrowFunctionExpression') return undefined;
   const body = fn['body'];
   if (!isRecord(body) || body['type'] === 'BlockStatement') return undefined;
   const parts = conditionAndMessage(text, body);
@@ -70,7 +52,7 @@ export function filterParts(text: string, fn: unknown): FilterParts | undefined 
   const [fnStart] = rangeOf(fn);
   const [bodyStart] = rangeOf(body);
   const [testStart, testEnd] = rangeOf(parts.test);
-  const head = text.slice(fnStart, bodyStart).replace(ARROW_AND_OPENING, '=> ');
+  const head = text.slice(fnStart, bodyStart).replace(/\(\s*$/, '');
   return {
     fn: `${head}${text.slice(testStart, testEnd)}`,
     message: parts.message,
@@ -82,6 +64,7 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
   'FunctionExpression',
   'FunctionDeclaration',
 ]);
+const SHORT_CIRCUIT = '||';
 
 function isMessage(node: unknown): boolean {
   if (!isRecord(node)) return false;
@@ -163,7 +146,7 @@ function isWrappable(fn: NodeRecord | undefined): fn is NodeRecord {
     fn['type'] === 'FunctionDeclaration'
   )
     return false;
-  return isSynchronous(fn);
+  return fn['async'] !== true && fn['generator'] !== true;
 }
 
 function wrapper(typed: string, fnText: string, type: string | undefined, indent: string): string {

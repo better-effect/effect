@@ -2,7 +2,7 @@
  * Examples for recipe-ai.md §6. Compiled with the real `ai` 7.0.184, `@ai-sdk/otel` 1.0.184,
  * `@modelcontextprotocol/server` / `-client` 2.4.0, `valibot` 1.5.0 and `@valibot/to-json-schema` 1.8.0
  * (phase2/scripts/api-ai/tc). Conventions: `zod/mini` (`z.`, DL-104), curried `decode(schema)(input)`,
- * `settle(op)` → `{ kind }`, `withSpan('name', op)`, `lease.adopt(…)` (DL-110), no public `flatMap`.
+ * `settle(op)` → `{ kind }`, `traced('name', op)`, `lease.adopt(…)` (DL-110), no public `flatMap`.
  * In published docs the relative imports read `@better-effect/<pkg>`.
  */
 import { Output, isStepCount, registerTelemetry, type EmbeddingModel, type LanguageModel, type ModelMessage } from "ai";
@@ -15,15 +15,15 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/server";
 import type { Client } from "@modelcontextprotocol/client";
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 import { NamedError, airlock, ok, op, recover, run, scope, unwrap } from "./core.js";
 import { retry } from "./schedule.js";
 import { batch } from "./cache.js";
 import { decode } from "./schema.js";
-import { withSpan } from "./otel.js";
+import { traced } from "./otel.js";
 import { lazy } from "./wire.js";
-import { embed, generate, toTool, stream, toAiFailure, type AiFailure, type ModelDeps } from "./recipe-ai.js";
-import { McpToolError, toMCPTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
+import { embed, generate, opTool, stream, toAiFailure, type AiFailure, type ModelDeps } from "./recipe-ai.js";
+import { McpToolError, mcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
 
 // ── Example 1: structured output, retry by tag, history checked on the way in ──
 // Composition root, once: `registerTelemetry(new OpenTelemetry())` (GenAI spans, ⚑ D-58 / Q-C07-05).
@@ -43,12 +43,12 @@ const judgeOnce = (stored: unknown) =>
 
 const judge = (stored: unknown) => {
   const once = judgeOnce(stored);
-  return withSpan(
+  return traced(
     "refund.judge",
     retry(once, {
       times: 3,
       retryOnError: ["AiRateLimited", "AiUnavailable", "AiInvalidOutput"],
-      policy: ({ error, attempt }) => (error?.name === "AiRateLimited" ? error.retryAfter : undefined) ?? 250 * 2 ** attempt,
+      policy: ({ error, attempt }) => (error?.name === "AiRateLimited" ? error.retryAfterMs : undefined) ?? 250 * 2 ** attempt,
     }),
   );
 };
@@ -66,7 +66,7 @@ const getInvoice = (id: string) =>
 const supportAnswer = (question: string, billing: Billing) =>
   op<{ errors: AiFailure; deps: ModelDeps }>("supportAnswer")(async ({ use }) => {
     const tools = {
-      getInvoice: toTool(
+      getInvoice: opTool(
         { description: "Look up one invoice by id", inputSchema: z.toJSONSchema(z.object({ id: z.string() })), op: ({ id }) => getInvoice(id) },
         { deps: { billing }, failures: { InvoiceNotFound: (e) => "There is no invoice " + e.id + "." } },
       ),
@@ -86,17 +86,20 @@ const streamAnswer = (prompt: string, write: (chunk: string) => void) =>
     return await parts.responseMessages; // append to the caller-owned history
   });
 
-// At the edge: a failure and an abort become values; only a defect is thrown.
+// At the edge: see every ending without throwing.
 async function edge(model: LanguageModel) {
   const outcome = await run(streamAnswer("Hello", (s) => process.stdout.write(s)), { model });
-  if (outcome.kind === "failure") return outcome.error.name; // one of the eight tags
-  if (outcome.kind === "aborted") return "aborted";
-  return unwrap(outcome).length; // a defect is thrown again, the same object
+  switch (outcome.kind) {
+    case "ok": return outcome.value.length;
+    case "failure": return outcome.error.name; // one of the eight tags
+    case "defect": throw outcome.defect;
+    case "aborted": return "aborted";
+  }
 }
 
 // ── Example 4: embeddings, coalesced across callers with `batch` ──
 const embedOneWith = (embedder: EmbeddingModel) =>
-  batch(async (texts: readonly string[], { signal }) => {
+  batch(async (texts: readonly string[], signal) => {
     const r = await run(embed(texts), { embedder }, { signal });
     return r.kind === "ok" ? ok(r.value.embeddings.map((vector) => ok(vector))) : r; // failure, defect, aborted pass through (DL-27)
   }, { maxBatch: 64 });
@@ -116,7 +119,7 @@ const buildServer = (billing: Billing) => {
   server.registerTool(
     "get_invoice",
     { description: "Look up one invoice by id", inputSchema: z.toJSONSchema(z.object({ id: z.string() })) },
-    toMCPTool((input: { id: string }) => getInvoice(input.id), {
+    mcpTool((input: { id: string }) => getInvoice(input.id), {
       deps: { billing },
       failures: { InvoiceNotFound: (e) => "No invoice " + e.id },
       name: "get_invoice",

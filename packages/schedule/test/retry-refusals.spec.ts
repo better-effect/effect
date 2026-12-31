@@ -43,18 +43,18 @@ describe('schedule/retry-refusals', () => {
     );
   });
 
-  it('[s2-only] two runs of one retry on two fake clocks each wait on their own clock', async () => {
+  it('[s2-only] [regression] two runs of one retry on two fake clocks each wait on their own clock', async () => {
     const retried = retry(flaky, { times: 1, delay: RETRY_DELAY_MS });
     const first = fakeClock();
     const second = fakeClock();
     const firstRun = run(retried, {}, { clock: first });
     const secondRun = run(retried, {}, { clock: second });
     await flush();
-    expect(first.pending()).toEqual([RETRY_DELAY_MS]);
-    expect(second.pending()).toEqual([RETRY_DELAY_MS]);
+    expect(first.pending).toEqual([RETRY_DELAY_MS]);
+    expect(second.pending).toEqual([RETRY_DELAY_MS]);
     await first.advance(RETRY_DELAY_MS);
     expect(await firstRun).toEqual({ kind: 'ok', value: 'done' });
-    expect(second.pending()).toEqual([RETRY_DELAY_MS]);
+    expect(second.pending).toEqual([RETRY_DELAY_MS]);
     await second.advance(RETRY_DELAY_MS);
     expect(await secondRun).toEqual({ kind: 'ok', value: 'done' });
   });

@@ -1,11 +1,12 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, descendantNodes, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreNames, coreNamespaces, enclosingFunction, opBodyAt } from '../kit/core-ops.ts';
+import { coreNames, enclosingFunction, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import {
   containsClockRead,
   memberReadsIn,
@@ -80,7 +81,7 @@ function createNoHandRolledCacheRule(): YagniRule {
     createOnce: (context) => ({
       Program(program: Node): void {
         const names = coreNames(program);
-        if (names.size === 0 && coreNamespaces(program).size === 0) return;
+        if (names.size === 0) return;
         const visit = (node: NodeRecord): void => {
           check(context, node, names);
           for (const child of childNodes(node)) visit(child);
@@ -91,4 +92,6 @@ function createNoHandRolledCacheRule(): YagniRule {
   });
 }
 
-export const noHandRolledCacheRule: YagniRule = Object.freeze(createNoHandRolledCacheRule());
+export const noHandRolledCacheRule: YagniRule = Object.freeze(
+  withEslintCreate(RULE_NAME, createNoHandRolledCacheRule()),
+);

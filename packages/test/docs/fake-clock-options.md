@@ -1,6 +1,6 @@
 # FakeClockOptions
 
-The options of `fakeClock`: the start time, and whether its sleeps are virtual or real.
+No summary yet.
 
 ```dts
 export interface FakeClockOptions {

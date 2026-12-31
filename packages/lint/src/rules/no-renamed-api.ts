@@ -7,6 +7,7 @@ import { declaredNames } from '../kit/emitted-names.ts';
 import { RENAMED_API } from '../kit/renamed-api.ts';
 import type { RenamedApi } from '../kit/renamed-api.ts';
 import { listOf } from '../kit/node-guards.ts';
+import { packageSource } from '../kit/package-source.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
@@ -18,7 +19,8 @@ function nameOf(value: unknown): string | undefined {
 
 function sourceOf(declaration: NodeRecord): string | undefined {
   const source = declaration['source'];
-  return isRecord(source) && typeof source['value'] === 'string' ? source['value'] : undefined;
+  const value = isRecord(source) ? packageSource(source['value']) : undefined;
+  return typeof value === 'string' ? value : undefined;
 }
 
 function rowFor(source: string | undefined, name: string | undefined): RenamedApi | undefined {

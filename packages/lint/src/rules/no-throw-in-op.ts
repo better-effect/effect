@@ -1,33 +1,25 @@
-import type { Fixer, Node, Scope } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nameOrValueOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { childOf, listOf } from '../kit/node-guards.ts';
-import { accessOfParam, coreNames, emptyParens, isOpBody } from '../kit/core-ops.ts';
+import {
+  accessOfParam,
+  coreNames,
+  emptyParens,
+  isFunctionNode,
+  isOpBody,
+} from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { addToObjectPattern } from '../kit/edits.ts';
 import type { Edit } from '../kit/edits.ts';
-import {
-  importDeclarations,
-  importedLocalNames,
-  resolvesToImport,
-  scopeOf,
-  variableNamed,
-} from '../kit/imports.ts';
-import { isJavaScriptFile } from '../kit/javascript-file.ts';
+import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
 import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
+import { packageSource } from '../kit/package-source.ts';
 import { messagesOf } from '../catalogue.ts';
-import { declaredPanic, panicImports } from './no-throw-in-op/declared-panic.ts';
-import type { PanicImports } from './no-throw-in-op/declared-panic.ts';
-import { nearestFunction } from './no-throw-in-op/nearest-function.ts';
 
 export const DEFAULT_TAGGED_MODULES: readonly string[] = Object.freeze([]);
-
-interface UnreachableAccess {
-  readonly text: string;
-  readonly importAfter?: NodeRecord;
-}
 
 function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
   const classes = new Map<string, NodeRecord>();
@@ -93,6 +85,16 @@ function taggedClasses(
   return tagged;
 }
 
+function nearestFunction(node: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(node);
+  while (current !== undefined) {
+    if (isFunctionNode(current)) return current;
+    if (current['type'] === 'ClassBody') return undefined;
+    current = parentOf(current);
+  }
+  return undefined;
+}
+
 function rethrowsCatchParameter(
   statement: NodeRecord,
   argument: NodeRecord,
@@ -117,7 +119,7 @@ function isCoreValueImport(statement: unknown): statement is NodeRecord {
   const source = statement['source'];
   return (
     isRecord(source) &&
-    source['value'] === '@better-effect/core' &&
+    packageSource(source['value']) === '@better-effect/core' &&
     statement['importKind'] !== 'type' &&
     Array.isArray(statement['specifiers'])
   );
@@ -186,7 +188,7 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
       ],
       docs: {
         description:
-          'Report a throw, or a panic of a declared failure, in an op body; return the failure with fail or call unreachable.',
+          'Report a throw inside an op body; return the failure with fail or call unreachable.',
       },
       messages: messagesOf('no-throw-in-op'),
     },
@@ -198,7 +200,6 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
       let tagged: ReadonlySet<string> = new Set();
       let importedFromModules: ReadonlySet<string> = new Set();
       let lastImport: NodeRecord | undefined;
-      let panics: PanicImports = { names: new Map(), namespaces: new Map() };
 
       const failAccess = (
         fixer: Fixer,
@@ -225,21 +226,22 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         return { text: 'fail', edits: [addToObjectPattern(fixer, first, 'fail')] };
       };
 
-      const isFreeName = (scope: Scope | null, name: string): boolean =>
-        variableNamed(scope, name) === undefined &&
-        context.sourceCode.scopeManager.globalScope?.through.some(
-          (use) => use.identifier.name === name,
-        ) !== true;
-
-      const unreachableAccess = (statement: NodeRecord): UnreachableAccess | undefined => {
-        const scope = scopeOf(context, statement);
-        const locals = [...names.keys()].filter((local) => names.get(local) === 'unreachable');
-        const text = locals.find((local) => resolvesToImport(scope, local));
-        if (text !== undefined) return { text };
-        if (locals.length > 0 || lastImport === undefined) return undefined;
-        return isFreeName(scope, 'unreachable')
-          ? { text: 'unreachable', importAfter: lastImport }
-          : undefined;
+      const unreachableAccess = (
+        fixer: Fixer,
+      ):
+        | {
+            readonly text: string;
+            readonly edits: readonly ReturnType<Fixer['insertTextAfterRange']>[];
+          }
+        | undefined => {
+        for (const [local, imported] of names) {
+          if (imported === 'unreachable') return { text: local, edits: [] };
+        }
+        if (lastImport === undefined) return undefined;
+        return {
+          text: 'unreachable',
+          edits: [fixer.insertTextAfterRange(span(lastImport), ', unreachable')],
+        };
       };
 
       const returnFailSuggestions = (
@@ -268,16 +270,14 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
           : [];
 
       const callUnreachableSuggestion = (
-        { text, importAfter }: UnreachableAccess,
         range: [number, number],
         replacement: (access: string) => string,
       ) => ({
         messageId: 'callUnreachable',
         fix: (fixer: Fixer) => {
-          const call = fixer.replaceTextRange(range, replacement(text));
-          return importAfter === undefined
-            ? [call]
-            : [fixer.insertTextAfterRange(span(importAfter), ', unreachable'), call];
+          const access = unreachableAccess(fixer);
+          if (access === undefined) return [];
+          return [...access.edits, fixer.replaceTextRange(range, replacement(access.text))];
         },
       });
 
@@ -286,7 +286,6 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         fn: NodeRecord,
         className: string,
       ): readonly Edit[] => {
-        if (isJavaScriptFile(context.filename)) return [];
         const declaration = tagged.has(className) ? classes.get(className) : undefined;
         if (declaration === undefined) return [];
         const callee = childOf(argument, 'callee');
@@ -314,9 +313,9 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
             declarationOf(argument, fn, className),
           );
         }
-        if (!isPlainErrorCall(argument, className)) return [];
-        const unreachable = unreachableAccess(asRecord(node));
-        if (unreachable === undefined) return [];
+        const canCallUnreachable =
+          lastImport !== undefined || [...names.values()].includes('unreachable');
+        if (!canCallUnreachable || !isPlainErrorCall(argument, className)) return [];
         const args: readonly unknown[] = Array.isArray(argument['arguments'])
           ? argument['arguments']
           : [];
@@ -324,7 +323,6 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         const messageText = isRecord(first) ? context.sourceCode.getText(asNode(first)) : '';
         return [
           callUnreachableSuggestion(
-            unreachable,
             range,
             (access) => `return ${access}(${messageText})${semicolon}`,
           ),
@@ -344,20 +342,6 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         });
       };
 
-      const checkPanic = (node: Node): void => {
-        const found = declaredPanic(context, asRecord(node), names, panics);
-        if (found === undefined) return;
-        const { callee, fn, beforeFail } = found;
-        context.report({
-          node,
-          messageId: 'panicInOp',
-          suggest:
-            beforeFail === undefined
-              ? []
-              : returnFailSuggestions(callee, fn, (access) => `${beforeFail}${access}`, []),
-        });
-      };
-
       return {
         before(): void {
           const [options] = readOptions<readonly [{ readonly taggedModules: readonly string[] }]>(
@@ -372,10 +356,8 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
           tagged = taggedClasses(classes, names);
           importedFromModules = importedFrom(program, modules);
           lastImport = lastCoreSpecifier(program);
-          panics = panicImports(program);
         },
         ThrowStatement: check,
-        CallExpression: checkPanic,
       };
     },
   }),

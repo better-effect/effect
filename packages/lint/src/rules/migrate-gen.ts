@@ -1,6 +1,6 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, parentOf, rangeOf } from '../kit/ast.ts';
-import { emittedNameAt } from '../kit/emitted-names.ts';
+import { emittedName } from '../kit/emitted-names.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -10,9 +10,7 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { guideURL } from '../mapping.ts';
-import { memoNamesOnce } from './migrate-cache/memo-names.ts';
-import type { MemoNames } from './migrate-cache/memo-names.ts';
+import { guideUrl } from '../mapping.ts';
 import { pipeUseOf } from './migrate-pipe.ts';
 import { analyzeSite } from './migrate-gen/body.ts';
 import type { Analysis, BodyEnv } from './migrate-gen/body.ts';
@@ -25,7 +23,8 @@ import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { opContextTidies } from './migrate-gen/op-context.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { paramsText } from '../kit/text.ts';
-import { printRef, raisesOneErrorClass } from './migrate-gen/typed-inline.ts';
+import { printRef } from './migrate-gen/typed-inline.ts';
+import { messagesOf } from '../catalogue.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { declaredVariablesAt, isProgramNode } from '../kit/node-guards.ts';
@@ -54,10 +53,6 @@ const TYPE_NAMES: Readonly<Record<string, string>> = Object.freeze({
   Services: 'Deps',
 });
 
-function wrapperOf(site: GenSite): NodeRecord | undefined {
-  return site.kind === 'fn' ? site.fn : undefined;
-}
-
 function needsParens(call: NodeRecord): boolean {
   const parent = parentOf(call);
   if (parent === undefined) return false;
@@ -67,18 +62,10 @@ function needsParens(call: NodeRecord): boolean {
   );
 }
 
-type Waiting = Extract<Analysis, { readonly kind: 'pending' | 'pendingSpec' }>;
-
-interface WaitingReport {
-  readonly messageId: string;
-  readonly data?: Record<string, string>;
-}
-
-function waitingReport(waiting: Waiting): WaitingReport {
-  if (waiting.kind === 'pending') return { messageId: 'pendingInner' };
-  const callees = waiting.callees.map((name) => `\`${name}\``).join(', ');
-  return { messageId: 'pendingCalleeSpec', data: { callees } };
-}
+const WAITING_MESSAGES = Object.freeze({
+  pending: 'pendingInner',
+  pendingSpec: 'pendingCalleeSpec',
+} as const);
 
 export const migrateGenRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -99,15 +86,16 @@ export const migrateGenRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect generators and Effect types with op and Op.',
-        url: guideURL('generators'),
+        url: guideUrl('generators'),
       },
+      messages: messagesOf('migrate-gen'),
     },
+    defaultOptions: DEFAULT_OPTIONS,
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let listed: readonly string[] = [];
       let opImports: ReadonlySet<string> | undefined;
       let memos: ReadonlySet<string> | undefined;
-      let memoNames: MemoNames = () => new Set();
       let lookups = new WeakMap<object, SiteLookup>();
       let analyses = new WeakMap<object, Analysis>();
       let program: NodeRecord | undefined;
@@ -138,18 +126,11 @@ export const migrateGenRule: YagniRule = Object.freeze(
           ]);
           return memos;
         },
-        get memoNames() {
-          return memoNames;
-        },
         get opImports() {
           return opImports;
         },
         lookup,
         pipeUse: (call) => pipeUseOf(context, call, bindings),
-        raisesOneErrorClass(operand) {
-          const services = getTypedServices(context);
-          return services !== undefined && raisesOneErrorClass(services, operand);
-        },
         analyze(call) {
           const cached = analyses.get(call);
           if (cached !== undefined) return cached;
@@ -169,18 +150,6 @@ export const migrateGenRule: YagniRule = Object.freeze(
         return syncTexts;
       };
 
-      const reportUnconverted = (
-        node: Node,
-        result: Exclude<Analysis, { readonly kind: 'ok' }>,
-      ): void => {
-        if (result.kind === 'manual') {
-          for (const issue of result.nodes)
-            context.report({ node: asNode(issue), messageId: 'fallbackYield' });
-          return;
-        }
-        context.report({ node, ...waitingReport(result) });
-      };
-
       const reportSite = (node: Node, call: NodeRecord, site: GenSite): void => {
         const syncText = syncFunctionTexts().get(call);
         if (syncText !== undefined) {
@@ -193,8 +162,13 @@ export const migrateGenRule: YagniRule = Object.freeze(
           return;
         }
         const result = env.analyze(call);
+        if (result.kind === 'manual') {
+          for (const issue of result.nodes)
+            context.report({ node: asNode(issue), messageId: 'fallbackYield' });
+          return;
+        }
         if (result.kind !== 'ok') {
-          reportUnconverted(node, result);
+          context.report({ node, messageId: WAITING_MESSAGES[result.kind] });
           return;
         }
         const source = context.sourceCode.text;
@@ -206,13 +180,16 @@ export const migrateGenRule: YagniRule = Object.freeze(
         const opName = opNameAt(call, context.filename, source);
         const named = (text: string): string =>
           site.name === undefined ? withOpName(text, opName) : text;
-        const builder = emittedNameAt(context.sourceCode, 'op', call, wrapperOf(site));
-        if (builder === undefined) {
-          context.report({ node, messageId: 'autoGen' });
-          return;
-        }
         const fixText = wrap(
-          named(opText(result.state, result.body, undefined, site.name, builder)),
+          named(
+            opText(
+              result.state,
+              result.body,
+              undefined,
+              site.name,
+              emittedName(context.sourceCode, 'op'),
+            ),
+          ),
         );
         const suggest: {
           messageId: string;
@@ -230,7 +207,15 @@ export const migrateGenRule: YagniRule = Object.freeze(
             return printed;
           };
           const inlineText = wrap(
-            named(opText(result.state, result.body, resolve, site.name, builder)),
+            named(
+              opText(
+                result.state,
+                result.body,
+                resolve,
+                site.name,
+                emittedName(context.sourceCode, 'op'),
+              ),
+            ),
           );
           if (state.complete && inlineText !== fixText) {
             suggest.push({
@@ -310,7 +295,6 @@ export const migrateGenRule: YagniRule = Object.freeze(
           syncTexts = undefined;
           program = asRecord(programNode);
           bindings = collectBindingsWithGlobals(context.sourceCode, programNode);
-          memoNames = memoNamesOnce(program, bindings);
           checkContexts(programNode);
         },
         CallExpression: checkCall,

@@ -1,7 +1,4 @@
 import { createRequire } from 'node:module';
-import { devNull } from 'node:os';
-import { isRecord, isString } from '@better-effect/kernel/guards';
-import { nodeFs } from './node-host.ts';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
@@ -12,7 +9,6 @@ import { undeclaredUsesByFile } from './repair-analysis.ts';
 import type { FileUses } from './repair-analysis.ts';
 import { fixUnknownFailure } from './repair-fixes.ts';
 import type { FixContext } from './repair-fixes.ts';
-import { airlockPlacementOf } from './init/placement.ts';
 import { widenSpecsForUses } from './repair-use-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
 
@@ -26,7 +22,7 @@ export interface RepairResult {
   readonly exitCode: 0 | 3;
 }
 
-const DIAGNOSTIC: RegExp = Object.freeze(/^(.+?)\((\d+),(\d+)\): error TS(\d+): (.*)$/);
+const DIAGNOSTIC: RegExp = Object.freeze(/^(.+)\((\d+),(\d+)\): error TS(\d+): (.*)$/);
 const BYTE_ORDER_MARK = '\uFEFF';
 
 class TscFailedError extends NamedError('TscFailedError')<{ readonly message: string }> {}
@@ -35,12 +31,6 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
   const found: TsDiagnostic[] = [];
   let open = false;
   for (const line of text.split(/\r?\n/)) {
-    if (open && /^\s+\S/.test(line)) {
-      const last = found.at(-1);
-      if (last !== undefined)
-        found[found.length - 1] = { ...last, message: `${last.message}\n${line.trim()}` };
-      continue;
-    }
     const match = DIAGNOSTIC.exec(line);
     if (match !== null) {
       found.push({
@@ -51,6 +41,10 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
         message: match[5] ?? '',
       });
       open = true;
+    } else if (open && /^\s+\S/.test(line)) {
+      const last = found.at(-1);
+      if (last !== undefined)
+        found[found.length - 1] = { ...last, message: `${last.message}\n${line.trim()}` };
     } else {
       open = false;
     }
@@ -78,46 +72,14 @@ export const tscCommand = async (
   return resolved.kind === 'ok' ? resolved.value : panic(causeOf(resolved));
 };
 
-const TSC_FLAGS: readonly string[] = Object.freeze([
-  '--noEmit',
-  '--pretty',
-  'false',
-  '--incremental',
-  '--tsBuildInfoFile',
-  devNull,
-]);
-
-function compilerVersion(manifest: unknown): RegExpExecArray | null {
-  const version = isRecord(manifest) ? manifest['version'] : undefined;
-  return isString(version) ? /^(\d+)\.(\d+)\./u.exec(version) : null;
-}
-
-export async function checkCompilerFlags(entry: string | undefined): Promise<readonly string[]> {
-  const trace = ['--generateTrace', 'null'];
-  const full = [...TSC_FLAGS, '--noCheck', 'false', ...trace];
-  if (entry === undefined) return full;
-  const manifest: unknown = JSON.parse(
-    await nodeFs.readText(join(dirname(entry), '..', 'package.json')),
-  );
-  const match = compilerVersion(manifest);
-  if (match === null) return full;
-  const major = Number(match[1]);
-  const minor = Number(match[2]);
-  if (major > 5 || (major === 5 && minor >= 6)) return full;
-  if (major > 4 || (major === 4 && minor >= 1)) return [...TSC_FLAGS, ...trace];
-  return TSC_FLAGS;
-}
-
 export async function runTsc(
   project: Pick<ProjectInfo, 'cwd' | 'tsconfig'>,
   ports: Pick<Ports, 'exec'>,
-  checking = false,
 ): Promise<{ readonly result: ExecResult; readonly diagnostics: readonly TsDiagnostic[] }> {
   const { command, args } = await tscCommand(project.cwd);
-  const flags = checking ? await checkCompilerFlags(args[0]) : ['--noEmit', '--pretty', 'false'];
   const result = await ports.exec.run(
     command,
-    [...args, ...flags, '-p', project.tsconfig],
+    [...args, '--noEmit', '--pretty', 'false', '-p', project.tsconfig],
     project.cwd,
   );
   return { result, diagnostics: parseTscOutput(`${result.stdout}\n${result.stderr}`) };
@@ -136,7 +98,7 @@ async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly T
   return diagnostics;
 }
 
-export function relativeFile(project: Pick<ProjectInfo, 'cwd'>, file: string): string {
+function relativeFile(project: ProjectInfo, file: string): string {
   return (isAbsolute(file) && !/^[A-Za-z]:\\/.test(file) ? relative(project.cwd, file) : file)
     .split(sep)
     .join('/');
@@ -156,15 +118,9 @@ function groupByFile(
 
 type Rewriter = (file: string, fix: (source: string) => string | undefined) => Op<boolean>;
 
-function rewriter(
-  project: ProjectInfo,
-  ports: Ports,
-  changed: Set<string>,
-  policiesFile: string | undefined,
-): Rewriter {
+function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rewriter {
   return (file, fix) =>
     op('rewrite')(async (ctx): Promise<boolean> => {
-      if (file === policiesFile) return false;
       const path = join(project.cwd, file);
       const next = fix(await ports.fs.readText(path));
       if (next === undefined) return false;
@@ -226,14 +182,10 @@ const rewriteUnknownFailures = (
     }> => {
       const sites: { file: string; line: number }[] = [];
       if (diagnostics.length === 0) return { sites, diagnostics };
-      const airlocks = await ctx.use(airlockPlacementOf(project, ports));
       for (const [file, group] of groupByFile(project, diagnostics)) {
         await ctx.use(
           rewrite(file, (source) => {
-            const fixed = fixUnknownFailure(source, group, {
-              ...fixContextOf(project, file),
-              airlocks,
-            });
+            const fixed = fixUnknownFailure(source, group, fixContextOf(project, file));
             for (const line of fixed.unknownLines) sites.push({ file, line });
             return fixed.text;
           }),
@@ -249,11 +201,11 @@ const rewriteUnknownFailures = (
 export const repairLoop = (
   project: ProjectInfo,
   ports: Ports,
-  options?: { readonly maxRounds?: number; readonly policiesFile?: string },
+  options?: { readonly maxRounds?: number },
 ): Op<RepairResult> =>
   op('repairLoop')(async (ctx): Promise<RepairResult> => {
     const changed = new Set<string>();
-    const rewrite = rewriter(project, ports, changed, options?.policiesFile);
+    const rewrite = rewriter(project, ports, changed);
     const widened = await ctx.use(
       widenRounds(project, ports, rewrite, options?.maxRounds ?? MAX_REPAIR_ROUNDS),
     );

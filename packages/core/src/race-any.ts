@@ -1,26 +1,30 @@
 import { causeOf, ok, op, panic, scope, settle } from '@better-effect/kernel';
-import { endWith, invoke, isAborted } from '@better-effect/kernel/internal';
-import type { ObservedEnding } from '@better-effect/kernel/internal';
+import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
+import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AnyOp,
   DepsOfAll,
   ErrorOf,
   Op,
+  OpResult,
   Result,
   RunContext,
   RunnableOp,
+  Scope,
+  SpawnOptions,
+  Task,
   ValueOf,
 } from '@better-effect/kernel';
-import { lostOf, racerPool } from './racer-pool.ts';
-import type { Racer, Racers, Verdict } from './racer-pool.ts';
 
 export const EMPTY_RACE_MESSAGE = 'race and any need at least one op';
 
 export const LOSER_ABORT_MESSAGE = 'a competing op has already decided the race';
 export const START_SETTLE_TURNS = 8;
-export const DEFAULT_START_LAZILY = false;
 
 type Mode = 'race' | 'any';
+type Racers = Scope<never, unknown>;
+type Racer = Task<Result<unknown, unknown>, never>;
+type Verdict = OpResult<unknown, unknown>;
 
 async function settleTurns(): Promise<void> {
   for (let turn = 0; turn < START_SETTLE_TURNS; turn += 1) {
@@ -32,6 +36,10 @@ function isList(input: Iterable<RunnableOp>): input is readonly RunnableOp[] {
   return Array.isArray(input);
 }
 
+function lostOf(settled: Result<unknown, unknown>): readonly unknown[] {
+  return settled.kind === 'ok' ? [] : (settled.errors ?? []);
+}
+
 function failureFirst(endings: readonly ObservedEnding[]): readonly ObservedEnding[] {
   const lastFailure = endings.findLast((ending) => ending.kind === 'failure');
   return lastFailure === undefined
@@ -41,14 +49,14 @@ function failureFirst(endings: readonly ObservedEnding[]): readonly ObservedEndi
 
 function newRace(
   mode: Mode,
-  lazy: boolean,
   input: Iterable<RunnableOp>,
   ctx: RunContext | undefined,
   caller: AbortSignal | undefined,
 ): (racers: Racers) => Promise<Verdict> {
   const endings: ObservedEnding[] = [];
-  const pool = racerPool(ctx, caller, endings);
-  const { live, watchers } = pool;
+  const live = new Set<Racer>();
+  const watchers: Promise<void>[] = [];
+  const options: SpawnOptions = caller === undefined ? {} : { signal: caller };
   let winner: { readonly value: unknown } | undefined;
   let ownReason: { readonly value: unknown } | undefined;
   let decided = false;
@@ -63,10 +71,16 @@ function newRace(
       racer.abort(reason);
     }
   };
+  const record = (kind: EndingKind, value: unknown, errors: readonly unknown[]): void => {
+    if (errors.length > 0) {
+      reportEnding(ctx, { kind, value, errors });
+    }
+    endings.push({ kind, value });
+  };
   const onThrown = (thrown: unknown, errors: readonly unknown[]): void => {
     if (isAborted(caller) && Object.is(caller?.reason, thrown)) {
       if (!decided) {
-        pool.record('aborted', thrown, errors);
+        record('aborted', thrown, errors);
         decide();
       }
       return;
@@ -74,7 +88,7 @@ function newRace(
     if (ownReason !== undefined && Object.is(ownReason.value, thrown)) {
       return;
     }
-    pool.record('defect', thrown, errors);
+    record('defect', thrown, errors);
     decide();
   };
   const onEnded = (settled: Result<unknown, unknown>): void => {
@@ -90,7 +104,7 @@ function newRace(
       decide();
       return;
     }
-    pool.record('failure', settled.error, lostOf(settled));
+    record('failure', settled.error, lostOf(settled));
     if (mode === 'race') {
       decide();
     }
@@ -105,7 +119,9 @@ function newRace(
       return false;
     }
     started += 1;
-    watchers.push(watch(pool.spawn(racers, target)));
+    const racer = racers.spawn(settle(target), options);
+    live.add(racer);
+    watchers.push(watch(racer));
     return true;
   };
   const pull = async (
@@ -118,7 +134,7 @@ function newRace(
     );
     const settled = pulled.kind === 'ok' ? pulled.value : pulled;
     if (settled.kind !== 'ok') {
-      pool.record('defect', causeOf(settled), lostOf(settled));
+      record('defect', causeOf(settled), lostOf(settled));
       decide();
       return undefined;
     }
@@ -126,7 +142,7 @@ function newRace(
   };
   const driveList = async (racers: Racers, targets: readonly RunnableOp[]): Promise<void> => {
     for (const target of targets) {
-      if (started > 0 && lazy) {
+      if (started > 0 && mode === 'race') {
         await settleTurns();
       }
       if (!launch(racers, target)) {
@@ -136,7 +152,7 @@ function newRace(
   };
   const driveIterator = async (racers: Racers, iterator: Iterator<RunnableOp>): Promise<void> => {
     for (let step = await pull(iterator); step !== undefined; step = await pull(iterator)) {
-      if (started > 0 && lazy) {
+      if (started > 0 && mode === 'race') {
         await settleTurns();
       }
       if (!launch(racers, step.value)) {
@@ -173,7 +189,6 @@ function newRace(
 
 async function runRace(
   mode: Mode,
-  lazy: boolean,
   input: Iterable<RunnableOp>,
   deps: unknown,
   ctx: RunContext | undefined,
@@ -181,55 +196,25 @@ async function runRace(
   const { signal: caller, ...inner } = ctx ?? {};
   caller?.throwIfAborted();
   const outcome = await invoke(
-    scope<Verdict, never, unknown>(newRace(mode, lazy, input, ctx, caller), { onExit: 'join' }),
+    scope<Verdict, never, unknown>(newRace(mode, input, ctx, caller), { onExit: 'join' }),
     deps,
     inner,
   );
   return outcome.kind === 'ok' ? outcome.value : outcome;
 }
 
-/**
- * Options of `race`.
- * @see https://better-effect.dev/api/core/RaceOptions
- */
-export interface RaceOptions {
-  readonly startLazily?: boolean;
-}
-
-/**
- * Runs a list of ops, ends with the first one that succeeds or fails, and aborts the others.
- * @see https://better-effect.dev/api/core/race
- */
 export function race<const T extends readonly AnyOp[]>(
   ops: T,
-  options?: RaceOptions,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
-/**
- * Runs the ops of an iterable and ends with the first one that succeeds or fails.
- * @see https://better-effect.dev/api/core/race
- */
-export function race<A, E, R>(
-  ops: Iterable<Op<A, E, R>>,
-  options?: RaceOptions,
-): NoInfer<Op<A, E, R>>;
-export function race(ops: Iterable<RunnableOp>, options?: RaceOptions): AnyOp {
-  const lazy = options?.startLazily === true;
-  return async (deps: unknown, ctx?: RunContext) => runRace('race', lazy, ops, deps, ctx);
+export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
+export function race(ops: Iterable<RunnableOp>): AnyOp {
+  return async (deps: unknown, ctx?: RunContext) => runRace('race', ops, deps, ctx);
 }
 
-/**
- * Runs a list of ops and returns the first success, or the last failure if all fail.
- * @see https://better-effect.dev/api/core/any
- */
 export function any<const T extends readonly AnyOp[]>(
   ops: T,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
-/**
- * Runs the ops of an iterable and returns the first success, or the last failure if all fail.
- * @see https://better-effect.dev/api/core/any
- */
 export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function any(ops: Iterable<RunnableOp>): AnyOp {
-  return async (deps: unknown, ctx?: RunContext) =>
-    runRace('any', DEFAULT_START_LAZILY, ops, deps, ctx);
+  return async (deps: unknown, ctx?: RunContext) => runRace('any', ops, deps, ctx);
 }

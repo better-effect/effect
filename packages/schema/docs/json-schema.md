@@ -1,6 +1,6 @@
 # jsonSchema
 
-Gives the JSON Schema document of the input side of a schema.
+No summary yet.
 
 ```dts
 export declare function jsonSchema(schema: StandardJSONSchema, options?: JSONSchemaOptions): JSONSchemaDocument;
