@@ -12,7 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue.ts';
+import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { generateCatalogue, ruleFoldersWithRow } from '../src/catalogue/generate.ts';
 import { ALL_ROWS as LEGACY_ROWS } from '../src/catalogue/rows.ts';
 import { defineRow } from '../src/internal/index.ts';
@@ -121,7 +121,7 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     const root = makeRoot({ 'alpha-rule': rowSource('alpha-rule') });
     const text = await generateCatalogue({ root, ruleFolders: ['alpha-rule'] });
     expect(text).toMatch(/import \{ deepFreeze \} from '\.\/freeze\.ts'/);
-    expect(text).toMatch(/import type \{ CatalogueRow \} from '\.\.\/catalogue\.ts'/);
+    expect(text).toMatch(/import type \{ CatalogueRow \} from '\.\/row-types\.ts'/);
     expect(text).toMatch(
       /export const ALL_ROWS: readonly CatalogueRow\[\] =\s*Object\.freeze\(deepFreeze<readonly CatalogueRow\[\]>\(\[/,
     );

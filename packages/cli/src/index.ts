@@ -1,9 +1,11 @@
 export { COMMANDS, USAGE, main } from './main.ts';
 export { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
 export { nodeExec, nodeFs, nodeGit, nodeIo } from './node-host.ts';
-export type { Exec, ExecResult, Fs, Git, Io } from './ports.ts';
-export { DEFAULT_MAX_PASSES, runCodemod } from './codemod.ts';
-export type { CodemodOptions, CodemodResult, CodemodWriteError } from './codemod.ts';
+export type { Exec, ExecOptions, ExecResult, Fs, Git, Io } from './ports.ts';
+export { DEFAULT_MAX_PASSES } from './codemod-rules.ts';
+export type { CodemodWriteError } from './codemod-rules.ts';
+export { runCodemod } from './codemod.ts';
+export type { CodemodOptions, CodemodResult } from './codemod.ts';
 export { TEMPLATES, generateModules } from './generate.ts';
 export type { Template } from './generate.ts';
 export { buildGraph, compose, findEntries } from './compose.ts';
@@ -16,7 +18,7 @@ export type {
   FactoryNode,
 } from './compose.ts';
 export { RELEASE_VERSIONS, applyDependencies, planDependencies } from './deps.ts';
-export type { DepSource, DependencyOutcome, DependencyPlan, UsedImport } from './deps.ts';
+export type { DepSource, DependencyOutcome, DependencyPlan, UsedImport } from './deps-types.ts';
 export { MAX_REPAIR_ROUNDS, parseTscOutput, repairLoop } from './repair.ts';
 export type { RepairResult } from './repair.ts';
 export type { Ports } from './ports.ts';
@@ -35,26 +37,22 @@ export type {
 } from './types.ts';
 export { PROBE_SUFFIX, check, formatFinding, parseCheckArgs, runCheckCommand } from './check.ts';
 export type { CheckCommandOutcome, CheckOptions, ParsedCheckArgs } from './check.ts';
-export {
-  REPORT_DIR,
-  UNKNOWN_GROUP,
-  buildReport,
-  renderMarkdown,
-  validateReport,
-  writeReport,
-} from './report.ts';
+export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
+export { buildReport, renderMarkdown, validateReport, writeReport } from './report.ts';
 export type {
   Confidence,
   DependencyRecord,
   FileRecord,
   MappingRow,
   MigrationReport,
+  MissingOptionCounts,
+  OptionCallName,
   ReportParts,
   SiteInput,
   SiteOutcome,
   SiteRecord,
   TargetKind,
-} from './report.ts';
+} from './report-model.ts';
 export { BenchError } from './bench/types.ts';
 export type { Worktree } from './bench/types.ts';
 export { assertionsUnchanged, compareTests, runTests } from './bench/tests.ts';
@@ -77,6 +75,8 @@ export {
   readEntries,
 } from './bench/bundle.ts';
 export type { BundleSize, BundleSizes, EntryMap } from './bench/bundle.ts';
+export { measureWorkersBundle } from './bench/workers.ts';
+export type { WorkersBundle, WorkersSizes } from './bench/workers.ts';
 export { MAX_RERUNS, NOISE_CV, series } from './bench/stats.ts';
 export type { Series } from './bench/stats.ts';
 export { measureTypecheck, parseExtendedDiagnostics } from './bench/typecheck.ts';
@@ -92,6 +92,13 @@ export type {
   RuntimeOptions,
   RuntimeSeries,
 } from './bench/runtime.ts';
+export type {
+  BenchComparison,
+  BenchFailure,
+  BenchSide,
+  BenchTask,
+  ProjectBenches,
+} from './bench/project-benches.ts';
 export { LOCKFILE_NAMES, preflight, satisfiesRange } from './preflight.ts';
 export type { PreflightOptions, PreflightResult } from './preflight.ts';
 export { DEFAULT_HARNESS_RUNS, GATE_LIMITS, runHarness } from './harness.ts';
@@ -102,14 +109,9 @@ export type {
   HarnessResult,
   MachineInfo,
 } from './harness.ts';
-export {
-  CLI_VERSION,
-  DEFAULT_STAGES,
-  MAPPINGS_HASH_UNAVAILABLE,
-  exitCodeOf,
-  parseUpgradeArgs,
-  upgrade,
-} from './upgrade.ts';
+export { parseUpgradeArgs } from './upgrade/args.ts';
+export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
+export { DEFAULT_STAGES, MAPPINGS_HASH_UNAVAILABLE, upgrade } from './upgrade.ts';
 export type {
   ParsedUpgradeArgs,
   AirlockTransientSemantics,

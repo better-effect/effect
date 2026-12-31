@@ -18,6 +18,9 @@ export const UNKNOWN_GROUP = 'unknown';
 
 export const REPORT_DIR = 'be-migration';
 
+export type OptionCallName = 'all' | 'wire' | 'airlock';
+export type MissingOptionCounts = Readonly<Record<OptionCallName, number>>;
+
 export interface MappingRow {
   readonly group: string;
   readonly outcome: SiteOutcome;
@@ -65,6 +68,8 @@ export interface FileRecord {
   readonly changed: boolean;
   readonly sha256Before: string;
   readonly sha256After: string;
+  readonly idempotentCallsBefore?: number;
+  readonly missingOptionsBefore?: MissingOptionCounts;
   readonly sites: readonly SiteRecord[];
 }
 
@@ -150,6 +155,8 @@ export interface ReportParts {
     readonly file: string;
     readonly sha256Before: string;
     readonly sha256After: string;
+    readonly idempotentCallsBefore?: number;
+    readonly missingOptionsBefore?: MissingOptionCounts;
   }[];
   readonly sites: readonly SiteInput[];
   readonly mapping: Readonly<Record<string, MappingRow>>;

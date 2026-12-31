@@ -1,12 +1,12 @@
 import { fail } from 'node:assert/strict';
-import type { CompilerFlagNeed, LintHost } from '../catalogue.ts';
+import type { CompilerFlagNeed, LintHost } from '../catalogue/row-types.ts';
 import { expandOptions, expandScope, isKnownScope } from './scopes.ts';
 import type { RepoLayout, Scope, Scopes } from './scopes.ts';
 import { PLUGIN_PREFIX } from '../presets.ts';
 import type { RuleEntry } from '../presets.ts';
 import { borrowedRuleId } from './host-ids.ts';
 
-export type { CompilerFlag, CompilerFlagNeed, LintHost } from '../catalogue.ts';
+export type { CompilerFlag, CompilerFlagNeed, LintHost } from '../catalogue/row-types.ts';
 
 export type InternalGate = 'root' | 'changed';
 

@@ -1,0 +1,16 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { AstroError } from 'astro/errors';
+import { getEntry, render } from 'astro:content';
+
+const MISSING_RULES_MESSAGE = 'The rules page has no source: docs/rules/lint-rules.md is missing.';
+
+const entry =
+  (await getEntry('rules', 'lint-rules')) ??
+  (await Promise.reject<never>(new AstroError(MISSING_RULES_MESSAGE)));
+const { Content, headings } = await render(entry);
+---
+
+<StarlightPage frontmatter={{ title: entry.data.title }} headings={headings}>
+  <Content />
+</StarlightPage>

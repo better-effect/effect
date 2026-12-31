@@ -1,6 +1,6 @@
 # WiredDeps
 
-No summary yet.
+The dependencies that a record of factories builds, each with the awaited type of its factory.
 
 ```dts
 export type WiredDeps<F> = {

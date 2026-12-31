@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../../catalogue.ts';
+import type { CatalogueRow } from '../../row-types.ts';
 import { migrate } from '../factory.ts';
 
 export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
@@ -149,6 +149,10 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
           'This schedule has no `retry` counterpart yet',
           'Write `times` and `delay` in the retry options by hand; see `#retry`',
         ],
+        fallbackPredicate: [
+          'The predicate `{{predicate}}` cannot be read as a choice between error classes, and a wrong guess could stop a retry that is needed',
+          "Give the failures that are safe to retry a class of their own by hand, and name it, as in `retryOnError: ['Unavailable']`; see `#retry`",
+        ],
         fallbackDuration: [
           'This duration is not a constant',
           'Pass the number of milliseconds as `delay`, computed by hand; see `#retry`',
@@ -185,6 +189,22 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       fallbackCacheShape: [
         'This cache construction has a shape without an automatic rewrite',
         'Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`',
+      ],
+      autoBatch: [
+        'A batched request resolver becomes a batch loader',
+        'Use `batch(loader, { maxBatch, window })` with one result for each key in key order; see `#cache-memo`',
+      ],
+      autoBatchCall: [
+        '`Effect.request` is a call of the batched function',
+        'Call `load(key)`; see `#cache-memo`',
+      ],
+      fallbackResolver: [
+        'This request resolver has a shape without an automatic rewrite',
+        'Write `batch(loader, { maxBatch, window })` by hand and return one result for each key in key order; see `#cache-memo`',
+      ],
+      fallbackRequestCall: [
+        'The resolver of this request is not a batched function in this file',
+        'Call `load(key)` on the function that `batch` returns; see `#cache-memo`',
       ],
     }),
   ),

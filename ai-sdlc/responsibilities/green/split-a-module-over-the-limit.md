@@ -10,7 +10,7 @@
 
 - Move code into new sibling modules.
 - Keep the public exports of the module exactly the same.
-- List each new file in the PR body as a move-only split.
+- List each new file in the PR body as a move-only split: add the effect `edit-pr-body` with the whole new body in a file of the run folder.
 
 </do>
 

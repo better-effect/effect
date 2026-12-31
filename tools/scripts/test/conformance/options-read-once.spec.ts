@@ -17,6 +17,12 @@ interface OptionSite {
 const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   {
     packageName: 'cache',
+    exportName: 'batch',
+    field: 'key, maxBatch, window',
+    provedIn: 'packages/cache/test/batch.spec.ts',
+  },
+  {
+    packageName: 'cache',
     exportName: 'memo',
     field: 'key, capacity',
     provedIn: 'packages/cache/test/options-read-once.spec.ts',
@@ -39,9 +45,21 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
   {
     packageName: 'kernel',
+    exportName: 'runMain',
+    field: 'deps, exitCode, exitTimeout, onShutdown, report, signals',
+    provedIn: 'packages/kernel/test/run-main-options.spec.ts',
+  },
+  {
+    packageName: 'kernel',
     exportName: 'scope',
     field: 'onExit',
     provedIn: 'packages/kernel/test/options-read-once.spec.ts',
+  },
+  {
+    packageName: 'schedule',
+    exportName: 'breaker',
+    field: 'failureThreshold, open, halfOpenTrials, store, key',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
   },
   {
     packageName: 'schedule',
@@ -50,10 +68,28 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     provedIn: 'packages/schedule/test/options-read-once.spec.ts',
   },
   {
+    packageName: 'sql-pg',
+    exportName: 'toDatabaseFailure',
+    field: 'commitSent',
+    provedIn: 'packages/sql-pg/test/classify.spec.ts',
+  },
+  {
     packageName: 'test',
     exportName: 'fakeClock',
     field: 'now',
     provedIn: 'packages/kernel/test/options-read-once.spec.ts',
+  },
+  {
+    packageName: 'test',
+    exportName: 'fakeIds',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-ids.spec.ts',
+  },
+  {
+    packageName: 'test',
+    exportName: 'fakeRandom',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-random.spec.ts',
   },
   {
     packageName: 'wire',
@@ -61,9 +97,39 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     field: 'signal, onBuildFailure',
     provedIn: 'packages/wire/test/options-read-once.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'gate',
+    field: 'startOpen',
+    provedIn: 'packages/sync/test/gate.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'channel',
+    field: 'overflow, handOff',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'taskMap',
+    field: 'ifBusy, signal',
+    provedIn: 'packages/sync/test/task-map.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'Semaphore.acquire',
+    field: 'permits, signal',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'topic',
+    field: 'overflow, replay',
+    provedIn: 'packages/sync/test/topic.spec.ts',
+  },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['config', 'schema']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();

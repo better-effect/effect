@@ -1,6 +1,6 @@
 # allSettled
 
-No summary yet.
+Runs every op of a list or record and returns each success or failure in the same shape.
 
 ```dts
 export declare function allSettled<const T extends OpCollection>(ops: T, options?: AllOptions): NoInfer<Op<ResultsOf<T>, never, DepsOfAll<T>>>;

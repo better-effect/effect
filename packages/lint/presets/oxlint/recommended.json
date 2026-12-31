@@ -59,9 +59,17 @@
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
     "@better-effect/fallible-returns-result": "warn",
+    "@better-effect/no-error-reporting-fields": "warn",
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
+    "@better-effect/no-zod-classic-in-mini": "error",
+    "@better-effect/prefer-zod-mini": [
+      "warn",
+      {
+        "validator": "zod/mini"
+      }
+    ],
     "no-empty": [
       "error",
       {
@@ -72,6 +80,16 @@
     "no-new-func": "error",
     "no-unsafe-finally": "error",
     "no-async-promise-executor": "error",
+    "complexity": ["warn", 15],
+    "max-depth": ["warn", 4],
+    "max-lines-per-function": [
+      "warn",
+      {
+        "max": 600,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
     "typescript/no-namespace": "warn",
     "typescript/consistent-type-imports": [
       "error",

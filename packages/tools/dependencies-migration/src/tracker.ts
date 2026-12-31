@@ -64,7 +64,7 @@ export function existingBlockers(repository: string, issue: number): Op<Readonly
   );
 }
 
-export function issueID(repository: string, issue: number): Op<string, GhFailure> {
+export function issueNodeOf(repository: string, issue: number): Op<string, GhFailure> {
   return map(ghCall(['api', `repos/${repository}/issues/${String(issue)}`, '--jq', '.id']), (out) =>
     out.trim(),
   );
@@ -86,14 +86,14 @@ function postLink(repository: string, link: Link, id: string): Op<string, GhFail
 export interface Tracker {
   readonly openIssues: (repository: string) => Op<readonly OpenIssue[], GhFailure>;
   readonly existingBlockers: (repository: string, issue: number) => Op<ReadonlySet<number>>;
-  readonly issueID: (repository: string, issue: number) => Op<string, GhFailure>;
+  readonly issueNodeOf: (repository: string, issue: number) => Op<string, GhFailure>;
   readonly post: (repository: string, link: Link, id: string) => Op<string, GhFailure>;
 }
 
 export const TRACKER: Tracker = Object.freeze({
   openIssues,
   existingBlockers,
-  issueID,
+  issueNodeOf,
   post: postLink,
 });
 

@@ -1,7 +1,8 @@
 import { argv, env } from 'node:process';
 import { causeOf, panic } from '@better-effect/core';
-import { API_RULES, checkRepository, formatFinding } from './lint-api.ts';
-import { baseOf, touchedGate } from './touched-gate.ts';
+import { API_RULES } from './lint-api-model.ts';
+import { checkRepository, formatFinding } from './lint-api.ts';
+import { baseOf, touchedGate } from '@better-effect/tools-changed-files/touched-gate';
 
 export function main(args: readonly string[], root: string): number {
   const checked = checkRepository(root, API_RULES);

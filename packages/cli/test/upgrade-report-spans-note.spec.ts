@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
-import type { ReportParts } from '../src/report.ts';
+import type { ReportParts } from '../src/report-model.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
 import {
@@ -261,6 +261,21 @@ describe('upgrade report: the note about more spans', () => {
   it('[SN-11] a file the run created that defines an op gives the note', async () => {
     const dir = await project({ 'src/index.ts': OLD });
     expectNote(await migrate(dir, { after: { 'src/created.ts': ONE_OP } }));
+  });
+
+  it('[SN-15] [regression] a changed TSX file with an op whose body returns JSX gives one note', async () => {
+    const out = await rewritten({
+      'src/view.tsx': `${CORE}export const view = op('view')(() => <div />);\n`,
+    });
+    expectNote(out);
+    expect(JSON.stringify(out.report).split(NOTE)).toHaveLength(2);
+  });
+
+  it('[SN-16] [regression] a changed .ts file with an angle-bracket assertion next to an op gives the note', async () => {
+    const out = await rewritten({
+      'src/index.ts': `${CORE}declare const value: unknown;\nexport const count = <number>value;\nexport const load = op('load')(async () => count);\n`,
+    });
+    expectNote(out);
   });
 });
 

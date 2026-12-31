@@ -36,13 +36,14 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 49;
+const ENTRY_NAME_COUNT = 51;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
   ['AIRLOCK_RETRY_FACTOR', 'number'],
   ['AIRLOCK_RETRY_MAX_DELAY', 'number'],
   ['AIRLOCK_RETRY_TIMES', 'number'],
+  ['DEFAULT_ABANDON_ON_ABORT', 'boolean'],
   ['DEFAULT_ABANDON_AFTER', 'number'],
   ['DEFAULT_ATTEMPT', 'number'],
   ['DEFAULT_CLOCK', 'object'],
@@ -53,6 +54,7 @@ const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['DEFAULT_RELEASE_DEADLINE_MS', 'number'],
   ['DEFAULT_SIGNAL', 'object'],
   ['DEFAULT_SIGNALS', 'object'],
+  ['cryptoIds', 'object'],
 ]);
 
 const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
@@ -60,13 +62,18 @@ const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
   ['AIRLOCK_RETRY_FACTOR', 'airlock'],
   ['AIRLOCK_RETRY_MAX_DELAY', 'airlock'],
   ['AIRLOCK_RETRY_TIMES', 'airlock'],
+  ['DEFAULT_ABANDON_ON_ABORT', 'airlock'],
   ['AbandonedWork', 'scope'],
   ['DEFAULT_ABANDON_AFTER', 'scope'],
   ['DEFAULT_ON_EXIT', 'scope'],
   ['scope', 'scope'],
 ];
 
-const HOST_OBJECTS: readonly string[] = Object.freeze(['DEFAULT_CLOCK', 'DEFAULT_SIGNAL']);
+const HOST_OBJECTS: readonly string[] = Object.freeze([
+  'DEFAULT_CLOCK',
+  'DEFAULT_SIGNAL',
+  'cryptoIds',
+]);
 
 const REMOVED_NAMES: readonly string[] = [
   'runOrThrow',
@@ -107,6 +114,7 @@ const WAVE_A_NAMES = [
   'AIRLOCK_RETRY_MAX_DELAY',
   'AIRLOCK_RETRY_TIMES',
   'AbandonedWork',
+  'DEFAULT_ABANDON_ON_ABORT',
   'DEFAULT_ABANDON_AFTER',
   'DEFAULT_ATTEMPT',
   'DEFAULT_CLOCK',
@@ -127,6 +135,7 @@ const WAVE_A_NAMES = [
   'any',
   'asResult',
   'causeOf',
+  'cryptoIds',
   'err',
   'idempotent',
   'isTransient',
@@ -153,12 +162,12 @@ const WAVE_A_NAMES = [
   'yieldNow',
 ];
 
-function moduleUrl(path: string): string {
+function moduleURL(path: string): string {
   return JSON.stringify(pathToFileURL(path).href);
 }
 
 describe('core/index', () => {
-  it('[new] the entry exports exactly the 49 runtime names', async () => {
+  it('[regression] the entry exports exactly the 51 runtime names', async () => {
     const keys = Object.keys(await entryNamespace()).toSorted();
     expect(keys).toStrictEqual([...WAVE_A_NAMES].toSorted());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
@@ -200,7 +209,11 @@ describe('core/index', () => {
   });
 
   for (const internal of INTERNAL_NAMES) {
-    it(`[new] internal helpers and defaults are not exported: ${internal}`, async () => {
+    const label =
+      internal === 'INVALID_ON_EXIT_MESSAGE' || internal === 'INVALID_ABANDON_AFTER_MESSAGE'
+        ? '[regression]'
+        : '[new]';
+    it(`${label} internal helpers and defaults are not exported: ${internal}`, async () => {
       const ns = await entryNamespace();
       expect(Object.keys(ns)).not.toContain(internal);
       expect(Object.keys(ns)).toContain('run');
@@ -228,6 +241,7 @@ describe('core/index', () => {
       ['AIRLOCK_RETRY_MAX_DELAY', 2000],
       ['AIRLOCK_RETRY_TIMES', 3],
       ['DEFAULT_ABANDON_AFTER', Infinity],
+      ['DEFAULT_ABANDON_ON_ABORT', false],
       ['DEFAULT_ATTEMPT', 1],
       ['DEFAULT_CONCURRENCY', 'unbounded'],
       ['DEFAULT_DETACH_GRACE', 30000],
@@ -293,14 +307,14 @@ describe('core/index', () => {
   });
 
   it('[new] importing the entry has no side effects', () => {
-    const child = runNode(['--input-type=module', '-e', `await import(${moduleUrl(ENTRY_PATH)});`]);
+    const child = runNode(['--input-type=module', '-e', `await import(${moduleURL(ENTRY_PATH)});`]);
     expect(child.stdout).toBe('');
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);
     const listed = runNode([
       '--input-type=module',
       '-e',
-      `const ns = await import(${moduleUrl(ENTRY_PATH)}); process.stdout.write(Object.keys(ns).length.toString());`,
+      `const ns = await import(${moduleURL(ENTRY_PATH)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
     expect(listed.stdout).toBe(String(ENTRY_NAME_COUNT));
   });
@@ -311,7 +325,7 @@ describe('core/index', () => {
     const child = runNode([
       '--input-type=module',
       '-e',
-      `const ns = await import(${moduleUrl(DIST_PATH)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
+      `const ns = await import(${moduleURL(DIST_PATH)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
     ]);
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);

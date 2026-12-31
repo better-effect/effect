@@ -9,8 +9,9 @@
 
 <do>
 
-- Post the <fact>tracker.markers:models-disagree</fact> marker with both options and both reasons. For a question that models never decide, say which line of the list it meets.
-- Mark the decision issue as waiting on a person.
+- Add the effect `comment` with the marker <fact>tracker.markers:models-disagree</fact>, both options and both reasons. For a question that models never decide, say which line of the list it meets.
+- Add the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact> on the decision issue. This is the row `picks-differ`.
+- The outcome is `handed-off` with the release reason `waiting`.
 - Leave the items that wait for it as they are.
 
 </do>
@@ -18,7 +19,7 @@
 <do-not>
 
 - Do not ask a third agent.
-- Do not post the marker for a void pick or for a quorum that cannot come.
+- Add no effect `comment` with that marker for a void pick or for a quorum that cannot come.
 
 </do-not>
 

@@ -1,4 +1,3 @@
-import { rmSync } from 'node:fs';
 import { ok } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { main } from '@better-effect/tools-hooks/push-checks';
@@ -9,8 +8,15 @@ import {
   redScopeEnvironment,
   repositoryOf,
 } from '@better-effect/tools-hooks/push-red-scope';
-import { commit, git, makeRepo, mergeMain, tempDir, tempDirs } from './support/pr-frozen.ts';
-import type { Repo } from './support/pr-frozen.ts';
+import {
+  commit,
+  git,
+  makeRepo,
+  mergeMain,
+  tempDir,
+  removeTempDirs,
+} from '@better-effect/tools-test-support/pr-frozen';
+import type { Repo } from '@better-effect/tools-test-support/pr-frozen';
 import { isolatedGitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ZERO = '0'.repeat(40);
@@ -57,7 +63,7 @@ function redCommitOn(repo: Repo): string {
 }
 
 function environmentFor(): Environment {
-  const home = tempDir('push-red-home-');
+  const home = tempDir();
   return isolatedGitEnvironment(home);
 }
 
@@ -78,11 +84,7 @@ function stdinOf(refs: readonly PushedRef[]): string {
     .join('\n');
 }
 
-afterAll(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterAll(removeTempDirs);
 
 describe('[push-checks-red] a RED push runs check-red-scope before the build', () => {
   it('[PC-RED-01] a push of issue-12 whose tip is a RED commit runs the check, then build, affected and changed-lint (valid)', async () => {
@@ -207,9 +209,9 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(absent[TOKEN_VARIABLE]).toBeUndefined();
   });
 
-  it('[PC-RED-07] only a subject of the RED form is a RED subject (valid, invalid)', () => {
+  it('[PC-RED-07] [regression] only a subject of the RED form is a RED subject (valid, invalid)', () => {
     expect(isRedSubject(RED_SUBJECT)).toBe(true);
-    expect(isRedSubject('test: x red')).toBe(true);
+    expect(isRedSubject('test(tools)!: x red')).toBe(true);
     expect(isRedSubject('test(tools): split spec')).toBe(false);
     expect(isRedSubject('feat(tools): x red')).toBe(false);
   });
@@ -226,5 +228,11 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(
       await redCommitOfPush(repo.cwd, environmentFor(), pushedRef('refs/heads/issue-12', feat)),
     ).toBeUndefined();
+  });
+
+  it('[PC-RED-3083-1] a subject with no scope or an empty scope is not a RED subject (invalid)', () => {
+    expect(isRedSubject('test: x red')).toBe(false);
+    expect(isRedSubject('test!: x red')).toBe(false);
+    expect(isRedSubject('test(): x red')).toBe(false);
   });
 });
