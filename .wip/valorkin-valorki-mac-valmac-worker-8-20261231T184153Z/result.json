@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261231T184153Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Revised #2812 for all seven verification findings and the G11 count. Batch 71 reopens the affected rows without moving pair IDs. The plan requires corrected records, usable fixes and proven dependencies in the owning issues before a fresh partition check.",
+  "verification": "Read #2812, batch 70, VERIFIED c8261837666, plan-review round 7 c8262535274, record #5644 and the ten issue bodies supplied in follow-up 2. inputs/plan-base-check.txt exited 1 on the old body, listing D1, CLI lint, typescript-source, borrowed and outcome-rules. Reviewed all five and generated lint settings at cccaef4943fd326ab0b44ca5fdeb693b130fff7c from inputs/measurements.md. Set Base accordingly. inputs/changed-lint.txt reports no eligible files. Checked current tool entry, AST readers, module matcher, argument parsers, selectors, section methods, package exports and layer rules. Compared the seven criteria and full index unchanged, and all 37 batch 71 ranges against batch 70. Its historical ID test passed once at fa25d0f6 and once at cd74185d per the trusted verification and review. No fresh run claimed. No code change. Director reruns the plan-base gate at intake, GREEN must verify corrected owners and rerun the final partition.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/batch-71.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/responsibilities/green/implement-a-change.md",
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md"
+    ],
+    "offPath": []
+  }
+}
