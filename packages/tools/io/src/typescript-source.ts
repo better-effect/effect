@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
@@ -49,6 +50,11 @@ export function programOf(
 export function ambientTypeRoot(from: string): string {
   return path.dirname(path.dirname(createRequire(from).resolve('@types/node/package.json')));
 }
+
+export const unaliasedSymbol: (checker: ts.TypeChecker, symbol: ts.Symbol) => ts.Symbol =
+  notImplemented;
+export const isObjectType: (type: ts.Type) => boolean = notImplemented;
+export const isTypeReference: (type: ts.Type) => boolean = notImplemented;
 
 export interface BuiltinImport {
   readonly specifier: string;
