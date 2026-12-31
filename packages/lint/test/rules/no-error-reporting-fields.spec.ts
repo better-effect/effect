@@ -280,7 +280,7 @@ describe('no-error-reporting-fields catalogue row', () => {
       severity: 'warn',
       needs: 'syntax',
       fix: 'none',
-      engine: 'L1',
+      engine: 'l1',
       status: 'built',
       host: ['oxlint'],
       presets: ['recommended', 'strict', 'migrate-from-effect'],
