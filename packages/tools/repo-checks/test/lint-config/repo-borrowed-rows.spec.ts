@@ -145,11 +145,15 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
   it('[BR-1] local/no-module-state is an eslint-only row that is on for the sources at both gates', () => {
     const found = rowOf(MODULE_STATE);
     expect(found?.host).toStrictEqual(['eslint']);
-    expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
+    expect(found?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'error',
+        files: [...SRC, ...TOOL_PACKAGE_SRC],
+        options: [{ publicExports: publicExportsOf(ROOT) }],
+      },
       { gate: 'changed', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
     ]);
-    expect(found?.internal).toHaveLength(2);
   });
 
   it('[BR-4600-1] local/no-reflect-get is an oxlint-only row with a root warning and a changed error for the tool sources and scripts', () => {

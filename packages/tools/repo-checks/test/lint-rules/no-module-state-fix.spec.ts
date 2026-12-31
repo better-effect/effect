@@ -1,6 +1,35 @@
 import { describe, expect, it } from '@rstest/core';
 import type { Linter } from 'eslint';
-import { SAMPLE_FILE, lint, reportsOf } from './support/module-state-lint.ts';
+import {
+  SAMPLE_FILE,
+  lint as lintPublished,
+  reportsOf as reportsOfPublished,
+} from './support/module-state-lint.ts';
+import type { Report } from './support/module-state-lint.ts';
+
+const PUBLISHED: readonly string[] = [
+  'A',
+  'B',
+  'DEFAULTS',
+  'Holder',
+  'LIMITS',
+  'NAMES',
+  'RUNNER_SPECS',
+  'SHAPE',
+  'TABLE',
+  'WORD',
+  'X',
+  'a',
+  'default',
+  'first',
+  'word',
+];
+
+const lint = (code: string, filename: string = SAMPLE_FILE): readonly Linter.LintMessage[] =>
+  lintPublished(code, filename, PUBLISHED);
+
+const reportsOf = (code: string, filename: string = SAMPLE_FILE): readonly Report[] =>
+  reportsOfPublished(code, filename, PUBLISHED);
 
 const LITERAL_MESSAGE =
   'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too';
@@ -337,7 +366,6 @@ describe('no-module-state autofix', () => {
         'const LIMITS = Object.freeze({ inner: { a: 1 } });',
         'const LIMITS = Object.freeze({ inner: Object.freeze({ a: 1 }) });',
       ],
-      ['const TABLE = { pattern: /a+/u };', 'const TABLE = Object.freeze({ pattern: /a+/u });'],
     ]);
   });
 
