@@ -56,7 +56,7 @@ export interface SendOptions {
   readonly signal?: AbortSignal;
 }
 
-/** Options of `receive` on a channel. */
+/** Options of `receive` on a channel or a subscription. */
 export interface ReceiveOptions {
   /** Aborts the wait for an item. */
   readonly signal?: AbortSignal;
@@ -174,6 +174,12 @@ export interface TopicOptions {
   readonly replay?: number;
 }
 
+/** Options of `publish`. */
+export interface PublishOptions {
+  /** Aborts the wait for room. */
+  readonly signal?: AbortSignal;
+}
+
 /**
  * One subscriber's cursor. Dispose it (`using sub = t.subscribe()`) to leave the topic; a
  * disposed subscription reads `undefined` and frees its slot at once. Iterating with
@@ -182,14 +188,14 @@ export interface TopicOptions {
  */
 export interface Subscription<T> extends Disposable, AsyncIterable<T> {
   /** As `Receiver.receive`: oldest unread message, `undefined` at the end. Abort rejects and loses nothing. */
-  receive(signal?: AbortSignal): Promise<T | undefined>;
+  receive(options?: ReceiveOptions): Promise<T | undefined>;
   /** As `Receiver.tryReceive`. */
   tryReceive(): T | undefined;
   /**
    * Takes up to `max` unread messages (default: all) without waiting, oldest first. `max` must
    * be an integer ≥ 0; a negative, fractional or NaN count throws `RangeError` at once.
    */
-  drain(max?: number): T[];
+  tryReceiveAll(options?: TryReceiveAllOptions): T[];
   /** Unread messages of this subscription (replayed ones included). */
   readonly size: number;
   /** The `closeReason` of the topic (DL-204). */
@@ -206,7 +212,7 @@ export interface Topic<T> {
    * it rejects with `signal.reason` and the message reaches nobody.
    * ⚑ Q-B-coreconc05-02 (meaning of the boolean with no subscribers; batch assumption, not in R5).
    */
-  publish(value: T, signal?: AbortSignal): Promise<boolean>;
+  publish(value: T, options?: PublishOptions): Promise<boolean>;
   /** Publishes without waiting; `false` if it would have to wait, was dropped, or the topic is closed. */
   tryPublish(value: T): boolean;
   /**
