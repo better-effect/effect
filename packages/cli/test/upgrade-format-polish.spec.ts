@@ -94,10 +94,11 @@ function sourceCalls(w: FakeWorld): readonly (readonly string[])[] {
 }
 
 describe('[upgrade-format-polish] polish rounds with fake ports', () => {
-  it('[upgrade-format-polish] formats the kept round files after the loop and before the next check', async () => {
+  it('[upgrade-format-polish] [regression] formats the kept round files after the loop and before the next check', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
+    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const polish = scriptedPolish(log, state, [{ file: 'src/polished.ts', findingsAfter: 0 }]);
     const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, POLISH_CHOICES), polish }, w.ports),
@@ -114,10 +115,11 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     expect(formattedArgs(w).flat()).not.toContain(inSrc('src/keep.ts'));
   });
 
-  it('[PL-09] [DL-96] [upgrade-format-polish] does not format the files of a discarded round', async () => {
+  it('[PL-09] [DL-96] [upgrade-format-polish] [regression] does not format the files of a discarded round', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
+    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const polish = scriptedPolish(log, state, MIXED_SCRIPT);
     const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, NO_EARLIER_CHANGE), polish }, w.ports),
@@ -128,10 +130,11 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     for (const file of DISCARDED_FILES) expect(formattedArgs(w).flat()).not.toContain(file);
   });
 
-  it('[PL-09] [DL-96] [upgrade-format-polish] a failed check after the loop formats no file of a discarded round', async () => {
+  it('[PL-09] [DL-96] [upgrade-format-polish] [regression] a failed check after the loop formats no file of a discarded round', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
+    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const polish = scriptedPolish(log, state, MIXED_SCRIPT);
     const check: UpgradeStages['check'] = async () => {
       log.push('check');
@@ -150,10 +153,11 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     for (const file of DISCARDED_FILES) expect(calls.flat()).not.toContain(file);
   });
 
-  it('[upgrade-format-polish] notes a failing formatter after the loop and keeps the exit code', async () => {
+  it('[upgrade-format-polish] [regression] notes a failing formatter after the loop and keeps the exit code', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt'], BOOM);
+    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const polish = scriptedPolish(log, state, [{ file: 'src/polished.ts', findingsAfter: 0 }]);
     const choices: StageChoices = { ...POLISH_CHOICES, codemodChanged: [] };
     const code = await valueOfOp(
