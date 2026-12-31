@@ -216,4 +216,9 @@ describe('person text: unit tests generated from this BDD description: Given the
     expect(speaksOfClose('Leave it open.', known)).toBe(true);
     expect(speaksOfClose('The owner accepted the map of this track (DL-578).', known)).toBe(false);
   });
+
+  it('[CFQ-15] [regression] a text with a time that does not parse holds (invalid)', () => {
+    const undated = { ...at(4, 'a note'), createdAt: 'no date', updatedAt: 'no date' };
+    expect(holdOf([undated, verdict], verdict)).toBe('text');
+  });
 });

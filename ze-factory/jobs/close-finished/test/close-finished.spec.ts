@@ -268,4 +268,54 @@ describe('the close-finished job: unit tests generated from this BDD description
     await rig.pass();
     expect(writes(rig)).toStrictEqual(['closeIssue']);
   });
+
+  it('[CFB-46] [regression] a failed read of a settled issue is not remembered: the next pass reads it again and closes it (exceptional)', async () => {
+    const rig = rigOf([SETTLED], settledBy());
+    rig.tracker.failNext('comments', 'outage');
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual([]);
+    await rig.pass();
+    expect(closedNumbers(rig)).toStrictEqual([[9, 'completed']]);
+  });
+
+  it('[CFB-47] [regression] a settled issue that did not change is not read by the next pass, and one that changed is (valid)', async () => {
+    const unsettled = { 9: [comment(1, 'a note')] };
+    const rig = rigOf([SETTLED], { comments: unsettled });
+    const reads = () => rig.tracker.calls.filter(({ method }) => method === 'comments').length;
+    await rig.pass();
+    expect(reads()).toBe(1);
+    await rig.pass();
+    expect(reads()).toBe(1);
+    rig.kit.board.issues = rig.kit.board.issues.map((issue) => ({
+      ...issue,
+      updatedAt: iso(SAMPLE_TIME),
+    }));
+    await rig.pass();
+    expect(reads()).toBe(2);
+  });
+
+  it('[CFB-48] [regression] a stored time is used only from a store of this version and only as a text (valid, invalid)', async () => {
+    const changed = iso(SAMPLE_TIME - 60 * MINUTE);
+    const closedWith = async (stored: unknown) => {
+      const rig = rigOf([SETTLED], { stored, ...settledBy() });
+      await rig.pass();
+      return closedNumbers(rig);
+    };
+    expect(await closedWith({ version: 1, looks: { 9: changed } })).toStrictEqual([]);
+    for (const stored of [
+      { version: 2, looks: { 9: changed } },
+      { looks: { 9: changed } },
+      { version: 1, looks: { 9: [changed] } },
+    ]) {
+      expect(await closedWith(stored)).toStrictEqual([[9, 'completed']]);
+    }
+  });
+
+  it('[CFB-49] [regression] a settled issue that fails stands in the summary (exceptional)', async () => {
+    const rig = rigOf([SETTLED], settledBy());
+    rig.tracker.failNext('comments', 'outage');
+    expect(await rig.pass()).toBe(
+      'closed 0 events; 0 not happened; 0 have no check; left for the owner: 0; closed 0 settled issues; left settled issues open: 1 failed (#9)',
+    );
+  });
 });
