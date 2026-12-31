@@ -3,7 +3,7 @@ import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { calledDeclarator, effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import { hidesValueAt, isEmittedCallee } from '../../kit/emitted-names.ts';
-import { scopeAt } from '../../kit/node-guards.ts';
+import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import type { Bindings } from './clock-context.ts';
 
 export function valueAt(
@@ -11,11 +11,11 @@ export function valueAt(
   at: NodeRecord,
   name: string,
 ): Variable | undefined {
-  for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
-    const variable = scope.set.get(name);
-    if (variable !== undefined && hidesValueAt(scope, variable, at)) return variable;
+  let variable = visibleVariable(scopeAt(sourceCode, at), name);
+  while (variable !== undefined && !hidesValueAt(variable.scope, variable, at)) {
+    variable = visibleVariable(variable.scope.upper, name);
   }
-  return undefined;
+  return variable;
 }
 
 export function isClockVariable(

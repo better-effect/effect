@@ -72,12 +72,15 @@ export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan 
   return { messageId: 'autoFakeClock', auto: true, fix: { range: outer, text } };
 }
 
+function calledUse(call: NodeRecord, context: ClockContext): ReturnType<typeof memberOf> {
+  return call['type'] === 'CallExpression' ? memberOf(call['callee'], context.bindings) : undefined;
+}
+
 function providedName(call: NodeRecord, context: ClockContext): string | undefined {
-  if (call['type'] !== 'CallExpression') return undefined;
-  const use = memberOf(call['callee'], context.bindings);
+  const use = calledUse(call, context);
+  if (use?.module !== 'Effect' || use.member !== 'provide') return undefined;
   const args = argumentsOf(call);
-  const isProvide = use?.module === 'Effect' && use.member === 'provide' && args.length === 2;
-  return isProvide ? identifierName(args[1]) : undefined;
+  return args.length === 2 ? identifierName(args[1]) : undefined;
 }
 
 interface MoverSite {
@@ -88,8 +91,7 @@ interface MoverSite {
 }
 
 function moverMember(call: NodeRecord, context: ClockContext): string | undefined {
-  if (call['type'] !== 'CallExpression') return undefined;
-  const use = memberOf(call['callee'], context.bindings);
+  const use = calledUse(call, context);
   if (use?.module !== 'TestClock') return undefined;
   return MOVER_OF[use.member] === undefined ? undefined : use.member;
 }

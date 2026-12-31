@@ -3,6 +3,7 @@ import { asNode, childNodes, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts
 import type { NodeRecord } from '../../kit/ast.ts';
 import { emittedNameAt } from '../../kit/emitted-names.ts';
 import { childOf, scopeAt } from '../../kit/node-guards.ts';
+import { paramsText } from '../../kit/text.ts';
 
 const CLOCK_NAME = 'clock';
 const SPARE_CLOCK_NAME = 'testClock';
@@ -128,19 +129,12 @@ function bodyText(
   returned: Returned,
   names: Names,
 ): string {
-  const params = nodesOf(fn['params']);
-  const first = params[0];
-  const last = params.at(-1);
-  const parameters =
-    first === undefined || last === undefined
-      ? ''
-      : sliceOf(sourceCode, rangeOf(first)[0], rangeOf(last)[1]);
   const clock = names.fakeClock === undefined ? undefined : clockNameFor(sourceCode, fn);
   const option = clock === CLOCK_NAME ? CLOCK_NAME : `${CLOCK_NAME}: ${String(clock)}`;
   const options = clock === undefined ? '' : `, { ${option} }`;
   const program = programText(sourceCode, returned.program);
   return [
-    `async (${parameters}) => {`,
+    `async ${paramsText(sourceCode.text, fn)} => {`,
     clock === undefined ? '' : `const ${clock} = ${String(names.fakeClock)}();`,
     returned.before,
     `${names.assertOk}(await ${names.run}(${program}, {}${options}));`,
