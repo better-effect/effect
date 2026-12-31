@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261231T174918Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Issue #356 round 1 requests changes with seven critical findings and one note. Resolve fixture bindings, type-only imports, clock isolation and unsafe edits, reproduce the mapping hash and syntax probe, and document staged types before RED.",
+  "verification": "Read inputs/issue.md, original request, dependencies (#485 closed), follow-ups #5781/#5783, MG-18/19, DV-32, DL-22/107, D-53, fake-deps.ts and the lint rule, mapping, reader and spec files. inputs/plan-base-check.txt exited 0 with no listed changes on dc498b2f. inputs/changed-lint.txt exited 0 on 15 existing files, 0 findings. inputs/plan-proof.md was none. Director ran a partial reconstruction per result-1.json. inputs/test-report-r1.md and logs show mapping-frozen 7/8, site-keys 10/10, catalogue 16/16, catalogue-fix-format-repo 6/6, reviewer probes 12/27 passed. AC1 provided Store should use fakeDeps and throw on an unscripted call. Real references passed, wrapped declarations F05/F10 failed, helper contract in fake-deps.spec.ts:57–74. AC2 repeated helper calls need distinct clocks. Issue line 506 keeps one, untested. AC3 pnpm check should pass. FM-08 differed using C09 wording because replacement is unspecified. AC4 unsafe shared layer should remain unchanged. Baseline F14–F15 and clock-layer.ts:25 show independent initializer edits. AC5 unrelated merged layers should remain factories. Both controls passed, eight shadow cases failed. AC6 second pass should be stable and type-check. F11–F13 left type-only imports as callees. No full patch, CLI, or full check run in this review.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/stubs.md"
+    ],
+    "offPath": []
+  }
+}
