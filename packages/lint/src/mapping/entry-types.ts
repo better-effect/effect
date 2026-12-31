@@ -24,6 +24,7 @@ export type RuleID =
   | 'migrate-run'
   | 'migrate-resources'
   | 'migrate-logging'
+  | 'migrate-rational'
   | 'migrate-option'
   | 'migrate-schema';
 
@@ -53,7 +54,8 @@ export type GeneratedModuleID =
   | 'airlocks/unknown.ts'
   | 'src/migrated/flip.ts'
   | 'src/migrated/duration.ts'
-  | 'src/migrated/log.ts';
+  | 'src/migrated/log.ts'
+  | 'src/migrated/rational.ts';
 
 /**
  * The package that a replacement comes from, or the platform.

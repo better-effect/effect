@@ -24,6 +24,7 @@ export type RuleName =
   | 'migrate-option'
   | 'migrate-pipe'
   | 'migrate-promise-interop'
+  | 'migrate-rational'
   | 'migrate-resources'
   | 'migrate-run'
   | 'migrate-schedule'
