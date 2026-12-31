@@ -348,17 +348,32 @@ describe('queue-verdict', () => {
   });
 
   it('[QV-2184-2] [regression] a group with a missing verdict and an unreadable pull request is unreadable and reports each one', async () => {
-    const sources = tableSources(
-      [subjectOf(PULL_A), subjectOf(PULL_B)],
-      new Map([[PULL_A, { head: HEAD_A }]]),
-    );
-    const outcome = await run(sources);
-    expect(outcome.code).toBe(EXIT_UNREADABLE);
-    expect(outcome.lines).toHaveLength(2);
-    const missing = outcome.lines.find((line) => line.includes(`#${String(PULL_A)}`));
-    const unread = outcome.lines.find((line) => line.includes(`#${String(PULL_B)}`));
-    expect(missing).toContain('found: none');
-    expect(unread).toContain('cannot be read');
+    const subjects = [subjectOf(PULL_A), subjectOf(PULL_B)];
+    const assignments: readonly {
+      readonly missing: number;
+      readonly unreadable: number;
+      readonly head: string;
+    }[] = [
+      { missing: PULL_A, unreadable: PULL_B, head: HEAD_A },
+      { missing: PULL_B, unreadable: PULL_A, head: HEAD_B },
+    ];
+    for (const assignment of assignments) {
+      const sources = tableSources(
+        subjects,
+        new Map([[assignment.missing, { head: assignment.head, statuses: [] }]]),
+      );
+      const outcome = await run(sources);
+      expect(outcome.code).toBe(EXIT_UNREADABLE);
+      expect(outcome.lines).toHaveLength(2);
+      const missing = outcome.lines.find((line) =>
+        line.includes(`queue-verdict: PR #${String(assignment.missing)} `),
+      );
+      const unread = outcome.lines.find((line) =>
+        line.includes(`queue-verdict: PR #${String(assignment.unreadable)} `),
+      );
+      expect(missing).toContain('found: none');
+      expect(unread).toContain('cannot be read');
+    }
   });
 
   const stoppedReads: readonly {
