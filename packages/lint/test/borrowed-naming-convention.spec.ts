@@ -3,8 +3,9 @@ import { beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { NAMING_OPTIONS as ACTUAL_NAMING_OPTIONS } from '../src/catalogue/rows/naming.ts';
-import { borrowed, configs } from '../src/presets.ts';
+import { configs } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 
 const ROW_ID = 'naming-convention';
 const RULE_ID = '@typescript-eslint/naming-convention';
