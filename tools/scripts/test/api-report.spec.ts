@@ -211,6 +211,32 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(await otherReport('write', otherLikeCli)).toStrictEqual(missingTypes);
   });
 
+  it('[AR-1538-8] check validates a rootless CLI name in another project [regression]', async () => {
+    const root = fixture(ONE, {
+      'packages/demo/package.json': CLI_ROOTLESS_MANIFEST,
+      'packages/demo/etc/cli.api.md': CLI_STALE_REPORT,
+    });
+    const result = await checkApiReport(root, 'demo', 'check');
+    expect(existsSync(path.join(root, 'packages/demo/etc/cli.api.md'))).toBe(true);
+    expect(read(root, 'packages/demo/etc/cli.api.md')).toBe(CLI_STALE_REPORT);
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error.name : result.kind).toBe('ApiReportUsageError');
+    expect(messageOf(result)).toBe(missingTypes[0]);
+  });
+
+  it('[AR-1538-9] write validates a rootless CLI name in another project [regression]', async () => {
+    const root = fixture(ONE, {
+      'packages/demo/package.json': CLI_ROOTLESS_MANIFEST,
+      'packages/demo/etc/cli.api.md': CLI_STALE_REPORT,
+    });
+    const result = await checkApiReport(root, 'demo', 'write');
+    expect(existsSync(path.join(root, 'packages/demo/etc/cli.api.md'))).toBe(true);
+    expect(read(root, 'packages/demo/etc/cli.api.md')).toBe(CLI_STALE_REPORT);
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error.name : result.kind).toBe('ApiReportUsageError');
+    expect(messageOf(result)).toBe(missingTypes[0]);
+  });
+
   const unusable: readonly (readonly [
     string,
     (root: string) => void,
