@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T214915Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amend #2219 round 8 for DL-268 and the current CLI type cycles. IC-12 drops from 123 diagnostics to zero. Preserve command behaviour and the internal barrel. Track the 19 other packages blocking the repository-wide switch and the final ESLint setting separately.",
+  "verification": "Read #2219, its round 7 verdict and Q480 settlement, #1538, #645, PR #5513 and both tracker searches. The CLI manifest publishes the command and package metadata only. The internal barrel remains. Compared source declarations, importers, report/mapping types, upgrade signatures, scope results and fixture config. inputs/plan-base-check.txt exited 1 on the old plan for import-cycles.spec.ts. Initial changed-lint saw zero files. The director's final target worktree at 728761f24574635e9bd6c41de787227e45012354 includes the new CK16 importer. inputs/test-report-r3.md on 3b1b2712 shows IC-12 failing with 123 entries and three scope assertions failing on old keys. inputs/test-report-r3-7.md shows all 66 passing including IC-07 and IC-12. The CLI suite on initial main passed 2,882 tests. On the newer Base r3-2 and r4-7 both passed 2,893 across 266 files before and after the CK16 import fix. No CLI case additions or title changes. inputs/target-runs/r4-1 through r4-9 all exit 0. RED typecheck and changed-lint (59 files), full tools and CLI typecheck, 968 repository tests, changed-lint (112 files), CLI and tools lint with warnings, CLI suite and 213 fixture tests. Zero changed-file findings. inputs/test-report-r4-10.md could not apply the CK16 edit to the older individual-spec tree. Current target suites covered it. No full pnpm check or e2e claim. The discarded global ESLint option trial in inputs/test-runs/r2-9-1-import-cycles.spec.ts.log found 126 diagnostics in 19 other packages. The submitted plan keeps that switch separate.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "cycles-cache",
+      "title": "refactor(cache): remove type-only import cycles in packages/cache (DL-350)",
+      "bodyFile": "bodies/cycles-cache.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-hooks",
+      "title": "refactor(tools): remove type-only import cycles in packages/tools/hooks (DL-350)",
+      "bodyFile": "bodies/cycles-hooks.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-io",
+      "title": "refactor(tools): remove type-only import cycles in packages/tools/io (DL-350)",
+      "bodyFile": "bodies/cycles-io.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-package-check",
+      "title": "refactor(tools): remove type-only import cycles in packages/tools/package-check (DL-350)",
+      "bodyFile": "bodies/cycles-package-check.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-plan-readers",
+      "title": "refactor(tools): remove type-only import cycles in packages/tools/plan-readers (DL-350)",
+      "bodyFile": "bodies/cycles-plan-readers.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-host-node",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/adapters/host-node (DL-350)",
+      "bodyFile": "bodies/cycles-host-node.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-cli",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/apps/cli (DL-350)",
+      "bodyFile": "bodies/cycles-cli.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-factory-board",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/apps/factory-board (DL-350)",
+      "bodyFile": "bodies/cycles-factory-board.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-model",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/contracts/model (DL-350)",
+      "bodyFile": "bodies/cycles-model.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-claims",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/claims (DL-350)",
+      "bodyFile": "bodies/cycles-claims.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-director",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/director (DL-350)",
+      "bodyFile": "bodies/cycles-director.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-effects",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/effects (DL-350)",
+      "bodyFile": "bodies/cycles-effects.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-gates",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/gates (DL-350)",
+      "bodyFile": "bodies/cycles-gates.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-process-rules",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/process-rules (DL-350)",
+      "bodyFile": "bodies/cycles-process-rules.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-run-report",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/run-report (DL-350)",
+      "bodyFile": "bodies/cycles-run-report.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-sessions",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/sessions (DL-350)",
+      "bodyFile": "bodies/cycles-sessions.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-work-order",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/work-order (DL-350)",
+      "bodyFile": "bodies/cycles-work-order.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-worktrees",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/domain/worktrees (DL-350)",
+      "bodyFile": "bodies/cycles-worktrees.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycles-testkit",
+      "title": "refactor(ze-factory): remove type-only import cycles in ze-factory/support/testkit (DL-350)",
+      "bodyFile": "bodies/cycles-testkit.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "file-issue",
+      "id": "cycle-gate",
+      "title": "chore(lint): enforce type-inclusive import cycles across the repository after package cleanups (DL-350)",
+      "bodyFile": "bodies/cycle-gate.md",
+      "labels": [
+        "scope:cli",
+        "priority:P2"
+      ],
+      "parent": 2219
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-ups.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/responsibilities/plan/split-a-large-issue.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}
