@@ -6,11 +6,21 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
-import { cliBindingsOf } from './migrate-cli/bindings.ts';
+import { cliBindingsOf, declaratorBoundTo } from './migrate-cli/bindings.ts';
+import type { CliBindings } from './migrate-cli/bindings.ts';
 import { commandsOf } from './migrate-cli/commands.ts';
-import { flagReferenceFallback, treeEdits } from './migrate-cli/edits.ts';
-import { emitCommands } from './migrate-cli/emit.ts';
+import type { CommandScan } from './migrate-cli/commands.ts';
+import { treeEdits } from './migrate-cli/edits.ts';
+import { conflictsOf } from './migrate-cli/emit.ts';
+import { readsOutside } from './migrate-cli/references.ts';
 import { runSiteOf } from './migrate-cli/run-site.ts';
+import type { RunScan } from './migrate-cli/run-site.ts';
+
+interface Tree {
+  readonly scan: CommandScan;
+  readonly runScan: RunScan;
+  readonly outside: readonly NodeRecord[];
+}
 
 function reportFallback(context: Context, node: NodeRecord): void {
   context.report({
@@ -28,63 +38,59 @@ function createVisitors(context: Context): VisitorWithHooks {
   };
 }
 
-function visitProgram(context: Context, node: Node): void {
-  if (!isProgramNode(node)) return;
-  const program = asRecord(node);
-  const bindings = cliBindingsOf(node);
-  if (bindings.imports.size === 0) return;
-  const commands = commandsOf(context, program, bindings);
-  const runScan = runSiteOf(context, program, bindings);
-  const run = runScan.run;
-  const fallback = firstFallback(context, program, bindings, commands, runScan.fallback, run);
-  if (fallback !== undefined) {
-    reportFallback(context, fallback);
-    return;
-  }
-  emitAutoFix(context, program, commands.commands, run);
+function foreignRoot(context: Context, tree: Tree): NodeRecord | undefined {
+  const root = tree.runScan.run?.rootReference;
+  if (root === undefined) return undefined;
+  const declarator = declaratorBoundTo(context, root);
+  const known = tree.scan.commands.some((command) => command.declarator === declarator);
+  return known ? undefined : root;
 }
 
-function firstFallback(
-  context: Context,
-  program: NodeRecord,
-  bindings: ReturnType<typeof cliBindingsOf>,
-  commands: ReturnType<typeof commandsOf>,
-  runFallback: NodeRecord | undefined,
-  run: ReturnType<typeof runSiteOf>['run'],
-): NodeRecord | undefined {
-  const fallbacks = [
-    runFallback,
-    commands.fallback,
-    flagReferenceFallback(context, program, bindings, commands.commands),
-  ];
-  if (run !== undefined && !commands.commands.some((command) => command.local === run.rootName)) {
-    fallbacks.push(run.statement);
-  }
-  return fallbacks
-    .filter((entry): entry is NodeRecord => entry !== undefined)
+function firstFallback(context: Context, tree: Tree): NodeRecord | undefined {
+  const { scan, runScan, outside } = tree;
+  const first = scan.commands[0];
+  const conflict =
+    first !== undefined && conflictsOf(context, scan.commands, runScan.run)
+      ? first.callCallee
+      : undefined;
+  return [...scan.fallbacks, ...runScan.fallbacks, ...outside, foreignRoot(context, tree), conflict]
+    .filter((node): node is NodeRecord => node !== undefined)
     .toSorted((left, right) => rangeOf(left)[0] - rangeOf(right)[0])[0];
 }
 
 function emitAutoFix(
   context: Context,
   program: NodeRecord,
-  commands: ReturnType<typeof commandsOf>['commands'],
-  run: ReturnType<typeof runSiteOf>['run'],
+  scan: CommandScan,
+  runScan: RunScan,
 ): void {
-  if (commands.length === 0) return;
-  const first = commands[0];
+  const first = scan.commands[0];
   if (first === undefined) return;
-  const emitted = emitCommands(context, commands, run);
-  if (emitted === undefined) {
-    reportFallback(context, first.callCallee);
-    return;
-  }
-  const fix = treeEdits(context, program, commands, emitted, run);
-  if (fix === undefined) {
-    reportFallback(context, first.callCallee);
-    return;
-  }
-  context.report({ node: asNode(first.callCallee), messageId: 'autoCliTree', fix });
+  const fix = treeEdits(context, program, scan.commands, runScan.run);
+  if (fix === undefined) reportFallback(context, first.callCallee);
+  else context.report({ node: asNode(first.callCallee), messageId: 'autoCliTree', fix });
+}
+
+function visitTree(context: Context, program: NodeRecord, bindings: CliBindings): void {
+  const runScan = runSiteOf(context, program, bindings);
+  const scan = commandsOf(context, program, bindings);
+  const reads = readsOutside(context, program, bindings, {
+    declarators: scan.declarators,
+    statements: runScan.statements,
+    roots: runScan.roots,
+    retained: runScan.retained,
+  });
+  if (!reads.hasMake) return;
+  const fallback = firstFallback(context, { scan, runScan, outside: reads.fallbacks });
+  if (fallback === undefined) emitAutoFix(context, program, scan, runScan);
+  else reportFallback(context, fallback);
+}
+
+function visitProgram(context: Context, node: Node): void {
+  if (!isProgramNode(node)) return;
+  const bindings = cliBindingsOf(node);
+  if (bindings.imports.size === 0) return;
+  visitTree(context, asRecord(node), bindings);
 }
 
 export const migrateCliRule: YagniRule = Object.freeze(

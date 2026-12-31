@@ -1,7 +1,7 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { asRecord, identifierName, isRecord, nameOrValueOf, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { importedNames, resolvesToImport, scopeOf } from '../../kit/imports.ts';
+import { importedNames, resolvesToImport, scopeOf, variableNamed } from '../../kit/imports.ts';
 
 export type CliModule = 'Command' | 'Flag' | 'Argument';
 export interface CliMember {
@@ -13,6 +13,8 @@ export interface CliBindings {
   readonly program: NodeRecord;
 }
 export type PlatformBindings = ReadonlyMap<string, string>;
+
+export const PLATFORM_SOURCE = '@effect/platform-node';
 
 const CLI_SOURCES: ReadonlySet<string> = new Set([
   'effect/cli',
@@ -97,12 +99,31 @@ export function cliMemberOf(
   return module === undefined || member === undefined ? undefined : { module, member };
 }
 
+export function cliCallOf(
+  context: Context,
+  bindings: CliBindings,
+  call: NodeRecord,
+): CliMember | undefined {
+  if (call['type'] !== 'CallExpression' || !isRecord(call['callee'])) return undefined;
+  return cliMemberOf(context, bindings, call['callee']);
+}
+
+export function isCommandCall(
+  context: Context,
+  bindings: CliBindings,
+  call: NodeRecord,
+  name: string,
+): boolean {
+  const member = cliCallOf(context, bindings, call);
+  return member?.module === 'Command' && member.member === name;
+}
+
 export function platformBindingsOf(program: NodeRecord): PlatformBindings {
   const found = new Map<string, string>();
   for (const statement of nodesOf(program['body'])) {
     if (
       statement['type'] !== 'ImportDeclaration' ||
-      nameOrValueOf(statement['source']) !== '@effect/platform-node'
+      nameOrValueOf(statement['source']) !== PLATFORM_SOURCE
     )
       continue;
     for (const specifier of nodesOf(statement['specifiers'])) {
@@ -115,7 +136,24 @@ export function platformBindingsOf(program: NodeRecord): PlatformBindings {
   return found;
 }
 
-export function platformNameOf(bindings: PlatformBindings, node: NodeRecord): string | undefined {
-  if (node['type'] !== 'Identifier' || typeof node['name'] !== 'string') return undefined;
-  return bindings.get(node['name']);
+export function platformNameOf(
+  context: Context,
+  bindings: PlatformBindings,
+  node: NodeRecord,
+): string | undefined {
+  const local = identifierName(node);
+  if (local === undefined || !resolvesToImport(scopeOf(context, node), local)) return undefined;
+  return bindings.get(local);
+}
+
+export function declaratorBoundTo(
+  context: Context,
+  identifier: NodeRecord,
+): NodeRecord | undefined {
+  const name = identifierName(identifier);
+  if (name === undefined) return undefined;
+  const definition = variableNamed(scopeOf(context, identifier), name)?.defs.at(0);
+  if (definition?.type !== 'Variable') return undefined;
+  const node: unknown = definition.node;
+  return isRecord(node) ? node : undefined;
 }
