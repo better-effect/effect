@@ -295,18 +295,21 @@ describe('bench bundle', () => {
     const dir = await makeProject({ 'package.json': '{}', 'src/app.ts': '' });
     let pathReads = 0;
     let fsReads = 0;
-    const side = Object.defineProperty({ gitSha: 'x' }, 'path', {
-      get: () => {
+    const side: Worktree = {
+      get path() {
         pathReads += 1;
         return dir;
       },
-    }) as Worktree;
-    const ports = Object.defineProperty({ ...realPorts }, 'fs', {
-      get: () => {
+      gitSha: 'x',
+    };
+    const ports: Ports = {
+      exec: realPorts.exec,
+      get fs() {
         fsReads += 1;
         return realPorts.fs;
       },
-    }) as Ports;
+      git: realPorts.git,
+    };
     expect(await valueOfOp(readEntries(side, ports))).toStrictEqual({ app: 'src/app.ts' });
     expect({ pathReads, fsReads }).toStrictEqual({ pathReads: 1, fsReads: 1 });
   });
@@ -432,9 +435,8 @@ describe('bench bundle', () => {
     expect(entries).toStrictEqual({ widget: 'src/widget.ts' });
     await valueOfOp(measureBundles(side, entries, ports));
 
-    expect(
-      await readFileText(dir, 'rslib.be-bench.config.ts').then((text) => text.split('\n')[0]),
-    ).toBe('const entry = {"widget":"src/widget.ts"};');
+    const generated = await readFileText(dir, 'rslib.be-bench.config.ts');
+    expect(generated.split('\n')[0]).toBe('const entry = {"widget":"src/widget.ts"};');
     expect(builds.map(({ command, args }) => [command, ...args.slice(-3)])).toStrictEqual([
       ['node', 'build', '-c', 'rslib.be-bench.config.ts'],
       ['node', 'build', '-c', 'rslib.be-minify.config.ts'],
