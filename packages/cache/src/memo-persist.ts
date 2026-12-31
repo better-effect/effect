@@ -159,7 +159,7 @@ export async function deleteStored<A, E>(
 }
 
 export async function settledOrAborted(work: Promise<unknown>, signal: AbortSignal): Promise<void> {
-  const finished = Promise.allSettled([work]);
+  const finished = settle(async () => ok(await work))({});
   if (signal.aborted) return;
   const waiting = scope(
     async (s) => {
