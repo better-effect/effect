@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261231T233646Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan approved in round 8, no critical finding. The round 7 ESLint finding is fixed in the plan. A throwaway spec with the oxlint binary passed 4 of 4 on the config forms that the stage writes. The change of pipeline.ts by #5824 is a base refresh only. No follow-up issue.",
+  "verification": "Read: the plan, the round 7 verdict and the planner's answers, inputs/plan-proof.md and .patch, and on origin/main 6db8c9d1 pipeline.ts, upgrade.ts, abort.ts, format-stage.ts, presets.ts, init/lint-config.ts, atomic-write.ts and the cli specs that pin stages or notes. inputs/plan-base-check.txt: exit 1, one listed file changed (pipeline.ts, #5824); each planned edit still fits. inputs/changed-lint.txt: exit 0, 13 files, 0 findings. inputs/test-report-r1.md: oxlint probe, exit 0, 4 tests, 0 failed. inputs/plan-proof.md: ESLint spec 19 of 19 and presets spec 22 of 22 fail before the implementation, as planned. The planner's comment reports the ESLint probe at 10 of 10 and cli:typecheck at exit 0. Scenario, expected result and evidence per criterion are in the table of bodies/verdict.md: AC1-3 oxlint create, patch, print (OXP-02 to 09, oxlint probe); AC4-6 ESLint create, patch, print (OXP-10 to 17, OXP-2066-8, -9, ESLint probe); AC7 migration entry (OXP-18 to 21); AC8 compiler flag (OXP-22 to 24, oxlint probe); AC9 missing packages (OXP-25, 26, OXP-2066-10, -11); AC10 preset file (OXP-01, TN-10); AC11 stage order and failures (OXP-27 to 29, UF-997-3, UPAB-2); AC12 unchanged callers (cli-surface, upgrade specs); AC13 full check (GP-14, a GREEN step); AC14 export maps and changeset (AR-1538-1 to 3); AC15 hostile manifest (OXP-30, OXP-2066-1, -2). Not measured: OXP-2066-3 to -7, UPAB-2066-1, the red-scope gate, and any GREEN run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
