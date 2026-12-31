@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue/row-types.ts';
-import { borrowed } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import { rules } from '../src/rules/index.ts';
 import {
   DOC_ROWS,
@@ -66,7 +66,7 @@ describe('catalogue rows', () => {
       severity: 'warn',
       needs: 'syntax',
       fix: 'fix',
-      engine: 'l1',
+      engine: 'L1',
       presets: ['recommended', 'strict', 'migrate-from-effect'],
       host: ['oxlint'],
       docRow: 'lint-and-tooling-plan §3.2d #61',
@@ -136,7 +136,7 @@ describe('catalogue rows', () => {
 
 describe('catalogue and the registered rules', () => {
   it('[catalogue][regression] every rule of the plugin has a row with messages', () => {
-    expect(registeredNames).not.toHaveLength(0);
+    expect(registeredNames.length).toBeGreaterThan(0);
     for (const name of registeredNames) {
       const found = rowsOfRegistered(name);
       expect(found.length, name).toBeGreaterThan(0);
@@ -158,7 +158,7 @@ describe('catalogue and the registered rules', () => {
 
   it('[catalogue] every built row that is not borrowed has a registered rule', () => {
     const built = CATALOGUE.filter(
-      (row) => row.status === 'built' && row.kind !== 'borrowed' && row.engine !== 'l3',
+      (row) => row.status === 'built' && row.kind !== 'borrowed' && row.engine !== 'L3',
     );
     expect(built.length).toBeGreaterThan(0);
     for (const row of built) expect(isRegisteredByRow(row)).toBe(true);
