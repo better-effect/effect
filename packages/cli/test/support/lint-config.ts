@@ -1,31 +1,39 @@
-import { readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { configs, filterByCompilerFlags } from '@better-effect/lint';
+import { rm, symlink, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { unreachable } from '@better-effect/core';
+import plugin, { filterByCompilerFlags } from '@better-effect/lint';
 import type { Ports } from '../../src/ports.ts';
+import { DEFAULT_STAGES, upgrade } from '../../src/upgrade.ts';
 import type { UpgradeStages } from '../../src/upgrade.ts';
-import { upgrade } from '../../src/upgrade.ts';
+import { hasFields, isListOf, isNumber, isPresent, isStringList, readJson } from './json-read.ts';
 import { valueOfOp } from './op-value.ts';
-import { hasFields, isNumber, isStringList, readJson } from './json-read.ts';
-import { INSTALLED, FAKE_BASE, fakeStages } from './upgrade-format.ts';
-import { makeProject, readFileText, realPorts } from './project.ts';
+import { PACKAGES_DIR, makeProject, readFileText, realPorts } from './project.ts';
+import { FAKE_BASE, INSTALLED, fakeStages } from './upgrade-format.ts';
 
 export const LINT_PACKAGE = '@better-effect/lint';
+export const TS_PACKAGE = 'typescript-eslint';
 export const NOTE_PREFIX = 'lint-config: ';
 export const OXLINT_DIR = './node_modules/@better-effect/lint/presets/oxlint';
 export const STRICT_PATH = `${OXLINT_DIR}/strict.json`;
 export const MIGRATE_PATH = `${OXLINT_DIR}/migrate-from-effect.json`;
 export const RECOMMENDED_PATH = `${OXLINT_DIR}/recommended.json`;
 export const OXLINT_FILE = '.oxlintrc.json';
+export const ESLINT_FILE = 'eslint.config.mjs';
 export const OXLINT_LINE = `"extends": ["${STRICT_PATH}"]`;
-export const ESLINT_IMPORT =
-  "import { configs as betterEffectConfigs } from '@better-effect/lint';";
-export const STRICT_SPREAD = '...betterEffectConfigs.strict,';
-export const MIGRATE_SPREAD = "...betterEffectConfigs['migrate-from-effect'],";
+export const ESLINT_IMPORT = "import betterEffect from '@better-effect/lint';";
+export const TS_IMPORT = "import tseslint from 'typescript-eslint';";
+export const STRICT_SPREAD = '...betterEffect.configs.strict,';
+export const MIGRATE_SPREAD = "...betterEffect.configs['migrate-from-effect'],";
+export const TS_ENTRY =
+  "{ files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },";
 export const OFF_RULE = '@better-effect/explicit-return-type';
+export const NAMESPACE_RULE = '@typescript-eslint/no-namespace';
 export const INSTALL_LINE = 'pnpm add -D @better-effect/lint';
 
 const PLAIN_SOURCE = 'export const x = 1;\n';
 const EFFECT_SOURCE = "import { Effect } from 'effect';\n\nexport const x = Effect.succeed(1);\n";
+const NAMESPACE_SOURCE = 'namespace Demo {\n  export const value: number = 42;\n}\n';
 const ISOLATED_TSCONFIG = JSON.stringify({
   compilerOptions: { strict: true, isolatedDeclarations: true, declaration: true },
   include: ['src'],
@@ -94,6 +102,7 @@ export async function runUpgrade(
 ): Promise<Ran> {
   const stages = {
     ...fakeStages([], { findings: 0 }, { codemodChanged: [], generated: [], install: INSTALLED }),
+    lintConfig: DEFAULT_STAGES.lintConfig,
     ...overrides,
   };
   const code = await valueOfOp(upgrade({ ...FAKE_BASE, cwd: dir, stages }, ports));
@@ -108,23 +117,10 @@ export async function runUpgrade(
 export const lintNotes = (notes: readonly string[]): readonly string[] =>
   notes.filter((note) => note.startsWith(NOTE_PREFIX));
 
-export const noteOf = (
-  tool: string,
-  file: string,
-  presets: string,
-  action: string,
-  reason = '',
-): string => `${NOTE_PREFIX}${tool} ${file} ${presets} ${action}${reason}`;
+export const noteOf = (tool: string, file: string, presets: string, action: string): string =>
+  `${NOTE_PREFIX}${tool} ${file} ${presets} ${action}`;
 
-export async function sourceTree(dir: string): Promise<ReadonlyMap<string, string>> {
-  const tree = new Map<string, string>();
-  for (const path of await readdir(dir, { recursive: true })) {
-    if (path.startsWith('node_modules') || path.startsWith('be-migration')) continue;
-    if (!(await stat(join(dir, path))).isFile()) continue;
-    tree.set(path, await readFileText(dir, path));
-  }
-  return tree;
-}
+export const occurrences = (text: string, part: string): number => text.split(part).length - 1;
 
 const escaped = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
@@ -135,6 +131,37 @@ export const withoutSpread = (text: string, spread: string): string =>
   text.replace(new RegExp(String.raw`\s*${escaped(spread)}`, 'u'), '');
 
 export function leftOutLine(): string {
-  const { leftOut } = filterByCompilerFlags(configs.strict, { isolatedDeclarations: true });
-  return leftOut[0]?.line ?? '';
+  const { leftOut } = filterByCompilerFlags(plugin.configs.strict, { isolatedDeclarations: true });
+  return leftOut[0]?.line ?? unreachable('strict leaves no rule out under isolatedDeclarations');
+}
+
+const isLintReport = isListOf(
+  hasFields({ fatalErrorCount: isNumber, messages: isListOf(hasFields({ ruleId: isPresent })) }),
+);
+
+export interface Linted {
+  readonly code: number;
+  readonly namespace: readonly unknown[];
+  readonly fatal: number;
+}
+
+export async function lintTypeScript(config: string): Promise<Linted> {
+  const dir = await makeProject({ [ESLINT_FILE]: config, 'a.ts': NAMESPACE_SOURCE });
+  const cli = join(PACKAGES_DIR, 'cli');
+  await symlink(join(cli, 'node_modules'), join(dir, 'node_modules'), 'dir');
+  const manifest = createRequire(join(cli, 'package.json')).resolve('eslint/package.json');
+  const ran = await realPorts.exec.run(
+    process.execPath,
+    [join(dirname(manifest), 'bin', 'eslint.js'), '--format', 'json', 'a.ts'],
+    dir,
+  );
+  const output = ran.stdout === '' ? '[]' : ran.stdout;
+  const results = readJson(output, isLintReport, 'the ESLint report');
+  return {
+    code: ran.code,
+    namespace: results
+      .flatMap((result) => result.messages.map((message) => message.ruleId))
+      .filter((rule) => rule === NAMESPACE_RULE),
+    fatal: results.reduce((total, result) => total + result.fatalErrorCount, 0),
+  };
 }

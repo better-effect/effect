@@ -52,7 +52,15 @@ describe('[upgrade]', () => {
     const w = world();
     const f = fakes();
     expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports))).toBe(0);
-    expect(f.log).toStrictEqual(['codemod', 'compose', 'generate', 'deps', 'repair', 'check']);
+    expect(f.log).toStrictEqual([
+      'codemod',
+      'compose',
+      'generate',
+      'deps',
+      'lintConfig',
+      'repair',
+      'check',
+    ]);
     for (const name of ['report.json', 'report.md', 'upgrade.json']) {
       expect(w.files.has(`${CWD}/be-migration/${name}`)).toBe(true);
     }

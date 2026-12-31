@@ -116,6 +116,10 @@ export function fakes(choices: FakeChoices = {}): Fakes {
         installOutput: '',
         exitCode: choices.installCode ?? 0,
       }),
+    lintConfig: async () => {
+      step('lintConfig');
+      return Promise.resolve({ outcomes: [], changedFiles: [], notes: [] });
+    },
     repair: async () => {
       step('repair');
       const remaining = choices.remaining ?? 0;

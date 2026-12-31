@@ -31,7 +31,16 @@ const STOP = new Error('stop now');
 const STOP_NOTE = 'aborted: stop now';
 const RESTORE_NOTE =
   'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).';
-const THROUGH_REPAIR = ['preflight', 'init', 'codemod', 'compose', 'generate', 'deps', 'repair'];
+const THROUGH_REPAIR = [
+  'preflight',
+  'init',
+  'codemod',
+  'compose',
+  'generate',
+  'deps',
+  'lintConfig',
+  'repair',
+];
 
 type StageName =
   | 'preflight'
@@ -40,6 +49,7 @@ type StageName =
   | 'compose'
   | 'generate'
   | 'deps'
+  | 'lintConfig'
   | 'repair'
   | 'check'
   | 'harness'
@@ -103,6 +113,10 @@ function fakes(hooks: Hooks = {}, results: StageResults = {}): Fakes {
     applyDependencies: async (_project, _plan, ports) => {
       step('deps', ports);
       return Promise.resolve(INSTALLED);
+    },
+    lintConfig: async (_input, ports) => {
+      step('lintConfig', ports);
+      return Promise.resolve({ outcomes: [], changedFiles: [], notes: [] });
     },
     repair: async (_project, ports) => {
       step('repair', ports);
@@ -222,6 +236,24 @@ describe('upgrade abort: entry and record', () => {
     expect(written.filesRewritten).toBe(true);
     expect(written.stages).toStrictEqual(THROUGH_REPAIR);
     expect(written.notes).toContain(RESTORE_NOTE);
+  });
+
+  it('[UPAB-2066-1] an abort in the lintConfig stage starts no repair and writes the abort record', async () => {
+    const w = formatterWorld([], []);
+    const controller = cancellation();
+    const f = fakes({
+      lintConfig: () => {
+        controller.abort(STOP);
+      },
+    });
+
+    const ending = await upgradeWith(w.ports, f, controller.signal);
+
+    const throughLintConfig = THROUGH_REPAIR.slice(0, -1);
+    expect(ending).toBe(STOP);
+    expect(f.log).toStrictEqual(throughLintConfig);
+    expect(stored(w).stages).toStrictEqual(throughLintConfig);
+    expectAbortRecord(w);
   });
 
   it('[UPAB-3] a reason that is a string is the rejection value and stands in the note', async () => {
