@@ -301,4 +301,14 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       expect(settledCloseOf(settled({ labels: ['blocked'] }))).toBeUndefined();
     }
   });
+
+  it('[CFX-18] [regression] the newest author marker decides, not the first one (valid, invalid)', () => {
+    const later = (body: string) => at(3, body, '2026-12-27T09:30:00Z');
+    const plan = later('PLAN READY round=1 planner=a model=b');
+    expect(settledCloseOf(item({ comments: [verified, plan, verdict()] }))).toBeUndefined();
+    const checked = later(verified.body);
+    expect(settledCloseOf(item({ comments: [planned, checked, verdict()] }))).toMatchObject({
+      word: 'Verified',
+    });
+  });
 });
