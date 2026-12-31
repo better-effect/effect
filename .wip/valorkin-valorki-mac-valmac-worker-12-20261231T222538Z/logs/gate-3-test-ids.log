@@ -1,0 +1,4 @@
+packages/cli/test/kit-import-sources.spec.ts:187 be/duplicate-test-id [IK-04] also names the case at packages/cli/test/kit-import-sources.spec.ts:167. Give this case [IK-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses
+packages/cli/test/kit-import-sources.spec.ts:208 be/duplicate-test-id [IK-05] also names the case at packages/cli/test/kit-import-sources.spec.ts:196. Give this case [IK-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses
+packages/cli/test/kit-import-sources.spec.ts:223 be/duplicate-test-id [IK-06] also names the case at packages/cli/test/kit-import-sources.spec.ts:214. Give this case [IK-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses
+[ELIFECYCLE] Command failed with exit code 1.

@@ -1,0 +1,47 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 182ms on 7317 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/cli/src/check/fix-airlock.ts:67:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./fix-airlock-helper.ts"
+packages/cli/test/kit-import-sources.spec.ts:29:7 local/no-shared-copy `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+packages/cli/test/kit-import-sources.spec.ts:152:7 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/cli/test/kit-import-sources.spec.ts:159:81 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/cli/test/kit-import-sources.spec.ts:163:40 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/cli/test/kit-import-sources.spec.ts:252:35 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/cli/test/kit-import-sources.spec.ts:258:45 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/lint/test/kit-import-sources.spec.ts:379:83 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/lint/test/kit-import-sources.spec.ts:382:7 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/lint/test/kit-import-sources.spec.ts:389:28 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/lint/test/kit-import-sources.spec.ts:390:36 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/lint/test/kit-import-sources.spec.ts:405:27 jest/prefer-strict-equal Use `toStrictEqual()` instead
+packages/lint/test/kit-import-sources.spec.ts:406:26 jest/prefer-strict-equal Use `toStrictEqual()` instead
+changed-lint: 39 files, 13 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      12.0s
+  Cache:             0/1 hit (0%)
+  Critical path:     12.0s (1 task)
+  Recoverable time:  <1ms

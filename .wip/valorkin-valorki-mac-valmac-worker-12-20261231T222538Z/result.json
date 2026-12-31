@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261231T222538Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "The intentional RED failures are WF-07, WF-08 and IK-08: main's named-error generator does not generate kit-only edits.",
+  "verification": "The approved plan in inputs/issue.md maps AC6 to WF-07, WF-08 and IK-08 and records the empty-map behavior of main's generator. logs/gate-6-red-proof-1.log records IK-08 receiving Map{} instead of the expected src/find.ts edit. The approved focused report records two failures among 13 wire cases and one among 14 CLI kit cases; logs/gate-6-red-proof-2.log records the lint kit suite. work-order-10.md names review head 10ccbe7361a24dffece18b74a61c368bf56beca4.",
+  "expectedRedFailures": true,
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/actualized.md"
+    },
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "convert-pr-to-draft"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/routes/when-you-need-a-decision.md",
+      "ai-sdlc/responsibilities/any-stage/settle-with-a-written-rule.md"
+    ],
+    "offPath": []
+  }
+}
