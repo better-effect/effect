@@ -38,6 +38,11 @@ const TOOLING_ROWS: readonly ToolingRow[] = [
     '@better-effect/tools-test-support/isolated-git',
     ['writeTree'],
   ],
+  [
+    'packages/tools/io/src/typescript-source.ts',
+    '@better-effect/tools-io/typescript-source',
+    ['unaliasedSymbol', 'isObjectType', 'isTypeReference'],
+  ],
 ];
 
 export const SHARED_HELPERS: readonly SharedHelperEntry[] = Object.freeze([
