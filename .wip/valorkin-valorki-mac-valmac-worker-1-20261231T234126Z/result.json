@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261231T234126Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested in round 6, with one critical finding. When an abort hits a codemod write and the removal of the temporary file fails, runCodemod rejects with the bare abort reason, so the planned abort record cannot name the leftover file (criterion 13). A throwaway spec run by the director shows it. No critical problem found in the hard-link part. Three notes.",
+  "verification": "The verdict body has a table with a user scenario, the expected result and the evidence for each of the 13 criteria. Reports read: inputs/plan-base-check.txt (exit 0, no listed file changed in a way that the plan must follow); inputs/plan-proof.md (six specs exit 0: 31, 34, 11, 13, 18 and 8 cases) with inputs/plan-proof.patch, compared with the file list and the steps; inputs/changed-lint.txt (one finding in atomic-write.ts, already fixed on the branch); inputs/pr-checks.json (CLI tests, Tools tests and Gates pass; only Verdict, CI and review/verdict fail). My own request: inputs/test-report-r1.md and its log, exit 1, 2 cases, 1 failed. The control (writeAtomic called directly) passes. The runCodemod case gets the bare stop reason (isStop true, namesLeftover false) with one removal and one file left. That run did not include the planned source. That the planned upgrade.ts gets the same bare reason is from reading: the plan does not change codemod.ts, codemod-files.ts or codemodStage. Code read: codemod.ts, codemod-files.ts, codemod-rules.ts (in part), upgrade.ts, upgrade/pipeline.ts, upgrade/abort.ts, upgrade/run.ts, upgrade/init-stage.ts, upgrade/portable.ts, upgrade/guarded-ports.ts, airlocks/node.ts, init/git-ignore.ts, upgrade-abort.spec.ts and the branch diff.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
