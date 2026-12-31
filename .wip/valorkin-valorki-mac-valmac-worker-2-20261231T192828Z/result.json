@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261231T192828Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "No plan yet. The audit still reports three planned rows on origin/main, so criterion 2 cannot pass. DV-06 waits for the open rename #884. DV-14 and DV-39 wait for a Drive edit of the owner, which a new event issue tracks. The issue gets both as blockers.",
+  "cause": "Criterion 2 needs zero planned rows, and inputs/test-report-r1.md shows three at 30d337c8e2: DV-06 (no-swallowed-abort, open rename #884), DV-14 (no-raw-throwing-call) and DV-39 (no-effect-construct). The last two are Drive cells that only the owner edits, and no open issue that the searches found tracks them.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "drive-cells",
+      "title": "event: the deviation rows DV-14 and DV-39 name lint rules that exist (owner's Drive edit and sync)",
+      "bodyFile": "bodies/event-drive-cells.md",
+      "labels": ["scope:tools", "priority:P2", "kind:tracking"]
+    },
+    {
+      "kind": "add-label",
+      "issue": { "fromEffect": "drive-cells" },
+      "label": "wait:owner"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": { "fromEffect": "drive-cells" }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 884
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/blocked-note.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/questions/self-settle-first.md",
+      "ai-sdlc/common-knowledge/questions/settle-before-you-ask.md",
+      "ai-sdlc/common-knowledge/questions/settle-without-a-person.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/how-to-ask.md",
+      "ai-sdlc/common-knowledge/questions/what-an-option-must-follow.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
