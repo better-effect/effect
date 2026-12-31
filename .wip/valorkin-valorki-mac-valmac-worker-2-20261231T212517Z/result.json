@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261231T212517Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 24 answers plan review round 18. The gate plan-base is repaired: the Base is c3661523f, and the runner edit moves to managed-entry.ts, where #5828 put the code. The name counts already fit #5799. Counter-proposal: the RunContext rename leaves this plan, because #2025 owns it. New: two missed callers of resource, a backbone type with both shapes, one test id per new case. Two follow-up issues are filed.",
+  "verification": "Gate plan-base: read the changed files in scratch worktree plan-255-scratch-6, which holds #5799 and #5828; its sha was not readable. Callers of resource searched there again: all are in the plan. No measurement ran again after the Base moved. Earlier trial patches on main, run by the director: r2 (cleanup list, probe, 9 kernel and core specs) 214 tests, 0 failed; r4 (3 supervisor, 6 template specs, op-abort) 173 tests, 0 failed; r4 changed-lint exit 0, 9 files, 0 findings; r5 zf-cli:typecheck exit 0 with the backbone type, and exit 0 with the final type while nine core test files that RED rewrites had @ts-nocheck; r5-3 (typetest, resource, template, guide examples) 141 tests, 0 failed. Behaviour before: resource gives { value, asyncDispose } and the caller disposes it. After: it gives the value, and the op releases it when it ends; with no live op it ends with ResourceOutsideOp. Public interfaces: resource returns Op<T, E, R>, not Op<Resource<T>, E, R>; Resource leaves kernel, core and kit; ResourceOutsideOp and ThenableResource are new; ResourceOptions, RunContext and detachGraceMs do not change. Not run: the runner edit in managed-entry.ts (measured only in supervisor-entry.ts before #5828) and bootstrap.spec.ts, the merged branch as a whole, vocabulary and api-report on this design, the doc samples, the lint, cli codemod and parity specs after the merge, and the thenable check with the new op.ts.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "file-issue",
+      "id": "drop-type",
+      "title": "refactor(kernel): delete the unused Resource interface",
+      "bodyFile": "bodies/follow-up-type.md",
+      "labels": ["scope:core", "priority:P2"],
+      "parent": 255
+    },
+    {
+      "kind": "file-issue",
+      "id": "spec-copies",
+      "title": "docs(specs): describe resource as it is, without Resource<T> and leases",
+      "bodyFile": "bodies/follow-up-specs.md",
+      "labels": ["scope:core", "priority:P2"],
+      "parent": 255
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-ups-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
