@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { loadMappingTable } from '../src/mapping-table.ts';
+import { loadGeneratedNames, loadMappingTable } from '../src/mapping-table.ts';
 import type { MappingTable } from '../src/mapping-table.ts';
 import { buildReport, validateReport } from '../src/report.ts';
 import type { MappingRow } from '../src/report-model.ts';
@@ -143,6 +143,22 @@ describe('[report sites from mapping rows] (T-1002)', () => {
       files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
     });
     expect(validateReport(report)).toStrictEqual([]);
+  });
+
+  it('[RAT-18] a rewritten Rational site is in OS-15 and names the generated file', async () => {
+    const table = await valueOfOp(loadMappingTable());
+    const names = await valueOfOp(loadGeneratedNames());
+    const draft: SiteDraft = {
+      ...DRAFT,
+      rule: 'migrate-rational',
+      messageID: 'autoFraction',
+      key: 'Rational.sum',
+    };
+    const { site, row } = resolveSite(draft, 'applied', table, names);
+    expect([row.group, site.to]).toStrictEqual([
+      'OS-15',
+      { kind: 'generated', module: 'src/migrated/rational.ts', name: 'addFractions' },
+    ]);
   });
 
   it('[report-sites] the lint table reaches the report with target and introduces', async () => {

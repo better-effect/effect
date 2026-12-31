@@ -79,6 +79,7 @@ const MIGRATE_OXLINT: readonly string[] = Object.freeze([
   'migrate-imports',
   'migrate-logging',
   'migrate-pipe',
+  'migrate-rational',
   'migrate-resources',
   'migrate-run',
   'migrate-schedule',

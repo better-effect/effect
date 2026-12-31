@@ -76,6 +76,10 @@ const FIXTURES: readonly Fixture[] = [
     code: "import { Effect } from 'effect';\nEffect.promise(() => send(r));",
   },
   {
+    rule: 'migrate-rational',
+    code: "import { Rational } from 'effect';\nconst total = Rational.sum(a, b);",
+  },
+  {
     rule: 'migrate-resources',
     code: "import { Effect, Exit } from 'effect';\nEffect.ensuring(x, cleanup);",
   },
@@ -197,19 +201,21 @@ function sweep(rules: Rules, fixture: Fixture, comment: Marked): Failure[] {
 const sweptRules = rulesOf(plugin);
 
 describe('migrate rules keep comments', () => {
-  it('[MK-01] [regression] has a fixture for every migrate rule of the plugin', () => {
+  it('[MK-01] has a fixture for every migrate rule of the plugin', () => {
     const migrating = Object.keys(plugin.rules).filter((name) => name.startsWith(MIGRATE));
     expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toStrictEqual(migrating.toSorted());
   });
 
   for (const fixture of FIXTURES) {
     it(`[MK-02] ${fixture.rule} keeps a block comment from every position`, () => {
+      expect(Object.keys(sweptRules)).toContain(fixture.rule);
       expect(sweep(sweptRules, fixture, blockComment)).toStrictEqual([]);
     });
   }
 
   for (const fixture of FIXTURES) {
     it(`[MK-03] ${fixture.rule} keeps a line comment from every position`, () => {
+      expect(Object.keys(sweptRules)).toContain(fixture.rule);
       expect(sweep(sweptRules, fixture, lineComment)).toStrictEqual([]);
     });
   }
