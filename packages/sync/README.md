@@ -2,7 +2,7 @@
 
 Gates, channels, topics and semaphores that wait with an AbortSignal.
 
-Status: in progress. `gate`, `channel`, `semaphore`, `taskMap` and `taskSlot` are available.
+Status: in progress. `gate`, `channel`, `topic`, `semaphore`, `taskMap` and `taskSlot` are available.
 
 ## Entry points
 
@@ -12,6 +12,8 @@ Status: in progress. `gate`, `channel`, `semaphore`, `taskMap` and `taskSlot` ar
 | `@better-effect/sync` | `channel`, `CHANNEL_DEFAULTS`, `Channel`, `Sender`, `Receiver`    |
 | `@better-effect/sync` | `Item`, `Overflow`, `HandOff`, `ChannelOptions`, `CloseOptions`   |
 | `@better-effect/sync` | `SendOptions`, `ReceiveOptions`, `TryReceiveAllOptions`           |
+| `@better-effect/sync` | `topic`, `TOPIC_DEFAULTS`, `Topic`, `Subscription`                |
+| `@better-effect/sync` | `TopicOptions`, `PublishOptions`                                  |
 | `@better-effect/sync` | `taskMap`, `taskSlot`, `DEFAULT_IF_BUSY`, `TaskMap`, `TaskSlot`   |
 | `@better-effect/sync` | `TaskRunOptions`, `WhenEmptyOptions`                              |
 | `@better-effect/sync` | `semaphore`, `DEFAULT_PERMITS`, `Semaphore`                       |
@@ -49,6 +51,28 @@ await Promise.all([produce(), work(), work()]);
 - At the end, `receive` resolves `undefined` and `done` resolves. `null` is an item. `undefined` is not, and a send of it is a `TypeError`.
 - To cancel a read or a send, give its `signal`. To cancel a consumer loop, call `receive({ signal })` in the loop.
 - A waiting receiver takes the first send at once. `handOff: 'newest'` is **for migrated Effect code only** and needs capacity 0 and `slide`: later sends replace the item until the receiver resumes.
+
+## Topic
+
+`topic(capacity)` is a bounded broadcast. Each message goes to every subscription. Here a dashboard that opens late shows the last price at once.
+
+```ts
+import { topic } from '@better-effect/sync';
+
+const prices = topic<number>(64, { overflow: 'slide', replay: 1 });
+await prices.publish(101);
+
+using dashboard = prices.subscribe();
+prices.close({ reason: 'deploy' });
+for await (const price of dashboard) console.log(price);
+```
+
+- The capacity is required, counts for each subscription, and is at least 1.
+- With `wait` (the default), one slow or forgotten subscription holds every publish, so subscribe with `using`.
+- `drop` returns `false` only when no subscription had room. `slide` removes the oldest message of a full subscription.
+- `replay` comes on top of the capacity.
+- A subscriber that awaits `publish` on its own full `wait` topic waits for itself. Use `tryPublish` there.
+- `close` works as on a channel. A subscription made after it has already ended.
 
 ## Semaphore
 
