@@ -460,7 +460,31 @@ describe('the rendered DatagramSocket page', () => {
 
   it('[DS-4169-23] the error guard row narrows by a decided class name', () => {
     const guard = apiRow('isDatagramSocketError', 'const').instead;
-    expect(GUARD_NAME_FIRST.test(guard) || GUARD_CLASS_FIRST.test(guard), guard).toBe(true);
+    const samples: readonly (readonly [string, boolean])[] = [
+      [guard, true],
+      ["error.name === 'DatagramSocketReadError'", true],
+      ["error.name == 'DatagramSocketReadError'", true],
+      ["error.name !== 'DatagramSocketReadError'", false],
+      ["error.name != 'DatagramSocketReadError'", false],
+      ["'DatagramSocketReadError' === error.name", true],
+      ["'DatagramSocketReadError' == error.name", true],
+      ["'DatagramSocketReadError' !== error.name", false],
+      ["'DatagramSocketReadError' != error.name", false],
+      ['outcome.error.name === "DatagramSocketWriteError"', true],
+      ['outcome.error.name == "DatagramSocketWriteError"', true],
+      ['"DatagramSocketWriteError" === outcome.error.name', true],
+      ['"DatagramSocketWriteError" == outcome.error.name', true],
+      ['error.name !== "DatagramSocketWriteError"', false],
+      ['"DatagramSocketWriteError" != error.name', false],
+      ["r.error?.name === 'DatagramSocketReadError'", true],
+      ['`DatagramSocketWriteError` === r.error?.name', true],
+      ["error.name === 'UdpReceiveFailed'", false],
+    ];
+    for (const [sample, accepted] of samples) {
+      expect(GUARD_NAME_FIRST.test(sample) || GUARD_CLASS_FIRST.test(sample), sample).toBe(
+        accepted,
+      );
+    }
   });
 
   it('[DS-4169-24] the notes say an op lists the open or closed class in its errors', () => {
