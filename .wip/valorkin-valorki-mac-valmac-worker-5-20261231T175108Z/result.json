@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261231T175108Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "no-module-state asks for Object.freeze only on published exports; other constants pass with a readonly type, as const or a stateless regular expression. The commits are already in the worktree at 232d2644.",
+  "verification": "Read this run's reports on the worktree at 232d2644. test-report-r1.md: 10 specs, 144 tests, 0 failed (module-state-readonly 17 for AC1-6, no-module-state 14, no-module-state-fix 11, module-state-report 17, module-state-root 4 for AC8, repo-borrowed-rows 34, module-state-arguments 7, module-state-io 16, changed-lint-rules 18, changed-lint-baseline 6). tools-repo-checks:typecheck, tools:lint and tools:changed-lint (11 files, 0 findings) exit 0. AC7: pnpm check did not run. jscpd did not run in this round; the earlier run saw 3 clones in tools/scripts files outside this change.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md",
+      "ai-sdlc/common-knowledge/gates/gates.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md",
+        "missing": "What to do when the next run after a pause still starts without main merged, and no run target covers jscpd."
+      }
+    ]
+  }
+}
