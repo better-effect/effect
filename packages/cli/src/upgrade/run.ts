@@ -120,6 +120,10 @@ export function recordHarness(run: Run, harness: HarnessResult): void {
   run.harness = harness;
 }
 
+export function recordEntryError(run: Run, message: string): void {
+  run.entryError = message;
+}
+
 export function recordBefore(run: Run, before: BeforeWorktree): void {
   run.before = before;
 }
