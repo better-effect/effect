@@ -6,6 +6,7 @@ import { UPGRADE_PRESETS } from '../check/presets.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps-types.ts';
 import { ExitCode } from '../exit-codes.ts';
+import { generateAtPath, generateModules } from '../generate.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
 import { batchOf, PolishHarnessVersionError } from '../polish.ts';
 import type { PolishOutcome } from '../polish.ts';
@@ -29,6 +30,7 @@ import { reportStage } from './report-stage.ts';
 import {
   StageFailure,
   beginStage,
+  checkSignal,
   exitCodeOf,
   recordBefore,
   recordHarness,
@@ -314,6 +316,27 @@ const harnessStage = (run: Run): Op<void> =>
     run.notes.push(`harness: ${errorMessage(cause)}`);
   });
 
+function filesForCodemod(
+  files: readonly string[],
+  policiesPath: string | undefined,
+): readonly string[] {
+  return policiesPath === undefined ? files : files.filter((file) => file !== policiesPath);
+}
+
+function usesOwnGenerate(run: Run): boolean {
+  const injected = run.options.stages?.generate;
+  return injected === undefined || injected === generateModules;
+}
+
+function withBoundGenerator(run: Run, policiesPath: string | undefined): Run {
+  if (policiesPath === undefined || !usesOwnGenerate(run)) return run;
+  const generate: UpgradeStages['generate'] = async (project, files, ports) => {
+    checkSignal(run.signal);
+    return await generateAtPath(project, files, ports, policiesPath);
+  };
+  return { ...run, stages: { ...run.stages, generate } };
+}
+
 export const runPipeline = (run: Run): Op<ExitCode> =>
   op('runPipeline')(async (ctx): Promise<ExitCode> => {
     const { cwd, ports } = run;
@@ -326,13 +349,20 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
       recordBefore(run, await ctx.use(addBeforeWorktree(cwd, ports, run.cleanup)));
       run.ran.push('worktree');
     }
-    const codemod = await codemodStage(run, sourceBefore);
+    const policiesPath = init.policies?.path;
+    const generation = withBoundGenerator(run, policiesPath);
+    const codemod = await codemodStage(run, filesForCodemod(sourceBefore, policiesPath));
     const codemodTexts = await ctx.use(textsOf(cwd, siteFilesOf(codemod), ports));
     await composeStage(run, preflighted.project);
-    const firstGenerated = await generateStage(run, preflighted.project, init.airlocks);
+    const firstGenerated = await generateStage(generation, preflighted.project, init.airlocks);
     const deps = await ctx.use(depsStage(run, preflighted.project, init));
     const repaired = await repairStage(run, deps.project);
-    const generated = await regenerateAfterRepair(run, deps.project, repaired, firstGenerated);
+    const generated = await regenerateAfterRepair(
+      generation,
+      deps.project,
+      repaired,
+      firstGenerated,
+    );
     await ctx.use(formatChanged(run));
     const checked = await ctx.use(checkStage(run, deps.project));
     noteIdleRepair(run, repaired, checked);

@@ -21,7 +21,7 @@ import { eventLogTemplate } from './templates/event-log.ts';
 import { bunSqliteTemplate } from './templates/bun-sqlite.ts';
 import { entityRegistryTemplate } from './templates/entity-registry.ts';
 import { withVersionLine } from './template-version.ts';
-import { ROOT_AIRLOCKS, airlockPlacementOf, airlockSpecifier } from './init/placement.ts';
+import { ROOT_AIRLOCKS, airlockSpecifier, readAirlockPlacement } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import type { Ports } from './ports.ts';
 import type {
@@ -180,12 +180,26 @@ function addTemplateImports(wanted: Set<GeneratedModuleId>, project: ProjectInfo
   return hasPolicies;
 }
 
+async function strictPlacement(project: ProjectInfo, ports: Ports): Promise<AirlockPlacement> {
+  return await operationValue(readAirlockPlacement(project.cwd, project.packageJSON, ports));
+}
+
 export async function generateModules(
   project: ProjectInfo,
   migratedFiles: readonly string[],
   ports: Ports,
 ): Promise<readonly GeneratedFile[]> {
-  const placement = await operationValue(airlockPlacementOf(project, ports));
+  return generateAtPath(project, migratedFiles, ports, undefined);
+}
+
+export async function generateAtPath(
+  project: ProjectInfo,
+  migratedFiles: readonly string[],
+  ports: Ports,
+  policiesPath: string | undefined,
+): Promise<readonly GeneratedFile[]> {
+  const placement = await strictPlacement(project, ports);
+  rejectPoliciesShift(placement, policiesPath);
   const wanted = new Set<GeneratedModuleId>();
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
@@ -215,6 +229,12 @@ function addWantedFromImports(
 }
 
 class GenerationError extends NamedError('GenerationError')<{ readonly message: string }> {}
+
+function rejectPoliciesShift(placement: AirlockPlacement, policiesPath: string | undefined): void {
+  if (policiesPath !== undefined && placement.policiesFile !== policiesPath) {
+    return panic(new GenerationError({ message: 'Airlock placement changed during generation' }));
+  }
+}
 
 function unsafePart(part: string): boolean {
   return part === '..' || /[\\:]/u.test(part);
@@ -288,7 +308,7 @@ async function ensurePolicies(
   placement: AirlockPlacement,
   ports: Ports,
 ): Promise<void> {
-  const current = await operationValue(airlockPlacementOf(project, ports));
+  const current = await strictPlacement(project, ports);
   if (current.policiesFile !== placement.policiesFile) {
     return panic(new GenerationError({ message: 'Airlock placement changed during generation' }));
   }
