@@ -340,7 +340,7 @@ describe('queue-verdict', () => {
         path === pullPath ? err(new ScriptIoError({ message })) : ok([]),
       );
       const outcome = await run(sources);
-      expect(outcome.code).toBe(EXIT_UNREADABLE);
+      expect(outcome.code).toBe(2);
       expect(outcome.lines).toStrictEqual([
         `queue-verdict: PR #${String(PULL_A)} cannot be read: ${message}`,
       ]);
@@ -363,7 +363,7 @@ describe('queue-verdict', () => {
         new Map([[assignment.missing, { head: assignment.head, statuses: [] }]]),
       );
       const outcome = await run(sources);
-      expect(outcome.code).toBe(EXIT_UNREADABLE);
+      expect(outcome.code).toBe(2);
       expect(outcome.lines).toHaveLength(2);
       const missing = outcome.lines.find((line) =>
         line.startsWith(`queue-verdict: PR #${String(assignment.missing)} `),
