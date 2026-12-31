@@ -163,7 +163,9 @@ export function profileStep(input: ProfileStepInput, deps: ContributeDeps): Op<v
   });
 }
 
-function savedHarnesses(deps: ContributeDeps): Op<readonly HarnessID[], StateError> {
+export function savedHarnesses(
+  deps: Pick<ContributeDeps, 'files'>,
+): Op<readonly HarnessID[], StateError> {
   return op<{ errors: StateError }>('profile-saved-answer')(async (ctx) => {
     const text = await ctx.use(deps.files.answers.read());
     const saved = text === undefined ? undefined : decodeAnswer(text);

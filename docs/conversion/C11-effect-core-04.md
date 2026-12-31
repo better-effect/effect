@@ -820,7 +820,7 @@ Package fate: see package summary
 | `Schedule` | interface | `package` | `Policy` from `@better-effect/schedule`: `(info: { attempt; elapsed; error?; value? }) => number \| undefined` | Policy-as-function proposal (page batch) |
 | `InputMetadata` | interface | `package` | The `info` argument of a policy: `{ attempt, elapsed, error?, value? }` |  |
 | `Metadata` | interface | `package` | The same `info` argument; there is no separate output value |  |
-| `CurrentMetadata` | const | `not-needed` | `retry(op, { onAttempt: ({ kind, attempt }) => log.debug({ kind, attempt }) })` | No ambient reference; attempt info is passed to callbacks (N-C09-01) |
+| `CurrentMetadata` | const | `not-needed` | `retry(op, { times: 3, onAttempt: (event) => log.debug({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | No ambient reference; attempt info is passed to callbacks (N-C09-01) |
 | `Schedule` | namespace | `not-needed` | Nothing to write; `Policy` is one function type |  |
 | `Output` | type | `not-needed` | Nothing to write; a policy returns `number \| undefined` |  |
 | `Input` | type | `not-needed` | Nothing to write; the input is `info.error` / `info.value`, typed by `retry`'s op |  |
@@ -843,13 +843,13 @@ Package fate: see package summary
 | `exponential` | const | `package` | `retry(op, { times: 5, policy: exponential({ base: 100, factor: 2 }) })` | G2 RT-03; `max: 5` in older snippets meant a count: the count is `times`, the cap on one delay is `maxDelay` in ms (Q-API-schedule-02) |
 | `fibonacci` | const | `platform` | `const fib: Policy = ({ attempt }) => { let a = 1, b = 1; for (let n = 1; n < attempt; n++) [a, b] = [b, a + b]; return a * 100; }` combined with `times` | No built-in; five lines if you want it |
 | `fixed` | const | `platform` | `(i) => interval - (i.elapsed % interval)` | Fixed-rate ticks aligned to the start |
-| `map` | const | `not-needed` | `retry(op, { onAttempt: (e) => metrics.record(e) })` | Policies have no output to map; observe with `onAttempt` |
+| `map` | const | `not-needed` | `retry(op, { times: 3, onAttempt: (event) => metrics.record({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | Policies have no output to map; observe with `onAttempt` |
 | `modifyDelay` | const | `platform` | `(i) => { const d = base(i); return d === undefined ? d : Math.min(d, 10_000); }` |  |
 | `jittered` | const | `package` | `jitter(exponential({ base: 100 }))`; jitter is on by default (PT-20) |  |
 | `passthrough` | const | `not-needed` | Nothing to write; the value or error is already in `info.value` / `info.error` |  |
 | `recurs` | const | `package` | `retry(op, { times: 3 })` |  |
 | `spaced` | const | `package` | `retry(op, { times: 3, delay: 250 })` / `repeat(op, { delay: 5_000 })` | Fixed delay is opt-in (R3) |
-| `tap` | const | `package` | `retry(op, { onAttempt: (e) => log.warn(e) })` | `onAttempt` (N-C09-01) |
+| `tap` | const | `package` | `retry(op, { times: 3, onAttempt: (event) => log.warn({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | `onAttempt` (N-C09-01) |
 | `upTo` | const | `package` | `maxElapsed(exponential({ base: 100 }), 30_000)` |  |
 | `while` | re-export | `package` | `retry(op, { retryIf: (value) => value.status >= 502, retryOnError: "Throttled" })`; inside a policy: `(i) => (cond(i) ? 200 : undefined)` | B-01: value-based retry |
 | `windowed` | const | `platform` | `(i) => interval - (i.elapsed % interval)` | Sleep to the next window boundary |
@@ -864,13 +864,13 @@ A four-parameter algebra of time. In practice: "wait a bit longer each time, giv
 
 **The concept is gone; write this instead** (`not-needed`, 10)
 
-- `Schedule.CurrentMetadata` → `retry(op, { onAttempt: ({ kind, attempt }) => log.debug({ kind, attempt }) })`
+- `Schedule.CurrentMetadata` → `retry(op, { times: 3, onAttempt: (event) => log.debug({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })`
 - `Schedule.Schedule` (namespace) → Nothing to write; `Policy` is one function type
 - `Schedule.Output` → Nothing to write; a policy returns `number | undefined`
 - `Schedule.Input` → Nothing to write; the input is `info.error` / `info.value`, typed by `retry`'s op
 - `Schedule.Error` → Nothing to write; a policy is synchronous and cannot fail
 - `Schedule.Env` → Nothing to write; a policy has no deps (close over what it needs)
-- `Schedule.map` → `retry(op, { onAttempt: (e) => metrics.record(e) })`
+- `Schedule.map` → `retry(op, { times: 3, onAttempt: (event) => metrics.record({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })`
 - `Schedule.passthrough` → Nothing to write; the value or error is already in `info.value` / `info.error`
 - `Schedule.identity` → Nothing to write; `info.value` is the input
 - `Schedule.setInputType` → Q-P03-06 (generic `Policy<E, A>`). If yes: nothing to write, `info.value` / `info.error` are typed by the op given to `retry`. If no: `(info.error as RateLimited).retryAfterMs` inside the policy
@@ -896,7 +896,7 @@ A four-parameter algebra of time. In practice: "wait a bit longer each time, giv
 - G1 parity row "Schedule, retry, repeat" and gap B-01. The common cases are options: `retry(op, { times: 3, delay: 250 })`, `retry(op, { policy: exponential({ base: 100, max: 5 }) })`. The default policy is jittered exponential backoff (PT-20) and every retry is bounded (CC-06).
 - Reuses the page-batch proposal that a policy is a plain function: `type Policy = (info: { attempt: number; elapsed: number; error?: unknown; value?: unknown }) => number | undefined` (delay in ms; `undefined` stops). Upstream combinators (`modifyDelay`, `addDelay`, `min`, `max`, `concat`, `while`) are then ordinary expressions inside such a function, with no extra exports.
 - Detail to pin (not a new question; belongs to that proposal): whether `jitter` and `maxElapsed` wrap a policy (`jitter(exponential({ base: 100 }))`, used in the rows below) or are options next to it (`{ policy, jitter: true, maxElapsed: 30_000 }`).
-- A schedule's output value and input type have no counterpart: a policy only returns a delay. Observing attempts is the `onAttempt` callback (N-C09-01, shared by `retry` and `fallback`), and RT-03 gives one OTel span per attempt.
+- A schedule's output value and input type have no counterpart: a policy only returns a delay. Observing attempts is the `onAttempt` callback (N-C09-01, shared by `retry` and `fallback`), and RT-03 gives one OTel span per attempt. A `start` event carries only `kind` and `position`; each end event also carries `duration` in ms, so a callback narrows by `kind` before it reads it.
 - Unbounded: `repeat(op, { delay })` runs until its signal aborts, which is how polling loops end. `retry` has no unbounded form (CC-06).
 - Cron stays with Q-C08-08 (cron policy in `@better-effect/schedule`, or a cron library plus the platform scheduler).
 - Durations are milliseconds as `number` (Q-C08-06 covers whether other inputs are accepted).
