@@ -50,6 +50,7 @@ export interface Run {
   startSha: string;
   node: UpgradeRecord['node'];
   harness?: HarnessResult;
+  entryError?: string;
   polished?: PolishOutcome;
   before?: BeforeWorktree;
 }
@@ -117,6 +118,10 @@ export function recordPolished(run: Run, polished: PolishOutcome): void {
 
 export function recordHarness(run: Run, harness: HarnessResult): void {
   run.harness = harness;
+}
+
+export function recordEntryError(run: Run, message: string): void {
+  run.entryError = message;
 }
 
 export function recordBefore(run: Run, before: BeforeWorktree): void {

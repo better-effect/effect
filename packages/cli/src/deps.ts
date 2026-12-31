@@ -25,6 +25,10 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
 const SCOPE_PREFIX = '@better-effect/';
 const KIT_PACKAGE = '@better-effect/kit';
 
+export const THIRD_PARTY_ADDITIONS: Readonly<Record<string, string>> = Object.freeze({
+  zod: ZOD_RANGE,
+});
+
 type DependencyField = DependencyChange['field'];
 
 class UnknownPackageError extends NamedError('UnknownPackageError')<{ readonly message: string }> {}
