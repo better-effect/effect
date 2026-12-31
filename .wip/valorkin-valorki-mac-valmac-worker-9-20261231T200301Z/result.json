@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261231T200301Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amended #4590 for all five code review findings and the missing module-state-narrow.ts block. The plan keeps PR #5771, adds a RED regression spec before GREEN, and refreshes the base after #3159.",
+  "verification": "Read #4590, the gap, PR #5771 review round 3 and inline cases, inputs/branch.md, inputs/diff.patch, main 84d0f9a2 and branch f9754fc9. inputs/plan-base-check.txt exited 1 on the old body. #3159 moved the borrowed import, already present on the branch with BR-1. inputs/changed-lint.txt exited 0 with 10 files and 0 findings on the blank-line baseline. inputs/test-report-r1.md, inputs/test-report-r1-2.md and inputs/target-runs/r1-3-tools-changed-lint.log rejected the patch input before execution. Per work-order-2.md the new cases and repairs are unverified. The earlier director review probe passed 26 of 37.\nAC1 Private readonly values should pass. MS-4590-1/3/7/16 cover basics. F01–03 reject valid rest unions and getters.\nAC2 Published literals need deep freezes. MS-4590-2/13/17 and MR-09 cover them.\nAC3 Report unprotected literals safely. MS-4590-8/9/15 and MR-4590-1 cover ordinary edits. F11 added two TS2684 and three TS4104 errors.\nAC4 Stateful regexes, let, var and bare collections remain errors in MS-4590-12 and MS-04–06.\nAC5 Mutable children need reports without unsafe edits. MS-4590-4/9 cover lists. F04–10 missed writable results.\nAC6 Fully frozen values pass in MS-4590-11 and the review control.\nAC7 All gates must pass. inputs/pr-checks.json shows successful test, static, gate and smoke jobs on the old head. Verdict and aggregate CI await approval.\nAC8 Unchanged packages stay clean. BR-1 and module-state-root.spec.ts MS-01–04 verify scope and empty findings. inputs/plan-proof.md records four root passes at 50324d3a.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
