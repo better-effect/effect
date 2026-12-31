@@ -9,7 +9,13 @@ import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, presets } from '../src/presets.ts';
 import type { PresetRules } from '../src/presets.ts';
-import { MIGRATE_EXTRA, RECOMMENDED_IDS, TYPES_ROWS, sorted } from './support/preset-members.ts';
+import {
+  MIGRATE_EXTRA,
+  RECOMMENDED_IDS,
+  RECOMMENDED_NOT_MIGRATE,
+  TYPES_ROWS,
+  sorted,
+} from './support/preset-members.ts';
 import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJSON } from './support/preset-rows.ts';
 
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -168,7 +174,13 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
     const cases: readonly (readonly [PresetName, readonly string[]])[] = [
       ['recommended', RECOMMENDED_IDS],
-      ['migrate-from-effect', [...RECOMMENDED_IDS, ...MIGRATE_EXTRA]],
+      [
+        'migrate-from-effect',
+        [
+          ...RECOMMENDED_IDS.filter((id) => !RECOMMENDED_NOT_MIGRATE.includes(id)),
+          ...MIGRATE_EXTRA,
+        ],
+      ],
     ];
     for (const [name, ids] of cases) {
       const expected = sorted(ids.filter((id) => !TYPES_ROWS.includes(id)));
@@ -188,7 +200,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
         );
     }
     expect(Object.keys(oxlintJSON('recommended').rules)).toHaveLength(69);
-    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(80);
+    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(81);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJSON(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',

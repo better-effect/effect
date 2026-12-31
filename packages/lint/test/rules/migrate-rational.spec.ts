@@ -236,7 +236,7 @@ const names: InvalidCase[] = [
   left(
     '[RAT-07-7] RAT-07: an enum with the generated type name blocks',
     lines(HEADER, 'enum Fraction { Value }', 'let price: Rational.Rational;', SAFE),
-    [mixed('the file’s own name Fraction')],
+    [mixed('the file’s own name Fraction'), mixed('the file’s own name Fraction')],
   ),
   left(
     '[RAT-07-8] RAT-07: a namespace with the generated type name blocks',
@@ -246,7 +246,7 @@ const names: InvalidCase[] = [
       'let price: Rational.Rational;',
       SAFE,
     ),
-    [mixed('the file’s own name Fraction')],
+    [mixed('the file’s own name Fraction'), mixed('the file’s own name Fraction')],
   ),
   rewritten(
     '[RAT-07-9] RAT-07: an enum collision does not block a value-only use',
