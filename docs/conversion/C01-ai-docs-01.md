@@ -1093,7 +1093,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 const loadUsers = batch(async (ids: readonly number[]) => ids.map((id) => (usersTable.has(id) ? ok(usersTable.get(id)!) : err(new UserNotFound({ id })))), { window: 10 });
 const getUserById = memo(loadUsers, { key: (id: number) => id, capacity: 1_024 });
 const lookup = op<{ errors: UserNotFound }>('lookup')(async ({ use }) => {
-  const users = await use(all([1, 2, 1, 3, 2].map((id) => traced("Users.getUserById", getUser(id))), { concurrency: "unbounded" }));
+  const users = await use(all([1, 2, 1, 3, 2].map((id) => traced("Users.getUserById", getUserById(id))), { concurrency: "unbounded" }));
 });
 ```
 

@@ -9494,7 +9494,7 @@ Generated from the conversion ledgers (`ledger/conv-*.jsonl`): every row whose d
 | C08:1269 | `Effect#fn` | core | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `withSpan('loadUser', …)` for a span |
 | C08:1283 | `Effect#withLogSpan` | package | `withSpan('step', sub)` from `@better-effect/opentelemetry` |
 | C09:8 | `ErrorReporter#report` | package | `withSpan('charge', charge)` from `@better-effect/opentelemetry` records the failure tag or defect on the span; by hand: `if (r.kind !== 'ok') deps.report(r.error)` |
-| C11:149 | `RequestResolver#withSpan` | package | `batch((ids: readonly string[], { signal }) => run(withSpan("users.batch", loadUsersOp(ids)), deps, { signal }))` |
+| C11:149 | `RequestResolver#withSpan` | package | `batch<string, User, NotFound \| DbError>((ids, { signal }) => run(withSpan("users.batch", loadUsersOp(ids)), deps, { signal }))` |
 | C11:317 | `Semaphore#withPermitsTraced` | package | `withSpan("db.permit", acquire)` around the acquire only, then run the body outside that span |
 | C12:581 | `Stream#withSpan` | package | `withSpan("import.users", consume)` |
 | C22:167 | `http/HttpClient#SpanNameGenerator` | package | `withSpan('GET /users/:id', send(url))` |
