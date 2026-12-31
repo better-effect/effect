@@ -87,10 +87,10 @@ describe('[airlock-cleanup] source scans', () => {
     }
   });
 
-  it('[ACL-80] the scan reaches the airlock folders of the packages, the tool packages and the scripts', () => {
+  it('[ACL-80] [regression] the scan reaches the airlock folders of the packages, the tool packages and the scripts', () => {
     expect(airlockFiles()).toEqual(
       expect.arrayContaining([
-        'packages/cli/src/airlocks/attempt.ts',
+        'packages/cli/src/airlocks/node.ts',
         'packages/tools/io/src/airlocks/io.ts',
         'packages/tools/io/src/airlocks/script-io.ts',
       ]),

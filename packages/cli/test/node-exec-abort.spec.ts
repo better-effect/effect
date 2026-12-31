@@ -2,11 +2,10 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { causeOf, op, panic, unreachable } from '@better-effect/core';
+import { causeOf, op, panic, run, unreachable } from '@better-effect/core';
 import { cancellation } from '@better-effect/kernel/internal';
 import type { Cancellation } from '@better-effect/kernel/internal';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { nodeExec, nodeFs, nodeGit } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
@@ -82,7 +81,7 @@ async function appears(path: string): Promise<void> {
 }
 
 async function endingOf(call: () => Promise<unknown>): Promise<unknown> {
-  const result = await attempt(call);
+  const result = await run(op('endingOf')(call));
   return result.kind === 'ok' ? { resolved: result.value } : causeOf(result);
 }
 
