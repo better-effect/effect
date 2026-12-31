@@ -1,0 +1,5 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 8
+RED scope (DL-423): allowed by the approved red-files list of #307:
+packages/cli/project.json
+RED scope (Q42, Q43): all files changed since 3e13c63 are in scope
+red-scope: the stub shape is not checked: the branch has GREEN commits before 3e13c632.

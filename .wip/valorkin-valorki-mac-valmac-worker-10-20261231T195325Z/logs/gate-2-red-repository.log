@@ -1,0 +1,31 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 373ms on 7293 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+changed-lint: 15 files, 0 findings
+
+
+
+ NX   Successfully ran targets format-check, changed-lint for project tools
+
+
+  Run duration:      14.3s
+  Cache:             0/2 hit (0%)
+  Critical path:     14.2s (1 task)
+  Recoverable time:  <1ms
