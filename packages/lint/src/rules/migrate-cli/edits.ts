@@ -1,18 +1,18 @@
 import type { Context, Fixer } from '@oxlint/plugins';
 import {
   asNode,
-  identifierName,
+  isInside,
   isRecord,
   nameOrValueOf,
   nodesOf,
+  parentOf,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { descendantsInOrder } from '../../kit/ast.ts';
+import { declaredVariablesAt } from '../../kit/node-guards.ts';
+import { PLATFORM_SOURCE } from './bindings.ts';
 import type { CommandModel } from './commands.ts';
-import { runText } from './emit.ts';
-import { externalFlagReadFallback, hasExternalRead, variableDeclarationsOf } from './flags.ts';
-import type { CliBindings } from './bindings.ts';
+import { commandText, handlerNamesOf, handlerText, runText } from './emit.ts';
 import type { RunSite } from './run-site.ts';
 
 interface Edit {
@@ -20,190 +20,188 @@ interface Edit {
   readonly text: string;
 }
 
-function lineRange(source: string, node: NodeRecord): readonly [number, number] {
+interface Source {
+  readonly context: Context;
+  readonly program: NodeRecord;
+  readonly text: string;
+  readonly newline: string;
+}
+
+const PLATFORM_RUN_NAMES: ReadonlySet<string> = new Set([
+  'NodeRuntime',
+  'NodeServices',
+  'NodeContext',
+]);
+const DETACHED_SEMICOLON = Object.freeze(/^\s*;$/u);
+
+function lineRange(source: Source, node: NodeRecord): readonly [number, number] {
   const [start, rawEnd] = rangeOf(node);
   let end = rawEnd;
-  if (source[end] === '\r' && source[end + 1] === '\n') end += 2;
-  else if (source[end] === '\n') end += 1;
+  if (source.text[end] === '\r' && source.text[end + 1] === '\n') end += 2;
+  else if (source.text[end] === '\n') end += 1;
   return [start, end];
 }
 
-function withLineEnding(source: string, node: NodeRecord, text: string): string {
-  const [, rawEnd] = rangeOf(node);
-  const [, end] = lineRange(source, node);
-  return text + source.slice(rawEnd, end);
+function replacedRange(
+  source: Source,
+  statement: NodeRecord,
+  body: NodeRecord | undefined,
+): readonly [number, number] {
+  const [start, end] = rangeOf(statement);
+  if (body === undefined) return [start, end];
+  const [, bodyEnd] = rangeOf(body);
+  const rest = source.text.slice(bodyEnd, end);
+  const detached = DETACHED_SEMICOLON.test(rest) && rest.includes('\n');
+  return [start, detached ? bodyEnd : end];
 }
 
-function flagDeclarations(commands: readonly CommandModel[]): readonly NodeRecord[] {
-  const found = new Set<NodeRecord>();
-  for (const command of commands) {
-    for (const flag of command.flagSpecs)
-      if (flag.declaration !== undefined) found.add(flag.declaration);
-  }
-  return [...found];
-}
-
-export function flagReferenceFallback(
-  context: Context,
-  program: NodeRecord,
-  bindings: CliBindings,
+function commandEdits(
+  source: Source,
   commands: readonly CommandModel[],
-): NodeRecord | undefined {
-  const fallbacks: NodeRecord[] = [];
-  const statements = commands.map((command) => command.statement);
-  for (const declaration of flagDeclarations(commands)) {
-    const name = identifierName(declaration['id']);
-    if (name === undefined) continue;
-    const users = commands.filter((command) =>
-      command.flagSpecs.some((flag) => flag.declaration === declaration),
-    );
-    if (users.length <= 1 && !hasExternalRead(program, declaration, name, statements)) continue;
-    const init = declaration['init'];
-    if (isRecord(init) && isRecord(init['callee'])) fallbacks.push(init['callee']);
-    const command = users[0];
-    if (command !== undefined) fallbacks.push(command.callCallee);
-  }
-  const outsideRead = externalFlagReadFallback(
-    context,
-    program,
-    bindings,
-    variableDeclarationsOf(program),
-    statements,
-    commands[0]?.callCallee,
-  );
-  if (outsideRead !== undefined) fallbacks.push(outsideRead);
-  return fallbacks.toSorted((left, right) => rangeOf(left)[0] - rangeOf(right)[0])[0];
-}
-
-function within(node: NodeRecord, outer: NodeRecord): boolean {
-  const [start, end] = rangeOf(node);
-  const [outerStart, outerEnd] = rangeOf(outer);
-  return outerStart <= start && end <= outerEnd;
-}
-
-function importLine(program: NodeRecord, run: RunSite | undefined): Edit | undefined {
-  const body = nodesOf(program['body']);
-  const imports = body.filter((node) => node['type'] === 'ImportDeclaration');
-  const last = imports.at(-1);
-  if (last === undefined) return undefined;
-  const [, end] = rangeOf(last);
-  const name = run === undefined ? 'defineCommand' : 'defineCommand, runMain as runCli';
-  return { range: [end, end], text: `\nimport { ${name} } from 'citty';` };
-}
-
-function platformImportEdits(
-  context: Context,
-  program: NodeRecord,
   run: RunSite | undefined,
 ): readonly Edit[] {
+  const { sourceCode } = source.context;
+  const names = handlerNamesOf(sourceCode, commands);
+  return commands.map((command) => {
+    const name = names.get(command);
+    const hoisted = handlerText(sourceCode, command, name);
+    const generated = commandText(command, run, name);
+    const lines = hoisted === undefined ? [generated] : [hoisted, generated];
+    return {
+      range: replacedRange(source, command.statement, command.declarator),
+      text: lines.join(source.newline),
+    };
+  });
+}
+
+function flagEdits(source: Source, commands: readonly CommandModel[]): readonly Edit[] {
+  const statements = new Set(
+    commands
+      .flatMap((command) => command.flagSpecs)
+      .map((flag) => (flag.declaration === undefined ? undefined : parentOf(flag.declaration)))
+      .filter((node): node is NodeRecord => node !== undefined),
+  );
+  return [...statements].map((statement) => ({ range: lineRange(source, statement), text: '' }));
+}
+
+function runEdits(source: Source, run: RunSite | undefined): readonly Edit[] {
   if (run === undefined) return [];
-  const source = context.sourceCode.text;
-  const edits: Edit[] = [];
-  for (const statement of nodesOf(program['body'])) {
-    if (
-      statement['type'] !== 'ImportDeclaration' ||
-      nameOrValueOf(statement['source']) !== '@effect/platform-node'
-    )
-      continue;
-    const specifiers = nodesOf(statement['specifiers']);
-    const kept = specifiers.filter((specifier) => {
-      if (specifier['type'] !== 'ImportSpecifier') return true;
-      const local = nameOrValueOf(specifier['local']);
-      const imported = nameOrValueOf(specifier['imported']);
-      if (
-        local === undefined ||
-        (imported !== 'NodeRuntime' && imported !== 'NodeServices' && imported !== 'NodeContext')
-      )
-        return true;
-      return descendantsInOrder(program).some((node) => {
-        if (
-          node['type'] !== 'Identifier' ||
-          identifierName(node) !== local ||
-          within(node, statement)
-        )
-          return false;
-        if (within(node, run.statement)) return false;
-        return true;
-      });
-    });
-    if (kept.length === specifiers.length) continue;
-    if (kept.length === 0) {
-      edits.push({ range: lineRange(source, statement), text: '' });
-      continue;
-    }
-    const names = kept.map((specifier) => context.sourceCode.getText(asNode(specifier)));
-    const replacement = `import { ${names.join(', ')} } from '@effect/platform-node';`;
-    edits.push({ range: rangeOf(statement), text: replacement });
+  const expression = run.statement['expression'];
+  const body = isRecord(expression) ? expression : undefined;
+  return [{ range: replacedRange(source, run.statement, body), text: runText(run) }];
+}
+
+function isKeptRead(read: NodeRecord, run: RunSite): boolean {
+  return [run.versionNode, run.depsNode].some((kept) => kept !== undefined && isInside(read, kept));
+}
+
+function onlyRunReads(source: Source, specifier: NodeRecord, run: RunSite): boolean {
+  const variable = declaredVariablesAt(source.context.sourceCode, specifier)[0];
+  const reads = (variable?.references ?? [])
+    .map((reference): unknown => reference.identifier)
+    .filter(isRecord);
+  return (
+    reads.length > 0 &&
+    reads.every((read) => isInside(read, run.statement) && !isKeptRead(read, run))
+  );
+}
+
+function isDropped(source: Source, specifier: NodeRecord, run: RunSite): boolean {
+  return (
+    specifier['type'] === 'ImportSpecifier' &&
+    PLATFORM_RUN_NAMES.has(nameOrValueOf(specifier['imported']) ?? '') &&
+    onlyRunReads(source, specifier, run)
+  );
+}
+
+interface ImportChange {
+  readonly declaration: NodeRecord;
+  readonly replacement?: string;
+}
+
+function platformChange(
+  source: Source,
+  declaration: NodeRecord,
+  run: RunSite | undefined,
+): ImportChange {
+  if (run === undefined || nameOrValueOf(declaration['source']) !== PLATFORM_SOURCE) {
+    return { declaration };
   }
-  return edits;
+  const specifiers = nodesOf(declaration['specifiers']);
+  const kept = specifiers.filter((specifier) => !isDropped(source, specifier, run));
+  if (kept.length === specifiers.length) return { declaration };
+  const names = kept.map((specifier) => source.context.sourceCode.getText(asNode(specifier)));
+  const replacement =
+    names.length === 0 ? '' : `import { ${names.join(', ')} } from '${PLATFORM_SOURCE}';`;
+  return { declaration, replacement };
+}
+
+function removal(source: Source, change: ImportChange): readonly Edit[] {
+  const { declaration, replacement } = change;
+  if (replacement === undefined) return [];
+  return replacement === ''
+    ? [{ range: lineRange(source, declaration), text: '' }]
+    : [{ range: rangeOf(declaration), text: replacement }];
+}
+
+function anchored(source: Source, change: ImportChange, added: string): Edit {
+  const { declaration, replacement } = change;
+  const [start, end] = rangeOf(declaration);
+  const text = `${source.newline}${added}`;
+  return replacement === undefined
+    ? { range: [end, end], text }
+    : { range: [start, end], text: `${replacement}${text}` };
+}
+
+function importEdits(source: Source, run: RunSite | undefined): readonly Edit[] | undefined {
+  const changes = nodesOf(source.program['body'])
+    .filter((node) => node['type'] === 'ImportDeclaration')
+    .map((declaration) => platformChange(source, declaration, run));
+  const anchor = changes.findLast((change) => change.replacement !== '');
+  if (anchor === undefined) return undefined;
+  const names = run === undefined ? 'defineCommand' : 'defineCommand, runMain as runCli';
+  const added = `import { ${names} } from 'citty';`;
+  return [
+    ...changes.filter((change) => change !== anchor).flatMap((change) => removal(source, change)),
+    anchored(source, anchor, added),
+  ];
+}
+
+function byPosition(left: Edit, right: Edit): number {
+  const [leftStart, leftEnd] = left.range;
+  const [rightStart, rightEnd] = right.range;
+  return leftStart === rightStart ? leftEnd - rightEnd : leftStart - rightStart;
+}
+
+function overlaps(edits: readonly Edit[]): boolean {
+  return edits.some((edit, index) => {
+    const previous = edits[index - 1];
+    return previous !== undefined && edit.range[0] < previous.range[1];
+  });
 }
 
 export function treeEdits(
   context: Context,
   program: NodeRecord,
   commands: readonly CommandModel[],
-  generated: readonly string[],
   run: RunSite | undefined,
 ): ((fixer: Fixer) => ReturnType<Fixer['replaceTextRange']>[]) | undefined {
-  const source = context.sourceCode.text;
-  const commandChanges = commandEdits(source, commands, generated);
-  if (commandChanges === undefined) return undefined;
-  const flagChanges = flagEdits(source, program, commands);
-  if (flagChanges === undefined) return undefined;
-  const edits = [...commandChanges, ...flagChanges];
-  if (run !== undefined) edits.push(runEdit(source, run));
-  const importEdit = importLine(program, run);
-  if (importEdit !== undefined) edits.push(importEdit);
-  edits.push(...platformImportEdits(context, program, run));
-  const ordered = edits.toSorted((left, right) => left.range[0] - right.range[0]);
+  const { text } = context.sourceCode;
+  const source: Source = {
+    context,
+    program,
+    text,
+    newline: text.includes('\r\n') ? '\r\n' : '\n',
+  };
+  const imports = importEdits(source, run);
+  if (imports === undefined) return undefined;
+  const ordered = [
+    ...commandEdits(source, commands, run),
+    ...flagEdits(source, commands),
+    ...runEdits(source, run),
+    ...imports,
+  ].toSorted(byPosition);
+  if (overlaps(ordered)) return undefined;
   return (fixer: Fixer) =>
     ordered.map((edit) => fixer.replaceTextRange([...edit.range], edit.text));
-}
-
-function commandEdits(
-  source: string,
-  commands: readonly CommandModel[],
-  generated: readonly string[],
-): Edit[] | undefined {
-  const edits: Edit[] = [];
-  let index = 0;
-  for (const command of commands) {
-    const count = command.handler !== undefined && command.handlerName === undefined ? 2 : 1;
-    const output = generated.slice(index, index + count);
-    if (output.length !== count) return undefined;
-    index += count;
-    edits.push({
-      range: lineRange(source, command.statement),
-      text: withLineEnding(source, command.statement, output.join('\n')),
-    });
-  }
-  return edits;
-}
-
-function flagEdits(
-  source: string,
-  program: NodeRecord,
-  commands: readonly CommandModel[],
-): Edit[] | undefined {
-  const edits: Edit[] = [];
-  const statements = commands.map((command) => command.statement);
-  for (const declaration of flagDeclarations(commands)) {
-    const id = declaration['id'];
-    const name = identifierName(id);
-    if (name === undefined || hasExternalRead(program, declaration, name, statements))
-      return undefined;
-    const statement = declaration['parent'];
-    if (isRecord(statement) && statement['type'] === 'VariableDeclaration') {
-      const line = lineRange(source, statement);
-      if (!edits.some((edit) => edit.range[0] === line[0])) edits.push({ range: line, text: '' });
-    }
-  }
-  return edits;
-}
-
-function runEdit(source: string, run: RunSite): Edit {
-  return {
-    range: lineRange(source, run.statement),
-    text: withLineEnding(source, run.statement, runText(run)),
-  };
 }

@@ -1,17 +1,9 @@
-import type { Context, SourceCode } from '@oxlint/plugins';
-import {
-  asNode,
-  identifierName,
-  isRecord,
-  nameOrValueOf,
-  nodesOf,
-  parentOf,
-  rangeOf,
-} from '../../kit/ast.ts';
+import type { Context } from '@oxlint/plugins';
+import { asNode, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { descendantsInOrder } from '../../kit/ast.ts';
-import { cliMemberOf } from './bindings.ts';
+import { cliCallOf, declaratorBoundTo } from './bindings.ts';
 import type { CliBindings, CliMember } from './bindings.ts';
+import { operandOf, pipeTarget } from './command-chain.ts';
 
 export interface FlagModel {
   readonly key: string;
@@ -19,231 +11,235 @@ export interface FlagModel {
   readonly type: 'string' | 'boolean' | 'enum' | 'positional';
   readonly valueType: string;
   readonly options?: string;
+  readonly values?: readonly string[];
   readonly defaultText?: string;
   readonly description?: string;
   readonly alias?: string;
+  readonly constructorCallee: NodeRecord;
+  readonly module: CliMember['module'];
   readonly declaration?: NodeRecord;
-  readonly reference?: string;
 }
 
-export function variableDeclarationsOf(program: NodeRecord): Map<string, NodeRecord> {
-  const found = new Map<string, NodeRecord>();
-  for (const node of descendantsInOrder(program)) {
-    if (node['type'] !== 'VariableDeclarator') continue;
-    const name = identifierName(node['id']);
-    if (name !== undefined) found.set(name, node);
-  }
-  return found;
+export type FlagResult =
+  | { readonly flag: FlagModel; readonly failure?: undefined }
+  | { readonly failure: NodeRecord };
+
+type ParsedFlag = Omit<FlagModel, 'key' | 'declaration'>;
+
+type Parsed =
+  | { readonly parsed: ParsedFlag; readonly failure?: undefined }
+  | { readonly failure: NodeRecord };
+
+interface Reader {
+  readonly context: Context;
+  readonly bindings: CliBindings;
 }
 
-interface ParsedFlag {
-  readonly type: FlagModel['type'];
-  readonly valueType: string;
-  readonly options?: string;
-  readonly name: string;
-  readonly defaultText?: string;
-  readonly description?: string;
-  readonly alias?: string;
+const WRAPPERS: ReadonlySet<string> = new Set(['withDescription', 'withAlias', 'withDefault']);
+const RESERVED_NAME = '__proto__';
+const NEGATION = 'no-';
+
+function textOf(reader: Reader, node: NodeRecord): string {
+  return reader.context.sourceCode.getText(asNode(node));
 }
 
-function textOf(sourceCode: SourceCode, node: NodeRecord): string {
-  return sourceCode.getText(asNode(node));
-}
-
-function argsOf(call: NodeRecord): readonly NodeRecord[] {
-  return nodesOf(call['arguments']);
-}
-
-function stringLiteral(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  const value = node['value'];
-  return typeof value === 'string' ? value : undefined;
-}
-
-function parseBase(
-  context: Context,
-  bindings: CliBindings,
-  expression: NodeRecord,
-): ParsedFlag | undefined {
-  if (expression['type'] !== 'CallExpression' || !isRecord(expression['callee'])) return undefined;
-  const member = cliMemberOf(context, bindings, expression['callee']);
-  if (member === undefined || !isBaseModule(member)) return undefined;
-  const [nameNode, valuesNode] = argsOf(expression);
-  const name = stringLiteral(nameNode);
-  if (name === undefined) return undefined;
-  return parseBaseMember(context, member, name, valuesNode);
-}
-
-function isBaseModule(member: CliMember): boolean {
-  return member.module === 'Flag' || member.module === 'Argument';
-}
-
-function parseBaseMember(
-  context: Context,
-  member: CliMember,
-  name: string,
-  valuesNode: NodeRecord | undefined,
-): ParsedFlag | undefined {
-  if (member.member === 'String') {
-    return {
-      type: member.module === 'Argument' ? 'positional' : 'string',
-      valueType: 'string',
-      name,
-    };
-  }
-  if (member.module !== 'Flag') return undefined;
-  if (member.member === 'Boolean') return { type: 'boolean', valueType: 'boolean', name };
-  return literalFlag(context, member, name, valuesNode);
-}
-
-function literalFlag(
-  context: Context,
-  member: CliMember,
-  name: string,
-  valuesNode: NodeRecord | undefined,
-): ParsedFlag | undefined {
-  if (member.member !== 'Literals' || valuesNode?.['type'] !== 'ArrayExpression') return undefined;
-  const values = nodesOf(valuesNode['elements']);
-  if (values.length === 0 || values.some((value) => stringLiteral(value) === undefined))
-    return undefined;
-  return {
-    type: 'enum',
-    valueType: values.map((value) => textOf(context.sourceCode, value)).join(' | '),
-    options: textOf(context.sourceCode, valuesNode),
-    name,
-  };
-}
-
-function wrapperMember(
-  context: Context,
-  bindings: CliBindings,
-  call: NodeRecord,
-): CliMember | undefined {
-  if (call['type'] !== 'CallExpression' || !isRecord(call['callee'])) return undefined;
-  return cliMemberOf(context, bindings, call['callee']);
-}
-
-function applyWrapper(
-  context: Context,
-  parsed: ParsedFlag,
-  member: CliMember | undefined,
-  value: NodeRecord | undefined,
-): ParsedFlag | undefined {
-  if (member === undefined || !isBaseModule(member) || value === undefined) return undefined;
-  const literal = stringLiteral(value);
-  if (member.member === 'withDescription' && literal !== undefined)
-    return { ...parsed, description: literal };
-  if (member.member === 'withAlias' && literal !== undefined && parsed.type !== 'positional') {
-    return { ...parsed, alias: literal };
-  }
-  if (member.member === 'withDefault') {
-    return { ...parsed, defaultText: textOf(context.sourceCode, value) };
-  }
-  return undefined;
-}
-
-function pipeWrapperCall(
-  context: Context,
-  bindings: CliBindings,
-  expression: NodeRecord,
-  depth: number,
-): ParsedFlag | undefined {
-  const callee = expression['callee'];
-  if (!isRecord(callee) || !isRecord(callee['object'])) return undefined;
-  let parsed = parseExpression(context, bindings, callee['object'], depth + 1);
-  if (parsed === undefined) return undefined;
-  for (const wrapper of argsOf(expression)) {
-    const member = wrapperMember(context, bindings, wrapper);
-    const value = argsOf(wrapper)[0];
-    const next = applyWrapper(context, parsed, member, value);
-    if (next === undefined) return undefined;
-    parsed = next;
-  }
-  return parsed;
-}
-
-function directWrapperCall(
-  context: Context,
-  bindings: CliBindings,
-  expression: NodeRecord,
-  depth: number,
-): ParsedFlag | undefined {
-  const callee = expression['callee'];
-  const member = isRecord(callee) ? cliMemberOf(context, bindings, callee) : undefined;
-  const values = argsOf(expression);
-  const first = values[0];
-  const dataFirst =
-    isRecord(first) && (first['type'] === 'CallExpression' || first['type'] === 'Identifier');
-  if (!dataFirst || !isRecord(first)) return undefined;
-  const parsed = parseExpression(context, bindings, first, depth + 1);
-  return parsed === undefined ? undefined : applyWrapper(context, parsed, member, values[1]);
-}
-
-function wrapperCall(
-  context: Context,
-  bindings: CliBindings,
-  expression: NodeRecord,
-  depth: number,
-): ParsedFlag | undefined {
-  if (depth > 20 || expression['type'] !== 'CallExpression' || !isRecord(expression['callee']))
-    return undefined;
-  const callee = expression['callee'];
-  if (callee['type'] === 'MemberExpression' && nameOrValueOf(callee['property']) === 'pipe') {
-    return pipeWrapperCall(context, bindings, expression, depth);
-  }
-  return directWrapperCall(context, bindings, expression, depth);
-}
-
-function parseExpression(
-  context: Context,
-  bindings: CliBindings,
-  expression: NodeRecord,
-  depth = 0,
-): ParsedFlag | undefined {
-  if (depth > 20) return undefined;
-  const base = parseBase(context, bindings, expression);
-  if (base !== undefined) return base;
-  return wrapperCall(context, bindings, expression, depth);
-}
-
-export function unsupportedFlagNode(
-  context: Context,
-  bindings: CliBindings,
-  expression: NodeRecord,
-  declarations: ReadonlyMap<string, NodeRecord>,
-): NodeRecord | undefined {
-  const init = initializerOf(expression, declarations) ?? expression;
-  if (parseExpression(context, bindings, init) !== undefined) return undefined;
-  return unsupportedBaseCallee(context, bindings, init);
-}
-
-function initializerOf(
-  expression: NodeRecord,
-  declarations: ReadonlyMap<string, NodeRecord>,
-): NodeRecord | undefined {
-  if (expression['type'] !== 'Identifier' || typeof expression['name'] !== 'string')
-    return undefined;
-  const declaration = declarations.get(expression['name']);
-  return declaration !== undefined && isRecord(declaration['init'])
-    ? declaration['init']
+function stringLiteral(node: NodeRecord | undefined): string | undefined {
+  return node?.['type'] === 'Literal' && typeof node['value'] === 'string'
+    ? node['value']
     : undefined;
 }
 
-function unsupportedBaseCallee(
-  context: Context,
-  bindings: CliBindings,
-  init: NodeRecord,
-): NodeRecord | undefined {
-  if (init['type'] !== 'CallExpression' || !isRecord(init['callee'])) return undefined;
-  const member = cliMemberOf(context, bindings, init['callee']);
-  if (member?.module === 'Flag' || member?.module === 'Argument') return init['callee'];
-  return undefined;
+function calleeOf(call: NodeRecord): NodeRecord {
+  return isRecord(call['callee']) ? call['callee'] : call;
 }
 
-function propertyName(property: NodeRecord): string | undefined {
-  if (property['type'] !== 'Property' || property['computed'] === true) return undefined;
-  const key = property['key'];
-  return identifierName(key) ?? stringLiteral(key);
+function arityFailure(call: NodeRecord, arity: number): NodeRecord | undefined {
+  const args = nodesOf(call['arguments']);
+  const spread = args.find((argument) => argument['type'] === 'SpreadElement');
+  if (spread !== undefined) return spread;
+  return args.length < arity ? calleeOf(call) : args[arity];
+}
+
+function literalFailure(array: NodeRecord): NodeRecord | undefined {
+  const elements = array['elements'];
+  if (array['type'] !== 'ArrayExpression' || !Array.isArray(elements)) return array;
+  const values = nodesOf(elements);
+  if (values.length === 0 || values.length !== elements.length) return array;
+  return values.find((value) => stringLiteral(value) === undefined);
+}
+
+function literalFlag(reader: Reader, base: ParsedFlag, array: NodeRecord): Parsed {
+  const failure = literalFailure(array);
+  if (failure !== undefined) return { failure };
+  const found = nodesOf(array['elements']);
+  return {
+    parsed: {
+      ...base,
+      type: 'enum',
+      valueType: found.map((value) => textOf(reader, value)).join(' | '),
+      values: found.map((value) => String(value['value'])),
+      options: textOf(reader, array),
+    },
+  };
+}
+
+function baseType(member: CliMember): ParsedFlag['type'] | undefined {
+  if (member.member === 'String') return member.module === 'Argument' ? 'positional' : 'string';
+  if (member.module !== 'Flag') return undefined;
+  if (member.member === 'Boolean') return 'boolean';
+  return member.member === 'Literals' ? 'enum' : undefined;
+}
+
+function isRefusedName(type: ParsedFlag['type'], name: string): boolean {
+  return name === RESERVED_NAME || (type === 'boolean' && name.startsWith(NEGATION));
+}
+
+function nameFailure(
+  type: ParsedFlag['type'],
+  call: NodeRecord,
+  node: NodeRecord,
+): NodeRecord | undefined {
+  const name = stringLiteral(node);
+  if (name === '') return node;
+  return name === undefined || isRefusedName(type, name) ? calleeOf(call) : undefined;
+}
+
+function constructorFlag(reader: Reader, call: NodeRecord, member: CliMember): Parsed {
+  const type = baseType(member);
+  const callee = calleeOf(call);
+  if (type === undefined) return { failure: callee };
+  const arity = arityFailure(call, type === 'enum' ? 2 : 1);
+  if (arity !== undefined) return { failure: arity };
+  const [nameNode, array] = nodesOf(call['arguments']);
+  if (nameNode === undefined) return { failure: callee };
+  const refused = nameFailure(type, call, nameNode);
+  if (refused !== undefined) return { failure: refused };
+  const base: ParsedFlag = {
+    module: member.module,
+    name: stringLiteral(nameNode) ?? '',
+    type,
+    valueType: type === 'boolean' ? 'boolean' : 'string',
+    constructorCallee: callee,
+  };
+  return array === undefined ? { parsed: base } : literalFlag(reader, base, array);
+}
+
+function isDefaultOfKind(flag: ParsedFlag, node: NodeRecord): boolean {
+  if (node['type'] !== 'Literal') return false;
+  const value = node['value'];
+  if (flag.type === 'boolean') return typeof value === 'boolean';
+  if (typeof value !== 'string') return false;
+  return flag.values === undefined || flag.values.includes(value);
+}
+
+function withDefault(
+  reader: Reader,
+  flag: ParsedFlag,
+  callee: NodeRecord,
+  value: NodeRecord,
+): Parsed {
+  if (flag.defaultText !== undefined || !isDefaultOfKind(flag, value)) return { failure: callee };
+  return { parsed: { ...flag, defaultText: textOf(reader, value) } };
+}
+
+function withText(
+  flag: ParsedFlag,
+  key: 'description' | 'alias',
+  callee: NodeRecord,
+  value: NodeRecord,
+): Parsed {
+  if (flag[key] !== undefined) return { failure: callee };
+  const text = stringLiteral(value);
+  return text === undefined ? { failure: value } : { parsed: { ...flag, [key]: text } };
+}
+
+function applyWrapper(
+  reader: Reader,
+  flag: ParsedFlag,
+  call: NodeRecord,
+  member: CliMember,
+  value: NodeRecord,
+): Parsed {
+  const callee = calleeOf(call);
+  if (member.module !== flag.module || !WRAPPERS.has(member.member)) return { failure: callee };
+  if (member.member === 'withDefault') return withDefault(reader, flag, callee, value);
+  if (member.member === 'withDescription') return withText(flag, 'description', callee, value);
+  return flag.type === 'positional' ? { failure: callee } : withText(flag, 'alias', callee, value);
+}
+
+function pipeStep(reader: Reader, flag: ParsedFlag, step: NodeRecord): Parsed {
+  const operand = operandOf(reader.context, reader.bindings, step);
+  if (operand.uncertain !== undefined) return { failure: operand.uncertain };
+  const member = cliCallOf(reader.context, reader.bindings, operand.node);
+  if (member === undefined) return { failure: operand.node };
+  const [value, extra] = nodesOf(operand.node['arguments']);
+  if (value === undefined || extra !== undefined) return { failure: calleeOf(operand.node) };
+  return applyWrapper(reader, flag, operand.node, member, value);
+}
+
+function pipedFlag(reader: Reader, call: NodeRecord, target: NodeRecord): Parsed {
+  let result = readFlag(reader, target);
+  for (const step of nodesOf(call['arguments'])) {
+    if (result.failure !== undefined) return result;
+    result = pipeStep(reader, result.parsed, step);
+  }
+  return result;
+}
+
+function dataFirstFlag(reader: Reader, call: NodeRecord, member: CliMember): Parsed {
+  const arity = arityFailure(call, 2);
+  if (arity !== undefined) return { failure: arity };
+  const [target, value] = nodesOf(call['arguments']);
+  if (target === undefined || value === undefined) return { failure: calleeOf(call) };
+  const result = readFlag(reader, target);
+  if (result.failure !== undefined) return result;
+  return applyWrapper(reader, result.parsed, call, member, value);
+}
+
+function memberFlag(reader: Reader, call: NodeRecord, member: CliMember): Parsed {
+  if (member.module === 'Command') return { failure: calleeOf(call) };
+  return WRAPPERS.has(member.member)
+    ? dataFirstFlag(reader, call, member)
+    : constructorFlag(reader, call, member);
+}
+
+function readFlag(reader: Reader, expression: NodeRecord): Parsed {
+  const operand = operandOf(reader.context, reader.bindings, expression);
+  if (operand.uncertain !== undefined) return { failure: operand.uncertain };
+  const call = operand.node;
+  const member = cliCallOf(reader.context, reader.bindings, call);
+  if (member !== undefined) return memberFlag(reader, call, member);
+  const target = pipeTarget(call);
+  return target === undefined ? { failure: call } : pipedFlag(reader, call, target);
+}
+
+function isPlainConst(declarator: NodeRecord): boolean {
+  const declaration = parentOf(declarator);
+  const id = declarator['id'];
+  return (
+    declaration?.['kind'] === 'const' &&
+    nodesOf(declaration['declarations']).length === 1 &&
+    parentOf(declaration)?.['type'] === 'Program' &&
+    isRecord(id) &&
+    !isRecord(id['typeAnnotation'])
+  );
+}
+
+function modelOf(parsed: ParsedFlag, key: string, declaration?: NodeRecord): FlagResult {
+  return { flag: { ...parsed, key, ...(declaration === undefined ? {} : { declaration }) } };
+}
+
+function declaredFlag(reader: Reader, reference: NodeRecord, key: string): FlagResult {
+  const declarator = declaratorBoundTo(reader.context, reference);
+  const init = declarator?.['init'];
+  if (declarator === undefined || !isRecord(init)) return { failure: reference };
+  const result = readFlag(reader, init);
+  if (result.failure !== undefined) {
+    return { failure: result.failure === init ? reference : result.failure };
+  }
+  return isPlainConst(declarator)
+    ? modelOf(result.parsed, key, declarator)
+    : { failure: result.parsed.constructorCallee };
 }
 
 export function flagOf(
@@ -251,148 +247,17 @@ export function flagOf(
   bindings: CliBindings,
   expression: NodeRecord,
   key: string,
-  lookup: ReadonlyMap<string, NodeRecord>,
-): FlagModel | undefined {
-  const resolved = resolveFlagExpression(expression, lookup);
-  if (resolved === undefined) return undefined;
-  const parsed = parseExpression(context, bindings, resolved.init);
-  if (parsed === undefined) return undefined;
-  return makeFlagModel(key, parsed, resolved.declaration, resolved.reference);
+): FlagResult {
+  const reader: Reader = { context, bindings };
+  if (expression['type'] === 'Identifier') return declaredFlag(reader, expression, key);
+  const result = readFlag(reader, expression);
+  if (result.failure === undefined) return modelOf(result.parsed, key);
+  const nested = expression['type'] === 'ObjectExpression';
+  return { failure: nested ? enclosingMake(expression) : result.failure };
 }
 
-export function externalFlagReadFallback(
-  context: Context,
-  program: NodeRecord,
-  bindings: CliBindings,
-  declarations: ReadonlyMap<string, NodeRecord>,
-  commandStatements: readonly NodeRecord[],
-  commandFallback: NodeRecord | undefined,
-): NodeRecord | undefined {
-  for (const [name, declaration] of declarations) {
-    const init = declaration['init'];
-    if (!isRecord(init) || flagOf(context, bindings, init, name, declarations) === undefined)
-      continue;
-    if (!hasExternalRead(program, declaration, name, commandStatements)) continue;
-    if (isRecord(init['callee'])) return init['callee'];
-    return commandFallback ?? init;
-  }
-  return undefined;
-}
-
-export function hasExternalRead(
-  program: NodeRecord,
-  declaration: NodeRecord,
-  name: string,
-  commandStatements: readonly NodeRecord[],
-): boolean {
-  return descendantsInOrder(program).some(
-    (node) =>
-      node['type'] === 'Identifier' &&
-      identifierName(node) === name &&
-      node !== declaration['id'] &&
-      !isTypeParameterName(node) &&
-      !commandStatements.some((statement) => {
-        const [start, end] = rangeOf(node);
-        const [statementStart, statementEnd] = rangeOf(statement);
-        return statementStart <= start && end <= statementEnd;
-      }),
-  );
-}
-
-export function isTypeParameterName(node: NodeRecord): boolean {
-  const parent = parentOf(node);
-  return (
-    isRecord(parent) &&
-    [
-      'TSFunctionType',
-      'TSCallSignatureDeclaration',
-      'TSConstructSignatureDeclaration',
-      'TSMethodSignature',
-    ].includes(String(parent['type'])) &&
-    nodesOf(parent['params']).includes(node)
-  );
-}
-
-interface ResolvedFlagExpression {
-  readonly init: NodeRecord;
-  readonly declaration?: NodeRecord;
-  readonly reference?: string;
-}
-
-function resolveFlagExpression(
-  expression: NodeRecord,
-  lookup: ReadonlyMap<string, NodeRecord>,
-): ResolvedFlagExpression | undefined {
-  if (expression['type'] !== 'Identifier' || typeof expression['name'] !== 'string') {
-    return { init: expression };
-  }
-  const declarator = lookup.get(expression['name']);
-  if (declarator === undefined || !isRecord(declarator['init'])) return undefined;
-  return { init: declarator['init'], declaration: declarator, reference: expression['name'] };
-}
-
-function makeFlagModel(
-  key: string,
-  parsed: ParsedFlag,
-  declaration: NodeRecord | undefined,
-  reference: string | undefined,
-): FlagModel {
-  return {
-    key,
-    name: parsed.name,
-    type: parsed.type,
-    valueType: parsed.valueType,
-    ...(parsed.options === undefined ? {} : { options: parsed.options }),
-    ...(parsed.defaultText === undefined ? {} : { defaultText: parsed.defaultText }),
-    ...(parsed.description === undefined ? {} : { description: parsed.description }),
-    ...(parsed.alias === undefined ? {} : { alias: parsed.alias }),
-    ...(declaration === undefined ? {} : { declaration }),
-    ...(reference === undefined ? {} : { reference }),
-  };
-}
-
-export function configProperties(config: NodeRecord): readonly NodeRecord[] | undefined {
-  if (config['type'] !== 'ObjectExpression') return undefined;
-  const properties = nodesOf(config['properties']);
-  return properties.every(
-    (property) =>
-      property['type'] === 'Property' && property['kind'] !== 'get' && property['kind'] !== 'set',
-  )
-    ? properties
-    : undefined;
-}
-
-export function configKey(property: NodeRecord): string | undefined {
-  return propertyName(property);
-}
-
-export function flagArgsText(flags: readonly FlagModel[]): string {
-  return flags
-    .map((flag) => {
-      const key = /^[A-Za-z_$][\w$]*$/.test(flag.name) ? flag.name : `'${flag.name}'`;
-      const fields = [`type: '${flag.type}'`];
-      if (flag.options !== undefined) fields.push(`options: ${flag.options}`);
-      if (flag.defaultText !== undefined) fields.push(`default: ${flag.defaultText}`);
-      else if (flag.type === 'boolean') fields.push('default: false');
-      else fields.push('required: true');
-      if (flag.description !== undefined) fields.push(`description: '${flag.description}'`);
-      if (flag.alias !== undefined) fields.push(`alias: '${flag.alias}'`);
-      return `${key}: { ${fields.join(', ')} }`;
-    })
-    .join(', ');
-}
-
-export function handlerParameterType(flags: readonly FlagModel[]): string {
-  return `{ ${flags.map((flag) => `readonly ${flag.key}: ${flag.valueType}`).join('; ')} }`;
-}
-
-export function handlerArgs(flags: readonly FlagModel[]): string {
-  return `{ ${flags
-    .map((flag) => {
-      const access = /^[A-Za-z_$][\w$]*$/.test(flag.name)
-        ? `args.${flag.name}`
-        : `args['${flag.name.replaceAll("'", "\\'")}']`;
-      return `${flag.key}: ${access}`;
-    })
-    .join(', ')} }`;
+function enclosingMake(config: NodeRecord): NodeRecord {
+  let current = parentOf(config);
+  while (current !== undefined && current['type'] !== 'CallExpression') current = parentOf(current);
+  return current === undefined ? config : calleeOf(current);
 }

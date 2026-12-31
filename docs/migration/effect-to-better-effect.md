@@ -1440,6 +1440,20 @@ Caches become memoised factories. Severity: error. Fix: Use `memo(factory, { key
 
 Command trees of `effect/cli` become citty commands. Severity: error. Fix: Write each command as a function of its deps that returns `defineCommand({ … })`, and call `await runCli(app(deps))` at the entry; see `#rule-migrate-cli`.
 
+| Effect | citty output | Note |
+|---|---|---|
+| `Flag.String(n)` | `{ type: 'string', required: true }` | Effect flags without a default are required |
+| `Flag.Boolean(n)` | `{ type: 'boolean', default: false }` | A boolean name that starts with `no-` is reported |
+| `Flag.Literals(n, [...])` | `{ type: 'enum', options: [...], required: true }` | citty 0.2 infers the union |
+| `Argument.String(n)` | `{ type: 'positional', required: true }` | |
+| `withDefault(lit)` | `default: lit`, no `required` | Only a literal of the value type |
+| `withDescription(d)`, `withAlias(a)` | `description`, `alias` | `alias` on flags only |
+| `Command.withDescription`, `Command.withAlias` | `meta.description`, `meta.alias` | |
+| `Command.withSubcommands([a, b])` | `subCommands: { a: a(deps), b: b(deps) }` | Only a parent with no handler, with distinct child names |
+| `Command.run(app, { version })` with `NodeRuntime.runMain` | `await runCli(app(deps))`, `meta.version` on the root | |
+
+The entry passes `app(L)` for one application layer `L`, and `app({})` when only a platform services layer or nothing is provided. A provided value that combines a platform layer with another one is reported and the file stays. Help and error text come from citty, so their layout differs.
+
 ### rule-migrate-combinators
 
 Map, tap and flatMap style combinators become ops. Severity: error. Fix: Use the data-first function (`map`, `tap`, `provide`, `orElse`); see `#combinators`.

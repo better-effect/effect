@@ -1,278 +1,340 @@
 import type { Context } from '@oxlint/plugins';
-import { identifierName, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
-import type { NodeRecord } from '../../kit/ast.ts';
-import { descendantsInOrder } from '../../kit/ast.ts';
-import { cliMemberOf } from './bindings.ts';
-import type { CliBindings } from './bindings.ts';
 import {
-  configKey,
-  configProperties,
-  flagOf,
-  unsupportedFlagNode,
-  variableDeclarationsOf,
-} from './flags.ts';
+  childNodes,
+  identifierName,
+  isRecord,
+  nameOrValueOf,
+  nodesOf,
+  rangeOf,
+  variableDeclarationOf,
+} from '../../kit/ast.ts';
+import type { NodeRecord } from '../../kit/ast.ts';
+import { scopeOf, variableNamed } from '../../kit/imports.ts';
+import { declaratorBoundTo, isCommandCall } from './bindings.ts';
+import type { CliBindings } from './bindings.ts';
+import { commandChainOf, operandOf } from './command-chain.ts';
+import type { CommandChain } from './command-chain.ts';
+import { flagOf } from './flags.ts';
 import type { FlagModel } from './flags.ts';
+
+export interface HandlerModel {
+  readonly node: NodeRecord;
+  readonly identifier?: string;
+  readonly parameterless: boolean;
+}
+
+export interface ChildModel {
+  readonly local: string;
+  readonly name: string;
+}
 
 export interface CommandModel {
   readonly name: string;
   readonly local: string;
   readonly statement: NodeRecord;
   readonly declarator: NodeRecord;
-  readonly call: NodeRecord;
   readonly callCallee: NodeRecord;
   readonly flagSpecs: readonly FlagModel[];
-  readonly handler?: NodeRecord;
-  readonly handlerName?: string;
+  readonly handler?: HandlerModel;
   readonly description?: string;
   readonly alias?: string;
-  readonly subcommands: readonly string[];
-  readonly subcommandReferences: readonly NodeRecord[];
+  readonly children: readonly ChildModel[];
 }
 
 export interface CommandScan {
   readonly commands: readonly CommandModel[];
-  readonly fallback?: NodeRecord;
+  readonly declarators: readonly NodeRecord[];
+  readonly fallbacks: readonly NodeRecord[];
 }
 
-function baseCall(
-  context: Context,
-  bindings: CliBindings,
-  expression: NodeRecord,
-): NodeRecord | undefined {
-  for (const call of [expression, ...descendantsInOrder(expression)]) {
-    if (call['type'] !== 'CallExpression') continue;
-    const callee = call['callee'];
-    const member = isRecord(callee) ? cliMemberOf(context, bindings, callee) : undefined;
-    if (member?.module === 'Command' && member.member === 'make') return call;
+interface Scan {
+  readonly context: Context;
+  readonly bindings: CliBindings;
+  readonly fallbacks: NodeRecord[];
+}
+
+interface Declared {
+  readonly statement: NodeRecord;
+  readonly declarator: NodeRecord;
+  readonly init: NodeRecord;
+  readonly make: NodeRecord;
+}
+
+interface Draft {
+  readonly chain: CommandChain;
+  readonly model: CommandModel;
+  readonly children: ChildModel[];
+}
+
+interface MakeArguments {
+  readonly name: string;
+  readonly config?: NodeRecord;
+  readonly handler?: NodeRecord;
+}
+
+const MOST_MAKE_ARGUMENTS = 3;
+const RESERVED_NAME = '__proto__';
+const CAPTURED_CHILD = 'deps';
+const CAPTURED_HANDLERS: ReadonlySet<string> = new Set(['args', 'deps']);
+const HANDLER_FUNCTIONS: ReadonlySet<string> = new Set([
+  'ArrowFunctionExpression',
+  'FunctionExpression',
+]);
+const FUNCTION_TYPES: ReadonlySet<string> = new Set([
+  'ArrowFunctionExpression',
+  'FunctionExpression',
+  'FunctionDeclaration',
+  'ClassExpression',
+]);
+
+function calleeOf(call: NodeRecord): NodeRecord {
+  return isRecord(call['callee']) ? call['callee'] : call;
+}
+
+function makeCallIn(scan: Scan, node: NodeRecord): NodeRecord | undefined {
+  if (FUNCTION_TYPES.has(String(node['type']))) return undefined;
+  if (isCommandCall(scan.context, scan.bindings, node, 'make')) return node;
+  const inSourceOrder = childNodes(node).toSorted(
+    (left, right) => rangeOf(left)[0] - rangeOf(right)[0],
+  );
+  for (const child of inSourceOrder) {
+    const found = makeCallIn(scan, child);
+    if (found !== undefined) return found;
   }
   return undefined;
 }
 
-function stringValue(node: unknown): string | undefined {
-  return isRecord(node) && typeof node['value'] === 'string' ? node['value'] : undefined;
+function declaredIn(scan: Scan, statement: NodeRecord): readonly Declared[] {
+  const declaration = variableDeclarationOf(statement);
+  return nodesOf(declaration?.['declarations']).flatMap((declarator) => {
+    const init = declarator['init'];
+    if (!isRecord(init)) return [];
+    const make = makeCallIn(scan, init);
+    return make === undefined ? [] : [{ statement, declarator, init, make }];
+  });
 }
 
-function propsOf(call: NodeRecord): readonly NodeRecord[] {
-  return nodesOf(call['arguments']);
+function isPlainCommand(statement: NodeRecord, declarator: NodeRecord): boolean {
+  const id = declarator['id'];
+  return (
+    statement['kind'] === 'const' &&
+    nodesOf(statement['declarations']).length === 1 &&
+    identifierName(id) !== undefined &&
+    isRecord(id) &&
+    !isRecord(id['typeAnnotation'])
+  );
 }
 
-function configFlags(
-  context: Context,
-  bindings: CliBindings,
-  config: NodeRecord | undefined,
-  declarations: ReadonlyMap<string, NodeRecord>,
-): { readonly items: readonly FlagModel[]; readonly fallback?: NodeRecord } | undefined {
-  if (config === undefined) return { items: [] };
-  const properties = configProperties(config);
-  if (properties === undefined) return undefined;
+function checkDeclaration(scan: Scan, declared: Declared): void {
+  const { statement, declarator, make } = declared;
+  const id = declarator['id'];
+  if (statement['type'] === 'ExportNamedDeclaration') {
+    if (isRecord(id)) scan.fallbacks.push(id);
+  } else if (!isPlainCommand(statement, declarator)) {
+    scan.fallbacks.push(calleeOf(make));
+  }
+}
+
+function stringLiteral(node: NodeRecord | undefined): string | undefined {
+  return node?.['type'] === 'Literal' && typeof node['value'] === 'string'
+    ? node['value']
+    : undefined;
+}
+
+function nameArgument(scan: Scan, make: NodeRecord, node: NodeRecord | undefined): string {
+  const name = stringLiteral(node);
+  if (name === undefined) scan.fallbacks.push(calleeOf(make));
+  else if (name === '' && node !== undefined) scan.fallbacks.push(node);
+  return name ?? '';
+}
+
+function restArguments(
+  scan: Scan,
+  second: NodeRecord | undefined,
+  third: NodeRecord | undefined,
+): Omit<MakeArguments, 'name'> {
+  if (second === undefined) return {};
+  const isConfig = second['type'] === 'ObjectExpression';
+  if (third === undefined) return isConfig ? { config: second } : { handler: second };
+  if (isConfig) return { config: second, handler: third };
+  scan.fallbacks.push(second);
+  return { handler: third };
+}
+
+function makeArguments(scan: Scan, make: NodeRecord): MakeArguments {
+  const args = nodesOf(make['arguments']);
+  const spread = args.find((argument) => argument['type'] === 'SpreadElement');
+  const extra = spread ?? args[MOST_MAKE_ARGUMENTS];
+  if (extra !== undefined) scan.fallbacks.push(extra);
+  const [name, second, third] = args;
+  return { name: nameArgument(scan, make, name), ...restArguments(scan, second, third) };
+}
+
+function keyName(key: NodeRecord, computed: boolean): string | undefined {
+  if (computed) return undefined;
+  const name = nameOrValueOf(key);
+  return name === RESERVED_NAME ? undefined : name;
+}
+
+function isPlainProperty(property: NodeRecord): boolean {
+  return (
+    property['type'] === 'Property' && property['kind'] === 'init' && property['method'] !== true
+  );
+}
+
+function configFlag(scan: Scan, property: NodeRecord): FlagModel | undefined {
+  const { key, value } = property;
+  if (!isPlainProperty(property) || !isRecord(key) || !isRecord(value)) {
+    scan.fallbacks.push(property);
+    return undefined;
+  }
+  const name = keyName(key, property['computed'] === true);
+  if (name === undefined) {
+    scan.fallbacks.push(key);
+    return undefined;
+  }
+  const result = flagOf(scan.context, scan.bindings, value, name);
+  if (result.failure === undefined) return result.flag;
+  scan.fallbacks.push(result.failure);
+  return undefined;
+}
+
+function configFlags(scan: Scan, config: NodeRecord | undefined): readonly FlagModel[] {
   const flags: FlagModel[] = [];
-  for (const property of properties) {
-    const key = configKey(property);
-    const value = property['value'];
-    if (key === undefined || !isRecord(value)) return undefined;
-    const flag = flagOf(context, bindings, value, key, declarations);
-    if (flag === undefined) {
-      const fallback = unsupportedFlagNode(context, bindings, value, declarations);
-      return fallback === undefined ? undefined : { items: flags, fallback };
-    }
+  const names = new Set<string>();
+  for (const property of nodesOf(config?.['properties'])) {
+    const flag = configFlag(scan, property);
+    if (flag === undefined) continue;
+    if (names.has(flag.name)) scan.fallbacks.push(flag.constructorCallee);
+    names.add(flag.name);
     flags.push(flag);
   }
-  return { items: flags };
+  return flags;
 }
 
-function chainCalls(init: NodeRecord): readonly NodeRecord[] {
-  return [init, ...descendantsInOrder(init)].filter((node) => node['type'] === 'CallExpression');
+function refusedParameter(fn: NodeRecord): NodeRecord | undefined {
+  const [first, second] = nodesOf(fn['params']);
+  return first?.['type'] === 'RestElement' ? first : second;
 }
 
-function chainMember(
-  context: Context,
-  bindings: CliBindings,
-  call: NodeRecord,
-): string | undefined {
-  const callee = call['callee'];
-  if (!isRecord(callee)) return undefined;
-  const member = cliMemberOf(context, bindings, callee);
-  return member?.module === 'Command' ? member.member : undefined;
-}
-
-function textArgument(call: NodeRecord): string | undefined {
-  return propsOf(call)
-    .map(stringValue)
-    .find((entry) => entry !== undefined);
-}
-
-function commandDescription(
-  context: Context,
-  bindings: CliBindings,
-  calls: readonly NodeRecord[],
-): string | null | undefined {
-  const call = calls.find((node) => chainMember(context, bindings, node) === 'withDescription');
-  return call === undefined ? undefined : (textArgument(call) ?? null);
-}
-
-function commandAlias(
-  context: Context,
-  bindings: CliBindings,
-  calls: readonly NodeRecord[],
-): string | null | undefined {
-  const call = calls.find((node) => chainMember(context, bindings, node) === 'withAlias');
-  return call === undefined ? undefined : (textArgument(call) ?? null);
-}
-
-function commandSubcommands(
-  context: Context,
-  bindings: CliBindings,
-  calls: readonly NodeRecord[],
-): { readonly names: readonly string[]; readonly references: readonly NodeRecord[] } | undefined {
-  const call = calls.find((node) => chainMember(context, bindings, node) === 'withSubcommands');
-  if (call === undefined) return { names: [], references: [] };
-  const array = propsOf(call).find((entry) => entry['type'] === 'ArrayExpression');
-  if (!isRecord(array)) return undefined;
-  const references = nodesOf(array['elements']);
-  const names = references.map(identifierName);
-  if (names.some((entry) => entry === undefined)) return undefined;
-  return { names: names.filter((entry): entry is string => entry !== undefined), references };
-}
-
-function hasUnsupportedCommandMember(
-  context: Context,
-  bindings: CliBindings,
-  calls: readonly NodeRecord[],
-): boolean {
-  return calls.some((call) => {
-    const member = chainMember(context, bindings, call);
-    return (
-      member !== undefined &&
-      member !== 'make' &&
-      member !== 'pipe' &&
-      member !== 'withDescription' &&
-      member !== 'withAlias' &&
-      member !== 'withSubcommands'
-    );
-  });
-}
-
-interface CommandBase {
-  readonly local: string;
-  readonly call: NodeRecord;
-  readonly name: string;
-  readonly config: NodeRecord | undefined;
-  readonly handler: NodeRecord | undefined;
-}
-
-function commandBase(
-  context: Context,
-  bindings: CliBindings,
-  declarator: NodeRecord,
-): CommandBase | undefined {
-  const local = identifierName(declarator['id']);
-  const init = declarator['init'];
-  if (local === undefined || !isRecord(init)) return undefined;
-  const call = baseCall(context, bindings, init);
-  if (call === undefined) return undefined;
-  const parsed = commandArguments(call);
-  return parsed === undefined ? undefined : { local, call, ...parsed };
-}
-
-function commandArguments(call: NodeRecord): Omit<CommandBase, 'local' | 'call'> | undefined {
-  const args = propsOf(call);
-  const name = stringValue(args[0]);
+function boundFunction(scan: Scan, identifier: NodeRecord): NodeRecord | undefined {
+  const name = identifierName(identifier);
   if (name === undefined) return undefined;
-  const config = isRecord(args[1]) && args[1]['type'] === 'ObjectExpression' ? args[1] : undefined;
-  const handlerValue = config === undefined ? args[1] : args[2];
-  if (handlerValue !== undefined && !isRecord(handlerValue)) return undefined;
-  return { name, config, handler: isRecord(handlerValue) ? handlerValue : undefined };
+  const definition = variableNamed(scopeOf(scan.context, identifier), name)?.defs.at(0);
+  const node: unknown = definition?.node;
+  if (!isRecord(node)) return undefined;
+  if (node['type'] === 'FunctionDeclaration') return node;
+  const init = node['init'];
+  return isRecord(init) && HANDLER_FUNCTIONS.has(String(init['type'])) ? init : undefined;
 }
 
-function commandChain(
-  context: Context,
-  bindings: CliBindings,
-  init: NodeRecord,
-): {
-  readonly description: string | null | undefined;
-  readonly alias: string | null | undefined;
-  readonly subcommands: ReturnType<typeof commandSubcommands>;
-  readonly supported: boolean;
-} {
-  const calls = chainCalls(init);
+function handlerModel(
+  scan: Scan,
+  node: NodeRecord,
+  fn: NodeRecord | undefined,
+  identifier: string | undefined,
+): HandlerModel {
+  const refused = fn === undefined ? undefined : refusedParameter(fn);
+  if (refused !== undefined) scan.fallbacks.push(refused);
   return {
-    description: commandDescription(context, bindings, calls),
-    alias: commandAlias(context, bindings, calls),
-    subcommands: commandSubcommands(context, bindings, calls),
-    supported: !hasUnsupportedCommandMember(context, bindings, calls),
+    node,
+    parameterless: fn !== undefined && nodesOf(fn['params']).length === 0,
+    ...(identifier === undefined ? {} : { identifier }),
   };
 }
 
-function commandModel(
-  context: Context,
-  bindings: CliBindings,
-  statement: NodeRecord,
-  declarator: NodeRecord,
-  declarations: ReadonlyMap<string, NodeRecord>,
-  unsupported: NodeRecord[],
-): CommandModel | undefined {
-  const init = declarator['init'];
-  if (!isRecord(init)) return undefined;
-  const base = commandBase(context, bindings, declarator);
-  if (base === undefined) return undefined;
-  const parsedFlags = configFlags(context, bindings, base.config, declarations);
-  if (parsedFlags === undefined) return undefined;
-  if (parsedFlags.fallback !== undefined) {
-    unsupported.push(parsedFlags.fallback);
+function handlerOf(scan: Scan, node: NodeRecord): HandlerModel | undefined {
+  if (HANDLER_FUNCTIONS.has(String(node['type']))) {
+    return handlerModel(scan, node, node, undefined);
+  }
+  const identifier = identifierName(node);
+  if (identifier === undefined || CAPTURED_HANDLERS.has(identifier)) {
+    scan.fallbacks.push(node);
     return undefined;
   }
-  return modelWithChain(context, bindings, statement, declarator, init, base, parsedFlags.items);
+  return handlerModel(scan, node, boundFunction(scan, node), identifier);
 }
 
-function modelWithChain(
-  context: Context,
-  bindings: CliBindings,
-  statement: NodeRecord,
-  declarator: NodeRecord,
-  init: NodeRecord,
-  base: CommandBase,
-  flags: readonly FlagModel[],
-): CommandModel | undefined {
-  const chain = commandChain(context, bindings, init);
-  if (
-    chain.description === null ||
-    chain.alias === null ||
-    chain.subcommands === undefined ||
-    !chain.supported
-  )
-    return undefined;
-  const callee = base.call['callee'];
-  if (!isRecord(callee)) return undefined;
-  const foundHandlerName = identifierName(base.handler);
-  return {
-    name: base.name,
-    local: base.local,
+function commandHandler(scan: Scan, node: NodeRecord | undefined): HandlerModel | undefined {
+  if (node === undefined) return undefined;
+  const operand = operandOf(scan.context, scan.bindings, node);
+  if (operand.uncertain === undefined) return handlerOf(scan, operand.node);
+  scan.fallbacks.push(operand.uncertain);
+  return undefined;
+}
+
+function checkRunnable(
+  scan: Scan,
+  chain: CommandChain,
+  make: NodeRecord,
+  handler: NodeRecord | undefined,
+): void {
+  if (chain.children === undefined) {
+    if (handler === undefined) scan.fallbacks.push(calleeOf(make));
+  } else if (handler !== undefined) {
+    scan.fallbacks.push(chain.children.callee);
+  }
+}
+
+function draftOf(scan: Scan, declared: Declared): Draft {
+  const { statement, declarator, make } = declared;
+  const chain = commandChainOf(scan.context, scan.bindings, declared.init);
+  const parsed: MakeArguments =
+    chain.failure === undefined ? makeArguments(scan, make) : { name: '' };
+  if (chain.failure === undefined) checkRunnable(scan, chain, make, parsed.handler);
+  else scan.fallbacks.push(chain.failure);
+  const handler = commandHandler(scan, parsed.handler);
+  const children: ChildModel[] = [];
+  const model: CommandModel = {
+    name: parsed.name,
+    local: identifierName(declarator['id']) ?? '',
     statement,
     declarator,
-    call: base.call,
-    callCallee: callee,
-    flagSpecs: flags,
-    ...(base.handler === undefined ? {} : { handler: base.handler }),
-    ...(foundHandlerName === undefined ? {} : { handlerName: foundHandlerName }),
+    callCallee: calleeOf(make),
+    flagSpecs: configFlags(scan, parsed.config),
+    ...(handler === undefined ? {} : { handler }),
     ...(chain.description === undefined ? {} : { description: chain.description }),
     ...(chain.alias === undefined ? {} : { alias: chain.alias }),
-    subcommands: chain.subcommands.names,
-    subcommandReferences: chain.subcommands.references,
+    children,
   };
+  return { chain, model, children };
 }
 
-function topLevelDeclarations(
-  program: NodeRecord,
-): readonly { statement: NodeRecord; declarator: NodeRecord; exported: boolean }[] {
-  return nodesOf(program['body']).flatMap((statement) => {
-    const exported = statement['type'] === 'ExportNamedDeclaration';
-    const declaration = exported ? statement['declaration'] : statement;
-    if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclaration') return [];
-    const declarations = nodesOf(declaration['declarations']);
-    return declarations.length === 1 && declarations[0] !== undefined
-      ? [{ statement, declarator: declarations[0], exported }]
-      : [];
-  });
+function childOf(
+  scan: Scan,
+  drafts: ReadonlyMap<NodeRecord, Draft>,
+  node: NodeRecord,
+): ChildModel | undefined {
+  if (node['type'] !== 'Identifier') {
+    const make = makeCallIn(scan, node);
+    scan.fallbacks.push(make === undefined ? node : calleeOf(make));
+    return undefined;
+  }
+  const declarator = declaratorBoundTo(scan.context, node);
+  const found = declarator === undefined ? undefined : drafts.get(declarator);
+  if (found === undefined || found.model.local === CAPTURED_CHILD) {
+    scan.fallbacks.push(node);
+    return undefined;
+  }
+  return { local: found.model.local, name: found.model.name };
+}
+
+function resolveChildren(scan: Scan, drafts: ReadonlyMap<NodeRecord, Draft>, draft: Draft): void {
+  const names = new Set<string>();
+  for (const node of draft.chain.children?.nodes ?? []) {
+    const child = childOf(scan, drafts, node);
+    if (child === undefined) continue;
+    if (child.name === RESERVED_NAME || names.has(child.name)) scan.fallbacks.push(node);
+    if (child.name !== '') names.add(child.name);
+    draft.children.push(child);
+  }
+}
+
+function importsCitty(program: NodeRecord): boolean {
+  return nodesOf(program['body']).some(
+    (statement) =>
+      statement['type'] === 'ImportDeclaration' && nameOrValueOf(statement['source']) === 'citty',
+  );
 }
 
 export function commandsOf(
@@ -280,95 +342,13 @@ export function commandsOf(
   program: NodeRecord,
   bindings: CliBindings,
 ): CommandScan {
-  const declarations = variableDeclarationsOf(program);
-  const parsed = parseTopLevel(context, program, bindings, declarations);
-  const fallbacks = [
-    ...parsed.fallbacks,
-    ...unparsedMakeFallbacks(context, program, bindings, parsed.parsedCalls),
-    ...commandShapeFallbacks(parsed.commands),
-  ];
-  const cittyImport = nodesOf(program['body']).some(
-    (statement) =>
-      statement['type'] === 'ImportDeclaration' &&
-      isRecord(statement['source']) &&
-      statement['source']['value'] === 'citty',
-  );
-  if (cittyImport && parsed.commands[0] !== undefined) {
-    fallbacks.push(parsed.commands[0].callCallee);
-  }
-  const fallback = firstFallback(fallbacks);
-  return { commands: parsed.commands, ...(fallback === undefined ? {} : { fallback }) };
-}
-
-interface ParsedCommands {
-  readonly commands: readonly CommandModel[];
-  readonly fallbacks: readonly NodeRecord[];
-  readonly parsedCalls: ReadonlySet<NodeRecord>;
-}
-
-function parseTopLevel(
-  context: Context,
-  program: NodeRecord,
-  bindings: CliBindings,
-  declarations: ReadonlyMap<string, NodeRecord>,
-): ParsedCommands {
-  const found: CommandModel[] = [];
-  const fallbacks: NodeRecord[] = [];
-  const parsedCalls = new Set<NodeRecord>();
-  for (const { statement, declarator, exported } of topLevelDeclarations(program)) {
-    const init = declarator['init'];
-    if (!isRecord(init)) continue;
-    const call = baseCall(context, bindings, init);
-    if (call === undefined) continue;
-    parsedCalls.add(call);
-    if (exported) {
-      const id = declarator['id'];
-      if (isRecord(id)) fallbacks.push(id);
-    }
-    const unsupported: NodeRecord[] = [];
-    const model = commandModel(context, bindings, statement, declarator, declarations, unsupported);
-    if (model === undefined) {
-      const callee = call['callee'];
-      const fallback = unsupported[0] ?? callee;
-      if (isRecord(fallback)) fallbacks.push(fallback);
-      continue;
-    }
-    found.push(model);
-  }
-  return { commands: found, fallbacks, parsedCalls };
-}
-
-function unparsedMakeFallbacks(
-  context: Context,
-  program: NodeRecord,
-  bindings: CliBindings,
-  parsedCalls: ReadonlySet<NodeRecord>,
-): NodeRecord[] {
-  const fallbacks: NodeRecord[] = [];
-  for (const node of [program, ...descendantsInOrder(program)]) {
-    if (node['type'] !== 'CallExpression' || !isRecord(node['callee'])) continue;
-    const member = cliMemberOf(context, bindings, node['callee']);
-    if (member?.module === 'Command' && member.member === 'make' && !parsedCalls.has(node)) {
-      fallbacks.push(node['callee']);
-    }
-  }
-  return fallbacks;
-}
-
-function commandShapeFallbacks(commands: readonly CommandModel[]): NodeRecord[] {
-  const fallbacks: NodeRecord[] = [];
-  for (const command of commands) {
-    const child = command.subcommandReferences.find(
-      (reference) => !commands.some((entry) => entry.local === identifierName(reference)),
-    );
-    if (child !== undefined) fallbacks.push(child);
-    if (command.handler === undefined && command.subcommands.length === 0) {
-      fallbacks.push(command.callCallee);
-    }
-  }
-  return fallbacks;
-}
-
-function firstFallback(fallbacks: readonly NodeRecord[]): NodeRecord | undefined {
-  return fallbacks.toSorted((left, right) => rangeOf(left)[0] - rangeOf(right)[0])[0];
+  const scan: Scan = { context, bindings, fallbacks: [] };
+  const declared = nodesOf(program['body']).flatMap((statement) => declaredIn(scan, statement));
+  for (const entry of declared) checkDeclaration(scan, entry);
+  const drafts = new Map(declared.map((entry) => [entry.declarator, draftOf(scan, entry)]));
+  for (const draft of drafts.values()) resolveChildren(scan, drafts, draft);
+  const commands = [...drafts.values()].map((draft) => draft.model);
+  const first = commands[0];
+  if (first !== undefined && importsCitty(program)) scan.fallbacks.push(first.callCallee);
+  return { commands, declarators: [...drafts.keys()], fallbacks: scan.fallbacks };
 }

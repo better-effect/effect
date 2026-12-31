@@ -47,6 +47,7 @@ const CALL_WITHOUT_FIX: ReadonlySet<string> = new Set([
   'Schedule.fixed',
   'Cache.make',
   'Cache.makeWith',
+  'Command.make',
   'RequestResolver.makeBatched',
   'RequestResolver.batchN',
   'RequestResolver.setDelay',
