@@ -376,18 +376,18 @@ describe('kit subpaths as import sources', () => {
     const exported = kitExports();
 
     expect(written).toHaveLength(PACKAGE_ORDER.length);
-    expect(written.filter((source) => !source.startsWith('@better-effect/kit/'))).toEqual([]);
+    expect(written.filter((source) => !source.startsWith('@better-effect/kit/'))).toStrictEqual([]);
     expect(
       written.filter((source) => !exported.includes(source.replace('@better-effect/kit', '.'))),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   for (const twin of TWINS) {
     it(`[${twin.id}] ${twin.title}`, () => {
       const expected = reportsOf(twin, separate);
 
-      expect(expected).not.toEqual([]);
-      expect(reportsOf(twin, kit)).toEqual(expected);
+      expect(expected).not.toStrictEqual([]);
+      expect(reportsOf(twin, kit)).toStrictEqual(expected);
     });
   }
 
@@ -402,8 +402,8 @@ describe('kit subpaths as import sources', () => {
       );
       const coreReports = typedFloatingOpReports(root);
 
-      expect(coreReports).toEqual(['floatingOp@4:1']);
-      expect(kitReports).toEqual(coreReports);
+      expect(coreReports).toStrictEqual(['floatingOp@4:1']);
+      expect(kitReports).toStrictEqual(coreReports);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
