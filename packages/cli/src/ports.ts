@@ -29,6 +29,9 @@ export interface Fs {
   remove: (path: string) => Promise<void>;
   readonly realpath?: ((path: string) => Promise<string>) | undefined;
   readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
+  readonly createTextLike?:
+    | ((path: string, content: string, model: string) => Promise<boolean>)
+    | undefined;
   readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
   readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
   readonly createDir?: ((path: string) => Promise<boolean>) | undefined;
