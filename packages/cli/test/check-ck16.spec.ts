@@ -7,6 +7,7 @@ import type { Ports } from '../src/ports.ts';
 import type { CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import { hasFields, isListOf, isString, readJson } from './support/json-read.ts';
+import type { JsonRecord } from './support/json-read.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
@@ -77,8 +78,8 @@ async function upgraded(sourceText: string): Promise<string> {
   const ports: Ports = {
     ...realPorts,
     git: {
-      isClean: () => Promise.resolve(true),
-      headSha: () => Promise.resolve('abc1234'),
+      isClean: async () => await Promise.resolve(true),
+      headSha: async () => await Promise.resolve('abc1234'),
     },
   };
   expect(
