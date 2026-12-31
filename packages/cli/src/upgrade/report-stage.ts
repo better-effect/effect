@@ -145,6 +145,21 @@ function callsBeforeOf(codemod: CodemodResult, file: string): CallsBefore {
   return count === undefined ? {} : { idempotentCallsBefore: count };
 }
 
+const NONE_MISSING = Object.freeze({ all: 0, wire: 0, airlock: 0 });
+
+type OptionsBefore = Pick<ReportOf['files'][number], 'missingOptionsBefore'>;
+
+function optionsBeforeOf(inputs: ReportInputs, file: string): OptionsBefore {
+  const counted = inputs.codemod.missingOptionsBefore?.get(file);
+  if (counted !== undefined) return { missingOptionsBefore: counted };
+  const newAirlock =
+    !inputs.hashBefore.has(file) &&
+    inputs.generated.some(
+      (generated) => generated.path === file && generated.module.startsWith('airlocks/'),
+    );
+  return newAirlock ? { missingOptionsBefore: NONE_MISSING } : {};
+}
+
 function changedSources(inputs: ReportInputs): readonly string[] {
   return inputs.sourceAfter.filter(
     (file) => inputs.hashBefore.get(file) !== inputs.hashAfter.get(file),
@@ -204,6 +219,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
         sha256Before: inputs.hashBefore.get(file) ?? '',
         sha256After: inputs.hashAfter.get(file) ?? '',
         ...callsBeforeOf(inputs.codemod, file),
+        ...optionsBeforeOf(inputs, file),
       })),
       sites,
       mapping: rows,
