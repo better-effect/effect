@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261231T174117Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Files the G01 group comment c8261180539 as research record 10 and posts group table batch 68. No repository change. The item stays in green for the final checks of the record, lint and dedup issues.",
+  "verification": "inputs/test-report-r1.md: the plan's copy check on bodies/record-1.md, run on origin/main dc498b2feedd9a895503da93a0a5d0e3ce6b2dab, 2 tests, 0 failed. inputs/search-1.json: no issue titled as record 10. Table rows are taken from batch 67 (c8261180938); only the G01 comment and record cells and the notes changed.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record",
+      "title": "Research record 10 of #2812: G01",
+      "bodyFile": "bodies/record-1.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-68.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
