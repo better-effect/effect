@@ -326,7 +326,7 @@ describe('[init-recipes] the stage alone', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[IR-12] a monorepo gets the airlocks in its library and not in the root folder', async () => {
+  it('[IR-12] [regression] a monorepo gets the airlocks in its library and not in the root folder', async () => {
     const world = workspaceWorld();
     const result = await init(world.ports);
     expect(result.airlocks).toStrictEqual([
@@ -334,7 +334,9 @@ describe('[init-recipes] the stage alone', () => {
       entryOf(PG, 'written', 'libs/airlocks/src'),
     ]);
     expect(held(world, LIBRARY_SQL)).toBe(textOf(SQL));
-    expect(held(world, LIBRARY_PG)).toBe(textOf(PG));
+    expect(held(world, LIBRARY_PG)).toBe(
+      textOf(PG).replace("'../src/policies.ts'", "'./policies.ts'"),
+    );
     expect(held(world, PG)).toBeUndefined();
     expect(airlockLines(result)).toStrictEqual([
       'init: airlock libs/airlocks/src/sql-failures.ts = written (evidence: a recipe airlock imports it)',
