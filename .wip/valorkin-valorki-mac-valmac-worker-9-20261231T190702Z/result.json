@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261231T190702Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 6 requests changes for one plan gap. The dispute repair passes, but the latest RED commit also replaces two public Zod row engine values outside the approved producer list. Return #1241 to plan before freezing.",
+  "verification": "I compared the approved issue and body history, dispute round 2, RED READY fda7546452e1f38f900b251b4867c894b8f367b4, branch file list, full diff and red-commit.patch. The CLI fallback unions now use f1/f2/f3, GroupID uses il, and CatalogueRow.engine exposes l1/l2/l1+l3/l3. [CN-01] retains the CK-07 note for legacy F1. The repair preserves main's parser, invalid and exceptional paths, excludes l3 from the registration and typed preset checks, and retains the three preset regressions. The two Zod producer replacements at row.ts:12 and corresponding expectations at catalogue-attributes.ts:319,329 are outside the approved blocks under the first plan caveat. check-red-scope.ts:223–225 and [RL-03] distinguish replacements from additions. gate-2-red-scope.log records the skipped stub check. inputs/test-report.md sections 1–30 report 594 passed at fda75464 and 31–60 report 595 passed on the scratch merge with origin/main cccaef49, zero failures or error types. Catalogue, presets, catalogue-attributes and mapping-frozen passed 16/28/64/8 respectively on each tree. gate-2-red-repository.log reports clean format and zero changed-lint findings. inputs/pr-checks.json shows only Verdict failed, with Static checks and CLI tests pending.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+        "missing": "The rule did not specify how the gate counts a replacement. I located the check and its [RL-03] case under tools/scripts."
+      }
+    ]
+  }
+}
