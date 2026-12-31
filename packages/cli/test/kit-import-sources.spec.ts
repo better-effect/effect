@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { compose } from '../src/compose.ts';
 import { planDependencies } from '../src/deps.ts';
 import { TEMPLATES } from '../src/generate.ts';
@@ -25,9 +26,6 @@ import {
 import { parsedSource, useItem } from './support/use-items.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 async function kitExports(): Promise<readonly string[]> {
   const manifest: unknown = JSON.parse(
@@ -149,18 +147,21 @@ describe('kit subpaths as import sources in the cli', () => {
           !source.startsWith('@better-effect/kit/') ||
           !exported.includes(source.replace('@better-effect/kit', '.')),
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[IK-02] [regression] each template in packages style imports the separate packages', () => {
     const sources = templateSources('packages');
 
     expect(sources.length).toBeGreaterThan(0);
-    expect(sources.filter((source) => source.startsWith('@better-effect/kit'))).toEqual([]);
+    expect(sources.filter((source) => source.startsWith('@better-effect/kit'))).toStrictEqual([]);
   });
 
   it('[IK-03] the style kit adds the kit and each separate package that a file imports', async () => {
-    expect(await addedPackages('kit')).toEqual(['@better-effect/kit', '@better-effect/schedule']);
+    expect(await addedPackages('kit')).toStrictEqual([
+      '@better-effect/kit',
+      '@better-effect/schedule',
+    ]);
   });
 
   it(
@@ -249,13 +250,13 @@ describe('kit subpaths as import sources in the cli', () => {
       });
       await linkWorkspace(dir, []);
 
-      expect(await generate(dir)).toEqual(new Map([['src/find.ts', FIND_FIXED]]));
+      expect(await generate(dir)).toStrictEqual(new Map([['src/find.ts', FIND_FIXED]]));
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
   it('[IK-09] [regression] the style packages adds the kit and each separate package that a file imports', async () => {
-    expect(await addedPackages('packages')).toEqual([
+    expect(await addedPackages('packages')).toStrictEqual([
       '@better-effect/kit',
       '@better-effect/schedule',
     ]);
