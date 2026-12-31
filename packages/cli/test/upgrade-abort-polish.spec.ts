@@ -467,3 +467,47 @@ describe('launcher signal', () => {
     expect(received).toStrictEqual([]);
   });
 });
+
+describe('upgrade when the version probe of the harness ends early', () => {
+  it('[UAP-4454-1] [regression] a probe that fails leaves a note and keeps the exit code of the check', async () => {
+    const w = formatterWorld([], []);
+    const r = rig({
+      during: (name) => {
+        if (name === 'version') panic(new Error('not logged in'));
+      },
+    });
+
+    const ending = await polishRun(r, {
+      ports: w.ports,
+      polish: { harness: r.harness, git: r.git },
+      signal: cancellation().signal,
+    });
+
+    const written = readJson(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
+    expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
+    expect(r.calls).toStrictEqual(['check', 'changes', 'head', 'version']);
+    expect(written.exitCode).toBe(ExitCode.FINDINGS);
+    expect(written.notes).toContain('Polish could not start codex: not logged in');
+  });
+
+  it('[UAP-4454-2] [regression] a probe that is aborted ends the run with the reason', async () => {
+    const w = formatterWorld([], []);
+    w.files.set(`${FAKE_BASE.cwd}/src/policies.ts`, 'export const network = {} as const;\n');
+    const controller = cancellation();
+    const r = rig({
+      during: (name) => {
+        if (name === 'version') controller.abort(STOP);
+      },
+    });
+
+    const ending = await polishRun(r, {
+      ports: w.ports,
+      polish: { harness: r.harness, git: r.git },
+      signal: controller.signal,
+    });
+
+    expect(ending).toBe(STOP);
+    expect(r.calls).toStrictEqual(['check', 'changes', 'head', 'version']);
+    expectAbortRecord(w, false);
+  });
+});
