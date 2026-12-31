@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T211626Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Revised the plan for #2254 so the shared 12-line rule and sweep note both exclude the worker table. Defined the worker roster, PR matching and sample review, covered the shared fact’s readers, and answered plan review round 1.",
+  "verification": "Read inputs/issue.md, inputs/body-history.json, inputs/issue-comments.json, inputs/markers.txt, the WIP summary and transition rows. Confirmed one PLAN READY and one plan-review verdict. Checked the sweep task, note and shared limit, state collection, slot and claim rules, job order, marker, configured readers and their specs, plus DL-219/461/475/534/536/597 in docs/architecture/arc42/D1.md. The limit still covered the whole note. The revised plan exempts the table in both places, keeps the summary and PASS, and covers shared PRs, idle workers, unknown associations and 12/13 outside lines. inputs/plan-base-check.txt exited 0 on the saved one-file plan with no listed change, 0 measurement points and all readers listed for that file. Base updated per inputs/measurements.md to b3ca4e6b3f1b584e9421f4e4630e29283389bd7d. inputs/changed-lint.txt was skipped. inputs/target-runs/r1-1-tools-changed-lint.log confirms both planned edits applied at Base, exit 0, 0 files, 0 findings. Markdown was outside lint coverage. No process-docs, specs or full check run on the edit. The director checks the revised plan on intake.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/responsibilities/sessions/write-the-sweep-note.md",
+      "ai-sdlc/responsibilities/sessions/collect-the-state.md",
+      "ai-sdlc/tasks/run-a-sweep.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/staffing/observer-reports.md",
+      "ai-sdlc/common-knowledge/team-tools/slots.md",
+      "ai-sdlc/common-knowledge/tracker/reading-the-state.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/team-tools/runner.md",
+      "ai-sdlc/common-knowledge/tracker/tracking-issues.md",
+      "ai-sdlc/common-knowledge/claiming/runs-and-slots.md",
+      "ai-sdlc/responsibilities/sessions/report-a-hanging-session.md",
+      "ai-sdlc/humans-readme/prerequisites.md",
+      "ai-sdlc/common-knowledge/team-tools/sessions.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/responsibilities/open-pr/name-the-mover-of-a-pr.md",
+      "ai-sdlc/common-knowledge/schemas/every-file.md",
+      "ai-sdlc/common-knowledge/limits.md"
+    ],
+    "offPath": []
+  }
+}
