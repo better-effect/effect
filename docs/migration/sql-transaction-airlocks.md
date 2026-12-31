@@ -5,17 +5,11 @@
 ## The Kysely module
 
 ```ts reference
-import {
-  AIRLOCK_RETRY_BASE,
-  AIRLOCK_RETRY_FACTOR,
-  AIRLOCK_RETRY_MAX_DELAY,
-  AIRLOCK_RETRY_TIMES,
-  op,
-  resource,
-} from '@better-effect/core';
+import { op, resource } from '@better-effect/core';
 import type { Idempotent, Op } from '@better-effect/core';
 import { Deadlock, SerializationFailure, toDatabaseFailure } from './sql-failures.ts';
 import type { DatabaseFailure } from './sql-failures.ts';
+import { database } from '../src/policies.ts';
 
 const TRANSACTION: unique symbol = Symbol.for('better-effect/airlocks/transaction');
 const empty = op('transactionCleanup')(async () => undefined);
@@ -315,17 +309,30 @@ export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db'
     }
     refuseForeign(db);
     const mayRetry = options?.retryOnError !== false && body.idempotent === true;
-    const extraTries = mayRetry ? AIRLOCK_RETRY_TIMES : 0;
+    const extraTries = mayRetry ? database.times : 0;
+    if (!Number.isSafeInteger(extraTries) || extraTries < 0) {
+      throw new RangeError('transaction: database.times must be a whole number of 0 or more');
+    }
+    const startedAt = ctx.now();
     for (let retried = 0; ; retried += 1) {
       const ending = await runOnce(body, run, ctx.attempt + retried);
       const conflict = ending.kind === 'failure' && isConflict(ending.error);
       const again = conflict && cleanup.failed === undefined && retried < extraTries;
       if (!again) return finish(ending);
-      const ceiling = Math.min(
-        AIRLOCK_RETRY_MAX_DELAY,
-        AIRLOCK_RETRY_BASE * AIRLOCK_RETRY_FACTOR ** retried,
-      );
-      await ctx.sleep(Math.ceil(ctx.random() * ceiling));
+      const wait = database.policy({
+        attempt: retried + 1,
+        elapsed: Math.max(0, ctx.now() - startedAt),
+        startedAt,
+        error: ending.error,
+        random: ctx.random,
+      });
+      if (wait === undefined) return finish(ending);
+      if (!Number.isFinite(wait) || wait < 0) {
+        throw new RangeError(
+          'transaction: database.policy must return milliseconds of 0 or more, or undefined',
+        );
+      }
+      await ctx.sleep(Math.ceil(wait));
     }
   });
 }
@@ -334,17 +341,11 @@ export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db'
 ## The Drizzle module
 
 ```ts reference
-import {
-  AIRLOCK_RETRY_BASE,
-  AIRLOCK_RETRY_FACTOR,
-  AIRLOCK_RETRY_MAX_DELAY,
-  AIRLOCK_RETRY_TIMES,
-  op,
-  resource,
-} from '@better-effect/core';
+import { op, resource } from '@better-effect/core';
 import type { Idempotent, Op } from '@better-effect/core';
 import { Deadlock, SerializationFailure, toDatabaseFailure } from './sql-failures.ts';
 import type { DatabaseFailure } from './sql-failures.ts';
+import { database } from '../src/policies.ts';
 
 const TRANSACTION: unique symbol = Symbol.for('better-effect/airlocks/transaction');
 const empty = op('transactionCleanup')(async () => undefined);
@@ -592,17 +593,30 @@ export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db
     const openedByApp = isTransactionHandle(db);
     const place = { parent: undefined, raced: !openedByApp };
     const mayRetry = options?.retryOnError !== false && body.idempotent === true;
-    const extraTries = mayRetry && !openedByApp ? AIRLOCK_RETRY_TIMES : 0;
+    const extraTries = mayRetry && !openedByApp ? database.times : 0;
+    if (!Number.isSafeInteger(extraTries) || extraTries < 0) {
+      throw new RangeError('transaction: database.times must be a whole number of 0 or more');
+    }
+    const startedAt = ctx.now();
     for (let retried = 0; ; retried += 1) {
       const ending = await runCall(body, run, ctx.attempt + retried, place);
       const conflict = ending.kind === 'failure' && isConflict(ending.error);
       const again = conflict && cleanup.failed === undefined && retried < extraTries;
       if (!again) return finish(ending);
-      const ceiling = Math.min(
-        AIRLOCK_RETRY_MAX_DELAY,
-        AIRLOCK_RETRY_BASE * AIRLOCK_RETRY_FACTOR ** retried,
-      );
-      await ctx.sleep(Math.ceil(ctx.random() * ceiling));
+      const wait = database.policy({
+        attempt: retried + 1,
+        elapsed: Math.max(0, ctx.now() - startedAt),
+        startedAt,
+        error: ending.error,
+        random: ctx.random,
+      });
+      if (wait === undefined) return finish(ending);
+      if (!Number.isFinite(wait) || wait < 0) {
+        throw new RangeError(
+          'transaction: database.policy must return milliseconds of 0 or more, or undefined',
+        );
+      }
+      await ctx.sleep(Math.ceil(wait));
     }
   });
 }
@@ -682,7 +696,7 @@ Drizzle on D1 or Neon HTTP has no interactive transaction. `transaction` is a de
 
 ## Retry
 
-`transaction` retries two failures: `Deadlock` and `SerializationFailure`. The database rolled the transaction back, so the whole body runs again from its first statement, in a new transaction. There are at most 3 extra tries. The wait before each one is random, up to 100, 200 and 400 milliseconds. When the last try fails too, its typed failure comes back. An abort during a wait ends the run, and no new transaction opens.
+`transaction` retries two failures: `Deadlock` and `SerializationFailure`. The database rolled the transaction back, so the whole body runs again from its first statement, in a new transaction. The count and the wait come from the `database` entry of `src/policies.ts`, which is your file. Its default values are an example that you can edit: at most 3 extra tries, and a random wait before each one, up to 100, 200 and 400 milliseconds. A count or a wait that `airlock` refuses ends the run as a defect. When the last try fails too, its typed failure comes back. An abort during a wait ends the run, and no new transaction opens.
 
 - Mark the body: `transaction(idempotent(body))`. A body without the mark compiles only with the retry off.
 - Turn the retry off when the body is not safe to repeat: `transaction(body, { retryOnError: false })`. The body runs once and needs no mark, and a deadlock comes back as `Deadlock`. The option also wins over the mark.

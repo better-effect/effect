@@ -156,9 +156,15 @@ function groupByFile(
 
 type Rewriter = (file: string, fix: (source: string) => string | undefined) => Op<boolean>;
 
-function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rewriter {
+function rewriter(
+  project: ProjectInfo,
+  ports: Ports,
+  changed: Set<string>,
+  policiesFile: string | undefined,
+): Rewriter {
   return (file, fix) =>
     op('rewrite')(async (ctx): Promise<boolean> => {
+      if (file === policiesFile) return false;
       const path = join(project.cwd, file);
       const next = fix(await ports.fs.readText(path));
       if (next === undefined) return false;
@@ -243,11 +249,11 @@ const rewriteUnknownFailures = (
 export const repairLoop = (
   project: ProjectInfo,
   ports: Ports,
-  options?: { readonly maxRounds?: number },
+  options?: { readonly maxRounds?: number; readonly policiesFile?: string },
 ): Op<RepairResult> =>
   op('repairLoop')(async (ctx): Promise<RepairResult> => {
     const changed = new Set<string>();
-    const rewrite = rewriter(project, ports, changed);
+    const rewrite = rewriter(project, ports, changed, options?.policiesFile);
     const widened = await ctx.use(
       widenRounds(project, ports, rewrite, options?.maxRounds ?? MAX_REPAIR_ROUNDS),
     );
