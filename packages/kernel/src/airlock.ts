@@ -107,10 +107,12 @@ export const isTransient = (failure: unknown): boolean =>
  */
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
-function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
+function isAbortEcho(thrown: unknown, signal: AbortSignal, abandons: boolean): boolean {
   return (
     isAborted(signal) &&
-    (Object.is(thrown, signal.reason) || (thrown instanceof Error && thrown.name === 'AbortError'))
+    (abandons ||
+      Object.is(thrown, signal.reason) ||
+      (thrown instanceof Error && thrown.name === 'AbortError'))
   );
 }
 
@@ -237,7 +239,7 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
             value = await call(signal);
           }
         } catch (error_) {
-          if (isAbortEcho(error_, signal)) {
+          if (isAbortEcho(error_, signal, abandons)) {
             joinAbandoned(ctx, work);
             return panic(signal.reason);
           }
