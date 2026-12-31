@@ -43,6 +43,10 @@ const FIXTURES: readonly Fixture[] = [
     code: "import { Cache, Duration, Effect, Exit } from 'effect';\nCache.get(cache, 'active');",
   },
   {
+    rule: 'migrate-cli',
+    code: "import { Command, Flag } from 'effect/cli';\nconst app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
+  },
+  {
     rule: 'migrate-combinators',
     code: "import { Effect } from 'effect';\nrun(Effect.succeed(1));",
   },
@@ -238,6 +242,18 @@ describe('migrate rules keep comments', () => {
       'migrate-probe dropped kept2',
       'migrate-probe dropped kept3',
     ]);
+  });
+
+  it('[migrate-cli][MK-352-1][MCS-160] [regression] the separator comment in const/*keep*/app is kept once', () => {
+    const code = [
+      "import { Command, Flag } from 'effect/cli';",
+      "const/*keep*/app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
+    ].join('\n');
+    const output = rewrite(sweptRules, { rule: 'migrate-cli', code }, code);
+    const comments = parsed(output)?.comments.filter((comment) => comment.value.trim() === 'keep');
+
+    expect(comments?.map((comment) => comment.value)).toStrictEqual(['keep']);
+    expect(output.includes('constapp')).toBe(false);
   });
 
   it('[MK-05] migrate-run keeps its fix and the comment beside a regular expression', () => {

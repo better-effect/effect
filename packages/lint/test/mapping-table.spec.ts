@@ -83,6 +83,7 @@ const RULE_IDS: ReadonlySet<RuleID> = new Set<RuleID>([
   'migrate-logging',
   'migrate-option',
   'migrate-schema',
+  'migrate-cli',
 ]);
 
 const FIX_KINDS: ReadonlySet<string> = new Set(['auto', 'suggest', 'manual']);

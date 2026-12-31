@@ -27,6 +27,14 @@ const FIXTURES: readonly Fixture[] = [
     mark: GUARD,
     code: lines("import * as Cache from 'effect/Cache';", "Cache.get(cache, 'active');"),
   },
+  {
+    rule: 'migrate-cli',
+    mark: '',
+    code: lines(
+      "import * as Cli from 'effect/cli';",
+      "const app = Cli.Command.make('app', { verbose: Cli.Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
+    ),
+  },
   { rule: 'migrate-combinators', mark: GUARD, code: lines(EFFECT, 'run(Effect.succeed(1));') },
   {
     rule: 'migrate-concurrency',

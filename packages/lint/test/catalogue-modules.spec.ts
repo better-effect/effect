@@ -43,6 +43,7 @@ const MIGRATE_IDS: readonly string[] = Object.freeze([
   'migrate-option',
   'migrate-pipe',
   'migrate-schema',
+  'migrate-cli',
 ]);
 
 const lineCount = (file: string): number =>

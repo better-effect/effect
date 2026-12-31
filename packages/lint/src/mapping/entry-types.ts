@@ -25,7 +25,8 @@ export type RuleID =
   | 'migrate-resources'
   | 'migrate-logging'
   | 'migrate-option'
-  | 'migrate-schema';
+  | 'migrate-schema'
+  | 'migrate-cli';
 
 /**
  * The id of the migration group that a mapping entry belongs to.
@@ -145,10 +146,6 @@ export interface ModuleFate {
   readonly source: string;
 }
 
-/**
- * A better-effect export that the migration can import.
- * @see https://better-effect.dev/api/lint/KnownName
- */
 export interface KnownName {
   readonly name: string;
   readonly from: Exclude<TargetPackage, 'platform'>;
