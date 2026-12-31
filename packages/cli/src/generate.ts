@@ -12,6 +12,7 @@ import { httpTemplate } from './templates/http.ts';
 import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
 import { mainTemplate } from './templates/main.ts';
+import { policiesImportOf, policiesTemplate } from './templates/policies.ts';
 import { sqlTemplate } from './templates/sql.ts';
 import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
@@ -21,7 +22,7 @@ import { bunSqliteTemplate } from './templates/bun-sqlite.ts';
 import { poolTemplate } from './templates/pool.ts';
 import { entityRegistryTemplate } from './templates/entity-registry.ts';
 import { withVersionLine } from './template-version.ts';
-import { airlockPlacementOf, airlockSpecifier } from './init/placement.ts';
+import { ROOT_AIRLOCKS, airlockSpecifier, readAirlockPlacement } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import type { Ports } from './ports.ts';
 import type {
@@ -37,6 +38,7 @@ export interface Template {
   text: (options: {
     readonly importStyle: ImportStyle;
     readonly extension: ImportExtension;
+    readonly policiesImport?: './policies' | '../src/policies';
   }) => string;
 }
 
@@ -61,13 +63,16 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
   'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
   'airlocks/fs.ts': fsTemplate,
+  'airlocks/policies.ts': policiesTemplate,
 });
 
 const SOURCE_EXTENSION = Object.freeze(/\.(?:ts|mts|js|mjs)$/);
 
 function templateIDs(): readonly GeneratedModuleId[] {
   const ids: GeneratedModuleId[] = [];
-  for (const template of Object.values(TEMPLATES)) ids.push(template.path);
+  for (const template of Object.values(TEMPLATES)) {
+    if (template.path !== policiesTemplate.path) ids.push(template.path);
+  }
   return ids;
 }
 
@@ -150,20 +155,35 @@ function replaceImports(
   return next;
 }
 
-function textOfModule(id: GeneratedModuleId, project: ProjectInfo): string {
-  return TEMPLATES[id].text({ importStyle: project.importStyle, extension: project.extension });
+function textOfModule(
+  id: GeneratedModuleId,
+  project: ProjectInfo,
+  placement: AirlockPlacement = ROOT_AIRLOCKS,
+): string {
+  return TEMPLATES[id].text({
+    importStyle: project.importStyle,
+    extension: project.extension,
+    policiesImport: policiesImportOf(placement),
+  });
 }
 
 function isModuleID(path: string): path is GeneratedModuleId {
-  return Object.hasOwn(TEMPLATES, path);
+  return path !== policiesTemplate.path && Object.hasOwn(TEMPLATES, path);
 }
 
-function addTemplateImports(wanted: Set<GeneratedModuleId>, project: ProjectInfo): void {
+function addTemplateImports(wanted: Set<GeneratedModuleId>, project: ProjectInfo): boolean {
+  let hasPolicies = false;
   for (const id of wanted) {
     for (const path of importedPaths(id, textOfModule(id, project))) {
+      if (path === ROOT_AIRLOCKS.policiesFile) hasPolicies = true;
       if (isModuleID(path)) wanted.add(path);
     }
   }
+  return hasPolicies;
+}
+
+async function strictPlacement(project: ProjectInfo, ports: Ports): Promise<AirlockPlacement> {
+  return await operationValue(readAirlockPlacement(project.cwd, project.packageJSON, ports));
 }
 
 export async function generateModules(
@@ -171,7 +191,17 @@ export async function generateModules(
   migratedFiles: readonly string[],
   ports: Ports,
 ): Promise<readonly GeneratedFile[]> {
-  const placement = await operationValue(airlockPlacementOf(project, ports));
+  return generateAtPath(project, migratedFiles, ports, undefined);
+}
+
+export async function generateAtPath(
+  project: ProjectInfo,
+  migratedFiles: readonly string[],
+  ports: Ports,
+  policiesPath: string | undefined,
+): Promise<readonly GeneratedFile[]> {
+  const placement = await strictPlacement(project, ports);
+  rejectPoliciesShift(placement, policiesPath);
   const wanted = new Set<GeneratedModuleId>();
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
@@ -180,6 +210,7 @@ export async function generateModules(
     }
     addWantedFromImports(wanted, file, text, placement);
   }
+  if (addTemplateImports(wanted, project)) await ensurePolicies(project, placement, ports);
   const result = await writeTemplates(project, wanted, placement, ports, []);
   if (placement.kind === 'library') {
     await rewriteMigratedImports(project, migratedFiles, placement, ports);
@@ -200,6 +231,12 @@ function addWantedFromImports(
 }
 
 class GenerationError extends NamedError('GenerationError')<{ readonly message: string }> {}
+
+function rejectPoliciesShift(placement: AirlockPlacement, policiesPath: string | undefined): void {
+  if (policiesPath !== undefined && placement.policiesFile !== policiesPath) {
+    return panic(new GenerationError({ message: 'Airlock placement changed during generation' }));
+  }
+}
 
 function unsafePart(part: string): boolean {
   return part === '..' || /[\\:]/u.test(part);
@@ -256,6 +293,30 @@ export const createGenerated = (
     return 'collision';
   });
 
+export const generatePolicies = (
+  project: ProjectInfo,
+  path: string,
+  ports: Ports,
+): Op<GeneratedFile> =>
+  op('generatePolicies')(async (ctx): Promise<GeneratedFile> => {
+    const text = policiesTemplate.text(project);
+    const created = await ctx.use(createGenerated(project.cwd, path, text, ports));
+    const status = created === 'collision' ? 'present' : created;
+    return { module: policiesTemplate.path, path, status };
+  });
+
+async function ensurePolicies(
+  project: ProjectInfo,
+  placement: AirlockPlacement,
+  ports: Ports,
+): Promise<void> {
+  const current = await strictPlacement(project, ports);
+  if (current.policiesFile !== placement.policiesFile) {
+    return panic(new GenerationError({ message: 'Airlock placement changed during generation' }));
+  }
+  await operationValue(generatePolicies(project, placement.policiesFile, ports));
+}
+
 async function writeTemplate(
   project: ProjectInfo,
   id: GeneratedModuleId,
@@ -265,7 +326,8 @@ async function writeTemplate(
   const targetPath = id.startsWith('airlocks/')
     ? `${placement.moduleFolder}/${id.slice('airlocks/'.length)}`
     : id;
-  const text = replaceImports(targetPath, textOfModule(id, project), placement, project.extension);
+  const rendered = textOfModule(id, project, placement);
+  const text = replaceImports(targetPath, rendered, placement, project.extension);
   const content = id.startsWith('airlocks/') ? withVersionLine(id, text) : text;
   const created = await operationValue(createGenerated(project.cwd, targetPath, content, ports));
   const status = created === 'collision' ? 'present' : created;
