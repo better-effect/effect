@@ -1,0 +1,6 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 2
+RED scope (DL-611): GREEN commit with no conventional type: fb12d52b2045590a1e91caece57e5b59b0884a05 "Lowercase lint engines, mapping group, and CLI fallback values"
+RED scope (DL-423): allowed by the approved red-files list of #1241:
+docs/migration/effect-to-better-effect.md
+RED scope (Q42, Q43): all files changed since 3aa386a are in scope
+red-scope: the stub shape is not checked: the branch has GREEN commits before 3aa386a3.
