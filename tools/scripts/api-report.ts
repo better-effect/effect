@@ -32,6 +32,7 @@ import {
   projectRootOf,
   readJSONFile,
   reportPathOf,
+  rootlessCliReport,
 } from './api-report-settings.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -320,6 +321,8 @@ export async function checkApiReport(
   project: string,
   mode: Mode,
 ): Promise<Result<ReportResult, ApiReportUsageError>> {
+  const rootless = await rootlessCliReport(root, project, mode);
+  if (rootless !== undefined) return rootless;
   const subject = await subjectOf(root, project);
   if (subject.kind !== 'ok') return subject;
   const { tempReport, failures } = await analyse(subject.value);

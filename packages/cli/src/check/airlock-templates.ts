@@ -78,24 +78,8 @@ function matches(template: Template, text: string, policiesImport: Stem): boolea
   );
 }
 
-function diffArgument(path: string): string {
-  const word = path.startsWith('-') ? `./${path}` : path;
-  return /^[a-zA-Z0-9_./-]+$/u.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
-}
-
-function styleOf(template: Template, project: ProjectInfo, policiesImport: Stem): string {
-  const { importStyle, extension } = project;
-  const own = template.text({ importStyle, extension, policiesImport });
-  const stem =
-    own === template.text({ importStyle, extension })
-      ? ''
-      : `, policiesImport: '${policiesImport}'`;
-  return `{ importStyle: '${importStyle}', extension: '${extension}'${stem} }`;
-}
-
-function messageOf(id: string, path: string, version: string, style: string): string {
-  const print = `import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['${id}'].text(${style})))`;
-  return `This file differs from the latest template (written from ${version}, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "${print}" | git diff --no-index ${diffArgument(path)} -`;
+function messageOf(version: string): string {
+  return `This file differs from the latest template (written from ${version}, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template.`;
 }
 
 export const checkAirlockTemplates = (
@@ -120,7 +104,7 @@ export const checkAirlockTemplates = (
       found.push({
         rule: RULE,
         file: targetPath,
-        message: messageOf(path, targetPath, version, styleOf(template, project, policiesImport)),
+        message: messageOf(version),
       });
     }
     return found;
