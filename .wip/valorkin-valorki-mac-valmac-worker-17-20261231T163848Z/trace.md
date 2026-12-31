@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-17 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-17@20261231T163848Z outcome=handed-off off-path=0 tokens=6208313 tokens-in=147514 tokens-cached=6035645 tokens-out=25154 cost=4.5838 price=2026-12-24 usage=reported issue=1559 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-31T16:39:07Z ended=2026-12-31T17:14:17Z agent-s=522 gates-s=0 heavy-wait-s=150 class=none gate=none
+read: common-knowledge/places/decision-log.md repository/knowledge/sources.md repository/knowledge/planning.md common-knowledge/tracker/labels.md repository/knowledge/stubs.md common-knowledge/planning/plan-sections.md repository/knowledge/migration.md common-knowledge/pipeline/5w1h.md common-knowledge/planning/names-an-agent-can-read.md
+steps: claim-an-item:83,in-plan:2028
+self-check: no worktree
+summary: Plan #1559 registers the app-owned Node command template, probes success, typed failure and child reaping, and documents the contract. The prototype passed all 37 focused cases. The CLI suite had Git fixture timeouts, also observed on main. Normal-limit verification remains required.
