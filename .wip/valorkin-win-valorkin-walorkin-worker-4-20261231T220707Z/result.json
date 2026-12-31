@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261231T220707Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Fixed the round 2 finding: [NZC-151] expects the minLength message. The rule spec has 409 tests, 126 failed because the current rule makes no edit.",
+  "verification": "Read inputs/test-report-r1-4.md: the rule spec with the edit has 409 tests, 126 failed; [NZC-151] is not listed as failed; the cases read show 'Output is incorrect' with unfixed source. Read target-runs r1-1 to r1-3: typecheck, lint, changed-lint exit 0. Catalogue and parity specs were not rerun: the round 2 verdict and CI log 53043613461 show their one planned failure each at 20516d18. Scenarios, expected results and evidence per AC are in bodies/ready.md.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "b7ec5b60777a22f2554fe04736ac0650245ec8aa",
+    "message": "test(lint): expect minLength in the bound message guard"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/red/hand-off-failing-tests.md"],
+    "offPath": []
+  }
+}
