@@ -108,9 +108,7 @@ function sourceOf(target: unknown): string | undefined {
 
 function manifestSources(manifest: unknown): readonly string[] {
   if (!isRecord(manifest)) return [];
-  const exported = manifest['exports'];
-  const moduleField = manifest['module'];
-  const main = manifest['main'];
+  const { exports: exported, module: moduleField, main } = manifest;
   const root = isRecord(exported) && Object.hasOwn(exported, '.') ? exported['.'] : exported;
   return [exportTarget(root), moduleField, main].flatMap((target) => {
     const source = sourceOf(target);
