@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261231T161952Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan now covers both code review findings and the plan gap. An edited agent file keeps its owner, group and permission bits, or is not edited. An agent file that is also a skill of any harness is not edited. RED adds one spec and a small backbone. A follow-up issue covers the other writeAtomic callers.",
+  "verification": "Read: the issue, the branch diff, the plan-base check (exit 1, 4 files; each block refreshed, new Base 6a39b60f) and the round 1 to 3 reports. Scenario, expected result and evidence for each criterion are in the plan table. New ones: (11) CLAUDE.md has mode 0600 and upgrade runs; the section is added and the mode stays 0600, or the file is kept with a note: [IAF-12] to [IAF-17]. (12) CLAUDE.md is the same file as the undetected Codex skill; it keeps its bytes: [IAF-19]. RED (test-report-r3-5.md): 13 of 13 fail; cli:typecheck exit 0 (r3-4). Planned source (test-report-r3.md): agent-file-rights 13, atomic-write 10, airlocks-node 24, plan-ports 18, plan-workspace 14, upgrade-abort 27 and init-stage 8 pass; cli:typecheck exit 0 (r3-2); changed-lint 18 files, 0 findings (r3-3). Not green: init-agent-files has 1 timeout ([IAF-02]) with and without the patch; init-git-ignore has 5 timeouts with the first form of the patch and 5 without it. No assertion failed; CI must show both green. Not run: the API report, changed-lint of the RED part alone, the full pnpm check, Windows.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "rights",
+      "title": "fix(cli): a file that the CLI rewrites keeps its owner, group and permission bits",
+      "bodyFile": "bodies/follow-up-rights.md",
+      "labels": ["scope:cli", "priority:P2"],
+      "parent": 307
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
