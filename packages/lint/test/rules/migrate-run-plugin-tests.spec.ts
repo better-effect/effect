@@ -7,13 +7,15 @@ const FILENAME = 'src/sample.test.ts';
 const IMPORT = "import { it } from '@effect/vitest';";
 const lines = (...rows: readonly string[]): string => rows.join('\n');
 
-const clocked = (program: string, clock = 'clock', runner = 'run', parameter = ''): string =>
-  lines(
+const clocked = (program: string, clock = 'clock', runner = 'run', parameter = ''): string => {
+  const option = clock === 'clock' ? clock : `clock: ${clock}`;
+  return lines(
     `async (${parameter}) => {`,
     `const ${clock} = fakeClock();`,
-    `assertOk(await ${runner}(${program}, {}, { clock: ${clock} }));`,
+    `assertOk(await ${runner}(${program}, {}, { ${option} }));`,
     '}',
   );
+};
 
 const written = (program: string): string =>
   lines(
@@ -229,7 +231,7 @@ const invalid: InvalidCase[] = [
       "import * as plugin from '@effect/vitest';",
       "plugin.it.effect('a', () => program);",
     ),
-    errors: [report('fallbackPluginTest')],
+    errors: [report('fallbackPluginTest', { form: 'import *' })],
     output: null,
   },
   {
@@ -282,6 +284,11 @@ const invalid: InvalidCase[] = [
     'afterAll',
     'afterAll(() => server.close());',
     "import { afterAll } from '@effect/vitest';",
+  ),
+  rewrite(
+    '[VTR-39] a live test keeps its modifier',
+    "it.live.skip('reads', () => read);",
+    lines("it.skip('reads', async () => {", 'assertOk(await run(read, {}));', '});'),
   ),
 ];
 
