@@ -1,11 +1,11 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { causeOf, NamedError, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { isRecord } from '@better-effect/kernel/guards';
+import { errorCode, isRecord } from '@better-effect/kernel/guards';
 import { attempt } from './airlocks/attempt.ts';
 import { majorOf } from './deps.ts';
 import { isMissingPath } from './node-support.ts';
-import type { Ports } from './ports.ts';
+import type { Fs, Ports } from './ports.ts';
 import { bridgeText } from './templates/effect-bridge.ts';
 import type { ProjectInfo } from './types.ts';
 
@@ -32,7 +32,10 @@ export class BridgeFileError extends NamedError('BridgeFileError')<{
   readonly message: string;
 }> {}
 
-type Realpath = (path: string) => Promise<string>;
+interface Lookup {
+  readonly realpath: (path: string) => Promise<string>;
+  readonly isAbsent: (path: string) => Promise<boolean>;
+}
 
 const DECLARING_FIELDS = Object.freeze([
   'dependencies',
@@ -80,34 +83,53 @@ function targetOf(cwd: string, file: string): string {
   return isInside(cwd, target) ? target : outsideTheProject(file);
 }
 
+function lookupOf(fs: Fs): Lookup | undefined {
+  const { realpath, entryExists } = fs;
+  if (realpath === undefined) return undefined;
+  return {
+    realpath: async (path) => realpath.call(fs, path),
+    isAbsent: async (path) => entryExists !== undefined && !(await entryExists.call(fs, path)),
+  };
+}
+
 const canonicalPath = (
-  realpath: Realpath,
+  lookup: Lookup,
   path: string,
   missing: readonly string[] = [],
 ): Op<string | undefined> =>
   op('canonicalPath')(async (ctx): Promise<string | undefined> => {
-    const found = await attempt(async () => realpath(path));
+    const found = await attempt(async () => lookup.realpath(path));
     if (found.kind === 'ok') return join(found.value, ...missing);
     const parent = dirname(path);
-    return isMissingPath(causeOf(found)) && parent !== path
-      ? ctx.use(canonicalPath(realpath, parent, [basename(path), ...missing]))
+    if (!isMissingPath(causeOf(found)) || parent === path) return undefined;
+    const absent = await attempt(async () => lookup.isAbsent(path));
+    return absent.kind === 'ok' && absent.value
+      ? ctx.use(canonicalPath(lookup, parent, [basename(path), ...missing]))
       : undefined;
   });
 
 const requireInside = (
-  realpath: Realpath | undefined,
+  lookup: Lookup | undefined,
   cwd: string,
   target: string,
   file: string,
 ): Op<void> =>
   op('requireInside')(async (ctx): Promise<void> => {
-    if (realpath === undefined) return outsideTheProject(file);
-    const root = await ctx.use(canonicalPath(realpath, cwd));
-    const resolved = await ctx.use(canonicalPath(realpath, target));
+    if (lookup === undefined) return outsideTheProject(file);
+    const root = await ctx.use(canonicalPath(lookup, cwd));
+    const resolved = await ctx.use(canonicalPath(lookup, target));
     if (root === undefined || resolved === undefined || !isInside(root, resolved)) {
       return outsideTheProject(file);
     }
   });
+
+function withoutExclusiveCreate(file: string): never {
+  return panic(
+    new BridgeFileError({
+      message: `cannot create ${file}: the file system port has no createText`,
+    }),
+  );
+}
 
 export const generateBridge: (
   project: ProjectInfo,
@@ -118,7 +140,8 @@ export const generateBridge: (
     const { cwd, importStyle, extension } = project;
     const { major, file: requested } = request;
     const { fs } = ports;
-    const { realpath } = fs;
+    const lookup = lookupOf(fs);
+    const { createText } = fs;
     if (!isBridgeMajor(major)) {
       return panic(
         new BridgeMajorError({
@@ -128,8 +151,14 @@ export const generateBridge: (
     }
     const file = requestedFile(requested);
     const target = targetOf(cwd, file);
-    await ctx.use(requireInside(realpath, cwd, target, file));
+    await ctx.use(requireInside(lookup, cwd, target, file));
     if (await fs.exists(target)) return { major, path: file, status: 'present' };
-    await fs.writeText(target, bridgeText(major, { importStyle, extension }));
-    return { major, path: file, status: 'written' };
+    if (createText === undefined) return withoutExclusiveCreate(file);
+    const text = bridgeText(major, { importStyle, extension });
+    const created = await attempt(async () => createText.call(fs, target, text));
+    if (created.kind === 'ok') return { major, path: file, status: 'written' };
+    const cause = causeOf(created);
+    if (errorCode(cause) !== 'EEXIST') return panic(cause);
+    await ctx.use(requireInside(lookup, cwd, target, file));
+    return (await fs.exists(target)) ? { major, path: file, status: 'present' } : panic(cause);
   });
