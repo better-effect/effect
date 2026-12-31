@@ -3,6 +3,7 @@ import path from 'node:path';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { gitSync } from '@better-effect/tools-io/git';
+import { isRecord } from '@better-effect/kernel/guards';
 import { ApiReportUsageError } from './api-report-error.ts';
 import {
   MANIFEST_FILE,
@@ -10,7 +11,6 @@ import {
   WRITE_FLAG,
   WRITE_TARGET,
   field,
-  isRecord,
   posix,
   projectRootOf,
   readJSONFile,
@@ -35,10 +35,14 @@ function trackedFiles(root: string): Result<ReadonlySet<string>, ApiReportUsageE
   return listed.kind === 'ok' ? ok(new Set(listed.value.split('\0'))) : listed;
 }
 
-function hasRootEntry(manifest: unknown): boolean {
+function isReportable(manifest: unknown): boolean {
   const exports = field(manifest, 'exports');
   const publishedExports = field(field(manifest, 'publishConfig'), 'exports');
-  return field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
+  const hasRootEntry =
+    field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
+  if (hasRootEntry) return true;
+  if (field(manifest, 'private') === true) return false;
+  return field(manifest, 'name') !== '@better-effect/cli';
 }
 
 async function manifestOf(root: string, folder: string): Checked<unknown> {
@@ -60,7 +64,7 @@ export async function reportedPackages(root: string): Checked<readonly string[]>
   for (const folder of candidates) {
     const manifest = await manifestOf(root, folder);
     if (manifest.kind !== 'ok') return manifest;
-    if (field(manifest.value, 'private') !== true || hasRootEntry(manifest.value)) {
+    if (isReportable(manifest.value)) {
       reportable.push(folder);
     }
   }
