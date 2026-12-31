@@ -117,6 +117,13 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
+    name: '[ICB-4437-1] [regression] a class on an exported const base is reported without a fix',
+    code: lines(IMPORT, "export const GoneBase = NamedError('Gone');", GONE_ON_BASE, CHECK_GONE),
+    filename: FILE,
+    errors: [reportAt('instanceofFailure', 4, 45, { name: 'Gone' })],
+    output: null,
+  },
+  {
     name: '[ICB-04] a subclass of a class on a const base is reported without a fix',
     code: lines(
       IMPORT,
