@@ -22,7 +22,7 @@ const BASE_ROW: CatalogueRow = {
   severity: 'error',
   needs: 'types',
   fix: 'none',
-  engine: 'L2',
+  engine: 'l2',
   presets: ['strict'],
   host: ['eslint', 'oxlint'],
   messages: {},

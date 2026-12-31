@@ -787,7 +787,7 @@ describe('[no-io-outside-op] message and row', () => {
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      engine: 'L1',
+      engine: 'l1',
       presets: [],
       host: ['oxlint'],
       status: 'built',

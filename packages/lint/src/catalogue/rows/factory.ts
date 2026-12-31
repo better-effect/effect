@@ -78,6 +78,12 @@ interface RowInput {
   readonly requires?: readonly CompilerFlagNeed[];
 }
 
+type SharedFields = Pick<RowInput, 'id' | 'goal' | 'severity' | 'needs' | 'fix'>;
+
+function sharedFieldsOf({ id, goal, severity, needs, fix }: SharedFields): SharedFields {
+  return { id, goal, severity, needs, fix };
+}
+
 function messagesOfPairs(
   pairs: Readonly<Record<string, Pair>>,
 ): Readonly<Record<string, CatalogueMessage>> {
@@ -102,12 +108,8 @@ function toRow(input: RowInput): CatalogueRow {
     ...(input.needs === 'types' ? TYPE_CHECKED_OF[input.letter] : []),
   ];
   const base = {
-    id: input.id,
+    ...sharedFieldsOf(input),
     kind: input.kind,
-    goal: input.goal,
-    severity: input.severity,
-    needs: input.needs,
-    fix: input.fix,
     engine: input.engine,
     presets: Object.freeze(input.letter === 'none' ? [] : presets),
     host: hostOf(input),
@@ -138,7 +140,7 @@ export function migrate(
     severity: 'error',
     needs: 'syntax-subset',
     fix,
-    engine: 'L1',
+    engine: 'l1',
     letter: 'M',
     messages,
     status: 'built',
@@ -175,13 +177,9 @@ function messagesOfPlan(input: PlanInput): Readonly<Record<string, Pair>> {
 
 export function plan(input: PlanInput): CatalogueRow {
   const row: RowInput = {
-    id: input.id,
+    ...sharedFieldsOf(input),
     kind: input.kind ?? 'enforce',
-    goal: input.goal,
-    severity: input.severity,
-    needs: input.needs,
-    fix: input.fix,
-    engine: input.engine ?? 'L1',
+    engine: input.engine ?? 'l1',
     letter: input.letter,
     messages: messagesOfPlan(input),
     status: input.status ?? 'backlog',

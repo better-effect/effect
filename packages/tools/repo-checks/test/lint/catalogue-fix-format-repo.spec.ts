@@ -32,7 +32,7 @@ describe('strict-boolean-expressions preset', () => {
       kind: 'borrowed',
       status: 'built',
       needs: 'types',
-      engine: 'L2',
+      engine: 'l2',
       fix: 'none',
       severity: 'error',
       presets: ['strict-type-checked'],

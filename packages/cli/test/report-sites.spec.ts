@@ -102,11 +102,11 @@ describe('[report sites from mapping rows] (T-1002)', () => {
     expect(typeOnly.site.to.kind).toBe('better-effect');
   });
 
-  it('[report-sites] a residual draft keeps the group of its row and becomes an F3 fallback', () => {
+  it('[report-sites] a residual draft keeps the group of its row and becomes an f3 fallback', () => {
     const { site, row } = resolveSite(DRAFT, 'residual', TABLE, GENERATED);
     expect(row.group).toBe('MG-01');
     expect(site.to.module).toBe('@better-effect/core');
-    expect(site.fallback).toStrictEqual({ kind: 'F3', reason: DRAFT.message });
+    expect(site.fallback).toStrictEqual({ kind: 'f3', reason: DRAFT.message });
   });
 
   it('[report-sites] a draft with no row is unmapped (invalid)', () => {
@@ -119,7 +119,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
     expect(residual.row.group).toBe(UNMAPPED_GROUP);
     expect(residual.row.outcome).toBe('fallback');
     expect(residual.site.key).toBe('migrate-run/direct');
-    expect(residual.site.fallback?.kind).toBe('F3');
+    expect(residual.site.fallback?.kind).toBe('f3');
   });
 
   it('[report-sites] a malformed draft never throws and yields a valid unmapped site (exceptional)', () => {

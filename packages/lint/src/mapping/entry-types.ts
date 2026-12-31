@@ -31,7 +31,7 @@ export type RuleID =
  * The id of the migration group that a mapping entry belongs to.
  * @see https://better-effect.dev/api/lint/GroupID
  */
-export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
+export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'il';
 
 /**
  * How the replacement of a migration site was decided.
@@ -145,10 +145,6 @@ export interface ModuleFate {
   readonly source: string;
 }
 
-/**
- * A better-effect export that the migration can import.
- * @see https://better-effect.dev/api/lint/KnownName
- */
 export interface KnownName {
   readonly name: string;
   readonly from: Exclude<TargetPackage, 'platform'>;

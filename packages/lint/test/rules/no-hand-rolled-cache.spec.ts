@@ -336,7 +336,7 @@ describe('[no-hand-rolled-cache] the catalogue row and the message', () => {
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      engine: 'L1+L3',
+      engine: 'l1+l3',
       presets: ['recommended', 'strict', 'migrate-from-effect'],
       host: ['oxlint'],
       status: 'built',

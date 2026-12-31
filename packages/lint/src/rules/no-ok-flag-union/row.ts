@@ -1,17 +1,12 @@
 import type { CatalogueRow } from '../../catalogue/row-types.ts';
 import { defineRow } from '../../internal/define-row.ts';
+import { PRESET_FREE_ROW } from '../../kit/preset-free-row.ts';
 
 export const row: CatalogueRow = Object.freeze(
   defineRow({
     id: 'no-ok-flag-union',
-    kind: 'enforce',
     severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    engine: 'L1',
-    presets: [],
-    host: ['oxlint'],
-    status: 'built',
+    ...PRESET_FREE_ROW,
     goal: 'A result is the `Result` of core, never a local union on an `ok` flag (DL-62)',
     messages: {
       okFlagUnion: {

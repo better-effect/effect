@@ -59,7 +59,7 @@ export const NAMING_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',

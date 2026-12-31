@@ -38,7 +38,7 @@ describe('catalogue row attributes', () => {
       const hosts = listOf(fieldOf(found, 'host'));
       expect({ id: found.id, hosts: hosts.length > 0 }).toStrictEqual({
         id: found.id,
-        hosts: found.engine !== 'L3',
+        hosts: found.engine !== 'l3',
       });
       for (const host of hosts) {
         expect(HOSTS, found.id).toContain(host);
@@ -47,10 +47,12 @@ describe('catalogue row attributes', () => {
     }
   });
 
-  it('[catalogue] a type-aware row uses ESLint and every other plugin row names one tool', () => {
-    for (const found of CATALOGUE.filter(
-      (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'L3',
-    )) {
+  it('[catalogue][regression] a type-aware row uses ESLint and every other plugin row names one tool', () => {
+    const pluginRows = CATALOGUE.filter(
+      (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'l3',
+    );
+    expect(pluginRows).not.toHaveLength(0);
+    for (const found of pluginRows) {
       const hosts = listOf(fieldOf(found, 'host'));
       expect({ id: found.id, count: hosts.length }).toStrictEqual({ id: found.id, count: 1 });
       if (found.needs === 'types')
@@ -120,7 +122,7 @@ describe('catalogue presets', () => {
   it('[catalogue] backlog rows have status backlog and are in no generated preset; an L3 row is built and in no preset (exceptional)', () => {
     const l3 = rowOf('no-conflicting-dep-names');
     expect({ engine: l3?.engine, status: l3?.status }).toStrictEqual({
-      engine: 'L3',
+      engine: 'l3',
       status: 'built',
     });
     const backlog = CATALOGUE.filter((row) => row.status === 'backlog');

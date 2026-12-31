@@ -50,7 +50,7 @@ export const FORK: SiteInput = {
   from: { module: 'Effect', name: 'runFork' },
   to: { kind: 'native' },
   key: 'Effect.runFork',
-  fallback: { kind: 'F1', reason: 'no equivalent runtime' },
+  fallback: { kind: 'f1', reason: 'no equivalent runtime' },
 };
 
 export function parts(overrides: Partial<ReportParts> = {}): ReportParts {

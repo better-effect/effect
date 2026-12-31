@@ -20,7 +20,7 @@ const GROUP_IDS: ReadonlySet<string> = new Set([
   ...numberedIDs('OS', 23),
   ...numberedIDs('TL', 4),
 ]);
-const IMPORT_LEVEL = 'IL';
+const IMPORT_LEVEL = 'il';
 const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
 
 const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleID>> = {

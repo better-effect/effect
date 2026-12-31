@@ -1373,7 +1373,7 @@ export interface SiteInput {
     readonly column: number;
     // (undocumented)
     readonly fallback?: {
-        readonly kind: 'F1' | 'F2' | 'F3';
+        readonly kind: 'f1' | 'f2' | 'f3';
         readonly reason: string;
     };
     // (undocumented)
@@ -1406,7 +1406,7 @@ export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' |
     readonly decisions: readonly string[];
     // (undocumented)
     readonly fallback?: {
-        readonly kind: 'F1' | 'F2' | 'F3';
+        readonly kind: 'f1' | 'f2' | 'f3';
         readonly reason: string;
     };
     // (undocumented)

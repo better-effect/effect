@@ -8,7 +8,7 @@ export const row: CatalogueRow = Object.freeze(
     severity: 'warn',
     needs: 'syntax',
     fix: 'none',
-    engine: 'L1',
+    engine: 'l1',
     presets: ['strict'],
     host: ['oxlint'],
     status: 'built',

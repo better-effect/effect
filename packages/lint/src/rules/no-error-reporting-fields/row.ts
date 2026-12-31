@@ -10,7 +10,7 @@ export const row: CatalogueRow = Object.freeze(
     needs: 'syntax',
     fix: 'none',
     docRow: 'D1 DL-135',
-    engine: 'L1',
+    engine: 'l1',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
     messages: {
       reportingField: {

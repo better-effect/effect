@@ -16,7 +16,7 @@ export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
 
 export type RuleFix = 'fix' | 'suggestion' | 'none';
 
-export type RuleEngine = 'L1' | 'L2' | 'L1+L3' | 'L3';
+export type RuleEngine = 'l1' | 'l2' | 'l1+l3' | 'l3';
 
 export interface CatalogueMessage {
   readonly what: string;

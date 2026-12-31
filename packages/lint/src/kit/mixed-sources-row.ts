@@ -18,7 +18,7 @@ export const MIXED_SOURCES_ROW: MixedSourcesRowFields = Object.freeze({
   severity: 'error',
   needs: 'syntax',
   fix: 'none',
-  engine: 'L1+L3',
+  engine: 'l1+l3',
   presets: PRESETS,
   host: HOSTS,
   status: 'built',
