@@ -70,6 +70,7 @@ export {
   DEFAULT_PRIORITY,
   isModelDecision,
   issueOfPull,
+  linesOutsideCode,
   LATE_ROUND,
   APPROVED_HINT,
   OWN_HINT,
