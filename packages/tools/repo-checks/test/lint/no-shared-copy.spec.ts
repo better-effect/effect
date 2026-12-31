@@ -521,6 +521,70 @@ function write(base: string, files: Files): void {
   );
 });
 
+describe('the TypeScript API helpers of local/no-shared-copy', () => {
+  const home = 'packages/tools/io/src/typescript-source.ts';
+  const importPath = '@better-effect/tools-io/typescript-source';
+  const source = 'tools/scripts/lint-api/sample.ts';
+  const ts = "import ts from 'typescript';";
+  const guard = `${ts}import { isObjectType } from '${importPath}';`;
+  const aliasBody =
+    '(symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)';
+  const objectBody = '(type.flags & ts.TypeFlags.Object) !== 0';
+  const flagBody = '(type.objectFlags & ts.ObjectFlags.Reference) !== 0';
+  const referenceBody = `isObjectType(type) && ${flagBody}`;
+  const resolver = (body: string): string =>
+    `${ts}function resolved(checker: ts.TypeChecker, symbol: ts.Symbol) { ${body}; }`;
+  const typeGuard = (name: string, body: string): string =>
+    `const ${name} = (type: ts.Type): type is ts.ObjectType => ${body};`;
+  const alias = resolver(`return ${aliasBody}`);
+  const localObject = `${ts}${typeGuard('isObjectType', objectBody)}`;
+  const aliasReport = copyOf('resolved', 'unaliasedSymbol', importPath);
+  const objectReport = copyOf('isObjectType', 'isObjectType', importPath);
+
+  it('[NSC-5421-1] a copy of each TypeScript API helper in a script and in a tool package is reported with the import', () => {
+    const reference = `${guard}${typeGuard('isReference', referenceBody)}`;
+    for (const file of [source, 'packages/tools/sample/src/sample.ts']) {
+      expect(reportsOf(alias, file), file).toStrictEqual([aliasReport]);
+      expect(reportsOf(localObject, file), file).toStrictEqual([objectReport]);
+      expect(reportsOf(reference, file), file).toStrictEqual([
+        copyOf('isReference', 'isTypeReference', importPath),
+      ]);
+    }
+  });
+
+  it('[NSC-5421-2] an alias reader that stops at a type-only export, takes one step or uses a namespace import is no copy', () => {
+    const typeOnly = 'symbol.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration)';
+    const immediate = aliasBody.replace('getAliasedSymbol', 'getImmediateAliasedSymbol');
+    expect(reportsOf(alias, source)).toStrictEqual([aliasReport]);
+    for (const code of [
+      resolver(`if (${typeOnly}) return symbol; return ${aliasBody}`),
+      resolver(`return ${immediate}`),
+      alias.replace('import ts', 'import * as ts'),
+    ]) {
+      expect(reportsOf(code, source), code).toStrictEqual([]);
+    }
+  });
+
+  it('[NSC-5421-3] a reference guard is a copy only when it calls the shared object guard', () => {
+    const targetBody = `${objectBody} && 'target' in type`;
+    const local = `${localObject}${typeGuard('isReference', referenceBody)}`;
+    expect(reportsOf(local, source)).toStrictEqual([objectReport]);
+    for (const body of [flagBody, targetBody]) {
+      const code = `${ts}${typeGuard('isReference', body)}`;
+      expect(reportsOf(code, source), code).toStrictEqual([]);
+    }
+  });
+
+  it('[NSC-5421-4] the registry names the three helpers for the tooling folders, and the home and another package are silent', () => {
+    const rows = SHARED_HELPERS.filter((entry) => entry.home === home);
+    const names = ['unaliasedSymbol', 'isObjectType', 'isTypeReference'];
+    expect(rows).toStrictEqual(rowsOf(home, importPath, TOOLING, names));
+    for (const file of [home, CLI_SOURCE]) {
+      expect(reportsOf(alias, file), file).toStrictEqual([]);
+    }
+  });
+});
+
 function oxlintReports(sources: readonly string[]): readonly string[] {
   const folder = mkdtempSync(path.join(tmpdir(), 'shared-copy-'));
   try {
