@@ -41,6 +41,7 @@ export type PullFact =
   | 'more-pulls'
   | 'returned-before'
   | 'cancelled-check'
+  | 'for-a-person'
   | 'not-read';
 
 export type NewestKey = MarkerKey | 'other';
