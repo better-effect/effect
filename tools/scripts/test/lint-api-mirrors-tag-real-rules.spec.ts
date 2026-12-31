@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { ApiFinding } from '../lint-api-types.ts';
-import { casing } from '../lint-api/casing.ts';
-import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
+import { casing, syncTwinNaming } from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '@better-effect/tools-lint-api';
 import {
   createFixtureRoot,
   removeFixtureRoots,

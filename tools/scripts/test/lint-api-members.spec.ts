@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { publicMembers } from '../lint-api-members.ts';
-import { publicEntryExports } from '../lint-api-symbols.ts';
+import { publicMembers, publicEntryExports } from '@better-effect/tools-lint-api';
 import { apiOk } from './support/lint-api-entries.ts';
 import {
   createFixtureRoot,

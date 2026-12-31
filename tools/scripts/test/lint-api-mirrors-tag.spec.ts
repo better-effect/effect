@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES } from '../lint-api-model.ts';
-import { formatFinding } from '../lint-api.ts';
-import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
+import { API_RULES, formatFinding, mirrorsTag } from '@better-effect/tools-lint-api';
 import {
   createFixtureRoot,
   removeFixtureRoots,

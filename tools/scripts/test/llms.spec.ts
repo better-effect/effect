@@ -21,8 +21,8 @@ import {
   VALUE_WILDCARD_ROUTES,
 } from './support/lint-api-spec-helpers.ts';
 import { pagePathsOf } from '../changed-lint-pages.ts';
-import { SOURCE_CONDITION } from '../lint-api-model.ts';
-import type { ApiEntry } from '../lint-api-types.ts';
+import { SOURCE_CONDITION } from '@better-effect/tools-lint-api';
+import type { ApiEntry } from '@better-effect/tools-lint-api';
 import { ManifestError, buildManifest, main, renderLlms, renderNameTable } from '../llms.ts';
 import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import type { ApiManifest, ManifestExport } from '../llms.ts';

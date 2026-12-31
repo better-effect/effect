@@ -1,8 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, noNodeBuiltinsInRoot } from '../../../../tools/scripts/lint-api-model.ts';
-import { formatFinding } from '../../../../tools/scripts/lint-api.ts';
-import type { ApiFinding } from '../../../../tools/scripts/lint-api-types.ts';
+import { API_RULES, noNodeBuiltinsInRoot, formatFinding } from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '@better-effect/tools-lint-api';
 import { reportOk } from '../../../../tools/scripts/test/support/lint-api-entries.ts';
 import {
   createFixtureRoot,

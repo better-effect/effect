@@ -1,15 +1,15 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES } from '../lint-api-model.ts';
-import { formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api-types.ts';
 import {
+  API_RULES,
+  formatFinding,
   DATE_OBJECT_MESSAGE,
   NO_DATE_OBJECT_RULE,
   UNRESOLVED_TYPE_MESSAGE,
   noDateObject,
   publicTypePositions,
-} from '../lint-api/no-date-object.ts';
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '@better-effect/tools-lint-api';
 import {
   createFixtureRoot,
   removeFixtureRoots,

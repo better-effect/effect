@@ -1,9 +1,19 @@
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { checkRepository, publicEntries, readPublicApi } from '../../lint-api.ts';
-import type { ReusableSources } from '../../lint-api.ts';
-import type { ApiCheckError } from '../../lint-api-model.ts';
-import type { ApiCheckReport, ApiEntry, ApiRule, PublicApi } from '../../lint-api-types.ts';
+import { checkRepository, publicEntries, readPublicApi } from '@better-effect/tools-lint-api';
+import type {
+  ReusableSources,
+  ApiCheckError,
+  ApiCheckReport,
+  ApiEntry,
+  ApiRule,
+  PublicApi,
+  ApiRepository,
+} from '@better-effect/tools-lint-api';
+
+export function repositoryOf(root: string): ApiRepository {
+  return { root, packages: 'packages' };
+}
 
 function valueOf<A>(result: Result<A, ApiCheckError>): A {
   return result.kind === 'ok'
@@ -12,11 +22,11 @@ function valueOf<A>(result: Result<A, ApiCheckError>): A {
 }
 
 export function entriesOk(root: string): readonly ApiEntry[] {
-  return valueOf(publicEntries(root));
+  return valueOf(publicEntries(repositoryOf(root)));
 }
 
 export function apiOk(root: string, reusable?: ReusableSources): PublicApi {
-  return valueOf(readPublicApi(root, entriesOk(root), reusable));
+  return valueOf(readPublicApi(repositoryOf(root), entriesOk(root), reusable));
 }
 
 export function reportOk(
@@ -24,5 +34,5 @@ export function reportOk(
   rules?: readonly ApiRule[],
   reusable?: ReusableSources,
 ): ApiCheckReport {
-  return valueOf(checkRepository(root, rules, reusable));
+  return valueOf(checkRepository(repositoryOf(root), rules, reusable));
 }

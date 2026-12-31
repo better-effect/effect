@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
-import type { PublicApi } from '../lint-api-types.ts';
+import { publicCallables, syncTwinNaming } from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import { apiOk } from './support/lint-api-entries.ts';
 import {
   createFixtureRoot,
@@ -12,7 +12,10 @@ import {
 import { SOURCES } from './support/lint-api-sources.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;
-const RULE_FILE = path.resolve(import.meta.dirname, '../lint-api/sync-twin-naming.ts');
+const RULE_FILE = path.resolve(
+  import.meta.dirname,
+  '../../../packages/tools/lint-api/src/lint-api/sync-twin-naming.ts',
+);
 const PRIVATE_WALK: readonly string[] = ['exportsOf', 'isPublicMember', 'memberTypes'];
 
 const ruleStatements = (): readonly ts.Statement[] =>

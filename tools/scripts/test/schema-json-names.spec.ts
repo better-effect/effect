@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { listExports, resolveMainEntry } from '../package-exports.ts';
-import { checkRepository } from '../lint-api.ts';
-import { casing } from '../lint-api/casing.ts';
+import { checkRepository, casing } from '@better-effect/tools-lint-api';
 import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { repositoryOf } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SCHEMA_FOLDER = path.join(REPO_ROOT, 'packages/schema');
@@ -38,8 +38,8 @@ describe('schema JSON names', () => {
   );
 
   it('[V-24-2] no public name of a file of the schema package breaks the casing rule', () => {
-    const findings = assertOk(checkRepository(REPO_ROOT, [casing])).findings.filter(({ file }) =>
-      file.startsWith(SCHEMA_SOURCES),
+    const findings = assertOk(checkRepository(repositoryOf(REPO_ROOT), [casing])).findings.filter(
+      ({ file }) => file.startsWith(SCHEMA_SOURCES),
     );
     expect(findings.map(({ name }) => name)).toStrictEqual([]);
   });

@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import {
-  publicCallables,
-  syncTwinNaming,
-} from '../../../../tools/scripts/lint-api/sync-twin-naming.ts';
+import { publicCallables, syncTwinNaming } from '@better-effect/tools-lint-api';
 import { apiOk } from '../../../../tools/scripts/test/support/lint-api-entries.ts';
 import {
   createFixtureRoot,

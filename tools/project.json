@@ -53,7 +53,6 @@
         "{projectRoot}/scripts/api-changeset.ts",
         "{projectRoot}/scripts/api-parameter-names.ts",
         "{projectRoot}/scripts/lint-api*.ts",
-        "{projectRoot}/scripts/lint-api/**/*",
         "{projectRoot}/scripts/test/api-report*",
         "{projectRoot}/scripts/test/api-changeset*",
         "{projectRoot}/scripts/test/api-parameter-names*",
@@ -86,8 +85,7 @@
         "{projectRoot}/scripts/test/export-paths*",
         "{projectRoot}/scripts/test/support/export-drift-environment.ts",
         "{projectRoot}/scripts/test/support/lint-api*.ts",
-        "{projectRoot}/scripts/lint-api*.ts",
-        "{projectRoot}/scripts/lint-api/**/*.ts"
+        "{projectRoot}/scripts/lint-api*.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -102,7 +100,6 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/lint-api*.ts",
-        "{projectRoot}/scripts/lint-api/**/*",
         "{projectRoot}/scripts/llms.ts",
         "{projectRoot}/scripts/changed-lint-pages.ts",
         "{projectRoot}/scripts/doc-pages-model.ts",
@@ -406,8 +403,11 @@
       "executor": "nx:run-commands",
       "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "options": {
-        "command": "nx run tools-check-boundaries:run",
-        "args": "--excludeTaskDependencies --output-style=static"
+        "commands": [
+          "nx run tools-check-boundaries:run --excludeTaskDependencies --output-style=static",
+          "node packages/tools/repo-checks/src/tool-package-imports.ts"
+        ],
+        "parallel": false
       }
     },
     "pack": {

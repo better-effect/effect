@@ -6,10 +6,8 @@ import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
 import { docPagesOf, renderPageList } from './changed-lint-pages.ts';
 import type { DocPage } from './doc-pages-model.ts';
-import { publicEntries, readPublicApi } from './lint-api.ts';
-import type { ApiEntry } from './lint-api-types.ts';
-import { entryExports } from './lint-api-symbols.ts';
-import type { EntryExport } from './lint-api-symbols.ts';
+import { entryExports, publicEntries, readPublicApi } from '@better-effect/tools-lint-api';
+import type { ApiEntry, EntryExport } from '@better-effect/tools-lint-api';
 import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;
@@ -351,7 +349,7 @@ function apiFailure(result: Result<unknown, { readonly message: string }>): neve
 }
 
 export function buildManifest(root: string): ApiManifest {
-  const found = publicEntries(root);
+  const found = publicEntries({ root, packages: 'packages' });
   if (found.kind !== 'ok') return apiFailure(found);
   const entries = found.value.filter((entry) => !INTERNAL_PACKAGES.includes(entry.packageName));
   if (entries.length === 0) {
@@ -362,7 +360,7 @@ export function buildManifest(root: string): ApiManifest {
       }),
     );
   }
-  const api = readPublicApi(root, entries);
+  const api = readPublicApi({ root, packages: 'packages' }, entries);
   if (api.kind !== 'ok') return apiFailure(api);
   const { program } = api.value;
   const context: Context = { program, checker: program.getTypeChecker(), active: new Set() };

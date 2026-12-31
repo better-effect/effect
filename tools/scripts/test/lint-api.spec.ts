@@ -1,8 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { formatFinding, publicEntries } from '../lint-api.ts';
-import type { PublicApi } from '../lint-api-types.ts';
-import { signalInOptions } from '../lint-api/signal-in-options.ts';
+import { formatFinding, publicEntries, signalInOptions } from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import {
   CHECK_TIMEOUT_MS,
   INDEX_FILE,
@@ -27,7 +26,7 @@ import {
   createFixtureRoot,
   removeFixtureRoots,
 } from '@better-effect/tools-test-support/lint-api-root';
-import { entriesOk, reportOk } from './support/lint-api-entries.ts';
+import { entriesOk, reportOk, repositoryOf } from './support/lint-api-entries.ts';
 
 describe('lint-api', () => {
   afterEach(removeFixtureRoots);
@@ -323,8 +322,8 @@ describe('lint-api', () => {
     '[ACL-54] publicEntries of a folder with no code exports is a failure, not a throw',
     () => {
       const empty = createFixtureRoot({ hidden: privatePackage });
-      expect(() => publicEntries(empty)).not.toThrow();
-      expect(publicEntries(empty).kind).toBe('failure');
+      expect(() => publicEntries(repositoryOf(empty))).not.toThrow();
+      expect(publicEntries(repositoryOf(empty)).kind).toBe('failure');
     },
     CHECK_TIMEOUT_MS,
   );
@@ -337,7 +336,7 @@ describe('lint-api', () => {
         entriesOk(mixed).map(({ packageName, subpath }) => ({ packageName, subpath })),
       ).toStrictEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
       const allPrivate = createFixtureRoot({ hidden: privatePackage });
-      const result = publicEntries(allPrivate);
+      const result = publicEntries(repositoryOf(allPrivate));
       expect(result.kind).toBe('failure');
       const error = result.kind === 'failure' ? result.error : undefined;
       expect(error?.name).toBe('ApiCheckError');

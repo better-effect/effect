@@ -105,7 +105,11 @@ describe('check-boundaries tool package', () => {
 
   it('[BDP-03] the boundaries target of tools runs the packaged tool', () => {
     const target = field(field(readRepoJSON('tools/project.json'), 'targets'), 'boundaries');
-    expect(field(field(target, 'options'), 'command')).toBe('nx run tools-check-boundaries:run');
+    expect(field(field(target, 'options'), 'commands')).toStrictEqual([
+      'nx run tools-check-boundaries:run --excludeTaskDependencies --output-style=static',
+      'node packages/tools/repo-checks/src/tool-package-imports.ts',
+    ]);
+    expect(field(field(target, 'options'), 'parallel')).toBe(false);
   });
 
   it(

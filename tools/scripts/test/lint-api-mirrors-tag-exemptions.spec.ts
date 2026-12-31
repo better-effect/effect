@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api-types.ts';
-import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
+import { formatFinding, mirrorsTag } from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '@better-effect/tools-lint-api';
 import {
   createFixtureRoot,
   removeFixtureRoots,

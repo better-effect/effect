@@ -1,15 +1,15 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES } from '../lint-api-model.ts';
-import { formatFinding } from '../lint-api.ts';
-import type { ApiFinding, PublicSignature } from '../lint-api-types.ts';
 import {
+  API_RULES,
+  formatFinding,
   bareUnknownParameterMessage,
   bareUnknownReturnMessage,
   noBareUnknown,
   UNKNOWN_ROLE_NAMES,
-} from '../lint-api-no-bare-unknown.ts';
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding, PublicSignature } from '@better-effect/tools-lint-api';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
 import {
   createFixtureRoot,

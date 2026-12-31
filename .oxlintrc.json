@@ -1577,6 +1577,7 @@
         "packages/tools/global-changes/src/**/*.ts",
         "packages/tools/hooks/src/**/*.ts",
         "packages/tools/io/src/**/*.ts",
+        "packages/tools/lint-api/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
         "packages/tools/lint-rules/src/**/*.ts",

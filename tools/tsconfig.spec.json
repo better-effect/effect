@@ -13,7 +13,8 @@
       "@better-effect/schedule": ["../packages/schedule/src/index.ts"],
       "@better-effect/cache": ["../packages/cache/src/index.ts"],
       "@better-effect/wire": ["../packages/wire/src/index.ts"],
-      "@better-effect/test": ["../packages/test/src/index.ts"]
+      "@better-effect/test": ["../packages/test/src/index.ts"],
+      "@better-effect/tools-lint-api": ["../packages/tools/lint-api/src/index.ts"]
     }
   },
   "include": [
@@ -36,6 +37,7 @@
     "../packages/tools/clean-room/src/**/*.ts",
     "../packages/tools/entry/src/**/*.ts",
     "../packages/tools/io/src/**/*.ts",
+    "../packages/tools/lint-api/src/**/*.ts",
     "../packages/tools/global-changes/src/**/*.ts",
     "../packages/tools/lint-parity/src/**/*.ts",
     "../packages/tools/new-package/src/**/*.ts",

@@ -1,16 +1,15 @@
 import { ok } from 'node:assert/strict';
 import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES } from '../lint-api-model.ts';
-import { formatFinding } from '../lint-api.ts';
-import type { ApiFinding, PublicApi } from '../lint-api-types.ts';
 import {
+  API_RULES,
+  formatFinding,
   NO_DUPLICATE_CONCEPT_RULE,
   isShapeCandidate,
   noDuplicateConcept,
   publicExports,
-} from '../lint-api/no-duplicate-concept.ts';
-import type { PublicExport } from '../lint-api/no-duplicate-concept.ts';
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding, PublicApi, PublicExport } from '@better-effect/tools-lint-api';
 import {
   createFixtureRoot,
   removeFixtureRoots,
