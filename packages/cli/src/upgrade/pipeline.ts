@@ -24,6 +24,7 @@ import {
   checkSignal,
   exitCodeOf,
   recordBefore,
+  recordEntryError,
   recordHarness,
   recordNode,
   recordStart,
@@ -232,7 +233,11 @@ const harnessStage = (run: Run): Op<void> =>
     }
     const cause = causeOf(outcome);
     run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
-    run.notes.push(`harness: ${errorMessage(cause)}`);
+    const message = errorMessage(cause);
+    if (cause instanceof BenchError && cause.code === 'entry/missing') {
+      recordEntryError(run, message);
+    }
+    run.notes.push(`harness: ${message}`);
   });
 
 function filesForCodemod(
