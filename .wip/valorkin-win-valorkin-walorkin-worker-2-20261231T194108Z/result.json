@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261231T194108Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested in round 4 with one critical finding: TR-13 pins 21 recipes, but main added airlocks/policies.ts, so the number with this feature is 22 (measured). Both findings of round 3 are fixed. All 17 generator cases pass with a throwaway implementation on the branch merged with main.",
+  "verification": "Read: the issue, the three earlier verdicts, the whole diff, the RED commit, and the reports. inputs/test-report.md: 24 changed specs ran at 62d7474b and on the branch merged with main; the counts agree except TR-13. Criterion 1 (migrate the pricing example, exact text and imports): RAT-01 to 04, 07, 11, 12, 16, 22, 28 fail on the NotImplemented stub or on unchanged text. Criterion 2 (mixed file stays, one report per use): RAT-05 to 08, 17, 20, 21, 24, 26, 27 fail on the stub or on missing reports. Criterion 3 (exact totals, RangeError): FRG-03 to 07 fail at RED and pass in the trial run. Criterion 4 (two files, one generated file): FRG-01, 08, 09, 11, 13 to 16 fail at RED and pass in the trial run. Criterion 5 (edited file stays present): FRG-02 fails at RED and passes in the trial run. Criterion 6 (report names OS-15 and the module): RAT-18 gets unmapped, RAT-19 gets no rows. Criterion 7 (own Fraction unchanged): RAT-13, 23, 29, 30, FRG-10, 12 pass as [regression]. Criterion 8 (pnpm check): not shown, 9 PR checks were pending; TR-13 blocks it. Trial run, inputs/test-report-r1.md: templates-rational 17 of 17 pass; TR-13 fails with 'expected 22 to be 21'; CLB-1 objects only to the unregistered rule.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md"
+    ],
+    "offPath": []
+  }
+}
