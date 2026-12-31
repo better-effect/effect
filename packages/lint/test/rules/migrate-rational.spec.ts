@@ -172,9 +172,11 @@ const UNSAFE: readonly (readonly [string, string])[] = [
   ['type arguments on a call', 'Rational.sum<number>(a, b);'],
   ['an optional call', 'Rational.sum?.(a, b);'],
   ['an optional access', 'Rational?.sum(a, b);'],
+  ['a call with no argument', 'Rational.sum();'],
   ['typeof in a type', 'type Sum = typeof Rational.sum;'],
   ['an interface that extends the type', 'interface F extends Rational.Rational {}'],
   ['a class that implements the type', 'class C implements Rational.Rational {}'],
+  ['a class that extends the type', 'class C extends Rational.Rational {}'],
   ['type arguments on the type', 'type G = Rational.Rational<string>;'],
 ];
 
@@ -281,23 +283,23 @@ const imports: InvalidCase[] = [
 const noMember: InvalidCase[] = [
   left(
     '[RAT-20] the module bound to a constant has one report',
-    lines(HEADER, 'const R = Rational;'),
-    [shape],
+    lines(HEADER, 'const R = Rational;', SAFE),
+    [kept, shape],
   ),
   left(
     '[RAT-20-1] RAT-20: the module passed to a call has one report',
-    lines(HEADER, 'f(Rational);'),
-    [shape],
+    lines(HEADER, 'f(Rational);', SAFE),
+    [kept, shape],
   ),
   left(
     '[RAT-20-2] RAT-20: the module exported by name has one report',
-    lines(HEADER, 'export { Rational };'),
-    [shape],
+    lines(HEADER, 'export { Rational };', SAFE),
+    [kept, shape],
   ),
   left(
     '[RAT-20-3] RAT-20: a computed member of the module has one report',
-    lines(HEADER, 'Rational[name](a, b);'),
-    [shape],
+    lines(HEADER, 'Rational[name](a, b);', SAFE),
+    [kept, shape],
   ),
 ];
 

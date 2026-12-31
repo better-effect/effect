@@ -181,7 +181,7 @@ describe('cli/templates-rational', () => {
       const text = await readFileText(dir, ID);
       expect([
         text.includes('import '),
-        text.includes('Fraction'),
+        /^export (?:interface|type) Fraction\b/m.test(text),
         text.includes('reducedFraction'),
         text.includes('exactRoot'),
       ]).toStrictEqual([false, true, true, false]);
@@ -560,6 +560,7 @@ describe('cli/templates-rational', () => {
     });
     expect([reads, counted.iterations]).toStrictEqual([1, 1]);
     const dir = await makeProject({
+      'package.json': '{"type":"module"}',
       'one.ts': String(once),
       'all.ts': String(textOf({ names: undefined })),
       'none.ts': String(textOf({ names: new Set<string>() })),
@@ -650,7 +651,10 @@ describe('cli/templates-rational', () => {
     ];
     const results: unknown[] = [];
     for (const [source] of rows) {
-      const { dir, generated } = await generate({ 'src/input.ts': source }, ['src/input.ts']);
+      const { dir, generated } = await generate(
+        { 'package.json': '{"type":"module"}', 'src/input.ts': source },
+        ['src/input.ts'],
+      );
       results.push(generated.length === 0 ? 'none' : await exportsOf(dir));
     }
     expect(results).toStrictEqual(
