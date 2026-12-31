@@ -70,6 +70,7 @@ import { otelIn } from './cli-config-otel.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
 import { githubIn } from './cli-config-github.ts';
 import { tuningIn } from './cli-config-tuning.ts';
+import { jobBlocksIn } from './cli-config-job-blocks.ts';
 import { fractionIn, wholeIn } from './cli-config-section.ts';
 import { flowIn, QUEUE_AGE, QUEUE_LIMITS, readSection, stallIn } from './cli-config-sections.ts';
 import { shownList, unknownKeysIn } from './cli-config-known-keys.ts';
@@ -355,6 +356,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     intake: readSection(root, 'intake', problems).intake ?? DEFAULT_INTAKE,
     ...readSection(root, 'jobs', problems),
     ...jobsFolderIn(root, problems),
+    ...jobBlocksIn(root, problems),
     ...cloneCareIn(root, problems),
     ...readSection(root, 'prepareAhead', problems),
     ...roomPoolIn(root, problems),

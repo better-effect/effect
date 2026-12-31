@@ -1,6 +1,7 @@
 import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
+import type { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { toolFault } from './gate-fault.ts';
 import { followUp } from './gate-run.ts';
@@ -165,22 +166,47 @@ function gathered(g: FrozenRead, range: FrozenRange): Op<Files> {
   });
 }
 
+interface Still {
+  readonly kind: 'still';
+  readonly files: readonly string[];
+}
+
+function gitWhy(error: Pick<GitError, 'args' | 'message' | 'stderr'>): string {
+  const line = error.stderr.trim().split('\n')[0] ?? '';
+  const text = line === '' ? error.message : line;
+  const head = `git ${error.args.join(' ')}: `;
+  return text.startsWith(head) ? text.slice(head.length) : text;
+}
+
+function uncompared(touched: readonly string[], why: string): Fault {
+  const [first = '', ...others] = touched;
+  const more = others.length === 0 ? '' : ` and ${String(others.length)} more`;
+  return {
+    kind: 'fault',
+    why: `cannot compare ${first}${more} with the RED commit plus main: ${why}`,
+  };
+}
+
 function stillChanged(
   g: FrozenRead,
   range: FrozenRange,
   touched: readonly string[],
-): Op<readonly string[]> {
+): Op<Still | Fault> {
   return op('gate-frozen-still')(async (ctx) => {
-    if (g.worktree === undefined || touched.length === 0) return touched;
+    if (g.worktree === undefined || touched.length === 0) return { kind: 'still', files: touched };
     const base = await ctx.use(attempt(g.git.mergeBase(g.worktree, 'origin/main')));
-    if (base.kind === 'failed' || base.value === undefined) return touched;
+    if (base.kind === 'failed') return uncompared(touched, gitWhy(base.error));
+    if (base.value === undefined) {
+      return uncompared(touched, 'the branch and origin/main have no common commit');
+    }
     const wanted = await ctx.use(attempt(g.git.mergeCheck(range.frozenSha, base.value)));
-    if (wanted.kind === 'failed') return touched;
+    if (wanted.kind === 'failed') return uncompared(touched, gitWhy(wanted.error));
     const { value } = wanted;
     const changed = await ctx.use(attempt(g.git.changedFiles(value.tree, range.head, [])));
-    if (changed.kind === 'failed') return touched;
+    if (changed.kind === 'failed') return uncompared(touched, gitWhy(changed.error));
     const unsure = value.kind === 'conflict' ? value.files : [];
-    return touched.filter((file) => changed.value.includes(file) || unsure.includes(file));
+    const left = touched.filter((file) => changed.value.includes(file) || unsure.includes(file));
+    return { kind: 'still', files: left };
   });
 }
 
@@ -196,8 +222,9 @@ export function frozenChangesOf(
     const found = await ctx.use(gathered(g, range));
     if (found.kind === 'fault') return found;
     const named = found.files.filter((file) => patterns.some((pattern) => pattern.test(file)));
-    const touched = await ctx.use(stillChanged(g, range, named));
-    return { kind: 'changes', touched, by: found.by };
+    const still = await ctx.use(stillChanged(g, range, named));
+    if (still.kind === 'fault') return still;
+    return { kind: 'changes', touched: still.files, by: found.by };
   });
 }
 

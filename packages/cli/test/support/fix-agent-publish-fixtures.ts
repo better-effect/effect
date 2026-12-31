@@ -7,7 +7,14 @@ import { runCheckCommand } from '../../src/check.ts';
 import type { CheckAgentHooks } from '../../src/check/fix-agent.ts';
 import type { PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
-import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
+import {
+  makeProject,
+  projectInfo,
+  quietTsc,
+  readFileText,
+  realPorts,
+  writeTree,
+} from './project.ts';
 import { valueOfOp } from './op-value.ts';
 
 const FIXTURE_GIT_CONFIG =
@@ -121,7 +128,7 @@ interface ExecCall {
 const NO_DUPLICATE_SCAN: ExecResult = { code: 127, stdout: '', stderr: '' };
 
 function interceptingPorts(intercept: (call: ExecCall) => Promise<ExecResult | undefined>): Ports {
-  return {
+  return quietTsc({
     ...realPorts,
     exec: {
       run: async (command, args, cwd) => {
@@ -129,7 +136,7 @@ function interceptingPorts(intercept: (call: ExecCall) => Promise<ExecResult | u
         return (await intercept({ command, args })) ?? realPorts.exec.run(command, args, cwd);
       },
     },
-  };
+  });
 }
 
 interface PublicationFixture {

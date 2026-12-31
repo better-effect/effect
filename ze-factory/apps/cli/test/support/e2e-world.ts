@@ -69,6 +69,7 @@ export interface WorldOptions {
   readonly proof?: boolean;
   readonly seed?: Pick<TrackerSeed, 'comments' | 'refs'>;
   readonly ghCalls?: () => number;
+  readonly jobPlugins?: LoopDeps['jobPlugins'];
 }
 
 export interface World {
@@ -333,7 +334,7 @@ export function e2eWorld(options: WorldOptions): World {
     host: { pid: FAKE_PID, hostName: 'mbp', userHome: '/home/octo' },
     env: {},
     harnesses: fakeHarnesses({}),
-    jobPlugins: JOBS,
+    jobPlugins: options.jobPlugins ?? JOBS,
     steps: stepsOf,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
     core: (): SessionHost => core,

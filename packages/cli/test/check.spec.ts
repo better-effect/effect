@@ -11,6 +11,7 @@ import {
   cleanupProjects,
   makeProject,
   projectInfo,
+  quietTscPorts,
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
@@ -360,7 +361,7 @@ describe('check', () => {
         'package.json': CLEAN_PACKAGE,
       });
       const outcome = await valueOfOp(
-        runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
+        runCheckCommand(['--format=json'], await projectInfo(dir), quietTscPorts),
       );
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toHaveLength(1);
@@ -415,7 +416,7 @@ describe('check', () => {
       const dir = await makeProject(textOutputProject());
       const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings).toHaveLength(1);
-      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), quietTscPorts));
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toStrictEqual([
         ...result.findings.map(formatFinding),
@@ -433,9 +434,9 @@ describe('check', () => {
     '[FA-16] --format=text prints the same lines as no output option',
     async () => {
       const dir = await makeProject(textOutputProject());
-      const plain = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const plain = await valueOfOp(runCheckCommand([], await projectInfo(dir), quietTscPorts));
       const text = await valueOfOp(
-        runCheckCommand(['--format=text'], await projectInfo(dir), realPorts),
+        runCheckCommand(['--format=text'], await projectInfo(dir), quietTscPorts),
       );
       expect(text.exitCode).toBe(plain.exitCode);
       expect(text.lines).toStrictEqual(plain.lines);

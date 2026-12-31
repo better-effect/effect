@@ -39,7 +39,11 @@ interface Probe {
   readonly probe: string;
 }
 
-export const checkAirlocks = (project: ProjectInfo, ports: Ports): Op<readonly CheckFinding[]> =>
+export const checkAirlocks = (
+  project: ProjectInfo,
+  ports: Ports,
+  checking = false,
+): Op<readonly CheckFinding[]> =>
   op('checkAirlocks')(async (ctx): Promise<readonly CheckFinding[]> => {
     const placement = await ctx.use(airlockPlacementOf(project, ports));
     const dir = join(project.cwd, placement.moduleFolder);
@@ -75,7 +79,7 @@ export const checkAirlocks = (project: ProjectInfo, ports: Ports): Op<readonly C
         probes.push({ airlock, probe });
       }
       if (probes.length === 0) return findings;
-      const { diagnostics } = await runTsc(project, ports);
+      const { diagnostics } = await runTsc(project, ports, checking);
       for (const { airlock, probe } of probes) {
         const failing = diagnostics.find((diagnostic) => diagnostic.file === probe);
         if (failing === undefined) continue;
