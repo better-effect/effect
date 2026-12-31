@@ -28,43 +28,49 @@ function commandFailure(file: string, thrown: unknown): CommandFailed {
   return new CommandFailed({ file, exitCode, stderr, cause: thrown });
 }
 
+function runCommand(
+  file: string,
+  args: readonly string[],
+  signal: AbortSignal,
+): Promise<{ readonly stdout: string; readonly stderr: string }> {
+  const pending = execFileAsync(file, [...args], {
+    encoding: 'utf8',
+    shell: false,
+    signal,
+  });
+  const closed = Promise.withResolvers<void>();
+  pending.child.once('close', () => closed.resolve());
+  return pending.finally(() => closed.promise);
+}
+
 /** Runs one executable with literal arguments and returns both UTF-8 output streams. */
 export function exec(file: string, args: readonly string[]): Op<{
   readonly stdout: string;
   readonly stderr: string;
 }, CommandFailed> {
-  return op<{ errors: CommandFailed }>('process.exec')(async ({ use }) =>
-    use(
-      airlock({
-        classify: (thrown) => commandFailure(file, thrown),
-        retryOnError: false,
-      })((signal) => {
-        const pending = execFileAsync(file, [...args], {
-          encoding: 'utf8',
-          shell: false,
-          signal,
-        });
-        const closed = Promise.withResolvers<void>();
-        pending.child.once('close', () => closed.resolve());
-        return pending.finally(() => closed.promise);
-      }),
-    ),
-  );
+  const command = airlock({
+    classify: (thrown) => commandFailure(file, thrown),
+    retryOnError: false,
+  });
+  return op<{ errors: CommandFailed }>('process.exec')(async (context) => {
+    const operation = command((signal) => runCommand(file, args, signal));
+    return context.use(operation);
+  });
 }`;
 }
 
 export const processTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/process.ts',
-  text: ({ importStyle }) =>
-    [
-      ...importLines(importStyle, [
-        { from: 'core', values: ['NamedError', 'airlock', 'op'], types: ['Op'] },
-      ]),
-      "import { execFile } from 'node:child_process';",
-      "import { promisify } from 'node:util';",
-      '',
-      'const execFileAsync = promisify(execFile);',
-      '',
-      moduleBody(),
-    ].join('\n'),
+  text: ({ importStyle }) => {
+    const imports = importLines(importStyle, [
+      { from: 'core', values: ['NamedError', 'airlock', 'op'], types: ['Op'] },
+    ]).join('\n');
+    return `${imports}
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+
+${moduleBody()}`;
+  },
 });
