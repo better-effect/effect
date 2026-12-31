@@ -1114,6 +1114,12 @@ const invalid: readonly InvalidCase[] = [
     lines("import { z } from 'zod/mini';", 'const a = z.string(). // keep.\r\n  min(1);'),
     [method('min', MIN_LENGTH)],
   ),
+  reported(
+    '151',
+    'a bound message is not discarded by min',
+    afterZ("z.string().min(1, 'short');"),
+    [method('min', MIN_BOUND)],
+  ),
 ];
 
 runRuleCases(
