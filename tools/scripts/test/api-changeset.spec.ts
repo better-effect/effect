@@ -8,6 +8,12 @@ import { changesetVerdict } from '../api-changeset.ts';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../api-changeset.ts');
 const COMMAND_TIMEOUT_MS = 30_000;
+const SLOW_START = `data:text/javascript,${encodeURIComponent(
+  [
+    "import { existsSync } from 'node:fs';",
+    "if (existsSync('slow-start')) await new Promise(resolve => setTimeout(resolve, 31000));",
+  ].join('\n'),
+)}`;
 const CORE_REPORT = 'packages/core/etc/core.api.md';
 const TWO_REPORT = 'packages/two/etc/two.api.md';
 const OLD_CHANGESET = '.changeset/old-cats.md';
@@ -57,7 +63,7 @@ function run(
   root: string,
   base: string,
 ): { readonly status: number | null; readonly output: string } {
-  const result = spawnSync(execPath, [SCRIPT], {
+  const result = spawnSync(execPath, ['--import', SLOW_START, SCRIPT], {
     cwd: root,
     env: { PATH: env['PATH'] ?? '', API_CHANGESET_BASE: base },
     encoding: 'utf8',
@@ -139,6 +145,7 @@ describe('api-changeset: the command', () => {
       (root) => {
         editReport(root);
         commit(root, 'report');
+        write(root, 'slow-start', '');
       },
       1,
       NO_CHANGESET,

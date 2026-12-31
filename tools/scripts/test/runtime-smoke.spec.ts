@@ -301,9 +301,17 @@ describe('tools/runtime-smoke', () => {
         'hang',
         logged('hang', 'setInterval(() => {}, 1000);\nawait new Promise(() => {});'),
       );
-      const report = smoke(makeRoot([coreWith(), hanging, goodPackage('good')]), NODE, {
-        timeoutMs: HANG_LIMIT_MS,
-      });
+      const slow = path.join(scratch(), 'slow-node');
+      writeFileSync(
+        slow,
+        `#!/bin/sh\nif [ "$1" = "--version" ]; then sleep 7; fi\nexec "${process.execPath}" "$@"\n`,
+      );
+      chmodSync(slow, 0o755);
+      const report = smoke(
+        makeRoot([coreWith(), hanging, goodPackage('good')]),
+        { ...NODE, command: slow },
+        { timeoutMs: HANG_LIMIT_MS },
+      );
       expect(report.exitCode).toBe(1);
       expect(lineNaming(report, '@fixture/hang')).toHaveLength(1);
       expect(readLog().map((line) => line.label)).toContain('good');
