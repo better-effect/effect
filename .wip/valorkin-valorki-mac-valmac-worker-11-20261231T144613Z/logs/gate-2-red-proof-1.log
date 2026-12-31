@@ -1,0 +1,110 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T15:03:14.344Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-1258/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 15,
+    "failedTests": 1,
+    "passedTests": 14,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 653,
+    "build": 139,
+    "tests": 514
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/exports.spec.ts :: lint public entry > [names] RuleName is the union of the registered rule names
+
+repro:
+
+```bash
+pnpm exec rstest 'test/exports.spec.ts' --testNamePattern 'lint public entry > \[names\] RuleName is the union of the registered rule names'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/exports.spec.ts",
+  "project": "rstest",
+  "fullName": "lint public entry > [names] RuleName is the union of the registered rule names",
+  "status": "fail",
+  "duration": 90,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'airlock-at-edges', …(108) ] to strictly equal [ 'airlock-at-edges', …(109) ]",
+      "topFrame": {
+        "file": "test/exports.spec.ts",
+        "line": 258,
+        "column": 50,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/exports.spec.ts",
+      "line": 258
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -18,11 +18,10 @@
+    "migrate-imports",
+    "migrate-logging",
+    "migrate-option",
+    "migrate-pipe",
+    "migrate-promise-interop",
+-   "migrate-rational",
+    "migrate-resources",
+    "migrate-run",
+    "migrate-schedule",
+    "migrate-schema",
+    "migrate-services",
+```
+
+codeFrame (error 1):
+
+```text
+256 | 
+257 |   it('[names] RuleName is the union of the registered rule names', () => {
+258 |     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
+    |                                                  ^
+259 |   });
+260 | 
+```
+

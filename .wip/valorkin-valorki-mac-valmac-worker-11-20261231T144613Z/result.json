@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261231T144613Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "The red-proof gate rejects the required passing REGISTERED fixture update in the backbone, but that step forbids adding tests.",
+  "verification": "The work-order-4 report says red-proof failed because packages/lint/test/exports.spec.ts passes against the stub. The approved plan lists the REGISTERED fixture update in the backbone because RuleName must typecheck; the backbone instructions forbid tests. The user scenario is migrating Rational uses to generated fraction functions; expected behavior is covered by the planned RAT and FRG cases, which have not yet been written or run. The gate failure shows the current backbone cannot be handed off under both requirements.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "plan",
+      "row": "red-to-plan"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md"
+    ],
+    "offPath": []
+  }
+}
