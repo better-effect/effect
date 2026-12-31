@@ -26,7 +26,6 @@ import {
   isTestClockLayerCall,
   planMovers,
   provideClockPlan,
-  singleFakeClockName,
   testClockLayerPlan,
 } from './migrate-time/clock.ts';
 import type { ClockContext } from './migrate-time/clock.ts';
@@ -322,7 +321,6 @@ export const migrateTimeRule: YagniRule = Object.freeze(
             bindings,
             sourceCode,
             filename: context.filename,
-            clockName: singleFakeClockName(root, bindings),
           };
           clock = current;
           movers = new Map();

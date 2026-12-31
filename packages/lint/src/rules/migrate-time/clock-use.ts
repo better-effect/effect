@@ -1,4 +1,5 @@
-import { emittedName } from '../../kit/emitted-names.ts';
+import { emittedName, hidesValueAt } from '../../kit/emitted-names.ts';
+import { scopeAt } from '../../kit/node-guards.ts';
 import {
   asNode,
   identifierName,
@@ -18,6 +19,7 @@ import type { Fix, Plan } from './plan.ts';
 import { durationArgument, memberOf } from './duration.ts';
 import { argumentsOf, textOf } from './clock-context.ts';
 import type { ClockContext } from './clock-context.ts';
+import { isClockVariable, valueAt } from './clock-binding.ts';
 import { runOptionsEdit } from './run-options.ts';
 
 const RUN_NAME = 'run';
@@ -34,9 +36,26 @@ function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
   return use?.module === 'Effect' && use.member.startsWith('run');
 }
 
+function visibleClockName(call: NodeRecord, context: ClockContext): string | undefined {
+  const innermost = scopeAt(context.sourceCode, call);
+  for (let scope = innermost; scope !== null; scope = scope.upper) {
+    const around = scope;
+    const clocks = around.variables.filter(
+      (variable) =>
+        hidesValueAt(around, variable, call) &&
+        isClockVariable(variable, context.sourceCode, context.bindings),
+    );
+    const [first] = clocks;
+    if (first === undefined) continue;
+    const isUsable = clocks.length === 1 && valueAt(context.sourceCode, call, first.name) === first;
+    return isUsable ? first.name : undefined;
+  }
+  return undefined;
+}
+
 export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
-  const clockName = context.clockName;
-  if (clockName === undefined || !isProvideOf(call, clockName, context)) return undefined;
+  const clockName = providedName(call, context);
+  if (clockName === undefined || clockName !== visibleClockName(call, context)) return undefined;
   const parent = parentOf(call);
   if (parent?.['type'] !== 'CallExpression' || argumentsOf(parent)[0] !== call) {
     return fallbackClock();
@@ -53,16 +72,12 @@ export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan 
   return { messageId: 'autoFakeClock', auto: true, fix: { range: outer, text } };
 }
 
-function isProvideOf(call: NodeRecord, clockName: string, context: ClockContext): boolean {
-  if (call['type'] !== 'CallExpression') return false;
+function providedName(call: NodeRecord, context: ClockContext): string | undefined {
+  if (call['type'] !== 'CallExpression') return undefined;
   const use = memberOf(call['callee'], context.bindings);
   const args = argumentsOf(call);
-  return (
-    use?.module === 'Effect' &&
-    use.member === 'provide' &&
-    args.length === 2 &&
-    identifierName(args[1]) === clockName
-  );
+  const isProvide = use?.module === 'Effect' && use.member === 'provide' && args.length === 2;
+  return isProvide ? identifierName(args[1]) : undefined;
 }
 
 interface MoverSite {
@@ -127,7 +142,7 @@ function siteOf(
   pending: (node: NodeRecord) => boolean,
 ): MoverSite | undefined {
   const member = moverMember(call, context);
-  const clockName = context.clockName;
+  const clockName = visibleClockName(call, context);
   const argument = onlyArgumentOf(call);
   const wrapper = useWrapperOf(call);
   if (

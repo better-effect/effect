@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/core';
 import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
 import { isEffectPackage } from './check/package-json.ts';
 import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
-import { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
+import { isZodSpecifier, PACKAGE_JSON, VITEST_RANGE, ZOD_RANGE } from './deps-types.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, TOOLING_BINARIES } from './tooling-cleanup.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
@@ -24,6 +24,8 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
 
 const SCOPE_PREFIX = '@better-effect/';
 const KIT_PACKAGE = '@better-effect/kit';
+const RUNNER_PLUGIN = '@effect/vitest';
+const RUNNER = 'vitest';
 
 export const THIRD_PARTY_ADDITIONS: Readonly<Record<string, string>> = Object.freeze({
   zod: ZOD_RANGE,
@@ -166,7 +168,7 @@ function additionChanges(
   ];
 }
 
-const ZOD_DECLARING_FIELDS = Object.freeze([
+const DECLARING_FIELDS = Object.freeze([
   'dependencies',
   'devDependencies',
   'peerDependencies',
@@ -184,7 +186,7 @@ function planZod(
 ): { readonly changes: DependencyChange[]; readonly notes: string[] } {
   const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
   if (zodImports.length === 0) return { changes: [], notes: [] };
-  const existing = ZOD_DECLARING_FIELDS.flatMap((field) =>
+  const existing = DECLARING_FIELDS.flatMap((field) =>
     entriesOf(project.packageJSON, field).filter(([name]) => name === 'zod'),
   );
   const first = existing[0];
@@ -200,6 +202,24 @@ function planZod(
   }
   const field = zodImports.some((used) => used.production) ? 'dependencies' : 'devDependencies';
   return { changes: [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }], notes: [] };
+}
+
+function planRunner(
+  project: ProjectInfo,
+  changes: readonly DependencyChange[],
+): DependencyChange[] {
+  const removesPlugin = changes.some(
+    (change) =>
+      change.name === RUNNER_PLUGIN &&
+      change.action === 'removed' &&
+      DECLARING_FIELDS.some((field) => field === change.field),
+  );
+  const isDeclared = DECLARING_FIELDS.some((field) =>
+    entriesOf(project.packageJSON, field).some(([name]) => name === RUNNER),
+  );
+  return removesPlugin && !isDeclared
+    ? [{ name: RUNNER, field: 'devDependencies', action: 'added', spec: VITEST_RANGE }]
+    : [];
 }
 
 function packageAdditions(
@@ -232,6 +252,7 @@ export function planDependencies(
   changes.push(...packageAdditions(project, source, production));
   const zod = planZod(project, usedImports);
   changes.push(...zod.changes);
+  changes.push(...planRunner(project, changes));
   const cleanup = planToolingCleanup(project, changes);
   return {
     packageJsonPath: PACKAGE_JSON,
