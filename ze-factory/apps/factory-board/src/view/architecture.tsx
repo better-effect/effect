@@ -14,7 +14,7 @@ const outcomes = {
   Resume: [
     'No delay',
     'Return to step 3',
-    'The supervisor skips the retry delay. On resume or self-update it can hand control to a new supervisor before the next launch.',
+    'The supervisor skips the retry delay. On resume or self-update the CLI can replace it before the next launch.',
   ],
   'Self-update': [
     'Wait 2 seconds',
@@ -46,25 +46,27 @@ export function Architecture() {
           Node opens <code>apps/cli/src/main.ts</code> with the factory configuration path.
         </section>
         <section className="role">
-          <small>2 · CLI · parseFlags</small>
+          <small>2 · CLI · parseCommand</small>
           <strong>Which command did you run?</strong>
+          For an interactive start, review missing tools and sign in when prompted. The CLI stays
+          open and launches <code>supervisor-main.ts</code> after setup.
         </section>
         <section className="parent">
           <small>3 · Start, --once or --setup</small>
           <strong>Apply supervisor policy</strong>
-          Listen for stops, check the checkout and prepare the restart count. On renewal, main.ts
-          restores the handover and the previous supervisor waits.
+          Listen for stops, check the checkout and prepare the restart count. On renewal, the
+          supervisor exits with 78. The CLI checks the handover and starts its replacement.
         </section>
         <section className="startup-branch direct">
           <small>From 2 · Direct command</small>
           <strong>Skip supervision</strong>
-          Help, status, stop, report, check-core, cleanup, login, dry-start and dry-run run once.
-          Invalid combinations print usage and exit.
+          Doctor, install, update, help, status, stop, report, check-core, cleanup, login, dry-start
+          and dry-run run once. Invalid combinations print usage and exit.
         </section>
         <section className="parent launch">
           <small>4 · Process manager · startDirector</small>
           <strong>Launch one director</strong>
-          The manager runs <code>director-main.ts</code> in a second Node process. Both branches
+          The manager runs <code>director-main.ts</code> in a child Node process. Both branches
           below now run at the same time.
         </section>
         <section className="child">
