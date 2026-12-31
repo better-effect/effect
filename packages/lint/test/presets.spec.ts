@@ -288,9 +288,9 @@ describe('[presets] generated presets', () => {
   });
 
   it('[OXP-01] OXLINT_PRESET_FILES lists strict and every shipped oxlint file equals its render', () => {
-    expect(OXLINT_PRESET_FILES).toEqual(['recommended', 'strict', 'migrate-from-effect']);
+    expect(OXLINT_PRESET_FILES).toStrictEqual(['recommended', 'strict', 'migrate-from-effect']);
     const folder = path.join(PACKAGE_ROOT, 'presets/oxlint');
-    expect(readdirSync(folder).toSorted()).toEqual([
+    expect(readdirSync(folder).toSorted()).toStrictEqual([
       'migrate-from-effect.json',
       'recommended.json',
       'strict.json',

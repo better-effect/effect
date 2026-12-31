@@ -1,18 +1,26 @@
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { PIPELINE_TEST_TIMEOUT_MS, cleanupProjects, readFileText } from './support/project.ts';
+import type { Ports } from '../src/ports.ts';
+import { hasFields, isListOf, isString, readJson } from './support/json-read.ts';
 import {
   OXLINT_FILE,
   OXLINT_LINE,
   RECOMMENDED_PATH,
   STRICT_PATH,
   lintNotes,
+  lintPorts,
   noteOf,
   runUpgrade,
   seed,
-  sourceTree,
   withoutEntry,
 } from './support/lint-config.ts';
-import { hasFields, isListOf, isString, readJson } from './support/json-read.ts';
+import {
+  PIPELINE_TEST_TIMEOUT_MS,
+  cleanupProjects,
+  readFileText,
+  realPorts,
+} from './support/project.ts';
+import { sourceTree } from './support/upgrade-format.ts';
 
 afterAll(cleanupProjects);
 
@@ -44,6 +52,7 @@ const EXTENDS_STRICT = `{
   "extends": ["${STRICT_PATH}"]
 }
 `;
+const CRLF_COMMENT = '{\r\n  // keep this note\r\n  "extends": ["./base.json"]\r\n}\r\n';
 
 describe('[upgrade-lint-config] the oxlint config', () => {
   it(
@@ -51,10 +60,11 @@ describe('[upgrade-lint-config] the oxlint config', () => {
     async () => {
       const dir = await seed();
       const { code, notes } = await runUpgrade(dir);
-      const created = readJson(await readFileText(dir, OXLINT_FILE), isExtends, OXLINT_FILE);
+      const tree = await sourceTree(dir);
       expect(code).toBe(0);
-      expect(created.extends).toEqual([STRICT_PATH]);
-      expect(lintNotes(notes)).toContain(CREATED);
+      expect(lintNotes(notes)).toStrictEqual([CREATED]);
+      const created = readJson(tree.get(OXLINT_FILE) ?? '{}', isExtends, OXLINT_FILE);
+      expect(created.extends).toStrictEqual([STRICT_PATH]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -66,9 +76,8 @@ describe('[upgrade-lint-config] the oxlint config', () => {
       await runUpgrade(dir);
       const first = await sourceTree(dir);
       const { notes } = await runUpgrade(dir);
-      expect(await sourceTree(dir)).toEqual(first);
-      expect(lintNotes(notes)).toContain(UNCHANGED);
-      expect(lintNotes(notes)).not.toContain(CREATED);
+      expect(await sourceTree(dir)).toStrictEqual(first);
+      expect(lintNotes(notes)).toStrictEqual([UNCHANGED]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -81,7 +90,7 @@ describe('[upgrade-lint-config] the oxlint config', () => {
       const patched = await readFileText(dir, OXLINT_FILE);
       expect(patched).toContain(`"${STRICT_PATH}"`);
       expect(withoutEntry(patched, STRICT_PATH)).toBe(WITH_COMMENTS);
-      expect(lintNotes(notes)).toContain(PATCHED);
+      expect(lintNotes(notes)).toStrictEqual([PATCHED]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -94,8 +103,8 @@ describe('[upgrade-lint-config] the oxlint config', () => {
       const patched = await readFileText(dir, OXLINT_FILE);
       const lines = patched.split('\n').map((line) => line.trim());
       for (const line of NO_EXTENDS.split('\n')) expect(lines).toContain(line.trim());
-      expect(readJson(patched, isExtends, OXLINT_FILE).extends).toEqual([STRICT_PATH]);
-      expect(lintNotes(notes)).toContain(PATCHED);
+      expect(readJson(patched, isExtends, OXLINT_FILE).extends).toStrictEqual([STRICT_PATH]);
+      expect(lintNotes(notes)).toStrictEqual([PATCHED]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -106,7 +115,7 @@ describe('[upgrade-lint-config] the oxlint config', () => {
       const dir = await seed({ [OXLINT_FILE]: EXTENDS_STRICT });
       const { notes } = await runUpgrade(dir);
       expect(await readFileText(dir, OXLINT_FILE)).toBe(EXTENDS_STRICT);
-      expect(lintNotes(notes)).toContain(UNCHANGED);
+      expect(lintNotes(notes)).toStrictEqual([UNCHANGED]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -119,7 +128,7 @@ describe('[upgrade-lint-config] the oxlint config', () => {
       const { code, notes } = await runUpgrade(dir);
       expect(code).toBe(0);
       expect(await readFileText(dir, OXLINT_FILE)).toBe(broken);
-      expect(lintNotes(notes)).toContain(PRINTED);
+      expect(lintNotes(notes)).toStrictEqual([PRINTED]);
       expect(notes.some((note) => note.includes(OXLINT_LINE))).toBe(true);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -132,7 +141,7 @@ describe('[upgrade-lint-config] the oxlint config', () => {
         const dir = await seed({ [OXLINT_FILE]: text });
         const { notes } = await runUpgrade(dir);
         expect(await readFileText(dir, OXLINT_FILE)).toBe(text);
-        expect(lintNotes(notes)).toContain(PRINTED);
+        expect(lintNotes(notes)).toStrictEqual([PRINTED]);
         expect(notes.some((note) => note.includes(OXLINT_LINE))).toBe(true);
       },
       PIPELINE_TEST_TIMEOUT_MS,
@@ -146,8 +155,49 @@ describe('[upgrade-lint-config] the oxlint config', () => {
       const dir = await seed({ [OXLINT_FILE]: text });
       const { notes } = await runUpgrade(dir);
       expect(await readFileText(dir, OXLINT_FILE)).toBe(text);
-      expect(lintNotes(notes)).toContain(PRINTED);
+      expect(lintNotes(notes)).toStrictEqual([PRINTED]);
       expect(notes.some((note) => note.includes('recommended.json'))).toBe(true);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[OXP-2066-3] with a formatter present the root lint config is not formatted and a CRLF config with a comment keeps its bytes',
+    async () => {
+      const dir = await seed({ [OXLINT_FILE]: CRLF_COMMENT, 'node_modules/.bin/oxfmt': '' });
+      const formatted: string[] = [];
+      const ports: Ports = lintPorts({
+        ...realPorts,
+        exec: {
+          run: async (command, args, cwd, options) => {
+            if (!command.endsWith('/.bin/oxfmt')) {
+              return realPorts.exec.run(command, args, cwd, options);
+            }
+            formatted.push(...args);
+            return Promise.resolve({ code: 0, stdout: '', stderr: '' });
+          },
+        },
+      });
+      const overrides = {
+        codemod: async () =>
+          Promise.resolve({
+            passes: 1,
+            changedFiles: ['src/index.ts'],
+            residual: [],
+            maxPassesReached: false,
+            errors: [],
+          }),
+      };
+      await runUpgrade(dir, ports, overrides);
+      const patched = await readFileText(dir, OXLINT_FILE);
+      const source = join(dir, 'src/index.ts');
+      expect(
+        formatted.filter((path) => path === source || path.endsWith(OXLINT_FILE)),
+      ).toStrictEqual([source]);
+      expect(withoutEntry(patched, STRICT_PATH)).toBe(CRLF_COMMENT);
+      const { notes } = await runUpgrade(dir, ports, overrides);
+      expect(await readFileText(dir, OXLINT_FILE)).toBe(patched);
+      expect(lintNotes(notes)).toStrictEqual([UNCHANGED]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
