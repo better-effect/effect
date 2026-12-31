@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261231T204849Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "CHANGES_REQUESTED on #356, plan review round 3. Two findings. Cross-file mock hints disagree with the actual exported value in 14 cases. Four type-only fakeClock import forms produce eight TS1361 errors. Return to planning before RED.",
+  "verification": "Read inputs/issue.md, earlier verdicts and answers, MG-18/19, DV-32, DL-22/107, fake-deps.ts and its spec, importers.ts, importers-modules.ts, importers-collect.ts, codemod-rules.ts, layers.ts, layer-maps.ts, migrate-services.ts, clock-layer.ts, clock-use.ts, migrate-time.ts, run-env.ts and emitted-names.ts. inputs/plan-base-check.txt exited 0 at 8c3e5ba5, no listed changes. inputs/changed-lint.txt exited 1 on 26 files with five pass-through exports covered by How. No planner proof available. The director ran a partial reconstruction in result-1.json. inputs/test-report-r1.md and inputs/test-runs/r1-6-codemod-fake-uses.spec.ts.log show the following. AC1 Provide a partial Store and get fakeDeps with an unscripted method error. Direct and curried controls passed and fake-deps.spec.ts covers the error. LFK-10 runtime not rerun. AC2 Two independent runs get separate options, confirmed in F29, but type-only calls fail. AC3 All PR gates should pass. Mapping 8/8, site keys 10/10, catalogue 16/16 and catalogue fix format 6/6 passed. Full check not run. AC4 Unsafe mock use should report and preserve consumers. F17–F20 incorrectly extract .store. AC5 Existing plain deps should work and foreign bindings stay untouched. Plain deps 5/5 passed, F21–F24 changed unrelated consumers. AC6 Repeat migration and compile. Clock output stable, tsc exited 2 with eight TS1361 diagnostics. Reviewer spec 14/43 passed, 28 failures in 14 paired hint and output cases plus F29. No full GREEN result inferred.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
