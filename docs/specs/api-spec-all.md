@@ -12424,9 +12424,9 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:540 | `Stream#throttle` | package | `throttle(src, { limit: 10, per: 1000 })` | – |
 | C12:541 | `Stream#grouped` | package | `chunk(src, { size: 100 })` | D-45 / Q-RB-02: stream `batch` → `chunk` |
 | C12:548 | `Stream#aggregateWithin` | package | `map(summarize)(chunk(src, { size: 100, maxWait: 1000 }))` | D-45 / Q-RB-02: stream `batch` → `chunk` |
-| C12:549 | `Stream#broadcastN` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
-| C12:550 | `Stream#broadcast` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
-| C12:551 | `Stream#share` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:549 | `Stream#broadcastN` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, { signal })));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:550 | `Stream#broadcast` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, { signal })));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:551 | `Stream#share` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, { signal })));` then one `using sub = t.subscribe()` per consumer | – |
 | C12:556 | `Stream#accumulate` | package | `scan(src, (all, x) => [...all, x], [] as T[])` | – |
 | C12:562 | `Stream#splitLines` | package | `splitLines(text)` | – |
 | C12:567 | `Stream#interruptWhen` | package | `const stop = new AbortController(); group.spawn(op<{}>('name')(async ({ use }) => { await use(trigger); stop.abort(); })); for await (const x of takeUntil(src, stop.signal)) …` | – |
@@ -12435,8 +12435,8 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:595 | `Stream#runForEach` | package | `await use(forEach(src, (x) => save(x)))` | op form of `forEach`: the callback returns the op |
 | C12:597 | `Stream#runForEachArray` | package | `await use(forEach(chunk(src, { size: 100 }), (xs) => saveAll(xs)))` | D-45 / Q-RB-02: stream `batch` → `chunk`; op form of `forEach`: the callback returns the op |
 | C12:598 | `Stream#runDrain` | package | `await use(drain(src))` | – |
-| C12:609 | `Stream#runIntoPubSub` | new-in-be | `await use(forEach(src, (x) => t.publish(x, signal)))` | – |
-| C12:610 | `Stream#toPubSub` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, signal)));` | – |
+| C12:609 | `Stream#runIntoPubSub` | new-in-be | `await use(forEach(src, (x) => t.publish(x, { signal })))` | – |
+| C12:610 | `Stream#toPubSub` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, { signal })));` | – |
 | C12:612 | `Stream#toQueue` | package | `const ch = channel<T>(16); group.spawn(op<{}>('name')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, { signal }))); } finally { ch.close(); } }));` | – |
 | C12:613 | `Stream#runIntoQueue` | package | `try { await use(forEach(src, (x) => ch.send(x, { signal }))); } finally { ch.close(); }` | – |
 | C18:45 | `encoding/Csv#decodeSchemaString` | package | `const users = map((x) => decode(User)(x), { use })(source.pipe(parse({ columns: true })))` then `await use(collect(users))` | op form needs the body's `use` (Q-API-stream-01) |
@@ -12615,17 +12615,17 @@ flowchart LR
 
 The observable-value recipe (S-sync-34) is tested by 9 statements but ships no export. 44 statements are listed under "Not covered (why)" in §4.
 
-### 2.2 Type-only exports (21)
+### 2.2 Type-only exports (22)
 
-`Overflow`, `HandOff`, `ChannelOptions`, `SendOptions`, `ReceiveOptions`, `TryReceiveAllOptions`, `CloseOptions`, `Sender`, `Receiver`, `Channel`, `TopicOptions`, `Subscription`, `Topic`, `AcquireOptions`, `Permit`, `Semaphore`, `GateOptions`, `Gate`, `TaskRunOptions`, `TaskSlot`, `TaskMap`.
+`Overflow`, `HandOff`, `ChannelOptions`, `SendOptions`, `ReceiveOptions`, `TryReceiveAllOptions`, `CloseOptions`, `Sender`, `Receiver`, `Channel`, `TopicOptions`, `PublishOptions`, `Subscription`, `Topic`, `AcquireOptions`, `Permit`, `Semaphore`, `GateOptions`, `Gate`, `TaskRunOptions`, `TaskSlot`, `TaskMap`.
 
 ### 2.3 Export budget
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
 | Runtime exports | G2 §5.1 (3) + accepted proposals N-C10-02, N-C09-03, N-C09-02 (4) = 7 | 7 | on budget |
-| Type-only exports | do not count (⚑ D-36 / Q-U-P02-13) | 21 | if types count, fold the nine `*Options` types into their call sites: 12 |
-| Named defaults (CC-15) | every tunable default named | none needed: `capacity` is required on `channel` and `topic`; `overflow: 'wait'` and `replay: 0` are behaviour switches, not tuning numbers | see BP-06 |
+| Type-only exports | do not count (⚑ D-36 / Q-U-P02-13) | 22 | if types count, fold the ten `*Options` types into their call sites: 12 |
+| Named defaults (CC-15) | every tunable default named | `CHANNEL_DEFAULTS` and `TOPIC_DEFAULTS`; `capacity` is required on `channel` and `topic` | see BP-06 |
 
 QG-01's 60-export cap applies to core only; this package has no numeric cap in G1, so the budget is "what G2 and accepted proposals name".
 
@@ -12692,7 +12692,7 @@ export interface SendOptions {
   readonly signal?: AbortSignal;
 }
 
-/** Options of `receive` on a channel. */
+/** Options of `receive` on a channel or a subscription. */
 export interface ReceiveOptions {
   /** Aborts the wait for an item. */
   readonly signal?: AbortSignal;
@@ -12810,6 +12810,12 @@ export interface TopicOptions {
   readonly replay?: number;
 }
 
+/** Options of `publish`. */
+export interface PublishOptions {
+  /** Aborts the wait for room. */
+  readonly signal?: AbortSignal;
+}
+
 /**
  * One subscriber's cursor. Dispose it (`using sub = t.subscribe()`) to leave the topic; a
  * disposed subscription reads `undefined` and frees its slot at once. Iterating with
@@ -12818,14 +12824,14 @@ export interface TopicOptions {
  */
 export interface Subscription<T> extends Disposable, AsyncIterable<T> {
   /** As `Receiver.receive`: oldest unread message, `undefined` at the end. Abort rejects and loses nothing. */
-  receive(signal?: AbortSignal): Promise<T | undefined>;
+  receive(options?: ReceiveOptions): Promise<T | undefined>;
   /** As `Receiver.tryReceive`. */
   tryReceive(): T | undefined;
   /**
    * Takes up to `max` unread messages (default: all) without waiting, oldest first. `max` must
    * be an integer ≥ 0; a negative, fractional or NaN count throws `RangeError` at once.
    */
-  drain(max?: number): T[];
+  tryReceiveAll(options?: TryReceiveAllOptions): T[];
   /** Unread messages of this subscription (replayed ones included). */
   readonly size: number;
   /** The `closeReason` of the topic (DL-204). */
@@ -12842,7 +12848,7 @@ export interface Topic<T> {
    * it rejects with `signal.reason` and the message reaches nobody.
    * ⚑ Q-B-coreconc05-02 (meaning of the boolean with no subscribers; batch assumption, not in R5).
    */
-  publish(value: T, signal?: AbortSignal): Promise<boolean>;
+  publish(value: T, options?: PublishOptions): Promise<boolean>;
   /** Publishes without waiting; `false` if it would have to wait, was dropped, or the topic is closed. */
   tryPublish(value: T): boolean;
   /**
@@ -13080,7 +13086,7 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 - **S-sync-16** **Replay window.** With `replay: n` the topic keeps strong references to the last n accepted messages only (messages published with no subscriber count; messages dropped for everyone do not). A new subscription first receives that window, then live messages, in publish order and without duplicates; `sub.size` counts both. A subscription taken after close has already ended and gets no replay (DL-204).
   - ⚑ D-15 / Q-C01-02 (recommended, not decided).
   - Tested by: B-PubSub-coreconc03-{12, 13, 14, 15, 16}. Of these, written as open (assumed answer, matches this rule): B-PubSub-coreconc03-{13, 16}.
-- **S-sync-17** **Subscription size and disposal.** `sub.size` counts that subscription's unread messages (`t.subscribers` counts live subscriptions). Disposing a subscription ends it: a waiting or later `receive` resolves `undefined` promptly. Disposal is safe in any order relative to closing the topic. `sub.drain(max)` takes an integer ≥ 0; a negative, fractional or NaN count throws `RangeError` at once and takes nothing.
+- **S-sync-17** **Subscription size and disposal.** `sub.size` counts that subscription's unread messages (`t.subscribers` counts live subscriptions). Disposing a subscription ends it: a waiting or later `receive` resolves `undefined` promptly. Disposal is safe in any order relative to closing the topic. `sub.tryReceiveAll({ max })` takes an integer ≥ 0; a negative, fractional or NaN count throws `RangeError` at once and takes nothing.
   - Tested by: B-PubSub-coreconc03-19; B-TxPubSub-coreconc05-{07, 10}.
 - **S-sync-18** **Abort of a publish or a receive.** An aborted waiting `publish` rejects with `signal.reason` and its message reaches nobody, wherever the abort landed. An aborted `receive` removes its waiter and loses no message.
   - Tested by: B-PubSub-coreconc03-{18, 20}.
@@ -13158,7 +13164,7 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 | B-Queue-coreconc03-{14, 28, 31, 33}; B-TxQueue-coreconc05-{20, 21}; B-Stream-coreconc04-{57, 64} | Channels and topics carry no typed failure (DL-103). An unhandled producer failure ends sibling consumers through the scope. For an expected error use the Result convention in S-sync-11. |
 | B-Queue-coreconc03-16; B-TxQueue-coreconc05-10 | No `peek` on `channel` (DL-172(4)). |
 | B-TxPriorityQueue-coreconc05-{01, 02} | No priority channel (⚑ D-48 / Q-C12-03): a job-queue library or the heap-plus-`gate` recipe. |
-| B-TxQueue-coreconc05-03; B-TxPubSub-coreconc05-02; B-PubSub-coreconc03-{01, 07, 10} | Channels and topics are always bounded (DL-109): `Infinity` is a `RangeError`. For B-PubSub-coreconc03-10 only its words "or `Infinity`" are refused; its other bounds hold: `capacity` and `replay` in S-sync-12, the count of `sub.drain` in S-sync-17. |
+| B-TxQueue-coreconc05-03; B-TxPubSub-coreconc05-02; B-PubSub-coreconc03-{01, 07, 10} | Channels and topics are always bounded (DL-109): `Infinity` is a `RangeError`. For B-PubSub-coreconc03-10 only its words "or `Infinity`" are refused; its other bounds hold: `capacity` and `replay` in S-sync-12, the count of `sub.tryReceiveAll` in S-sync-17. |
 | B-PubSub-coreconc03-25; B-Stream-coreconc04-63 | A subscription taken after close has already ended (DL-204). |
 | B-Queue-coreconc03-21 | The first send wins at capacity 0 (DL-395); the statement holds only with `handOff: 'newest'` for migrated Effect code (DL-603). |
 
@@ -13185,7 +13191,7 @@ This package has **no typed failures**: nothing here adds to an op's `E`.
 
 | What | Raised by | Kind | When |
 |---|---|---|---|
-| `RangeError` | `channel`, `topic`, `semaphore`, `resize`, `tryReceiveAll`, `Subscription.drain`, `acquire`, `tryAcquire` | defect, thrown synchronously | Size or count NaN, negative, fractional, or out of range; `Infinity` for a channel or a topic (DL-109); an invalid `overflow` or `handOff` mode, or `handOff: 'newest'` outside zero-capacity slide; `permits` above `capacity` (⚑ D-48 / Q-B-coreconc03-01, Q-B-coreconc04-02) |
+| `RangeError` | `channel`, `topic`, `semaphore`, `resize`, `tryReceiveAll`, `acquire`, `tryAcquire` | defect, thrown synchronously | Size or count NaN, negative, fractional, or out of range; `Infinity` for a channel or a topic (DL-109); an invalid `overflow` or `handOff` mode, or `handOff: 'newest'` outside zero-capacity slide; `permits` above `capacity` (⚑ D-48 / Q-B-coreconc03-01, Q-B-coreconc04-02) |
 | `signal.reason` | every wait (`send`, `receive`, `publish`, `acquire`, `gate.wait`, `whenEmpty`) | abort (rejection) | The caller's signal aborted; the waiter is removed and nothing is lost |
 | `AbortError` `DOMException` | `taskSlot` / `taskMap` | default reason for a child abort | `ifBusy: 'replace'`, `delete(key)`, `abort()`, disposal of the slot or map |
 | (none) | `send`/`publish` refused, channel ended | values: `false`, `undefined` | Closed, dropped, ended (⚑ D-06) |
@@ -13233,7 +13239,7 @@ const drainJobs = (jobs: Job[]) =>
 
 ```ts reference
 const prices = topic<number>(64, { overflow: "slide", replay: 1 });
-await prices.publish(101, signal);
+await prices.publish(101, { signal });
 using sub = prices.subscribe(); // receives 101 first, then live prices
 prices.close();
 for await (const p of sub) seen.push(p);
@@ -13540,7 +13546,7 @@ Counts: open 10, platform 12, not-needed 9, out-of-scope 4, platform-note 4, mer
 | **Q-API-sync-01** (new) | `acquire({ permits: 0 })` resolves at once with an empty permit (B-PartitionedSemaphore-coreother04-04, -coreconc04-06) although B-TxSemaphore-coreconc05-03 assumed `RangeError`. Two batches disagree; the newer assumption is used | `RangeError`: S-sync-21 flips, 2 statements re-base instead of 1 |
 | **Q-API-sync-02** (new) | Decided: DL-204. `close({ reason, discard })`; `closeReason` on the channel, the topic and each subscription; a read still gives `undefined` at the end | — (decided) |
 | **Q-API-sync-03** (new) | `taskSlot` / `taskMap` are `Disposable`: `using` aborts their children at block exit (the scope then awaits them). Under `onExit: 'join'` this is the one-line way to stop never-ending children; under the default `'abort'` the scope stops them anyway when its body returns | Not disposable: bodies call `await slot.abort()` before returning; 4 re-base statements are written that way instead |
-| **Q-API-sync-04** (new) | `for await` over a channel or a subscription takes no signal (it ends at close); abortable consumption is a `receive({ signal })` loop on a channel, `receive(signal)` on a subscription until #284 | An `iterate(signal)` member on `Receiver` and `Subscription` (+2 members) |
+| **Q-API-sync-04** (new) | `for await` over a channel or a subscription takes no signal (it ends at close); abortable consumption is a `receive({ signal })` loop on a channel or a subscription | An `iterate(signal)` member on `Receiver` and `Subscription` (+2 members) |
 
 ## 9. Best practices and caveats (to discuss)
 
