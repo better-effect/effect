@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261231T175627Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, 2 critical findings. (1) All five files are process paths, and the plan names no permitted case or request of a person for the edits. (2) First RED takeovers that end in a missed hand-off or a plan gap write no release record, so AC2 is not met on those paths. Three notes. The decisions, the #1625 chronology and the takeover code agree with the plan.",
+  "verification": "Read the plan in inputs/issue.md and its five listed files, the RED routes and the files they lead to, and roles-and-permissions.md. inputs/plan-base-check.txt: exit code 0, no listed file changed since base dc498b2f, no missing reader of the five files. inputs/changed-lint.txt: not run, the plan names no file that the lint reads. inputs/issue-1625-comments.json and inputs/issue-1704-comments.json: the cited comments and times agree with the plan. D1.md: DL-279, DL-219, DL-462 and DL-597 agree. inputs/markers.txt: no approval or answer marker of a person on #1708. Read claim.ts, effect-check.ts, transitions.ts, inputs.ts and branch-inputs.ts for the takeover and the note. No test or build ran for this review.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md",
+      "ai-sdlc/responsibilities/sessions/report-a-hanging-session.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/responsibilities/red/commit-the-tests.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/common-knowledge/healing/signs.md",
+      "ai-sdlc/tasks/run-a-sweep.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/responsibilities/sessions/write-the-sweep-note.md",
+      "ai-sdlc/routes/in-red.md",
+      "ai-sdlc/routes/in-red-by-kind-of-plan.md",
+      "ai-sdlc/responsibilities/red/finish-a-missed-hand-off.md",
+      "ai-sdlc/responsibilities/red/write-the-backbone.md",
+      "ai-sdlc/responsibilities/red/open-the-draft-pr.md",
+      "ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md",
+      "ai-sdlc/responsibilities/green/open-the-pr-without-tests.md",
+      "ai-sdlc/common-knowledge/questions/every-decision-is-enforced.md",
+      "ai-sdlc/responsibilities/red/repair-a-test.md",
+      "ai-sdlc/responsibilities/red/clean-up-tests.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/responsibilities/sessions/name-a-stuck-run.md",
+      "ai-sdlc/common-knowledge/staffing/observer-reports.md",
+      "ai-sdlc/responsibilities/merge/queue-a-merge.md",
+      "ai-sdlc/common-knowledge/claiming/pickable.md",
+      "ai-sdlc/responsibilities/heal/ask-a-person-to-approve-a-process-change.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/plan-review/check-the-file-list.md",
+        "missing": "how to review a plan whose listed files are all process paths, and which permission of a person it needs"
+      }
+    ]
+  }
+}
