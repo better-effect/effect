@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { noZodClassicInMiniRule } from '../../src/rules/no-zod-classic-in-mini.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 
 const NAME = 'no-zod-classic-in-mini';
@@ -16,6 +16,8 @@ const MIN_UNKNOWN =
 const MAX_LENGTH = 'schema.check(z.maxLength(n))';
 const MAX_BOUND = 'schema.check(z.lte(n))';
 const MAX_SIZE = 'schema.check(z.maxSize(n))';
+const MAX_UNKNOWN =
+  'schema.check(z.maxLength(n)) on a string and an array, schema.check(z.lte(n)) on a number, a bigint and a date, schema.check(z.maxSize(n)) on a set, a map and a file';
 const OPTIONAL = 'z.optional(schema)';
 const NULLABLE = 'z.nullable(schema)';
 const DEFAULT = 'z._default(schema, value)';
@@ -271,7 +273,10 @@ const invalid: readonly InvalidCase[] = [
     '22',
     'each classic import next to mini is reported once',
     lines("import { z } from 'zod/mini';", "import 'zod';", "import { string } from 'zod/v4';"),
-    [beside('zod'), beside('zod/v4')],
+    [
+      reportAt('classicImportBesideMini', 2, 1, { source: 'zod' }),
+      reportAt('classicImportBesideMini', 3, 1, { source: 'zod/v4' }),
+    ],
   ),
   reported(
     '23',
@@ -500,6 +505,54 @@ const invalid: readonly InvalidCase[] = [
     'a chain converted in part still reports the rest',
     afterZ('export const name = z.string().check(z.maxLength(9)).min(1);'),
     [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '76',
+    'min on a mini bigint names gte',
+    afterZ('export const name = z.bigint().min(1n);'),
+    [method('min', MIN_BOUND)],
+  ),
+  reported(
+    '77',
+    'max on a mini bigint names lte',
+    afterZ('export const name = z.bigint().max(5n);'),
+    [method('max', MAX_BOUND)],
+  ),
+  reported(
+    '78',
+    'max on a mini array names maxLength',
+    afterZ('export const name = z.array(z.string()).max(1);'),
+    [method('max', MAX_LENGTH)],
+  ),
+  reported(
+    '79',
+    'max on a mini date names lte',
+    afterZ('export const name = z.date().max(new Date());'),
+    [method('max', MAX_BOUND)],
+  ),
+  reported(
+    '80',
+    'max on a mini map names maxSize',
+    afterZ('export const name = z.map(z.string(), z.number()).max(1);'),
+    [method('max', MAX_SIZE)],
+  ),
+  reported(
+    '81',
+    'max on a mini file names maxSize',
+    afterZ('export const name = z.file().max(1);'),
+    [method('max', MAX_SIZE)],
+  ),
+  reported(
+    '82',
+    'max after z.optional names every kind',
+    afterZ('export const name = z.optional(z.string()).max(1);'),
+    [method('max', MAX_UNKNOWN)],
+  ),
+  reported(
+    '83',
+    'max after .optional names every kind',
+    afterZ('export const name = z.string().optional().max(1);'),
+    [method('optional', OPTIONAL), method('max', MAX_UNKNOWN)],
   ),
 ];
 

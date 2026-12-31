@@ -7,7 +7,7 @@ import { noZodClassicInMiniRule } from '../../src/rules/no-zod-classic-in-mini.t
 import { preferZodMiniRule } from '../../src/rules/prefer-zod-mini.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 
 const NAME = 'prefer-zod-mini';
@@ -94,7 +94,10 @@ const invalid: readonly InvalidCase[] = [
     '11',
     'two classic imports are reported once each',
     lines("import { z } from 'zod';", "import { string } from 'zod/v4';"),
-    [classic('zod'), classic('zod/v4')],
+    [
+      reportAt('classicImport', 1, 1, { source: 'zod' }),
+      reportAt('classicImport', 2, 1, { source: 'zod/v4' }),
+    ],
   ),
   reported('12', 'a side-effect classic import is reported', "import 'zod';", [classic('zod')]),
   reported(
@@ -175,22 +178,27 @@ describe('prefer-zod-mini options and overlap', () => {
     });
     const loaded: unknown = plugin.rules;
     const rules = isRuleTable(loaded) ? loaded : {};
-    const messages = new Linter().verify(
-      lines("import { z } from 'zod/mini';", "import { string } from 'zod';"),
-      [
-        {
-          files: ['**/*.ts'],
-          languageOptions: { parser: tseslint.parser },
-          plugins: { h: { rules } },
-          rules: {
-            'h/no-zod-classic-in-mini': 'error',
-            'h/prefer-zod-mini': ['error', { validator: 'zod/mini' }],
-          },
-        },
-      ],
-      'sample.ts',
-    );
-    expect(messages.map((message) => message.ruleId)).toStrictEqual(['h/no-zod-classic-in-mini']);
+    const reportsOf = (miniImport: string) =>
+      new Linter()
+        .verify(
+          lines(miniImport, "import { string } from 'zod';"),
+          [
+            {
+              files: ['**/*.ts'],
+              languageOptions: { parser: tseslint.parser },
+              plugins: { h: { rules } },
+              rules: {
+                'h/no-zod-classic-in-mini': 'error',
+                'h/prefer-zod-mini': ['error', { validator: 'zod/mini' }],
+              },
+            },
+          ],
+          'sample.ts',
+        )
+        .map((message) => [message.ruleId, message.messageId, message.line]);
+    const onClassic = [['h/no-zod-classic-in-mini', 'classicImportBesideMini', 2]];
+    expect(reportsOf("import { z } from 'zod/mini';")).toStrictEqual(onClassic);
+    expect(reportsOf("import 'zod/mini';")).toStrictEqual(onClassic);
   });
 
   it('[PZM-16] [regression] valibot and an unknown key are rejected', () => {

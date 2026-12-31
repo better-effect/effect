@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
-import { configs, presets } from '../src/presets.ts';
+import { configs, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { PresetRules } from '../src/presets.ts';
 import {
   BACKLOG_IDS,
@@ -22,8 +22,8 @@ import { PRESET_NAMES, fullId, row } from './support/preset-rows.ts';
 const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (61) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(61);
+  it('[presets] recommended holds exactly the listed rules (63) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(63);
     expect(plainIDs(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -34,7 +34,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the eleven strict rows, all at error', () => {
     expect(plainIDs(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(72);
+    expect(Object.keys(presets.strict)).toHaveLength(74);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
@@ -46,7 +46,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
         ...MIGRATE_EXTRA,
       ]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(81);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(82);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
       new Set(['error']),
     );
@@ -198,5 +198,17 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(configs[name][0]?.rules[beside], name).toBe('error');
       expect(configs[name][0]?.rules[prefer], name).toStrictEqual([level, option]);
     }
+  });
+
+  it('[PZM-32] the strict and adopt oxlint renders give prefer-zod-mini the mini option and keep the airlock folder', () => {
+    const rendered = (name: 'strict' | 'adopt'): unknown => JSON.parse(renderOxlintPreset(name));
+    const entries = (level: 'error' | 'warn') => ({
+      rules: {
+        [fullId('prefer-zod-mini')]: [level, { validator: 'zod/mini' }],
+        [fullId('airlock-at-edges')]: [level, { airlockDirs: ['airlocks'] }],
+      },
+    });
+    expect(rendered('strict')).toMatchObject(entries('error'));
+    expect(rendered('adopt')).toMatchObject(entries('warn'));
   });
 });
