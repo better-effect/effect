@@ -244,12 +244,18 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
       name: '@better-effect/other',
       exports: { './package.json': './package.json' },
     });
+    const otherLikeCli = CLI_ROOTLESS_MANIFEST.replaceAll(
+      '@better-effect/cli',
+      '@better-effect/other',
+    );
     for (const folder of ['cli', 'demo']) {
       const root = tempDir('identity');
       const manifest = `packages/${folder}/package.json`;
       writeTree(root, { [manifest]: CLI_ROOTLESS_MANIFEST });
       expect(assertOk(await reportedPackages(root))).toStrictEqual([]);
       writeTree(root, { [manifest]: other });
+      expect(assertOk(await reportedPackages(root))).toStrictEqual([folder]);
+      writeTree(root, { [manifest]: otherLikeCli });
       expect(assertOk(await reportedPackages(root))).toStrictEqual([folder]);
     }
   });

@@ -167,17 +167,27 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
       `packages/${project}/package.json needs a name and a "types" entry in publishConfig.exports["."] or exports["."]`,
   );
 
-  const otherReport = async (mode: 'check' | 'write'): Promise<readonly string[]> => {
+  const otherManifest = JSON.stringify({
+    name: '@better-effect/other',
+    exports: { './package.json': './package.json' },
+  });
+
+  const otherLikeCli = CLI_ROOTLESS_MANIFEST.replaceAll(
+    '@better-effect/cli',
+    '@better-effect/other',
+  );
+
+  const otherReport = async (
+    mode: 'check' | 'write',
+    manifestBody: string,
+  ): Promise<readonly string[]> => {
     const messages: string[] = [];
     for (const project of ['demo', 'cli']) {
       const manifest = `packages/${project}/package.json`;
       const report = `packages/${project}/etc/other.api.md`;
       const contents = '## API Report File for "@better-effect/other"\n';
       const root = fixture(ONE, {
-        [manifest]: JSON.stringify({
-          name: '@better-effect/other',
-          exports: { './package.json': './package.json' },
-        }),
+        [manifest]: manifestBody,
         [report]: contents,
       });
       const result = await checkApiReport(root, project, mode);
@@ -192,11 +202,13 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
   };
 
   it('[AR-1538-6] check keeps another package report and requires types @DL-268', async () => {
-    expect(await otherReport('check')).toStrictEqual(missingTypes);
+    expect(await otherReport('check', otherManifest)).toStrictEqual(missingTypes);
+    expect(await otherReport('check', otherLikeCli)).toStrictEqual(missingTypes);
   });
 
   it('[AR-1538-7] write keeps another package report and requires types @DL-268', async () => {
-    expect(await otherReport('write')).toStrictEqual(missingTypes);
+    expect(await otherReport('write', otherManifest)).toStrictEqual(missingTypes);
+    expect(await otherReport('write', otherLikeCli)).toStrictEqual(missingTypes);
   });
 
   const unusable: readonly (readonly [

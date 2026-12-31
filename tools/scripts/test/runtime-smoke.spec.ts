@@ -255,8 +255,17 @@ describe('tools/runtime-smoke', () => {
     ).toHaveLength(1);
   });
 
-  const helperLoads = (bin: string | Readonly<Record<string, string>>): number => {
+  const localCommand = (directory: string, command: string): Readonly<Record<string, string>> => ({
+    [`${directory}/${command}`]: logged('command', "import './helper.js';"),
+    [`${directory}/helper.js`]: logged('helper'),
+  });
+
+  const helperLoads = (
+    bin: string | Readonly<Record<string, string>>,
+    files: Readonly<Record<string, string>>,
+  ): number => {
     const stageRoot = scratch();
+    const stagedAt = path.join(stageRoot, STAGE_PREFIX);
     const root = makeRoot([
       coreWith(),
       {
@@ -268,26 +277,33 @@ describe('tools/runtime-smoke', () => {
           exports: { './package.json': './package.json' },
           bin,
         },
-        files: {
-          'dist/main.js': logged('command', "import './helper.js';"),
-          'dist/helper.js': logged('helper'),
-        },
+        files,
       },
     ]);
     const report = smoke(root, NODE, { stageRoot });
     expect(report.exitCode).toBe(0);
-    const lines = readLog().filter((line) => line.label === 'command');
+    const staged = readLog().filter((line) => line.file.startsWith(stagedAt));
+    const lines = staged.filter((line) => line.label === 'command');
     expect(lines).toHaveLength(1);
-    expect(lines[0]?.file.startsWith(path.join(stageRoot, STAGE_PREFIX))).toBe(true);
-    return readLog().filter((line) => line.label === 'helper').length;
+    expect(lines[0]?.file.startsWith(stagedAt)).toBe(true);
+    return staged.filter((line) => line.label === 'helper').length;
   };
 
   it('[RS-1538-2] a string bin loads its local module without a files list', () => {
-    expect(helperLoads('./dist/main.js')).toBe(1);
+    expect(helperLoads('./dist/main.js', localCommand('dist', 'main.js'))).toBe(1);
+    expect(helperLoads('./bin/run.js', localCommand('bin', 'run.js'))).toBe(1);
   });
 
   it('[RS-1538-3] an object bin loads its local module once without a files list', () => {
-    expect(helperLoads({ first: './dist/main.js', second: './dist/main.js' })).toBe(1);
+    expect(
+      helperLoads(
+        { first: './dist/main.js', second: './dist/main.js' },
+        localCommand('dist', 'main.js'),
+      ),
+    ).toBe(1);
+    expect(
+      helperLoads({ first: './bin/run.js', second: './bin/run.js' }, localCommand('bin', 'run.js')),
+    ).toBe(1);
   });
 
   it('[RS-07] a blocking runtime that is not installed ends with exit code 2', () => {
