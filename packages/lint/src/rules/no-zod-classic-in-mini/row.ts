@@ -8,7 +8,7 @@ export const row: CatalogueRow = Object.freeze(
     severity: 'error',
     needs: 'syntax',
     goal: 'A file that uses `zod/mini` uses no classic zod import and no classic zod method (DL-104)',
-    fix: 'none',
+    fix: 'fix',
     engine: 'L1',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
     docRow: 'lint-and-tooling-plan §3.2e #66',
