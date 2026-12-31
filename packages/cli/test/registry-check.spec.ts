@@ -9,7 +9,8 @@ import type {
   RegistryClient,
   RegistryFinding,
 } from '../src/registry-check.ts';
-import { THIRD_PARTY_ADDITIONS, ZOD_RANGE, planDependencies } from '../src/deps.ts';
+import { ZOD_RANGE } from '../src/deps-types.ts';
+import { THIRD_PARTY_ADDITIONS, planDependencies } from '../src/deps.ts';
 import { valueOfOp } from './support/op-value.ts';
 import { cleanupProjects, makeProject, projectInfo } from './support/project.ts';
 
