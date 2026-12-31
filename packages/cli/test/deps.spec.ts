@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { attempt } from '../src/airlocks/attempt.ts';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource } from '../src/deps-types.ts';
 import type { Exec, Ports } from '../src/ports.ts';
@@ -82,8 +83,8 @@ function changeWith(fields: Readonly<Record<string, string>>): unknown {
 }
 
 async function rejectionOf(run: Promise<unknown>): Promise<Error | undefined> {
-  const [settled] = await Promise.allSettled([run]);
-  const reason: unknown = settled.status === 'rejected' ? settled.reason : undefined;
+  const result = await attempt(async () => await run);
+  const reason: unknown = result.kind === 'failure' ? result.error : undefined;
   return reason instanceof Error ? reason : undefined;
 }
 
