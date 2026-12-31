@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261231T191225Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Red review round 3: changes requested, 2 critical findings, both from the latest change. (1) After the merge of main, four preset size pins do not count the new rule, and presets-oxlint expects prefer-zod-mini, which the preset leaves out. (2) RAT-07-7 and RAT-07-8 expect one report for two safe uses. Five of six round 2 findings are fixed; the sixth is fixed in purpose, with a wrong report count. No plan gap.",
+  "verification": "Read the rule, codemod and template specs, the diff, inputs/test-report.md (22 specs at 2a0ce432 and again merged with main, same counts) and the logs 16 and 38. Criteria: 1 pricing example gives the exact text: RAT-01 to 04, 11, 12, 16, 22, 28 fail as planned. 2 a mixed file stays with one report per use: RAT-05 to 08, 17, 20, 21, 24, 26, 27 fail as planned; RAT-07-7 and 07-8 list one report for two uses (by reading). 3 exact totals: FRG-03 to 07 fail, no generated file. 4 upgrade on two files: FRG-01, 08, 09, 11, 13 to 16 fail on the missing template or rejection. 5 an existing file stays: FRG-02 fails with an empty list. 6 report target OS-15: RAT-18 gets unmapped, RAT-19 no rows. 7 unrelated Fraction: RAT-13, 23, 29, 30, FRG-10, 12 pass as [regression]. 8 full check: not shown, 10 PR checks pending. Rule spec: 120 of 120 fail; the printed failures are NotImplemented. Presets: logs 16 and 38 show migrate-rational and prefer-zod-mini missing from the JSON preset; the JSON holds 80 entries today and the preset 82 rules, so the pins 80, 80, 80 and 82 cannot hold after GREEN adds a rule. The proposed fixes were not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md"
+    ],
+    "offPath": []
+  }
+}
