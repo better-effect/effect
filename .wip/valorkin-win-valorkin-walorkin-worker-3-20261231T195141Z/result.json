@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261231T195141Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Round 4 finding fixed at bc77646c: TR-13 expects 22 recipes. It fails at RED with 21. No case added, removed or renamed. Handed to red review.",
+  "verification": "Read: the round 4 verdict, generate.ts (21 TEMPLATES entries on merged head 585b18ae), and test-report-r1-4.md, a run of 7 specs on that head with the edit. Scenarios, expected result, evidence: (1) pricing example is rewritten to the generated imports: RAT-01-04, 07, 11, 12, 16, 22, 28 fail on stub/unchanged calls. (2) mixed safe/unsafe uses stay with a report each: RAT-05-08, 17, 20, 21, 24, 26, 27 fail on stub/missing reports. (3) exact fraction maths: FRG-03-07 fail, no generated file. (4) upgrade writes one file with the used functions: FRG-01, 08, 09, 11, 13-16 fail. (5) edited file is kept: FRG-02 fails, empty list. (6) report shows OS-15 generated: RAT-18 unmapped, RAT-19 no rows. (7) own Fraction is untouched: RAT-13, 23, 29, 30, FRG-10, 12 pass as regressions. Items 1-7 are from the round 4 verdict's runs at 62d7474b, not rerun by me. (8) pins hold after the feature: in the new report TR-13 gets 21 vs 22, EV-04 and DL-166 80 vs 81, two preset lists miss migrate-rational, FM-08 gets main's old hash f2bdd217, CLB-1 objects only to the migrate-rational row.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/red/hand-off-failing-tests.md"],
+    "offPath": []
+  }
+}
