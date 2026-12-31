@@ -9642,6 +9642,7 @@ A policy is a plain function `(info) => delayMs | undefined` (CONVENTIONS "polic
 | Policies | `Policy`, `PolicyInfo`, `exponential`, `ExponentialOptions`, `jitter`, `maxElapsed`, `Spacing` | G2 §5.1, PT-20, ⚑ D-52 |
 | Failover across deps | `fallback`, `FallbackStep`, `FallbackOptions`, `StepDeps`, `StepUnavailable`, `ProvidedBy`, `ProvidedByAll`, `FactoryFailure` | N-C09-01, ⚑ D-52 |
 | Observing attempts | `AttemptEvent`, `AttemptPosition` (`onAttempt` option) | DL-375, G2 RT-03 |
+| Circuit breaking | `breaker`, `BreakerOptions`, `BreakerRecord`, `BREAKER_DEFAULTS`, `CircuitOpen` | DL-73, DL-101, DL-171 |
 
 ### What the package does not own
 
@@ -9649,7 +9650,6 @@ A policy is a plain function `(info) => delayMs | undefined` (CONVENTIONS "polic
 |---|---|---|
 | Deadlines | `@better-effect/core` `timeout(op, ms)` | CC-02; `retry(timeout(op, ms))` gives each run its own deadline, `timeout(retry(op), ms)` bounds the whole loop |
 | Cron schedules | The platform scheduler (Lambda/EventBridge, Workers Cron Triggers, Kubernetes CronJob) or a cron library such as `croner` (MIT) driving `run(op, deps)`; a "next occurrence" policy recipe on "Retry and repeat" | ⚑ D-22 / Q-C08-08 |
-| Circuit breaker | Recipe over a breaker library such as `cockatiel` (MIT) with the docs-defined tag `CircuitOpen` | ⚑ D-22 / Q-C22-02 |
 | Rate limiter | Recipe: an in-process limiter (`p-limit`, `bottleneck`, both MIT) or a shared limiter library; docs-defined tag `RateLimitExceeded { key, retryAfter }`, `retryAfter` in ms | ⚑ D-22 / Q-C22-03 |
 | `Retry-After` parsing | Recipe `parseRetryAfter(value, nowMs)` in the HTTP client recipe R-05 (`airlocks/http.ts`): it puts the hint, in ms, on the typed failure as `retryAfter`. Honouring it is this package's job (S-schedule-04, `retryAfter` option, DL-33) | ⚑ D-55; parsing stays recipe content; the field name is ⚑ Q-API-schedule-08 |
 | Attempt number inside the op body | Not exposed; pass it through a closure; durable engines expose their own | ⚑ D-12 / Q-C31-02 |
@@ -9755,6 +9755,7 @@ The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`
  * and a flat limiter error (DL-86); they are declared in section 9 below.
  */
 import type { AnyOp, Deps, ErrorOf, Op, Intersect, NameOf, NamedError, ValueOf, Idempotent } from "./core.js";
+import type { KeyValueStore } from "./cache.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Policies: plain functions of the decision info
@@ -10066,13 +10067,22 @@ export declare function fallback<
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Shared state of breakers and limiters (and of memo, DL-112): `get` / `set` by key, per-key
- * prefix chosen by the caller. The default is in memory; the Redis recipe package
- * (`@better-effect/redis`, node-redis on Node, DL-86) provides the shared one (DL-82). `ttl` is in ms.
+ * The state of one breaker as plain JSON, as a store holds it under `key`. The store is the one port
+ * `KeyValueStore` (`get` / `set` / `delete`, DL-171): a `Map` or a Keyv instance fits.
+ * A stored value that is no such record counts as a closed breaker with no failures.
  */
-export interface KeyValueStore {
-  get(key: string, signal?: AbortSignal): Promise<string | undefined>;
-  set(key: string, value: string, options?: { readonly ttl?: number; readonly signal?: AbortSignal }): Promise<void>;
+export interface BreakerRecord {
+  readonly state: "closed" | "open" | "half-open";
+  /** Grows with each change of state, so a late call of an older period changes nothing. */
+  readonly period: number;
+  /** Failures in a row while closed. */
+  readonly failures: number;
+  /** Clock time in ms of the last opening. */
+  readonly openedAt: number;
+  /** Trials that succeeded while half-open. */
+  readonly successes: number;
+  /** Clock time in ms at which the slot of each running trial is free again. */
+  readonly trials: readonly number[];
 }
 
 /** Named defaults of the breaker (CC-15). Decided 1 Dec (DL-89, Q-CB-02); migration writes Effect's explicit values. */
@@ -10081,37 +10091,48 @@ export declare const BREAKER_DEFAULTS: {
   readonly failureThreshold: 5;
   /** Ms the breaker stays open before a half-open trial. */
   readonly open: 30000;
-  /** Calls let through while half-open. */
+  /** Trials that must all succeed to close the breaker. */
   readonly halfOpenTrials: 1;
 };
 
-/** Options of `breaker` (DL-101). Every field has a named default; durations are ms numbers (DL-111). */
-export interface BreakerOptions<K extends string = string> {
+/**
+ * Options of `breaker` (DL-101, DL-171). The three limits have named defaults; durations are ms numbers (DL-111).
+ * Without a store, each `breaker(…)` value owns its state and takes no `key`.
+ * With a `store`, `key` is required, and the breakers over one store and key share one state. The Redis recipe
+ * package (`@better-effect/redis`, node-redis on Node, DL-86) provides a shared store (DL-82).
+ * When the store fails, the breaker counts in memory until the store answers again (DL-171).
+ */
+export type BreakerOptions = {
   readonly failureThreshold?: number;
   readonly open?: number;
   readonly halfOpenTrials?: number;
-  /** One breaker state per key; default: one shared state. */
-  readonly key?: K;
-  /** Default: in memory. */
-  readonly store?: KeyValueStore;
-}
+} & (
+  | { readonly store?: undefined; readonly key?: undefined }
+  | { readonly store: KeyValueStore<BreakerRecord>; readonly key: string }
+);
 
-/** The failure a breaker adds while open: flat, `name` `CircuitOpen` (DL-101). `retryAfter` is in ms. */
+/**
+ * The failure of a call that the breaker rejects: flat, `name` `CircuitOpen` (DL-101). `retryAfter` is in ms:
+ * the time left while open, rounded up, and `0` while half-open with every trial slot taken (DL-171).
+ * `key` is there only when the breaker has a store.
+ */
 export declare class CircuitOpen extends Error implements NamedError<"CircuitOpen"> {
-  constructor(fields: { readonly key: string; readonly retryAfter: number });
+  constructor(fields: { readonly retryAfter: number; readonly key?: string; readonly message?: string });
   readonly name: "CircuitOpen";
-  readonly key: string;
+  readonly key?: string;
   readonly retryAfter: number;
   toJSON(): { readonly name: "CircuitOpen"; readonly [field: string]: unknown };
 }
 
 /**
  * Wraps an op in a circuit breaker: `breaker({ failureThreshold, open, halfOpenTrials, key, store })(op)`.
- * Closed → open after `failureThreshold` consecutive typed failures or defects; open → fails at
- * once with `CircuitOpen` until the `open` period passed; half-open → `halfOpenTrials` calls decide.
- * Aborts do not count. One breaker library per project: lint `no-mixed-breakers` (DL-95).
+ * Closed → open after `failureThreshold` typed failures or defects in a row; open → fails at once with
+ * `CircuitOpen` until the `open` period passed; half-open → all `halfOpenTrials` trials must succeed to
+ * close it, and one failed trial reopens it for a fresh `open` period (DL-171).
+ * An abort does not count and frees its trial slot. Ops wrapped by one `breaker(…)` value share its state;
+ * there is no module-level state. One breaker library per project: lint `no-mixed-breakers` (DL-95).
  */
-export declare function breaker(options?: BreakerOptions): <O extends AnyOp>(op: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
+export declare function breaker(options?: BreakerOptions): <O extends AnyOp>(target: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
 
 /** Options of `limiter` (DL-101). Token bucket by default (DL-81). */
 export interface LimiterOptions {
@@ -10122,7 +10143,7 @@ export interface LimiterOptions {
   /** One budget per key; default: one shared budget. */
   readonly key?: string;
   /** Default: in memory. */
-  readonly store?: KeyValueStore;
+  readonly store?: KeyValueStore<string>;
   /**
    * Counting algorithm. Default `"token-bucket"` (DL-81). Code migrated from Effect is written
    * with `"fixed-window"`, Effect's default, marked `@deprecated` (DL-121, DV-40).
@@ -10157,8 +10178,9 @@ export declare function limiter(options: LimiterOptions): <O extends AnyOp>(op: 
 
 ### Compile-time guarantees pinned by fixtures
 
-`schedule.typetest.ts` holds 14 `@ts-expect-error` fixtures. Each line must stay an error:
+`schedule.typetest.ts` holds 15 `@ts-expect-error` fixtures. Each line must stay an error:
 
+- A `breaker` store needs a key, and a key needs a store (DL-171).
 - `retryOnError` accepts only failure names of the op's failure union (`"TimeoutLimitError"` on an op that cannot time out is an error).
 - Idempotency is a type (DL-48; G6 QS-45): `retry` and `fallback` around an op whose failures include core's `TimeoutLimitError` compile only when the op carries the `Idempotent` marker (`idempotent(op)`). The error reads "Expected 3 arguments" and names the missing argument `markTheOpIdempotent`. Handling `TimeoutLimitError` first (`recover`), or putting `timeout` outside `retry`, needs no marker.
 - A policy is typed by the op: `info.error` is `E | undefined`, `info.value` is `A | undefined` (⚑ D-52 / Q-P03-06). A typo in a field of the failure is a compile error, and a policy written for fewer failures than the op produces is rejected (the type parameter is the op itself, `retry<O extends AnyOp>`, and the options are typed from `ValueOf<O>` / `ErrorOf<O>`, so the error lands on the policy, not on the op). The same form makes `retry(transaction(body), { retryOnError: isTransient })` infer when the op is built inline by a generic factory (consistency pass, 29 Nov; the earlier `<A, E, R>` + `NoInfer` signature fixed `A`, `E`, `R` to `unknown` there on tsc 5.9.3 and 7.0.2, reported as Q-API-sql-14 and Q-API-ai-12; fixture "inline generic op" in `schedule.typetest.ts`). `repeat` and `fallback` use the same form.
@@ -10242,7 +10264,7 @@ These statements belong to another package or to a docs recipe; they are listed 
 | Retry advice in the AI recipes | B-AiError-ai01-02, B-AiError-ai01-05, B-AiError-ai01-08 | AI airlock recipe R-07, `airlocks/ai.ts` (no package, DL-05; behaviour ⚑ D-58) | S-schedule-01, S-schedule-06; the policy reads `error.retryAfter` (generic policy, ⚑ D-52) |
 | HTTP client recipes | B-HttpClient-http01-18, B-HttpClient-http01-19, B-HttpClient-http01-21, B-Headers-http01-01 | HTTP client recipe R-05, `airlocks/http.ts` (⚑ D-55); B-HttpClient-http01-19 holds as written since DL-33 (no default wait, hint honoured) | S-schedule-01, S-schedule-04, S-schedule-06 (`retryIf` returns the last value), BP-01 |
 | Rate-limiter recipe | B-HttpClient-http01-23, B-HttpClient-http01-24, B-HttpClient-http01-25, B-HttpClient-http01-26, B-HttpClient-http01-27, B-HttpClient-http01-28, B-RateLimiter-misc01-01, B-RateLimiter-misc01-02, B-RateLimiter-misc01-03, B-RateLimiter-misc01-04 | docs recipe, stays open under ⚑ D-22 / Q-C22-03 (Q-B-http01-15, Q-B-misc01-10) | S-schedule-01 (`times` counts retries in B-HttpClient-http01-27) |
-| Circuit-breaker recipe | B-HttpClient-http01-29, B-HttpClient-http01-30, B-HttpClient-http01-31, B-CircuitBreaker-misc01-01, B-CircuitBreaker-misc01-02, B-CircuitBreaker-misc01-03, B-CircuitBreaker-misc01-04, B-CircuitBreaker-misc01-05, B-CircuitBreaker-misc01-06, B-CircuitBreaker-misc01-07, B-CircuitBreaker-misc01-08 | docs recipe over `cockatiel`, stays open under ⚑ D-22 / Q-C22-02 (Q-B-http01-14, Q-B-misc01-07..09) | S-schedule-06 (`CircuitOpen` is not retried unless listed in `retryOnError`) |
+| Circuit breaker | B-CircuitBreaker-misc01-01, B-CircuitBreaker-misc01-03, B-CircuitBreaker-misc01-04, B-CircuitBreaker-misc01-06; the HTTP rows B-HttpClient-http01-29, B-HttpClient-http01-30, B-HttpClient-http01-31 stay open (Q-B-http01-14) | `breaker` of this package (DL-73, DL-101, DL-171; listed here until an S rule cites them); B-CircuitBreaker-misc01-02, -05, -07 and -08 are not applicable | the declarations of `breaker` in §3 |
 | Retry around wire and pools | B-LayerRef-coreconc02-01, B-Pool-coreconc02-11 | `@better-effect/wire` `lazy()`; pool (⚑ D-46) | S-schedule-08 (each run is a fresh call) |
 | Retrying a SQL transaction | B-transaction-misc02-09 | SQL transaction recipe R-04, `airlocks/sql.ts` (no package, DL-05; behaviour ⚑ D-57; Q-B-misc02-11) | S-schedule-06, S-schedule-08; re-spell `retryIf: isTransient` (an error predicate) as `retryOnError: isTransient` |
 | Stream-level retry recipe | B-Stream-coreconc04-60 | `@better-effect/stream` docs recipe (Q-B-coreconc04-09) | S-schedule-03 (policy called with `attempt` from 1) |
@@ -10274,7 +10296,7 @@ These statements were written for another answer than the one used here. The beh
 |---|---|---|
 | (the op's own failures) | `retry`, `repeat` and `fallback` add no failure of their own | — |
 | `StepUnavailable` | A `fallback` step's deps factory rejected and no later step succeeded | `step: number`, `cause: unknown` (⚑ Q-API-schedule-06) |
-| `CircuitOpen { key, state?, retryAfter? }` | Not exported: defined on the docs recipe page (⚑ D-22, Q-B-misc01-07) | — |
+| `CircuitOpen` | `breaker` rejects a call: it is open, or half-open with every trial slot taken (DL-101, DL-171) | `retryAfter: number` in ms, `key?: string` (only with a store) |
 | `RateLimitExceeded { key, retryAfter }` | Not exported: defined on the docs recipe page (⚑ D-22) | — |
 
 ### Thrown (defects, never in `E`)
@@ -10510,7 +10532,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 |---|---|---|---|
 | D-52 | Q-P03-06, Q-P03-07, Q-C01-03, Q-U-P02-40, Q-U-P02-41, Q-B-coreconc01-08, Q-B-coreother02-06..10, Q-B-coreconc03-11 | Generic `Policy<E, A>`; `times` counts retries everywhere; `repeat` has `until` and may be unbounded; events carry `attempt`, `step`, `stepAttempt`, `delay` and a distinct `aborted`; non-retryable is final in `fallback`; full jitter | Option b (`times` = total runs): S-schedule-01, -02, -13 and every example change by one; option c: `PolicyInfo` loses its type parameters and recipes need casts |
 | D-12 | Q-C08-13, Q-C31-02 | `attempt` from 1; body cannot see it | 0-based: `exponential` formula becomes `base * factor ** attempt`; events and spans shift by one |
-| D-22 | Q-C08-08, Q-C22-02, Q-C22-03, Q-B-coreother02-03 | No cron, breaker or limiter in this package; recipes with docs-defined tags | Option b adds `breaker(op, …)` and `rateLimit(op, …)` with their failure classes (no export limit, DL-356); option c adds one cron policy |
+| D-22 (**breaker and limiter parts decided, DL-73, DL-81**) | Q-C08-08, Q-C22-02, Q-C22-03, Q-B-coreother02-03 | No cron in this package; `breaker` and `limiter` ship here (DL-101, DL-171) | Option c adds one cron policy |
 | D-09 | Q-C10-05 | `info.random()` from the run's random source | Without ambient random, `jitter` needs a `random` option and seeded tests pass it explicitly |
 | D-11 | Q-P03-04, Q-C08-05 | Waits and `elapsed` use the context clock (`monotonic` when present) | Real timers only: `fakeClock` tests of every S rule with a delay need real waiting |
 | D-01 | Q-C08-12, Q-U-P02-03 | Event kinds mirror `Result` | Other outcome kinds rename the event kinds |
@@ -10528,7 +10550,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | Q-API-schedule-01 (**spacing part decided 29 Nov evening, DL-33: no wait by default**) | Defaults of `retry`. Decided: no spacing unless `delay` or `policy` is given; `times` = extra tries. Still open: the default number of extra tries when `times` is left out | 3 (CC-06 says every retry is bounded) | Another number changes only S-schedule-01 text; an unbounded default would contradict CC-06 |
 | Q-API-schedule-09 (new, pass 4) | How does the DL-48 guard report a missing `idempotent` marker? An intersection on the op parameter (`O & Idempotent`) broke inference for ops built inline by a generic factory (tsc 5.9.3 and 7.0.2) | A rest argument that no value can fill, named `markTheOpIdempotent` (the pattern core's `recover` uses for unknown keys); message "Expected 3 arguments" | A branded error type on the options argument; or lint only (weaker than DL-48) |
 | Q-API-schedule-10 (new, pass 4) | The guard keys on core's `TimeoutLimitError` being in the op's failures. `mapError` can rename a `TimeoutLimitError` and so hide it; a `timeout(…, { orElse })` has no `TimeoutLimitError` at all | Accepted: lint `no-instant-network-retry` and the docs cover the renamed case; with `orElse` nothing timed out is retried as a failure | Track "was timed out" as a second marker type that only `idempotent` clears |
-| Q-API-schedule-11 (new, 30 Nov) | DL-73 ships a circuit breaker in this package. Its API is not written: the factory name (a noun per C1), the options (trip rule, open duration as a number or policy function, rejection mode), the store interface, the typed rejection error's name and fields, and the named default constants. Which shape, and do our defaults copy Effect's (Q-CB-02)? | Write the declarations in the next API pass from DL-73 and the deviations check (QS-42). | — |
+| Q-API-schedule-11 (**decided**, DL-89, DL-101, DL-171) | DL-73 ships a circuit breaker in this package. Its API is not written: the factory name (a noun per C1), the options (trip rule, open duration as a number or policy function, rejection mode), the store interface, the typed rejection error's name and fields, and the named default constants. Which shape, and do our defaults copy Effect's (Q-CB-02)? | None: the declarations of `breaker` in §3 hold the decided shape (DL-89, DL-101, DL-171). The proposal before it was to write them in the next API pass | — |
 | Q-API-schedule-08 (new, propagation pass) | How `retry` finds the `Retry-After` hint that DL-33 says it honours | The option `retryAfter?: false \| ((error) => number \| undefined)`; default: the failure's own `retryAfter` field (the name the HTTP client recipe and the AI recipe already use); the wait is the larger of hint and spacing; no cap | A cap (`maxRetryAfter`, named default) so a hostile or broken server cannot park a caller for an hour; or no default reader (the hint is honoured only when `retryAfter` is given) |
 | Q-API-schedule-02 | `exponential({ base, factor, max })` in older snippets: is `max` a count or a delay cap? | Drop `max`; the cap is `maxDelay`, the count is `times` | Keeping `max` as a count duplicates `times` (DL-04) |
 | Q-API-schedule-03 | G2 RT-03 says `withSpan('charge', retry(…))` yields one span per attempt. Should `retry` create spans (an optional dependency on `@opentelemetry/api`), or is the spelling `retry(withSpan('charge.attempt', op))` with the parent span outside? | The latter: zero dependencies; the attempt number reaches the span through `onAttempt` if wanted; RT-03 wording to fix | `retry` gains an optional peer and reads the active span from the context (⚑ D-42) |
@@ -10558,18 +10580,18 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 - BP-04 Full jitter can produce a near-zero first delay. That is the intended thundering-herd protection of PT-20 (opt-in since DL-33) but surprises people reading logs; a band recipe exists for those who want a floor. Source type: R5 D-52 reasoning and Zephyr PT-20 (not readable from `ref/`, to check in G8).
 - BP-05 An unbounded `repeat` is allowed only because a signal ends it. A `repeat` run with `run(op)` and no signal never ends; the lint rule for floating ops (⚑ D-37) cannot see this. Source type: this spec.
 - BP-06 `fallback` re-runs the whole op on each step; output already pushed to a consumer is not retracted (S-schedule-08). Stream consumers that must not duplicate use `retryOnError: () => items.length === 0`. Source type: behaviour spec (B-ExecutionPlan-coreother02-10, -11).
-- BP-07 The cron, breaker and rate-limiter recipes carry their own behaviour rows (B-http-01, B-misc-01); they stay open under ⚑ D-22 and are not part of this package's conformance suite. Source type: R5 D-22 and behaviour spec.
+- BP-07 The cron and rate-limiter recipes carry their own behaviour rows (B-http-01, B-misc-01); they stay open under ⚑ D-22 and are not part of this package's conformance suite. The rows of `breaker` are decided (DL-73, DL-171). Source type: R5 D-22 and behaviour spec.
 - BP-08 Behaviour coverage was computed from the batches finished when this file was built (§ Self-check); a later batch that targets `@better-effect/schedule` must be added to §4. Source type: job state.
 
 ## Self-check (APISPEC.md)
 
 - Conversion-ledger rows that target `@better-effect/schedule` (disposition core / package / new-in-be / adapter, target naming the package or one of its exports, or a row of a module this package replaces): **68** (package 52, new-in-be 15, core 1) in 15 upstream modules; 26 name the package explicitly. In the migration map: 68. **Missing: 0.** Rows without an export assignment: 0. Rows to re-spell: 3.
-- Behaviour rows (`spec` or `open`) whose `beTarget` names `@better-effect/schedule`: **55**. Cited by an S rule: 39. Listed under "Not covered (why)": 16. **Missing: 0**. Cited although owned by another package: 0.
+- Behaviour rows (`spec` or `open`) whose `beTarget` names `@better-effect/schedule`: **59**. Cited by an S rule: 39. Listed under "Not covered (why)": 16. Rows of `breaker`, listed in the table of §4: 4. **Missing: 0**. Cited although owned by another package: 0.
 - Out-of-package statements listed (§4): 35. B-ids cited that do not exist in a behaviour ledger: 0. S rules without a B-id: 1. References to an S rule that does not exist: 0. Statements marked "(re-base)": 10.
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - S rules: **18**.
-- Runtime exports in `schedule.d.ts`: **15** (no export limit, DL-356). Type-only exports: 20. Surface table vs `.d.ts` mismatch: 9 (BREAKER_DEFAULTS, CircuitOpen, breaker, RateLimitExceeded, limiter, RetrySafe, KeyValueStore, BreakerOptions, LimiterOptions).
-- `tsc -p phase2/scripts/consistency/tc/schedule.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files schedule.d.ts schedule.typetest.ts schedule.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 14.
+- Runtime exports in `schedule.d.ts`: **15** (no export limit, DL-356). Type-only exports: 20. Surface table vs `.d.ts` mismatch: 9 (BREAKER_DEFAULTS, CircuitOpen, breaker, RateLimitExceeded, limiter, RetrySafe, BreakerRecord, BreakerOptions, LimiterOptions).
+- `tsc -p phase2/scripts/consistency/tc/schedule.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files schedule.d.ts schedule.typetest.ts schedule.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 14 at that run, 15 since #4415.
 
 ---
 <!-- file: phase2/api/schema.md -->
@@ -13957,12 +13979,12 @@ Behaviour statements of other packages use `fakeClock`, `fakeDeps`, `seeded`, `a
 | @better-effect/cache | B-Cache-coreconc01-{02, 04, 10, 14}; B-WorkloadIdentity-ai04-01 (5) |
 | @better-effect/core | B-Clock-coreconc01-02; B-Effect-coreconc01-{02, 14, 16, 21, 24, 27, 44}; B-Effect-coreconc02-{03–07}; B-FiberSet-coreconc02-05; B-SchemaTransformation-schema03-01 (15) |
 | @better-effect/opentelemetry | B-Tracer-coreother04-03 (1) |
-| @better-effect/schedule | B-Effect-coreconc01-{36, 43}; B-ExecutionPlan-coreother02-{04, 08}; B-Schedule-coreconc03-{02–04, 07} (8) |
+| @better-effect/schedule | B-CircuitBreaker-misc01-03; B-Effect-coreconc01-{36, 43}; B-ExecutionPlan-coreother02-{04, 08}; B-Schedule-coreconc03-{02–04, 07} (9) |
 | @better-effect/schema | B-SchemaParser-schema03-{08, 09}; B-SchemaParser-schema05-04 (3) |
 | @better-effect/stream | B-Stream-coreconc04-{22, 26, 28, 39, 43, 45, 47, 58, 60, 61} (10) |
 | @better-effect/sync | B-FiberHandle-coreconc02-{07, 09}; B-FiberMap-coreconc02-08; B-PartitionedSemaphore-coreconc04-01; B-Pool-coreconc02-{01, 13}; B-Semaphore-coreconc04-01; B-Stream-coreconc04-38 (8) |
 | @better-effect/wire | B-LayerMap-coreconc02-{02, 04}; B-RcMap-coreconc03-{04, 14, 15}; B-RcRef-coreconc03-{01, 07}; B-Resource-coreother04-{02, 04}; B-ScopedCache-coreconc03-{09, 35, 46}; B-wire-misc02-01 (13) |
-| recipe or docs snippet (no package) | B-AiError-ai01-05; B-CircuitBreaker-misc01-03; B-Cron-coreother02-06; B-HttpApiBuilder-http02-07; B-HttpApiClient-http02-12; B-HttpClient-http01-{19, 20, 24}; B-McpServer-ai03-13; B-McpTest-ai03-02; B-RateLimiter-misc01-02; B-Schema-schema03-10; B-SchemaParser-schema06-01; B-VariantSchema-schema06-02; B-rateLimit-misc02-02 (15) |
+| recipe or docs snippet (no package) | B-AiError-ai01-05; B-Cron-coreother02-06; B-HttpApiBuilder-http02-07; B-HttpApiClient-http02-12; B-HttpClient-http01-{19, 20, 24}; B-McpServer-ai03-13; B-McpTest-ai03-02; B-RateLimiter-misc01-02; B-Schema-schema03-10; B-SchemaParser-schema06-01; B-VariantSchema-schema06-02; B-rateLimit-misc02-02 (14) |
 
 ## 5. Errors
 
