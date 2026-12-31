@@ -121,7 +121,7 @@ const REVIEW_READS: Readonly<Partial<Record<WorkState, string>>> = Object.freeze
   'red-review':
     '<your evidence: the specs that you read, and the counts and the error types in inputs/test-report.md>',
   'code-review':
-    '<your evidence: the files of the diff that you read, the counts in inputs/test-report.md, the verdicts in inputs/gate-logs/index.md>',
+    '<your evidence: the files of the diff that you read, the test checks of the head in inputs/pr-checks.json, the logs that inputs/gate-logs/index.md lists>',
 });
 
 function reviewExample(order: WorkOrder): Example {
@@ -365,7 +365,7 @@ function otherLines(order: WorkOrder): readonly string[] {
   const other = otherOf(order);
   return [
     ...(other === undefined ? [] : [`- ${other}`]),
-    '- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.',
+    '- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, a `comment` with the marker `question`, or a `comment` with the marker `needs-a-person` and then `add-label` with `wait:owner`.',
     ...(order.state === 'decide'
       ? []
       : [

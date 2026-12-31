@@ -5,11 +5,13 @@ export { worktreeStamp } from './tree-stamp.ts';
 export { answerRequests } from './input-requests.ts';
 export type { PrepareContext } from './order-build.ts';
 export { isWorkOrder, jobResultProblems } from './order-schema.ts';
+export { ATTRIBUTES_FILE } from './planned-attributes.ts';
 export { askedOf, requestFilesOf } from './request-kinds.ts';
 export type { Answered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
 export { checkResult, decodeResult, problemsText, readResult } from './result.ts';
 export type { ResultContext, ResultProblem } from './result.ts';
-export { isChangeHandoff } from './result-change.ts';
+export { changeDigest, isChangeHandoff, isSettledHandoff } from './result-change.ts';
+export type { SettledChange } from './result-change.ts';
 export {
   BODY_MAX,
   RESULT_FILE_MAX,
@@ -24,13 +26,20 @@ export {
   NEVER_IDS,
   QUORUM_BODY_FILE,
   QUORUM_ISSUE_ID,
+  isDecisionIssue,
   neverLineOf,
+  optionsProblemOf,
   questionOf,
   quorumRewriteOf,
 } from './question-to-quorum.ts';
+export { withQuestionId } from './next-question.ts';
+export type { QuestionNumbers } from './next-question.ts';
+export { reservedNumbersOf } from './question-reserve.ts';
 export type { QuestionAt, QuorumInput, QuorumKeep, QuorumRewrite } from './question-to-quorum.ts';
 export { EVIDENCE_EFFECTS, exampleBodiesOf, exampleResultOf } from './result-example.ts';
-export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
+export { newQuestionRows } from './question-rows.ts';
+export type { QuestionRows } from './question-rows.ts';
+export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK, WAIT_LABEL } from './route.ts';
 export type { NoModelRoute } from './route.ts';
 export { parseWorkOrder } from './work-order-schema.ts';
 export { orderKindOf, orderRulesOf } from './order-rules.ts';

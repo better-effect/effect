@@ -6,14 +6,14 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 32 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
+ * Runtime exports: 34 (budget QG-01: 60; DL-79: development-only exports such as `liveOps` do not count).
  * Cap rule decided 1 Dec (DL-90, Q-P3-47): the cap counts runtime exports plus hand-written types
  * (about 52 together); the inferred helper types move to the subpath `@better-effect/core/types`
  * (re-exported by `core-types.d.ts`; 26 helper types, 21 hand-written types stay on the main entry).
  *
  * Voice decisions of 1 Dec 2026 (D1 DL-84 to DL-125), applied in this file:
  * - `Tagged` is renamed `NamedError` (DL-123); the instance type is `NamedError<'X'>`.
- * - `settle` is dropped; `settle` is the one way to observe an outcome (DL-91, D-01 / DL-113).
+ * - `asResult` is kept (DL-153 reverses DL-91); `settle` reports all four kinds (D-01 / DL-113).
  * - The op context carries `attempt` (DL-108) and `waitUntil(op)` (DL-102); `random()` is
  *   decided (DL-105).
  * - A bare `timeout` adds `TimeoutLimitError { ms }` (DL-114).
@@ -45,6 +45,7 @@
  *   first use (DL-62).
  * Count: 26 − the removed error class + `unwrap` + `idempotent` + 4 airlock constants = 31.
  * Voice decisions of 30 Nov afternoon: + `yieldNow` (DL-19, listed in G2, missing here until now) = 32 (DL-79).
+ * Decisions of 2 Dec: + `asResult` (DL-153) + `isTransient` (DL-169) = 34.
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -156,6 +157,13 @@ export interface RunOptions {
   readonly signal?: AbortSignal;
   readonly clock?: Clock;
   readonly random?: () => number;
+  /**
+   * The host's sink for detached work: `waitUntil(op)` of the op context hands it the promise of the
+   * work. `Wiring.waitUntil` of `@better-effect/wire` is one. Without a sink, `run` waits for the work.
+   */
+  readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+  /** The signal of detached work that a host sink takes (`Wiring.shutdown`): it aborts when the host stops. */
+  readonly shutdown?: AbortSignal;
 }
 
 /**
@@ -270,6 +278,8 @@ export interface OpContext<E, R> {
   /**
    * Which try this is, counted from 1 (tries made so far). The same number appears in spans.
    * Under `retry({ times: n })` the body sees 1 to n + 1 (`times` = extra tries).
+   * Nested work keeps it: an op started with `use` or `waitUntil` sees the attempt of its caller,
+   * and an inner `retry` counts its own tries from 1 (DL-210).
    * D-12 decided 1 Dec (DL-108), like p-retry's `attemptNumber`.
    */
   readonly attempt: number;
@@ -360,6 +370,9 @@ export declare const AIRLOCK_RETRY_FACTOR: 2;
 /** Upper bound of one wait, in ms (DL-54). */
 export declare const AIRLOCK_RETRY_MAX_DELAY_MS: 2000;
 
+/** Tells whether a failure carries the flag `transient: true` (DL-169). */
+export declare const isTransient: (failure: unknown) => boolean;
+
 /**
  * How an airlock retries its transient failures. Every field has a named default. Each wait is
  * `min(maxDelay, base * factor ** (try - 1))` with full jitter (a random value below it, PT-20),
@@ -393,27 +406,27 @@ export interface AirlockOptions<C> {
 export interface TransientAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   /**
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
-   * tried again, and these classes are removed from the returned op's failure type (DL-16).
+   * tried again (DL-16). These classes stay in the returned op's failure type.
    * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
    * lint `no-unsafe-transient` (error) checks the call sites. A SQL deadlock or serialization
    * failure is transient only on the airlock that wraps the whole transaction, never on a
    * statement-level one (DL-54, Q-P3-19 closed).
-   * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
-   *   from `E`, so this spec reports the last transient error as a defect (the original
-   *   classified object); a typed "exhausted" failure is the alternative.
+   * When the retries run out, the op returns the last classified failure as a typed failure
+   * (`err(last)`), exactly like `retry()`: no defect and no wrapper.
+   * Decided: DL-201 (Q-API-core-13 closed).
    */
   readonly transient: T;
   /**
    * How the transient classes are retried. Default: on, with the `AIRLOCK_RETRY_*` constants
    * (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s; DL-54, Q-P3-08 closed).
-   * `false` turns retry off: the listed classes then stay in the failure type, as if no list
+   * `false` turns retry off: the first classified failure is the result, as if no list
    * were given. Code migrated from Effect is written with `retry: false` (DL-56), because
    * Effect's promise wrapper does not retry.
    */
   readonly retry?: AirlockRetry;
 }
 
-/** The same list with retry switched off: nothing is repeated and nothing leaves the failure type. */
+/** The same list with retry switched off: nothing is repeated. */
 export interface NoRetryAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   readonly transient: T;
   readonly retry: false;
@@ -458,7 +471,7 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
 ): Airlock<C>;
 export declare function airlock<C, const T extends readonly TransientClass[]>(
   options: TransientAirlockOptions<C, T>,
-): Airlock<Exclude<C, InstanceType<T[number]>>>;
+): Airlock<C>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. NamedError failures
@@ -656,10 +669,18 @@ export declare function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, 
  * four kinds, so no `settle` is needed there (DL-27).
  * After observing an `aborted` outcome the caller should stop or re-check `signal.aborted`.
  *
- * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. `settle` was dropped
- * (DL-91, Q-P3-39; D-02 closed): `settle` covers it.
+ * D-01 decided 1 Dec (DL-113): combinator form, `await use(settle(sub))`. When only the typed
+ * failure matters, use `asResult` (DL-153).
  */
 export declare function settle<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
+
+/**
+ * Turns the typed failure of an op into a value. The returned op resolves `ok` with a `Result` of
+ * kind `ok` or `failure`; a defect or an abort of the wrapped op still rejects.
+ *
+ * In a body: `const r = await use(asResult(sub))`. Use `settle` to get all four kinds (DL-153).
+ */
+export declare function asResult<A, E, R>(op: Op<A, E, R>): Op<Result<A, E>, never, R>;
 
 /**
  * Lets an op finish even if the caller is aborted (N-C08-02). Inside, `signal` never aborts.

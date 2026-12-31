@@ -6,8 +6,9 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
+import { configs, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
@@ -324,5 +325,13 @@ describe('typed error rules', () => {
         ).toHaveLength(1);
       }
     }
+  });
+
+  it('[TE-771-1] [regression] unknownInEffectCatch: use-unknown-in-catch-callback-variable reports an untyped .catch parameter', () => {
+    const source = VIOLATIONS['catch-unknown.ts'] ?? '';
+    expect(source).toBe('export const handled = Promise.resolve(1).catch((error) => error);\n');
+    expect(sevenOnly(eslintFound({ 'catch-unknown.ts': source }))).toStrictEqual([
+      ['use-unknown-in-catch-callback-variable', 'catch-unknown.ts', 1, 50],
+    ]);
   });
 });

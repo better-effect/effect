@@ -48,6 +48,30 @@ export const NOW = 1_800_000_000_000;
 export const MODULES_FILE = `${WORKTREE}/node_modules/.modules.yaml`;
 export const MODULES_TEXT = 'layout: default';
 
+export function taskGraphText(
+  targets: Readonly<Record<string, string>>,
+  dependencies: Readonly<Record<string, readonly string[]>>,
+): string {
+  const commands = Object.entries(targets).map(([name, command]): [string, unknown] => [
+    name,
+    { options: { command } },
+  ]);
+  const edges = Object.entries(dependencies).map(([task, ids]): [string, unknown] => [
+    task,
+    ids.map((id) => ({ id })),
+  ]);
+  const names = [
+    ...Object.keys(targets).map((name) => `tools:${name}`),
+    ...Object.keys(dependencies),
+  ];
+  const rows = names.map((id): [string, unknown] => [id, { id }]);
+  const nodes = { tools: { data: { targets: Object.fromEntries(commands) } } };
+  const tasks = { tasks: Object.fromEntries(rows), dependencies: Object.fromEntries(edges) };
+  return JSON.stringify({ graph: { nodes }, tasks }, null, 2);
+}
+
+export const PLAIN_GRAPH = taskGraphText({ test: 'rstest run' }, { 'tools:test': [] });
+
 export function text(value: string | undefined): () => Op<string | undefined, StateError> {
   return () => async () => Promise.resolve(ok(value));
 }
@@ -57,6 +81,7 @@ export function rulesOf(patch: readonly ExecRule[] = []): readonly ExecRule[] {
     ...patch,
     { match: ['pnpm', 'preflight'], output: { stdout: GOOD_PREFLIGHT } },
     { match: ['git', 'rev-list'], output: { stdout: '' } },
+    { match: ['pnpm', 'nx', 'run-many', '-t', 'test,e2e'], output: { stdout: PLAIN_GRAPH } },
     { match: ['pnpm', 'nx'] },
     { match: ['node', 'clean-room'], output: { stdout: CLEAN_ROOM } },
     { match: ['node', '--conditions=@better-effect/source'] },

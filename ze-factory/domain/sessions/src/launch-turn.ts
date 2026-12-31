@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { RUN_FILES, tried } from '@better-effect/zf-model';
-import type { AgentStatus, StateError } from '@better-effect/zf-model';
+import type { AgentStatus, SlotRecord, StateError } from '@better-effect/zf-model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { patchSlot } from '@better-effect/zf-state';
 import { PROOF_POLL_MS, runFile } from './launch-kit.ts';
@@ -21,11 +21,22 @@ export function tookTurn(agent: Agent | undefined, base: number | undefined): bo
   return base !== undefined && agent.turn > base;
 }
 
+export function sameOccupant(record: SlotRecord | undefined, agent: Agent): boolean {
+  return record?.terminal?.address === agent.address && record.harness === agent.kind;
+}
+
+export function sameTarget(deps: LaunchDeps, target: Target, agent: Agent): boolean {
+  const record = recordOf(deps, target.slot);
+  const runId = target.mode.kind === 'order' ? target.key : target.mode.followUp.runId;
+  return record?.run?.runId === runId && sameOccupant(record, agent);
+}
+
 export function agentNow(deps: LaunchDeps, target: Target): Op<AgentNow> {
   return op('launch-agent-now')(async (ctx): Promise<AgentNow> => {
     const found = await ctx.use(tried(deps.core.agent(target.slot)));
     if (!found.ok) return { kind: 'unread', code: found.error.code };
-    if (found.value === undefined) return { kind: 'lost' };
+    if (found.value === undefined || !sameTarget(deps, target, found.value))
+      return { kind: 'lost' };
     if (tookTurn(found.value, deps.memory.turnAtSend.get(target.key))) return { kind: 'turn' };
     return { kind: 'still', status: found.value.status };
   });
@@ -33,12 +44,9 @@ export function agentNow(deps: LaunchDeps, target: Target): Op<AgentNow> {
 
 export function waitTurn(deps: LaunchDeps, target: Target, window: number): Op<Turn> {
   return op('launch-wait-turn')(async (ctx): Promise<Turn> => {
-    const { slot } = target;
-    const base = deps.memory.turnAtSend.get(target.key);
     for (let at = 0; at <= window; at += PROOF_POLL_MS) {
-      const found = await ctx.use(tried(deps.core.agent(slot)));
-      if (found.ok && found.value === undefined) return 'lost';
-      if (tookTurn(found.ok ? found.value : undefined, base)) return 'turn';
+      const current = await ctx.use(agentNow(deps, target));
+      if (current.kind === 'turn' || current.kind === 'lost') return current.kind;
       if (at + PROOF_POLL_MS <= window) {
         await deps.clock.sleep(PROOF_POLL_MS, { signal: ctx.signal });
       }

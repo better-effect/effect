@@ -1,8 +1,18 @@
 export {
   DEFAULT_FAKE_CLOCK_START,
-  expectFailure,
-  expectOk,
+  Unimplemented,
+  assertFailure,
+  assertOk,
   fakeClock,
+  fakeDeps,
   fakeIds,
+  fakeRandom,
 } from '@better-effect/test';
-export type { FakeClock, FakeClockOptions, FakeIdsOptions } from '@better-effect/test';
+export type {
+  FakeClock,
+  FakeClockOptions,
+  FakeDepsInput,
+  FakeIdsOptions,
+  FakeRandomOptions,
+  TestAssertionError,
+} from '@better-effect/test';

@@ -4,16 +4,11 @@ import { CORE_CODES, CoreError, freshTiming, StateError, valueOp } from '@better
 import type { Dialog, HarnessPlace, InputBoxShape } from '@better-effect/zf-harness-contract';
 import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
-import {
-  answerDialog,
-  followUpLine,
-  launchMemory,
-  orderLine,
-  sendFollowUp,
-  sendOrder,
-  unsafeOf,
-} from '../src/launch.ts';
-import type { LaunchDeps } from '../src/launch.ts';
+import { answerDialog } from '../src/launch-dialog.ts';
+import { followUpLine, orderLine, unsafeOf } from '../src/launch-lines.ts';
+import { launchMemory } from '../src/launch-kit.ts';
+import { sendFollowUp, sendOrder } from '../src/launch.ts';
+import type { LaunchDeps } from '../src/launch-kit.ts';
 import { CODE_REQUEST, ROUTE_NOTE, TEST_REQUEST } from '../src/launch-lines.ts';
 import type { Ownership } from '../src/launch-types.ts';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
@@ -643,7 +638,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
 
-  it('[ADLA-17] a crash after the write of the intent reads the screen first and sends once after 30 seconds', async () => {
+  it('[ADLA-17] a crash after intent reads the empty idle input box and sends once after 30 seconds', async () => {
     const held = bed({
       slot: {
         phase: 'launched',
@@ -656,6 +651,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       },
       run: { promptAttempts: 1 },
     });
+    held.rig.core.setScreen(SAMPLE_SLOT, boxed(''));
     const result = await order(held);
     expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
     expect(methodsOf(held.rig.core)[0]).not.toBe('send');
@@ -883,7 +879,9 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(slotOf(held)?.session.startedIn).toBe(SERVER);
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
+});
 
+describe('launch recovery: Given an existing session, When the agent or server changes, Then verify the occupant before sending the order', () => {
   it('[ADLA-33] a server that restarted between the setup and the send is seen: the id is read again and the agent is foreign', async () => {
     let id = SERVER;
     const held = bed({

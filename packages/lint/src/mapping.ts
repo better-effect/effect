@@ -15,10 +15,6 @@ export const GUIDE_URL_BASE =
   // oxlint-disable-next-line @better-effect/no-repo-paths -- the docs site does not publish this page yet, so the public link points at the file on GitHub
   'https://github.com/better-effect/effect/blob/main/docs/migration/effect-to-better-effect.md';
 
-/**
- * The better-effect exports that the migration can import.
- * @see https://better-effect.dev/api/lint/KNOWN_NAMES
- */
 export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
   ...Object.freeze(
     [
@@ -73,8 +69,9 @@ export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
     })),
   ),
   Object.freeze({ name: 'memo', from: '@better-effect/cache', typeOnly: false }),
+  Object.freeze({ name: 'batch', from: '@better-effect/cache', typeOnly: false }),
   ...Object.freeze(
-    ['fakeClock', 'fakeDeps', 'expectOk', 'expectFailure'].map((name): KnownName => ({
+    ['fakeClock', 'fakeDeps', 'fakeRandom', 'assertOk', 'assertFailure'].map((name): KnownName => ({
       name,
       from: '@better-effect/test',
       typeOnly: false,
@@ -103,10 +100,6 @@ export const RETIRED_NAMES: readonly string[] = Object.freeze([
   'lazy',
 ]);
 
-/**
- * The names that the generated migration modules export.
- * @see https://better-effect.dev/api/lint/GENERATED_NAMES
- */
 export const GENERATED_NAMES: readonly GeneratedName[] = Object.freeze([
   Object.freeze({ name: 'UnknownFailure', module: 'airlocks/unknown.ts', typeOnly: false }),
   Object.freeze({ name: 'flip', module: 'src/migrated/flip.ts', typeOnly: false }),
@@ -193,10 +186,6 @@ export const BARE_IMPORT_MODULES: ReadonlySet<string> = new Set(
   bareImportEntries.map((entry) => entry.module),
 );
 
-/**
- * The table that maps each known Effect export to its replacement.
- * @see https://better-effect.dev/api/lint/MAPPING
- */
 export const MAPPING: readonly MappingEntry[] = Object.freeze([
   ...SEED_ENTRIES,
   ...effectEntries,
@@ -205,10 +194,6 @@ export const MAPPING: readonly MappingEntry[] = Object.freeze([
   ...runSiteEntries,
 ]);
 
-/**
- * The SHA-256 hash of the mapping table.
- * @see https://better-effect.dev/api/lint/MAPPING_HASH
- */
 export const MAPPING_HASH: string = Object.freeze(
   createHash('sha256').update(JSON.stringify(MAPPING)).digest('hex'),
 );

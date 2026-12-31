@@ -1,10 +1,10 @@
 import { emittedName } from '../../kit/emitted-names.ts';
 import {
   asNode,
-  childNodes,
   identifierName,
   isRecord,
   parentOf,
+  pushChildNodes,
   rangeOf,
   nodesOf,
 } from '../../kit/ast.ts';
@@ -18,6 +18,7 @@ import type { Fix, Plan } from './plan.ts';
 import { durationArgument, memberOf } from './duration.ts';
 import { argumentsOf, textOf } from './clock-context.ts';
 import type { ClockContext } from './clock-context.ts';
+import { runOptionsEdit } from './run-options.ts';
 
 const RUN_NAME = 'run';
 
@@ -25,55 +26,12 @@ const USE_MEMBER = 'use';
 
 const MOVER_OF: Readonly<Record<string, string>> = Object.freeze({
   adjust: 'advance',
-  setTime: 'set',
+  setTime: 'setTime',
 });
 
 function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
   const use = memberOf(node['callee'], context.bindings);
   return use?.module === 'Effect' && use.member.startsWith('run');
-}
-
-function runOptionEntryEdit(
-  context: ClockContext,
-  options: NodeRecord,
-  option: string,
-): Edit | undefined {
-  if (options['type'] !== 'ObjectExpression') {
-    return { range: rangeOf(options), text: `{ ...${textOf(context, options)}, ${option} }` };
-  }
-  const members = nodesOf(options['properties']);
-  if (members.some((member) => identifierName(member['key']) === 'clock')) return undefined;
-  const last = members.at(-1);
-  if (last === undefined) return { range: rangeOf(options), text: `{ ${option} }` };
-  const end = rangeOf(last)[1];
-  return { range: [end, end], text: `, ${option}` };
-}
-
-function runOptionsEdit(
-  context: ClockContext,
-  run: NodeRecord,
-  clockName: string,
-): readonly Edit[] | undefined {
-  const args = argumentsOf(run);
-  const program = args[0];
-  const provide = isRecord(program) ? argumentsOf(program) : [];
-  const programText = provide[0];
-  if (program === undefined || programText === undefined) return undefined;
-  const option = clockName === 'clock' ? 'clock' : `clock: ${clockName}`;
-  const [programStart, programEnd] = rangeOf(program);
-  const unwrapped = textOf(context, programText);
-  const second = args[1];
-  const third = args[2];
-  if (second === undefined) {
-    return [{ range: [programStart, programEnd], text: `${unwrapped}, {}, { ${option} }` }];
-  }
-  const head: Edit = { range: [programStart, programEnd], text: unwrapped };
-  if (third === undefined) {
-    const end = rangeOf(second)[1];
-    return [head, { range: [end, end], text: `, { ${option} }` }];
-  }
-  const entry = runOptionEntryEdit(context, third, option);
-  return entry === undefined ? undefined : [head, entry];
 }
 
 export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
@@ -87,7 +45,8 @@ export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan 
   if (identifierName(parent['callee']) !== emittedName(context.sourceCode, RUN_NAME)) {
     return fallbackClock();
   }
-  const edits = runOptionsEdit(context, parent, clockName);
+  const option = clockName === 'clock' ? 'clock' : `clock: ${clockName}`;
+  const edits = runOptionsEdit(context, parent, { key: 'clock', text: option });
   if (edits === undefined) return fallbackClock();
   const outer = rangeOf(parent);
   const text = applyEdits(context.sourceCode, outer, edits);
@@ -217,7 +176,7 @@ function countUses(root: NodeRecord, useName: string, ignored: ReadonlySet<NodeR
     const current = stack.pop();
     if (current === undefined) break;
     if (isUseReference(current, useName, ignored)) count += 1;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return count;
 }
@@ -316,7 +275,7 @@ export function planMovers(
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
     if (
       !isMoverCall(current, context) ||
       isInsideEffectGenerator(asNode(current), context.bindings)

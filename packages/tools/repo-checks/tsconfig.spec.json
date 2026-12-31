@@ -10,8 +10,11 @@
   },
   "include": [
     "test/**/*.ts",
+    "../doc-samples/test/support/doc-sample-guide.ts",
+    "../doc-samples/test/support/doc-sample-fixture.ts",
     "rstest.config.ts",
     "../../../tools/config/**/*.ts",
+    "../../../tools/lint-local/**/*.ts",
     "../../lint/test/support/effective-rules.ts",
     "../../lint/test/support/catalogue-constants.ts",
     "../../cli/test/support/lockfile-samples.ts",
@@ -28,7 +31,6 @@
     "../../kernel/test/support/node-child.ts",
     "../../kernel/test/support/scratch-compile.ts",
     "../../../tools/scripts/changed-lint-public.ts",
-    "../../../tools/scripts/test/support/pr-frozen.ts",
     "../../../tools/scripts/lint-api.ts",
     "../../../tools/scripts/lint-api-casing-names.ts",
     "../../../tools/scripts/lint-api-casing-spelling.ts",
@@ -42,18 +44,33 @@
     "../../../tools/scripts/lint-api-types.ts",
     "../../../tools/scripts/lint-api/**/*.ts",
     "../../../tools/scripts/test/support/lint-api-entries.ts",
-    "../../../tools/scripts/test/support/lint-api-root.ts",
-    "../../../tools/scripts/test/support/lint-api-sources.ts"
+    "../../../tools/scripts/test/support/lint-api-sources.ts",
+    "../../../tools/scripts/test/conformance/support/libraries.ts"
   ],
   "references": [
     {
       "path": "./tsconfig.lib.json"
     },
     {
+      "path": "../doc-samples/tsconfig.lib.json"
+    },
+    {
       "path": "../io/tsconfig.lib.json"
     },
     {
+      "path": "../changed-files/tsconfig.lib.json"
+    },
+    {
+      "path": "../pr-size/tsconfig.lib.json"
+    },
+    {
+      "path": "../lint-rules/tsconfig.lib.json"
+    },
+    {
       "path": "../test-support/tsconfig.lib.json"
+    },
+    {
+      "path": "../../kernel/tsconfig.spec.json"
     }
   ]
 }

@@ -57,6 +57,18 @@ describe('base stand over the process pages: unit tests generated from this BDD 
     expect(moves(read)).toStrictEqual([]);
   });
 
+  it('[ADBQ-5295-1] a changed file under the folder of the pages that is no page lets the clone move, and a page beside it stops it (near miss)', async () => {
+    const isPage = (path: string): boolean => path.includes('/docs/');
+    const code = 'ze-factory/jobs/heal/test/job.spec.ts';
+    const input = { ...INPUT, pages: [...PAGES, 'ze-factory/jobs'], isPage, ignored: () => true };
+    const headAfter = async (files: readonly string[]): Promise<string> => {
+      const fake = git({ head: MID, changedBy: { [`${MID}..${NEW}`]: files } });
+      return valueOf(await run(standOnBase(fake, input))).mainSha;
+    };
+    expect(await headAfter([code])).toBe(NEW);
+    expect(await headAfter([code, 'ze-factory/jobs/heal/docs/task.md'])).toBe(MID);
+  });
+
   it('[ADBQ-03] follow and the changed pages cannot be read: the step fails with the git error and moves nothing (exceptional)', async () => {
     const fake = git({ head: MID });
     const { changedFiles } = fake;

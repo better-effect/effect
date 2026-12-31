@@ -1,6 +1,17 @@
 import type { MappingEntry } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
 
+const BATCH_ROW: Pick<
+  Parameters<typeof build>[2],
+  'target' | 'introduces' | 'fix' | 'rule' | 'anchor'
+> = Object.freeze({
+  target: '@better-effect/cache',
+  introduces: Object.freeze(['batch']),
+  fix: 'auto',
+  rule: 'migrate-cache',
+  anchor: 'cache-memo',
+});
+
 function moduleEntries(): readonly MappingEntry[] {
   return [
     build('Fiber', '', {
@@ -35,6 +46,14 @@ function moduleEntries(): readonly MappingEntry[] {
       anchor: 'time',
       type: true,
       source: 'C08:1501',
+    }),
+    ...many('Random', ['next', 'nextBoolean', 'nextInt', 'nextBetween', 'nextIntBetween'], {
+      replacement: 'ctx.random() with plain arithmetic',
+      introduces: ['random'],
+      fix: 'auto',
+      rule: 'migrate-time',
+      anchor: 'time',
+      source: 'C10:2027-2036',
     }),
     build('TestClock', '', {
       replacement: 'fakeClock passed to run(op, deps, { clock })',
@@ -132,6 +151,26 @@ function moduleEntries(): readonly MappingEntry[] {
       rule: 'migrate-cache',
       anchor: 'cache-memo',
       source: 'C08:877',
+    }),
+    build('RequestResolver', 'makeBatched', {
+      ...BATCH_ROW,
+      replacement: '`batch(loader, { maxBatch, window })`',
+      source: 'C11',
+    }),
+    ...many('RequestResolver', ['batchN', 'setDelay'], {
+      ...BATCH_ROW,
+      replacement: '`batch(loader, { maxBatch, window })`',
+      source: 'C11:565-568',
+    }),
+    build('Request', 'completeEffect', {
+      ...BATCH_ROW,
+      replacement: 'the result of that key in the loader of `batch`',
+      source: 'C11:504',
+    }),
+    build(E, 'request', {
+      ...BATCH_ROW,
+      replacement: '`load(key)`, a call of the function that `batch` returns',
+      source: 'C08:2655',
     }),
     ...many('Exit', ['isSuccess', 'isFailure'], {
       replacement: "result.kind === 'ok' or the outcome kind",

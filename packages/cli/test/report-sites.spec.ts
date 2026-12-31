@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { loadMappingTable } from '../src/mapping-table.ts';
 import type { MappingTable } from '../src/mapping-table.ts';
 import { buildReport, validateReport } from '../src/report.ts';
-import type { MappingRow } from '../src/report.ts';
+import type { MappingRow } from '../src/report-model.ts';
 import { UNMAPPED_GROUP, resolveSite } from '../src/report-sites.ts';
 import type { GeneratedNameRow } from '../src/report-sites.ts';
 import type { SiteDraft } from '../src/types.ts';

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from '@rstest/core';
-import { hostRunProblems } from '../../scripts/lint-host-run.ts';
+import { hostRunProblems } from '@better-effect/tools-lint-rules/lint-host-run';
 import {
   CLEAN_RUN,
   FOLDERS,
@@ -10,12 +10,14 @@ import {
   blockingFindings,
   completedViolation,
   expectRowReported,
+  fixturesRoot,
   isRecord,
   key,
   loadRuns,
   parsePayload,
   repoRoot,
   runFor,
+  runHost,
   syntheticRun,
   violationVerdict,
 } from './hosts/expectations.ts';
@@ -114,6 +116,18 @@ describe('lint hosts load the recommended preset', () => {
         problems: [],
         findings: [],
       });
+    }
+  });
+
+  it('[YP-09] [regression] no lint fixture and no tool fixture gives a no-raw-throw finding', async () => {
+    const rule = idFor('oxlint', 'no-raw-throw');
+    for (const target of ['tools/fixtures', fixturesRoot]) {
+      const { result, findings } = await runHost('oxlint', target);
+      expect({
+        target,
+        problems: hostRunProblems(result, { status: 1 }),
+        findings: findings.filter((finding) => finding.rule === rule),
+      }).toEqual({ target, problems: [], findings: [] });
     }
   });
 });

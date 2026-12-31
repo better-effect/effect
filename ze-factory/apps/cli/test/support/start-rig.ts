@@ -1,5 +1,7 @@
-import { ok, run } from '@better-effect/kernel';
+import { err, ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
+import { ToolIoError } from '@better-effect/tools-io';
+import { OtelReportError } from '@better-effect/tools-otel-report';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import {
   fakeExec,
@@ -13,7 +15,7 @@ import type { ExecRule, FakeFiles, FakePrompter } from '@better-effect/zf-testki
 import type { Command, GitExtras } from '@better-effect/zf-model';
 import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { contribute } from '../../src/cli.ts';
-import type { ContributeDeps, ContributeEnd, PriceSource } from '../../src/cli.ts';
+import type { ContributeDeps, ContributeEnd, PriceSource } from '../../src/cli-types.ts';
 import { HARNESSES } from '../../src/harnesses.ts';
 import { TEST_PRICES } from './prices.ts';
 import { world } from './check-world.ts';
@@ -44,6 +46,12 @@ export const HARNESS_RULES: readonly ExecRule[] = [
 export const REPLIES = ['', 'mbp', '1', '1', '', 'n', '1', '1', ''];
 export const WITH_CONFIG = ['--config', CONFIG_FILE];
 export const STUB_RUN = [...WITH_CONFIG, '--hc', 'node stub.ts'];
+
+export const NO_SPANS: ContributeDeps['spans'] = Object.freeze({
+  send: () => async () =>
+    Promise.resolve(err(new OtelReportError({ message: 'this test sends no span' }))),
+  save: () => err(new ToolIoError({ message: 'this test saves no span' })),
+});
 
 export interface Started {
   readonly result: Result<ContributeEnd, unknown>;
@@ -113,8 +121,10 @@ function settingsOf(settings: string | undefined): Readonly<Record<string, strin
 function personOf(over: {
   readonly userHome?: string;
   readonly exec?: ContributeDeps['exec'];
-}): Pick<ContributeDeps, 'userHome' | 'exec'> {
+  readonly spans?: ContributeDeps['spans'];
+}): Pick<ContributeDeps, 'userHome' | 'exec' | 'spans'> {
   return {
+    spans: over.spans ?? NO_SPANS,
     userHome: over.userHome ?? USER_HOME,
     exec: over.exec ?? fakeExec([...HARNESS_RULES]),
   };
@@ -141,6 +151,7 @@ export async function started(
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
     readonly useLogin?: ContributeDeps['useLogin'];
     readonly checkApp?: ContributeDeps['checkApp'];
+    readonly spans?: ContributeDeps['spans'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';

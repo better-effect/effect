@@ -3,7 +3,7 @@
 - This file holds the limits of code quality, the times and the retries. No limit holds back work by a count: `ai-sdlc/common-knowledge/claiming/wip-limits.md`.
 
 - `pr-size`: PR size. Aim for at most 1000 added lines. The hard limit is 2000 added lines. Lines of `.spec.ts` files and of generated files are not counted. Deleted lines are free. The label `epic-merge` on a pull request lifts the hard limit for that pull request; only the owner sets it.
-- `module-lines`: A module has at most 400 lines. Count the lines of the file as the formatter writes it: run <action>build:format-files</action> on the file first.
+- `module-lines`: A module has at most 400 lines. Count the lines of the file as the formatter writes it: run <action>build:format-files</action> on the file first. The limit also holds for a spec file, a test helper and a data table. Split the file; add no exception.
 - `process-file-lines`: A file in the process docs has at most 400 lines.
 - `log-rotation`: A log issue rotates at 2000 comments, 80% of the tracker limit of 2500.
 - `sweep-note-lines`: A sweep note has at most 12 lines.
@@ -29,7 +29,7 @@
 - `cap-drain`: The drain after a cap waits at most 60 minutes for the runs that still work. After that time the runner stops them now, as a second signal does. Each run that it cuts counts as one failed run of its item. The drain for a newer runner has the same time, and a run that it cuts counts as no failed run. A drain that a person started has no such time. A first Ctrl+C during a drain that already runs does not lift its time.
 - `breaker`: An outage breaker cools down for 5 minutes, or for the time that the response names when it is longer.
 - `review-rounds`: 5. When one review stage of an item holds this many verdicts that request changes, after the newest approval of that stage or its newest escalation marker, whichever is later, or the item holds this many `DISPUTE` markers after the newest escalation marker of any stage, the runner claims it no more: it adds <fact>tracker.labels:waiting-on-a-person</fact> and posts one `NEEDS-HUMAN escalation` comment.
-- `provider-wait`: A run waits for its provider for at most 120 minutes. A usage limit, provider errors, a stopped provider or a harness status `error` start the wait. After it the run ends as stuck with the cause `provider-wait`.
+- `provider-wait`: A run waits for its provider for at most 120 minutes. A usage limit, provider errors, a stopped provider or a harness status `error` start the wait. After it the run ends as stuck. The cause is `provider-wait` when the provider stated the limit or the error. The cause is `agent-error` when only the session shows the status `error`. A restart of the runner does not start this wait again. The item goes back to the queue, and neither cause counts against it.
 - `prepare-step`: One attempt of a prepare step ends after its time: install 20 minutes, build-lint 30 minutes, sync-website 10 minutes, hooks 5 minutes. A step has at most 3 attempts.
 - `merged-open-grace`: 10 minutes. When a PR is merged and its issue is still open after this time, the item gets no model turn: the runner adds <fact>tracker.labels:waiting-on-a-person</fact> and a person closes or reopens the work.
 

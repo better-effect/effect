@@ -3,6 +3,7 @@ export interface EventSeed {
   readonly event: string;
   readonly slot?: string;
   readonly runId?: string;
+  readonly state?: string;
   readonly detail?: Readonly<Record<string, unknown>>;
 }
 

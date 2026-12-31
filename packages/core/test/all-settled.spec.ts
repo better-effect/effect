@@ -15,7 +15,8 @@ import {
   throwNow,
 } from '../../kernel/test/support/ops.ts';
 import { start } from './support/started.ts';
-import { lingering, valueOf } from './support/all.ts';
+import { lingering } from './support/all.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 
 function numberOp(n: number): Op<number, number> {
   return op<{ errors: number }>('all-535')(async (ctx) =>
@@ -172,7 +173,9 @@ describe('core/all', () => {
   ];
   for (const row of partitionRows) {
     it(`[B-Effect-coreconc01-23] partition and validate recipes over allSettled keep input order: ${row.name}`, async () => {
-      const results = valueOf(await run(allSettled([0, 1, 2, 3, 4, 5].map(numberOp), row.options)));
+      const results = assertOk(
+        await run(allSettled([0, 1, 2, 3, 4, 5].map(numberOp), row.options)),
+      );
       const values: number[] = [];
       const failures: number[] = [];
       for (const r of results) {
@@ -188,10 +191,10 @@ describe('core/all', () => {
   }
 
   it('[B-Effect-coreconc01-23] all-success and all-failure partitions', async () => {
-    const good = valueOf(await run(allSettled([1, 3, 5].map(numberOp))));
+    const good = assertOk(await run(allSettled([1, 3, 5].map(numberOp))));
     expect(good).toStrictEqual([ok(1), ok(3), ok(5)]);
     expect(good.filter((r) => r.kind !== 'ok')).toHaveLength(0);
-    const bad = valueOf(await run(allSettled([0, 2, 4].map(numberOp))));
+    const bad = assertOk(await run(allSettled([0, 2, 4].map(numberOp))));
     expect(bad).toStrictEqual([err(0), err(2), err(4)]);
     expect(bad.filter((r) => r.kind === 'ok')).toHaveLength(0);
   });

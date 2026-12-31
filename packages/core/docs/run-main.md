@@ -24,6 +24,11 @@ export declare function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A,
 
 `DEFAULT_SIGNALS` is `['SIGINT', 'SIGTERM']`. `DEFAULT_EXIT_TIMEOUT` is `10000`.
 
+`signals` takes two forms, which differ in how long the listeners stay:
+
+- An array keeps its listeners until the shutdown ends.
+- `{ once: [...] }` removes all the listeners of this call when the first of its signals arrives, before the op is aborted. The host then handles a later signal by its normal rules: with no other listener, the process ends at once. Listeners that other code added stay.
+
 ### Exit codes
 
 - An ok result exits with 0.
@@ -68,5 +73,6 @@ runMain(cli, {
     return name satisfies never;
   },
   exitTimeout: 10_000,
+  signals: { once: ['SIGINT', 'SIGTERM'] },
 });
 ```

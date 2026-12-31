@@ -4,7 +4,16 @@ export { bench } from './fake-bench.ts';
 export type { Bench, Call, Hook } from './fake-bench.ts';
 export { FAKE_PID, FAKE_RUN_ROOT, fakeFiles } from './fake-files.ts';
 export type { FakeFiles, FilesSeed } from './fake-files.ts';
-export { FAKE_SHA, FAKE_TREE, RAW_NEW_SHA, RAW_OLD_SHA, fakeGit, rawLine } from './fake-git.ts';
+export {
+  FAKE_SHA,
+  FAKE_KEPT,
+  FAKE_SNAPSHOT,
+  FAKE_TREE,
+  RAW_NEW_SHA,
+  RAW_OLD_SHA,
+  fakeGit,
+  rawLine,
+} from './fake-git.ts';
 export type { FakeGit, GitSeed } from './fake-git.ts';
 export { FAILED, gitContractCases } from './git-contract.ts';
 export type { GitContractCase, GitContractRig, GitContractWorld } from './git-contract.ts';
@@ -16,7 +25,7 @@ export type { FakeSessionHost, FakeTerminal, SessionHostSeed } from './fake-sess
 export { fakeExec, fakeLog, fakeSignals } from './fake-runtime.ts';
 export type { ExecRule, FakeExec, FakeLog, FakeSignals } from './fake-runtime.ts';
 export { FIRST_COMMENT_ID, fakeTracker } from './fake-tracker.ts';
-export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker.ts';
+export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
 export {
   KNOWN_PROGRAMS,
   SAMPLE_AGENT,

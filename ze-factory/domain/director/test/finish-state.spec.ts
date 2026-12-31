@@ -236,6 +236,14 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     ]);
   });
 
+  it('[FSTV-02] the ends of two items with a dead session are not added to environmentEnds, so they start no runner hold, and count as no model failure (invalid)', () => {
+    const one = after(start(), { cause: 'agent-error' }, NOW, 7);
+    const two = after(one, { cause: 'agent-error' }, NOW + 1000, 9);
+    expect(two.counters.environmentEnds).toBeUndefined();
+    expect(two.counters.failedAt).toStrictEqual([]);
+    expect(two.cooldowns.map((each) => each.director?.cause)).toContain('agent-error');
+  });
+
   it('[FST-13] the environment ends of one item give cooldowns of 5, 10 and 20 minutes, and never more than 4 hours (valid)', () => {
     const first = after(start(), { cause: 'outage' }, NOW);
     const second = after(first, { cause: 'outage' }, NOW + HOUR);

@@ -38,6 +38,9 @@ describe('strict-boolean-expressions preset', () => {
       presets: ['strict-type-checked'],
     });
     expect(Object.keys(row?.messages ?? {})).toStrictEqual(['found']);
+    expect(row?.messages['found']?.what).toBe(
+      'A condition relies on truthiness and can mistake an empty string or zero for a missing value, while nullable booleans and objects are allowed',
+    );
     expect(row?.messages['found']?.fix).toContain('if (items.length > 0)');
     const rows = [row].filter((entry) => entry !== undefined);
     expect(rows).toHaveLength(1);
@@ -82,7 +85,7 @@ describe('catalogue fix format: the shipped catalogue', () => {
   it('[FF-33] the four rewritten fix messages show their descriptive op names @DL-97', () => {
     const autoOp = fixOf('migrate-combinators', 'autoOp');
     expect(fixOf('migrate-combinators', 'autoBody')).toContain("op<Spec>('loadUser')");
-    expect(autoOp).toContain("op('rejectOrder')");
+    expect(autoOp).toContain("op<{ errors: E }>('rejectOrder')");
     expect(autoOp).toContain("op('stopOnBadConfig')");
     expect(fixOf('migrate-gen', 'autoGen')).toContain("op<Spec>('loadUser')");
     expect(fixOf('migrate-resources', 'autoFinalizer')).toContain("op('registerCleanup')");

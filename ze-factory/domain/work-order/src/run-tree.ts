@@ -34,7 +34,11 @@ type Choice =
   | { readonly kind: 'scratch'; readonly base: ScratchBase; readonly named: string }
   | { readonly kind: 'refused'; readonly why: string };
 
-function resolvedAt(context: RequestContext, branch: string, at: string): Op<string | undefined> {
+export function resolvedAt(
+  context: RequestContext,
+  branch: string,
+  at: string,
+): Op<string | undefined> {
   return op('run-tree-at')(async (ctx) => {
     const full = await ctx.use(attemptGit(context.git.revParse(at, context.mainClone)));
     if (!full.ok || full.value === undefined) return undefined;

@@ -1,16 +1,20 @@
 import {
   BEAT_EVERY_MS,
   CAP_DRAIN_MS,
+  DAY_MS,
   FAILURE_CLASSES,
   HEAL_EVERY_MS,
+  HOUR_MS,
   ITEM_COOLDOWN_MS,
   ITEM_FAILURE_WINDOW_MS,
   LEASE_MS,
   MAX_GATE_ROUNDS,
   MAX_INPUT_ROUNDS,
+  MINUTE_MS,
   NO_LIMIT,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
+  SECOND_MS,
 } from '@better-effect/zf-model';
 import type { FailureClass, Limits, RetryBudget } from '@better-effect/zf-model';
 
@@ -44,10 +48,6 @@ export interface TimeKey {
   readonly fallback: number;
 }
 
-export const SECOND_MS = 1000;
-export const MINUTE_MS = 60_000;
-export const HOUR_MS = 3_600_000;
-export const DAY_MS = 86_400_000;
 const UNIT_MS: Readonly<Record<string, number>> = Object.freeze({
   second: SECOND_MS,
   minute: MINUTE_MS,
@@ -148,8 +148,8 @@ function countOf(line: string): LimitRead {
     : { kind: 'invalid', line };
 }
 
-function durationOf(line: string): LimitRead {
-  const found = /(\d+)\s+(seconds?|minutes?|hours?|days?)\b/u.exec(bodyOf(line));
+function durationOf(line: string, text = bodyOf(line)): LimitRead {
+  const found = /(\d+)\s+(seconds?|minutes?|hours?|days?)\b/u.exec(text);
   if (found?.[1] === undefined || found[2] === undefined || Number(found[1]) === 0) {
     return { kind: 'invalid', line };
   }
@@ -171,6 +171,12 @@ export function limitOf(text: string, key: string): LimitRead {
   if (key.startsWith('wip-')) return flowLimitOf(text, key);
   const line = lineOfKey(text, key);
   return line === undefined ? { kind: 'invalid', line: undefined } : durationOf(line);
+}
+
+export function intervalOf(text: string, key: string): LimitRead {
+  const line = lineOfKey(text, key);
+  if (line === undefined) return { kind: 'invalid', line };
+  return durationOf(line, /\bruns every (\d+ [a-z]+)/u.exec(bodyOf(line))?.[1] ?? '');
 }
 
 function isFailureClass(name: string): name is FailureClass {

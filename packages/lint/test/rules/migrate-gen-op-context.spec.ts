@@ -40,12 +40,37 @@ const valid: ValidCase[] = [
     ),
   },
   {
+    name: '[migrate-gen][T-1391] a parameter that hides the core op is not the core op (invalid)',
+    code: lines(CORE, "export const f = (op: Local) => op('a')(async ({ use }) => 1);"),
+  },
+  {
     name: '[migrate-gen][T-1391] an op tree that still reads Effect is left for a later pass (invalid)',
     code: lines(
       CORE,
       "import { Effect } from 'effect';",
       "export const a = op('a')(async ({ use, deps }) => use(Effect.succeed(1)));",
     ),
+  },
+  {
+    name: '[migrate-gen][TLB-05] [regression] a body that reads effect and telemetry is left for a later pass',
+    code: lines(
+      CORE,
+      "import { Effect } from 'effect';",
+      "import { OtelTracer } from '@effect/opentelemetry';",
+      "export const a = op('a')(async ({ use, deps }) => use(Effect.succeed(OtelTracer)));",
+    ),
+  },
+  {
+    name: '[migrate-gen][TLB-06] [regression] a body that reads effect observability is left for a later pass',
+    code: lines(
+      CORE,
+      "import { OtlpTracer } from 'effect/unstable/observability';",
+      "export const a = op('a')(async ({ use, deps }) => use(OtlpTracer.layer));",
+    ),
+  },
+  {
+    name: '[migrate-gen][TLB-10] [regression] a body that reads the global Effect name is left for a later pass',
+    code: lines(CORE, "export const a = op('a')(async ({ use, deps }) => use(Effect.succeed(1)));"),
   },
   {
     name: '[migrate-gen][T-1391] a typed context parameter is left alone (invalid)',
@@ -65,6 +90,48 @@ const invalid: InvalidCase[] = [
     code: lines(CORE, "export const a = op('a')(async ({ use }) => 1);"),
     errors: [reportAt('autoOpContext', 2, 33)],
     output: lines(CORE, "export const a = op('a')(async () => 1);"),
+  },
+  {
+    name: '[migrate-gen][TLB-04] an unread member is dropped from a body that reads a telemetry import',
+    code: lines(
+      CORE,
+      "import { OtelTracer } from '@effect/opentelemetry';",
+      "export const a = op('a')(async ({ use, deps }) => use(OtelTracer.layer));",
+    ),
+    errors: [reportAt('autoOpContext', 3, 33)],
+    output: lines(
+      CORE,
+      "import { OtelTracer } from '@effect/opentelemetry';",
+      "export const a = op('a')(async ({ use }) => use(OtelTracer.layer));",
+    ),
+  },
+  {
+    name: '[migrate-gen][TLB-11] a namespace import of a telemetry subpath does not keep the body waiting',
+    code: lines(
+      CORE,
+      "import * as Tracer from '@effect/opentelemetry/OtelTracer';",
+      "export const a = op('a')(async ({ use, deps }) => use(Tracer.layer));",
+    ),
+    errors: [reportAt('autoOpContext', 3, 33)],
+    output: lines(
+      CORE,
+      "import * as Tracer from '@effect/opentelemetry/OtelTracer';",
+      "export const a = op('a')(async ({ use }) => use(Tracer.layer));",
+    ),
+  },
+  {
+    name: '[migrate-gen][TLB-12] a nested op that reads a telemetry import drops its unread member',
+    code: lines(
+      CORE,
+      "import { OtelTracer } from '@effect/opentelemetry';",
+      "export const a = op('a')(async ({ use }) => use(op('b')(async ({ use: use2, deps }) => use2(OtelTracer.layer))));",
+    ),
+    errors: [reportAt('autoOpContext', 3, 64)],
+    output: lines(
+      CORE,
+      "import { OtelTracer } from '@effect/opentelemetry';",
+      "export const a = op('a')(async ({ use }) => use(op('b')(async ({ use: use2 }) => use2(OtelTracer.layer))));",
+    ),
   },
   {
     name: '[migrate-gen][T-1391] a nested op renames the members that hide the outer op members',

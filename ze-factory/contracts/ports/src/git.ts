@@ -60,6 +60,37 @@ export interface MergedCommit {
   readonly sha: string;
   readonly conflicts: readonly string[];
 }
+export interface TreeCommitAsk {
+  readonly ours: string;
+  readonly theirs?: string;
+  readonly patch?: string;
+  readonly message: string;
+}
+export type TreeCommit =
+  | {
+      readonly kind: 'made';
+      readonly sha: string;
+      readonly ours: string;
+      readonly theirs: string | undefined;
+    }
+  | { readonly kind: 'conflict'; readonly files: readonly string[] }
+  | { readonly kind: 'refused'; readonly why: string };
+export interface KeptFile {
+  readonly path: string;
+  readonly text: string;
+}
+export interface KeptCommitAsk {
+  readonly tree: string;
+  readonly parents: readonly string[];
+  readonly files: readonly KeptFile[];
+  readonly message: string;
+}
+export interface CommitFacts {
+  readonly sha: string;
+  readonly tree: string;
+  readonly parents: readonly string[];
+  readonly message: string;
+}
 export interface BranchCount {
   readonly all: number;
   readonly merged: number;
@@ -103,7 +134,12 @@ export interface GitPort {
   indexTags: (cwd: string) => Op<string, GitError>;
   hashFiles: (cwd: string, files: readonly string[]) => Op<readonly string[], GitError>;
   nestedGitPaths: (cwd: string) => Op<readonly string[], GitError>;
-  checkAttributes: (cwd: string, paths: readonly string[], source?: string) => Op<string, GitError>;
+  checkAttributes: (
+    cwd: string,
+    paths: readonly string[],
+    source?: string,
+    names?: readonly string[],
+  ) => Op<string, GitError>;
   configValue: (cwd: string, key: string) => Op<string | undefined, GitError>;
   writePatch: (cwd: string, index: string) => Op<string, GitError>;
   checkPatchApplied: (cwd: string, file: string, index: string) => Op<void, GitError>;
@@ -163,5 +199,9 @@ export interface GitPort {
   branchCount: (pattern: string, mergedInto: string) => Op<BranchCount, GitError>;
   maintain: () => Op<void, GitError>;
   removeMergedBranches: (ask: MergedBranches) => Op<readonly RemovedBranch[], GitError>;
+  snapshotCommit: (cwd: string, message: string) => Op<CommitFacts, GitError>;
+  commitFacts: (cwd: string, sha: string) => Op<CommitFacts, GitError>;
+  treeCommit: (ask: TreeCommitAsk) => Op<TreeCommit, GitError>;
+  keptCommit: (ask: KeptCommitAsk) => Op<string, GitError>;
   mergedCommit: (ours: string, theirs: string, message: string) => Op<MergedCommit, GitError>;
 }
