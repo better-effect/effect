@@ -91,7 +91,7 @@ describe('cli/effect-bridge-semantics', () => {
   );
 
   it.each([3, 4] as const)(
-    '[EBR-14] effectFromOp preserves typed failures and defects for major %s',
+    '[EBR-300-1] effectFromOp preserves typed failures and defects for major %s',
     async (major) => {
       const dir = await bridgeFixture(major);
       const typedReader =
