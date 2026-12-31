@@ -1,0 +1,8 @@
+HEAD:packages/cli/test/codemod-rational.spec.ts
+HEAD:packages/cli/test/report-sites.spec.ts
+HEAD:packages/cli/test/templates-rational.spec.ts
+HEAD:packages/lint/test/exports.spec.ts
+HEAD:packages/lint/test/kit/ownership.spec.ts
+HEAD:packages/lint/test/mapping-table.spec.ts
+HEAD:packages/lint/test/rules/migrate-imports-generated.spec.ts
+HEAD:packages/lint/test/rules/migrate-rational.spec.ts
