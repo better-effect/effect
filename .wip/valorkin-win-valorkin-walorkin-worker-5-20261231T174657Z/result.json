@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261231T174657Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Checked the 9 records, the partition (passed) and the owner issues. Found one gap: #5421 shipped 3 of the G11 helpers only. Files a coverage issue, replaces the G11 comment and posts table batch 69. Next run records that comment, then does the final hand-off.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "g11cov",
+      "title": "feat(lint): local/no-shared-copy covers the remaining TypeScript API helpers (#2812 G11)",
+      "bodyFile": "bodies/issue-g11-coverage.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/followup.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g11.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md"
+    ],
+    "offPath": []
+  }
+}
