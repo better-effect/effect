@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261231T181308Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "dispute-a-frozen-test",
+  "summary": "Main fa25d0f conflicts in the frozen specs catalogue.spec.ts and presets.spec.ts. GREEN left both files unchanged. Dispute round 2 sends the re-baseline to RED: keep the lowercase engine literals and the three regression titles, and take main's parseJsonText, BorderConfigError, prefer-zod-mini, prefix, and borrowed-import text.",
+  "verification": "I compared the worktree copies of packages/lint/test/catalogue.spec.ts and packages/lint/test/presets.spec.ts at head 3209e95cea02eacdcce3150d6d4d8b298786958e with main's copies at fa25d0f6cdbd877a1375b1ff2f8ec38335797fbd in inputs/main-side. inputs/main-conflicts.md names both files. Both are frozen *.spec.ts paths, so this result edits nothing and has no push. Catalogue differs in the borrowed import, [TS-25] engine l1 versus L1, the registeredNames non-empty assertion, and the built-row filter l3 versus L3. Presets differs in the oxlint helper (settleSync plus JSON.parse and SyntaxError versus parseJsonText, causeOf, and BorderConfigError), BASE_ROW and the type-row filter, the prefer-zod-mini drift checks, three regression titles, and the plugin-prefix case. Issue #1241 criteria 1 and 2 still require the lowercase engine literals. parseJsonText is already exported on this branch from packages/lint/src/airlocks/project-files.ts. No case id is shared by two cases. Markers show one earlier DISPUTE, so this dispute is round 2. I ran no gate.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute",
+      "bodyFile": "bodies/dispute.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "red",
+      "row": "green-dispute"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
