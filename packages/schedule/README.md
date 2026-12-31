@@ -20,6 +20,7 @@ const patient = retry(load, { times: 3, policy: jitter(exponential({ base: 100 }
 
 A breaker over a shared store has no compare-and-set: two servers can race, which costs one more trial or one lost count, or drops a newer record at the end of an outage.
 A store that fails or takes more than 1000 ms is replaced by memory counters of this server until it takes a write again.
+A store that gave no answer in that time is asked again only after 5000 ms, and the calls in between do not wait for it.
 
 ## Entry points
 
