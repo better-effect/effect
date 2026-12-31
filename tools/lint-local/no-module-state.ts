@@ -92,7 +92,7 @@ function hasReadOnlyType(type: ESTree.TSType | undefined, hides: Hides): boolean
 }
 
 function isRegex(node: ESTree.Node): node is ESTree.RegExpLiteral {
-  return node.type === 'Literal' && 'regex' in node && Boolean(node.regex);
+  return 'regex' in node && Boolean(node.regex);
 }
 
 function freezeOf(node: ESTree.Node): Repair {
