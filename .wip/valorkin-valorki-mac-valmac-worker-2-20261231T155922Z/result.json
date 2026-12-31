@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261231T155922Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 11 closes the size gap with a split. #352 keeps the command tree and reports each file that uses Command.run (new MC-25). A new issue takes the rewrite of the run statement, with its finished code and tests in the history of PR #3157. RED edits five specs, GREEN only removes code, and the count falls from 2247 to at most 1881 lines.",
+  "verification": "Scenario: a developer migrates a command tree. Expected: citty factories for a tree with no run statement, and one report with an unchanged tree for a file that uses Command.run. The plan holds a table with the scenario, the expected result and the evidence of each criterion. Read: the issue, the plan gap marker, the CI log (tools:pr-size: 2247 added lines, limit 2000; the only failed task of Gates), and the rule source on 2c81971656. inputs/plan-base-check.txt: exit code 0, no file that the plan must follow. inputs/test-report-r1.md, run reader switched off: commands 150 tests, 0 failed; run 110, 50 failed; fallback 240, 4 failed; dropped code 142, 26 failed; migrate-cli.spec 11, 0 failed; modules 4, 0 failed; keeps-comments 42, 0 failed; named-output 29, 0 failed; hostile-variants 671, 0 failed; CLI tree 5, 3 failed. Every failed case has a run statement in its input. inputs/test-report-r1-2.md: six more specs, 0 failed. inputs/test-report-r2.md, with planned test edits: CLI tree 5 tests, 0 failed, strict tsc included; fallback 242 tests, 4 failed, which are the two cases that the plan deletes, on two hosts; the new data-last case passed. Size: 2247 minus 366 lines of run-site.ts are 1881. Not run: the full check on the slice, the source with the run code deleted, the edited run and dropped-code specs, and the new MC-25 case of the CLI spec.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "run-site",
+      "title": "feat(lint): migrate-cli rewrites the Command.run entry to citty runMain",
+      "bodyFile": "bodies/run-site-issue.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 352
+    },
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/plan/split-a-large-issue.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/scope/one-issue-one-branch-one-pull-request.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+        "missing": "what to do when the gap is a PR over the size limit; the pr-size message names split-a-large-issue.md"
+      }
+    ]
+  }
+}
