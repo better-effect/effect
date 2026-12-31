@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261231T203441Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #2254 updates the current sweep note instructions with one Worker | Model | PR | Activity row per worker. It keeps the 12-line limit outside the table, the stage-based PR summary and the final PASS marker. No RED files.",
+  "verification": "I compared inputs/issue.md with the current sweep task and ai-sdlc/responsibilities/sessions/write-the-sweep-note.md. Step 24 still calls that page, which asks for movers and counts but lacks the worker table. The registry and ze-factory/config/ze-factory.json still select the sweep. The job result stores the note URL, and the marker reader recognizes PASS. The plan preserves these contracts and covers shared PRs, workers without a PR, and 12 versus 13 lines outside the table. inputs/linked-issues/731.md and inputs/linked-issues.json show that #731 and #1844 are closed. DL-475 identifies the open sweep log. inputs/plan-base-check.txt exited 1 on the original issue for missing Base and noted the retired path. The revised plan uses the current page and the main SHA from inputs/measurements.md. inputs/changed-lint.txt reports no eligible path in the original How section. No tests or checks ran on the proposed change. The director rechecks the handoff.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/responsibilities/sessions/write-the-sweep-note.md",
+      "ai-sdlc/tasks/run-a-sweep.md",
+      "ai-sdlc/responsibilities/open-pr/note-a-second-process-pr.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/responsibilities/sessions/collect-the-state.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/responsibilities/open-pr/name-the-mover-of-a-pr.md",
+      "ai-sdlc/responsibilities/sessions/report-a-hanging-session.md",
+      "ai-sdlc/responsibilities/any-stage/read-facts-back-before-you-report.md",
+      "ai-sdlc/common-knowledge/staffing/observer-reports.md",
+      "ai-sdlc/common-knowledge/tracker/tracking-issues.md",
+      "ai-sdlc/common-knowledge/team-tools/slots.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/scope/one-issue-one-branch-one-pull-request.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "docs/agent-guide/runbooks/supervisor.md",
+        "missing": "The cited runbook is gone. The sweep task now calls ai-sdlc/responsibilities/sessions/write-the-sweep-note.md."
+      },
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/sessions/write-the-sweep-note.md",
+        "missing": "The request does not specify the PR cell when there is no PR. The plan uses a dash for no PR and distinguishes unknown information."
+      }
+    ]
+  }
+}
