@@ -145,6 +145,33 @@ describe('what the job does not know about a pull request: unit tests generated 
     expect(await pass(of([ahead, own], false))).toContain('queued 1 again after #5');
   });
 
+  it('[RQS-31] a second open cause whose key the group ahead also holds stops the pull request, and with no open issue for it the pull request is queued (invalid, valid)', async () => {
+    const at = (before: number) => ({ startedAt: isoOf(Date.parse(REMOVED_AT) - before) });
+    const own = groupRun(1, 70, { ...at(1000), baseSha: sha(404) });
+    const ahead = groupRun(4, 99, { ...at(2000), headSha: sha(404) });
+    const of = (open: boolean): MainCareKit => {
+      const world = waitingSeed([ONE]);
+      const second = issueOf(6, { title: 'tools:jscpd fails often' });
+      return waitingKit(world, {
+        runs: [ahead, own],
+        logs: { 1: `${GATE_LOG}\n${HVQ_206_LOG}`, 4: GATE_LOG },
+        seed: {
+          issues: [...world.seed.issues, ...(open ? [second] : [])],
+          pulls: [...world.seed.pulls, approvedPull(99)],
+        },
+      });
+    };
+    const held = of(true);
+    expect(await pass(held)).toContain('1 not ready');
+    expect(queuedIn(held)).toStrictEqual([]);
+    expect(await pass(held)).toContain('1 not ready');
+    expect(queuedIn(held)).toStrictEqual([]);
+
+    const free = of(false);
+    expect(await pass(free)).toContain('queued 1 again after #5');
+    expect(queuedIn(free)).toHaveLength(1);
+  });
+
   it('[RQS-24] each read of the queue step that is lost gives "not read" and no write, and the next pass queues the pull request once (exceptional)', async () => {
     const reads = [
       'issue',
