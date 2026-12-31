@@ -5,7 +5,6 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules } from '../src/generate.ts';
 import { CLI_VERSION } from '../src/upgrade/run.ts';
 import { FS_ID, PACKAGES_STYLE, TIMEOUT, fsTemplate } from './support/templates-fs-shared.ts';
-import { policyFiles } from './support/policies.ts';
 import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
