@@ -17,11 +17,14 @@ import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { cliCallOf, declaratorBoundTo } from './bindings.ts';
 import type { CliBindings } from './bindings.ts';
 
-export interface ReadSources {
-  readonly declarators: readonly NodeRecord[];
+export interface RunReads {
   readonly statements: readonly NodeRecord[];
   readonly roots: readonly NodeRecord[];
   readonly retained: readonly NodeRecord[];
+}
+
+export interface ReadSources extends RunReads {
+  readonly declarators: readonly NodeRecord[];
 }
 
 export interface OutsideReads {
@@ -188,17 +191,13 @@ function accessFrom(identifier: NodeRecord): Access {
   }
 }
 
-function isTypeOnly(specifier: NodeRecord, declaration: NodeRecord): boolean {
-  return specifier['importKind'] === 'type' || declaration['importKind'] === 'type';
-}
-
 function cliSpecifiers(bindings: CliBindings): readonly NodeRecord[] {
   return nodesOf(bindings.program['body']).flatMap((declaration) => {
     if (declaration['type'] !== 'ImportDeclaration') return [];
     return nodesOf(declaration['specifiers']).filter((specifier) => {
       const local = identifierName(specifier['local']);
-      if (local === undefined || isTypeOnly(specifier, declaration)) return false;
-      return bindings.imports.has(local);
+      const typeOnly = [specifier, declaration].some((node) => node['importKind'] === 'type');
+      return local !== undefined && !typeOnly && bindings.imports.has(local);
     });
   });
 }

@@ -1,7 +1,7 @@
 import type { Context } from '@oxlint/plugins';
 import { asNode, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { cliCallOf, declaratorBoundTo } from './bindings.ts';
+import { calleeOf, cliCallOf, declaratorBoundTo, stringLiteral } from './bindings.ts';
 import type { CliBindings, CliMember } from './bindings.ts';
 import { operandOf, pipeTarget } from './command-chain.ts';
 
@@ -41,16 +41,6 @@ const NEGATION = 'no-';
 
 function textOf(reader: Reader, node: NodeRecord): string {
   return reader.context.sourceCode.getText(asNode(node));
-}
-
-function stringLiteral(node: NodeRecord | undefined): string | undefined {
-  return node?.['type'] === 'Literal' && typeof node['value'] === 'string'
-    ? node['value']
-    : undefined;
-}
-
-function calleeOf(call: NodeRecord): NodeRecord {
-  return isRecord(call['callee']) ? call['callee'] : call;
 }
 
 function arityFailure(call: NodeRecord, arity: number): NodeRecord | undefined {

@@ -11,10 +11,18 @@ import {
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectBindingsOf, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import { resolvesToImport, scopeOf } from '../../kit/imports.ts';
-import { isCommandCall, platformBindingsOf, platformNameOf } from './bindings.ts';
+import { calleeOfCall } from '../../kit/call-shapes.ts';
+import {
+  calleeOf,
+  isCommandCall,
+  platformBindingsOf,
+  platformNameOf,
+  receiverOf,
+} from './bindings.ts';
 import type { CliBindings, PlatformBindings } from './bindings.ts';
 import { operandOf, pipeTarget } from './command-chain.ts';
 import { isLostWhenMoved } from './references.ts';
+import type { RunReads } from './references.ts';
 
 export interface RunSite {
   readonly statement: NodeRecord;
@@ -26,12 +34,9 @@ export interface RunSite {
   readonly depsNode?: NodeRecord;
 }
 
-export interface RunScan {
+export interface RunScan extends RunReads {
   readonly run?: RunSite;
   readonly fallbacks: readonly NodeRecord[];
-  readonly statements: readonly NodeRecord[];
-  readonly roots: readonly NodeRecord[];
-  readonly retained: readonly NodeRecord[];
 }
 
 interface Reader {
@@ -58,10 +63,6 @@ const UNCERTAIN: ReadonlySet<string> = new Set([
   'TSNonNullExpression',
 ]);
 
-function calleeOf(call: NodeRecord): NodeRecord {
-  return isRecord(call['callee']) ? call['callee'] : call;
-}
-
 function argsOf(call: NodeRecord): readonly NodeRecord[] {
   return nodesOf(call['arguments']);
 }
@@ -71,18 +72,16 @@ function fail(draft: Draft, node: NodeRecord): void {
 }
 
 function isRunner(reader: Reader, node: NodeRecord | undefined): boolean {
-  if (node?.['type'] !== 'MemberExpression' || node['computed'] === true) return false;
-  const object = node['object'];
+  const object = node === undefined ? undefined : receiverOf(node, 'runMain');
   return (
-    nameOrValueOf(node['property']) === 'runMain' &&
-    isRecord(object) &&
+    object !== undefined &&
     platformNameOf(reader.context, reader.platform, object) === 'NodeRuntime'
   );
 }
 
 function isProvide(reader: Reader, call: NodeRecord): boolean {
-  if (call['type'] !== 'CallExpression' || !isRecord(call['callee'])) return false;
-  const callee = call['callee'];
+  const callee = calleeOfCall(call);
+  if (callee === undefined) return false;
   const use = resolveEffectMember(asNode(callee), reader.effect);
   if (use?.module !== 'Effect' || use.member !== 'provide') return false;
   const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
@@ -269,14 +268,8 @@ function isPlatformLayerName(reader: Reader, node: NodeRecord): boolean {
 }
 
 function isPlatformLayer(reader: Reader, node: NodeRecord): boolean {
-  const object = node['object'];
-  return (
-    node['type'] === 'MemberExpression' &&
-    node['computed'] !== true &&
-    nameOrValueOf(node['property']) === 'layer' &&
-    isRecord(object) &&
-    isPlatformLayerName(reader, object)
-  );
+  const object = receiverOf(node, 'layer');
+  return object !== undefined && isPlatformLayerName(reader, object);
 }
 
 function appLayer(reader: Reader, draft: Draft): NodeRecord | undefined {
