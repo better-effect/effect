@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-9@20261231T195141Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 3 answers both findings. The clock of each run is resolved by its binding and decided per clock; a move that fits no single clock is reported. A Layer.mock with an unknown use is reported and not changed, and the CLI hint accepts Layer.mock. The plan also removes five pass-through export lines that changed-lint reports in touched CLI files.",
+  "verification": "Read: the issue, the round 2 verdict, the product code in the scratch worktree and each report below. Each acceptance criterion has a user scenario, an expected result and test ids in the criteria table of the plan. Final source on 8c3e5ba5c9: lint:test exit 0, 18618 tests, 0 failed (r7-2); cli:test exit 0, 2887 tests, 0 failed (r8-1); lint:typecheck exit 0 (r7-1) with the 3 lint specs that round 3 adds or changes. On ca078b11fd: cli:typecheck exit 0 (r6-2); changed-lint 11 files, 0 findings (r6-1), after 28 files with 1 finding that the plan removes (r5-2). No single changed-lint run held all files; the plan names the files of each run. RED state, tests with no source (test-report-r4): migrate-two-clocks 14 of 22 failed, migrate-fake-deps-uses 8 of 34, migrate-time-characterization 2 of 94, codemod-fake-uses 3 of 4. The RED counts of the other specs come from inputs/plan-proof.md. inputs/plan-base-check.txt: exit 0, no listed file changed since cccaef49; it ran before main moved to 8c3e5ba5c9, so the check of the hand-off body covers the new Base and the new files. Not run: pnpm check, format-check, lint:lint, the four generators, and tools:test and tools-repo-checks:test on the final text. Criterion 3 is proved on the PR.",
+  "effects": [
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
