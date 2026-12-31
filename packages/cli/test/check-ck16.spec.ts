@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it, rs } from '@rstest/core';
 import { check } from '../src/check.ts';
 import { runCodemod } from '../src/codemod.ts';
 import { nodeFs } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
-import type { CheckResult } from '../src/types.ts';
+import type { CheckResult, GeneratedFile } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
+import type { UpgradeStages } from '../src/upgrade.ts';
 import { hasFields, isListOf, isString, readJson } from './support/json-read.ts';
 import type { JsonRecord } from './support/json-read.ts';
 import {
@@ -20,23 +22,38 @@ import {
   writeTree,
 } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
-import { BASE } from './support/upgrade-fakes.ts';
+import { BASE, CODEMOD_OK } from './support/upgrade-fakes.ts';
 
 rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
 afterAll(cleanupProjects);
 
 const PAY = 'src/pay.ts';
+const AIRLOCK = 'airlocks/http.ts';
+const NEW_FILE = 'src/new.ts';
 const OUTSIDE = '../outside.ts';
 const REPORT_PATH = 'be-migration/report.json';
 const OPTIONS = { strict: false, json: false, duplicates: false } as const;
 const PACKAGE = JSON.stringify({ name: 'pay', dependencies: { '@better-effect/core': '1.0.0' } });
+const ZEROS = { all: 0, wire: 0, airlock: 0 } as const;
+const EFFECT_SOURCE = "import { Effect } from 'effect';\nexport const x = Effect.succeed(1);\n";
+const BARE_AIRLOCK = 'airlock({ classify: (cause) => cause })';
+
 const source = (body: readonly string[]): string =>
   [
-    "import { all, wire, airlock } from '@better-effect/core';",
+    "import { all, airlock } from '@better-effect/core';",
+    "import { wire } from '@better-effect/wire';",
     "import { ping, pong } from './api.ts';",
     ...body,
     '',
   ].join('\n');
+
+const BARE_CALLS = source([
+  'export const calls = [',
+  '  all([]),',
+  '  wire({}),',
+  `  ${BARE_AIRLOCK},`,
+  '];',
+]);
 
 const recordOf = (file: string, text: string, count: unknown): JsonRecord => ({
   file,
@@ -51,18 +68,23 @@ async function checked(
   text: string,
   report?: string,
   ports: Ports = realPorts,
-  extra: Readonly<Record<string, string>> = {},
 ): Promise<CheckResult> {
   const dir = await makeProject({
     'package.json': PACKAGE,
     [PAY]: text,
-    ...extra,
     ...(report === undefined ? {} : { [REPORT_PATH]: report }),
   });
   return valueOfOp(check(await projectInfo(dir), OPTIONS, ports));
 }
 
-async function upgraded(sourceText: string): Promise<string> {
+const checkedAt = async (dir: string): Promise<CheckResult> =>
+  valueOfOp(check(await projectInfo(dir), OPTIONS, realPorts));
+
+async function upgraded(
+  sourceText: string,
+  files: Readonly<Record<string, string>> = {},
+  stages: Partial<UpgradeStages> = {},
+): Promise<string> {
   const dir = await makeProject({
     'package.json': JSON.stringify({
       name: 'option-check',
@@ -72,6 +94,7 @@ async function upgraded(sourceText: string): Promise<string> {
     }),
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
     [PAY]: sourceText,
+    ...files,
   });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const plugin = await loadRealPlugin();
@@ -91,6 +114,7 @@ async function upgraded(sourceText: string): Promise<string> {
           install: false,
           stages: {
             codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+            ...stages,
           },
         },
         ports,
@@ -100,9 +124,48 @@ async function upgraded(sourceText: string): Promise<string> {
   return dir;
 }
 
+const QUIET_STAGES: Partial<UpgradeStages> = {
+  repair: async () =>
+    await Promise.resolve({
+      rounds: 0,
+      changedFiles: [],
+      remaining: [],
+      unknownFailureSites: [],
+      exitCode: 0,
+    }),
+  check: async () =>
+    await Promise.resolve({
+      findings: [],
+      warnings: [],
+      clean: true,
+      progress: { files: 1, filesWithEffect: 0 },
+      exitCode: 0,
+    }),
+};
+
+const generating = (
+  generated: readonly GeneratedFile[],
+  written: Readonly<Record<string, string>>,
+): Partial<UpgradeStages> => ({
+  ...QUIET_STAGES,
+  generate: async (project) => {
+    await writeTree(project.cwd, written);
+    return generated;
+  },
+});
+
+const reportFilesOf = async (dir: string) =>
+  readJson(
+    await readFileText(dir, REPORT_PATH),
+    hasFields({ files: isListOf(hasFields({ file: isString, sha256After: isString })) }),
+    'upgrade report',
+  );
+
 const findingsOf = (result: CheckResult) => result.findings.filter(({ rule }) => rule === 'CK-16');
 const linesOf = (result: CheckResult): readonly (number | undefined)[] =>
   findingsOf(result).map(({ line }) => line);
+const lineOf = (text: string, marker: string): number =>
+  text.split('\n').findIndex((line) => line.includes(marker)) + 1;
 
 const messageOf = (name: 'all' | 'wire' | 'airlock'): string => {
   const option = {
@@ -120,7 +183,7 @@ describe('check CK-16 without a finding', () => {
     const text = source([
       'export const oldAll = all([ping()]);',
       'export const oldWire = wire(ping());',
-      'export const oldAirlock = airlock(() => ping());',
+      `export const oldAirlock = ${BARE_AIRLOCK};`,
     ]);
     const before = { all: 1, wire: 1, airlock: 1 };
     expect(linesOf(await checked(text, reportOf(text, before)))).toStrictEqual([]);
@@ -136,36 +199,32 @@ describe('check CK-16 without a finding', () => {
       "  wire(ping(), { onBuildFailure: 'keep' }),",
       '  wire(ping(), { ...options }),',
       '  wire(ping(), options),',
-      '  airlock(() => ping(), { retryOnError: false }),',
-      '  airlock(() => ping(), { ...options }),',
-      '  airlock(() => ping(), options),',
+      '  airlock({ classify: (cause) => cause, retryOnError: false }),',
+      '  airlock({ ...options }),',
+      '  airlock(options),',
+      '  airlock(() => ping()),',
       '];',
     ]);
-    expect(
-      linesOf(await checked(text, reportOf(text, { all: 0, wire: 0, airlock: 0 }))),
-    ).toStrictEqual([]);
+    expect(linesOf(await checked(text, reportOf(text, ZEROS)))).toStrictEqual([]);
   });
 
   it('[EOP-04] [regression] an edited file, absent or broken report, and unusable counts give no finding', async () => {
-    const text = source([
-      'export const calls = [all([ping()]), wire(ping()), airlock(() => ping())];',
-    ]);
-    const edited = source([
-      'export const calls = [all([pong()]), wire(ping()), airlock(() => ping())];',
-    ]);
-    const broken = '{"files":[';
-    const unusable = [
+    const calls = (value: string): string =>
+      source([`export const calls = [all([${value}]), wire(ping()), ${BARE_AIRLOCK}];`]);
+    const text = calls('ping()');
+    const unusable: readonly unknown[] = [
       undefined,
       null,
       '0',
-      { all: -1, wire: 0, airlock: 0 },
-      { all: 0.5, wire: 0, airlock: 0 },
+      ...(['all', 'wire', 'airlock'] as const).flatMap((name) => [
+        Object.fromEntries(Object.entries(ZEROS).filter(([key]) => key !== name)),
+        { ...ZEROS, [name]: null },
+        { ...ZEROS, [name]: '0' },
+      ]),
     ];
-    expect(
-      linesOf(await checked(edited, reportOf(text, { all: 0, wire: 0, airlock: 0 }))),
-    ).toStrictEqual([]);
+    expect(linesOf(await checked(calls('pong()'), reportOf(text, ZEROS)))).toStrictEqual([]);
     expect(linesOf(await checked(text))).toStrictEqual([]);
-    expect(linesOf(await checked(text, broken))).toStrictEqual([]);
+    expect(linesOf(await checked(text, '{"files":['))).toStrictEqual([]);
     for (const count of unusable) {
       expect(linesOf(await checked(text, reportOf(text, count)))).toStrictEqual([]);
     }
@@ -174,38 +233,37 @@ describe('check CK-16 without a finding', () => {
   it('[EOP-10] [regression] a file outside the project sources is not read and an unreadable source is skipped', async () => {
     const text = source(['export const calls = [all([ping()])];']);
     const reads: string[] = [];
+    const isPay = (path: string): boolean => path.endsWith(join(PAY));
     const ports: Ports = {
       ...realPorts,
       fs: {
         ...nodeFs,
         readText: async (path) => {
           reads.push(path);
-          return path.endsWith(PAY)
-            ? Promise.reject(new Error('no access'))
-            : nodeFs.readText(path);
+          return isPay(path) ? Promise.reject(new Error('no access')) : nodeFs.readText(path);
         },
       },
     };
     const outsideReport = JSON.stringify({
-      files: [
-        recordOf(OUTSIDE, text, { all: 0, wire: 0, airlock: 0 }),
-        recordOf(PAY, text, { all: 0, wire: 0, airlock: 0 }),
-      ],
+      files: [recordOf(OUTSIDE, text, ZEROS), recordOf(PAY, text, ZEROS)],
     });
     expect(linesOf(await checked(text, outsideReport, ports))).toStrictEqual([]);
     expect(reads.some((path) => path.endsWith('outside.ts'))).toBe(false);
-    expect(reads.some((path) => path.endsWith(PAY))).toBe(true);
+    expect(reads.some(isPay)).toBe(true);
   });
 
   it('[EOP-11] [regression] an airlock file that existed before the run has no zero baseline', async () => {
-    const text = source(['export const call = airlock(() => ping());']);
-    const report = JSON.stringify({
-      files: [recordOf('airlocks/http.ts', text, { all: 0, wire: 0, airlock: 1 })],
-      generated: { airlocks: [] },
-    });
-    expect(
-      linesOf(await checked(text, report, realPorts, { 'airlocks/http.ts': text })),
-    ).toStrictEqual([]);
+    const dir = await upgraded(
+      EFFECT_SOURCE,
+      { [AIRLOCK]: BARE_CALLS },
+      {
+        ...generating([{ module: AIRLOCK, path: AIRLOCK, status: 'present' }], {}),
+        codemod: async () => await Promise.resolve({ ...CODEMOD_OK, changedFiles: [] }),
+      },
+    );
+    const report = await reportFilesOf(dir);
+    expect(report.files.map(({ file }) => file)).toContain(AIRLOCK);
+    expect(findingsOf(await checkedAt(dir))).toStrictEqual([]);
   });
 });
 
@@ -215,14 +273,14 @@ describe('check CK-16 with a finding', () => {
       'export const calls = [',
       '  all([ping()]),',
       '  wire(pong()),',
-      '  airlock(() => ping()),',
+      `  ${BARE_AIRLOCK},`,
       '];',
     ]);
-    const result = await checked(text, reportOf(text, { all: 0, wire: 0, airlock: 0 }));
+    const result = await checked(text, reportOf(text, ZEROS));
     expect(findingsOf(result)).toStrictEqual([
-      { rule: 'CK-16', file: PAY, line: 4, message: messageOf('all') },
-      { rule: 'CK-16', file: PAY, line: 5, message: messageOf('wire') },
-      { rule: 'CK-16', file: PAY, line: 6, message: messageOf('airlock') },
+      { rule: 'CK-16', file: PAY, line: 5, message: messageOf('all') },
+      { rule: 'CK-16', file: PAY, line: 6, message: messageOf('wire') },
+      { rule: 'CK-16', file: PAY, line: 7, message: messageOf('airlock') },
     ]);
     expect(result.clean).toBe(false);
     expect(result.exitCode).toBe(1);
@@ -232,36 +290,38 @@ describe('check CK-16 with a finding', () => {
     const text = [
       "import { all as combine } from '@better-effect/core';",
       'function all(value: unknown): unknown { return value; }',
-      'export const calls = [combine([ping()]), all([pong()])];',
+      'export const local = all([pong()]);',
+      'export const aliased = combine([ping()]);',
       '',
     ].join('\n');
-    const result = await checked(text, reportOf(text, { all: 0, wire: 0, airlock: 0 }));
+    const result = await checked(text, reportOf(text, ZEROS));
     expect(findingsOf(result)).toStrictEqual([
-      { rule: 'CK-16', file: PAY, line: 3, message: messageOf('all') },
+      { rule: 'CK-16', file: PAY, line: 4, message: messageOf('all') },
     ]);
   });
 
   it('[EOP-06] a real upgrade is clean and reports two removed options after the hash moves', async () => {
-    const original = [
-      "import { Effect } from 'effect';",
-      'export const first = Effect.all([Effect.succeed(17), Effect.succeed(23)]);',
-      'export const second = Effect.all([Effect.succeed(31), Effect.succeed(47)]);',
-      '',
-    ].join('\n');
-    const dir = await upgraded(original);
-    const migrated = await readFileText(dir, PAY);
-    expect(migrated.match(/concurrency:\s*1/gu)).toHaveLength(2);
-    expect(
-      linesOf(await valueOfOp(check(await projectInfo(dir), OPTIONS, realPorts))),
-    ).toStrictEqual([]);
-    const broken = migrated.replaceAll(/,\s*\{\s*concurrency:\s*1\s*\}/gu, '');
-    expect(broken).not.toBe(migrated);
-    expect(broken.match(/concurrency:\s*1/gu)).toBeNull();
-    const report = readJson(
-      await readFileText(dir, REPORT_PATH),
-      hasFields({ files: isListOf(hasFields({ file: isString, sha256After: isString })) }),
-      'upgrade report',
+    const dir = await upgraded(
+      [
+        "import { all } from '@better-effect/core';",
+        "import { Effect } from 'effect';",
+        'export const hand = all([]);',
+        'export const both = Effect.all([Effect.succeed(17), Effect.succeed(23)]);',
+        "export const load = Effect.tryPromise({ try: () => fetch('u'), catch: (e) => new Error(String(e)) });",
+        '',
+      ].join('\n'),
+      {},
+      QUIET_STAGES,
     );
+    const migrated = await readFileText(dir, PAY);
+    expect(migrated.match(/concurrency:\s*1/gu)).toHaveLength(1);
+    expect(migrated.match(/retryOnError:\s*false/gu)).toHaveLength(1);
+    expect(linesOf(await checkedAt(dir))).toStrictEqual([]);
+    const broken = migrated
+      .replace(/,\s*\{\s*concurrency:\s*1\s*\}/u, '')
+      .replace(/,\s*retryOnError:\s*false/u, '');
+    expect(broken).not.toMatch(/concurrency:\s*1|retryOnError/u);
+    const report = await reportFilesOf(dir);
     expect(
       report.files.filter((entry) => entry.file === PAY).map(({ file }) => file),
     ).toStrictEqual([PAY]);
@@ -271,39 +331,57 @@ describe('check CK-16 with a finding', () => {
         : entry,
     );
     await writeTree(dir, { [PAY]: broken, [REPORT_PATH]: JSON.stringify({ ...report, files }) });
-    const result = await valueOfOp(check(await projectInfo(dir), OPTIONS, realPorts));
+    const result = await checkedAt(dir);
     expect(findingsOf(result)).toStrictEqual([
-      { rule: 'CK-16', file: PAY, line: 2, message: messageOf('all') },
-      { rule: 'CK-16', file: PAY, line: 3, message: messageOf('all') },
+      {
+        rule: 'CK-16',
+        file: PAY,
+        line: lineOf(broken, 'const both'),
+        message: messageOf('all'),
+      },
+      {
+        rule: 'CK-16',
+        file: PAY,
+        line: lineOf(broken, 'const load'),
+        message: messageOf('airlock'),
+      },
     ]);
     expect(result.clean).toBe(false);
     expect(result.exitCode).toBe(1);
   });
 
   it('[EOP-07] a new generated airlock is checked and another new file is not', async () => {
-    const airlock = source(['export const call = airlock(() => ping());']);
-    const other = source(['export const call = all([ping()]);']);
-    const report = JSON.stringify({
-      files: [
-        recordOf('airlocks/http.ts', airlock, { all: 0, wire: 0, airlock: 0 }),
-        recordOf('src/new.ts', other, { all: 0, wire: 0, airlock: 0 }),
-      ],
-      generated: { airlocks: ['airlocks/http.ts'], helpers: ['src/new.ts'] },
-    });
-    const result = await checked(airlock, report, realPorts, {
-      'airlocks/http.ts': airlock,
-      'src/new.ts': other,
-    });
-    expect(findingsOf(result)).toStrictEqual([
-      { rule: 'CK-16', file: 'airlocks/http.ts', line: 4, message: messageOf('airlock') },
+    const written = { [AIRLOCK]: BARE_CALLS, [NEW_FILE]: BARE_CALLS };
+    const dir = await upgraded(
+      EFFECT_SOURCE,
+      {},
+      generating(
+        [
+          { module: AIRLOCK, path: AIRLOCK, status: 'written' },
+          { module: 'src/migrated/log.ts', path: NEW_FILE, status: 'written' },
+        ],
+        written,
+      ),
+    );
+    expect(findingsOf(await checkedAt(dir))).toStrictEqual([
+      { rule: 'CK-16', file: AIRLOCK, line: 5, message: messageOf('all') },
+      { rule: 'CK-16', file: AIRLOCK, line: 6, message: messageOf('wire') },
+      { rule: 'CK-16', file: AIRLOCK, line: 7, message: messageOf('airlock') },
     ]);
   });
 
-  it('[EOP-08] one call past the before count gives one exact finding', async () => {
-    const text = source(['export const calls = [all([ping()]), all([pong()])];']);
-    const result = await checked(text, reportOf(text, { all: 1, wire: 0, airlock: 0 }));
+  it('[EOP-08] calls past the before count of their own name give exact findings', async () => {
+    const text = source([
+      'export const calls = [',
+      '  all([ping()]),',
+      '  all([pong()]),',
+      '  wire(pong()),',
+      '];',
+    ]);
+    const result = await checked(text, reportOf(text, { all: 1, wire: 0, airlock: 2 }));
     expect(findingsOf(result)).toStrictEqual([
-      { rule: 'CK-16', file: PAY, line: 3, message: messageOf('all') },
+      { rule: 'CK-16', file: PAY, line: 6, message: messageOf('all') },
+      { rule: 'CK-16', file: PAY, line: 7, message: messageOf('wire') },
     ]);
   });
 
@@ -311,12 +389,23 @@ describe('check CK-16 with a finding', () => {
     const text = [
       "import { all as combine } from '@better-effect/core';",
       "import * as core from '@better-effect/core';",
-      '// all([ping()])',
-      "export const words = 'all([ping()])';",
-      "export const calls = [combine([ping()]), combine([combine([pong()])]), combine?.([ping()]), core.all([ping()]), combine([pong()], { other: true }), combine([pong()], { 'concurrency': 1 }), combine([pong()], { ['concurrency']: 1 })];",
+      "import { all as kitAll } from '@better-effect/kit';",
+      '// combine([ping()])',
+      "export const words = 'combine([ping()])';",
+      'export const aliased = combine([ping()]);',
+      'export const nested = combine([',
+      '  combine([pong()]),',
+      ']);',
+      'export const optional = combine?.([ping()]);',
+      'export const fromKit = kitAll([ping()]);',
+      'export const typed = combine<[]>([]);',
+      'export const namespaced = core.all([ping()]);',
+      'export const otherKey = combine([pong()], { other: true });',
+      "export const quoted = combine([pong()], { 'concurrency': 1 });",
+      "export const computed = combine([pong()], { ['concurrency']: 1 });",
       '',
     ].join('\r\n');
-    const result = await checked(text, reportOf(text, { all: 0, wire: 0, airlock: 0 }));
-    expect(linesOf(result)).toStrictEqual([5, 5, 5, 5, 5]);
+    const result = await checked(text, reportOf(text, ZEROS));
+    expect(linesOf(result)).toStrictEqual([6, 7, 8, 10, 11, 12, 14]);
   });
 });
