@@ -24,6 +24,7 @@ import {
 import type { CodemodWriteError, FileHintOptions, KeyChannel } from './codemod-rules.ts';
 import { loadMappingTable, loadMessageKeyWins, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
+import type { MissingOptionCounts } from './report-model.ts';
 import { followSites } from './site-positions.ts';
 import type { FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
@@ -45,6 +46,7 @@ export interface CodemodResult {
   readonly applied?: readonly SiteDraft[];
   readonly idempotentMarks?: readonly IdempotentMark[];
   readonly idempotentCallsBefore?: ReadonlyMap<string, number>;
+  readonly missingOptionsBefore?: ReadonlyMap<string, MissingOptionCounts>;
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   readonly formatter?: FormatterName;

@@ -236,6 +236,8 @@ export interface CodemodResult {
     // (undocumented)
     readonly maxPassesReached: boolean;
     // (undocumented)
+    readonly missingOptionsBefore?: ReadonlyMap<string, MissingOptionCounts>;
+    // (undocumented)
     readonly passes: number;
     // (undocumented)
     readonly residual: readonly SiteDraft[];
@@ -532,6 +534,8 @@ export interface FileRecord {
     readonly file: string;
     // (undocumented)
     readonly idempotentCallsBefore?: number;
+    // (undocumented)
+    readonly missingOptionsBefore?: MissingOptionCounts;
     // (undocumented)
     readonly sha256After: string;
     // (undocumented)
@@ -919,6 +923,9 @@ export interface MigrationReport {
 }
 
 // @public (undocumented)
+export type MissingOptionCounts = Readonly<Record<OptionCallName, number>>;
+
+// @public (undocumented)
 export const nodeExec: Exec;
 
 // @public (undocumented)
@@ -932,6 +939,9 @@ export function nodeIo(cwd: string): Io;
 
 // @public (undocumented)
 export const NOISE_CV = 0.05;
+
+// @public (undocumented)
+export type OptionCallName = 'all' | 'wire' | 'airlock';
 
 // @public (undocumented)
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
@@ -1186,6 +1196,7 @@ export interface ReportParts {
         readonly sha256Before: string;
         readonly sha256After: string;
         readonly idempotentCallsBefore?: number;
+        readonly missingOptionsBefore?: MissingOptionCounts;
     }[];
     // (undocumented)
     readonly finishedAt: string;
