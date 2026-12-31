@@ -1,6 +1,6 @@
 # SyncResult
 
-No summary yet.
+The result of a synchronous call: `ok`, `failure` or `defect`, and never `aborted`.
 
 ```dts
 export type SyncResult<A, E> = Exclude<Result<A, E>, {

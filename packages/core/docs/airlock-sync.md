@@ -1,6 +1,6 @@
 # airlockSync
 
-No summary yet.
+Runs a synchronous call and returns its value as `ok`, a throw that `toFailure` maps as `failure`, and a throw that it does not map as `defect`.
 
 ```dts
 export declare function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
