@@ -20,6 +20,7 @@ import { eventLogTemplate } from './templates/event-log.ts';
 import { bunSqliteTemplate } from './templates/bun-sqlite.ts';
 import { poolTemplate } from './templates/pool.ts';
 import { entityRegistryTemplate } from './templates/entity-registry.ts';
+import { processTemplate } from './templates/process.ts';
 import { withVersionLine } from './template-version.ts';
 import { airlockPlacementOf, airlockSpecifier } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
@@ -61,6 +62,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
   'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
   'airlocks/fs.ts': fsTemplate,
+  'airlocks/process.ts': processTemplate,
 });
 
 const SOURCE_EXTENSION = Object.freeze(/\.(?:ts|mts|js|mjs)$/);
