@@ -205,6 +205,8 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-generic-airlock': '#2700',
   'no-unchecked-path': 'D1 DL-247 and #1402',
   'no-ok-flag-union': 'D1 DL-62 and #2702',
+  'no-zod-classic-in-mini': 'lint-and-tooling-plan §3.2e #66',
+  'prefer-zod-mini': 'D1 DL-104 and DL-150',
 };
 
 export function textsOf(id: string): readonly string[] {
