@@ -229,12 +229,12 @@ const writeAgentFiles = (cwd: string, ports: Ports, lines: string[]): Op<void> =
       lines.push(`init: harness = ${name} (evidence: ${entries.join(', ')})`);
     }
     const files = plannedFiles(found);
-    const shared = await ctx.use(sharedSkillAndAgent(cwd, ports, files));
     const root =
       ports.fs.realpath === undefined
         ? undefined
         : (await ctx.use(nearestExisting(cwd, ports))).real;
     for (const file of files) {
+      const shared = await ctx.use(sharedSkillAndAgent(cwd, ports, files));
       const outcome = shared.has(file.path)
         ? kept('a skill and an agent file are the same file')
         : await ctx.use(installFile(file, { cwd, ports, root }));
