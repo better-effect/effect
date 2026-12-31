@@ -1,8 +1,16 @@
+import { TOOLS } from './tool-names.ts';
 import { JOB_NAMES } from '@better-effect/zf-registry';
 
 export const USAGE: string = Object.freeze(
   [
     'Usage: pnpm contribute [flags]',
+    '',
+    '  In a terminal, starting the factory offers to install missing tools and open needed logins.',
+    '  --doctor                     check local tools and sign-in state without changing them',
+    '  --install [tools]            install missing tools and check logins, then exit',
+    '  --update [tools]             review updates to installed tools, then exit',
+    '  Omit tools for the full inventory or list names separated by commas, e.g. hc,codex.',
+    `  Tools: ${TOOLS.join(', ')}`,
     '',
     '  --setup                      ask again which harnesses, models and workers to run',
     '  --dry-run                    run the checks and the pick; write nothing and start no session',

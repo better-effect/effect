@@ -6,7 +6,7 @@ import { fakeClock, ok, op, run } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
 import type { ChildEnd, spawnProcess, SpawnProcessInput } from '@better-effect/zf-host-node';
 import type { JSONValue } from '@better-effect/zf-model';
-import type { ProcessStartError } from '../src/process-manager.ts';
+import { bootstrapEntry } from '../src/bootstrap.ts';
 import { processTargets } from '../src/process-targets.ts';
 import { childEnvOf, supervisorEntry } from '../src/supervisor-entry.ts';
 import { childArgs, nextStep, supervise } from '../src/supervisor.ts';
@@ -592,7 +592,7 @@ describe('signal handling across supervisor phases', () => {
     expect(target.eventNames()).toStrictEqual([]);
   });
 
-  it('forwards a TERM received during renewed supervisor publication once and observes close even after failed delivery', async () => {
+  it('forwards a TERM received during initial supervisor publication once and observes close even after failed delivery', async () => {
     const target = new EventEmitter();
     const targets = processTargets();
     const events: string[] = [];
@@ -600,7 +600,7 @@ describe('signal handling across supervisor phases', () => {
     const entries: unknown[] = [];
     let terms = 0;
     const running = run(
-      supervisorEntry({
+      bootstrapEntry({
         target,
         clock: { now: () => 0, sleep: async () => Promise.resolve() },
         targets,
@@ -610,14 +610,9 @@ describe('signal handling across supervisor phases', () => {
         event: (name) => {
           events.push(name);
         },
-        renew: (_, next) =>
-          op<{ errors: ProcessStartError }>('renew-test')(
-            async (ctx) => (await ctx.use(next.start({}))).code ?? 1,
-          ),
+        read: () => op('handover')(async () => Promise.resolve(undefined)),
         spawn: ({ entry }) => {
           entries.push(entry);
-          if (entry === targets.director)
-            return ok({ done: Promise.resolve(endOf(76)), term: () => true });
           target.emit('SIGTERM');
           target.emit('SIGTERM');
           return ok({
@@ -631,7 +626,7 @@ describe('signal handling across supervisor phases', () => {
       }),
     );
     await yieldNow();
-    expect(entries).toStrictEqual([targets.director, targets.supervisor]);
+    expect(entries).toStrictEqual([targets.supervisor]);
     expect(terms).toBe(1);
     expect(events).toContain('process-control-failed');
     expect(target.listenerCount('SIGTERM')).toBe(1);
