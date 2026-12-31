@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261231T220917Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 19: 1 critical finding, 3 notes. Two specs on main pin the old migrate-resources output `await using finalizer = ...` and are not in the RED files: packages/lint/test/migrate-shadowed-names.spec.ts and packages/cli/test/codemod-own-bindings.spec.ts. The verdict holds both file blocks ready to paste. The design needs no change.",
+  "verification": "Read only; no spec, build or type check ran for this review. Behaviour before and after, by reading: today resource gives a disposable handle, read as .value and released by await using; after the change it gives the value itself and the op releases it from its own list. The planned op.ts edit matches the criteria for release order, precedence of endings, late abort and a second drain. Public interfaces: Op<T, E, R> replaces the handle type; core gains ResourceOutsideOp and ThenableResource; the planned export counts (core 51 to 53, kernel internal 28 to 34 runtime and 10 to 14 type names) match main at dbf4509f9. Evidence of the finding: packages/lint/src/rules/migrate-resources/body.ts:127 emits the line that the plan changes; migrate-shadowed-names.spec.ts:657 and codemod-own-bindings.spec.ts:73 on main expect the old text; inputs/issue.md names neither file. Reports read: inputs/plan-base-check.txt exit 0, no listed file changed since base c3661523f (it checks listed files only); inputs/changed-lint.txt exit 0, 0 findings; inputs/failed-logs/51837396015.log for the failed CI tasks of the branch.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/reviews.md"
+    ],
+    "offPath": []
+  }
+}
