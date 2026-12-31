@@ -2846,7 +2846,7 @@ await use(retry(connect, {
 | `Schedule.while` | package | `retryIf: (value) => …` / `retryOnError: "Tag"`; for metadata, return `undefined` from a custom policy | B-01 |
 | `Schedule.modifyDelay` | platform | `(i) => { const d = base(i); return d === undefined ? d : Math.min(d, 10_000); }` | needs the policy-as-function shape; see proposal; aligned to API ledger packages/effect/Schedule#modifyDelay (R-B) |
 | `Schedule.jittered` | package | `jitter(exponential({ base: 250 }))`; on by default | PT-20 |
-| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
+| `Schedule.tap` | package | `retry(op, { times: 3, onAttempt: (event) => log.warn({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
 | `Schedule.max` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined \|\| b === undefined ? undefined : Math.max(a, b); }` | stops when either stops (`undefined`); aligned to API ledger packages/effect/Schedule#max (R-B) |
 | `Schedule.min` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined ? b : b === undefined ? a : Math.min(a, b); }` | continues while either continues; aligned to API ledger packages/effect/Schedule#min (R-B) |
 | `Schedule.concat` | platform | `(i) => (i.attempt <= 3 ? 100 : i.attempt <= 6 ? 5_000 : undefined)` | phases are an `if` on `attempt`; aligned to API ledger packages/effect/Schedule#concat (R-B) |
