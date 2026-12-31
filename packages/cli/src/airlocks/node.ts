@@ -138,13 +138,9 @@ export const createTextOp = (path: string, content: string): Op<void, NodeFsErro
     if (written.kind === 'failure') panic(written.error);
   });
 
-class RightsNotKeptError extends NamedError('RightsNotKeptError')<{
-  readonly message: string;
-}> {
-  readonly transient = false;
-}
+const RIGHTS_NOT_KEPT: unique symbol = Symbol('rights not kept');
 
-async function takeRights(handle: FileHandle, model: Stats): Promise<Result<void, unknown>> {
+async function takeRights(handle: FileHandle, model: Stats): Promise<Result<void, symbol>> {
   const taken = await attempt(async () => {
     const before = await handle.stat();
     if (before.uid !== model.uid || before.gid !== model.gid) {
@@ -161,12 +157,7 @@ async function takeRights(handle: FileHandle, model: Stats): Promise<Result<void
     }
     return true;
   });
-  if (taken.kind !== 'ok' || !taken.value) {
-    const reason =
-      taken.kind === 'ok' ? 'file access rights could not be kept' : errorMessage(causeOf(taken));
-    return err(new RightsNotKeptError({ message: reason }));
-  }
-  return ok(undefined);
+  return taken.kind === 'ok' && taken.value ? ok(undefined) : err(RIGHTS_NOT_KEPT);
 }
 
 export const createTextLikeOp = (
@@ -192,15 +183,7 @@ export const createTextLikeOp = (
     };
     const written = await writeExclusive(path, content, rightsSteps);
     if (written.kind === 'failure') {
-      const error = written.error;
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'name' in error &&
-        error.name === 'RightsNotKeptError'
-      ) {
-        return false;
-      }
+      if (written.error === RIGHTS_NOT_KEPT) return false;
       panic(written.error);
     }
     return true;
