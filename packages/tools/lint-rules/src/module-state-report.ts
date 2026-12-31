@@ -24,6 +24,7 @@ export interface ModuleStateSettings {
   readonly plugin: string;
   readonly glob: string;
   readonly ignores: readonly string[];
+  readonly publicExports?: string | undefined;
 }
 
 export interface ModuleStateReportOptions extends ModuleStateSettings {
