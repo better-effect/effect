@@ -22,6 +22,7 @@ export type TemplateStyle = Pick<ProjectInfo, 'importStyle' | 'extension'>;
 
 export interface InitResult {
   readonly detections: readonly Detection[];
+  readonly policiesFile?: string;
   readonly airlocks: readonly GeneratedFile[];
   readonly changedFiles: readonly string[];
   readonly stopped?: { readonly cause: unknown };
@@ -78,6 +79,7 @@ export const runInit = (cwd: string, ports: Ports, style: TemplateStyle): Op<Ini
         : IGNORE_UNCHANGED;
     return {
       detections: results.map((result) => result.used),
+      policiesFile: placement.policiesFile,
       airlocks: recipes.airlocks,
       changedFiles: [...recipes.changedFiles, ...ignored.changedFiles],
       ...(recipes.stopped === undefined ? {} : { stopped: recipes.stopped }),
