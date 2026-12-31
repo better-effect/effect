@@ -16,6 +16,9 @@ export const MODULE_STATE_SETTINGS: ModuleStateSettings = {
   plugin: path.join(REPOSITORY_ROOT, flagValue(MODULE_STATE_TARGET_ARGS, '--plugin')),
   glob: flagValue(MODULE_STATE_TARGET_ARGS, '--glob'),
   ignores: flagValues(MODULE_STATE_TARGET_ARGS, '--ignore'),
+  publicExports: flagValues(MODULE_STATE_TARGET_ARGS, '--public-exports')
+    .map((file) => path.join(REPOSITORY_ROOT, file))
+    .join(''),
 };
 
 export const MODULE_STATE_ARGS: readonly string[] = [
@@ -24,6 +27,10 @@ export const MODULE_STATE_ARGS: readonly string[] = [
   '--glob',
   MODULE_STATE_SETTINGS.glob,
   ...MODULE_STATE_SETTINGS.ignores.flatMap((pattern) => ['--ignore', pattern]),
+  ...flagValues(MODULE_STATE_TARGET_ARGS, '--public-exports').flatMap((file) => [
+    '--public-exports',
+    path.join(REPOSITORY_ROOT, file),
+  ]),
 ];
 
 const PAGE_FLAGS: readonly string[] = ['--catalogue', '--config', '--page'];

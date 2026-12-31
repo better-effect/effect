@@ -15,7 +15,7 @@ const SOURCE = 'export const ONE = 1;\n';
 const FIXING_PLUGIN = `export default {
   rules: {
     'no-module-state': {
-      meta: { fixable: 'code' },
+      meta: { fixable: 'code', schema: false },
       create: (context) => ({
         Program: (node) => {
           if (context.sourceCode.text.includes('fixed')) return;
@@ -40,6 +40,7 @@ beforeEach(() => {
   mkdirSync(path.join(root, 'src'));
   writeFileSync(path.join(root, 'src/one.ts'), SOURCE);
   writeFileSync(path.join(root, 'plugin.mjs'), FIXING_PLUGIN);
+  writeFileSync(path.join(root, 'public.mjs'), 'export const publicExportsOf = () => ({});\n');
 });
 
 afterEach(() => {
@@ -55,6 +56,7 @@ const fixingOptions = (): ModuleStateReportOptions => ({
   glob: 'src/*.ts',
   ignores: [],
   fix: true,
+  publicExports: path.join(root, 'public.mjs'),
 });
 
 const findingIn = (file: string): ModuleStateFinding => ({
@@ -118,6 +120,45 @@ describe('the arguments of module-state-report', () => {
     const options = Object.defineProperty(fixingOptions(), 'files', { get: () => panic(boom) });
     await expect(runModuleStateReport(options)).rejects.toBe(boom);
     expect(sourceNow()).toBe(SOURCE);
+    const listed = Object.defineProperty(fixingOptions(), 'publicExports', {
+      get: () => panic(boom),
+    });
+    await expect(runModuleStateReport(listed)).rejects.toBe(boom);
+    expect(sourceNow()).toBe(SOURCE);
+  });
+
+  it('[MR-4590-2] a call without --public-exports, or with an empty one, names it and ends with 2', async () => {
+    const given: readonly string[] = ['--plugin', 'plugin.ts', '--glob', 'a/*.ts'];
+    for (const call of [given, [...given, '--public-exports=']]) {
+      expect(await main(call), call.join(' ')).toBe(2);
+    }
+    expect(errors.map((line) => /--[\w-]+ is required/u.exec(line)?.[0])).toStrictEqual([
+      '--public-exports is required',
+      '--public-exports is required',
+    ]);
+  });
+
+  it('[MR-4590-3] a reader with no function, a Map or a list that is a string fails under --fix and writes nothing', async () => {
+    const readers: readonly (readonly [source: string, reason: string])[] = [
+      ['export const other = 1;\n', 'it exports no function publicExportsOf'],
+      [
+        'export const publicExportsOf = () => new Map();\n',
+        'publicExportsOf gave Map(0) {}, not a plain record',
+      ],
+      [
+        "export const publicExportsOf = () => ({ 'src/one.ts': 'ONE' });\n",
+        "publicExportsOf gave 'ONE', not a list of names for src/one.ts",
+      ],
+    ];
+    for (const [index, [source, reason]] of readers.entries()) {
+      const file = path.join(root, `reader-${String(index)}.mjs`);
+      writeFileSync(file, source);
+      const result = await runModuleStateReport({ ...fixingOptions(), publicExports: file });
+      expect(
+        result.kind === 'failure' ? `${result.error.name}: ${result.error.message}` : result.kind,
+      ).toBe(`ScriptIoError: could not read the public exports with ${file}: ${reason}`);
+      expect(sourceNow()).toBe(SOURCE);
+    }
   });
 
   it('[MR-20] files that are null or no array throw a TypeError at the call and write nothing, and an empty array still means the whole glob', async () => {

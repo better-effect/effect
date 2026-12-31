@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { panic, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { isFunction, propertyOf } from '@better-effect/kernel/guards';
+import { isFunction, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -43,10 +43,15 @@ interface ModuleStateIo {
         readonly plugin: string | undefined;
         readonly glob: string | undefined;
         readonly ignores: readonly string[];
+        readonly publicExports: string | undefined;
       },
       ScriptIoError
     >
   >;
+  readonly loadPublicExports: (
+    file: string,
+    root: string,
+  ) => Promise<Result<Readonly<Record<string, readonly string[]>>, ScriptIoError>>;
   readonly loadPlugin: (file: string) => Promise<Result<unknown, ScriptIoError>>;
   readonly writeFixes: (
     results: readonly ESLint.LintResult[],
@@ -58,7 +63,8 @@ function isModuleStateIo(value: unknown): value is ModuleStateIo {
     propertyOf(value, 'lintFiles', isFunction) !== undefined &&
     propertyOf(value, 'readFlags', isFunction) !== undefined &&
     propertyOf(value, 'loadPlugin', isFunction) !== undefined &&
-    propertyOf(value, 'writeFixes', isFunction) !== undefined
+    propertyOf(value, 'writeFixes', isFunction) !== undefined &&
+    propertyOf(value, 'loadPublicExports', isFunction) !== undefined
   );
 }
 
@@ -66,7 +72,9 @@ async function loadIo(): Promise<ModuleStateIo> {
   const loaded: unknown = await import(pathToFileURL(IO_PATH).href);
   return isModuleStateIo(loaded)
     ? loaded
-    : unreachable(`${IO_PATH} does not export lintFiles, readFlags, loadPlugin and writeFixes`);
+    : unreachable(
+        `${IO_PATH} does not export lintFiles, readFlags, loadPlugin, writeFixes and loadPublicExports`,
+      );
 }
 
 function failureOf<A>(result: Result<A, ScriptIoError>): string {
@@ -160,6 +168,7 @@ describe('module-state airlocks', () => {
       plugin: undefined,
       glob: undefined,
       ignores: [],
+      publicExports: undefined,
     });
     expect(assertOk(await readFlags([], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
@@ -168,6 +177,7 @@ describe('module-state airlocks', () => {
       plugin: undefined,
       glob: undefined,
       ignores: [],
+      publicExports: undefined,
     });
     expect(assertOk(await readFlags(['--fix', 'a.ts', 'b.ts'], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
@@ -176,6 +186,7 @@ describe('module-state airlocks', () => {
       plugin: undefined,
       glob: undefined,
       ignores: [],
+      publicExports: undefined,
     });
     expect(assertOk(await readFlags(['--root', root, '--fix'], DEFAULT_ROOT))).toStrictEqual({
       root,
@@ -184,6 +195,7 @@ describe('module-state airlocks', () => {
       plugin: undefined,
       glob: undefined,
       ignores: [],
+      publicExports: undefined,
     });
     expect(assertOk(await readFlags(['a.ts'], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
@@ -192,6 +204,7 @@ describe('module-state airlocks', () => {
       plugin: undefined,
       glob: undefined,
       ignores: [],
+      publicExports: undefined,
     });
   });
 
@@ -252,6 +265,7 @@ describe('module-state airlocks', () => {
       plugin: 'p.ts',
       glob: 'a/*.ts',
       ignores: ['b', 'a'],
+      publicExports: undefined,
     });
   });
 
@@ -295,5 +309,78 @@ describe('module-state airlocks', () => {
     write(ONE);
     const result = await lintFiles(root, config, GLOB);
     expect(result).toMatchObject({ kind: 'defect', defect: getterError });
+  });
+
+  it('[MSI-4590-1] loadPublicExports gives one copy of a plain record, read once, and readFlags gives the flag (valid)', async () => {
+    const { loadPublicExports, readFlags } = await loadIo();
+    const reader = writeSource(
+      'reader.mjs',
+      [
+        'export const calls = [];',
+        "export const list = ['one', 'two'];",
+        'export const publicExportsOf = (root) => {',
+        '  calls.push(root);',
+        "  return { get 'a.ts'() { calls.push('a.ts'); return list; }, 'b.ts': [] };",
+        '};',
+      ].join('\n'),
+    );
+    const names = assertOk(await loadPublicExports(reader, root));
+    const loaded: unknown = await import(pathToFileURL(reader).href);
+    const module = isRecord(loaded) ? loaded : unreachable(`${reader} did not load`);
+    expect(Object.entries(names)).toStrictEqual([
+      ['a.ts', ['one', 'two']],
+      ['b.ts', []],
+    ]);
+    expect(module['calls']).toStrictEqual([root, 'a.ts']);
+    expect(module['list']).toStrictEqual(['one', 'two']);
+    expect(names['a.ts']).not.toBe(module['list']);
+    const others: readonly (readonly [name: string, made: string, entries: readonly unknown[]])[] =
+      [
+        ['empty.mjs', '({})', []],
+        [
+          'bare.mjs',
+          "Object.assign(Object.create(null), { 'a.ts': ['one'] })",
+          [['a.ts', ['one']]],
+        ],
+        ['proxy.mjs', "new Proxy({ 'a.ts': ['one'] }, {})", [['a.ts', ['one']]]],
+      ];
+    for (const [name, made, entries] of others) {
+      const file = writeSource(name, `export const publicExportsOf = () => ${made};\n`);
+      expect(Object.entries(assertOk(await loadPublicExports(file, root))), name).toStrictEqual(
+        entries,
+      );
+    }
+    const flags = assertOk(await readFlags(['--public-exports', 'p.ts'], DEFAULT_ROOT));
+    expect(flags.publicExports).toBe('p.ts');
+  });
+
+  it('[MSI-4590-2] each bad reader of the public exports is a failure that names the file and the cause (invalid)', async () => {
+    const { loadPublicExports } = await loadIo();
+    const gives = (made: string): string => `export const publicExportsOf = () => ${made};\n`;
+    const readers: readonly (readonly [source: string, reason: string])[] = [
+      ['export const other = 1;\n', 'it exports no function publicExportsOf'],
+      ["export const publicExportsOf = 'x';\n", 'it exports no function publicExportsOf'],
+      ["throw new Error('broken reader');\n", 'broken reader'],
+      ["export const publicExportsOf = () => { throw new Error('call'); };\n", 'call'],
+      [gives('null'), 'publicExportsOf gave null, not a plain record'],
+      [gives('[]'), 'publicExportsOf gave [], not a plain record'],
+      [
+        gives("new Map([['a.ts', []]])"),
+        "publicExportsOf gave Map(1) { 'a.ts' => [] }, not a plain record",
+      ],
+      [gives("({ get 'a.ts'() { throw new Error('entry'); } })"), 'entry'],
+      [gives("new Proxy({}, { ownKeys() { throw new Error('trap'); } })"), 'trap'],
+      [gives("({ 'a.ts': 'one' })"), "publicExportsOf gave 'one', not a list of names for a.ts"],
+      [
+        gives("({ 'a.ts': ['one', 2] })"),
+        "publicExportsOf gave [ 'one', 2 ], not a list of names for a.ts",
+      ],
+    ];
+    for (const [index, [source, reason]] of readers.entries()) {
+      const file = writeSource(`reader-${String(index)}.mjs`, source);
+      expect(failureOf(await loadPublicExports(file, root)), source).toBe(
+        `ScriptIoError: could not read the public exports with ${file}: ${reason}`,
+      );
+    }
   });
 });
