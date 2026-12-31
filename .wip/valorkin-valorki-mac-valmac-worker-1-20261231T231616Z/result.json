@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261231T231616Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan now allows the freeze of a private object only when the constant has a type annotation, or is not exported and each use reads a scalar property. An assertion around the object vetoes the freeze. The new case MSP-4590-17 covers Q01 to Q04 and eleven more forms. The Base line is the newest main.",
+  "verification": "Read: the issue body, the verdict of plan review round 6, inputs/diff.patch, inputs/plan-proof.patch and the reports. inputs/plan-base-check.txt: exit 0, no listed file changed on main. inputs/test-report-r1.md, with the repair on f9754fc993: seven specs exit 0, 17 + 17 + 14 + 11 + 17 + 4 + 34 = 114 tests passed. inputs/test-report-r1-2.md, without the repair: 15 of 15 unsafe and exported rows failed. inputs/target-runs/r2-1-tools-changed-lint.log: exit 0, 11 files, 0 findings. inputs/target-runs/r2-2-tools-repo-checks-typecheck.log: exit 0. By criterion, scenario and expected result are in the table of the plan. AC1: private readonly forms pass, MS-4590-1, 3, 7, 16 and MSP-4590-1, 2, 6, 13. AC2: published literals need a freeze, MS-4590-2, 13, 17 and MSP-4590-11. AC3: a report, and the program compiles after each edit, MS-4590-8 to 10, 15 and MSP-4590-7 to 9, 14 to 17. AC4: stateful values report as today, MS-4590-12 and MS-01 to 06. AC5: a mutable part is reported, MS-4590-4, 9 and MSP-4590-3 to 5, 8, 12. AC6: frozen values pass, MS-4590-11. AC8: no new finding, module-state-root.spec.ts and BR-1. All of these passed with the repair. AC7 is not shown: pnpm check, CI and tools:lint did not run on the repair. The two new cases have no lint, format or typecheck result, and red-scope did not run with the red-files block.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
