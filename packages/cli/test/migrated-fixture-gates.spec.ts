@@ -11,6 +11,8 @@ import { isRecord } from './support/json-read.ts';
 
 const CORE_SPECIFIER = "'@better-effect/core'";
 const KIT_SPECIFIER = "'@better-effect/kit'";
+const KIT_CORE = "'@better-effect/kit/core'";
+const KIT_SYNC = "'@better-effect/kit/sync'";
 const EXPECTED_GLOB = '{workspaceRoot}/tools/fixtures/lint-parity/migrate/expected/**/*';
 const EXPECTED_DIR = join(
   PACKAGES_DIR,
@@ -119,7 +121,8 @@ async function makeGate(cwd: string): Promise<ESLint> {
 
 function readKitAsCore(text: string): string {
   return text
-    .replaceAll(/'@better-effect\/kit\/([a-z]+)'/gu, "'@better-effect/$1'")
+    .replaceAll(KIT_SYNC, "'@better-effect/sync'")
+    .replaceAll(KIT_CORE, CORE_SPECIFIER)
     .replaceAll(KIT_SPECIFIER, CORE_SPECIFIER);
 }
 
@@ -184,7 +187,7 @@ describe('migration lint gates', () => {
     );
   });
 
-  it('[CG-06] [regression] both import styles render clean templates with the same non-import text', async () => {
+  it('[CG-06] both import styles render clean templates with the same non-import text', async () => {
     const cwd = await makeProject({});
     const eslint = await makeGate(cwd);
     for (const template of Object.values(TEMPLATES)) {
