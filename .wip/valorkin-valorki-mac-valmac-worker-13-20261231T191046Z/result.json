@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261231T191046Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, one critical finding. The three findings of round 1 are fixed. In tools/lint-local/readonly-type.ts a named rest element of a tuple and a setter inside Readonly are not judged by their type, so a mutable list passes, and a readonly named rest element is reported. The fix stays in a file that the plan lists.",
+  "verification": "Read: the rule, its new modules in tools/lint-local, module-state-io.ts, module-state-report.ts and module-state-readonly.spec.ts at f4dfef31. inputs/test-report-r1.md: the probe on this head ran 26 rows, 21 passed, 5 failed. inputs/pr-checks.json: every job is green except Verdict and CI, which wait for this review.\n\nScenario, expected result and evidence by criterion:\nAC1 a private readonly type, as const or plain regex: no report. [MS-4590-1], [MS-4590-3], [MS-4590-7], [MS-4590-16]. Partly met: a readonly named rest element is reported (probe).\nAC2 the same forms published: a report that asks for a freeze. [MS-4590-2], [MS-4590-13], [MS-4590-17], [BR-1], and the default exports of the probe.\nAC3 a private literal with no readonly type: a report, and a safe fix only. [MS-4590-5], [MS-4590-8], [MS-4590-9], [MS-4590-10], [MS-4590-15], [MR-4590-1].\nAC4 a g or y flag, let, var, bare Map or Set: the report of today. [MS-4590-12], [MS-06].\nAC5 a type with a mutable part: a report. [MS-4590-4]. Not met for a mutable named rest element and a setter inside Readonly (probe).\nAC6 a value frozen at every level: no report. [MS-4590-11].\nAC7 every gate passes: the green jobs of inputs/pr-checks.json.\nAC8 no new finding in unchanged packages: module-state-root.spec.ts in the green suites.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 2 by claude-opus-5-6"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
