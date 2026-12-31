@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261231T152940Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "CI Gates failed on tools:pr-size: 2247 added lines, limit 2000. No safe trim of 247 lines found. Reported a plan gap, PR to draft, issue back to plan. No file changed, nothing pushed.",
+  "verification": "Read inputs/failed-logs/52988635001.log: tools:pr-size fails with 2247 added lines above 2000, .spec.ts not counted. Read pr-size.ts, the entry and eight of nine migrate-cli modules; line counts of the nine modules sum to 2049, the entry is 112. Read the Size paragraph of inputs/issue.md and migrate-cli-modules.spec.ts. No spec or target ran in this run, and no acceptance criterion is claimed: this result hands no implementation on.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "convert-pr-to-draft"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "plan",
+      "row": "green-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/plan/split-a-large-issue.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+        "missing": "a route for a CI failure of pr-size; report-a-plan-gap names only a refusal by the gates of the runner"
+      }
+    ]
+  }
+}
