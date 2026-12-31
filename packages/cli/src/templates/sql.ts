@@ -16,20 +16,27 @@ const DRIVER_TITLES: Readonly<Record<Driver, string>> = Object.freeze({
 
 function driverText(
   driver: Driver,
-  options: { readonly importStyle: ImportStyle; readonly extension: ImportExtension },
+  options: {
+    readonly importStyle: ImportStyle;
+    readonly extension: ImportExtension;
+    readonly policiesImport?: './policies' | '../src/policies';
+  },
 ): string {
-  const failures = `./sql-failures${options.extension}`;
+  const { importStyle, extension, policiesImport = '../src/policies' } = options;
+  const failures = `./sql-failures${extension}`;
+  const policies = `${policiesImport}${extension}`;
   return [
-    ...importLines(options.importStyle, [
-      { from: 'core', values: ['airlock'], types: ['Airlock'] },
-    ]),
+    ...importLines(importStyle, [{ from: 'core', values: ['airlock'], types: ['Airlock'] }]),
     `import { toDatabaseFailure } from '${failures}';`,
     `import type { DatabaseFailure } from '${failures}';`,
+    `import { database } from '${policies}';`,
     '',
     `/** The airlock of one ${DRIVER_TITLES[driver]} statement: one call, and what it throws becomes a DatabaseFailure. */`,
     `export const ${driver}: Airlock<DatabaseFailure> = airlock({`,
     '  classify: toDatabaseFailure,',
     '  retryOnError: false,',
+    '  times: database.times,',
+    '  policy: database.policy,',
     '});',
     '',
   ].join('\n');

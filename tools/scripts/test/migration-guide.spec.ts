@@ -51,6 +51,7 @@ const TITLED_POINT = /^(\d+)\. \*\*[^*]+\*\*(?:\s|$)/;
 const TOP_LEVEL_HEADING = /^#{1,2} /;
 const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
   [
+    'The bridge is temporary code that connects migrated files to files that still use the old library.',
     'leaf modules',
     'providers before consumers',
     'Do not build a new feature on a call through the bridge',
@@ -78,15 +79,18 @@ const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
   ],
   [
     'Start from the report, not the diff: read `Fallbacks` and `Marked idempotent, not proven` first',
+    'Under `Files`, look for `SP-35` in the `Rules` column.',
+    'It marks a schema check that can throw.',
+    'If the check throws after migration, the exception becomes a defect instead of a validation issue.',
     "Review the polish loop's diff apart from the codemod's",
   ],
 ];
 const APPROVED_POINTS: readonly string[] = [
-  '1. **Keep the bridge short.** Migrate leaf modules first and providers before consumers. Do not build a new feature on a call through the bridge; the bridge is there to be deleted.',
-  '2. **Modernize one default at a time.** The codemod writes the old behaviour out, so keep those options until the tests are green, then change one in a separate commit. `all`, `race` and the airlock retry are decided defaults (DL-54, DL-59), but removing an explicit option is still a behaviour change: tests green before and after. Delete `retryOnError: false` airlock by airlock, only where the call is known safe to repeat, after an explicit safety review of that airlock and with tests green before and after. Without the option the airlock uses the default `isTransient` and retries a failure whose `transient` property is `true` (`packages/core/src/airlock.ts`); no lint rule checks that choice for you, so the review is yours.',
+  '1. **Keep the bridge short.** The bridge is temporary code that connects migrated files to files that still use the old library. Migrate leaf modules first and providers before consumers. Do not build a new feature on a call through the bridge; the bridge is there to be deleted.',
+  '2. **Modernize one default at a time.** The codemod writes the old behaviour out, so keep those options until the tests are green, then change one in a separate commit. `all`, `race` and the airlock retry are decided defaults (DL-54, DL-59), but removing an explicit option is still a behaviour change: tests green before and after. Delete `retryOnError: false` airlock by airlock, only where the call is known safe to repeat, after an explicit safety review of that airlock and with tests green before and after. Without the option the airlock uses the default `isTransient` and retries a failure whose `transient` property is `true`; no lint rule checks that choice for you, so the review is yours.',
   "3. **Review generated recipes and rewritten tests.** A generated recipe is your code from the first commit: read `airlocks/main.ts` and the handler recipes once (exit codes, shutdown order, the defect report to the platform's error channel). A test the polish loop rewrote needs the same review as production code: check that it still fails when the behaviour it guards is broken, and never accept a weakened assertion.",
   "4. **Run the old clients' contract tests.** The low-confidence groups touch wire formats (RPC, AI parts, protobuf). Run the old clients' contract tests against the migrated server before merging. Search logs and client code for `_tag` too, because the codemod cannot see another repository.",
-  "5. **Read the polish report first.** Start from the report, not the diff: read `Fallbacks` and `Marked idempotent, not proven` first; the accepted loss of parity SP-35 has no other trace. Review the polish loop's diff apart from the codemod's, one batch at a time, like a pull request from a colleague.",
+  "5. **Read the polish report first.** Start from the report, not the diff: read `Fallbacks` and `Marked idempotent, not proven` first. Under `Files`, look for `SP-35` in the `Rules` column. It marks a schema check that can throw. If the check throws after migration, the exception becomes a defect instead of a validation issue. Review the polish loop's diff apart from the codemod's, one batch at a time, like a pull request from a colleague.",
 ];
 const TEST_TALK = /\b(?:tests?|assertions?)\b/i;
 const SENTENCE_BREAK = /(?<=[.!?])\s+/;
@@ -424,5 +428,11 @@ describe('migration guide', () => {
     const line = defectTextLines(readOrEmpty(guidePath))[0] ?? '';
     expect(line).toContain('When `x` is a call');
     expect(line).toContain('store the value in a `const` first');
+  });
+
+  it('[MG-1557-1] the point on defaults names no source path of this repository', () => {
+    const points = pointsOfGuide();
+    expect(points).toHaveLength(5);
+    expect(points[1]).not.toContain('packages/');
   });
 });

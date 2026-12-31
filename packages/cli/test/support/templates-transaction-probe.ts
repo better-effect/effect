@@ -64,6 +64,7 @@ function report(setup, result) {
     name: failure?.name,
     sameFailure: failure === refused,
     sameDefect: result.kind === 'defect' && result.defect === thrownByBody,
+    defect: result.kind === 'defect' ? result.defect?.message : undefined,
     sameCause: cause !== undefined && (cause === lost || cause === setup.conflicts.at(-1)),
     transient: failure === undefined ? undefined : isTransient(failure),
   };
