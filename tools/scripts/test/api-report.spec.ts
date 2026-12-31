@@ -162,6 +162,43 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(existsSync(path.join(root, CLI_REPORT))).toBe(true);
   });
 
+  const missingTypes = ['demo', 'cli'].map(
+    (project) =>
+      `packages/${project}/package.json needs a name and a "types" entry in publishConfig.exports["."] or exports["."]`,
+  );
+
+  const otherReport = async (mode: 'check' | 'write'): Promise<readonly string[]> => {
+    const messages: string[] = [];
+    for (const project of ['demo', 'cli']) {
+      const manifest = `packages/${project}/package.json`;
+      const report = `packages/${project}/etc/other.api.md`;
+      const contents = '## API Report File for "@better-effect/other"\n';
+      const root = fixture(ONE, {
+        [manifest]: JSON.stringify({
+          name: '@better-effect/other',
+          exports: { './package.json': './package.json' },
+        }),
+        [report]: contents,
+      });
+      const result = await checkApiReport(root, project, mode);
+      expect(existsSync(path.join(root, report))).toBe(true);
+      expect(read(root, report)).toBe(contents);
+      expect(result.kind === 'failure' ? result.error.name : result.kind).toBe(
+        'ApiReportUsageError',
+      );
+      messages.push(messageOf(result));
+    }
+    return messages;
+  };
+
+  it('[AR-1538-6] check keeps another package report and requires types @DL-268', async () => {
+    expect(await otherReport('check')).toStrictEqual(missingTypes);
+  });
+
+  it('[AR-1538-7] write keeps another package report and requires types @DL-268', async () => {
+    expect(await otherReport('write')).toStrictEqual(missingTypes);
+  });
+
   const unusable: readonly (readonly [
     string,
     (root: string) => void,

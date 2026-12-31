@@ -239,6 +239,21 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     expect(assertOk(await reportProblems(root))).toStrictEqual([]);
   });
 
+  it('[AR-1538-5] a rootless package is identified by name in either folder @DL-268', async () => {
+    const other = JSON.stringify({
+      name: '@better-effect/other',
+      exports: { './package.json': './package.json' },
+    });
+    for (const folder of ['cli', 'demo']) {
+      const root = tempDir('identity');
+      const manifest = `packages/${folder}/package.json`;
+      writeTree(root, { [manifest]: CLI_ROOTLESS_MANIFEST });
+      expect(assertOk(await reportedPackages(root))).toStrictEqual([]);
+      writeTree(root, { [manifest]: other });
+      expect(assertOk(await reportedPackages(root))).toStrictEqual([folder]);
+    }
+  });
+
   it('[AR-26] [regression] a rootless CLI package stays out of the report gate (valid)', async () => {
     const root = gateTree({ manifest: CLI_ROOTLESS_MANIFEST, noReport: true });
     expect(assertOk(await reportedPackages(root))).toStrictEqual([]);
