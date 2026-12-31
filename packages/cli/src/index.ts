@@ -45,6 +45,8 @@ export type {
   FileRecord,
   MappingRow,
   MigrationReport,
+  MissingOptionCounts,
+  OptionCallName,
   ReportParts,
   SiteInput,
   SiteOutcome,

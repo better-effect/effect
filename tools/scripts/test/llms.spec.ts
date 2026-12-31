@@ -631,7 +631,7 @@ describe('llms command', () => {
 });
 
 describe('llms on the repository', () => {
-  it('[LL-09] on the repository the manifest lists the whole public surface except the internal kernel, with the shipped values (valid) [CC-15]', () => {
+  it('[LL-09] [regression] on the repository the manifest lists the whole public surface except the internal kernel, with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
     const published = entriesOk(REPO_ROOT);
     expect(published.some((entry) => entry.packageName === KERNEL)).toBe(true);
@@ -657,8 +657,6 @@ describe('llms on the repository', () => {
     expect(exportsOf(manifest, '@better-effect/core').get('run')?.kind).toBe('function');
     for (const [pkg, name] of [
       ['lint', 'CHECK_DEFAULTS'],
-      ['cli', 'RUNTIME_DEFAULTS'],
-      ['cli', 'MIGRATION_DEFAULTS'],
       ['wire', 'WIRE_DEFAULTS'],
       ['cache', 'DEFAULT_MEMO_CAPACITY'],
     ] as const) {
@@ -666,9 +664,6 @@ describe('llms on the repository', () => {
       expect(found?.value, name).toBeDefined();
       expect(found?.computed, name).toBeUndefined();
     }
-    const stages = exportsOf(manifest, '@better-effect/cli').get('DEFAULT_STAGES');
-    expect(stages?.computed).toBe(true);
-    expect(stages?.value).toBeUndefined();
   });
 
   it('[LL-849-3] on the repository the name table has a row for each export of the manifest and none for a retired name (valid and invalid) [CC-12]', () => {

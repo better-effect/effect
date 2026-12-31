@@ -9,17 +9,23 @@ export interface IdempotentCall {
 
 const NO_NAME = '-';
 
-type Node = Readonly<Record<string, unknown>>;
+export type Node = Readonly<Record<string, unknown>>;
 
-function argumentsOf(node: Node): readonly unknown[] {
+export function argumentsOf(node: Node): readonly unknown[] {
   const list = node['arguments'];
   return isArray(list) ? list : [];
 }
 
-function isLocation(value: unknown): value is { readonly start: { readonly line: number } } {
+export function isLocation(value: unknown): value is { readonly start: { readonly line: number } } {
   if (!isRecordOrArray(value)) return false;
   const start = value['start'];
   return isRecordOrArray(start) && typeof start['line'] === 'number';
+}
+
+export function identifierName(node: unknown): string | undefined {
+  if (!isRecordOrArray(node) || node['type'] !== 'Identifier') return undefined;
+  const name = node['name'];
+  return typeof name === 'string' ? name : undefined;
 }
 
 function isRange(value: unknown): value is readonly [number, number] {
@@ -52,7 +58,7 @@ function bindingNameOf(node: Node): string | undefined {
 
 const SKIPPED_KEYS: ReadonlySet<string> = new Set(['parent', 'loc', 'range']);
 
-function childrenOf(node: Node): readonly unknown[] {
+export function childrenOf(node: Node): readonly unknown[] {
   return Object.entries(node)
     .filter(([key]) => !SKIPPED_KEYS.has(key))
     .map(([, child]) => child);
@@ -75,7 +81,7 @@ function enclosingName(ancestors: readonly Node[]): string {
   return NO_NAME;
 }
 
-function programOf(text: string): unknown {
+export function programOf(text: string): unknown {
   const parsed = settleSync((): unknown => parser.parseForESLint(text).ast);
   return parsed.kind === 'ok' ? parsed.value : undefined;
 }
