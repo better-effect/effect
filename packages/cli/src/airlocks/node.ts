@@ -17,6 +17,7 @@ import {
 import type { FileHandle } from 'node:fs/promises';
 import { airlock, causeOf, err, NamedError, ok, panic } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { EntryKind } from '../dist-scan.ts';
 import { incompleteFileError } from '../atomic-write.ts';
 import { isMissingPath, kindOf, makeParent, stoppedBy } from '../node-support.ts';
@@ -134,6 +135,13 @@ export const createTextOp = (path: string, content: string): Op<void, NodeFsErro
     const written = await writeExclusive(path, content);
     if (written.kind === 'failure') panic(written.error);
   });
+
+export const createTextLikeOp: (
+  path: string,
+  content: string,
+  model: string,
+  steps?: Partial<ExclusiveWriteSteps>,
+) => Op<boolean, NodeFsError> = notImplemented;
 
 export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
   fsOp('link', path, async () => {
