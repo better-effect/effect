@@ -77,7 +77,11 @@ function siteProblems(
 
 function callsBeforeOf(entry: ReportParts['files'][number] | undefined): Partial<FileRecord> {
   const count = entry?.idempotentCallsBefore;
-  return count === undefined ? {} : { idempotentCallsBefore: count };
+  const missing = entry?.missingOptionsBefore;
+  return {
+    ...(count === undefined ? {} : { idempotentCallsBefore: count }),
+    ...(missing === undefined ? {} : { missingOptionsBefore: missing }),
+  };
 }
 
 function fileRecords(
