@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261231T180324Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "implement-a-change",
+  "summary": "Final hand-off of the research: all 37 groups are done in table batch 70, and the partition check of the 849 pairs passed on origin/main fa25d0f6. To plan review via plan-verify. No repository change.",
+  "verification": "Partition: inputs/test-report-r1.md, partition spec with the batch 70 ranges on origin/main fa25d0f6cdbd877a1375b1ff2f8ec38335797fbd, exit 0, 1 test, 0 failed. Read in this run: table batches 67-70 and the G11 comment in inputs/issue-comments.json; inputs/issue-5790.md (record of c8261520148), issue-5787.md (epic #1299, Depends on #5422, pnpm check), issue-5422.md (Depends on #5421, pnpm check), issue-5761.md. Relied on, not repeated: run walorkin-worker-5@20261231T174657Z read the other nine records and the owner issues (batch 69); run valmac-worker-15@20261231T175527Z ran the copy check on record 11, 2 tests, 0 failed (batch 70). Request met: each pair is in one group, each group is done with a comment, record, lint answer and dedup issue; no repository diff (criterion 6). Open points for the reviewer are listed in the VERIFIED comment.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verified",
+      "bodyFile": "bodies/verified.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "plan-review",
+      "row": "plan-verify"
+    }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}
