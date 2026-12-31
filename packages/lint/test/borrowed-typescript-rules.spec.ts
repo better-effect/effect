@@ -66,7 +66,7 @@ const STRICT_RULES = Object.fromEntries(
   ]),
 );
 const OXLINT_PRESETS = [
-  ['recommended', 68],
+  ['recommended', 67],
   ['migrate-from-effect', 79],
 ] as const;
 

@@ -22,8 +22,8 @@ import { PRESET_NAMES, fullId, row } from './support/preset-rows.ts';
 const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (62) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(62);
+  it('[presets] recommended holds exactly the listed rules (61) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(61);
     expect(plainIDs(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -34,7 +34,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the eleven strict rows, all at error', () => {
     expect(plainIDs(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(73);
+    expect(Object.keys(presets.strict)).toHaveLength(72);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
