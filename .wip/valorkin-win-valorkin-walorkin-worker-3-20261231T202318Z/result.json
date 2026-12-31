@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261231T202318Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Answered the three findings of red review round 5 and its note: tighter FRG-04, FRG-01, FRG-15, FRG-16 and RAT-16. No case added, removed or renamed.",
+  "verification": "Read codemod.ts, report-sites.ts, site-positions.ts and both changed specs. Scenarios: exact arithmetic (FRG-04), a single-function import (FRG-01), type-only output (FRG-15, FRG-16), five OS-15 report sites (RAT-16). Expected to fail at RED because no rule or template exists; this is by reading, the edited specs were not run. Reports r1-1 (cli:typecheck), r1-2 (cli:lint) and r1-3 (tools:changed-lint) exit 0. The PR review-comment input holds none; the thread read failed on a network timeout.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "7e8292120e727bf5ac0944be8bb570d1a675823e",
+    "message": "test(cli): cover exact Rational arithmetic, selective helpers and every report site (#1258)"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/red/hand-off-failing-tests.md"],
+    "offPath": []
+  }
+}
