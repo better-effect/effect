@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261231T211032Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 1: changes requested. 1 critical finding: limits.md still limits the whole sweep note to 12 lines, and the plan does not list that file. 3 notes: the matching rule, the set of workers, the place of the sample note.",
+  "verification": "Compared the plan in inputs/issue.md with the owner request in inputs/body-history.json. The table columns, the kept summary lines and the 12-line limit outside the table are in the plan. Read write-the-sweep-note.md in the main clone and in the origin/main scratch worktree: same text. Read limits.md: sweep-note-lines says 'A sweep note has at most 12 lines.', which contradicts criterion 3, and the plan does not list the file. A search for the key and its text found only that entry and the note page. inputs/plan-base-check.txt: exit code 0, no listed file changed since the base. inputs/changed-lint.txt: not run, no lint input. The quoted decision texts were found in D1.md. No tests, process-docs check or full check ran on this plan.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/sessions/write-the-sweep-note.md",
+      "ai-sdlc/tasks/run-a-sweep.md",
+      "ai-sdlc/responsibilities/sessions/collect-the-state.md",
+      "ai-sdlc/common-knowledge/tracker/tracking-issues.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/limits.md",
+      "ai-sdlc/common-knowledge/staffing/observer-reports.md",
+      "ai-sdlc/responsibilities/open-pr/name-the-mover-of-a-pr.md",
+      "ai-sdlc/responsibilities/sessions/report-a-hanging-session.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/codes.md",
+      "ai-sdlc/common-knowledge/team-tools/slots.md",
+      "ai-sdlc/common-knowledge/tracker/reading-the-state.md"
+    ],
+    "offPath": []
+  }
+}
