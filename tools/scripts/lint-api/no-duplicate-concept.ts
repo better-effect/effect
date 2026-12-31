@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { isObjectType, unaliasedSymbol } from '@better-effect/tools-io/typescript-source';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { PublicEntryExport } from '../lint-api-symbols.ts';
@@ -113,10 +114,6 @@ function secondNames(group: Group): readonly Draft[] {
   return others.map((name) => ({ item: firstNamed(group, name), message }));
 }
 
-function resolved(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol {
-  return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol);
-}
-
 function referenceOf(declaration: ts.Declaration): ts.Node | undefined {
   if (ts.isVariableDeclaration(declaration)) {
     const { initializer } = declaration;
@@ -140,7 +137,7 @@ function aliasTarget(api: PublicApi, group: Group): ts.Symbol | undefined {
   if (reference === undefined) return undefined;
   const checker = api.program.getTypeChecker();
   const found = checker.getSymbolAtLocation(reference);
-  return found === undefined ? undefined : resolved(checker, found);
+  return found === undefined ? undefined : unaliasedSymbol(checker, found);
 }
 
 function aliasDraft(
@@ -152,10 +149,6 @@ function aliasDraft(
   const isOther = target !== undefined && target !== group.symbol && target.getName() !== STUB_NAME;
   const kept = isOther ? byName.get(target) : undefined;
   return kept === undefined ? [] : [{ item: group.first, message: aliasMessage(kept.first) }];
-}
-
-function isObjectType(type: ts.Type): type is ts.ObjectType {
-  return (type.flags & ts.TypeFlags.Object) !== 0;
 }
 
 function isPlainDeclaration(declaration: ts.Declaration): boolean {
