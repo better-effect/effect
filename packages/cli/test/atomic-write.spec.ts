@@ -1,4 +1,5 @@
-import { causeOf, panic } from '@better-effect/core';
+import { causeOf, panic, run } from '@better-effect/core';
+import { cancellation } from '@better-effect/kernel/internal';
 import { access, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,6 +10,7 @@ import { writeExclusive } from '../src/airlocks/node.ts';
 import { nodeFs } from '../src/node-host.ts';
 import { writeAtomic } from '../src/atomic-write.ts';
 import type { Fs, Ports } from '../src/ports.ts';
+import { abortablePorts } from '../src/upgrade/abort.ts';
 import { realPorts } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 
@@ -101,6 +103,40 @@ async function expectUntouched(failure: Error): Promise<void> {
 }
 
 describe('writeAtomic', () => {
+  for (const [id, phase] of [
+    ['AW-09', 'createText'],
+    ['AW-10', 'rename'],
+    ['AW-11', 'writeText'],
+  ] as const) {
+    it(`[${id}] [regression] an abort in ${phase} removes the temporary file once`, async () => {
+      const controller = cancellation();
+      const { signal } = controller;
+      const stop = new Error('stop');
+      const { ports, calls } = recording(
+        {
+          [phase]: async () => {
+            controller.abort(stop);
+            return phase === 'createText' ? Promise.resolve() : Promise.reject(stop);
+          },
+        },
+        phase !== 'writeText',
+      );
+
+      const ended = await run(
+        writeAtomic(abortablePorts(ports, signal), TARGET, 'text'),
+        {},
+        { signal },
+      );
+
+      expect(ended.kind).toBe('aborted');
+      expect(ended.kind === 'ok' ? undefined : causeOf(ended)).toBe(stop);
+      const created = pathsOf(calls, phase === 'writeText' ? 'writeText' : 'createText');
+      expect(created).toHaveLength(1);
+      expect(pathsOf(calls, 'rename')).toStrictEqual(phase === 'rename' ? created : []);
+      expect(pathsOf(calls, 'remove')).toStrictEqual(created);
+    });
+  }
+
   it('[AW-01] two writes of one path create two different temporary files and rename each onto it', async () => {
     const { ports, calls, renamed } = recording();
 

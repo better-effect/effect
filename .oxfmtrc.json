@@ -18,6 +18,7 @@
     "packages/*/docs/*.md",
     "docs/agent-guide/llms-migration.txt",
     "docs/site/nav/*.json",
+    "packages/cli/skills/better-effect/SKILL.md",
     "docs/architecture/**",
     "docs/conversion/**",
     "docs/specs/**",

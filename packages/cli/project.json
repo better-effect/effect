@@ -43,6 +43,13 @@
         "parallel": false
       }
     },
+    "agent-skill": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node --conditions=@better-effect/source packages/tools/repo-checks/src/agent-skill.ts"
+      }
+    },
     "api-report": {
       "executor": "nx:run-commands",
       "options": {

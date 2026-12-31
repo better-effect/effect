@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import type { Stats } from 'node:fs';
 import {
   access,
   lstat,
@@ -19,7 +20,7 @@ import { airlock, causeOf, err, NamedError, ok, panic } from '@better-effect/cor
 import type { Op, Result } from '@better-effect/core';
 import type { EntryKind } from '../dist-scan.ts';
 import { incompleteFileError } from '../atomic-write.ts';
-import { isMissingPath, kindOf, makeParent, stoppedBy } from '../node-support.ts';
+import { isMissingPath, kindOf, makeParent, permissionsOf, stoppedBy } from '../node-support.ts';
 import type { ExecOptions, ExecResult } from '../ports.ts';
 import { attempt } from './attempt.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
@@ -98,11 +99,13 @@ export const entryExistsOp = (path: string): Op<boolean, NodeFsError> =>
 export interface ExclusiveWriteSteps {
   readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
   readonly remove: (path: string) => Promise<void>;
+  readonly mode: number;
 }
 
 export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<ExclusiveWriteSteps>({
   writeContent: async (handle, content) => handle.writeFile(content, 'utf8'),
   remove: async (path) => rm(path, { force: true }),
+  mode: 0o666,
 });
 
 export async function writeExclusive(
@@ -110,8 +113,8 @@ export async function writeExclusive(
   content: string,
   steps: Partial<ExclusiveWriteSteps> = {},
 ): Promise<Result<void, unknown>> {
-  const { writeContent, remove } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
-  const opened = await attempt(async () => open(path, 'wx'));
+  const { writeContent, remove, mode } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
+  const opened = await attempt(async () => open(path, 'wx', mode));
   if (opened.kind !== 'ok') return opened;
   const handle = opened.value;
   const written = await attempt(async () => {
@@ -133,6 +136,57 @@ export const createTextOp = (path: string, content: string): Op<void, NodeFsErro
     await makeParent(path);
     const written = await writeExclusive(path, content);
     if (written.kind === 'failure') panic(written.error);
+  });
+
+const RIGHTS_NOT_KEPT: unique symbol = Symbol('rights not kept');
+
+async function takeRights(handle: FileHandle, model: Stats): Promise<Result<void, symbol>> {
+  const taken = await attempt(async () => {
+    const before = await handle.stat();
+    if (before.uid !== model.uid || before.gid !== model.gid) {
+      await handle.chown(model.uid, model.gid);
+    }
+    await handle.chmod(permissionsOf(model));
+    const after = await handle.stat();
+    if (
+      after.uid !== model.uid ||
+      after.gid !== model.gid ||
+      permissionsOf(after) !== permissionsOf(model)
+    ) {
+      return false;
+    }
+    return true;
+  });
+  return taken.kind === 'ok' && taken.value ? ok(undefined) : err(RIGHTS_NOT_KEPT);
+}
+
+export const createTextLikeOp = (
+  path: string,
+  content: string,
+  model: string,
+  steps: Partial<ExclusiveWriteSteps> = {},
+): Op<boolean, NodeFsError> =>
+  fsOp('createTextLike', path, async () => {
+    await makeParent(path);
+    const source = await stat(model);
+    const selected = { ...steps };
+    const writeContent = selected.writeContent ?? EXCLUSIVE_WRITE_STEPS.writeContent;
+    const rightsSteps = {
+      ...EXCLUSIVE_WRITE_STEPS,
+      ...steps,
+      mode: permissionsOf(source) & 0o600,
+      writeContent: async (handle: FileHandle, text: string): Promise<void> => {
+        const rights = await takeRights(handle, source);
+        if (rights.kind !== 'ok') panic(causeOf(rights));
+        await writeContent(handle, text);
+      },
+    };
+    const written = await writeExclusive(path, content, rightsSteps);
+    if (written.kind === 'failure') {
+      if (written.error === RIGHTS_NOT_KEPT) return false;
+      panic(written.error);
+    }
+    return true;
   });
 
 export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
