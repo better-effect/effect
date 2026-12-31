@@ -11,11 +11,12 @@ import { supervisorEntry } from './supervisor-entry.ts';
 import { healer, newHealState } from './supervisor-heal.ts';
 import type { HealState } from './supervisor-heal.ts';
 import { renewer, settingsOf, ownEnv } from './supervisor-renew.ts';
-import type { Handover } from './supervisor-renew.ts';
+import type { Handover } from './handover.ts';
 import { healOpenOf } from './supervisor-heal-open.ts';
 import type { ContributeExit } from './exit-report.ts';
 import { installClone, RESUME_INSTALL_MS } from './install-clone.ts';
 import { processTargets } from './process-targets.ts';
+import { isAlive } from './main-runtime.ts';
 import type { MainRuntime } from './main-runtime.ts';
 
 function supervisorHeal(
@@ -41,7 +42,7 @@ export function supervisorOf(
   runtime: MainRuntime,
   flags: Flags,
   handover: Handover | undefined,
-  launched: boolean,
+  launcher: { readonly attempt: string | undefined } | undefined,
 ): Op<number, ContributeExit> {
   const targets = processTargets();
   const { ownFiles, reportLog, noteEvent } = runtime;
@@ -68,17 +69,14 @@ export function supervisorOf(
     say: reportLog.warn,
     ...(handover === undefined ? {} : { from: handover }),
     renew: renewer({
-      env,
       targets,
       exec,
       settings,
       heal,
       event: noteEvent,
-      file: {
-        read: () => ownFiles.runs.read(home, HOME_FILES.handover),
-        write: (text) => ownFiles.runs.write(home, HOME_FILES.handover, text),
-      },
-      launched: () => launched && process.ppid === parent,
+      write: (text) => ownFiles.runs.write(home, HOME_FILES.handover, text),
+      attempt: launcher?.attempt,
+      hasParent: () => launcher !== undefined && process.ppid === parent && isAlive(parent),
     }),
     stableMs: () =>
       op('supervisor-stable')(

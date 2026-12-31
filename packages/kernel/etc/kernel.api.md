@@ -49,7 +49,7 @@ export type AirlockOptions<E> = AirlockBaseOptions<E> & {
     readonly times?: number;
 } & RetryDelay<NoInfer<E>>;
 
-// @public (undocumented)
+// @public
 export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
 
 // @public (undocumented)
@@ -477,7 +477,7 @@ export type SpecErrors<S> = S extends {
     readonly errors: infer E;
 } ? E : never;
 
-// @public (undocumented)
+// @public
 export type SyncResult<A, E> = Exclude<Result<A, E>, {
     readonly kind: 'aborted';
 }>;
