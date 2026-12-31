@@ -90,7 +90,7 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     });
   });
 
-  it('[CI-12] [regression] a repeated test target in another step remains visible', () => {
+  it('[CI-12] a repeated test target in another step remains visible', () => {
     const text = workflow();
     const next = '      - name: Vocabulary check';
     const extra = 'pnpm nx run-many -t lint,test -p tools';
