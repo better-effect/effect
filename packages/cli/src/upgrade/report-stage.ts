@@ -127,6 +127,7 @@ function dependenciesOf(
   plan: Plan,
   added: DependencyRecord[],
 ): ReportOf['dependencies'] {
+  const { byo } = plan;
   return {
     added,
     removed: split.rest
@@ -134,6 +135,7 @@ function dependenciesOf(
       .map((change) => ({ name: change.name, version: change.spec })),
     ...(split.moved.length === 0 ? {} : { moved: split.moved }),
     ...(plan.kept === undefined ? {} : { kept: plan.kept }),
+    ...(byo === undefined || byo.length === 0 ? {} : { byo }),
     ...((outcome.tooling ?? []).length === 0 ? {} : { tooling: outcome.tooling }),
   };
 }
@@ -202,11 +204,12 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
     const repairNote = run.notes.find((note) => note.startsWith('repair:'));
     const spansNote = await ctx.use(spansNoteOf(run, inputs));
     const portable = await ctx.use(portableFor(run));
+    const dependencies = dependenciesOf(inputs.outcome, split, inputs.plan, added);
     return buildReport({
       tool: { version: CLI_VERSION, mappingsHash: table.hash },
       startedAt: new Date(run.startedAt).toISOString(),
       finishedAt,
-      mode: 'default',
+      mode: dependencies.byo === undefined ? 'default' : 'byo',
       configHash: sha256(portable.scrubJson(JSON.stringify({ ...run.options, stages: undefined }))),
       project: {
         root: portable.root,
@@ -223,7 +226,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       })),
       sites,
       mapping: rows,
-      dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
+      dependencies,
       generated: generatedPaths(inputs.generated),
       repairRounds: inputs.repaired.rounds,
       ...(repairNote === undefined ? {} : { repairNote }),
