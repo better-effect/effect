@@ -4,7 +4,14 @@ import type { Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
-import { callsBefore, readMarks, readSources, textOrEmpty, tidyChanged } from './codemod-files.ts';
+import {
+  callsBefore,
+  missingOptionsBefore,
+  readMarks,
+  readSources,
+  textOrEmpty,
+  tidyChanged,
+} from './codemod-files.ts';
 import {
   DEFAULT_MAX_PASSES,
   buildRules,
@@ -369,6 +376,7 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       formatter,
       idempotentMarks,
       idempotentCallsBefore: callsBefore(before, run.unread),
+      missingOptionsBefore: missingOptionsBefore(before, run.unread),
       ...(formatError === undefined ? {} : { formatError }),
       changedFiles: options.files.filter((file) => run.changed.has(fileKey(cwd, file))),
       residual: followSites(residual, texts, tidied),
