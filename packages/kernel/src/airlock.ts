@@ -6,7 +6,10 @@ import {
   isString,
   propertyOf,
 } from './guards.ts';
+import { settle } from './outcome.ts';
 import { panic } from './panic.ts';
+import { Adoption, ADOPT_RUN } from './internal/abandon.ts';
+import { waitOrAbort } from './internal/abort-wait.ts';
 import { isAborted, monotonicNow, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { retryAfterOf } from './internal/retry-after.ts';
@@ -194,6 +197,14 @@ async function waitedForRetry<E>(
   return true;
 }
 
+function joinAbandoned(ctx: RunContext | undefined, work: Promise<unknown> | undefined): void {
+  if (ctx === undefined || work === undefined) return;
+  const owner: unknown = Reflect.get(ctx, ADOPT_RUN);
+  if (owner instanceof Adoption) {
+    owner.adopt('airlock', settle(async () => ok(await work))({}));
+  }
+}
+
 /**
  * Makes a function that turns a call that can throw or reject into an op, and retries the failures that the options select.
  *
@@ -201,6 +212,7 @@ async function waitedForRetry<E>(
  */
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
   const { classify, retryOnError = isTransient, times = AIRLOCK_RETRY_TIMES } = options;
+  const abandons = options.abandonOnAbort === true;
   const rules: RetryRules<E> = {
     retryOnError,
     times,
@@ -216,10 +228,17 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
       for (let attempt = 1; ; attempt += 1) {
         signal.throwIfAborted();
         let value: A;
+        let work: Promise<A> | undefined;
         try {
-          value = await call(signal);
+          if (abandons) {
+            work = Promise.resolve(call(signal));
+            value = await waitOrAbort(work, signal);
+          } else {
+            value = await call(signal);
+          }
         } catch (error_) {
           if (isAbortEcho(error_, signal)) {
+            joinAbandoned(ctx, work);
             return panic(signal.reason);
           }
           const error = classify(error_);
