@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T20:15:58.823Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-1241-2/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 0,
+    "tests": 58,
+    "failedTests": 0,
+    "passedTests": 58,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 10186,
+    "build": 377,
+    "tests": 9809
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-01][regression] each fallback site of the last upgrade report is one CK-07 note
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a project without an upgrade report has no CK-07 note
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with no fallback site gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with broken JSON gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with the value null gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with a list at the top gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with a string at the top gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with an empty object gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with files that are no list gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with files that are no records gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with sites that are no list gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-02] [regression] a report with sites that are no records gives no CK-07 note and no error
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-03] each markdown line that names a retired API is one CK-08 note
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-03] the note names the longest mapping key that matches
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-03] [regression] a key inside a longer name is not a mention
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-04] markdown in dependency, output, report and dot folders is not read
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-05] [regression] markdown with no mention and an empty file give no note
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-05] a markdown file that cannot be read is passed over
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-13] [regression] a run with nothing to note keeps the result keys and the printed lines
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-13] the text output prints the notes between the warnings and the summary
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-13] [regression] notes leave JSON, agent lines and agent exit status unchanged
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-13] notes alone keep the exit code at 0
+- test/check-ck07-ck08-notes.spec.ts :: check notes > [CN-3130-1] the report read is an op: a call without a run reads no file
+- test/codemod-report-run-provide-outcome.spec.ts :: the report of an automatic provide rewrite (T-1415) > [T-1415] the provide sites of the router shape are applied migrate-run sites keyed by their message
+- test/codemod-report-run-provide-outcome.spec.ts :: the report of an automatic provide rewrite (T-1415) > [T-1415][regression] the report rows carry the migrate-run outcome, no il group and no low confidence
+- test/codemod-report-run-provide-outcome.spec.ts :: the report of an automatic provide rewrite (T-1415) > [T-1415] report.md has no Fallbacks section while nothing is left over
+- test/codemod-report-run-provide-outcome.spec.ts :: the report of an automatic provide rewrite (T-1415) > [T-1415] a data-first provide reported on Effect.provide text is keyed by its message (exceptional)
+- test/codemod-report-run-provide-outcome.spec.ts :: the report of an automatic provide rewrite (T-1415) > [T-1415] a provide that no rule rewrites keeps its own leftover fallback row (invalid)
+- test/codemod-report-run-provide-outcome.spec.ts :: the report of an automatic provide rewrite (T-1415) > [T-1415] a second run changes nothing and lists nothing again (idempotent)
+- test/codemod-report-throwing-check.spec.ts :: the upgrade report of a schema check that can throw > [CT-19] a throwing check is listed with SP-35 and a pure one is not
+- test/codemod-report-throwing-check.spec.ts :: the upgrade report of a schema check that can throw > [CT-20] a throwing check that is left in place is listed as a fallback with SP-35
+- test/codemod-report-throwing-check.spec.ts :: the upgrade report of a schema check that can throw > [CT-28] [regression] an async filter that is left in place is listed as a fallback with SP-35
+- test/codemod-report-throwing-check.spec.ts :: the upgrade report of a schema check that can throw > [CT-21] a member expression argument that names a table key is keyed as the check
+- test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [report-sites] a site takes group, outcome, confidence and target from the row of its key
+- test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [report-sites] a row with target platform becomes a native site
+- test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [report-sites] a site that introduces a generated name is a generated target and is counted
+- test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [report-sites] a name no generated module provides keeps the package target
+- test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [report-sites] a residual draft keeps the group of its row and becomes an f3 fallback
+- test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [report-sites] a draft with no row is unmapped (invalid)
+- test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [report-sites] a malformed draft never throws and yields a valid unmapped site (exceptional)
+- test/report-sites.spec.ts :: [report sites from mapping rows] (T-1002) > [report-sites] the lint table reaches the report with target and introduces
+- test/report.spec.ts :: report > [report] every site has a row id, group and confidence
+- test/report.spec.ts :: report > [report] sites are ordered by file, line and column
+- test/report.spec.ts :: report > [POL311-14] [regression] reports a generated policies file after helpers
+- test/report.spec.ts :: report > [POL311-33] the Markdown reads the policies path once
+- test/report.spec.ts :: report > [SLN-11] a second row at the same position gets its own id
+- test/report.spec.ts :: report > [SLN-12] the rows at one position are counted up, for each file on its own
+- test/report.spec.ts :: report > [SLN-13] a problem line names the one row that it is about
+- test/report.spec.ts :: report > [report] the summary counts by outcome, confidence, target kind, group and rule
+- test/report.spec.ts :: report > [report][regression] a site that needed a fallback is marked and listed in its own section
+
+Note: list truncated (showing 50 of 58).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

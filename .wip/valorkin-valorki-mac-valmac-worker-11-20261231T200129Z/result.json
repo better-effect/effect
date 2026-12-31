@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261231T200129Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "hand-off-failing-tests",
+  "summary": "The red-proof gate runs the carried specs on the current GREEN head, where they pass. The approved plan requires no test changes, so the gate failure needs a process decision.",
+  "cause": "gate not mine: red-proof: the gate ran the 30 changed specs on the current branch worktree with GREEN code and all passed. The approved round 7 plan says the carried tests need no edits, and the earlier RED head 803e46a4 reports the 15 planned assertion failures. No plan-authorized test or implementation edit can make those cases fail on the current GREEN head.",
+  "verification": "Read logs/gate-1-red-proof-1.log through gate-1-red-proof-4.log: the current branch worktree reports 30 changed specs with no failures. Read inputs/test-report-r1.md, inputs/test-report-r1-2.md, and inputs/test-report-r1-3.md: the same spec set at the earlier RED READY head 803e46a4 has exactly the 15 planned assertion failures. The approved round 7 plan in inputs/issue.md says RED makes no test edit because those changes are already present. The mismatch requires a process decision, not a test or implementation change.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/gate-question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 1241,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": []
+  }
+}

@@ -1,0 +1,73 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T20:17:06.741Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-1241-2/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 3,
+    "failedFiles": 0,
+    "tests": 24,
+    "failedTests": 0,
+    "passedTests": 24,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 5510,
+    "build": 410,
+    "tests": 5100
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-01] each row of CATALOGUE and BORROWED_ROWS names one known tool; an L3 row names none
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-02] each repository rule goes to the tool named by its type needs
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-03] [regression] borrowed rules go to ESLint except the rules reserved for oxlint
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-04] [regression] no root rule runs in both tools
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [LRH-01] a TypeScript rule in the ESLint and the oxlint spelling counts as one rule
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-05] the generated oxlint config loads the plugin without a preset
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-17] the generated config makes no-comments an error on the package sources, with the public exports of the repository
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-18] no-comments is a root error on the package sources only, and stays a warning for the whole repository
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-16] a rule that OXLINT_BORROWED holds wrongly or lacks is reported with its id and the file to update
+- test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-01] no built rule with a host is left uncovered by the coverage helper
+- test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-02] the group B rules and the oxlint migrate rules are in the root oxlint blocks at the levels of their rows
+- test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-03] the group C rules and the typed migrate rules are in the root eslint blocks
+- test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-04] [regression] the typed rules of the issue text are in the eslint blocks and in no oxlint block
+- test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-05] [regression] each rule with findings on main is a warning at the whole repo and an error on the changed files
+- test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-06] a built rule with a host and no root setting is uncovered; a backlog, borrowed or hostless row is not audited
+- test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-07] a root off setting is no coverage, with or without a reason or a file list (invalid)
+- test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-08] the committed oxlint config is the rendered config and holds the group B and oxlint migrate names
+- test/lint/catalogue-fix-format-repo.spec.ts :: strict-boolean-expressions preset > [SBP-04] the catalogue row is a built borrowed type-aware row in strict-type-checked only, with a one-action message
+- test/lint/catalogue-fix-format-repo.spec.ts :: catalogue fix format: the repository API reports > [DL-456][FF-26] [regression] loadApiReports reads the reports of the repository packages
+- test/lint/catalogue-fix-format-repo.spec.ts :: catalogue fix format: the shipped catalogue > [DL-456][FF-27] every message of the catalogue has one action, exact code and a valid guide link
+- test/lint/catalogue-fix-format-repo.spec.ts :: catalogue fix format: the shipped catalogue > [FF-31] no fix message of the catalogue shows an op with the literal op name @DL-97
+- test/lint/catalogue-fix-format-repo.spec.ts :: catalogue fix format: the shipped catalogue > [FF-32] the migration guide and the rules page show no op with the literal op name @DL-97
+- test/lint/catalogue-fix-format-repo.spec.ts :: catalogue fix format: the shipped catalogue > [FF-33] the four rewritten fix messages show their descriptive op names @DL-97
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
