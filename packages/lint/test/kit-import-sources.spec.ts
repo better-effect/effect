@@ -78,7 +78,7 @@ const KERNEL_WRITTEN = lines(
 
 const valid: ValidCase[] = [
   {
-    name: '[KI-01] [regression] the written kit imports are left alone',
+    name: '[KI-376-1] [regression] the written kit imports are left alone',
     code: EVERY_PACKAGE_WRITTEN,
   },
   {
@@ -87,7 +87,7 @@ const valid: ValidCase[] = [
     options: PACKAGES_STYLE,
   },
   {
-    name: '[KI-04] [regression] a name written from the kit next to both styles is left alone',
+    name: '[KI-376-3] [regression] a name written from the kit next to both styles is left alone',
     code: BOTH_FROM_KIT,
   },
   {
@@ -98,7 +98,7 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
-    name: '[KI-01] by default every package is imported from its kit subpath, never from the root',
+    name: '[KI-376-2] by default every package is imported from its kit subpath, never from the root',
     code: EVERY_PACKAGE,
     errors: [
       added('retry', '@better-effect/kit/schedule'),
@@ -134,20 +134,20 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[KI-04] a file with only kit imports takes a new name from the kit under the option packages',
+    name: '[KI-376-4] a file with only kit imports takes a new name from the kit under the option packages',
     code: ONLY_KIT,
     options: PACKAGES_STYLE,
     errors: [added('run', '@better-effect/kit/core')],
     output: ONLY_KIT_WRITTEN,
   },
   {
-    name: '[KI-04] a file with both styles takes a new name from the kit by default',
+    name: '[KI-376-5] a file with both styles takes a new name from the kit by default',
     code: BOTH,
     errors: [added('memo', '@better-effect/kit/cache')],
     output: BOTH_FROM_KIT,
   },
   {
-    name: '[KI-06] an import of the kernel alone chooses no style, so a new name comes from the kit',
+    name: '[KI-376-6] an import of the kernel alone chooses no style, so a new name comes from the kit',
     code: KERNEL,
     errors: [added('run', '@better-effect/kit/core')],
     output: KERNEL_WRITTEN,
@@ -217,7 +217,7 @@ const TWINS: readonly Twin[] = [
       ),
   },
   {
-    id: 'KI-07',
+    id: 'KI-376-7',
     title: 'no-throw-in-op reports a throw in an op from kit/core as in one from core',
     rule: 'no-throw-in-op',
     code: (from) =>
@@ -229,7 +229,7 @@ const TWINS: readonly Twin[] = [
       ),
   },
   {
-    id: 'KI-07',
+    id: 'KI-376-8',
     title: 'explicit-return-type reports an op factory of kit/core as one of core',
     rule: 'explicit-return-type',
     options: [{ onlyOps: true }],
@@ -254,7 +254,7 @@ const TWINS: readonly Twin[] = [
       ),
   },
   {
-    id: 'KI-08',
+    id: 'KI-376-9',
     title: 'no-unannotated-factory finds the Factories type of kit/wire as that of wire',
     rule: 'no-unannotated-factory',
     code: (from) =>
@@ -276,7 +276,7 @@ const TWINS: readonly Twin[] = [
       ),
   },
   {
-    id: 'KI-09',
+    id: 'KI-376-10',
     title: 'no-renamed-api renames a name from kit/core as one from core',
     rule: 'no-renamed-api',
     code: (from) => lines(`import { Tagged } from '${from('core')}';`, 'export const t = Tagged;'),
