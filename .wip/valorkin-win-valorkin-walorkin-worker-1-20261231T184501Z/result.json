@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261231T184501Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "No plan written. channel and topic refuse Infinity, and DL-109 names no number for the large capacity, so a decision issue is filed. The marker helper and the report section that each migrated call needs come from #347, still in plan review. A comment records the findings for the next planner: positional capacity, proposed criteria, scope against #354, and the zero-capacity sliding queue.",
+  "cause": "The plan needs the merge of #347 (compat marker helper and report section, DL-121) and a decision on the finite capacity that the migration writes (DL-109 names no number).",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "capacity",
+      "title": "Decision: which finite capacity the migration writes for unbounded Effect queues and pubsubs (DL-109)",
+      "bodyFile": "bodies/decision-capacity.md",
+      "labels": ["kind:decision", "decided-by:models", "stage:decide"]
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 347
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": { "fromEffect": "capacity" }
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/blocked-note.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/scope/one-issue-one-branch-one-pull-request.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/questions/settle-before-you-ask.md",
+      "ai-sdlc/common-knowledge/questions/self-settle-first.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
