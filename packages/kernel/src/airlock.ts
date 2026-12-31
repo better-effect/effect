@@ -65,14 +65,22 @@ const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
 
 /**
- * The options of `airlock`: how it classifies a thrown value, and which failures it retries, how often and how far apart.
+ * The options of `airlock`: how it classifies a thrown value, which failures it retries, how often and how far apart, and whether it abandons a pending call on abort (default: `false`).
  *
  * @see https://better-effect.dev/api/core/AirlockOptions
  */
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
+  readonly abandonOnAbort?: boolean;
   readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
   readonly times?: number;
 } & RetryDelay<NoInfer<E>>;
+
+/**
+ * Whether an airlock abandons a pending call when its run signal aborts by default.
+ *
+ * @see https://better-effect.dev/api/core/DEFAULT_ABANDON_ON_ABORT
+ */
+export const DEFAULT_ABANDON_ON_ABORT = false;
 
 interface RetryRules<E> {
   readonly retryOnError: RetryOnError<E> | false;
