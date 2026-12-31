@@ -1,17 +1,12 @@
 import type { CatalogueRow } from '../../catalogue/row-types.ts';
 import { defineRow } from '../../internal/define-row.ts';
+import { PRESET_FREE_ROW } from '../../kit/preset-free-row.ts';
 
 export const row: CatalogueRow = Object.freeze(
   defineRow({
     id: 'airlock-needs-library-call',
-    kind: 'enforce',
     severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    engine: 'L1',
-    presets: [],
-    host: ['oxlint'],
-    status: 'built',
+    ...PRESET_FREE_ROW,
     goal: 'A file in a border folder (`airlocks/**`) wraps a library or platform call, or holds an out door, a call of `unwrap` (DL-196)',
     messages: {
       noLibraryCall: {

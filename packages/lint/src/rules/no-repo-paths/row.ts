@@ -1,17 +1,12 @@
 import type { CatalogueRow } from '../../catalogue/row-types.ts';
 import { defineRow } from '../../internal/define-row.ts';
+import { PRESET_FREE_ROW } from '../../kit/preset-free-row.ts';
 
 export const row: CatalogueRow = Object.freeze(
   defineRow({
     id: 'no-repo-paths',
-    kind: 'enforce',
     severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    engine: 'l1',
-    presets: [],
-    host: ['oxlint'],
-    status: 'built',
+    ...PRESET_FREE_ROW,
     goal: 'A package holds no path of the repository that builds it',
     messages: {
       repoPath: {
