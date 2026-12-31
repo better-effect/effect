@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 200 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
+This page lists the 202 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -32,6 +32,7 @@ rslint --max-warnings 0 .
 | `no-comments`                  | warn for the repository; enforced on touched files                                                             |
 | `no-generic-airlock`           | warn for the repository; enforced on touched files                                                             |
 | `no-settled-as-catch`          | warn for the repository; enforced on touched files                                                             |
+| `prefer-zod-mini`              | warn for the repository; enforced on touched files                                                             |
 | `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
@@ -1734,6 +1735,15 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 - `String`, `Number` and `Boolean` name wrapper objects and not the primitive values
   - Fix: Use the lowercase type, as in `string`
 
+## no-zod-classic-in-mini
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This file imports `{{source}}` next to `zod/mini`, so classic zod and the mini form are both bundled
+  - Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-no-zod-classic-in-mini`
+- `.{{method}}()` is a method of classic zod, and a `zod/mini` schema does not have it
+  - Fix: write the function form `{{form}}`; see `#rule-no-zod-classic-in-mini`
+
 ## only-throw-error
 
 Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
@@ -1789,6 +1799,13 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - A method returns `this` but declares the class as its return type, so a subclass loses its own type
   - Fix: Declare the return type as `this`
+
+## prefer-zod-mini
+
+Severity: warn. Autofix: none. Presets: recommended, strict.
+
+- This file imports classic zod from `{{source}}` in a project that uses `zod/mini`
+  - Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-prefer-zod-mini`
 
 ## preserve-caught-error
 

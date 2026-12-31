@@ -10,9 +10,6 @@ import type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
 import type { Severity } from './types.ts';
 import { rules } from './rules/index.ts';
 
-export { borrowed } from './presets/borrowed.ts';
-export type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
-
 export type PresetRules = Readonly<Record<string, Severity>>;
 
 export type RuleEntry = Severity | readonly [Severity, ...unknown[]];
@@ -46,6 +43,10 @@ export const PLUGIN_PREFIX = '@better-effect';
 const PLUGIN_VERSION = '0.1.0-alpha.0';
 const AIRLOCK_RULE = `${PLUGIN_PREFIX}/airlock-at-edges`;
 const RECIPE_FOLDER_OPTIONS = Object.freeze({ airlockDirs: Object.freeze([BORDER_FOLDER]) });
+const PRESET_RULE_OPTIONS: Readonly<Record<string, object>> = Object.freeze({
+  [AIRLOCK_RULE]: RECIPE_FOLDER_OPTIONS,
+  [`${PLUGIN_PREFIX}/prefer-zod-mini`]: Object.freeze({ validator: 'zod/mini' }),
+});
 const PRESET_NAMES: readonly PresetName[] = Object.freeze<PresetName[]>([
   'recommended',
   'recommended-type-checked',
@@ -205,11 +206,13 @@ function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
   ];
 }
 
-function withRecipeFolder(rulesOfPreset: PresetRules): Readonly<Record<string, RuleEntry>> {
-  const level = rulesOfPreset[AIRLOCK_RULE];
-  if (level === undefined) return rulesOfPreset;
-  const entry = Object.freeze<[Severity, ...unknown[]]>([level, RECIPE_FOLDER_OPTIONS]);
-  return { ...rulesOfPreset, [AIRLOCK_RULE]: entry };
+function withPresetOptions(rulesOfPreset: PresetRules): Readonly<Record<string, RuleEntry>> {
+  const entries = Object.entries(rulesOfPreset).map(([id, level]): readonly [string, RuleEntry] => {
+    const options = PRESET_RULE_OPTIONS[id];
+    if (options === undefined) return [id, level];
+    return [id, Object.freeze<[Severity, ...unknown[]]>([level, options])];
+  });
+  return Object.fromEntries(entries);
 }
 
 function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
@@ -219,7 +222,7 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
     Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}`,
       plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
-      rules: Object.freeze({ ...withRecipeFolder(presets[name]), ...coreBorrowedRules(name) }),
+      rules: Object.freeze({ ...withPresetOptions(presets[name]), ...coreBorrowedRules(name) }),
     }),
     ...typescriptEntries(name),
   ];
@@ -258,7 +261,7 @@ export function renderOxlintPreset(name: PresetName): string {
   const json = {
     jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
     rules: {
-      ...withRecipeFolder(oxlintRules(name)),
+      ...withPresetOptions(oxlintRules(name)),
       ...coreBorrowedRules(name),
       ...oxlintTypescriptRules(name),
     },
