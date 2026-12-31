@@ -2,28 +2,19 @@ import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
-import { UPGRADE_PRESETS } from '../check/presets.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps-types.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { generateAtPath, generateModules } from '../generate.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
-import { batchOf, PolishHarnessVersionError } from '../polish.ts';
-import type { PolishOutcome } from '../polish.ts';
 import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from '../project.ts';
 import type { CheckResult, ProjectInfo } from '../types.ts';
-import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
+import type { UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
-import { abortablePolish } from './abort.ts';
+import { checkStage } from './check-stage.ts';
 import { generateStage, regenerateAfterRepair } from './generate-stage.ts';
 import { depSource, hashes, textsOf, undeclaredImports, usedImports } from './files.ts';
-import {
-  formatChanged,
-  formatPolished,
-  formatRecord,
-  formatReports,
-  keptRounds,
-} from './format-stage.ts';
+import { formatChanged, formatRecord, formatReports } from './format-stage.ts';
 import { initStage } from './init-stage.ts';
 import type { InitOutcome } from './init-stage.ts';
 import { reportStage } from './report-stage.ts';
@@ -35,7 +26,6 @@ import {
   recordBefore,
   recordHarness,
   recordNode,
-  recordPolished,
   recordStart,
   stageFailureExit,
   writeRecord,
@@ -107,9 +97,13 @@ function siteFilesOf(codemod: CodemodResult): readonly string[] {
   return [...new Set(sites.map((site) => site.file))];
 }
 
-async function composeStage(run: Run, project: ProjectInfo): Promise<void> {
+async function composeStage(
+  run: Run,
+  project: ProjectInfo,
+  policiesPath: string | undefined,
+): Promise<void> {
   beginStage(run, 'compose');
-  const composed = await run.stages.compose(project, run.ports);
+  const composed = await run.stages.compose(project, run.ports, policiesPath);
   for (const file of composed.changedFiles) run.changed.add(file);
 }
 
@@ -205,93 +199,18 @@ function noteIdleRepair(
 async function repairStage(
   run: Run,
   project: ProjectInfo,
+  policiesPath: string | undefined,
 ): Promise<Awaited<ReturnType<UpgradeStages['repair']>>> {
   beginStage(run, 'repair');
-  const repaired = await run.stages.repair(project, run.ports);
+  const repaired = await run.stages.repair(
+    project,
+    run.ports,
+    policiesPath === undefined ? undefined : { policiesFile: policiesPath },
+  );
   for (const file of repaired.changedFiles) run.changed.add(file);
   run.results.push(repaired.exitCode);
   return repaired;
 }
-
-function polishCodes(polishExit: PolishOutcome['exitCode'], checkExit: ExitCode): ExitCode[] {
-  if (polishExit === ExitCode.TESTS_DIFFER) return [ExitCode.TESTS_DIFFER];
-  return polishExit === ExitCode.TYPE_ERRORS ? [ExitCode.TYPE_ERRORS, checkExit] : [checkExit];
-}
-
-const startPolish = (
-  run: Run,
-  call: () => ReturnType<UpgradeStages['polish']>,
-): Op<PolishOutcome | undefined> =>
-  op('startPolish')(async (): Promise<PolishOutcome | undefined> => {
-    const outcome = await attempt(call);
-    if (outcome.kind === 'ok') return outcome.value;
-    const failure = causeOf(outcome);
-    if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
-    run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
-    return undefined;
-  });
-
-const polishStage = (
-  run: Run,
-  polish: UpgradePolish,
-  runCheck: () => Promise<CheckResult>,
-  checked: CheckResult,
-): Op<CheckResult> =>
-  op('polishStage')(async (ctx): Promise<CheckResult> => {
-    const { cwd, options } = run;
-    beginStage(run, 'polish');
-    const { harness, git } = abortablePolish(run, polish);
-    if ((await git.changes(cwd)).length > 0) {
-      await git.commit(cwd, 'better-effect: deterministic migration');
-    }
-    const polished = await ctx.use(
-      startPolish(run, async () =>
-        run.stages.polish(
-          {
-            cwd,
-            harness: harness.name,
-            reportDir: options.reportDir,
-          },
-          {
-            harness,
-            git,
-            batch: async () => batchOf(await runCheck()),
-            ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
-          },
-        ),
-      ),
-    );
-    if (polished === undefined) {
-      run.results.push(checked.exitCode);
-      return checked;
-    }
-    recordPolished(run, polished);
-    for (const round of keptRounds(polished.result)) {
-      for (const file of round.filesChanged) run.changed.add(file);
-    }
-    await ctx.use(formatPolished(run, polished.result));
-    const after = await runCheck();
-    run.results.push(...polishCodes(polished.exitCode, after.exitCode));
-    return after;
-  });
-
-const checkStage = (run: Run, project: ProjectInfo): Op<CheckResult> =>
-  op('checkStage')(async (ctx): Promise<CheckResult> => {
-    beginStage(run, 'check');
-    const runCheck = async (): Promise<CheckResult> =>
-      run.stages.check(
-        project,
-        { strict: false, json: false, duplicates: false, presets: UPGRADE_PRESETS },
-        run.ports,
-      );
-    const checked = await runCheck();
-    const { polish } = run.options;
-    if (polish === undefined || checked.clean) {
-      run.results.push(checked.exitCode);
-      return checked;
-    }
-    return ctx.use(polishStage(run, polish, runCheck, checked));
-  });
 
 const harnessStage = (run: Run): Op<void> =>
   op('harnessStage')(async (ctx): Promise<void> => {
@@ -353,10 +272,10 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     const generation = withBoundGenerator(run, policiesPath);
     const codemod = await codemodStage(run, filesForCodemod(sourceBefore, policiesPath));
     const codemodTexts = await ctx.use(textsOf(cwd, siteFilesOf(codemod), ports));
-    await composeStage(run, preflighted.project);
+    await composeStage(run, preflighted.project, policiesPath);
     const firstGenerated = await generateStage(generation, preflighted.project, init.airlocks);
     const deps = await ctx.use(depsStage(run, preflighted.project, init));
-    const repaired = await repairStage(run, deps.project);
+    const repaired = await repairStage(run, deps.project, policiesPath);
     const generated = await regenerateAfterRepair(
       generation,
       deps.project,

@@ -259,7 +259,7 @@ export const COMMANDS: readonly string[];
 export function compareTests(before: TestRun, after: TestRun): TestComparison;
 
 // @public (undocumented)
-export const compose: (project: ProjectInfo, ports: Ports) => Op<ComposeResult>;
+export const compose: (project: ProjectInfo, ports: Ports, policiesFile?: string) => Op<ComposeResult>;
 
 // @public (undocumented)
 export interface ComposeFallback {
@@ -1150,6 +1150,7 @@ export function renderMarkdown(report: MigrationReport): string;
 // @public (undocumented)
 export const repairLoop: (project: ProjectInfo, ports: Ports, options?: {
     readonly maxRounds?: number;
+    readonly policiesFile?: string;
 }) => Op<RepairResult>;
 
 // @public (undocumented)
