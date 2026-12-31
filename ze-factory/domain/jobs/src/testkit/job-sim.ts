@@ -18,8 +18,8 @@ import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { fakeExec, sampleConfig, sampleFlags } from '@better-effect/zf-testkit';
 import { SAMPLE_REPOSITORY } from '@better-effect/zf-testkit';
-import { INTAKE_LIMITS_TEXT, boardKit, kitBoard } from './job-board.ts';
-import type { BoardKit } from './job-board.ts';
+import { boardKit, kitBoard } from '@better-effect/zf-job-contract/testkit';
+import type { BoardKit } from '@better-effect/zf-job-contract/testkit';
 import { SAMPLE_JOBS } from './job-plugins.ts';
 import type { JobNode } from './job-rig.ts';
 
@@ -183,7 +183,7 @@ export function simRig(
     board: kitBoard(sim.board),
     facts: {
       repository: SAMPLE_REPOSITORY,
-      limitsText: INTAKE_LIMITS_TEXT,
+      limitsText: '',
       config: sampleConfig(),
       flags: sampleFlags(),
     },

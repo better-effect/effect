@@ -8,13 +8,15 @@ describe('test/fake-clock-reexport', () => {
     expect(DEFAULT_FAKE_CLOCK_START).toBe(kernel.DEFAULT_FAKE_CLOCK_START);
   });
 
-  it('[regression] the test entry exports exactly these six names', async () => {
+  it('[regression] the test entry exports exactly these eight names', async () => {
     const entry = await import('../src/index.ts');
     expect(Object.keys(entry).toSorted()).toEqual([
       'DEFAULT_FAKE_CLOCK_START',
+      'Unimplemented',
       'assertFailure',
       'assertOk',
       'fakeClock',
+      'fakeDeps',
       'fakeIds',
       'fakeRandom',
     ]);

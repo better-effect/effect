@@ -25,6 +25,7 @@ import {
   ownReview,
   pullLabelBook,
   conversationOf,
+  listReads,
 } from './fake-tracker-parts.ts';
 
 export const FIRST_COMMENT_ID = 1000;
@@ -94,6 +95,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   const reviewFake = fakeReviewMethods(seed, b, issues, pulls, now);
   return {
     ...reviewFake.methods,
+    ...listReads({ invoke: inv, seed, issues, authors }),
     calls: b.calls,
     before: (method, fn) => {
       b.before(method, fn);

@@ -9,6 +9,7 @@ import { guideURL } from '../mapping.ts';
 import type { Bindings, CacheFile } from './migrate-cache/cache-file.ts';
 import { migrateMake } from './migrate-cache/construction.ts';
 import { checkAwait, checkYield, migrateCall } from './migrate-cache/cache-use.ts';
+import { checkResolverUse } from './migrate-cache/resolver.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 
 type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
@@ -18,9 +19,11 @@ const DEFAULT_OPTIONS: Options = Object.freeze([Object.freeze({ memoExports: Obj
 function checkCall(context: Context, file: CacheFile, node: Node): void {
   const record = asRecord(node);
   const callee = record['callee'];
-  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
+  if (!isRecord(callee)) return;
   const use = resolveEffectMember(asNode(callee), file.bindings);
-  if (use?.module !== 'Cache') return;
+  if (use === undefined) return;
+  checkResolverUse(context, file, record, use);
+  if (callee['type'] !== 'MemberExpression' || use.module !== 'Cache') return;
   if (use.member === 'make' || use.member === 'makeWith')
     migrateMake(context, file, record, use.member);
   else migrateCall(context, file, record, use.member);

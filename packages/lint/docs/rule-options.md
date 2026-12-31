@@ -13,6 +13,10 @@ export interface RuleOptions {
         readonly airlockDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
+    'no-generic-airlock': {
+        readonly airlockDirs?: readonly string[];
+        readonly airlockModules?: readonly string[];
+    };
     'no-suspicious-duration': {
         readonly minimum?: number;
     };
@@ -38,6 +42,9 @@ export interface RuleOptions {
     'no-instant-network-retry': {
         readonly networkCallees?: readonly string[];
     };
+    'no-error-reporting-fields': {
+        readonly fieldNames?: readonly string[];
+    };
     'no-duplicate-error-name': {
         readonly scope?: 'package' | 'workspace';
         readonly platformNames?: 'errors' | 'all';
@@ -58,4 +65,10 @@ export interface RuleOptions {
 
 ## Examples
 
-No examples yet.
+```ts
+import { strict as assert } from 'node:assert';
+import type { RuleOptions } from '@better-effect/lint';
+
+const options: RuleOptions['no-error-reporting-fields'] = { fieldNames: ['retryable'] };
+assert.deepEqual(options.fieldNames, ['retryable']);
+```

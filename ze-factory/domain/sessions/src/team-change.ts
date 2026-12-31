@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { CheckFailed } from '@better-effect/zf-model';
+import { CODE_HARNESS, CheckFailed, isCodeHarness } from '@better-effect/zf-model';
 import type { Answer, JobChoice, JobName, SlotRecord } from '@better-effect/zf-model';
 import type { EnsureReport } from './session-types.ts';
 import { SETUP_FIX, diffSlots, jobSlotsOf, slotsOf } from './slots.ts';
@@ -26,7 +26,7 @@ function jobPlansOf(
   const jobs: JobChoice[] = [];
   for (const line of input.answer.jobs) {
     if (!wanted.includes(line.job)) continue;
-    const vendor = input.vendorOf(line.model);
+    const vendor = isCodeHarness(line.harness) ? CODE_HARNESS : input.vendorOf(line.model);
     if (vendor === undefined) {
       return err(
         new CheckFailed({

@@ -8,7 +8,6 @@ import { GitError, StateError, TrackerError, isoOf, valueOp } from '@better-effe
 import { GhRateLimitError, PickError } from '@better-effect/tools-pick';
 import { tickJobs } from '../src/jobs.ts';
 import { storeOf } from '../src/pass-ports.ts';
-import { seamRig } from './support/seam-rig.ts';
 import {
   JOB_CONFIG,
   inMinutes,
@@ -16,6 +15,7 @@ import {
   jobSlot,
   jobWorld,
   seedLease,
+  seamRig,
   value,
 } from '../src/testkit/index.ts';
 import { fakeFiles, fakeLog } from '@better-effect/zf-testkit';
