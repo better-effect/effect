@@ -1,7 +1,5 @@
-// The test-id map of DL-69: every test names the rule id it proves in its title, and the map is built from
-// the spec sources on every run. A mention proves only when a test that is registered and runs stands
-// behind it, judged from the syntax of one file.
 import ts from 'typescript';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 import {
   TITLE_CALLEES,
   SUITE_CALLEE,
@@ -33,7 +31,6 @@ export {
 } from './test-id-syntax.ts';
 export { ACTIVE_HOSTS, UNTYPED_ONLY_HOST, CASE_KEYS } from './test-id-harness.ts';
 
-/** One place where a spec file names a rule id, and whether a test that runs stands behind it. */
 export interface TestIdMention {
   readonly id: string;
   readonly file: string;
@@ -42,6 +39,32 @@ export interface TestIdMention {
   readonly proves: boolean;
 }
 
+export const DUPLICATE_TEST_ID = 'be/duplicate-test-id';
+
+export interface TestCase {
+  readonly id: string;
+  readonly title: string;
+  readonly file: string;
+  readonly line: number;
+}
+
+export interface SpecChange {
+  readonly before: readonly TestCase[];
+  readonly after: readonly TestCase[];
+  readonly others: readonly TestCase[];
+}
+
+export interface DuplicateTestId {
+  readonly added: TestCase;
+  readonly other: TestCase;
+}
+
+const CASE_CALLEES: readonly string[] = ['it', 'test'];
+const LEADING_TAGS = /^\s*((?:\[[^\]\s]+\]\s*)+)/u;
+const CASE_ID = /^[A-Z][\w:-]*\d[\w:-]*$/u;
+const DECISION_ID = /^DL-\d+$/u;
+const NUMBERED_ID = /^([A-Z][A-Z0-9]*)-\d/u;
+const LEDGER_PREFIXES: readonly string[] = ['B', 'DL'];
 const BRACKETED = /\[([^\]\s]+)\]/g;
 
 function isFunctionBody(node: ts.Expression | undefined, names: Names): boolean {
@@ -51,7 +74,6 @@ function isFunctionBody(node: ts.Expression | undefined, names: Names): boolean 
   return ts.isArrowFunction(body) || ts.isFunctionExpression(body);
 }
 
-/** The callee of a call in a supported registration form: bound, with supported modifiers only. */
 function supportedCallee(call: ts.CallExpression, facts: Facts): Callee | undefined {
   const callee = calleeOf(call);
   if (callee === undefined || !facts.bound.has(callee.root)) return undefined;
@@ -59,7 +81,6 @@ function supportedCallee(call: ts.CallExpression, facts: Facts): Callee | undefi
   return supported ? callee : undefined;
 }
 
-/** A suite runs a test when it is not skipped by focus and its own list registers one. */
 function suiteRegisters(
   call: ts.CallExpression,
   focused: boolean,
@@ -71,7 +92,6 @@ function suiteRegisters(
   return registerAll(suiteCalls(call), focused ? below : focusMode, facts);
 }
 
-/** Whether this registration statement runs a test, in a list that does or does not run in focus mode. */
 function registers(call: ts.CallExpression, focusMode: boolean, facts: Facts): boolean {
   const callee = supportedCallee(call, facts);
   if (callee === undefined) return false;
@@ -81,7 +101,6 @@ function registers(call: ts.CallExpression, focusMode: boolean, facts: Facts): b
   return (focused || !focusMode) && isFunctionBody(call.arguments[1], facts);
 }
 
-/** Records every proving call of one registration context; true when there is at least one. */
 function registerAll(
   calls: readonly ts.CallExpression[],
   focusMode: boolean,
@@ -111,7 +130,6 @@ function provingCalls(
   return facts.proving;
 }
 
-/** The text of a title argument; the parts around an interpolation never join into one bracket. */
 function titleText(node: ts.Expression): string {
   if (ts.isStringLiteralLike(node)) return node.text;
   if (!ts.isTemplateExpression(node)) return '';
@@ -124,7 +142,6 @@ function titleIds(node: ts.Expression): readonly string[] {
   );
 }
 
-/** The rule ids one call names, as a title or as a harness label. */
 function namedBy(
   call: ts.CallExpression,
 ): { readonly kind: TestIdMention['kind']; readonly ids: readonly string[] } | undefined {
@@ -138,9 +155,8 @@ function namedBy(
   return { kind: 'title', ids: titleIds(title) };
 }
 
-/** The rule-id mentions of one spec file; `file` is its repository-relative POSIX path. */
 export function scanTestIds(source: string, file: string): readonly TestIdMention[] {
-  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const sourceFile = parseSource(file, source);
   const nodes = nodesOf(sourceFile);
   const proving = provingCalls(sourceFile, file, nodes);
   return nodes.filter(ts.isCallExpression).flatMap((call) => {
@@ -151,4 +167,78 @@ export function scanTestIds(source: string, file: string): readonly TestIdMentio
     const proves = proving.has(call);
     return named.ids.map((id) => ({ id, file, line, kind: named.kind, proves }));
   });
+}
+
+function calleeRoot(node: ts.Expression): string | undefined {
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isPropertyAccessExpression(node) || ts.isCallExpression(node)) {
+    return calleeRoot(node.expression);
+  }
+  return ts.isTaggedTemplateExpression(node) ? calleeRoot(node.tag) : undefined;
+}
+
+function literalTitle(node: ts.Expression | undefined): string {
+  if (node === undefined) return '';
+  if (ts.isStringLiteralLike(node)) return node.text;
+  return ts.isTemplateExpression(node) ? node.head.text : '';
+}
+
+export function caseIdOf(title: string): string | undefined {
+  const leading = LEADING_TAGS.exec(title)?.[1] ?? '';
+  const ids = Array.from(leading.matchAll(/\[([^\]]+)\]/gu), (match) => match[1] ?? '').filter(
+    (id) => CASE_ID.test(id),
+  );
+  return ids.find((id) => !DECISION_ID.test(id)) ?? ids[0];
+}
+
+export function testCasesOf(text: string, file: string): readonly TestCase[] {
+  const source = parseSource(file, text);
+  return nodesOf(source)
+    .filter(ts.isCallExpression)
+    .flatMap((call) => {
+      const [first] = call.arguments;
+      const title = literalTitle(first);
+      const id = caseIdOf(title);
+      if (id === undefined || !CASE_CALLEES.includes(calleeRoot(call.expression) ?? '')) return [];
+      const start = first?.getStart(source) ?? 0;
+      return [{ id, title, file, line: source.getLineAndCharacterOfPosition(start).line + 1 }];
+    });
+}
+
+function countById(cases: readonly TestCase[]): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const { id } of cases) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
+}
+
+export function addedIds(
+  before: readonly TestCase[],
+  after: readonly TestCase[],
+): ReadonlySet<string> {
+  const old = countById(before);
+  const added = [...countById(after)].filter(([id, count]) => count > (old.get(id) ?? 0));
+  return new Set(added.map(([id]) => id));
+}
+
+export function duplicateTestIds(change: SpecChange): readonly DuplicateTestId[] {
+  const { before, after, others } = change;
+  return [...addedIds(before, after)].flatMap((id) => {
+    const mine = after.filter((entry) => entry.id === id);
+    const known = new Set(before.filter((entry) => entry.id === id).map(({ title }) => title));
+    const fresh = mine.filter(({ title }) => !known.has(title));
+    const added = fresh.at(-1) ?? mine.at(-1);
+    const other = [...others.filter((entry) => entry.id === id), ...mine].find(
+      (entry) => entry !== added,
+    );
+    return added === undefined || other === undefined ? [] : [{ added, other }];
+  });
+}
+
+export function formatDuplicate({ added, other }: DuplicateTestId): string {
+  const prefix = NUMBERED_ID.exec(added.id)?.[1] ?? '';
+  const step =
+    prefix === '' || LEDGER_PREFIXES.includes(prefix)
+      ? 'One case keeps the id. Give this case a prefix id of its own and name the row in its title'
+      : `Give this case [${prefix}-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses`;
+  return `${added.file}:${String(added.line)} ${DUPLICATE_TEST_ID} [${added.id}] also names the case at ${other.file}:${String(other.line)}. ${step}`;
 }

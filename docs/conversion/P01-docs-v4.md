@@ -35,13 +35,13 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 | `Request.Request` | not-needed | the key argument of the batched Op | no request classes; a key plus a loader |
 | `Request.tagged` | not-needed | plain function arguments / key object |  |
 | `Request.Entry` | not-needed | element of the `keys` array handed to the loader |  |
-| `Request.completeEffect` | package | Inside the loader: `return use(allSettled(ids.map(loadOne), { concurrency: 8 }))` | per-key failure as `Result`; aligned to API ledger packages/effect/Request#completeEffect (R-B) |
+| `Request.completeEffect` | package | Inside the loader: `return run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal })` | per-key failure as `Result`; aligned to API ledger packages/effect/Request#completeEffect (R-B) |
 | `Effect.request` | package | `@better-effect/cache`: call the Op returned by `batch(loader)` |  |
 | `RequestResolver.make` | package | `@better-effect/cache` `batch(loader)` |  |
 | `RequestResolver.makeWith` | package | `batch(loader, options)` |  |
-| `RequestResolver.fromEffect` | package | `batch((ids: readonly string[]) => allSettled(ids.map(loadOne), { concurrency: 8 }))` | aligned to API ledger packages/effect/RequestResolver#fromEffect (R-B) |
+| `RequestResolver.fromEffect` | package | `batch((ids: readonly string[], { signal }) => run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal }))` | aligned to API ledger packages/effect/RequestResolver#fromEffect (R-B) |
 | `RequestResolver.batchN` | package | `batch(loader, { maxBatch: 50 })` | Q-C11-02 (batch options and loader contract); option names assumed |
-| `RequestResolver.setDelay` | package | `batch(loader, { windowMs: 10 })` | Q-C11-02; default window is one tick (assumed); option names assumed |
+| `RequestResolver.setDelay` | package | `batch(loader, { window: 10 })` | Q-C11-02; default window is one tick (assumed); option names assumed |
 | `RequestResolver.setDelayEffect` | open | same `window` option | Q-C11-02, same `window` option |
 | `RequestResolver.grouped` | package | `Object.groupBy(keys, (k) => k.region)` inside the loader, one call per group | Q-C11-02 and Q-C20-02 (`groupBy`, shared abort); a `groupBy` option is Q-C20-02 |
 | `RequestResolver.withCache` | package | `memo(batchedOp, { key, ttl, capacity })` |  |
@@ -71,8 +71,8 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 The whole request model is "a key, a loader, and a function call".
 
 - `Request.Request`, `Request.tagged`, `Request.Entry` → the key you pass to the batched op
-- `RequestResolver.make(entries => …)` → `const getUser = batch(async (ids: number[]) => …)` returning one result per key
-- `Request.completeEffect(entry, …)` → the loader returns a `Map<id, Result<User, GetUserError>>`
+- `RequestResolver.make(entries => …)` → `const getUser = batch(async (ids: readonly number[]) => …)` returning one result per key
+- `Request.completeEffect(entry, …)` → the loader returns one `Result<User, GetUserError>` per key, in key order
 - `Effect.request(GetUserById({ id }), resolver)` → `await use(getUser(id))`
 - `RequestResolver.fromEffect` (non-batched) → an ordinary op
 - `Effect.forEach(todos, notifyOwner, { concurrency: "unbounded" })` → `await use(all(todos.map(notifyOwner), { concurrency: "unbounded" }))`; requests only share a batch when they start together, same rule as upstream
@@ -264,7 +264,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 
 "`Cache.make`. A map with a lookup function and an opinion about concurrency."
 
-```ts
+```ts reference
 const lengthOf = memo(async (key: string) => ok(key.length), { key: (k) => k, ttl: 60_000, capacity: 100 });
 // three concurrent callers, one lookup
 await use(all([lengthOf("a"), lengthOf("a"), lengthOf("a")], { concurrency: "unbounded" }));
@@ -386,7 +386,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 "`Brand.nominal`. A type assertion that writes its own documentation."
 
-```ts
+```ts reference
 type UserId = string & { readonly __brand: "UserId" };
 const UserId = (s: string) => s as UserId;                         // Brand.nominal: no check
 
@@ -474,7 +474,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), section "Contr
 
 "`Effect.whileLoop`. A `while` loop, minus the `while`."
 
-```ts
+```ts reference
 const doubled = await use(all([1, 2, 3, 4, 5].map((n) => task(n)), { concurrency: 2 }));
 let state = 1; const results: number[] = [];
 while (state <= 5 && !signal.aborted) { results.push(await use(step(state))); state++; }
@@ -547,7 +547,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), section "Do no
 
 "`Effect.Do`. A starting gun for a race that has no other runners."
 
-```ts
+```ts reference
 const timed = <A, E, R>(task: Op<A, E, R>) =>
   op<{ errors: E; deps: R }>('timed')(async ({ use, now }) => {
     const start = now();
@@ -663,7 +663,7 @@ Target: better-effect page "Guidelines". Reason: Still useful: entry-point patte
 
 "`NodeRuntime.runMain`. Your `process.on('SIGINT')`, in a trench coat."
 
-```ts
+```ts reference
 import { runMain } from "./airlocks/main.ts";
 runMain(app, deps);   // SIGINT/SIGTERM abort the signal, disposal runs LIFO, exit code from the Result
 ```
@@ -727,7 +727,7 @@ Target: better-effect page "Errors" (`recover`) plus "Plain data: use the platfo
 
 "`Match.exhaustive`. A `switch` that has read a lot of Haskell."
 
-```ts
+```ts reference
 type Event = { kind: "fetch" } | { kind: "success"; data: string } | { kind: "error"; error: Error } | { kind: "cancel" };
 const label = (e: Event): string => {
   switch (e.kind) {
@@ -884,7 +884,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 "`Deferred.make`. `Promise.withResolvers`, with `Result` as the type argument for the sad path."
 
-```ts
+```ts reference
 const d = Promise.withResolvers<Result<string, TimedOut>>();
 d.resolve(ok("hello world"));                  // the first call wins; later calls are ignored
 const r = await d.promise;                      // check r.kind
@@ -975,7 +975,7 @@ Target: better-effect page "Concurrency and cancellation" (`@better-effect/core`
 
 "`Fiber`. A promise that read a book about operating systems."
 
-```ts
+```ts reference
 await scope(async (group) => {
   const h = group.spawn(fib(10));                 // Effect.forkChild
   const result = await h;                     // Fiber.join
@@ -1043,7 +1043,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 "`Latch`. A boolean you can `await`."
 
-```ts
+```ts reference
 const ready = Promise.withResolvers<void>();          // one-shot: a Latch that never closes again
 ready.resolve();
 await use(ready.wait);
@@ -1096,7 +1096,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 | `PubSub.bounded` | new-in-be | `topic<Event>({ capacity: 256 })` (`overflow: 'wait'` default) | N-C10-02; option names assumed; aligned to API ledger packages/effect/PubSub#bounded (R-B) |
 | `PubSub.dropping` | new-in-be | `topic<Event>({ capacity: 256, overflow: 'drop' })` | N-C10-02; aligned to API ledger packages/effect/PubSub#dropping (R-B) |
 | `PubSub.sliding` | new-in-be | `topic<Event>({ capacity: 256, overflow: 'slide' })` | N-C10-02; aligned to API ledger packages/effect/PubSub#sliding (R-B) |
-| `PubSub.unbounded` | open | same with `capacity: Infinity` | Q-P01-04 (unbounded buffers) |
+| `PubSub.unbounded` | new-in-be | `topic<Event>(capacity)` | Always bounded (DL-109); the migration writes a large capacity |
 | `PubSub.publish` | new-in-be | `const delivered = await t.publish(event, signal)` | aligned to API ledger packages/effect/PubSub#publish (R-B) |
 | `PubSub.publishAll` | new-in-be | `for (const e of events) await t.publish(e, signal)` | aligned to API ledger packages/effect/PubSub#publishAll (R-B) |
 | `PubSub.subscribe` | new-in-be | `using sub = t.subscribe()` then `for await (const e of sub) …` | N-C10-02; AsyncIterable + AsyncDisposable; aligned to API ledger packages/effect/PubSub#subscribe (R-B) |
@@ -1115,7 +1115,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 "`PubSub`. A queue that learned to share."
 
-```ts
+```ts reference
 const t = topic<string>({ capacity: 16, overflow: "drop-oldest" });  // sliding; option names assumed
 await using sub = t.subscribe();                                       // AsyncIterable + AsyncDisposable
 await use(t.publish("hello"));
@@ -1123,7 +1123,7 @@ for await (const msg of sub) { /* … */ }
 ```
 
 - `PubSub.bounded / dropping / sliding` → `topic({ capacity, overflow: "block" | "drop-newest" | "drop-oldest" })` (option names assumed)
-- `PubSub.unbounded` → Q-P01-04
+- `PubSub.unbounded` → `topic<Event>(capacity)`; always bounded (DL-109)
 - `PubSub.publish / publishAll` → `t.publish(v)`; loop for many
 - `PubSub.subscribe` (scoped) → `await using sub = t.subscribe()`; subscribers only see messages published after subscribing, same as upstream
 - `PubSub.take / takeAll` → `for await`, `sub.receive`, `sub.drain()`
@@ -1139,7 +1139,7 @@ If a typed emitter is all you need:
 ## Notes and gaps
 
 - Resolves the first-pass open question (channel vs broadcast): N-C10-02 `topic`.
-- OPEN (Q-P01-04): are unbounded buffers (`PubSub.unbounded`, `Queue.unbounded`) offered at all, or refused by design?
+- Decided (Q-P01-04, DL-109): unbounded buffers (`PubSub.unbounded`, `Queue.unbounded`) are refused by design.
 
 ---
 <!-- file: web/content/docs/v4/concurrency/queue.mdx.md -->
@@ -1175,7 +1175,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 | `Queue.bounded` | package | `@better-effect/sync` `channel({ capacity })` |  |
 | `Queue.dropping` | package | `channel({ capacity, mode: "dropping" })` |  |
 | `Queue.sliding` | package | `channel({ capacity, mode: "sliding" })` |  |
-| `Queue.unbounded` | open | `channel({ capacity: Infinity })` | Q-P01-04 |
+| `Queue.unbounded` | package | `channel<Job>(capacity)` | Always bounded (DL-109); the migration writes a large capacity |
 | `Queue.offer` | package | `ch.send(value)` (Op; abortable wait) |  |
 | `Queue.offerAll` | package | `for (const job of jobs) await ch.send(job, signal)` | aligned to API ledger packages/effect/Queue#offerAll (R-B) |
 | `Queue.take` | package | `ch.receive` |  |
@@ -1222,8 +1222,8 @@ For a work queue with a concurrency limit in one process:
 ## Notes and gaps
 
 - Resolves the first-pass batch-receive question via N-C08-05 `batch`; no `receiveMany` method.
-- OPEN (Q-P01-04): unbounded channels, offered (`capacity: Infinity`) or refused?
-- Q-C10-03 covers typed failure on a channel.
+- Decided (Q-P01-04, DL-109): unbounded channels are refused.
+- Q-C10-03 is decided: channels only close, with no typed failure (DL-103).
 
 ---
 <!-- file: web/content/docs/v4/concurrency/semaphore.mdx.md -->
@@ -1267,7 +1267,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 "`Semaphore.withPermits`. A lock that learned arithmetic."
 
-```ts
+```ts reference
 const sem = semaphore(3);
 await use(sem.with(task, { permits: 2 }));          // released on success, failure and abort
 { await using permit = await sem.acquire(); /* critical section */ }
@@ -1275,8 +1275,8 @@ await use(sem.with(task, { permits: 2 }));          // released on success, fail
 
 - `Semaphore.make(n)` → `semaphore(n)`; `withPermits(k)(op)` → `sem.with(op, { permits: k })`; `Semaphore.take` → `await using` permit
 - A one-permit semaphore is a mutex: `semaphore(1)`
-- `Effect.withLogSpan` → `traced("name", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
-- Partitioned permits → N-C10-01; resize → Q-C11-06
+- `Effect.withLogSpan` → `traced("loadUser", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
+- Partitioned permits → N-C10-01; resize → `sem.resize(n)` (DL-172(3))
 
 ## Use these instead
 
@@ -1353,7 +1353,7 @@ Target: better-effect page "Configuration" (`@better-effect/config`). Reason: Di
 
 "`Config.Port("PORT")`. A parser for a number with a very specific address."
 
-```ts
+```ts reference
 const AppConfig = z.object({
   HOST: z.string().check(z.minLength(1)),
   PORT: z.prefault(z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()).check(z.gte(1), z.lte(65535)), "8080"),
@@ -1422,7 +1422,7 @@ Target: better-effect page "Plain data: use the platform", section "Decimals (up
 "`BigDecimal.fromStringUnsafe`. Because `decimal.js` felt too short."
 
 Minor units, no library:
-```ts
+```ts reference
 const cents = 1999n;                       // BigDecimal.make(1999n, 2)
 const total = cents * 3n;                  // BigDecimal.multiply
 const label = new Intl.NumberFormat("en", { style: "currency", currency: "EUR" }).format(Number(total) / 100);
@@ -1498,7 +1498,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Failures, 
 
 "`Cause`. A stack trace that went to law school."
 
-```ts
+```ts reference
 const r = await use(settle(op)); // one of four kinds: 'ok' | 'failure' | 'defect' | 'aborted'
 ```
 
@@ -1627,7 +1627,7 @@ Target: better-effect page "Errors", section "Defining errors with NamedError (u
 
 "`Data.TaggedEnum`. A discriminated union, with a lawyer."
 
-```ts
+```ts reference
 type State = { kind: "Loading" } | { kind: "Ready"; data: string };      // Data.TaggedEnum
 const isReady = (s: State): s is Extract<State, { kind: "Ready" }> => s.kind === "Ready";   // $is
 class NotFound extends NamedError("NotFound")<{ id: string }> {}             // Data.TaggedError
@@ -1758,7 +1758,7 @@ Target: better-effect page "Plain data: use the platform", section "Durations (u
 
 "`Duration.weeks`. For when `7 * 24 * 60 * 60 * 1000` looked too honest."
 
-```ts
+```ts reference
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, WEEK = 7 * 24 * HOUR;
 ```
 
@@ -2022,7 +2022,7 @@ Target: better-effect page "Configuration" (`@better-effect/config`), section "S
 
 "`Redacted.value`. A getter with a grudge."
 
-```ts
+```ts reference
 const apiKey = redacted(process.env.API_KEY!);
 console.log(String(apiKey), JSON.stringify({ apiKey }));   // "<redacted>", {"apiKey":"<redacted>"}
 const headerValue = reveal(apiKey);                         // the one greppable place
@@ -2090,7 +2090,7 @@ Target: better-effect page "Result" (`@better-effect/core`). Reason: `Result` is
 
 "`Result.mapBoth`. For when you wanted `if` twice."
 
-```ts
+```ts reference
 type Result<A, E> = { ok: true; value: A } | { ok: false; error: E };
 const r: Result<number, string> = ok(1);
 if (r.kind === 'ok') console.log(r.value); else console.error(r.error);
@@ -2151,7 +2151,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Collecting
 
 "`Effect.validate`. `Promise.allSettled`, with a non-empty array of regrets."
 
-```ts
+```ts reference
 const rs = await use(allSettled(inputs.map(check), { concurrency: 4 }));    // Effect.validate / partition
 const errors = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]));
 const values = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : []));
@@ -2225,7 +2225,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Transformi
 
 "`Effect.flip`. Swapping the channels, in case you got attached to the old ones."
 
-```ts
+```ts reference
 const r = await use(settle(op));
 if (r.kind === "failure") return fail(new Wrapped({ cause: r.error }));    // mapError
 if (r.kind === "ok" && r.value < 0) return fail(new Negative({ value: r.value }));   // filterOrFail
@@ -2301,7 +2301,7 @@ Target: better-effect page "Errors" (`@better-effect/core`). Reason: Expected er
 
 "`Effect.catchTag`. A `switch` on a string, with a type-level hat."
 
-```ts
+```ts reference
 const handled = recover(fetchUser, {                      // every declared tag must be covered
   NotFound: async () => ok(guest),
   Unauthorized: (e) => fail(new Forbidden({ reason: e.reason })),
@@ -2362,7 +2362,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Fallbacks 
 
 "`Effect.firstSuccessOf`. A `for` loop with a better publicist."
 
-```ts
+```ts reference
 for (const alt of alternatives) {
   const r = await use(settle(alt));
   if (r.kind === "ok") return r.value;
@@ -2421,19 +2421,17 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Both outco
 
 "`Effect.matchCauseEffect`. A `switch`, in a four-word trench coat."
 
-```ts
+```ts reference
 const r = await use(settle(op));
-switch (r.kind) {
-  case "ok": return render(r.value);
-  case "failure": return renderError(r.error);
-  case "defect": throw r.defect;
-  case "aborted": return undefined;
-}
+if (r.kind === "ok") return render(r.value);
+if (r.kind === "failure") return renderError(r.error);
+if (r.kind === "defect") throw r.defect;
+return undefined; // aborted
 ```
 
 - `Effect.match(op, { onFailure, onSuccess })` → `settle` then `if` / `switch` (typed failure only)
 - `Effect.matchEffect` → same, branches may `await use(...)`
-- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches of the switch
+- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches
 - `Effect.ignore` → `await use(settle(op))` and carry on for typed failures only (`if (r.kind === "defect") throw r.defect`)
 - `Effect.ignoreCause` → `await use(settle(op))`; discards everything, so it is greppable on purpose
 - `Cause.hasDies` → `r.kind === "defect"`
@@ -2539,7 +2537,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`). Reaso
 
 "`Effect.retry`. A `for` loop with a sleep, now with a policy."
 
-```ts
+```ts reference
 const result = await use(retry(fetchUser, { times: 5, delay: 200, retryOnError: (e) => e.name === "Timeout" }));
 ```
 
@@ -2594,7 +2592,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Seeing eve
 
 "`Effect.sandbox`. Opening the box to find out it was a `switch`."
 
-```ts
+```ts reference
 const r = await use(settle(op));                    // Effect.sandbox + catch
 if (r.kind === "failure") return fail(r.error);
 if (r.kind === "defect") throw r.defect;       // Effect.failCause to restore

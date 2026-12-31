@@ -4,9 +4,10 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import { configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 
 const isEslintPlugin = (value: unknown): value is ESLint.Plugin => isRecord(value);
 
@@ -91,7 +92,7 @@ describe('DL-85 presets', () => {
       expect(oxlintRulesOf(name)['no-empty'], name).toStrictEqual(expected);
     }
     for (const name of ['recommended-type-checked', 'strict-type-checked']) {
-      expect((configMap[name] ?? [])[0]?.rules['no-empty'], name).toEqual(expected);
+      expect((configMap[name] ?? [])[0]?.rules['no-empty'], name).toStrictEqual(expected);
     }
   });
 

@@ -13,7 +13,7 @@ export interface UseSummary {
   readonly kind: UndeclaredUse['kind'];
   readonly name: string;
   readonly argument: string;
-  readonly builder: string;
+  readonly builder: string | undefined;
 }
 
 const FIXTURE_DIR = path.resolve(import.meta.dirname, '../fixtures/typed-core');
@@ -58,6 +58,6 @@ export function summarize(
     kind: item.kind,
     name: item.name,
     argument: item.callNode.arguments[0]?.getText(file) ?? '',
-    builder: item.opNode.expression.getText(file),
+    builder: item.opNode?.expression.getText(file),
   }));
 }

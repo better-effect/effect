@@ -38,6 +38,7 @@ function emptyTree(): string {
   });
   writeFileSync(join(root, CONFIG_FILE), JSON.stringify(withBaseline));
   mkdirSync(join(root, 'packages'));
+  mkdirSync(join(root, 'ze-factory'));
   return root;
 }
 

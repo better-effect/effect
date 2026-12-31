@@ -20,10 +20,10 @@
 
 <do>
 
-- Set up your worktree on the work branch of the issue.
+- Work in the worktree of your work order. The runner made it on the work branch of the issue.
 - Read the plan, the frozen commit of the tests, and the spec.
 - Change only the files that the plan lists. Follow the 5W1H block of each file.
-- Bring each file that you touch up to the standards. File a new issue for a larger clean-up.
+- Bring each file that you touch up to the standards. Add the effect `file-issue` for a larger clean-up.
 
 </do>
 
@@ -40,7 +40,7 @@
 
 <then>
 
-- When the change needs a file that the plan does not list, and no written convention of a one-line addition covers it: read `ai-sdlc/responsibilities/green/report-a-plan-gap.md`. A change of more than one line in such a file, for example a swap of three import lines, is a plan gap.
+- When the change needs a file that the plan does not list, and no written convention of a one-line addition covers it: read `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`. A change of more than one line in such a file, for example a swap of three import lines, is a plan gap.
 - Next: `ai-sdlc/tasks/check-a-change-in-green.md`.
 
 </then>

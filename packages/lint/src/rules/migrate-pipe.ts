@@ -1,13 +1,21 @@
 import type { Context, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isRecord,
+  nodesOf,
+  pushChildNodes,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { isMember } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
+import { effectBindingsOf, isEffectBinding, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { scopeAt } from '../kit/node-guards.ts';
-import { guideUrl } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
+import { guideURL } from '../mapping.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -31,7 +39,8 @@ type Shape =
 function isNamespaceMember(node: NodeRecord, bindings: Bindings): boolean {
   if (node['type'] !== 'MemberExpression') return false;
   const resolved = resolveEffectMember(asNode(node), bindings);
-  return resolved !== undefined && PIPE_NAMESPACES.has(resolved.module);
+  if (resolved === undefined) return false;
+  return PIPE_NAMESPACES.has(resolved.module) || isMember(resolved, 'Random', 'withSeed');
 }
 
 function isOperator(node: NodeRecord, bindings: Bindings): boolean {
@@ -117,6 +126,10 @@ function splitPipeCall(
   return isEffectPipeFunction(context, callee, bindings) ? functionForm : undefined;
 }
 
+function hasEffectBinding(bindings: Bindings): boolean {
+  return [...bindings.values()].some((binding) => isEffectBinding(binding));
+}
+
 function isRecognisedPipe(
   split: PipeSplit & { readonly receiver: NodeRecord },
   bindings: Bindings,
@@ -127,7 +140,7 @@ function isRecognisedPipe(
     (arg) => arg['type'] !== 'SpreadElement' && isOperator(arg, bindings),
   ).length;
   if (operatorCount > 0) return true;
-  if (rest.length === 0 && bindings.size > 0) return true;
+  if (rest.length === 0 && hasEffectBinding(bindings)) return true;
   const receiverIsEffectCall =
     isOperator(receiver, bindings) && receiver['type'] === 'CallExpression';
   return receiverIsEffectCall && rest.some((arg) => arg['type'] === 'SpreadElement');
@@ -158,6 +171,11 @@ export function pipeUseOf(context: Context, call: NodeRecord, bindings: Bindings
   return isRecord(callee) && isMethodPipeCallee(callee) ? 'manual' : 'none';
 }
 
+export function isReportedPipe(context: Context, call: NodeRecord): boolean {
+  const imported = effectBindingsOf(context.sourceCode.ast);
+  return classify(context, call, imported).kind !== 'none';
+}
+
 function hasPipelineBelow(context: Context, root: NodeRecord, bindings: Bindings): boolean {
   const stack: NodeRecord[] = [...childNodes(root)];
   while (stack.length > 0) {
@@ -169,15 +187,19 @@ function hasPipelineBelow(context: Context, root: NodeRecord, bindings: Bindings
     ) {
       return true;
     }
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return false;
 }
 
+function gapBeforeDot(sourceCode: SourceCode, property: NodeRecord): string {
+  const dot = sourceCode.getTokenBefore(asNode(property));
+  const last = dot === null ? null : sourceCode.getTokenBefore(dot);
+  return dot === null || last === null ? '' : sourceCode.text.slice(last.range[1], dot.range[0]);
+}
+
 function receiverText(sourceCode: SourceCode, receiver: NodeRecord, call: NodeRecord): string {
-  const text = sourceCode.text;
-  const [start, end] = rangeOf(receiver);
-  let body = text.slice(start, end);
+  let body = sourceCode.text.slice(...rangeOf(receiver));
   if (receiver['type'] === 'SequenceExpression') body = `(${body})`;
   const callee = call['callee'];
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['object'] !== receiver) {
@@ -185,8 +207,7 @@ function receiverText(sourceCode: SourceCode, receiver: NodeRecord, call: NodeRe
   }
   const property = callee['property'];
   if (!isRecord(property)) return body;
-  const dot = text.lastIndexOf('.', rangeOf(property)[0]);
-  const gap = dot > end ? text.slice(end, dot) : '';
+  const gap = gapBeforeDot(sourceCode, property);
   if (!gap.includes('//') && !gap.includes('/*')) return body;
   const kept = gap.includes('//') ? gap.slice(0, gap.lastIndexOf('\n') + 1) : gap.trimEnd();
   return `${body}${kept}`;
@@ -231,11 +252,9 @@ function migratePipe(): YagniRule {
       schema: [],
       docs: {
         description: 'Replace Effect pipelines with nested data-first calls.',
-        url: guideUrl('pipe'),
+        url: guideURL('pipe'),
       },
-      messages: messagesOf('migrate-pipe'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       return {

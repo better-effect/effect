@@ -1,7 +1,7 @@
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
-import type { PolicyInfo, RetryOptions } from '../src/index.ts';
+import type { AttemptEvent, RetryOptions } from '../src/index.ts';
 import { failWith, flush, scripted, sequence, succeed } from './support/ops.ts';
 import type { Scripted } from './support/ops.ts';
 import { abortable } from './support/retry.ts';
@@ -33,10 +33,12 @@ function start(target: Target, options: Options) {
   const clock = fakeClock();
   const host = abortable(retry(target.op, options), clock);
   let done = false;
-  const outcome = host.start().then((result) => {
+  async function settle() {
+    const result = await host.start();
     done = true;
     return result;
-  });
+  }
+  const outcome = settle();
   return {
     clock,
     outcome,
@@ -52,7 +54,7 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
   try {
     await flush();
     expect(started.settled()).toBe(true);
-    expect(started.clock.pending).toEqual([]);
+    expect(started.clock.pending()).toEqual([]);
     expect(target.runs()).toBe(1);
     const outcome = await started.outcome;
     expect(outcome.kind).toBe('defect');
@@ -65,15 +67,19 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
 }
 
 async function expectRefused(planned: number): Promise<void> {
-  const records: PolicyInfo<Trouble, string>[] = [];
+  const events: AttemptEvent<string, Trouble>[] = [];
   await expectInvalidResult(alwaysDown(), {
     times: 3,
     policy: () => planned,
-    onAttempt: (info) => {
-      records.push(info);
+    onAttempt: (event) => {
+      events.push(event);
     },
   });
-  expect(records).toHaveLength(1);
+  const position = { attempt: 1, step: 0, stepAttempt: 1 };
+  expect(events).toStrictEqual([
+    { kind: 'start', position },
+    { kind: 'failure', position, error: DOWN, duration: 0, delay: undefined },
+  ]);
 }
 
 async function afterFlush(planned: number | undefined) {
@@ -82,7 +88,7 @@ async function afterFlush(planned: number | undefined) {
   try {
     await flush();
     const settled = started.settled();
-    const pending = [...started.clock.pending];
+    const pending = started.clock.pending();
     const runs = target.runs();
     return { settled, pending, runs, outcome: settled ? await started.outcome : undefined };
   } finally {

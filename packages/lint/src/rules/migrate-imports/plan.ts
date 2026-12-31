@@ -16,7 +16,7 @@ import {
   styleOfFile,
 } from './support.ts';
 import type { ImportGroup, ImportStyle } from './support.ts';
-import type { GeneratedName, KnownName } from '../../mapping.ts';
+import type { GeneratedName, KnownName } from '../../mapping/entry-types.ts';
 
 interface AddFinding {
   readonly node: NodeRecord;

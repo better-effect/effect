@@ -8,8 +8,7 @@
 
 <do>
 
-- Run the clean-room check. It must find no shared line.
-- Run it in your worktree with the upstream copy of the main clone, as the check file says. A passing PR check is no pass: the CI runner has no upstream copy, so the check skips there and exits 0.
+- The runner ran the clean-room check before the push of the head, with the upstream copy of the main clone, and pushed only after it found no shared line. Do not run it again. A passing PR check is no pass: the CI runner has no upstream copy, so the check skips there and exits 0.
 - Check that nothing reads like the upstream code.
 - Send any other overlap to a person as a question.
 

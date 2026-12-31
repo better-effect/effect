@@ -143,4 +143,10 @@ describe('findBorder and isInBorder', () => {
     expect(isInBorder('C:\\repo\\airlocks\\x.ts', WINDOWS_ROOT, found)).toBe(true);
     expect(isInBorder('C:\\repo\\src\\x.ts', WINDOWS_ROOT, found)).toBe(false);
   });
+
+  it('[AB-15][regression] a tsconfig.json that starts with a byte order mark is read, and its rootDir gives the border (valid)', () => {
+    expect(borderFor(at('marked', 'lib/memo.ts'), root, NO_DIRS)).toStrictEqual({
+      borders: ['marked/lib/airlocks'],
+    });
+  });
 });

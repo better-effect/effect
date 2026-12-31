@@ -1,6 +1,6 @@
 # LeftOutRule
 
-No summary yet.
+One rule that a preset leaves out because of a compiler flag, with the reason as a text line.
 
 ```dts
 export interface LeftOutRule {

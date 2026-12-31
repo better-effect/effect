@@ -1,6 +1,6 @@
 # FormatIssuesOptions
 
-No summary yet.
+The options of `formatIssues`: whether each line also shows the value that was found in the input.
 
 ```dts
 export type FormatIssuesOptions = {

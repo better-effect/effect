@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { MAPPING, MODULE_FATES } from '../src/mapping.ts';
+import { EFFECT_ROWS } from '../src/mapping/entries-effect.ts';
 import { entryOf } from './support/mapping-fixtures.ts';
 
 const STALE_TOKENS: readonly RegExp[] = [
@@ -113,6 +114,18 @@ describe('mapping H7 content', () => {
     }
   });
 
+  it('[T-4321] the two request rows show a loader that returns one Result for each key', () => {
+    const rows = EFFECT_ROWS.filter(
+      ({ member }) => member === 'request' || member === 'requestUnsafe',
+    ).map(({ member, replacement }) => [member, replacement]);
+    const loader =
+      '`const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache`';
+    expect(rows).toStrictEqual([
+      ['request', loader],
+      ['requestUnsafe', loader],
+    ]);
+  });
+
   it('[V-16] memo texts name inFlight, not shareInFlight', () => {
     const offenders = [
       ...MAPPING.filter((entry) => entry.replacement.includes('shareInFlight')).map(
@@ -131,6 +144,10 @@ describe('mapping H7 content', () => {
     const runtime = MODULE_FATES.find((fate) => fate.module === 'Runtime');
     expect(runtime?.target).toContain('process-main recipe');
     expect(runtime?.target).toContain('airlocks/main.ts');
-    expect(entryOf('Effect', 'forkDetach').replacement).toContain('`waitUntil` in recipes');
+    const forkDetach = entryOf('Effect', 'forkDetach');
+    expect(forkDetach.replacement).toContain('`waitUntil(op)`');
+    expect(forkDetach.replacement).toContain('`run` a `waitUntil` sink');
+    expect(forkDetach.replacement).not.toContain('Q-C08-04');
+    expect(forkDetach.target).toBe('@better-effect/core');
   });
 });

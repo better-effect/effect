@@ -8,7 +8,7 @@
 
 Upstream purpose: Three layers that switch on upstream's devtools integration: they replace the current tracer with one that mirrors every span to a devtools server over a socket, either an existing socket, a WebSocket to a given URL, or a WebSocket built from the global constructor (default `ws://localhost:34437`).
 
-Module disposition: tooling → an OTLP exporter registered in a dev-only `instrumentation.ts`, pointed at any OpenTelemetry viewer; `traced('name', op)` from `@better-effect/opentelemetry` produces the spans
+Module disposition: tooling → an OTLP exporter registered in a dev-only `instrumentation.ts`, pointed at any OpenTelemetry viewer; `traced('loadUser', op)` from `@better-effect/opentelemetry` produces the spans
 
 Package fate: see package summary (`devtools/index`)
 
@@ -42,7 +42,7 @@ A private protocol, a private socket and a private viewer, so that spans can be 
 ## Notes and gaps
 
 - Suggested docs section: "Looking at spans locally" inside the page "Observability with OpenTelemetry", naming upstream's DevTools and showing the three lines above next to a local viewer.
-- Nothing in `@better-effect/opentelemetry` changes: `traced('name', op)` emits through the globally registered provider (CC-06 Observability, DL-03). Without a registered provider the calls are no-ops, which is the production-safe default.
+- Nothing in `@better-effect/opentelemetry` changes: `traced('loadUser', op)` emits through the globally registered provider (CC-06 Observability, DL-03). Without a registered provider the calls are no-ops, which is the production-safe default.
 - Upstream's editor extension is the consumer of this protocol. better-effect has no extension and none is proposed here; whether `@better-effect/lint` or another package should ever ship editor tooling is outside this batch (see `devtools/index`).
 
 ---
@@ -725,10 +725,10 @@ Package fate: see package summary (`jose/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `AsymmetricAlgorithm` | const | `package` | `const SigAlg = z.enum(['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA'])`, used as `decode(SigAlg)(input)` | Only needed when the algorithm name arrives as data (configuration). Valibot spelling; any Standard Schema validator works |
-| `AsymmetricAlgorithm` | type | `platform` | `type SigAlg = 'RS256' \| 'RS384' \| 'RS512' \| 'PS256' \| 'PS384' \| 'PS512' \| 'ES256' \| 'ES384' \| 'ES512' \| 'EdDSA'` | A string-literal union |
-| `Algorithm` | const | `package` | `const Alg = z.enum(['HS256', 'HS384', 'HS512', 'RS256', 'ES256', 'EdDSA' /* … the ones you accept */])` | List what you accept, not what exists |
-| `Algorithm` | type | `platform` | `type Alg = 'HS256' \| 'HS384' \| 'HS512' \| SigAlg` | A string-literal union |
+| `AsymmetricAlgorithm` | const | `package` | `const AsymmetricAlgorithm = z.enum(['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA'])`, used as `decode(AsymmetricAlgorithm)(input)` | Only needed when the algorithm name arrives as data (configuration). Valibot spelling; any Standard Schema validator works |
+| `AsymmetricAlgorithm` | type | `platform` | `type AsymmetricAlgorithm = 'RS256' \| 'RS384' \| 'RS512' \| 'PS256' \| 'PS384' \| 'PS512' \| 'ES256' \| 'ES384' \| 'ES512' \| 'EdDSA'` | A string-literal union |
+| `Algorithm` | const | `package` | `const JwsAlgorithm = z.enum(['HS256', 'HS384', 'HS512', 'RS256', 'ES256', 'EdDSA' /* … the ones you accept */])` | List what you accept, not what exists |
+| `Algorithm` | type | `platform` | `type JwsAlgorithm = 'HS256' \| 'HS384' \| 'HS512' \| AsymmetricAlgorithm` | A string-literal union |
 | `HmacAlgorithm` | type | `platform` | `type HmacAlg = 'HS256' \| 'HS384' \| 'HS512'` | A string-literal union |
 | `SecretAlgorithm` | type | `platform` | `type SecretAlg = HmacAlg \| 'dir'` | `dir` means the key encrypts content directly (A256GCM) |
 | `PublicJwk` | const | `out-of-scope` | `await importJWK(jwk, 'ES256')` rejects a malformed or mismatched JWK; for a syntax-only check, a validator such as `z.looseObject({ kty: z.enum(['RSA', 'EC', 'OKP']), kid: z.optional(z.string()) })` | Importing is the real validation. Private members in a JWK meant to be public: check `!('d' in jwk)` |
@@ -765,8 +765,8 @@ A key type that wraps a key type that wraps `CryptoKey`, so that the algorithm t
 
 **Already in the language or runtime** (`platform`, 10)
 
-- `Jwk.AsymmetricAlgorithm` (type) → `type SigAlg = 'RS256' | 'RS384' | 'RS512' | 'PS256' | 'PS384' | 'PS512' | 'ES256' | 'ES384' | 'ES512' | 'EdDSA'`
-- `Jwk.Algorithm` (type) → `type Alg = 'HS256' | 'HS384' | 'HS512' | SigAlg`
+- `Jwk.AsymmetricAlgorithm` (type) → `type AsymmetricAlgorithm = 'RS256' | 'RS384' | 'RS512' | 'PS256' | 'PS384' | 'PS512' | 'ES256' | 'ES384' | 'ES512' | 'EdDSA'`
+- `Jwk.Algorithm` (type) → `type JwsAlgorithm = 'HS256' | 'HS384' | 'HS512' | AsymmetricAlgorithm`
 - `Jwk.HmacAlgorithm` (type) → `type HmacAlg = 'HS256' | 'HS384' | 'HS512'`
 - `Jwk.SecretAlgorithm` (type) → `type SecretAlg = HmacAlg | 'dir'`
 - `Jwk.PublicKey` (interface) → `CryptoKey` (`key.type === 'public'`); keep the id next to it when needed: `{ key, kid }`
@@ -802,8 +802,8 @@ A key type that wraps a key type that wraps `CryptoKey`, so that the algorithm t
 
 **Provided or proposed by better-effect, or still open** (2)
 
-- `Jwk.AsymmetricAlgorithm` → `const SigAlg = z.enum(['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA'])`, used as `decode(SigAlg)(input)` (`package`)
-- `Jwk.Algorithm` → `const Alg = z.enum(['HS256', 'HS384', 'HS512', 'RS256', 'ES256', 'EdDSA' /* … the ones you accept */])` (`package`)
+- `Jwk.AsymmetricAlgorithm` → `const AsymmetricAlgorithm = z.enum(['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA'])`, used as `decode(AsymmetricAlgorithm)(input)` (`package`)
+- `Jwk.Algorithm` → `const JwsAlgorithm = z.enum(['HS256', 'HS384', 'HS512', 'RS256', 'ES256', 'EdDSA' /* … the ones you accept */])` (`package`)
 
 ## Use these instead
 
@@ -955,7 +955,7 @@ Package fate: see package summary (`jose/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `RegisteredClaims` | const | `package` | `const Registered = z.object({ iss: z.optional(z.string()), sub: z.optional(z.string()), aud: z.optional(z.union([z.string(), z.array(z.string())])), exp: z.optional(z.number()), nbf: z.optional(z.number()), iat: z.optional(z.number()), jti: z.optional(z.string()) })` | Rarely needed: `jwtVerify` type-checks and validates these itself. Valibot spelling; any Standard Schema validator works |
+| `RegisteredClaims` | const | `package` | `const RegisteredClaims = z.object({ iss: z.optional(z.string()), sub: z.optional(z.string()), aud: z.optional(z.union([z.string(), z.array(z.string())])), exp: z.optional(z.number()), nbf: z.optional(z.number()), iat: z.optional(z.number()), jti: z.optional(z.string()) })` | Rarely needed: `jwtVerify` type-checks and validates these itself. Valibot spelling; any Standard Schema validator works |
 | `RegisteredClaims` | type | `out-of-scope` | `import type { JWTPayload } from 'jose'` | The seven registered claims plus an index signature for yours |
 | `VerifyOptions` | interface | `out-of-scope` | `import type { JWTVerifyOptions } from 'jose'`: `{ issuer, audience, subject, typ, clockTolerance: 5, maxTokenAge: '10m', requiredClaims: ['exp', 'sub'], algorithms: ['ES256'], currentDate }` | `clockTolerance` and `maxTokenAge` are seconds or a string such as `'10m'`; better-effect's millisecond convention does not apply to third-party options |
 | `VerifyWithKeySetOptions` | interface | `out-of-scope` | The same `JWTVerifyOptions`; `algorithms` is part of it | One options type whether the key is a `CryptoKey` or a key-set function |
@@ -991,7 +991,7 @@ The most re-implemented format in backend history, re-implemented. The reference
 
 **Provided or proposed by better-effect, or still open** (2)
 
-- `Jwt.RegisteredClaims` → `const Registered = z.object({ iss: z.optional(z.string()), sub: z.optional(z.string()), aud: z.optional(z.union([z.string(), z.array(z.string())])), exp: z.optional(z.number()), nbf: z.optional(z.number()), iat: z.optional(z.number()), jti: z.optional(z.string()) })` (`package`)
+- `Jwt.RegisteredClaims` → `const RegisteredClaims = z.object({ iss: z.optional(z.string()), sub: z.optional(z.string()), aud: z.optional(z.union([z.string(), z.array(z.string())])), exp: z.optional(z.number()), nbf: z.optional(z.number()), iat: z.optional(z.number()), jti: z.optional(z.string()) })` (`package`)
 - `Jwt.JwtError` (type) → `TokenRejected | KeysUnavailable | ParseError` in the op's declared `errors` (`core`)
 
 ## Use these instead

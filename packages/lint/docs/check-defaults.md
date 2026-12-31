@@ -1,6 +1,6 @@
 # CHECK_DEFAULTS
 
-No summary yet.
+The default limits of `better-effect check`.
 
 ```dts
 export declare const CHECK_DEFAULTS: CheckDefaults;

@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import { isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { beCallee } from './better-effect-imports.ts';
@@ -40,7 +41,7 @@ export function wrapperChain(
     const opArgIndex = NAME_FIRST_WRAPPERS.has(`${callee.pkg}:${callee.name}`) ? 1 : 0;
     chain.push({ name: callee.name, call: current, opArgIndex });
     const args = current['arguments'];
-    current = Array.isArray(args) ? args[opArgIndex] : undefined;
+    current = isArray(args) ? args[opArgIndex] : undefined;
   }
   return chain;
 }
@@ -51,14 +52,14 @@ export function isLiteralShape(node: unknown): boolean {
     case 'Literal':
       return true;
     case 'TemplateLiteral':
-      return Array.isArray(node['expressions']) && node['expressions'].length === 0;
+      return isArray(node['expressions']) && node['expressions'].length === 0;
     case 'UnaryExpression':
       return isLiteralShape(node['argument']);
     case 'ArrayExpression':
-      return Array.isArray(node['elements']) && node['elements'].every(isLiteralShape);
+      return isArray(node['elements']) && node['elements'].every(isLiteralShape);
     case 'ObjectExpression':
       return (
-        Array.isArray(node['properties']) &&
+        isArray(node['properties']) &&
         node['properties'].every(
           (property) =>
             isRecord(property) &&
@@ -86,7 +87,7 @@ export function chainKey(
 ): string {
   const links = chain.map((link) => {
     const args = link.call['arguments'];
-    const others = (Array.isArray(args) ? args : [])
+    const others = (isArray(args) ? args : [])
       .filter((_, index) => index !== link.opArgIndex)
       .map((argument) => optionText(argument, sourceCode.text));
     return `${link.name}(${others.join(', ')})`;

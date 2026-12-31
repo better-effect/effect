@@ -33,9 +33,10 @@ const HOOK_KEYS = {
   buildProject: 'lint',
   redScopeScript: 'scripts/check-red-scope.ts',
 };
-const DOCUMENTED_FILE = 'packages/schedule/src/retry.ts';
+const DOCUMENTED_FILE = 'packages/kernel/src/run-main.ts';
 const DOCUMENTED_TEXT =
-  '/**\n * Retries an op.\n * @see https://better-effect.dev/api/schedule/retry\n */\nexport const retry = 1;\n';
+  '/**\n * Runs the main op.\n * @see https://better-effect.dev/api/core/runMain\n */\nexport const runMain = 1;\n';
+const OVERRIDE_FOLDER = 'packages/lint/src/catalogue';
 const PLAIN_FILE = 'packages/schedule/src/plain.ts';
 const PLAIN_TEXT = '// plain comment\nexport const plain = 1;\n';
 const temporary: string[] = [];
@@ -193,6 +194,20 @@ describe('[staged-entry] the pre-commit entry lints with the Oxlint config of it
       const plain = realOxlint(config, PLAIN_FILE, PLAIN_TEXT);
       expect(plain.status).toBe(EXIT_FINDINGS);
       expect(plain.output).toContain('no-comments');
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-25] the Oxlint config of the real hooks settings applies the overrides, so a folder with a directive for an override rule is clean',
+    () => {
+      const config = oxlintConfigOf(REAL_HOOKS_CONFIG);
+      const ended = spawnSync(
+        REAL_OXLINT,
+        ['--deny-warnings', '-c', String(config), '--', OVERRIDE_FOLDER],
+        { cwd: REPO_ROOT, encoding: 'utf8' },
+      );
+      expect(ended.status, `${ended.stdout}${ended.stderr}`).toBe(EXIT_CLEAN);
     },
     TIMEOUT_MS,
   );

@@ -11,7 +11,7 @@ import { replacedImportEdits } from '../kit/import-kind.ts';
 import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { opNameAt } from '../kit/op-naming.ts';
 import { coreCalleeOf } from '../kit/core-callee.ts';
 import type { CoreCallee } from '../kit/core-callee.ts';
@@ -22,7 +22,6 @@ import { migratedOpThunk, releaseText } from './migrate-resources/release.ts';
 import type { ReleaseContext } from './migrate-resources/release.ts';
 import { identifierNames, valueReadText } from './migrate-resources/rename.ts';
 import { spanningReplacement } from './migrate-services/edits.ts';
-import { messagesOf } from '../catalogue.ts';
 import { lineIndent } from '../kit/text.ts';
 import { childOf, isProgramNode } from '../kit/node-guards.ts';
 
@@ -153,11 +152,9 @@ export const migrateResourcesRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description: 'Replace Effect resource scopes with resource and await using.',
-        url: guideUrl('resources'),
+        url: guideURL('resources'),
       },
-      messages: messagesOf('migrate-resources'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let plans = new WeakMap<object, BodyPlan>();

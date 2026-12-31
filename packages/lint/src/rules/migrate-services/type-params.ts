@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isInside, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsOf } from './edits.ts';
 import type { Edit } from './edits.ts';
@@ -25,12 +25,6 @@ function typeParamsOf(
   if (!isRecord(holder) || !Array.isArray(holder['params'])) return undefined;
   const params = listOf(holder['params']).filter(isRecord);
   return params.length === 0 ? undefined : { holder, params };
-}
-
-function isInside(node: NodeRecord, outer: NodeRecord): boolean {
-  const [start, end] = rangeOf(node);
-  const [outerStart, outerEnd] = rangeOf(outer);
-  return start >= outerStart && end <= outerEnd;
 }
 
 function onlyReadIn(fn: NodeRecord, name: string, removed: readonly NodeRecord[]): boolean {

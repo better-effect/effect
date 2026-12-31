@@ -5,10 +5,10 @@
 - The state of an item is six facts. Each fact is one dimension. Each dimension has its own authority, as `ai-sdlc/common-knowledge/tracker/authorities.md` says.
 - Stage: the step of the item. The values are backlog, plan, plan review, red, red review, green, code review and merge. A decision issue has decide or approval. The authority is the stage record, `ai-sdlc/common-knowledge/tracker/stage-record.md`. The stage label is its copy, and the label decides the pick and the route.
 - Ownership: free, or held by one run. The authority is the claim ref with the newest `claim` or `released` marker. A live claim names its run in the `run=` field.
-- Availability: available, waiting on a person, or blocked by an open dependency. A person wait is the label <fact>tracker.labels:waiting-on-a-person</fact>. An open dependency is an open issue that blocks the item in the tracker, <action>tracker:list-dependencies</action>, and that does not have the label <fact>tracker.labels:kind-decision</fact>.
-- Execution: the check runs of the tracker on the head sha of the PR: none, running, failed or passed. A draft PR counts as not ready. Read both with <action>tracker:read-pr</action>.
+- Availability: available, waiting on a person, or blocked by an open dependency. A person wait is the label <fact>tracker.labels:waiting-on-a-person</fact>. An open dependency is an open issue that blocks the item in the tracker, <action>tracker:list-dependencies</action> in a single-job session, `inputs/dependencies.json` in a worker run, and that does not have the label <fact>tracker.labels:kind-decision</fact>.
+- Execution: the check runs of the tracker on the head sha of the PR: none, running, failed or passed. A draft PR counts as not ready. In a worker run, read both in `inputs/pr.json` and `inputs/pr-checks.json`. In a single-job session, read both with <action>tracker:read-pr</action>.
 - Artifact validity: each approval binds to the artifact that its verdict names. An approval is valid when its `sha=` field is the current head, or, for a plan, when no newer <fact>tracker.markers:plan-ready</fact> marker follows it. Otherwise it is void. The frozen commit is valid when the tests-frozen line names it.
-- Decision: none, pending or decided. A decision is pending while an open issue with the label <fact>tracker.labels:kind-decision</fact> blocks the item in the tracker. It is decided when that issue is closed.
+- Decision: none, pending or decided. A decision is pending while an open issue with the label <fact>tracker.labels:kind-decision</fact> blocks the item in the tracker. It is decided when that issue is closed, or when it holds the state approval and the label of a decision by models.
 
 ## Each dimension changes alone
 
@@ -20,7 +20,7 @@
 Sample:
 
 - Issue A is in green. A green run holds a live claim on it. A decision issue blocks it and is still open. So the stage is green, the ownership is that run, and the decision is pending. All three facts hold at the same time.
-- The run ends with the outcome `blocked`, `paused` or `failed`. It posts no stage marker. The stage stays green. The ownership changes: free after a release, or still held after a pause. The decision stays pending until a person settles it.
+- The run ends with the outcome `blocked`, `paused` or `failed`. A `blocked` run leaves its record: the effect `add-dependency`, or a question with the effect `add-label`. It posts no stage marker. The stage stays green. The ownership changes: free after a release, or still held after a pause. The decision stays pending until a person settles it.
 - Only a <fact>tracker.markers:implementation-ready</fact> marker with the swap to code review moves the stage.
 
 ## Pickability comes from the dimensions
