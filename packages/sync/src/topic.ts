@@ -10,7 +10,17 @@ import type {
   Receiver,
   TryReceiveAllOptions,
 } from './channel.ts';
-import { checkCount, checkItem, checkOverflow, ending, sendInto, takeBatch } from './waiting.ts';
+import {
+  checkCount,
+  checkItem,
+  checkOverflow,
+  claim,
+  claimAll,
+  described,
+  ending,
+  sendInto,
+  takeBatch,
+} from './waiting.ts';
 import type { WaitingSender } from './waiting.ts';
 
 /**
@@ -79,7 +89,9 @@ interface Reader<T extends Item> {
 
 function checkCapacity(value: unknown): void {
   if (isNonNegativeInteger(value) && value > 0) return;
-  panic(new RangeError(`topic: capacity must be an integer of at least 1, got ${String(value)}`));
+  panic(
+    new RangeError(`topic: capacity must be an integer of at least 1, got ${described(value)}`),
+  );
 }
 
 /**
@@ -125,7 +137,7 @@ export function topic<T extends Item>(capacity: number, options?: TopicOptions):
 
   function admit(): void {
     while (waiting.length > 0 && fullReaders() === 0) {
-      const sender = waiting.shift();
+      const sender = claim(waiting);
       if (sender === undefined) break;
       deliver(sender.value);
       sender.settle(true);
@@ -135,7 +147,7 @@ export function topic<T extends Item>(capacity: number, options?: TopicOptions):
   }
 
   function discardAll(): void {
-    for (const sender of waiting.splice(0)) sender.settle(false);
+    for (const sender of claimAll(waiting)) sender.settle(false);
     for (const { replayed, live } of readers) {
       replayed.length = 0;
       live.close({ discard: true });

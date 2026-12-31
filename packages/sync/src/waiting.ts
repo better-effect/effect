@@ -4,7 +4,12 @@ import { onAborted } from '@better-effect/kernel/internal';
 
 const OVERFLOWS: readonly unknown[] = Object.freeze(['wait', 'drop', 'slide']);
 
-export interface WaitingSender<T> {
+export interface Waiter {
+  readonly signal: AbortSignal | undefined;
+  readonly cancel: () => void;
+}
+
+export interface WaitingSender<T> extends Waiter {
   readonly value: T;
   readonly settle: (accepted: boolean) => void;
 }
@@ -32,16 +37,24 @@ interface Ending {
   readonly end: () => void;
 }
 
+export function described(value: unknown): string {
+  if (typeof value === 'function') return 'a function';
+  if (typeof value === 'object' && value !== null) return 'an object';
+  return String(value);
+}
+
 export function checkCount(owner: string, value: unknown, argument: string): void {
   if (isNonNegativeInteger(value)) return;
   panic(
-    new RangeError(`${owner}: ${argument} must be a non-negative integer, got ${String(value)}`),
+    new RangeError(`${owner}: ${argument} must be a non-negative integer, got ${described(value)}`),
   );
 }
 
 export function checkOverflow(owner: string, overflow: unknown): void {
   if (OVERFLOWS.includes(overflow)) return;
-  panic(new RangeError(`${owner}: overflow must be wait, drop or slide, got ${String(overflow)}`));
+  panic(
+    new RangeError(`${owner}: overflow must be wait, drop or slide, got ${described(overflow)}`),
+  );
 }
 
 export function checkItem(owner: string, value: unknown): void {
@@ -54,6 +67,25 @@ export function remove<W>(queue: W[], waiter: W): boolean {
   if (at === -1) return false;
   queue.splice(at, 1);
   return true;
+}
+
+export function claim<W extends Waiter>(queue: W[]): W | undefined {
+  let waiter = queue.shift();
+  while (waiter?.signal?.aborted === true) {
+    waiter.cancel();
+    waiter = queue.shift();
+  }
+  return waiter;
+}
+
+export function claimAll<W extends Waiter>(queue: W[]): W[] {
+  const claimed: W[] = [];
+  let waiter = claim(queue);
+  while (waiter !== undefined) {
+    claimed.push(waiter);
+    waiter = claim(queue);
+  }
+  return claimed;
 }
 
 export function throwIfCancelled(signal: AbortSignal | undefined, stop: () => void): void {
@@ -101,10 +133,17 @@ export function sendInto<T>(
     let stop = (): void => undefined;
     const placed = place(value);
     if (placed === undefined) {
-      const sender: WaitingSender<T> = { value, settle: resolve };
+      const sender: WaitingSender<T> = {
+        value,
+        signal,
+        settle: resolve,
+        cancel: () => {
+          resolve(undefined);
+        },
+      };
       stop = onAborted(signal, () => {
         if (!remove(waiting, sender)) return;
-        resolve(undefined);
+        sender.cancel();
         withdrawn();
       });
       throwIfCancelled(signal, stop);

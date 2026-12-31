@@ -4,13 +4,16 @@ import {
   checkCount,
   checkItem,
   checkOverflow,
+  claim,
+  claimAll,
+  described,
   ending,
   remove,
   sendInto,
   takeBatch,
   throwIfCancelled,
 } from './waiting.ts';
-import type { WaitingSender } from './waiting.ts';
+import type { Waiter, WaitingSender } from './waiting.ts';
 
 /**
  * A value a channel can carry: a primitive, an object or null, never undefined.
@@ -134,6 +137,10 @@ interface Slot<T> {
 
 type Deliver<T> = (slot: Slot<T>) => void;
 
+interface WaitingReceiver<T> extends Waiter {
+  readonly deliver: Deliver<T>;
+}
+
 interface WaitingRead<T> {
   readonly promise: Promise<Slot<T> | undefined>;
   readonly stop: () => void;
@@ -142,7 +149,7 @@ interface WaitingRead<T> {
 function checkModes(capacity: number, overflow: string, handOff: string): void {
   checkOverflow('channel', overflow);
   if (!HAND_OFFS.includes(handOff)) {
-    panic(new RangeError(`channel: handOff must be first or newest, got ${handOff}`));
+    panic(new RangeError(`channel: handOff must be first or newest, got ${described(handOff)}`));
   }
   if (handOff === 'newest' && (capacity !== 0 || overflow !== 'slide')) {
     panic(new RangeError("channel: handOff 'newest' needs capacity 0 and overflow 'slide'"));
@@ -162,7 +169,7 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
 
   const buffer: T[] = [];
   const waitingSenders: WaitingSender<T>[] = [];
-  const waitingReceivers: Deliver<T>[] = [];
+  const waitingReceivers: WaitingReceiver<T>[] = [];
   const { done, end } = ending();
   let closed = false;
   let closeReason: unknown;
@@ -170,7 +177,7 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
 
   function finishIfDrained(): void {
     if (!closed || buffer.length > 0 || waitingSenders.length > 0) return;
-    for (const deliver of waitingReceivers.splice(0)) deliver({ value: undefined });
+    for (const receiver of claimAll(waitingReceivers)) receiver.deliver({ value: undefined });
     end();
   }
 
@@ -180,11 +187,11 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
       newestSlot.value = value;
       return true;
     }
-    const deliver = waitingReceivers.shift();
-    if (deliver !== undefined) {
+    const receiver = claim(waitingReceivers);
+    if (receiver !== undefined) {
       const slot: Slot<T> = { value };
       if (handOff === 'newest') newestSlot = slot;
-      deliver(slot);
+      receiver.deliver(slot);
       return true;
     }
     if (buffer.length < capacity) {
@@ -202,7 +209,7 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
 
   function take(): T | undefined {
     const head = buffer.shift();
-    const sender = waitingSenders.shift();
+    const sender = claim(waitingSenders);
     if (sender !== undefined) {
       if (head !== undefined) buffer.push(sender.value);
       sender.settle(true);
@@ -225,14 +232,20 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
 
   function awaitItem(signal: AbortSignal | undefined): WaitingRead<T> {
     const { promise, resolve } = Promise.withResolvers<Slot<T> | undefined>();
-    const deliver: Deliver<T> = resolve;
+    const receiver: WaitingReceiver<T> = {
+      signal,
+      deliver: resolve,
+      cancel: () => {
+        resolve(undefined);
+      },
+    };
     const stop = onAborted(signal, () => {
-      if (remove(waitingReceivers, deliver)) resolve(undefined);
+      if (remove(waitingReceivers, receiver)) receiver.cancel();
     });
     throwIfCancelled(signal, stop);
     const late = take();
     if (late !== undefined || closed) resolve({ value: late });
-    else waitingReceivers.push(deliver);
+    else waitingReceivers.push(receiver);
     return { promise, stop };
   }
 
@@ -268,7 +281,7 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
     }
     if (discard === true) {
       buffer.length = 0;
-      for (const sender of waitingSenders.splice(0)) sender.settle(false);
+      for (const sender of claimAll(waitingSenders)) sender.settle(false);
     }
     finishIfDrained();
     return first;
