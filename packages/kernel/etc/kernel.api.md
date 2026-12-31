@@ -44,6 +44,7 @@ export interface AirlockBaseOptions<E> {
 
 // @public
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
+    readonly abandonOnAbort?: boolean;
     readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
 } & RetryDelay<NoInfer<E>>;
@@ -78,6 +79,9 @@ export interface Clock {
 
 // @public
 export const DEFAULT_ABANDON_AFTER: number;
+
+// @public
+export const DEFAULT_ABANDON_ON_ABORT = false;
 
 // @public (undocumented)
 export const DEFAULT_ATTEMPT = 1;
