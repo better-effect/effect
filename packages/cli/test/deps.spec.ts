@@ -414,7 +414,7 @@ describe('deps', () => {
     expect(again.changes).toStrictEqual([]);
   });
 
-  it('[DEPS-02] removing the runner plugin adds vitest to devDependencies', async () => {
+  it('[DEPS-367-02] removing the runner plugin adds vitest to devDependencies', async () => {
     const dir = await makeProject({
       'package.json': JSON.stringify({ devDependencies: { '@effect/vitest': '^1.0.0' } }),
     });
@@ -425,7 +425,7 @@ describe('deps', () => {
     ]);
   });
 
-  it('[DEPS-03] [regression] a declared vitest keeps its range, also as a peer', async () => {
+  it('[DEPS-367-03] [regression] a declared vitest keeps its range, also as a peer', async () => {
     for (const field of ['devDependencies', 'peerDependencies'] as const) {
       const manifest = {
         devDependencies: { '@effect/vitest': '^1.0.0' },
@@ -440,7 +440,7 @@ describe('deps', () => {
     }
   });
 
-  it('[DEPS-04] [regression] a plugin that a file still imports stays and adds no vitest', async () => {
+  it('[DEPS-367-04] [regression] a plugin that a file still imports stays and adds no vitest', async () => {
     const dir = await makeProject({
       'package.json': JSON.stringify({ devDependencies: { '@effect/vitest': '^1.0.0' } }),
     });
