@@ -1,0 +1,37 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 202ms on 7294 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/cli/src/airlocks/node.ts:163:5 @better-effect/kernel-boundary a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a). Fix: read the outcome with `settle`
+packages/cli/src/airlocks/node.ts:163:12 unicorn/catch-error-name The catch parameter `thrown` should be named `error`.
+packages/cli/src/airlocks/node.ts:168:10 @better-effect/fallible-returns-result The function `isRightsNotKept` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw. Fix: declare `Result<T, E>` as the return type of `isRightsNotKept`
+changed-lint: 19 files, 3 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      19.2s
+  Cache:             0/1 hit (0%)
+  Critical path:     19.2s (1 task)
+  Recoverable time:  <1ms
