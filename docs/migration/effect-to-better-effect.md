@@ -1747,7 +1747,7 @@ A file that uses `zod/mini` uses no classic zod import and no classic zod method
 
 ### rule-prefer-zod-mini
 
-A project that says it uses `zod/mini` imports zod only from `zod/mini` (DL-104). Severity: warn. Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-prefer-zod-mini`. A project that keeps classic zod sets `validator: 'zod'`.
+A project that says it uses `zod/mini` imports zod only from `zod/mini` (DL-104). A project that keeps classic zod sets `validator: 'zod'`. Severity: warn. Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-prefer-zod-mini`.
 
 ### rule-race-semantics
 
