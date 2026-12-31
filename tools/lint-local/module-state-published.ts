@@ -1,6 +1,7 @@
 import type { Context, ESTree } from '@oxlint/plugins';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import { namesOf } from './module-state-names.ts';
+import { unwrap } from './module-state-syntax.ts';
 
 export const DEFAULT_EXPORT_NAME = 'default';
 
@@ -21,7 +22,7 @@ export function publishedNames(context: Context): ReadonlySet<string> {
 
 function defaultExportsOf(statement: ESTree.Node): readonly string[] {
   if (statement.type === 'ExportDefaultDeclaration') {
-    const { declaration } = statement;
+    const declaration = unwrap(statement.declaration);
     if (declaration.type === 'Identifier') return [declaration.name];
     return declaration.type === 'ClassDeclaration' ? namesOf(declaration.id) : [];
   }
