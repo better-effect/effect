@@ -6,6 +6,7 @@ import { TEMPLATES } from '../generate.ts';
 import type { Template } from '../generate.ts';
 import type { Ports } from '../ports.ts';
 import { templateVersionOf } from '../template-version.ts';
+import { policiesImportOf, policiesTemplate } from '../templates/policies.ts';
 import type { CheckFinding, ImportExtension, ImportStyle, ProjectInfo } from '../types.ts';
 import { CLI_VERSION } from '../upgrade/run.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
@@ -66,15 +67,35 @@ function codeOf(text: string): string {
   return shapeOf(source, source);
 }
 
-function matches(template: Template, text: string): boolean {
+type Stem = ReturnType<typeof policiesImportOf>;
+
+function matches(template: Template, text: string, policiesImport: Stem): boolean {
   const code = codeOf(text);
   return STYLES.some((importStyle) =>
-    EXTENSIONS.some((extension) => codeOf(template.text({ importStyle, extension })) === code),
+    EXTENSIONS.some(
+      (extension) => codeOf(template.text({ importStyle, extension, policiesImport })) === code,
+    ),
   );
 }
 
-function messageOf(version: string): string {
-  return `This file differs from the latest template (written from ${version}, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template.`;
+function diffArgument(path: string): string {
+  const word = path.startsWith('-') ? `./${path}` : path;
+  return /^[a-zA-Z0-9_./-]+$/u.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
+}
+
+function styleOf(template: Template, project: ProjectInfo, policiesImport: Stem): string {
+  const { importStyle, extension } = project;
+  const own = template.text({ importStyle, extension, policiesImport });
+  const stem =
+    own === template.text({ importStyle, extension })
+      ? ''
+      : `, policiesImport: '${policiesImport}'`;
+  return `{ importStyle: '${importStyle}', extension: '${extension}'${stem} }`;
+}
+
+function messageOf(id: string, path: string, version: string, style: string): string {
+  const print = `import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['${id}'].text(${style})))`;
+  return `This file differs from the latest template (written from ${version}, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "${print}" | git diff --no-index ${diffArgument(path)} -`;
 }
 
 export const checkAirlockTemplates = (
@@ -84,7 +105,9 @@ export const checkAirlockTemplates = (
   op('checkAirlockTemplates')(async (ctx): Promise<readonly CheckFinding[]> => {
     const placement = await ctx.use(airlockPlacementOf(project, ports));
     const found: CheckFinding[] = [];
+    const policiesImport = policiesImportOf(placement);
     for (const template of Object.values(TEMPLATES)) {
+      if (template.path === policiesTemplate.path) continue;
       const { path } = template;
       const targetPath = path.startsWith(`${AIRLOCK_DIR}/`)
         ? `${placement.moduleFolder}/${path.slice(`${AIRLOCK_DIR}/`.length)}`
@@ -93,11 +116,11 @@ export const checkAirlockTemplates = (
       if (!isAirlock(path) || !(await ports.fs.exists(target))) continue;
       const text = await ports.fs.readText(target);
       const version = templateVersionOf(text);
-      if (version === undefined || matches(template, text)) continue;
+      if (version === undefined || matches(template, text, policiesImport)) continue;
       found.push({
         rule: RULE,
         file: targetPath,
-        message: messageOf(version),
+        message: messageOf(path, targetPath, version, styleOf(template, project, policiesImport)),
       });
     }
     return found;
