@@ -35,13 +35,13 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 | `Request.Request` | not-needed | the key argument of the batched Op | no request classes; a key plus a loader |
 | `Request.tagged` | not-needed | plain function arguments / key object |  |
 | `Request.Entry` | not-needed | element of the `keys` array handed to the loader |  |
-| `Request.completeEffect` | package | Inside the loader: `return use(allSettled(ids.map(loadOne), { concurrency: 8 }))` | per-key failure as `Result`; aligned to API ledger packages/effect/Request#completeEffect (R-B) |
+| `Request.completeEffect` | package | Inside the loader: `return run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal })` | per-key failure as `Result`; aligned to API ledger packages/effect/Request#completeEffect (R-B) |
 | `Effect.request` | package | `@better-effect/cache`: call the Op returned by `batch(loader)` |  |
 | `RequestResolver.make` | package | `@better-effect/cache` `batch(loader)` |  |
 | `RequestResolver.makeWith` | package | `batch(loader, options)` |  |
-| `RequestResolver.fromEffect` | package | `batch((ids: readonly string[]) => allSettled(ids.map(loadOne), { concurrency: 8 }))` | aligned to API ledger packages/effect/RequestResolver#fromEffect (R-B) |
+| `RequestResolver.fromEffect` | package | `batch((ids: readonly string[], { signal }) => run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal }))` | aligned to API ledger packages/effect/RequestResolver#fromEffect (R-B) |
 | `RequestResolver.batchN` | package | `batch(loader, { maxBatch: 50 })` | Q-C11-02 (batch options and loader contract); option names assumed |
-| `RequestResolver.setDelay` | package | `batch(loader, { windowMs: 10 })` | Q-C11-02; default window is one tick (assumed); option names assumed |
+| `RequestResolver.setDelay` | package | `batch(loader, { window: 10 })` | Q-C11-02; default window is one tick (assumed); option names assumed |
 | `RequestResolver.setDelayEffect` | open | same `window` option | Q-C11-02, same `window` option |
 | `RequestResolver.grouped` | package | `Object.groupBy(keys, (k) => k.region)` inside the loader, one call per group | Q-C11-02 and Q-C20-02 (`groupBy`, shared abort); a `groupBy` option is Q-C20-02 |
 | `RequestResolver.withCache` | package | `memo(batchedOp, { key, ttl, capacity })` |  |
@@ -71,8 +71,8 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 The whole request model is "a key, a loader, and a function call".
 
 - `Request.Request`, `Request.tagged`, `Request.Entry` → the key you pass to the batched op
-- `RequestResolver.make(entries => …)` → `const getUser = batch(async (ids: number[]) => …)` returning one result per key
-- `Request.completeEffect(entry, …)` → the loader returns a `Map<id, Result<User, GetUserError>>`
+- `RequestResolver.make(entries => …)` → `const getUser = batch(async (ids: readonly number[]) => …)` returning one result per key
+- `Request.completeEffect(entry, …)` → the loader returns one `Result<User, GetUserError>` per key, in key order
 - `Effect.request(GetUserById({ id }), resolver)` → `await use(getUser(id))`
 - `RequestResolver.fromEffect` (non-batched) → an ordinary op
 - `Effect.forEach(todos, notifyOwner, { concurrency: "unbounded" })` → `await use(all(todos.map(notifyOwner), { concurrency: "unbounded" }))`; requests only share a batch when they start together, same rule as upstream

@@ -96,7 +96,7 @@ async function edge(model: LanguageModel) {
 
 // ── Example 4: embeddings, coalesced across callers with `batch` ──
 const embedOneWith = (embedder: EmbeddingModel) =>
-  batch(async (texts: readonly string[], signal) => {
+  batch(async (texts: readonly string[], { signal }) => {
     const r = await run(embed(texts), { embedder }, { signal });
     return r.kind === "ok" ? ok(r.value.embeddings.map((vector) => ok(vector))) : r; // failure, defect, aborted pass through (DL-27)
   }, { maxBatch: 64 });
