@@ -50,6 +50,11 @@ const HEADLESS: Readonly<Record<HarnessName, (prompt: string) => readonly string
     gemini: (prompt) => ['-p', '--approval-mode', 'auto_edit', prompt],
   });
 
+export function launcherFor(
+  name: HarnessName,
+  ports: Ports,
+  argsOf?: (prompt: string) => readonly string[],
+): PolishHarness;
 export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
   const program = HARNESS_PROGRAM[name];
   const run = async (
