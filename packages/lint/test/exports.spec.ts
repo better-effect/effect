@@ -147,6 +147,8 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-io-outside-op': true,
   'no-repo-paths': true,
   'no-weakmap-side-table': true,
+  'no-zod-classic-in-mini': true,
+  'prefer-zod-mini': true,
   'airlock-at-edges': true,
   'airlock-needs-library-call': true,
   'no-shared-op-state': true,

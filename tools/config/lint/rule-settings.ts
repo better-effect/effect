@@ -53,6 +53,7 @@ const BAN_EVERYWHERE: readonly InternalSetting[] = Object.freeze([on(TS), CHANGE
 const REPO_PATHS_OPTIONS = Object.freeze([
   Object.freeze({ folders: ref('top-level-folders'), files: ref('root-files') }),
 ]);
+const ZOD_MINI_OPTIONS = Object.freeze({ validator: 'zod/mini' });
 const LINE_LIMIT_OPTIONS = Object.freeze([
   Object.freeze({ max: 600, skipBlankLines: true, skipComments: true }),
 ]);
@@ -118,6 +119,10 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
   ],
   'no-wire-deps': [ROOT_ERROR],
+  'prefer-zod-mini': [
+    { ...ROOT_WARN_ALL, options: [ZOD_MINI_OPTIONS] },
+    changedError(ZOD_MINI_OPTIONS),
+  ],
   'race-semantics': [ROOT_WARN, CHANGED_ON],
   'no-race-with-sleep': [ROOT_WARN, CHANGED_ON],
   'unwrap-at-edges': [
