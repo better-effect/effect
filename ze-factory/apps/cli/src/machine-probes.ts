@@ -75,10 +75,11 @@ function github(source: MachineSource): Op<Inspection> {
     if (configured(source)) return failed('check configured GitHub credentials');
     if (
       status.kind === 'ok' &&
-      /not logged|invalid|failed to log in/iu.test(status.value.stderr + status.value.stdout)
+      /not logged|gh has no login|invalid|failed to log in/iu.test(
+        status.value.stderr + status.value.stdout,
+      )
     )
       return login(source, 'gh');
-    if (identity.named() && status.kind === 'failure') return login(source, 'gh');
     return failed('could not verify GitHub sign-in. Retry gh auth status');
   });
 }

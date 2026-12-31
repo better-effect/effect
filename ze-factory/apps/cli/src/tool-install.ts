@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { execOf } from '@better-effect/zf-host-node';
+import type { Exec } from '@better-effect/zf-ports';
 import { ranOf } from '@better-effect/zf-ports';
 import type { Tool } from './tool-names.ts';
 
@@ -40,8 +40,7 @@ function fileAt(file: string): string | undefined {
 }
 
 function locate(name: string): string | undefined {
-  const files =
-    process.platform === 'win32' ? [`${name}.exe`, `${name}.cmd`, `${name}.bat`] : [name];
+  const files = process.platform === 'win32' ? [`${name}.exe`] : [name];
   for (const folder of (process.env['PATH'] ?? '').split(path.delimiter)) {
     if (!path.isAbsolute(folder) || folder.endsWith(path.join('node_modules', '.bin'))) continue;
     for (const file of files) {
@@ -179,16 +178,18 @@ function linuxPlan(
 }
 
 function npmCommand(host: Installation): readonly string[] {
-  const npm = host.locate('npm');
-  if (npm === undefined) return [];
-  if (host.platform !== 'win32') return [npm];
-  const cli = fileAt(path.join(path.dirname(npm), 'node_modules/npm/bin/npm-cli.js'));
-  return cli !== undefined ? [process.execPath, cli] : [];
+  const npm = host.platform === 'win32' ? undefined : host.locate('npm');
+  return npm === undefined ? [] : [npm];
 }
 
 export function planFor(tool: Tool, mode: Mode, host: Installation): InstallPlan {
   if (tool === 'git' || tool === 'gh') return systemPlan(tool, mode, host);
   if (tool === 'herdr' || tool === 'hc') return herdrPlan(tool, mode, host);
+  if (host.platform === 'win32')
+    return {
+      command: [],
+      detail: `Install or update a native ${tool}.exe on PATH, or run pnpm contribute in WSL. Windows npm command shims are unsupported.`,
+    };
   return harnessPlan(tool, mode, host);
 }
 
@@ -196,12 +197,7 @@ function npmOwns(tool: keyof typeof PACKAGES, active: string, host: Installation
   const { npmRoot } = host;
   if (npmRoot === undefined || !path.isAbsolute(npmRoot)) return false;
   const folder = path.join(npmRoot, PACKAGES[tool]);
-  return (
-    active.startsWith(folder + path.sep) ||
-    (host.platform === 'win32' &&
-      active === path.join(path.dirname(npmRoot), `${tool}.cmd`) &&
-      fileAt(path.join(folder, 'package.json')) !== undefined)
-  );
+  return active.startsWith(folder + path.sep);
 }
 
 function nativeHarness(tool: keyof typeof PACKAGES, active: string, home: string): boolean {
@@ -248,7 +244,7 @@ function harnessPlan(tool: keyof typeof PACKAGES, mode: Mode, host: Installation
   };
 }
 
-export function installPlan(tool: Tool, mode: Mode): Op<InstallPlan> {
+export function installPlan(tool: Tool, mode: Mode, exec: Exec): Op<InstallPlan> {
   return op('machine-install-plan')(async (ctx) => {
     const host: Installation = {
       platform: process.platform,
@@ -261,9 +257,7 @@ export function installPlan(tool: Tool, mode: Mode): Op<InstallPlan> {
     const [command, ...args] = npmCommand(host);
     if (command === undefined) return planFor(tool, mode, host);
     const root = await ctx.use(
-      ranOf(
-        execOf(process.env)({ command, args: [...args, 'root', '-g'], timeout: PROBE_LIMIT_MS }),
-      ),
+      ranOf(exec({ command, args: [...args, 'root', '-g'], timeout: PROBE_LIMIT_MS })),
     );
     const npmRoot =
       root.kind === 'ran' && root.output.code === 0 ? root.output.stdout.trim() : undefined;

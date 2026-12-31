@@ -100,7 +100,7 @@ interface Request extends Pick<Selection, 'mode' | 'targets'> {
 export function machineSetup(request: Request, runtime: MainRuntime): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('machine-setup')(async (ctx) => {
     const { flags } = request;
-    if (request.mode !== 'doctor') includeVendorPath();
+    includeVendorPath();
     const files = runtime.ownFiles;
     const config = await ctx.use(mapError(readConfig(flags, { cwd: cwd(), files }), toExit));
     const place = { env, userHome: homedir() };
@@ -137,7 +137,7 @@ export function machineSetup(request: Request, runtime: MainRuntime): Op<number,
           out: runtime.terminal.out,
           ask: question,
           inspect: (tool, auth) => inspectTool(source, tool, auth),
-          plan: installPlan,
+          plan: (tool, mode) => installPlan(tool, mode, host.exec),
           execute: (command) => runInteractive(command, clean),
           signIn: (tool) => signIn(source, tool, clean),
         },

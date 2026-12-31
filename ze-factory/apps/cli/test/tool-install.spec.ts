@@ -29,6 +29,12 @@ describe('machine tool installation plans', () => {
     }
   });
 
+  it('avoids installing Windows npm shims that the host cannot launch', () => {
+    const plan = planFor('codex', 'install', { ...linux, platform: 'win32' });
+    expect(plan.command).toEqual([]);
+    expect(plan.detail).toContain('codex.exe');
+  });
+
   it('updates only a recognized installation and keeps the original channel', () => {
     expect(
       planFor('codex', 'update', { ...linux, active: '/home/user/bin/codex' }).command,
