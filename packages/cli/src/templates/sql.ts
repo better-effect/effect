@@ -22,12 +22,11 @@ function driverText(
     readonly policiesImport?: './policies' | '../src/policies';
   },
 ): string {
-  const failures = `./sql-failures${options.extension}`;
-  const policies = `${options.policiesImport ?? '../src/policies'}${options.extension}`;
+  const { importStyle, extension, policiesImport = '../src/policies' } = options;
+  const failures = `./sql-failures${extension}`;
+  const policies = `${policiesImport}${extension}`;
   return [
-    ...importLines(options.importStyle, [
-      { from: 'core', values: ['airlock'], types: ['Airlock'] },
-    ]),
+    ...importLines(importStyle, [{ from: 'core', values: ['airlock'], types: ['Airlock'] }]),
     `import { toDatabaseFailure } from '${failures}';`,
     `import type { DatabaseFailure } from '${failures}';`,
     `import { database } from '${policies}';`,

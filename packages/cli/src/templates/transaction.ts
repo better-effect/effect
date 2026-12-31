@@ -121,13 +121,14 @@ function opLines(text: LibraryText): readonly string[] {
 }
 
 function transactionText(library: TransactionLibrary, options: TextOptions): string {
+  const { importStyle, extension, policiesImport = '../src/policies' } = options;
   const text = library === 'kysely' ? kyselyText() : drizzleText();
   return [
-    ...importLines(options.importStyle, [
+    ...importLines(importStyle, [
       { from: 'core', values: ['op', 'resource'], types: ['Idempotent', 'Op'] },
     ]),
-    ...failureImports(options.extension),
-    `import { database } from '${options.policiesImport ?? '../src/policies'}${options.extension}';`,
+    ...failureImports(extension),
+    `import { database } from '${policiesImport}${extension}';`,
     '',
     ...guardLines(library),
     ...optionLines(),

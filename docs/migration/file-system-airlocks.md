@@ -6,7 +6,7 @@ It gives `readText`, `listByPattern` and `resolveWithin`. Each is an op that fai
 
 ## The module
 
-```ts
+```ts reference
 import { NamedError, airlock, op } from '@better-effect/core';
 import type { Airlock, Op } from '@better-effect/core';
 import { network } from '../src/policies.ts';

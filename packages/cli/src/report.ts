@@ -267,11 +267,12 @@ function dependencyLines({ dependencies }: MigrationReport): string[] {
 }
 
 function generatedLines({ generated }: MigrationReport): string[] {
+  const { policies } = generated;
   return [
     '## Generated',
     `Airlocks: ${listOrDash(generated.airlocks)}`,
     `Helpers: ${listOrDash(generated.helpers)}`,
-    ...(generated.policies === undefined ? [] : [`Policies: ${generated.policies}`]),
+    ...(policies === undefined ? [] : [`Policies: ${policies}`]),
     '',
   ];
 }
