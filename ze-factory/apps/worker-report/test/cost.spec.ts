@@ -30,6 +30,11 @@ import type { ClaimMarker, CostInput, GhRead, Outcome } from '../src/index.ts';
 import { parsePrices, priceOf, usageCost } from '@better-effect/zf-pricing';
 import type { PriceTable, TokenCounts } from '@better-effect/zf-pricing';
 
+rs.mock('node:os', () => ({
+  ...rs.requireActual<object>('node:os'),
+  availableParallelism: () => 0,
+}));
+
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const MINUTE = 60_000;
 const COST_FIXTURES = path.resolve(import.meta.dirname, 'fixtures/cost');

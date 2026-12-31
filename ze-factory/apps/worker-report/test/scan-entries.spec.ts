@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { MessageChannel } from 'node:worker_threads';
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rs } from '@rstest/core';
 import {
   entriesOfWorkerData,
   scanFile,
@@ -10,6 +10,11 @@ import {
 } from '@better-effect/tools-otel-report';
 import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import { scanWorker } from '../src/scan-worker-path.ts';
+
+rs.mock('node:os', () => ({
+  ...rs.requireActual<object>('node:os'),
+  availableParallelism: () => 1,
+}));
 
 const FIXTURES = path.resolve(import.meta.dirname, 'fixtures/cost');
 const LOGS = { kind: 'logs', file: path.join(FIXTURES, 'logs.jsonl'), since: 0 } as const;

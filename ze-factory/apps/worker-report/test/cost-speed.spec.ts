@@ -39,6 +39,11 @@ import {
 import { scanWorker } from '../src/scan-worker-path.ts';
 import type { GhRead } from '../src/index.ts';
 
+rs.mock('node:os', () => ({
+  ...rs.requireActual<object>('node:os'),
+  availableParallelism: rs.fn(() => 0),
+}));
+
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -168,6 +173,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
   });
 
   afterEach(() => {
+    rs.mocked(availableParallelism).mockReturnValue(0);
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -342,6 +348,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
   });
 
   it('[WCS-11] reads the files on worker threads, answers in the order of the jobs and fails only the job of a missing file', async () => {
+    rs.mocked(availableParallelism).mockReturnValue(1);
     const jobs = [
       { kind: 'logs', file: path.join(directory, 'logs.jsonl'), since: 0 },
       { kind: 'traces', file: path.join(directory, 'traces.jsonl'), since: 0 },
@@ -360,6 +367,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
   });
 
   it('[WCS-12] scans a window of several files with the same usage events and the same slots as the full read', async () => {
+    rs.mocked(availableParallelism).mockReturnValue(1);
     const extra = path.join(directory, 'logs-extra.jsonl');
     copyFileSync(path.join(FIXTURES, 'logs-no-prompt.jsonl'), extra);
     utimesSync(extra, (NOW + MINUTE) / 1000, (NOW + MINUTE) / 1000);
