@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261231T233525Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Request changes on PR #3868 at 10ccbe73. Six critical findings and three notes. WF-05 contradicts WF-08. Nine planned specs were omitted, with 96 failing cases in seven and missing checks in two. All repairs fit the approved RED files.",
+  "verification": "Reviewed 10ccbe7361a24dffece18b74a61c368bf56beca4 against issue #376, approved plan round 5, files-changed.txt, both diffs and plan-proof.patch. inputs/test-report.md shows 3/435 failed at head and again merged, all AssertionError, and 81/422 failed at earlier RED bff9095b where the wire spec was absent. inputs/test-report-r1.md shows 96/281 failed on merge f64adfee, all AssertionError. AC1 Default migration should emit six kit subpaths without a root. Lint KI-376-2 and parity 15/15 pass, but T-3744, CRND-01/02 and 90 lint cases expect standalone paths. AC2 Explicit packages should emit standalone schedule. KI-02 passes. AC3 A contributor needs every gate green. Seven omitted specs fail, gate-6-red-repository.log flags GREEN's fix-airlock.ts:67, CI Gates log unavailable, full pnpm check unverified. AC4 Existing styles should survive opposite settings. KI-03, KI-376-4 and IK-376-1 through 4 pass for lint, compose and repair. AC5 Migrated and rendered paths must exist in kit exports. KI-05 and IK-01 pass. AC6 Kit readers should match standalone behavior. Lint kit 38/38 passed, repair T-1373 received undefined for root race. WF-07/08 and IK-08 received empty maps instead of generated classes. WF-05 and WF-08 share inputs with opposite expectations. AC7 Default upgrade should use kit and retain imported packages. Two args cases expect packages, IK-03/09 pass, real pipeline 3/3 lacks the kit assertion present in the planner's proof. AC8 Explicit packages should preserve standalone rendering and migration. IK-02 and KI-02 pass, but CG-07 still exercises a bare kit root.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
