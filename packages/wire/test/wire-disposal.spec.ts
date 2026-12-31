@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { panic, run } from '@better-effect/core';
+import { ok, panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate, untilAborted } from './support/async.ts';
@@ -124,8 +124,11 @@ describe('wire/build', () => {
     });
     assertOk(await run(chained));
     order.length = 0;
-    const [disposal] = await Promise.allSettled([chained[Symbol.asyncDispose]()]);
-    const rejection: unknown = disposal.status === 'rejected' ? disposal.reason : undefined;
+    const disposing = run(async () => {
+      await chained[Symbol.asyncDispose]();
+      return ok(undefined);
+    });
+    const rejection = defectOf(await disposing);
     expect(order).toEqual(['release d3', 'release d2', 'release d1']);
     expect(rejection).toBeInstanceOf(SuppressedError);
     expect(chainOf(rejection).map(String).toSorted()).toEqual(['d1', 'd2', 'd3']);

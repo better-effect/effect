@@ -1,3 +1,4 @@
+import { ok, settle } from '@better-effect/core';
 import { waitOrAbort } from '@better-effect/kernel/internal';
 import type { MemoKey } from './memo.ts';
 
@@ -12,7 +13,7 @@ export async function deliverInTurn<T>(
   signal: AbortSignal | undefined,
 ): Promise<T> {
   try {
-    await Promise.allSettled([ending]);
+    await settle(async () => ok(await ending))({});
     await waitOrAbort(turn.before, signal);
     return await ending;
   } finally {
