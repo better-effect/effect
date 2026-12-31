@@ -97,7 +97,7 @@ afterAll(async () => {
 
 describe('registry check', () => {
   it('[RCK-403-01] [regression] uses the permissive licences and maintenance window', () => {
-    expect(PERMISSIVE_LICENCES).toEqual([
+    expect(PERMISSIVE_LICENCES).toStrictEqual([
       'MIT',
       'Apache-2.0',
       'BSD-2-Clause',
@@ -107,17 +107,17 @@ describe('registry check', () => {
     expect(REGISTRY_CHECK_DEFAULTS.maintainedWithin).toBe(31_536_000_000);
   });
 
-  it('[RCK-403-02]checks the real third party list by default', async () => {
+  it('[RCK-403-02] checks the real third party list by default', async () => {
     const { findings, asked } = await check(
       { zod: packumentOf([{ version: '4.6.7', license: 'MIT' }]) },
       { now: NOW },
     );
-    expect(asked).toEqual(['zod']);
-    expect(THIRD_PARTY_ADDITIONS).toEqual({ zod: ZOD_RANGE });
-    expect(findings).toEqual([]);
+    expect(asked).toStrictEqual(['zod']);
+    expect(THIRD_PARTY_ADDITIONS).toStrictEqual({ zod: ZOD_RANGE });
+    expect(findings).toStrictEqual([]);
   });
 
-  it('[RCK-403-03]checks the third party package that dependency planning adds', async () => {
+  it('[RCK-403-03] checks the third party package that dependency planning adds', async () => {
     const dir = await makeProject({
       'package.json': JSON.stringify({
         name: 'registry-check-fixture',
@@ -179,13 +179,13 @@ describe('registry check', () => {
         ),
       ],
     ],
-  ])('[RCK-403-04]%s is checked against the allowed list', async (_title, license, expected) => {
+  ])('[RCK-403-04] %s is checked against the allowed list', async (_title, license, expected) => {
     const facts = license === undefined ? {} : { license };
     const { findings } = await check(
       { sample: packumentOf([{ version: '1.0.0', ...facts }]) },
       { now: NOW, additions: { sample: '1.0.0' } },
     );
-    expect(findings).toEqual(expected);
+    expect(findings).toStrictEqual(expected);
   });
 
   it.each([
@@ -229,15 +229,15 @@ describe('registry check', () => {
         ),
       ],
     ],
-  ])('[RCK-403-05]%s passes or fails maintenance', async (_title, packument, expected) => {
+  ])('[RCK-403-05] %s passes or fails maintenance', async (_title, packument, expected) => {
     const { findings } = await check(
       { sample: packument },
       { now: NOW, additions: { sample: '1.0.0' } },
     );
-    expect(findings).toEqual(expected);
+    expect(findings).toStrictEqual(expected);
   });
 
-  it('[RCK-403-06]reports the resolved version deprecation text', async () => {
+  it('[RCK-403-06] reports the resolved version deprecation text', async () => {
     const { findings } = await check(
       {
         sample: packumentOf([
@@ -246,7 +246,7 @@ describe('registry check', () => {
       },
       { now: NOW, additions: { sample: '1.0.0' } },
     );
-    expect(findings).toEqual([
+    expect(findings).toStrictEqual([
       finding('sample', '1.0.0', 'deprecated', 'sample@1.0.0 is deprecated: use other-pkg instead'),
     ]);
   });
@@ -279,7 +279,7 @@ describe('registry check', () => {
       ],
     ],
     ['a look alike dependency', 'dependencies', { effectful: '1.0.0' }, []],
-  ])('[RCK-403-07]reports %s', async (_title, field, dependencies, expected) => {
+  ])('[RCK-403-07] reports %s', async (_title, field, dependencies, expected) => {
     const { findings } = await check(
       {
         sample: packumentOf([
@@ -293,7 +293,7 @@ describe('registry check', () => {
       },
       { now: NOW, additions: { sample: '1.0.0' } },
     );
-    expect(findings).toEqual(expected);
+    expect(findings).toStrictEqual(expected);
   });
 
   it.each([
@@ -351,12 +351,12 @@ describe('registry check', () => {
         ),
       ],
     ],
-  ])('[RCK-403-08]resolves %s', async (_title, name, spec, versions, expected) => {
+  ])('[RCK-403-08] resolves %s', async (_title, name, spec, versions, expected) => {
     const { findings } = await check(
       { [name]: packumentOf(versions) },
       { now: NOW, additions: { [name]: spec } },
     );
-    expect(findings).toEqual(expected);
+    expect(findings).toStrictEqual(expected);
   });
 
   it.each([
@@ -385,7 +385,7 @@ describe('registry check', () => {
       { versions: { '1.0.0': { license: 'MIT' } }, time: { '1.0.0': 'not-a-date' } },
       'the registry answer for a-pkg has no readable release date for 1.0.0',
     ],
-  ])('[RCK-403-09]continues after %s', async (_title, brokenAnswer, message) => {
+  ])('[RCK-403-09] continues after %s', async (_title, brokenAnswer, message) => {
     const { findings, asked } = await check(
       {
         'a-pkg': brokenAnswer,
@@ -393,8 +393,8 @@ describe('registry check', () => {
       },
       { now: NOW, additions: { 'a-pkg': '1.0.0', 'b-pkg': '1.0.0' } },
     );
-    expect(asked).toEqual(['a-pkg', 'b-pkg']);
-    expect(findings).toEqual([
+    expect(asked).toStrictEqual(['a-pkg', 'b-pkg']);
+    expect(findings).toStrictEqual([
       finding('a-pkg', undefined, 'registry', message),
       finding(
         'b-pkg',
@@ -405,7 +405,7 @@ describe('registry check', () => {
     ]);
   });
 
-  it('[RCK-403-10]returns packages and findings in a stable order', async () => {
+  it('[RCK-403-10] returns packages and findings in a stable order', async () => {
     const { findings, asked } = await check(
       {
         'z-pkg': packumentOf([
@@ -421,8 +421,8 @@ describe('registry check', () => {
       },
       { now: NOW, additions: { 'z-pkg': '1.0.0', 'a-pkg': '1.0.0' } },
     );
-    expect(asked).toEqual(['a-pkg', 'z-pkg']);
-    expect(findings).toEqual([
+    expect(asked).toStrictEqual(['a-pkg', 'z-pkg']);
+    expect(findings).toStrictEqual([
       finding(
         'a-pkg',
         '1.0.0',
