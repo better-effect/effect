@@ -5,7 +5,14 @@ import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
-import { lintFiles, loadPlugin, readFlags, writeFixes } from './airlocks/module-state-io.ts';
+import {
+  lintFiles,
+  loadPlugin,
+  loadPublicExports,
+  readFlags,
+  writeFixes,
+} from './airlocks/module-state-io.ts';
+import type { PublicExportNames } from './airlocks/module-state-io.ts';
 import { runEntry } from './entry.ts';
 
 export const ALWAYS_IGNORED: readonly string[] = Object.freeze(['**/*.spec.ts', '**/*.d.ts']);
@@ -24,7 +31,7 @@ export interface ModuleStateSettings {
   readonly plugin: string;
   readonly glob: string;
   readonly ignores: readonly string[];
-  readonly publicExports?: string | undefined;
+  readonly publicExports: string;
 }
 
 export interface ModuleStateReportOptions extends ModuleStateSettings {
@@ -86,6 +93,7 @@ function configOf(
   plugin: ESLint.Plugin,
   glob: string,
   ignores: readonly string[],
+  publicExports: PublicExportNames,
 ): readonly Linter.Config[] {
   return [
     { ignores: [...ALWAYS_IGNORED, ...ignores] },
@@ -93,7 +101,7 @@ function configOf(
       files: [glob],
       languageOptions: { parser: tseslint.parser },
       plugins: { local: plugin },
-      rules: { [MODULE_STATE_RULE]: 'warn' },
+      rules: { [MODULE_STATE_RULE]: ['warn', { publicExports }] },
     },
   ];
 }
@@ -169,7 +177,7 @@ const lintTargets = (plan: LintPlan): Op<readonly ESLint.LintResult[], ReportFai
 export function moduleStateReport(
   options: ModuleStateReportOptions,
 ): Op<ModuleStateReport, ReportFailure> {
-  const { plugin, glob, fix = false, files: named = [] } = options;
+  const { plugin, glob, publicExports, fix = false, files: named = [] } = options;
   const ignores = [...options.ignores];
   const root = path.resolve(options.root);
   const listed: unknown = named;
@@ -188,7 +196,8 @@ export function moduleStateReport(
         new ModuleStateReportError({ message: `${plugin} exports no plugin with rules` }),
       );
     }
-    const config = configOf(loaded, glob, ignores);
+    const names = valueOf(ctx.fail, await loadPublicExports(publicExports, root));
+    const config = configOf(loaded, glob, ignores, names);
     const results = await ctx.use(lintTargets({ root, config, glob, fix, files }));
     const findings = valueOf(ctx.fail, findingsOf(root, results));
     const changed = results.filter((result) => result.output !== undefined);
@@ -227,14 +236,17 @@ export function formatModuleStateReport(report: ModuleStateReport, glob: string)
 const program = (argv: readonly string[]): Op<string, ReportFailure> =>
   op<{ errors: ReportFailure }>('module-state-command')(async (ctx) => {
     const flags = valueOf(ctx.fail, await readFlags(argv, DEFAULT_ROOT));
-    const { plugin = '', glob = '' } = flags;
+    const { plugin = '', glob = '', publicExports = '' } = flags;
     if (plugin === '') {
       return ctx.fail(new ModuleStateReportError({ message: '--plugin is required' }));
     }
     if (glob === '') {
       return ctx.fail(new ModuleStateReportError({ message: '--glob is required' }));
     }
-    const report = await ctx.use(moduleStateReport({ ...flags, plugin, glob }));
+    if (publicExports === '') {
+      return ctx.fail(new ModuleStateReportError({ message: '--public-exports is required' }));
+    }
+    const report = await ctx.use(moduleStateReport({ ...flags, plugin, glob, publicExports }));
     return formatModuleStateReport(report, glob);
   });
 

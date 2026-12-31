@@ -24,7 +24,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
+        "command": "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --public-exports tools/scripts/changed-lint-public.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
         "cwd": "{workspaceRoot}"
       }
     },

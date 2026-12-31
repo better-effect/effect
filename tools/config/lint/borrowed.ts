@@ -177,7 +177,10 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'local/no-module-state',
       host: ESLINT,
-      internal: [on(CHANGED_SOURCES), { ...CHANGED_ON, files: CHANGED_SOURCES }],
+      internal: [
+        on(CHANGED_SOURCES, PUBLIC_EXPORTS_OPTIONS),
+        { ...CHANGED_ON, files: CHANGED_SOURCES },
+      ],
     },
     {
       id: 'local/no-reflect-get',
