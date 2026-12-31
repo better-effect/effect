@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T183054Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 7 requests changes on #2812 with seven critical findings and one count note. The partition passed, but coverage, safe fixes, dependency order and usable shared destinations remain unresolved. Return to planning.",
+  "verification": "Read inputs/issue.md criteria 1–7 and index, batch 70 and VERIFIED in inputs/issue-comments.json, branch.md and pull.json. All 37 ranges match the supplied spec and all 37 comment IDs occur in records #5625, #5630, #5635, #5636, #5644, #5679, #5681, #5686, #5780 and #5790. The 731 indexed files give two locations for each of 849 IDs. Author sha fa25d0f6cdbd877a1375b1ff2f8ec38335797fbd. Director rerun in inputs/test-report-r1.md and its log on origin/main cd74185d6861b6b0f7075847d3bb2860f2f3fc71 exited 0, 1 spec, 1 test passed, 0 failed. Checked batch 70 lint and cleanup issue bodies, including linked-issues/5421.md, against records and full-check requirements. At the author sha inspected the computed-key readers, no-throw-in-op.ts, panic-call.ts, function-shape.ts, no-shared-copy.ts, options.ts and CLI fix generators. Criteria 2–5 fail, including G08's missing #4610 dependencies, G02/G25 matcher gaps, G15's wrong file selector and G24's reversed helper order. No research PR or repository diff. Criterion 7 applies to future PRs. No full check requested. inputs/plan-base-check.txt exited 1 for five files changed since the old plan base. inputs/changed-lint.txt records no applicable files. The verdict relies on delivery gaps, not base drift.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md"
+    ],
+    "offPath": []
+  }
+}
