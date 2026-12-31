@@ -7,10 +7,10 @@ Packages: `ze-factory/domain/jobs` does the job lease and the team state. `ze-fa
 - A job is a plugin behind a contract, as a harness is. The contract is `JobPlugin` in `ze-factory/contracts/job`: the name, the fallback interval in minutes, the job that must run on another vendor, and the phrase of its job order.
 - The registry lists the jobs (`JOBS` and `JOB_NAMES` in `ze-factory/apps/registry/src/jobs.ts`). The director and the CLI read that list and name no job of it. The runtime reads it too and names no job. The factory board is a browser app and holds its own names (`ze-factory/apps/factory-board/src/model/jobs.ts`). It shows one more row for each other job with a live lease.
 - A job name has 1 to 20 characters: lower case letters, digits and hyphens, with a letter first. `worker` is not a job name. The slot of a job is `<prefix>-<job>`. A job named `worker-<number>` gets `<prefix>-worker_<number>`, so that it never takes the slot of a worker.
-- A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. When the start refuses `answer.json` for another reason and asks again, the new file keeps that line too. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine. Until #5285, a job line needs a harness and a model with a price.
-- The interval comes from the line of the job in the limits file. With no valid line it is the fallback of the plugin.
-- The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair. A job stands in at most one vendor pair: the runner checks only the first pair of a job.
-- To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>`, and add its name to the list of the factory board.
+- A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. When the start refuses `answer.json` for another reason and asks again, the new file keeps that line too. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine. A job line of a job with a model needs a harness and a model with a price. A job with no model needs none (see "A job with no session").
+- The interval comes from the line of the job in the limits file, from the words `runs every <n> minutes`, or hours or days. With no such words it is the fallback of the plugin, and the event `limit-missing` names the job. So a job with the name of another line, for example `lease`, never reads that line.
+- The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair. A job stands in at most one vendor pair: the runner checks only the first pair of a job. `otherVendorThan` is for jobs with a model. Two jobs with no model in a pair have the same vendor `code`, so one of them is left out.
+- To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>` when it has a `model`, and add its name to the list of the factory board.
 
 ## The pass of a job
 
@@ -39,12 +39,26 @@ A failed `prepare` logs the event `job-prepare-failed` with `job`, `cause` and `
 
 A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder.
 
+The runner isolates the work between two passes. A throw of `between()`, of `unheld` or of `next` logs the event `job-between-failed` with `job`, `step` and `why`, and the tick goes on. A throw of the work that `next` returns is a `job-tick-failed` of the slot of the job, and the tick goes on too.
+
+## A job with no session
+
+A job plugin with no `model` is a code-only job. Its slot has the harness `code` and the model `none`. No terminal and no agent stand behind it.
+
+- Its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`. The flag `--jobs main-care` writes this line.
+- A pass of it has no main clone step, no order, no session to clear and no usage. It runs `prepare`, which must end with "done". "ask the model" is a `code-fault`.
+- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run.
+- When the line of a job changes while the runner runs, a free slot that holds its lease has its next pass on the old model. It changes at the end of that pass.
+- A line with `code` may go into `answer.json` only when the runner of that machine has this code, and its last good commit too. An older runner finds no price for `none` and refuses its whole start.
+- A runner without this code refuses a config file that holds the key `jobRights` or `jobOptions`.
+- A job sleeps with `ctx.sleep`, or it gives `ctx.signal` to the clock. Then a stop ends the sleep.
+
 ## The start of a job
 
 - The flag `--jobs <name,name>` of `pnpm contribute` also runs the single-job slots, `sweep`, `watch`, `polish`, `heal` and `triage`, beside the worker slots (`ze-factory/apps/cli/src/cli-usage.ts`). A job order comes only from the runner, so a pass that a person starts by hand in a session has no `inputs/team-state.json`. The task files of the five jobs tell that person to start the job with the flag, and stop.
 - A saved job line of `answer.json` starts its job slot with no flag (config `jobs.fromAnswer`, `ze-factory/apps/cli/src/jobs-to-start.ts`). It does so at a first start, at a restart by the supervisor, at a restart after a resume stop, and when the runner loads a changed `answer.json`. The code default is `false`, and the repository file sets `true`. With `false`, only the flag `--jobs` starts a job.
 - The flag and the file add up: the runner starts the jobs of both. The flag saves its job line, so the job of a flag also runs at the next start with no flag. To stop a job, remove its line from `answer.json`. A flagged job with no line at a first start asks for its harness and its model. A job that only the file names asks nothing.
-- A job line that does not start gives one event `job-left-out` with the job and the reason, and one line on the terminal. The reasons are: the key `jobs.fromAnswer` is off and `--jobs` does not name the job, its harness or model is not offered now, this build does not know the job, or the sweep and the watch run on one vendor. In the last case the watch is left out, or the sweep when only the watch has its flag. A dry run writes no event.
+- A job line that does not start gives one event `job-left-out` with the job and the reason, and one line on the terminal. The reasons are: the key `jobs.fromAnswer` is off and `--jobs` does not name the job, its harness or model is not offered now, the job has a model and its line has the harness `code` (name a harness for it), this build does not know the job, or the sweep and the watch run on one vendor. In the last case the watch is left out, or the sweep when only the watch has its flag. A dry run writes no event.
 - A job whose harness the restart checks left out keeps its slot. The slot waits and is probed, as a worker slot does.
 - A job slot that starts and waits for the lease of another holder logs `job-standby`.
 
@@ -101,15 +115,89 @@ The runner reads the team state before it writes a job order, and it writes it t
 - With no triage lease on this runner, the event `unblock-pass` has the reason `no-lease`, once for each told stall. The runner takes no lease for this pass: a triage job slot must run.
 - The pass reads the board and the blockers of each issue with an open PR, link by link (`ze-factory/jobs/triage/src/unblock-roots.ts`). An issue with no stage that has an open blocker itself is a link and no root. Each root holds back at least one other issue with an open PR.
 - The root that holds back the most issues with an open PR is first, over all links. Two equal roots go by number.
-- The pass takes at most `perPass` issues and tries at most twice that number. A `perPass` of 0 is no limit, and the repo file sets it. Each take uses the checks of the runner take: it reads the issue, the dependencies and the comments again, adds only `stage:plan` and reads the label back. Only the check for an event title is not in this pass. It never removes a label and never gives a priority.
+- The pass takes at most `perPass` issues and tries at most twice that number. A `perPass` of 0 is no limit, and the repo file sets it. Each take uses the checks of the runner take: it reads the issue, the dependencies and the comments again, adds only `stage:plan` and reads the label back. An issue with the title of an event is never taken: its reason is `excluded-kind`, or `changed` when only the fresh title is one. It never removes a label and never gives a priority.
 - The event `unblock-take` holds the `issue` and `holds`. The event `unblock-pass` holds `roots`, `taken`, `reasons` (a count for each reason), `left` (the first 10 roots that it did not take, with `why`) and, when the pass did not run, `why`: `no-lease` or `board-unread`. After `board-unread` it tries again in 5 minutes.
 - The reasons for a root that stays:
-  - `wait-owner`, `open-decision`, `no-priority`, `body-says-person`, `body-says-kind` and `excluded-kind` (for example an epic or release work): a model or a person must act.
+  - `wait-owner`, `open-decision`, `no-priority`, `body-says-person`, `body-says-kind` and `excluded-kind` (for example an epic, an event or release work): a model or a person must act.
   - `claim-ref` (a claim ref of the issue exists), `open-pr` (the issue has a PR and no stage) and `not-on-board`.
   - `in-stage`: the root has a stage already, so a slot must take it.
   - `changed`, `open-dependency`, `stage-history`, `read-back`, `read-failed` and `write-failed`: a check of the take stopped it.
   - `pass-full` and `pass-stopped`: the pass was at its limit, or a tracker error ended it.
 - A taken root is not stopped by `flow.maxOpenPrs`, because it blocks another issue.
+
+## The main-care job
+
+The main-care job counts the failed runs of the merge queue of the last 24 hours. It has no model (see "A job with no session"). It turns no test off. It runs every 10 minutes and only with its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`, or with `--jobs main-care`. The code is in `ze-factory/jobs/main-care`.
+
+The seven rules:
+
+1. **The key of a cause.** A failed test with an id gives `test <project>:<target> <id>`. A test with no id gives the spec path and its title, cut to 80 characters. A failed task with no `FAIL` line gives `gate <project>:<target> <error>`. The error is the first error line in the order of the text, with its file and without its line number. A task that prints no such line gives only its name. A failed job with no failed task gives `step <name>`. The step `Every job succeeded` gives no key.
+2. **A cause outside the pull request.** Each key of the run names a file, no named file is in the diff of the pull request, and each check of its head passed. Else the whole run counts for nothing. A `step` key never counts.
+3. **The chain.** A group stands on the group before it. A key that a failed parent group holds does not count. For a gate the task is enough, also with another error. A parent that still runs, or whose log is not read, holds the run back. The job reads the runs of 48 hours for this rule, so that a parent does not leave before its child.
+4. **The count.** Three different pull requests in 24 hours. A run that holds the key of a cause with an open issue counts only for that cause. A new cause also needs a run that ended in the last two hours, so that a repaired cause gives no late issue. An older cause takes no run away from a newer one.
+5. **After a repair.** Only runs that started after the merge of the repair count. An issue that closed with no merged pull request stops its cause until it leaves the window.
+6. **The issue of a cause.** An open P0 issue of a trusted author that names the test or the task in its title, or holds the line `queue-cause: <key>` in its body or in a trusted comment. An issue that a person lowered to another priority stays the issue of its cause: the line, or the title that the job gave it, is enough. The job reads the issues with `priority:P0` and with `scope:test` before the count and again before a filing.
+7. **The P0 issue.** Title `fix(<project>): <id or task> fails the merge queue`, labels `priority:P0`, `scope:tools` and `scope:test`, no stage label. The job posts the keys, the runs and the pull requests once. On an issue that stood before, a key that the issue does not hold gets the line `Also failed:`, and it still counts for a cause of its own. `Related:` names up to five open issues that hold the test or its spec file, so that a person can raise one of them.
+
+The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. A run whose log cannot be read goes behind the runs that it did not try yet. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
+
+## The pr-care job
+
+- The job `pr-care` has no model. It runs every 15 minutes. It is off until `answer.json` has the line `{ "job": "pr-care", "harness": "code", "model": "none", "everyMinutes": 15 }`, or the runner starts with `--jobs pr-care`.
+- A move needs a PR of this repository to the base branch of the runner, with an open issue that has one stage label. A process PR, a sync PR, an item with `wait:owner`, `system-change` or `kind:person-built`, and a claimed item never move. The same holds for an issue with two open PRs, and for an item whose newest marker asks a person: a question, `NEEDS-HUMAN`, `MODELS DISAGREE` or `READY FOR OWNER MERGE`. A read that fails moves nothing, and the summary counts it.
+- A conflict in code review goes back to green with the marker `MERGE CONFLICT`. This move needs the word `return-code-review` in the config key `jobRights.pr-care`.
+- A conflict in plan, plan review or red review, and a failed check in plan or plan review, go back as the row `broken-pr-return` says. A plan that names each conflicting file stays. In plan the job posts only the marker, and none when the newest marker already tells the planner what to do, for example `PLAN GAP` or an answer.
+- The same marker comes once for each head of a PR. So an item goes back again only after a push. Put an item back by hand and it stays there.
+- A failed check is one that failed, timed out or did not start. The verdict, the job `CI` and a cancelled run do not count: the marker names the job that failed.
+- A PR with no open issue gets one comment. A process PR, a sync PR and a fork get none.
+- The job writes `Closes #<n>` on the first line of a PR body when the body names one open issue for sure: the closing line stands lower, a line starts with a closing word and the number, or the branch is `issue-<n>` and the body does not name the issue. A line in a code block or in an HTML comment does not count.
+- It takes the issue of a PR into `stage:plan` only when nothing is left to read: no stage, no excluded label, no open blocker, no trusted comment, and no word that names a person or holds the work in the title or the body. Else the list says `for-a-person`. The labels `process`, `owner-merge` and `system-change` do not stop it, and the list of words is short. So the sure way to keep an issue is `kind:person-built` or a comment. The job sets the label once for each PR: it notes the PR in its store. When a person takes `stage:plan` off, it stays off. When the note is lost (a lost answer, or another machine), the label can come back while the marker is less than 1 hour old.
+- It updates the branch of a PR in green that is more than 50 commits behind, at most once in 24 hours for one PR and at most 2 in one pass. An issue with an open blocker, `wait:owner`, `blocked`, `kind:person-built` or another label that the adoption excludes gets no update. A read that fails counts the PR as not read.
+- A process PR, a sync PR, a fork, a PR of a stranger and a PR to another base get none of these three writes.
+- A pass moves at most 10 items. It writes the list `pulls.json` and the event `pr-care-list` with the counts.
+
+## The heal job
+
+Code finds the signs of a sick process in the open issues that have a stage label and a change in the last 7 days. It reads the comments of an issue again only when the issue changed. The job writes nothing on GitHub. A pass of the code runs each hour. A model session starts only for a hit that is new or worse, and 4 hours after the start of the last session at the earliest, also when that session failed. One session gets at most 10 hits, in the input file `hits.json`. A new escalation or a broken gate waits too, so it waits up to 5 hours.
+
+A run is one TRACE comment of a trusted login. A run that ended as `stopped` or `ownership-lost` does not count. The window is 72 hours.
+
+| Sign                                                  | Limit                                                         |
+| ----------------------------------------------------- | ------------------------------------------------------------- |
+| `too-many-runs`                                       | more than 5 runs in one stage (`jobOptions.heal.runsInStage`) |
+| `escalation`                                          | the newest ask is `NEEDS-HUMAN escalation`                    |
+| `repeated-failure`                                    | 3 failed or blocked runs in one stage                         |
+| `expired-claims`                                      | 3 expired claims in 7 days                                    |
+| `two-states`                                          | 4 moves in each direction between two stages                  |
+| `two-stage-labels`, `unknown-stage`, `marker-missing` | the state now                                                 |
+| `lone-claim-ref`                                      | a claim ref with no CLAIM marker in two passes                |
+
+The stage of a hit is the stage of its runs, also when the issue is in another stage now. When two stages are over a limit, the one with the newest run counts. A hit also holds the newest `cause:` line of the runs in its stage.
+
+One gate that stops failed or blocked runs of 3 issues is a hit of its own.
+
+A long claim is a live claim of more than 2 hours with the same commit for 1 hour and no newer comment. A slow run that ends well looks the same, so one or two of them are no hit. Three or more that no session had yet are one hit together, in the list `claims`. A claim with `head=none` never counts. A closed issue with an open PR stands only in the summary of a pass with no session.
+
+A hit that a completed pass had comes again when it has a new sign, a loop or failures in another stage, or a new escalation. It also comes again at the next step: 6, 11, 21 and 41 runs, or 3, 6, 12 and 24 issues of a gate. The summary counts the hits that wait for the next session and the issues that a cut pass did not read. A hit of an issue that was not read has no `comment`: the pass cannot know if the comment stands already, so the model writes none. The store of the job holds the counted runs and what was sent. It holds no text of an issue except the first line of a comment of the job and the `cause:` line of a run, cut to 200 characters.
+
+With `jobOptions.heal.weeklyPart` true, the model also gets the weekly part once in 7 days. The option is off by default.
+
+## The polish job
+
+Code reads the trace notes and counts them for each process page. The model gets only the pages with the most trouble, in `pages.json`. The code part writes nothing on GitHub and nothing in the repository. With no page no model session starts.
+
+The entries are the lines `guess in`, `search in` and `stop in` of a trusted `TRACE` note of the last `windowHours`. A short note keeps its lines in `trace.md` on the wip branch ([effects-and-writes.md](effects-and-writes.md)). The job fetches first and reads that file at the sha of the note (`traceText` of `@better-effect/zf-job-contract`). The job reads the open issues of the board that changed in that time, so an issue that closed in it is not read: its wip branch is gone then too. An issue with no time of change is read last. An issue or a note that cannot be read is counted in the summary. A board, the comments of the polish issue, a commit list or a file that cannot be read fails the pass.
+
+The rule for a page:
+
+- A page that `issuesOfPage` issues name is taken. The page with the most issues is first. A pass takes at most `pagesInPass` pages.
+- An entry does not count when its page changed on main since the start of its day (24 hours back, 48 or 72).
+- A line `fix`, `watch`, `ask`, `not-process` or `dropped` of a trusted `POLISH` marker holds its page. So does a pass that completed. A hold ends when the page changes on main, or after `holdDays`.
+- With `waitingFixes` held pages whose newest line is `fix` no session starts. This is a brake on purpose: a person merges each process PR, and more open ones make that slower. It can last for days. It ends when a fix is on main, or when a line is older than `holdDays`. The summary says how many fixes wait, which one is the oldest and how many pages wait behind them.
+- `work-order-<n>.md`, the order of a later round, counts as `work-order.md`.
+- A page that is a file of the base has `process: true`. A page that is no file and that a commit of the last 96 hours changed is gone: it is counted and not given to the model. Each other page has `process: false`, and its cause is in code.
+
+The store holds the pages of the pass that was asked and the pages that were read. The pages of a pass that did not complete go to the model again.
 
 ## The beat of the start comment
 

@@ -49,6 +49,7 @@ export type RuleName =
   | 'no-foreign-fail'
   | 'no-floating-spawn'
   | 'no-generator-ops'
+  | 'no-generic-airlock'
   | 'no-generic-error'
   | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
@@ -76,6 +77,7 @@ export type RuleName =
   | 'no-result-in-factory'
   | 'no-retry-if'
   | 'no-runtime-sniffing'
+  | 'no-settled-as-catch'
   | 'airlock-at-edges'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
@@ -97,6 +99,7 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-error-reporting-fields'
   | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-unwrap-as-throw'
@@ -153,6 +156,10 @@ export interface RuleOptions {
     readonly airlockDirs?: readonly string[];
     readonly airlockModules?: readonly string[];
   };
+  'no-generic-airlock': {
+    readonly airlockDirs?: readonly string[];
+    readonly airlockModules?: readonly string[];
+  };
   'no-suspicious-duration': {
     readonly minimum?: number;
   };
@@ -185,6 +192,9 @@ export interface RuleOptions {
   };
   'no-instant-network-retry': {
     readonly networkCallees?: readonly string[];
+  };
+  'no-error-reporting-fields': {
+    readonly fieldNames?: readonly string[];
   };
   'no-duplicate-error-name': {
     readonly scope?: 'package' | 'workspace';

@@ -66,8 +66,10 @@ const GROUP_C: readonly string[] = Object.freeze([
 
 const GROUP_D: readonly string[] = Object.freeze([
   'kernel-boundary',
+  'no-settled-as-catch',
   'no-comments',
   'suggest-extract',
+  'no-generic-airlock',
 ]);
 
 const MIGRATE_OXLINT: readonly string[] = Object.freeze([

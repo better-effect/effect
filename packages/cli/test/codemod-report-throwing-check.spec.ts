@@ -148,6 +148,20 @@ describe('the upgrade report of a schema check that can throw', () => {
   );
 
   it(
+    '[CT-28] [regression] an async filter that is left in place is listed as a fallback with SP-35',
+    async () => {
+      const report = await reportOf([
+        "import { Schema } from 'effect';",
+        "export const filled = Schema.makeFilter<string>(async (value) => value !== '' || 'empty');",
+      ]);
+      expect(
+        sitesAt(report, 2, 'Checks.canThrow').map((site) => [site.fallback?.kind, site.semantics]),
+      ).toStrictEqual([['f3', ['SP-35']]]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
     '[CT-21] a member expression argument that names a table key is keyed as the check',
     async () => {
       const report = await reportOf([

@@ -87,12 +87,16 @@ describe('catalogue H7 texts', () => {
   it('[T-1317] migrate-cache has the hoist message, its other ids stay', () => {
     const row = rowOf('migrate-cache');
     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
+      'autoBatch',
+      'autoBatchCall',
       'autoCacheGet',
       'autoCacheMember',
       'autoMemo',
       'autoMemoHoist',
       'fallbackCacheMember',
       'fallbackCacheShape',
+      'fallbackRequestCall',
+      'fallbackResolver',
       'fallbackTtl',
     ]);
     expect(row?.messages['autoMemoHoist']).toStrictEqual({
@@ -109,6 +113,7 @@ describe('catalogue H7 texts', () => {
       'autoRetry',
       'autoRetryIdempotent',
       'fallbackDuration',
+      'fallbackPredicate',
       'fallbackSchedule',
       'retryOnValue',
       'suggestRetryOnValue',
@@ -243,7 +248,7 @@ describe('catalogue H7 texts', () => {
     }
   });
 
-  it('[NX-09] no-nonexhaustive-switch is an error row of needs syntax, fix fix, engine l1', () => {
+  it('[NX-09] [regression] no-nonexhaustive-switch is an error row of needs syntax, fix fix, engine l1', () => {
     const row = rowOf('no-nonexhaustive-switch');
     expect([row?.severity, row?.needs, row?.fix, row?.engine]).toStrictEqual([
       'error',

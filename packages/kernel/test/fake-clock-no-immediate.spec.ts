@@ -9,9 +9,11 @@ it('[FCK-05] a virtual sleep(0) resolves without setImmediate and creates no hos
     const { fakeClock } = await import('../src/fake-clock.ts');
     const clock = fakeClock();
     let isDone = false;
-    const sleeping = clock.sleep(0).then(() => {
+    const markWake = async (): Promise<void> => {
+      await clock.sleep(0);
       isDone = true;
-    });
+    };
+    const sleeping = markWake();
     for (let turn = 0; turn < 10; turn += 1) {
       await Promise.resolve();
     }

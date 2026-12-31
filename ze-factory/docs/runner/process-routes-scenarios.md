@@ -5,7 +5,7 @@ This file lists the steps of the process routes, the scenarios that each step me
 Three rules hold for every route:
 
 - A `swap-state-label` effect goes with the outcome `handed-off`. A marker that moves the stage goes with the swap of its row. A plan-gap hand-off holds no `push`. A result with the outcome `blocked`, `paused` or `failed` holds no `push` either.
-- The outcome `blocked` needs one record: an `add-dependency`, an `add-label` of `wait:owner`, or a `question` comment. The runner refuses a `blocked` result with none of them.
+- The outcome `blocked` needs one record: an `add-dependency`, a `question` comment, or a `needs-a-person` comment and then an `add-label` of `wait:owner`. The runner refuses a `blocked` result with none of them.
 - A worker never writes `failed` for a refusal by a hook or a gate. The worker fixes it inside the plan, hands off a plan gap, or ends `blocked` with a cause that starts with `gate not mine: <gate>:`. The runner ends the run `failed` when the follow-ups are used up, or when the gate tool fails (`gate-tool-fault`, no follow-up).
 
 ## Steps

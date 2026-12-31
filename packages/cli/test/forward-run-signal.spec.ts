@@ -31,6 +31,7 @@ const PROJECT: ProjectInfo = {
 };
 
 const FINDING: CheckFinding = { rule: 'CK-01', file: 'src/a.ts', line: 1, message: 'first' };
+const REPORT = JSON.stringify({ presets: ['strict'], findings: [FINDING] });
 
 type Inside = (signal: AbortSignal | undefined) => void;
 
@@ -89,7 +90,7 @@ function agentStep(git: SignalGit, harness: PolishHarness): Op<readonly string[]
     project: PROJECT,
     repository: { root: CWD, prefix: '', dependencies: [] },
     options: { strict: false, json: false },
-    ports: { ...fakeWorld().ports, git },
+    ports: { ...fakeWorld({ exec: () => ({ code: 0, stdout: REPORT, stderr: '' }) }).ports, git },
     harness,
     agent: 'claude',
     flags: '',

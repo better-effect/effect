@@ -17,6 +17,8 @@ const OTHER_READER: readonly string[] = [
   'commitAllow',
   'gateReuse.ignores',
   'gates',
+  'jobOptions',
+  'jobRights',
   'localGates',
 ];
 

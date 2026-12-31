@@ -165,6 +165,52 @@ function installingStages(
   };
 }
 
+function libraryWorld(
+  log: string[],
+  consumer: Readonly<Record<string, Readonly<Record<string, string>>>>,
+): FakeWorld {
+  const world = monorepoUpgradeWorld(log, 'export const before = true;\n');
+  world.files.set(inSrc('pnpm-workspace.yaml'), "packages: ['apps/*', 'libs/*', 'packages/*']\n");
+  world.files.set(
+    inSrc('apps/api/package.json'),
+    '{"name":"@acme/api","dependencies":{"@acme/airlocks":"workspace:*"}}',
+  );
+  world.files.set(inSrc('libs/airlocks/package.json'), JSON.stringify(LIBRARY_MANIFEST));
+  for (const name of ['consumer', 'worker']) {
+    world.files.set(
+      inSrc(`packages/${name}/package.json`),
+      JSON.stringify({ name: `@acme/${name}`, ...consumer }),
+    );
+  }
+  return world;
+}
+
+async function notesAfterRepair(
+  log: string[],
+  world: FakeWorld,
+  edits: Readonly<Record<string, string>>,
+): Promise<readonly string[]> {
+  const stages: Partial<UpgradeStages> = {
+    ...installingStages(log, []),
+    repair: async () => {
+      for (const [file, text] of Object.entries(edits)) {
+        await world.ports.fs.writeText(inSrc(file), text);
+      }
+      return {
+        rounds: 1,
+        changedFiles: Object.keys(edits),
+        remaining: [],
+        unknownFailureSites: Object.keys(edits).map((file) => ({ file, line: 1 })),
+        exitCode: 0,
+      };
+    },
+  };
+  await expect(
+    valueOfOp(upgrade({ ...FAKE_BASE, install: true, stages }, installPorts(world, []))),
+  ).resolves.toBe(ExitCode.OK);
+  return record(world).notes.filter((note) => note.includes('package manager install'));
+}
+
 function expectParseable(source: string): void {
   const result = transpileModule(source, {
     fileName: APP_MAIN,
@@ -1145,5 +1191,62 @@ describe('airlock library edge cases', () => {
       expect(world.files.has(sql)).toBe(true);
       expect(world.writes.filter((path) => path === helper)).toHaveLength(1);
     });
+  });
+});
+
+describe('install note for an airlock library after repair', () => {
+  const imports = {
+    'packages/consumer/src/main.ts': `${NAMED_IMPORT}\nvoid UnknownFailure;\n`,
+    'packages/worker/src/main.ts': `${NAMED_IMPORT}\nvoid UnknownFailure;\n`,
+  };
+  const listed = { dependencies: { '@acme/airlocks': 'workspace:*' } };
+
+  it('[ALB-4304-1] dependency entries added after the install give the install note once', async () => {
+    const log: string[] = [];
+    const world = libraryWorld(log, {});
+    await expect(notesAfterRepair(log, world, imports)).resolves.toStrictEqual([
+      'init: run the package manager install to link @acme/airlocks',
+    ]);
+    for (const name of ['consumer', 'worker']) {
+      const manifest = world.files.get(inSrc(`packages/${name}/package.json`)) ?? 'null';
+      expect(JSON.parse(manifest), name).toStrictEqual({ name: `@acme/${name}`, ...listed });
+    }
+    expect(world.files.get(inSrc('libs/airlocks/package.json'))).toBe(
+      JSON.stringify(LIBRARY_MANIFEST),
+    );
+  });
+
+  it('[ALB-4304-2] [regression] manifests that already list the library give no install note', async () => {
+    const log: string[] = [];
+    const world = libraryWorld(log, listed);
+    await expect(notesAfterRepair(log, world, imports)).resolves.toStrictEqual([]);
+    expect(world.files.has(inSrc('libs/airlocks/src/unknown.ts'))).toBe(true);
+  });
+
+  it('[ALB-4304-3] [regression] a single app gets no install note', async () => {
+    const log: string[] = [];
+    const world = formatterWorld(log, ['oxfmt']);
+    await expect(
+      notesAfterRepair(log, world, {
+        'src/main.ts':
+          "import { UnknownFailure } from '../airlocks/unknown.ts';\nvoid UnknownFailure;\n",
+      }),
+    ).resolves.toStrictEqual([]);
+    expect(world.files.has(inSrc('airlocks/unknown.ts'))).toBe(true);
+  });
+
+  it('[ALB-4304-4] [regression] a new library that is not linked gets no install note', async () => {
+    const log: string[] = [];
+    const world = monorepoUpgradeWorld(log, 'export const before = true;\n');
+    world.files.delete(inSrc('pnpm-workspace.yaml'));
+    world.files.set(inSrc('nx.json'), '{}');
+    await expect(
+      notesAfterRepair(log, world, {
+        [APP_MAIN]: `${RELATIVE_IMPORT}\nvoid UnknownFailure;\n`,
+      }),
+    ).resolves.toStrictEqual([]);
+    expect(
+      JSON.parse(world.files.get(inSrc('libs/airlocks/package.json')) ?? 'null'),
+    ).toStrictEqual(LIBRARY_MANIFEST);
   });
 });

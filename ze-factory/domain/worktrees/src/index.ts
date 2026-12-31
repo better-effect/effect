@@ -12,6 +12,8 @@ export {
   LOCKFILE_STEP_MS,
   lockfileMismatch,
 } from './lockfile-repair.ts';
+export { checkLock } from './lock-check.ts';
+export { METADATA_FILL_ARGS, fillMetadata, metadataMissing } from './metadata-fill.ts';
 export {
   SYNC_ARGS,
   SYNC_MISMATCH,

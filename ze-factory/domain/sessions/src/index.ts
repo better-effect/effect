@@ -7,6 +7,7 @@ export {
   matchDialog,
   showsDialog,
 } from './dialogs.ts';
+export { becomeCodeSlot } from './code-slot.ts';
 export { denialFor } from './deny-prompts.ts';
 export type { Denial } from './deny-prompts.ts';
 export { answerDialog } from './launch-dialog.ts';

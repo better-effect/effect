@@ -7,7 +7,7 @@ import { eslintCompatPlugin } from '@oxlint/plugins';
 import { NamedError, panic } from '@better-effect/core';
 import { attempt } from '../../src/airlocks/attempt.ts';
 import { nodeExec, nodeFs, nodeGit } from '../../src/node-host.ts';
-import type { Fs, Ports } from '../../src/ports.ts';
+import type { ExecResult, Fs, Ports } from '../../src/ports.ts';
 import type { ProjectInfo } from '../../src/types.ts';
 import { isRecord } from './json-read.ts';
 
@@ -82,6 +82,22 @@ export async function linkWorkspace(dir: string, names: readonly string[]): Prom
 }
 
 export const realPorts: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit };
+
+const CLEAN_COMPILE: ExecResult = { code: 0, stdout: '', stderr: '' };
+
+export function quietTsc(ports: Ports): Ports {
+  return {
+    ...ports,
+    exec: {
+      run: async (command, args, cwd, options) =>
+        args.includes('--noEmit') && options?.timeout !== undefined
+          ? CLEAN_COMPILE
+          : ports.exec.run(command, args, cwd, options),
+    },
+  };
+}
+
+export const quietTscPorts: Ports = quietTsc(realPorts);
 
 export const PIPELINE_TEST_TIMEOUT_MS = 120_000;
 
