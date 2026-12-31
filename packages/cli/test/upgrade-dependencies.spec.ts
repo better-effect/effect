@@ -88,9 +88,14 @@ describe('[upgrade]', () => {
       applyDependencies: valuedOp(applyDependencies),
     };
     expect(await valueOfOp(upgrade({ ...BASE, install: false, stages }, w.ports))).toBe(0);
-    expect(dependenciesOf(worldJSON(w, 'package.json'))).toStrictEqual({ zod: '^3.x' });
+    expect(dependenciesOf(worldJSON(w, 'package.json'))).toStrictEqual({
+      '@better-effect/core': '0.1.0-alpha.0',
+      zod: '^3.x',
+    });
     const dependencies = fieldOf(worldJSON(w, 'be-migration/report.json'), 'dependencies');
-    expect(fieldOf(dependencies, 'added')).toStrictEqual([]);
+    expect(fieldOf(dependencies, 'added')).toMatchObject([
+      { name: '@better-effect/core', version: '0.1.0-alpha.0' },
+    ]);
     expect(fieldOf(dependencies, 'removed')).toStrictEqual([{ name: 'effect', version: '3.0.0' }]);
     expect(record(w).notes.filter((note) => note.startsWith('deps: zod'))).toStrictEqual([
       ZOD_3_NOTE,
