@@ -3,13 +3,15 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { planDependencies } from '../src/deps.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { Exec, Fs, Ports } from '../src/ports.ts';
 import { bundlerEntriesOf } from '../src/project.ts';
-import { runPlan } from '../src/upgrade/plan.ts';
-import { upgrade } from '../src/upgrade.ts';
-import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckResult } from '../src/types.ts';
+import { DEFAULT_STAGES, upgrade } from '../src/upgrade.ts';
+import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
+import { runPlan } from '../src/upgrade/plan.ts';
+import { valueOfOp } from './support/op-value.ts';
 import {
   FIXTURE_TSCONFIG,
   PIPELINE_TEST_TIMEOUT_MS,
@@ -99,14 +101,10 @@ const withFs = (overrides: Partial<Fs>): Ports => ({ ...PORTS, fs: { ...nodeFs, 
 
 async function stagesWith(overrides: Partial<UpgradeStages> = {}): Promise<Partial<UpgradeStages>> {
   const plugin = await loadRealPlugin();
-  const codemod = async (
-    options: Parameters<UpgradeStages['codemod']>[0],
-    ports: Ports,
-  ): Promise<CodemodResult> => {
-    const result = await runCodemod({ ...options, plugin }, ports);
-    return result;
+  return {
+    codemod: async (options, ports) => valueOfOp(runCodemod({ ...options, plugin }, ports)),
+    ...overrides,
   };
-  return { codemod, ...overrides };
 }
 
 function realOptions(dir: string, stages: Partial<UpgradeStages>): UpgradeOptions {
@@ -114,7 +112,6 @@ function realOptions(dir: string, stages: Partial<UpgradeStages>): UpgradeOption
     cwd: dir,
     install: true,
     bench: true,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',
@@ -133,7 +130,7 @@ async function planWith(
   sample: Project,
   ports: Ports = PORTS,
 ): Promise<{ readonly exitCode: number; readonly text: string }> {
-  return runPlan(optionsFor(sample.dir, await stagesWith()), ports, 'text');
+  return valueOfOp(runPlan(optionsFor(sample.dir, await stagesWith()), ports, 'text'));
 }
 
 const entriesOf = async (dir: string): Promise<readonly string[]> =>
@@ -148,7 +145,7 @@ const writingScript = (target: string): string => `#!/bin/sh\necho ran > '${targ
 
 describe('upgrade --plan write boundary', () => {
   it(
-    '[UP-18] an inherited outDir above the project is never written to',
+    '[UPB-01] UP-18 an inherited outDir above the project is never written to',
     async () => {
       const sample = await project(
         {
@@ -176,14 +173,14 @@ describe('upgrade --plan write boundary', () => {
       const result = await planWith(sample);
 
       expect(result.exitCode).toBe(0);
-      expect(await entriesOf(join(sample.top, 'out'))).toEqual(['sentinel.txt']);
+      expect(await entriesOf(join(sample.top, 'out'))).toStrictEqual(['sentinel.txt']);
       expect(await readFile(join(sample.top, 'out', 'sentinel.txt'), 'utf8')).toBe('original\n');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
   it(
-    '[UP-18] a plan needs no process, so the project formatter and its config never run',
+    '[UPB-02] UP-18 a plan needs no process, so the project formatter and its config never run',
     async () => {
       const sample = await project();
       const sentinel = join(sample.top, 'ran.txt');
@@ -196,7 +193,7 @@ describe('upgrade --plan write boundary', () => {
       const result = await planWith(sample, { ...PORTS, exec: recorded.exec });
 
       expect(result.exitCode).toBe(0);
-      expect(recorded.calls).toEqual([]);
+      expect(recorded.calls).toStrictEqual([]);
       expect(await nodeFs.exists(sentinel)).toBe(false);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -205,17 +202,30 @@ describe('upgrade --plan write boundary', () => {
 
 describe('upgrade --plan stage set', () => {
   it(
-    '[UP-19] repair, check, polish and harness never run and the other stages do',
+    '[UPB-03] UP-19 repair, check, polish and harness never run and the other stages do in order',
     async () => {
       const sample = await project();
       const ran: string[] = [];
       const installs: (boolean | undefined)[] = [];
       const recorded = recorder();
+      const plugin = await loadRealPlugin();
       const unexpected = (name: string) => async (): Promise<never> => {
         ran.push(name);
         return Promise.reject(new Error(`${name} ran`));
       };
       const stages = await stagesWith({
+        init: async (...args) => {
+          ran.push('init');
+          return DEFAULT_STAGES.init(...args);
+        },
+        appLayout: async (...args) => {
+          ran.push('appLayout');
+          return DEFAULT_STAGES.appLayout(...args);
+        },
+        codemod: async (options, ports) => {
+          ran.push('codemod');
+          return DEFAULT_STAGES.codemod({ ...options, plugin }, ports);
+        },
         compose: async () => {
           ran.push('compose');
           return Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] });
@@ -224,12 +234,12 @@ describe('upgrade --plan stage set', () => {
           ran.push('generate');
           return Promise.resolve([]);
         },
-        planDependencies: (_project, _used, _source, options) => {
+        planDependencies: (info, used, source, options) => {
           ran.push('planDependencies');
           installs.push(options?.install);
-          return { packageJsonPath: 'package.json', changes: [], install: false };
+          return planDependencies(info, used, source, options);
         },
-        applyDependencies: async (_project, plan) => {
+        applyDependencies: async (_info, plan) => {
           ran.push('applyDependencies');
           return Promise.resolve({
             changes: plan.changes,
@@ -238,21 +248,8 @@ describe('upgrade --plan stage set', () => {
             exitCode: 0,
           });
         },
-        repair: async (info, ports) => {
-          ran.push('repair');
-          await ports.fs.writeText(join(info.cwd, 'src', 'from-repair.ts'), 'export {};\n');
-          return {
-            rounds: 1,
-            changedFiles: ['src/from-repair.ts'],
-            remaining: [],
-            unknownFailureSites: [],
-            exitCode: 0,
-          };
-        },
-        check: async () => {
-          ran.push('check');
-          return Promise.resolve(CLEAN_CHECK);
-        },
+        repair: unexpected('repair'),
+        check: unexpected('check'),
         polish: unexpected('polish'),
         harness: unexpected('harness'),
       });
@@ -269,19 +266,26 @@ describe('upgrade --plan stage set', () => {
         },
       };
 
-      const result = await runPlan(options, { ...PORTS, exec: recorded.exec }, 'text');
+      const result = await valueOfOp(runPlan(options, { ...PORTS, exec: recorded.exec }, 'text'));
 
       expect(result.exitCode).toBe(0);
-      expect(ran).toEqual(['compose', 'generate', 'planDependencies', 'applyDependencies']);
-      expect(installs).toEqual([false]);
-      expect(recorded.calls).toEqual([]);
-      expect(result.text).not.toContain('from-repair');
+      expect(ran).toStrictEqual([
+        'init',
+        'appLayout',
+        'codemod',
+        'compose',
+        'generate',
+        'planDependencies',
+        'applyDependencies',
+      ]);
+      expect(installs).toStrictEqual([false]);
+      expect(recorded.calls).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
   it(
-    '[UP-19] a plan never looks for the formatter binary',
+    '[UPB-04] UP-19 a plan never looks for the formatter binary',
     async () => {
       const sample = await project();
       await withBin(sample.dir, writingScript(join(sample.top, 'ran.txt')));
@@ -300,14 +304,14 @@ describe('upgrade --plan stage set', () => {
       const result = await planWith(sample, ports);
 
       expect(result.exitCode).toBe(0);
-      expect(asked.filter((path) => path.includes('node_modules/.bin/'))).toEqual([]);
-      expect(recorded.calls).toEqual([]);
+      expect(asked.filter((path) => path.includes('node_modules/.bin/'))).toStrictEqual([]);
+      expect(recorded.calls).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
   it(
-    '[UP-19] [regression] upgrade without --plan still formats with the project formatter',
+    '[UPB-05][regression] UP-19 upgrade without --plan still formats with the project formatter',
     async () => {
       const sample = await project();
       await withBin(sample.dir, '#!/bin/sh\nexit 0\n');
@@ -327,9 +331,8 @@ describe('upgrade --plan stage set', () => {
         }),
       );
 
-      await upgrade(
-        { ...options, install: false, bench: false },
-        { ...PORTS, exec: recorded.exec },
+      await valueOfOp(
+        upgrade({ ...options, install: false, bench: false }, { ...PORTS, exec: recorded.exec }),
       );
 
       expect(recorded.calls.some((call) => call.includes('oxfmt'))).toBe(true);
@@ -372,14 +375,14 @@ async function composedEntries(
       return Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] });
     },
   });
-  const result = await runPlan(optionsFor(sample.dir, stages), PORTS, 'text');
+  const result = await valueOfOp(runPlan(optionsFor(sample.dir, stages), PORTS, 'text'));
   expect(result.exitCode).toBe(0);
   return { text: result.text, entries };
 }
 
 describe('upgrade --plan loads no project module', () => {
   it(
-    '[UP-21] the rslib config is not imported, the manifest entry is composed and a note says so',
+    '[UPB-06] UP-21 the rslib config is not imported, the manifest entry is composed and a note says so',
     async () => {
       const { sample, imported } = await configured();
 
@@ -387,13 +390,13 @@ describe('upgrade --plan loads no project module', () => {
 
       expect(await nodeFs.exists(imported)).toBe(false);
       expect(text).toContain(CONFIG_NOTE);
-      expect(entries).toEqual([['src/cli.ts']]);
+      expect(entries).toStrictEqual([['src/cli.ts']]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
   it(
-    '[UP-21] a project without an rslib config gets no such note',
+    '[UPB-07] UP-21 a project without an rslib config gets no such note',
     async () => {
       const { text } = await composedEntries(await project());
 
@@ -402,12 +405,12 @@ describe('upgrade --plan loads no project module', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[UP-21] [regression] the entries of a real run still come from the imported config', async () => {
+  it('[UPB-08][regression] UP-21 the entries of a real run still come from the imported config', async () => {
     const { sample, imported } = await configured();
 
-    const entries = await bundlerEntriesOf(sample.dir, PORTS);
+    const entries = await valueOfOp(bundlerEntriesOf(sample.dir, PORTS));
 
-    expect(entries).toEqual(['./src/extra.ts']);
+    expect(entries).toStrictEqual(['./src/extra.ts']);
     expect(await nodeFs.exists(imported)).toBe(true);
   });
 });
@@ -419,27 +422,29 @@ async function codemodRun(
   await withBin(sample.dir, '#!/bin/sh\nexit 0\n');
   const recorded = recorder();
   const plugin = await loadRealPlugin();
-  const result = await runCodemod(
-    {
-      cwd: sample.dir,
-      files: ['src/index.ts'],
-      plugin,
-      ...(format === undefined ? {} : { format }),
-    },
-    { ...PORTS, exec: recorded.exec },
+  const result = await valueOfOp(
+    runCodemod(
+      {
+        cwd: sample.dir,
+        files: ['src/index.ts'],
+        plugin,
+        ...(format === undefined ? {} : { format }),
+      },
+      { ...PORTS, exec: recorded.exec },
+    ),
   );
   return { result, calls: recorded.calls, dir: sample.dir };
 }
 
 describe('codemod format option', () => {
   it(
-    '[UP-22] format none writes the merged files and starts no formatter',
+    '[UPB-09] UP-22 format none writes the merged files and starts no formatter',
     async () => {
       const { result, calls, dir } = await codemodRun('none');
 
-      expect(result.changedFiles).toEqual(['src/index.ts']);
+      expect(result.changedFiles).toStrictEqual(['src/index.ts']);
       expect(result.formatter).toBe('none');
-      expect(calls).toEqual([]);
+      expect(calls).toStrictEqual([]);
       expect(await readFile(join(dir, 'src', 'index.ts'), 'utf8')).toContain(
         "from '@better-effect/core'",
       );
@@ -448,12 +453,12 @@ describe('codemod format option', () => {
   );
 
   it(
-    '[UP-22] [regression] without a format the formatter runs once over the changed files',
+    '[UPB-10][regression] UP-22 without a format the formatter runs once over the changed files',
     async () => {
       const { result, calls } = await codemodRun(undefined);
 
       expect(result.formatter).toBe('oxfmt');
-      expect(calls).toHaveLength(1);
+      expect(calls.map((call) => call.includes('oxfmt'))).toStrictEqual([true]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

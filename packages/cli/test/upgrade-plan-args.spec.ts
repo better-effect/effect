@@ -2,27 +2,30 @@ import { describe, expect, it } from '@rstest/core';
 import { ExitCode } from '../src/exit-codes.ts';
 import { main } from '../src/main.ts';
 import type { Fs, Io } from '../src/ports.ts';
-import { parseUpgradeArgs } from '../src/upgrade.ts';
 import type { ParsedUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
+import { valueOfOp } from './support/op-value.ts';
 
-const messageOf = (parsed: ParsedUpgradeArgs): string => (parsed.ok ? '' : parsed.message);
+const DEFAULTS = {
+  install: true,
+  bench: true,
+  reportDir: 'be-migration',
+  timeout: 'wait-for-cleanup',
+  airlockTransient: 'preserve',
+  importStyle: 'packages',
+  allowNodeMismatch: false,
+} as const;
+
+const unknownOption = (flag: string): string =>
+  `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]`;
+
 const planOf = (parsed: ParsedUpgradeArgs): string | undefined =>
-  parsed.ok ? parsed.options.plan : messageOf(parsed);
+  parsed.kind === 'ok' ? parsed.options.plan : parsed.message;
 
-const CONFLICTS: readonly (readonly [args: readonly string[], names: readonly string[]])[] = [
-  [['--json'], ['--json', '--plan']],
-  [
-    ['--plan', '--gate'],
-    ['--plan', '--gate'],
-  ],
-  [
-    ['--plan', '--deps-from', 'tarballs'],
-    ['--plan', '--deps-from'],
-  ],
-  [
-    ['--report-dir', 'out', '--plan'],
-    ['--plan', '--report-dir'],
-  ],
+const CONFLICTS: readonly (readonly [args: readonly string[], message: string])[] = [
+  [['--json'], '--json requires --plan.'],
+  [['--plan', '--report-dir', 'be-migration'], '--plan cannot be used with --report-dir.'],
+  [['--report-dir', 'out', '--plan'], '--plan cannot be used with --report-dir.'],
 ];
 
 interface CommandRun {
@@ -68,78 +71,69 @@ function commandRun(): CommandRun {
       isClean: async () => Promise.resolve(true),
       headSha: async () => Promise.resolve('abc'),
     },
-    clock: { nowMs: () => 0 },
     fs,
   };
   return { io, err, attempts };
 }
 
-const ACCEPTED = [
-  '--only',
-  'src/**',
-  '--semantics',
-  'timeout=deadline',
-  '--import-style',
-  'kit',
-  '--allow-node-mismatch',
-  '--no-install',
-  '--no-bench',
-];
+const ACCEPTED = ['--only', 'src/**', '--no-bench'];
 
 describe('upgrade --plan arguments', () => {
-  it('[UP-06] --plan asks for the text plan and --json for the JSON plan, in either order', () => {
+  it('[UPA-01] UP-06 --plan asks for the text plan and --json for the JSON plan, in either order', () => {
     expect(planOf(parseUpgradeArgs(['--plan']))).toBe('text');
     expect(planOf(parseUpgradeArgs(['--plan', '--json']))).toBe('json');
     expect(planOf(parseUpgradeArgs(['--json', '--plan']))).toBe('json');
   });
 
-  for (const [args, names] of CONFLICTS) {
-    it(`[UP-06] ${args.join(' ')} is a usage error that names the pair`, async () => {
-      const parsed = parseUpgradeArgs(args);
-
-      expect(parsed.ok).toBe(false);
-      for (const name of names) expect(messageOf(parsed)).toContain(name);
-      expect(messageOf(parsed)).not.toContain('Unknown option');
+  it('[UPA-02] UP-06 a conflict names both flags, exits 2 and writes nothing', async () => {
+    for (const [args, message] of CONFLICTS) {
+      expect(parseUpgradeArgs(args)).toStrictEqual({ kind: 'invalid', message });
 
       const command = commandRun();
-      const code = await main(['upgrade', ...args], command.io);
+      const code = await valueOfOp(main(['upgrade', ...args], command.io));
 
       expect(code).toBe(ExitCode.USAGE);
-      for (const name of names) expect(command.err.join('')).toContain(name);
-      expect(command.attempts).toEqual([]);
-    });
-  }
+      expect(command.err).toStrictEqual([`${message}\n`]);
+      expect(command.attempts).toStrictEqual([]);
+    }
+  });
 
-  it('[UP-06] the other upgrade options are accepted beside --plan', () => {
-    const parsed = parseUpgradeArgs(['--plan', ...ACCEPTED]);
-
-    expect(parsed).toMatchObject({
-      ok: true,
-      options: {
-        plan: 'text',
-        only: 'src/**',
-        timeout: 'deadline',
-        importStyle: 'kit',
-        allowNodeMismatch: true,
-        install: false,
-        bench: false,
-      },
+  it('[UPA-03] UP-06 the other upgrade options are accepted beside --plan', () => {
+    expect(parseUpgradeArgs(['--plan', ...ACCEPTED])).toStrictEqual({
+      kind: 'ok',
+      options: { ...DEFAULTS, plan: 'text', only: 'src/**', bench: false },
     });
   });
 
-  it('[UP-13] [regression] without --plan the options hold no plan member', () => {
-    const parsed = parseUpgradeArgs(ACCEPTED);
-
-    expect(parsed.ok).toBe(true);
-    expect(parsed.ok && 'plan' in parsed.options).toBe(false);
+  it('[UPA-04][regression] UP-13 without --plan the options hold no plan member', () => {
+    expect(parseUpgradeArgs(ACCEPTED)).toStrictEqual({
+      kind: 'ok',
+      options: { ...DEFAULTS, only: 'src/**', bench: false },
+    });
   });
 
-  it('[UP-15] the unknown-option message keeps its words and names --plan and --json', () => {
-    const message = messageOf(parseUpgradeArgs(['--nope']));
+  it('[UPA-05] UP-15 the unknown-option message names --plan and --json', () => {
+    expect(parseUpgradeArgs(['--nope'])).toStrictEqual({
+      kind: 'invalid',
+      message: unknownOption('--nope'),
+    });
+  });
 
-    expect(message).toContain('Unknown option: --nope.');
-    expect(message).toContain('for the options of upgrade');
-    expect(message).toContain('--plan');
-    expect(message).toContain('--json');
+  it('[UPA-06] UP-06 repeated switches stay switches and the glob is kept as supplied', () => {
+    for (const only of ['', 'src/a b/**', 'x\r\n']) {
+      expect(
+        parseUpgradeArgs(['--json', '--plan', '--plan', '--json', '--only', only]),
+      ).toStrictEqual({ kind: 'ok', options: { ...DEFAULTS, only, plan: 'json' } });
+    }
+    for (const flag of ['--plan=x', '--jsonx', '--plan\r\n']) {
+      expect(parseUpgradeArgs([flag])).toStrictEqual({
+        kind: 'invalid',
+        message: unknownOption(flag),
+      });
+    }
+    expect(parseUpgradeArgs(['--only', '--plan'])).toStrictEqual({
+      kind: 'invalid',
+      message: 'Option --only needs a value.',
+    });
   });
 });
