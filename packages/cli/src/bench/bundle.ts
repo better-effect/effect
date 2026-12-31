@@ -1,11 +1,11 @@
-import { op, panic } from '@better-effect/core';
+import { op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { attempt } from '../airlocks/attempt.ts';
-import type { Ports } from '../ports.ts';
+import type { Fs, Ports } from '../ports.ts';
 import { BenchError } from './types.ts';
 import type { Worktree } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -55,12 +55,78 @@ export function brotliSize(bytes: Uint8Array): number {
     .length;
 }
 
-async function findConfig(side: Worktree, ports: Ports): Promise<string | undefined> {
+const PREFERRED_CONDITIONS: readonly string[] = Object.freeze(['import', 'default', 'require']);
+
+const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
+  'src/index.ts',
+  'src/app.ts',
+  'src/main.ts',
+  'src/lambda.ts',
+  'src/handler.ts',
+  'src/server.ts',
+  'index.ts',
+]);
+
+const UNSAFE_STEMS: readonly string[] = Object.freeze(['', '.', '..', '__proto__']);
+
+async function configName(root: string, exists: Fs['exists']): Promise<string | undefined> {
   for (const name of CONFIG_NAMES) {
-    if (await ports.fs.exists(join(side.path, name))) return name;
+    if (await exists(join(root, name))) return name;
   }
   return undefined;
 }
+
+function targetConditions(target: Readonly<Record<string, unknown>>): readonly string[] {
+  const others = Object.keys(target).filter(
+    (key) => !PREFERRED_CONDITIONS.includes(key) && !/^(?:\.|types(?:@|$))/u.test(key),
+  );
+  return [...PREFERRED_CONDITIONS, ...others];
+}
+
+function exportTarget(value: unknown): string | undefined {
+  const pending = [value];
+  while (pending.length > 0) {
+    const target = pending.pop();
+    if (typeof target === 'string' && target.trim() !== '') return target;
+    if (isRecord(target)) {
+      pending.push(
+        ...targetConditions(target)
+          .map((key) => target[key])
+          .toReversed(),
+      );
+    }
+  }
+  return undefined;
+}
+
+function sourceOf(target: unknown): string | undefined {
+  if (typeof target !== 'string' || target.trim() === '') return undefined;
+  const stem = basename(target, extname(target));
+  const unsafe = UNSAFE_STEMS.includes(stem) || /[\\\r\n]/u.test(stem) || stem.includes('\0');
+  return unsafe ? undefined : `src/${stem}.ts`;
+}
+
+function manifestSources(manifest: unknown): readonly string[] {
+  if (!isRecord(manifest)) return [];
+  const { exports: exported, module: moduleField, main } = manifest;
+  const root = isRecord(exported) && Object.hasOwn(exported, '.') ? exported['.'] : exported;
+  return [exportTarget(root), moduleField, main].flatMap((target) => {
+    const source = sourceOf(target);
+    return source === undefined ? [] : [source];
+  });
+}
+
+const sourcesIn = (root: string, fs: Fs, exists: Fs['exists']): Op<readonly string[]> =>
+  op('sourcesIn')(async (): Promise<readonly string[]> => {
+    const manifestPath = join(root, 'package.json');
+    let mapped: readonly string[] = [];
+    if (await exists(manifestPath)) {
+      const text = await fs.readText(manifestPath);
+      const manifest = settleSync((): unknown => JSON.parse(text));
+      if (manifest.kind === 'ok') mapped = manifestSources(manifest.value);
+    }
+    return [...new Set([...mapped, ...CONVENTIONAL_ENTRIES])];
+  });
 
 const entriesOfConfig = (path: string) =>
   op('entriesOfConfig')(async (ctx): Promise<EntryMap | undefined> => {
@@ -83,7 +149,7 @@ const entriesOfConfig = (path: string) =>
 
 export const configEntries = (side: Worktree, ports: Ports): Op<EntryMap | undefined> =>
   op('configEntries')(async (ctx): Promise<EntryMap | undefined> => {
-    const config = await findConfig(side, ports);
+    const config = await configName(side.path, ports.fs.exists.bind(ports.fs));
     return config === undefined
       ? undefined
       : await ctx.use(entriesOfConfig(join(side.path, config)));
@@ -91,24 +157,25 @@ export const configEntries = (side: Worktree, ports: Ports): Op<EntryMap | undef
 
 export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
   op('readEntries')(async (ctx): Promise<EntryMap> => {
-    const config = await findConfig(side, ports);
+    const root = side.path;
+    const { fs } = ports;
+    const exists = fs.exists.bind(fs);
+    const config = await configName(root, exists);
     if (config !== undefined) {
-      const fromConfig = await ctx.use(entriesOfConfig(join(side.path, config)));
+      const fromConfig = await ctx.use(entriesOfConfig(join(root, config)));
       if (fromConfig !== undefined) return fromConfig;
     }
-    const manifestPath = join(side.path, 'package.json');
-    if (await ports.fs.exists(manifestPath)) {
-      const manifest = await attempt(async (): Promise<unknown> =>
-        JSON.parse(await ports.fs.readText(manifestPath)),
-      );
-      const main =
-        manifest.kind === 'ok' && isRecord(manifest.value) ? manifest.value['main'] : undefined;
-      if (typeof main === 'string' && main !== '') {
-        const name = basename(main, extname(main));
-        return { [name]: `src/${name}.ts` };
-      }
+    const sources = await ctx.use(sourcesIn(root, fs, exists));
+    for (const source of sources) {
+      if (await exists(join(root, source))) return { [basename(source, '.ts')]: source };
     }
-    return { index: 'src/index.ts' };
+    return panic(
+      new BenchError(
+        'entry/missing',
+        2,
+        `no entry found to bundle (tried the rslib config, package.json exports/module/main, ${sources.join(', ')})`,
+      ),
+    );
   });
 
 function failure(message: string): BenchError {
@@ -232,7 +299,7 @@ export const measureBundles = (
 ): Op<BundleSizes> =>
   op('measureBundles')(async (): Promise<BundleSizes> => {
     const ownScript = await ownScriptFor(side, options, ports);
-    const projectConfig = await findConfig(side, ports);
+    const projectConfig = await configName(side.path, ports.fs.exists.bind(ports.fs));
     const written: string[] = [];
     const write = async (name: string, text: string): Promise<void> => {
       const path = join(side.path, name);
