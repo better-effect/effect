@@ -429,4 +429,10 @@ describe('migration guide', () => {
     expect(line).toContain('When `x` is a call');
     expect(line).toContain('store the value in a `const` first');
   });
+
+  it('[MG-1557-1] the point on defaults names no source path of this repository', () => {
+    const points = pointsOfGuide();
+    expect(points).toHaveLength(5);
+    expect(points[1]).not.toContain('packages/');
+  });
 });
