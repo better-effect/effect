@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261231T212301Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "Plan gap: after the merge of main the upgrade fakes are in an unlisted file, abort.ts needs a line that red-scope refuses as logic in RED, and the CLI has no public API, so criteria 12-14 no longer hold. Nothing pushed.",
+  "verification": "gate-2-red-scope.log: packages/cli/src/upgrade/abort.ts:93 holds logic in a RED stub. Read on the merged tree: abortableStages lists each UpgradeStages member; support/upgrade-fakes.ts holds fakes(); cli/package.json exports only ./package.json; a file search shows no cli/etc/cli.api.md; preset-tiers.spec.ts imports presetRowIds. No test or type check was run by this worker.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "plan",
+      "row": "red-to-plan"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md",
+        "missing": "whether a plan-gap result after a failed gate is taken with no new change"
+      }
+    ]
+  }
+}
