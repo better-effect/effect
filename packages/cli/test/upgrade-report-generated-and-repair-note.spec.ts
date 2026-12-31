@@ -149,7 +149,7 @@ interface SiteView {
 }
 interface ReportView {
   summary: { byTarget: Record<string, number> };
-  generated: { airlocks: string[]; helpers: string[] };
+  generated: { airlocks: string[]; helpers: string[]; policies: unknown };
   files: { sites: SiteView[] }[];
 }
 
@@ -191,6 +191,7 @@ function viewOf(value: unknown): ReportView {
     generated: {
       airlocks: stringsOf(field(field(value, 'generated'), 'airlocks')),
       helpers: stringsOf(field(field(value, 'generated'), 'helpers')),
+      policies: field(field(value, 'generated'), 'policies'),
     },
     files: listOf(field(value, 'files')).map((file) => ({
       sites: listOf(field(file, 'sites')).map(siteOf),
@@ -244,9 +245,12 @@ describe('rule 1: a site is reported as generated only when its module was gener
       expect(sitesOf(out).map((s) => s.to.kind)).toStrictEqual(['better-effect', 'better-effect']);
       expect(out.report.summary.byTarget['generated']).toBe(0);
       expect(out.report.generated.airlocks).toStrictEqual([]);
+      expect(out.report.generated.helpers).toStrictEqual([]);
+      expect(out.report.generated.policies).toBe('src/policies.ts');
       expect(exists(out.dir, 'airlocks/unknown.ts')).toBe(false);
       expect(out.markdown).toContain('generated 0');
       expect(out.markdown).toContain('Airlocks: -');
+      expect(out.markdown).toContain('Policies: src/policies.ts');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

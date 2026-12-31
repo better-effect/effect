@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, rs } from '@rstest/core';
@@ -8,16 +7,18 @@ import type { CheckInteraction } from '../src/check/fix.ts';
 import type { PolishHarness } from '../src/polish.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import {
+  LATE_SOURCE,
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
+  expectRelativeBytes as expectBytes,
+  git,
+  head,
   makeProject,
   projectInfo,
-  readFileText,
   quietTscPorts,
 } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 
-const LATE_SOURCE = "import { Schedule } from 'effect/Schedule';\nexport const later = Schedule;\n";
 const DURATION_SOURCE = [
   "import { op } from '@better-effect/core';",
   "export const nap = op<{ errors: never }>('nap')(async ({ sleep }) => {",
@@ -30,10 +31,6 @@ const REPOSITORY_PACKAGE = JSON.stringify({
   name: 'fixture',
   dependencies: { '@better-effect/core': '1.0.0' },
 });
-
-function git(dir: string, ...args: readonly string[]): string {
-  return execFileSync('git', [...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
-}
 
 async function gitProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await makeProject({
@@ -88,14 +85,6 @@ const withoutMember = (member: 'realpath' | 'link'): Ports => ({
   ...quietTscPorts,
   fs: { ...quietTscPorts.fs, [member]: undefined },
 });
-
-const head = (dir: string): string => git(dir, 'rev-parse', 'HEAD').trim();
-
-async function expectBytes(dir: string, expected: Readonly<Record<string, string>>): Promise<void> {
-  for (const [file, text] of Object.entries(expected)) {
-    expect(await readFileText(dir, file), file).toBe(text);
-  }
-}
 
 const NEEDS_FIX = 'needs --fix';
 const NO_REALPATH = 'cannot confirm that paths stay inside the project';

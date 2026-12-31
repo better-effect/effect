@@ -10,6 +10,7 @@ import { isRecord } from './json-read.ts';
 import { linkWorkspace, makeProject, PACKAGES_DIR, readFileText, realPorts } from './project.ts';
 import { PACKAGES_STYLE, tscPath } from './templates-sql-cases.ts';
 import { PROBE } from './templates-transaction-probe.ts';
+import { policyFiles } from './policies.ts';
 
 export const LIBRARIES: readonly TransactionLibrary[] = ['kysely', 'drizzle'];
 export const PAGE = 'docs/migration/sql-transaction-airlocks.md';
@@ -138,6 +139,7 @@ const isPlayed = (value: unknown): value is Played =>
   isRecord(value) && Array.isArray(value['log']) && typeof value['kind'] === 'string';
 
 const templates = (): Readonly<Record<string, string>> => ({
+  ...policyFiles(),
   'airlocks/kysely.ts': textOf('kysely'),
   'airlocks/drizzle.ts': textOf('drizzle'),
   'airlocks/sql-failures.ts': sqlTemplate('sql-failures').text(PACKAGES_STYLE),

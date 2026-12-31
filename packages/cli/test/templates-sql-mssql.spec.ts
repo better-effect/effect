@@ -12,6 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { policyFiles } from './support/policies.ts';
 import {
   EXTENSIONS,
   FAILURES_ID,
@@ -62,6 +63,7 @@ function mssqlText(options: Parameters<Template['text']>[0]): string {
 
 async function probeProject(): Promise<string> {
   const dir = await makeProject({
+    ...policyFiles(),
     'package.json': '{"type":"module"}',
     'probe.ts': PROBE,
     [FAILURES_ID]: sqlTemplate('sql-failures').text(PACKAGES_STYLE),
@@ -109,7 +111,7 @@ describe('cli/templates-sql-mssql', () => {
   });
 
   it(
-    '[SQ-21] the generated files type-check under strict',
+    '[SQ-21] [regression] the generated files type-check under strict',
     async () => {
       const checked = await realPorts.exec.run(
         execPath,
@@ -123,7 +125,7 @@ describe('cli/templates-sql-mssql', () => {
   );
 
   it(
-    '[SQ-49] the generated airlock runs a failing call once and returns the typed failure',
+    '[SQ-49] [regression] the generated airlock runs a failing call once and returns the typed failure',
     async () => {
       const ran = await realPorts.exec.run(
         execPath,
