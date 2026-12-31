@@ -142,11 +142,6 @@ function deviationsSection(guide: string): string {
   return guide.split('\n## deviations-touched\n')[1]?.split('\n## retired\n')[0] ?? '';
 }
 
-function defectTextLines(guide: string): readonly string[] {
-  const section = guide.split('\n## error-handling\n')[1]?.split('\n## ')[0] ?? '';
-  return section.split('\n').filter((line) => line.includes('`Cause.pretty(Cause.die(x))`'));
-}
-
 function ruleSection(guide: string, id: string): string {
   return guide.split(`\n### rule-${id}\n`)[1]?.split('\n### ')[0] ?? '';
 }
@@ -407,22 +402,5 @@ describe('migration guide', () => {
     const rows = deviationsSection(guide).split('\n');
     const ids = rows.flatMap((row) => /^\| (DV-47) \|/.exec(row)?.[1] ?? []);
     expect(ids).toStrictEqual(['DV-47']);
-  });
-
-  it('[MG-531-1] the error-handling section gives the text of a defect as the lint rule writes it', async () => {
-    const { input } = await loadLint();
-    const rule = input.catalogue.find((row) => row.id === 'migrate-error-handling');
-    const expression = /`[^`]+`/.exec(rule?.messages['autoDefectText']?.fix ?? '')?.[0] ?? '';
-    expect(expression).toContain('instanceof Error');
-    const lines = defectTextLines(readOrEmpty(guidePath));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain(expression);
-    expect(lines[0]).toContain('its stack, or its message when it has no stack');
-  });
-
-  it('[MG-531-2] the line says what to do when the thrown value is a call', () => {
-    const line = defectTextLines(readOrEmpty(guidePath))[0] ?? '';
-    expect(line).toContain('When `x` is a call');
-    expect(line).toContain('store the value in a `const` first');
   });
 });

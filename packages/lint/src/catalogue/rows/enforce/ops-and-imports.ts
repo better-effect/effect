@@ -108,7 +108,7 @@ export const OP_AND_IMPORT_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'syntax-subset',
       fix: 'none',
-      engine: 'l1+l3',
+      engine: 'L1+L3',
       letter: 'S',
       messages: {
         repeatedPolicy: [

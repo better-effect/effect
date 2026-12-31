@@ -10,7 +10,7 @@ export const FAILURE_AND_DOC_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'l2',
+      engine: 'L2',
       letter: 'S',
       messages: {
         untypedFailure: [
@@ -29,7 +29,7 @@ export const FAILURE_AND_DOC_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'l2',
+      engine: 'L2',
       letter: 'R',
       messages: {
         undeclaredError: [
@@ -51,7 +51,7 @@ export const FAILURE_AND_DOC_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'types',
       fix: 'none',
-      engine: 'l2',
+      engine: 'L2',
       letter: 'S',
       messages: {
         leakyFailureBody: [
@@ -87,7 +87,7 @@ export const FAILURE_AND_DOC_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'l2',
+      engine: 'L2',
       letter: 'R',
       messages: {
         orphanPromise: [
