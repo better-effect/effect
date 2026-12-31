@@ -33,7 +33,7 @@ function director(runtime: MainRuntime): Op<number, ContributeExit> {
       const restart = restartOf(env) + 1;
       noteEvent('runner-becomes-supervisor', { restart, code: last.code });
       return ctx.use(
-        supervisorOf(runtime, parsed.value, { restart, last, heal: newHealState() }, false),
+        supervisorOf(runtime, parsed.value, { restart, last, heal: newHealState() }, undefined),
       );
     }
     if (done.kind === 'ok') return done.value;
