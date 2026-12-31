@@ -149,7 +149,7 @@ const SHARED_BODY: readonly string[] = Object.freeze([
   ` * ${DEPRECATED}`,
   ' */',
   'export function effectFromOp<A, E, R>(target: Op<A, E, R>, deps: R) {',
-  '  return callback((resume, signal) => {',
+  '  return callback((resume: (effect: ReturnType<typeof effectOfResult<A, E>>) => void, signal) => {',
   '    const settled = run(target, deps, { signal }).then((result) => {',
   '      resume(effectOfResult(result));',
   '    });',
