@@ -7,6 +7,7 @@ import { deferred, early, gate, untilAborted, watch } from './support/async.ts';
 import { detachOn, endWith, setup, tick } from './support/background.ts';
 import { reasonOf } from './support/outcomes.ts';
 import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 
 beforeEach(() => {
@@ -62,7 +63,7 @@ describe('wire/background: the order of disposal', () => {
     assertOk(await run(app));
     const cleanup = deferred<undefined>();
     await detach(async ({ signal }) => {
-      await Promise.allSettled([untilAborted(signal)]);
+      await rejectionOf(untilAborted(signal));
       await cleanup.promise;
       log.push('cleaned');
     });

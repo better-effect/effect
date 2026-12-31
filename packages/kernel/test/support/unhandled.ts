@@ -1,3 +1,6 @@
+import { settle } from '../../src/outcome.ts';
+import { ok } from '../../src/result.ts';
+
 export async function collectUnhandled(body: () => Promise<void>): Promise<unknown[]> {
   const seen: unknown[] = [];
   const record = (reason: unknown): void => {
@@ -32,5 +35,9 @@ export function settledProbe<T>(pending: Promise<T>): SettledProbe {
       done = true;
     }
   };
-  return { settled: Promise.allSettled([watch()]), isDone: () => done };
+  const settled = settle(async () => {
+    await watch();
+    return ok(undefined);
+  })({});
+  return { settled, isDone: () => done };
 }
