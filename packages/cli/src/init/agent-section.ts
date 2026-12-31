@@ -39,9 +39,9 @@ export function replaceSection(text: string, section: string): SectionEdit {
 }
 
 export function appendSection(text: string, section: string): string {
-  const lineEnd = lineEndOf(text);
+  if (text === '' || text === BYTE_ORDER_MARK) return `${text}${section}\n`;
+  const completed = text.endsWith('\n') ? text : `${text}${lineEndOf(text)}`;
+  const lineEnd = lineEndOf(completed);
   const block = `${section.replaceAll('\n', lineEnd)}${lineEnd}`;
-  if (text === '' || text === BYTE_ORDER_MARK) return `${text}${block}`;
-  const ended = text.endsWith('\n') ? text : `${text}${lineEnd}`;
-  return `${ended}${lineEnd}${block}`;
+  return `${completed}${lineEnd}${block}`;
 }

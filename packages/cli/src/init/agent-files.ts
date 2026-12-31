@@ -37,7 +37,7 @@ interface PlannedFile {
 
 interface Existing {
   readonly path: string;
-  readonly real: string;
+  readonly real: string | undefined;
 }
 
 interface Place {
@@ -148,7 +148,11 @@ const nearestExisting = (path: string, ports: Ports): Op<Existing> =>
     if (parent !== path && !(await ctx.use(fileExists(path, ports)))) {
       return ctx.use(nearestExisting(parent, ports));
     }
-    return { path, real: (await ports.fs.realpath?.(path)) ?? path };
+    const resolve = ports.fs.realpath;
+    return {
+      path,
+      real: resolve === undefined ? undefined : await resolve.call(ports.fs, path),
+    };
   });
 
 const createNew = (at: string, text: string, ports: Ports): Op<string> =>
@@ -162,7 +166,7 @@ const createNew = (at: string, text: string, ports: Ports): Op<string> =>
 const editExisting = (at: string, file: PlannedFile, ports: Ports): Op<string> =>
   op('editExisting')(async (ctx): Promise<string> => {
     const text = await ports.fs.readText(at);
-    if (text.includes('\uFFFD')) return kept('it is not UTF-8 text');
+    if (text.includes('\uFFFD') || text.includes('\0')) return kept('it is not UTF-8 text');
     const edit = replaceSection(text, file.section);
     if (edit.kind === 'broken') return kept('its better-effect markers are broken');
     if (edit.kind === 'same') return 'unchanged';
@@ -180,9 +184,38 @@ const installFile = (file: PlannedFile, place: Place): Op<string> =>
     const { cwd, ports, root } = place;
     const at = join(cwd, file.path);
     const { path, real } = await ctx.use(nearestExisting(at, ports));
-    if (root !== undefined && !isInside(real, root)) return kept('a link leads out of the project');
+    if (root === undefined || real === undefined) {
+      return kept('containment cannot be verified');
+    }
+    if (!isInside(real, root)) return kept('a link leads out of the project');
     if (path !== at) return ctx.use(createNew(at, file.whole, ports));
     return ctx.use(editExisting(real, file, ports));
+  });
+
+const sharedSkillAndAgent = (
+  cwd: string,
+  ports: Ports,
+  files: readonly PlannedFile[],
+): Op<ReadonlySet<string>> =>
+  op('sharedSkillAndAgent')(async (ctx): Promise<ReadonlySet<string>> => {
+    const resolve = ports.fs.realpath;
+    if (resolve === undefined) return new Set<string>();
+    const byReal = new Map<string, PlannedFile[]>();
+    for (const file of files) {
+      const at = join(cwd, file.path);
+      if (!(await ctx.use(fileExists(at, ports)))) continue;
+      const real = await resolve.call(ports.fs, at);
+      const group = byReal.get(real);
+      if (group === undefined) byReal.set(real, [file]);
+      else group.push(file);
+    }
+    const shared = new Set<string>();
+    for (const group of byReal.values()) {
+      const mixesRoles = group.some((file) => file.isSkill) && group.some((file) => !file.isSkill);
+      if (!mixesRoles) continue;
+      for (const file of group) shared.add(file.path);
+    }
+    return shared;
   });
 
 const writeAgentFiles = (cwd: string, ports: Ports, lines: string[]): Op<void> =>
@@ -195,12 +228,16 @@ const writeAgentFiles = (cwd: string, ports: Ports, lines: string[]): Op<void> =
     for (const { name, entries } of found) {
       lines.push(`init: harness = ${name} (evidence: ${entries.join(', ')})`);
     }
+    const files = plannedFiles(found);
+    const shared = await ctx.use(sharedSkillAndAgent(cwd, ports, files));
     const root =
       ports.fs.realpath === undefined
         ? undefined
         : (await ctx.use(nearestExisting(cwd, ports))).real;
-    for (const file of plannedFiles(found)) {
-      const outcome = await ctx.use(installFile(file, { cwd, ports, root }));
+    for (const file of files) {
+      const outcome = shared.has(file.path)
+        ? kept('a skill and an agent file are the same file')
+        : await ctx.use(installFile(file, { cwd, ports, root }));
       lines.push(`init: agent file ${file.path} = ${outcome}`);
     }
   });
