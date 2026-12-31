@@ -1,0 +1,53 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T18:56:27.975Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-307/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 4,
+    "failedTests": 0,
+    "passedTests": 4,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 174,
+    "build": 84,
+    "tests": 90
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/agent-skill.spec.ts :: agent skill > [ASG-01] the committed skill matches the agent guide
+- test/agent-skill.spec.ts :: agent skill > [ASG-02] the skill has front matter, one section, absolute links and no audit @DL-31
+- test/agent-skill.spec.ts :: agent skill > [ASG-03] a guide with no audit heading is an error that names the file
+- test/agent-skill.spec.ts :: agent skill > [ASG-04] a stale skill is an error that names the command
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261231T184537Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED round 4: 15 new cases in agent-file-rights.spec.ts fail ([IAF-12] to [IAF-21]) on today's behaviour or the createTextLikeOp stub. [AW-09] to [AW-11] and [UPAB-28] pass and are tagged [regression]. init-agent-files.spec.ts has a new test helper only.",
+  "verification": "Read inputs/test-report-r2.md, run on d2b8bb71 with the specs uncommitted: agent-file-rights 15/15 failed, atomic-write 13/13, upgrade-abort 28/28 and init-agent-files 11/11 passed. Criteria 11: [IAF-12]/[IAF-17] saw mode 0644 not 0600, [IAF-13] 'section added' not the kept note, [IAF-15]/[IAF-16] NotImplemented. Criterion 8: [IAF-14] no stopped cause. Criterion 12: [IAF-19] 'section added'. Criterion 13: [IAF-20]/[IAF-21] zero createTextLike calls; [AW-09]-[AW-11], [UPAB-28] pass. Criteria 1-3 and 5-7: [IAF-01]-[IAF-11] pass. Criterion 4 waits for CI; criterion 9 ([ASG-01]-[ASG-04]) was not run. After that run I added one line to [IAF-18] (assert the member is there); I did not run it. In the run [IAF-18] failed with a TypeError because nodeFs has no createTextLike. The cli:typecheck log of the same tree shows exit 0, cli:lint 0 errors, tools:changed-lint 15 files and 0 findings.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "d2b8bb71baf9f1d1b281cc9f41fef174eb9d607c",
+    "message": "test(cli): agent file rights red"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md"
+    ],
+    "offPath": []
+  }
+}
