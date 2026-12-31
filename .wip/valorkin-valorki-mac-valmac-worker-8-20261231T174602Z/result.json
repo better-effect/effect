@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261231T174602Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #1708 as a five-file process update. The runner frees the expired claim, the supervisor reports it and first RED links the exact lease to the fetched head. The #1625 chronology shows why a newer lease by the same writer survives.",
+  "verification": "Read #1708, #1704, the #1625 question, answer and first RED report in inputs/issue-1625-comments.json, and the three search results (1 closed result, 0 open decision matches, 1 open issue). The report places the new claim at 10:03 UTC before the 10:30 answer about the 03:07 expiry. The director omitted the raw claim markers. Checked DL-219, DL-279, DL-462 and DL-597, the holder, hanging-session, RED and P11 rules, and the runner's claim.ts, markers.ts, inputs.ts, branch-inputs.ts, result-schema.ts, effect-check.ts and transitions.ts. The release identifies the old run. The proposed linked issue comment carries the starting SHA because releasedLine has no head field. The plan preserves branch and ownership checks, addresses W08 and includes manual checks for all criteria. inputs/plan-base-check.txt exited 1 for the missing Base line with no changed path. The plan supplies dc498b2feedd9a895503da93a0a5d0e3ce6b2dab from inputs/measurements.md. inputs/changed-lint.txt reports no eligible file and no run. No patch, tests or gates ran on the proposed text. Body sizes 20242 and 813 bytes.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/tasks/run-a-sweep.md",
+      "ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/responsibilities/sessions/collect-the-state.md",
+      "ze-factory/docs/runner/claims.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md",
+      "ai-sdlc/responsibilities/sessions/write-the-sweep-note.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/team-tools/runner.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/responsibilities/red/open-the-draft-pr.md",
+      "ai-sdlc/responsibilities/sessions/name-a-stuck-run.md",
+      "ai-sdlc/responsibilities/sessions/report-a-hanging-session.md",
+      "ai-sdlc/common-knowledge/staffing/observer-reports.md",
+      "ai-sdlc/common-knowledge/healing/signs.md",
+      "ai-sdlc/setup/vcs.md",
+      "ai-sdlc/common-knowledge/tracker/reading-the-state.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/setup/tracker.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/responsibilities/red/commit-the-tests.md",
+      "ai-sdlc/responsibilities/green/open-the-pr-without-tests.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/tracker/inputs-before-execution.md",
+      "ai-sdlc/responsibilities/red/finish-a-missed-hand-off.md",
+      "ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/common-knowledge/claiming/runs-and-slots.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/setup/build.md",
+      "ai-sdlc/responsibilities/open-pr/note-a-second-process-pr.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "inputs/issue.md",
+        "missing": "I26, I27, W08 and P11 are historical row names. Located the current holder, sweep, runner takeover and process PR rules."
+      },
+      {
+        "kind": "search",
+        "file": "inputs/linked-issues/1625.md",
+        "missing": "The body omits the same-writer claim chronology required by acceptance 3."
+      },
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md",
+        "missing": "The runner release names the old run but has no head field. Checked the RED inputs and result contract to plan a linked issue note for the first RED starting head."
+      }
+    ]
+  }
+}
