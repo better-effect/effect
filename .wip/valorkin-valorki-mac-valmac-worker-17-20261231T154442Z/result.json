@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261231T154442Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Revised #1258 for plan round 6 at 50324d3a. Tie generated imports to actual Rational edits, suppress duplicate pipe-step reports, and propagate incomplete project scans before writes. Included probe patches, regression and retry coverage, and the exhaustive doc sample in RED.",
+  "verification": "Read #1258, plan review 5, WIP and main at 50324d3a, including D1 DL-606, mapping, import scan/plan, pipe classification, CLI project, generation, codemod and report readers. inputs/plan-base-check.txt exited 0 on the incoming plan. inputs/changed-lint.txt found 3/37. inputs/target-runs/r1-1-tools-changed-lint.log, r2-1 and r3-1 show 2, 1, then 0 findings on 14 patched files (final exit 0).\n1. Pricing code gains named imports once. inputs/test-report-r2-2.md passed 27/27 including four paired-edit trials with supplied sites. Real visitor and CLI RAT-11/12/16 pending.\n2. Keep unsafe uses with one report per offending pipe step. Same probe passed mapped, unmapped, wrapped and receiver controls. Full RAT-26/27 pending.\n3. Addition yields 5/6 for 1/2 plus 1/3. #2782 expectations mapped to FRG-03–07. Arithmetic unrun.\n4. Two-file use requires both functions or no write on scan error. inputs/test-report-r1-3.md, r2-3 and r3-2 passed 11/11 listing cases each including failure/recovery. Generator FRG-11/13–16 pending.\n5. Keep user edits as present. Read createGenerated, FRG-02 pending.\n6. OS-15 generated target follows report-sites.ts. inputs/test-report-r1-2.md passed 7/8 mapping cases. FM-08 printed planned hash against old pin. RAT-18/19 pending.\n7. Six unrelated files unchanged. r1-2 passed 23/23 probes and 68/68 legacy import cases. RAT-29/30 pin lint and CLI.\n8. Final trial lint clean. Full PR gates and red-proof unrun.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
