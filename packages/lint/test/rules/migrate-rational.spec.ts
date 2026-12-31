@@ -235,13 +235,35 @@ const names: InvalidCase[] = [
   ),
   left(
     '[RAT-07-7] RAT-07: an enum with the generated type name blocks',
-    lines(HEADER, 'enum Fraction { Value }', SAFE),
+    lines(HEADER, 'enum Fraction { Value }', 'let price: Rational.Rational;', SAFE),
     [mixed('the file’s own name Fraction')],
   ),
   left(
     '[RAT-07-8] RAT-07: a namespace with the generated type name blocks',
-    lines(HEADER, 'namespace Fraction { export const value = 1; }', SAFE),
+    lines(
+      HEADER,
+      'namespace Fraction { export const value = 1; }',
+      'let price: Rational.Rational;',
+      SAFE,
+    ),
     [mixed('the file’s own name Fraction')],
+  ),
+  rewritten(
+    '[RAT-07-9] RAT-07: an enum collision does not block a value-only use',
+    lines(HEADER, 'enum Fraction { Value }', SAFE),
+    lines(HEADER, values('absFraction'), 'enum Fraction { Value }', 'const s = absFraction(x);'),
+    auto('absFraction'),
+  ),
+  rewritten(
+    '[RAT-07-10] RAT-07: a namespace collision does not block a value-only use',
+    lines(HEADER, 'namespace Fraction { export const value = 1; }', SAFE),
+    lines(
+      HEADER,
+      values('absFraction'),
+      'namespace Fraction { export const value = 1; }',
+      'const s = absFraction(x);',
+    ),
+    auto('absFraction'),
   ),
 ];
 
@@ -294,22 +316,22 @@ const noMember: InvalidCase[] = [
   left(
     '[RAT-20] the module bound to a constant has one report',
     lines(HEADER, 'const R = Rational;', SAFE),
-    [kept, shape],
+    [shape, kept],
   ),
   left(
     '[RAT-20-1] RAT-20: the module passed to a call has one report',
     lines(HEADER, 'f(Rational);', SAFE),
-    [kept, shape],
+    [shape, kept],
   ),
   left(
     '[RAT-20-2] RAT-20: the module exported by name has one report',
     lines(HEADER, 'export { Rational };', SAFE),
-    [kept, shape],
+    [shape, kept],
   ),
   left(
     '[RAT-20-3] RAT-20: a computed member of the module has one report',
     lines(HEADER, 'Rational[name](a, b);', SAFE),
-    [kept, shape],
+    [shape, kept],
   ),
 ];
 

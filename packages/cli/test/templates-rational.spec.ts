@@ -224,6 +224,8 @@ describe('cli/templates-rational', () => {
   outcome(() => f.absFraction(make(-3n, 7n))),
   outcome(() => f.addFractions(make(2n ** 60n + 1n, 1n), make(1n, 1n))),
   outcome(() => f.multiplyFractions(make(9007199254740993n, 2n), make(2n, 3n))),
+  outcome(() => f.addFractions(make(1n, 2n), make(1n, 2n))),
+  outcome(() => f.subtractFractions(make(1n, 2n), make(1n, 2n))),
 ]`),
     ).toStrictEqual(
       outcomes([
@@ -239,6 +241,8 @@ describe('cli/templates-rational', () => {
         '3/7',
         '1152921504606846978/1',
         '3002399751580331/1',
+        '1/1',
+        '0/1',
       ]),
     );
   });
@@ -298,17 +302,17 @@ describe('cli/templates-rational', () => {
     expect(
       await behaviour(`[
   ...['areFractionsEqual', 'isFractionLessThan', 'isFractionLessThanOrEqualTo', 'isFractionGreaterThan', 'isFractionGreaterThanOrEqualTo'].map((name) =>
-    [[make(-1n, 2n), make(-1n, 3n)], [make(-2n, 4n), make(-1n, 2n)], [make(-1n, 3n), make(-1n, 2n)]].map(([a, b]) => f[name](a, b))),
+    [[make(-1n, 2n), make(-1n, 3n)], [make(-2n, 4n), make(-1n, 2n)], [make(-1n, 3n), make(-1n, 2n)], [make(9007199254740992n, 1n), make(9007199254740993n, 1n)], [make(9007199254740993n, 1n), make(9007199254740992n, 1n)]].map(([a, b]) => f[name](a, b))),
   [make(0n, 1n), make(-1n, 2n), make(1n, 2n)].map((value) => f.isFractionZero(value)),
   [make(-1n, 2n), make(0n, 1n), make(1n, 2n)].map((value) => f.signOfFraction(value)),
 ]`),
     ).toStrictEqual(
       outcomes([
-        [false, true, false],
-        [true, false, false],
-        [true, true, false],
-        [false, false, true],
-        [false, true, true],
+        [false, true, false, false, false],
+        [true, false, false, true, false],
+        [true, true, false, true, false],
+        [false, false, true, false, true],
+        [false, true, true, false, true],
         [true, false, false],
         [-1, 0, 1],
       ]),
@@ -570,6 +574,9 @@ describe('cli/templates-rational', () => {
       await exportsOf(dir, 'all.ts'),
       await exportsOf(dir, 'none.ts'),
     ]).toStrictEqual([exported(['addFractions']), exported(ALL_NAMES), exported([])]);
+    expect(/^export (?:interface|type) Fraction\b/m.test(await readFileText(dir, 'none.ts'))).toBe(
+      true,
+    );
     expect(() => textOf({ names: null })).toThrow();
     expect(() => textOf({ names: 5 })).toThrow();
     expect(() => textOf({ names: new Set([5]) })).toThrow();
@@ -650,12 +657,17 @@ describe('cli/templates-rational', () => {
       ],
     ];
     const results: unknown[] = [];
-    for (const [source] of rows) {
+    for (const [index, [source]] of rows.entries()) {
       const { dir, generated } = await generate(
         { 'package.json': '{"type":"module"}', 'src/input.ts': source },
         ['src/input.ts'],
       );
       results.push(generated.length === 0 ? 'none' : await exportsOf(dir));
+      if (index === 6) {
+        expect(/^export (?:interface|type) Fraction\b/m.test(await readFileText(dir, ID))).toBe(
+          true,
+        );
+      }
     }
     expect(results).toStrictEqual(
       rows.map(([, names]) => (names === 'none' ? 'none' : exported(names))),
