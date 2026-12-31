@@ -9,7 +9,7 @@ export const row: CatalogueRow = Object.freeze(
     needs: 'syntax',
     goal: '`Promise.allSettled` collects several results; it never stands in for a `catch` around one call (#2703)',
     fix: 'none',
-    engine: 'L1',
+    engine: 'l1',
     presets: [],
     docRow: '#2703',
     host: ['oxlint'],

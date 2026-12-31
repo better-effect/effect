@@ -109,7 +109,7 @@ export const OUTCOME_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      engine: 'L1+L3',
+      engine: 'l1+l3',
       letter: 'R',
       messages: {
         duplicateTag: [
@@ -280,7 +280,7 @@ export const OUTCOME_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'S',
       messages: {
         tagOnData: [

@@ -9,7 +9,7 @@ export const row: CatalogueRow = Object.freeze(
     needs: 'syntax',
     goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
     fix: 'none',
-    engine: 'L1',
+    engine: 'l1',
     presets: [],
     host: ['oxlint'],
     status: 'built',
