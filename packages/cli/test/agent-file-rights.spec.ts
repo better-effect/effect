@@ -179,11 +179,44 @@ describe('access rights of agent files', () => {
     for (const broken of [{ createTextLike: refuse }, { rename: refuse }]) {
       const root = folderWith({ 'CLAUDE.md': RULES });
       chmodSync(join(root, 'CLAUDE.md'), 0o600);
-      const { stopped } = await init(root, portsWith(broken));
+      const { lines, stopped } = await init(root, portsWith(broken));
       expect(errorMessage(stopped?.cause)).toBe('disk full');
+      expect(fileLines(lines)).toContain(note(CLAUDE_SKILL, 'written'));
       expect(textOf(root, 'CLAUDE.md')).toBe(RULES);
       expect(modeOf(join(root, 'CLAUDE.md'))).toBe(0o600);
       expect(readdirSync(root).filter((name) => name.includes('.be-tmp-'))).toStrictEqual([]);
+      expect(textOf(root, CLAUDE_SKILL)).toBe(PACKAGED);
+    }
+  });
+
+  it("[IAF-24] a rejected exclusive create leaves another writer's file alone", async () => {
+    for (const competing of [false, true]) {
+      const root = folderWith({ 'CLAUDE.md': RULES });
+      const error = Object.assign(new Error(competing ? 'file exists' : 'create failed'), {
+        code: competing ? 'EEXIST' : 'EIO',
+      });
+      const sentinel = "another writer's file";
+      const created: string[] = [];
+      const removed: string[] = [];
+      const ports = portsWith({
+        createTextLike: async (temp) => {
+          created.push(temp);
+          if (competing) writeFileSync(temp, sentinel, { flag: 'wx' });
+          return Promise.reject(error);
+        },
+        remove: async (path) => {
+          removed.push(path);
+          await nodeFs.remove(path);
+        },
+      });
+
+      const { stopped } = await init(root, ports);
+
+      expect(created).toHaveLength(1);
+      expect(stopped?.cause).toBe(error);
+      expect(textOf(root, 'CLAUDE.md')).toBe(RULES);
+      expect(removed).toStrictEqual([]);
+      if (competing) expect(readFileSync(created[0]!, 'utf8')).toBe(sentinel);
     }
   });
 
@@ -316,4 +349,18 @@ describe('the skill of a detected harness', () => {
       }
     });
   }
+});
+
+it('[IAF-25] [regression] a standalone Codex project gets an agent section', async () => {
+  const root = folderWith({ 'AGENTS.md': '' });
+  const { stopped } = await init(root, portsWith());
+  const agents = textOf(root, 'AGENTS.md');
+  const start = '<!-- better-effect:start -->';
+  const end = '<!-- better-effect:end -->';
+
+  expect(stopped).toBeUndefined();
+  expect(agents.split(start)).toHaveLength(2);
+  expect(agents.split(end)).toHaveLength(2);
+  expect(agents.startsWith(`${start}\n`)).toBe(true);
+  expect(agents.endsWith(`\n${end}\n`)).toBe(true);
 });
