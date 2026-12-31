@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, readlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { causeOf, run } from '@better-effect/core';
+import { cancellation } from '@better-effect/kernel/internal';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import { ExitCode } from '../src/exit-codes.ts';
@@ -557,10 +558,17 @@ const failureText = (reason: string): string => `plan: the run on the copy faile
 
 type Point = 'copy' | 'first scan' | 'second scan';
 
-async function cancelledAt(point: Point): Promise<void> {
+interface Cancelled {
+  readonly outcome: unknown;
+  readonly reason: Error;
+  readonly before: unknown;
+  readonly after: unknown;
+}
+
+async function cancelledAt(point: Point): Promise<Cancelled> {
   const sample = await project();
   const before = await snapshot(sample);
-  const controller = new AbortController();
+  const controller = cancellation();
   const reason = new Error(`stopped during the ${point}`);
   let reported = false;
   const stopWhen = (hit: boolean): void => {
@@ -587,8 +595,12 @@ async function cancelledAt(point: Point): Promise<void> {
 
   const result = await run(runPlan(options, ports, 'json', { signal: controller.signal }));
 
-  expect(result.kind === 'ok' ? result.value : causeOf(result), point).toBe(reason);
-  expect(await snapshot(sample), point).toStrictEqual(before);
+  return {
+    outcome: result.kind === 'ok' ? result.value : causeOf(result),
+    reason,
+    before,
+    after: await snapshot(sample),
+  };
 }
 
 describe('upgrade --plan when the run on the copy fails', () => {
@@ -692,9 +704,13 @@ describe('upgrade --plan when the run on the copy fails', () => {
   it(
     '[UPLN-19] UP-10 a cancellation while copying or scanning keeps its reason and drops the copy',
     async () => {
-      await cancelledAt('copy');
-      await cancelledAt('first scan');
-      await cancelledAt('second scan');
+      const points: readonly Point[] = ['copy', 'first scan', 'second scan'];
+      for (const point of points) {
+        const { outcome, reason, before, after } = await cancelledAt(point);
+
+        expect(outcome, point).toBe(reason);
+        expect(after, point).toStrictEqual(before);
+      }
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -736,10 +752,10 @@ describe('upgrade --plan when the run on the copy fails', () => {
       const sample = await project();
       const before = await snapshot(sample);
 
-      const [first, second] = await Promise.all([
-        planOf(await optionsFor(sample.dir)),
-        planOf(await optionsFor(sample.dir)),
-      ]);
+      const one = await optionsFor(sample.dir);
+      const other = await optionsFor(sample.dir);
+
+      const [first, second] = await Promise.all([planOf(one), planOf(other)]);
 
       expect(field(first.plan, 'files')).toStrictEqual(CHANGES);
       expect(second).toStrictEqual(first);
