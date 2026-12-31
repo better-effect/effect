@@ -36,13 +36,14 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 50;
+const ENTRY_NAME_COUNT = 51;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
   ['AIRLOCK_RETRY_FACTOR', 'number'],
   ['AIRLOCK_RETRY_MAX_DELAY', 'number'],
   ['AIRLOCK_RETRY_TIMES', 'number'],
+  ['DEFAULT_ABANDON_ON_ABORT', 'boolean'],
   ['DEFAULT_ABANDON_AFTER', 'number'],
   ['DEFAULT_ATTEMPT', 'number'],
   ['DEFAULT_CLOCK', 'object'],
@@ -61,6 +62,7 @@ const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
   ['AIRLOCK_RETRY_FACTOR', 'airlock'],
   ['AIRLOCK_RETRY_MAX_DELAY', 'airlock'],
   ['AIRLOCK_RETRY_TIMES', 'airlock'],
+  ['DEFAULT_ABANDON_ON_ABORT', 'airlock'],
   ['AbandonedWork', 'scope'],
   ['DEFAULT_ABANDON_AFTER', 'scope'],
   ['DEFAULT_ON_EXIT', 'scope'],
@@ -112,6 +114,7 @@ const WAVE_A_NAMES = [
   'AIRLOCK_RETRY_MAX_DELAY',
   'AIRLOCK_RETRY_TIMES',
   'AbandonedWork',
+  'DEFAULT_ABANDON_ON_ABORT',
   'DEFAULT_ABANDON_AFTER',
   'DEFAULT_ATTEMPT',
   'DEFAULT_CLOCK',
@@ -164,7 +167,7 @@ function moduleURL(path: string): string {
 }
 
 describe('core/index', () => {
-  it('[regression] the entry exports exactly the 50 runtime names', async () => {
+  it('[regression] the entry exports exactly the 51 runtime names', async () => {
     const keys = Object.keys(await entryNamespace()).toSorted();
     expect(keys).toStrictEqual([...WAVE_A_NAMES].toSorted());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
@@ -238,6 +241,7 @@ describe('core/index', () => {
       ['AIRLOCK_RETRY_MAX_DELAY', 2000],
       ['AIRLOCK_RETRY_TIMES', 3],
       ['DEFAULT_ABANDON_AFTER', Infinity],
+      ['DEFAULT_ABANDON_ON_ABORT', false],
       ['DEFAULT_ATTEMPT', 1],
       ['DEFAULT_CONCURRENCY', 'unbounded'],
       ['DEFAULT_DETACH_GRACE', 30000],

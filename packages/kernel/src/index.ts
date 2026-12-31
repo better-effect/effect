@@ -57,6 +57,7 @@ export {
 export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, runMain } from './run-main.ts';
 export type { MainArgs, MainContext, MainOptions, MainSignal } from './run-main.ts';
 export {
+  DEFAULT_ABANDON_ON_ABORT,
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,
   AIRLOCK_RETRY_MAX_DELAY,
