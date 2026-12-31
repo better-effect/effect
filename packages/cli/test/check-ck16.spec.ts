@@ -6,7 +6,7 @@ import { nodeFs } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
 import type { CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
-import type { JsonRecord } from './support/json-read.ts';
+import { hasFields, isListOf, isString, readJson } from './support/json-read.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
@@ -77,8 +77,8 @@ async function upgraded(sourceText: string): Promise<string> {
   const ports: Ports = {
     ...realPorts,
     git: {
-      isClean: async () => true,
-      headSha: async () => 'abc1234',
+      isClean: () => Promise.resolve(true),
+      headSha: () => Promise.resolve('abc1234'),
     },
   };
   expect(
@@ -109,15 +109,9 @@ const messageOf = (name: 'all' | 'wire' | 'airlock'): string => {
     wire: "onBuildFailure: 'keep'",
     airlock: 'retryOnError: false',
   }[name];
-  return (
-    '`' +
-    name +
-    '(` was written by the last upgrade without `' +
-    option.split(':')[0] +
-    '`, so it does not keep the behaviour of Effect. Add `' +
-    option +
-    '` to its options.'
-  );
+  const marker = String.fromCharCode(96);
+  const optionName = { all: 'concurrency', wire: 'onBuildFailure', airlock: 'retryOnError' }[name];
+  return `${marker}${name}(${marker} was written by the last upgrade without ${marker}${optionName}${marker}, so it does not keep the behaviour of Effect. Add ${marker}${option}${marker} to its options.`;
 };
 
 describe('check CK-16 without a finding', () => {
@@ -259,17 +253,23 @@ describe('check CK-16 with a finding', () => {
     expect(
       linesOf(await valueOfOp(check(await projectInfo(dir), OPTIONS, realPorts))),
     ).toStrictEqual([]);
-    const broken = migrated.replace(/,\s*\{\s*concurrency:\s*1\s*\}/gu, '');
+    const broken = migrated.replaceAll(/,\s*\{\s*concurrency:\s*1\s*\}/gu, '');
     expect(broken).not.toBe(migrated);
     expect(broken.match(/concurrency:\s*1/gu)).toBeNull();
-    const report = JSON.parse(await readFileText(dir, REPORT_PATH)) as {
-      files: { file: string; sha256After: string }[];
-    };
-    const file = report.files.find((entry) => entry.file === PAY);
-    expect(file).toBeDefined();
-    if (file === undefined) throw new Error('upgrade report has no migrated source record');
-    file.sha256After = createHash('sha256').update(broken).digest('hex');
-    await writeTree(dir, { [PAY]: broken, [REPORT_PATH]: JSON.stringify(report) });
+    const report = readJson(
+      await readFileText(dir, REPORT_PATH),
+      hasFields({ files: isListOf(hasFields({ file: isString, sha256After: isString })) }),
+      'upgrade report',
+    );
+    expect(
+      report.files.filter((entry) => entry.file === PAY).map(({ file }) => file),
+    ).toStrictEqual([PAY]);
+    const files = report.files.map((entry) =>
+      entry.file === PAY
+        ? { ...entry, sha256After: createHash('sha256').update(broken).digest('hex') }
+        : entry,
+    );
+    await writeTree(dir, { [PAY]: broken, [REPORT_PATH]: JSON.stringify({ ...report, files }) });
     const result = await valueOfOp(check(await projectInfo(dir), OPTIONS, realPorts));
     expect(findingsOf(result)).toStrictEqual([
       { rule: 'CK-16', file: PAY, line: 2, message: messageOf('all') },
