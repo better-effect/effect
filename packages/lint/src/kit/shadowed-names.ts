@@ -1,4 +1,19 @@
 import type { Fix, Scope, SourceCode, Variable } from '@oxlint/plugins';
+import {
+  createSourceFile,
+  forEachChild,
+  isBindingElement,
+  isExpressionWithTypeArguments,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isParameter,
+  isTypeAliasDeclaration,
+  isTypeNode,
+  isVariableDeclaration,
+  ScriptKind,
+  ScriptTarget,
+} from 'typescript';
+import type { Node as TsNode } from 'typescript';
 import { asRecord } from './ast.ts';
 import { hidesValueAt } from './emitted-names.ts';
 import { importedNames } from './imports.ts';
@@ -17,12 +32,7 @@ const TYPE_TOKEN = Object.freeze(
   /=>|[<>]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/.*/u,
 );
 const NO_VALUE_DEFINITIONS: ReadonlySet<string> = new Set(['ImportBinding', 'Type']);
-const NESTING: ReadonlyMap<string, number> = new Map([
-  ['{', 1],
-  ['[', 1],
-  ['}', -1],
-  [']', -1],
-]);
+const SCRIPT_KINDS: readonly ScriptKind[] = Object.freeze([ScriptKind.TS, ScriptKind.TSX]);
 
 function copiesOf(text: string, part: string): number {
   const startsAsWord = IDENTIFIER_AT_START.test(part);
@@ -116,71 +126,81 @@ function isHiddenFrom(sourceCode: SourceCode, name: string, fix: Fix): boolean {
   });
 }
 
-function destructuredMembers(list: string): readonly string[] {
-  const members: string[] = [];
-  let member = '';
-  let depth = 0;
-  for (const [token] of list.matchAll(
-    /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|[\s\S]/gu,
+interface Span {
+  readonly fix: Fix;
+  readonly written: readonly [number, number];
+}
+
+interface Rewrite {
+  readonly text: string;
+  readonly spans: readonly Span[];
+}
+
+function rewriteOf(source: string, fixes: readonly Fix[]): Rewrite {
+  const spans: Span[] = [];
+  let text = '';
+  let copied = 0;
+  for (const fix of fixes.toSorted(
+    ({ range: left }, { range: right }) => left[0] + left[1] - right[0] - right[1],
   )) {
-    const step = NESTING.get(token) ?? 0;
-    depth += Math.min(step, 0);
-    if (step < 0 && depth === 0) break;
-    if (depth === 1 && token === ',') {
-      members.push(member);
-      member = '';
-    } else if (depth > 0) {
-      member += token;
-    }
-    depth += Math.max(step, 0);
+    const [from, to] = fix.range;
+    text += source.slice(copied, from);
+    spans.push({ fix, written: [text.length, text.length + fix.text.length] });
+    text += fix.text;
+    copied = to;
   }
-  return [...members, member];
+  return { text: `${text}${source.slice(copied)}`, spans };
 }
 
-function parameterNames(parameters: string): readonly string[] {
-  const names = parameters.trimStart().startsWith('{')
-    ? destructuredMembers(parameters).map((member) =>
-        member.replace(/=[\s\S]*$/u, '').replace(/^[^:]*:/u, ''),
-      )
-    : parameters.replace(/[:=?][\s\S]*$/u, '').split(',');
-  return names.map((name) => name.trim());
+const isTypeOnly = (node: TsNode): boolean =>
+  isInterfaceDeclaration(node) ||
+  isTypeAliasDeclaration(node) ||
+  (isTypeNode(node) && !isExpressionWithTypeArguments(node));
+
+const declaresValue = (node: TsNode, name: string): boolean =>
+  (isParameter(node) || isVariableDeclaration(node) || isBindingElement(node)) &&
+  isIdentifier(node.name) &&
+  node.name.text === name;
+
+function bindingStarts(text: string, kind: ScriptKind, name: string): readonly number[] {
+  const file = createSourceFile('fix.ts', text, ScriptTarget.Latest, false, kind);
+  const starts: number[] = [];
+  const visit = (node: TsNode): void => {
+    if (isTypeOnly(node)) return;
+    if (declaresValue(node, name)) starts.push(node.getStart(file));
+    forEachChild(node, visit);
+  };
+  forEachChild(file, visit);
+  return starts;
 }
 
-function bindingsOf(text: string, name: string): number {
-  const parameters = [...text.matchAll(/\(([^()]*)\)\s*(?:=>|\{)/gu)].flatMap(([, list = '']) =>
-    parameterNames(list),
+function countWithin(starts: readonly number[], [from, to]: readonly [number, number]): number {
+  return starts.filter((start) => start >= from && start < to).length;
+}
+
+function bindsItself(
+  source: string,
+  rewrite: Rewrite,
+  name: string,
+  { fix, written }: Span,
+): boolean {
+  return SCRIPT_KINDS.some(
+    (kind) =>
+      countWithin(bindingStarts(rewrite.text, kind, name), written) >
+      countWithin(bindingStarts(source, kind, name), fix.range),
   );
-  const declared = [
-    ...text.matchAll(/(?<![\p{ID_Continue}$.])(?:const|using)\s+([\p{ID_Continue}$]+)/gu),
-  ].map(([, constant]) => constant);
-  return [...parameters, ...declared].filter((bound) => bound === name).length;
-}
-
-function bindsItself(sourceCode: SourceCode, name: string, { range, text }: Fix): boolean {
-  const [from, to] = range;
-  let replaced = sourceCode.text.slice(from, to);
-  let written = text;
-  const longestFirst = sourceCode
-    .getAllComments()
-    .toSorted((left, right) => right.value.length - left.value.length);
-  for (const comment of longestFirst) {
-    const [open, close] = comment.range;
-    if (open < from || close > to) continue;
-    const spelling = sourceCode.text.slice(open, close);
-    replaced = replaced.replaceAll(spelling, () => ' ');
-    written = written.replaceAll(spelling, () => ' ');
-  }
-  return bindingsOf(written, name) > bindingsOf(replaced, name);
 }
 
 export function writesShadowedName(sourceCode: SourceCode, fixes: readonly Fix[]): boolean {
+  const rewrite = rewriteOf(sourceCode.text, fixes);
   return [...importedNames(sourceCode.ast)].some(
     ([name, { source }]) =>
       source.startsWith(BETTER_EFFECT_SCOPE) &&
-      fixes.some(
-        (fix) =>
-          mentionEnds(fix.text, name).length > 0 &&
-          (isHiddenFrom(sourceCode, name, fix) || bindsItself(sourceCode, name, fix)),
+      rewrite.spans.some(
+        (span) =>
+          mentionEnds(span.fix.text, name).length > 0 &&
+          (isHiddenFrom(sourceCode, name, span.fix) ||
+            bindsItself(sourceCode.text, rewrite, name, span)),
       ),
   );
 }
