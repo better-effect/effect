@@ -9,7 +9,7 @@ export const row: CatalogueRow = Object.freeze(
     needs: 'syntax',
     goal: 'A project that says it uses `zod/mini` imports zod only from `zod/mini` (DL-104)',
     fix: 'none',
-    engine: 'L1',
+    engine: 'l1',
     presets: ['recommended', 'strict'],
     docRow: 'D1 DL-104 and DL-150',
     host: ['oxlint'],
