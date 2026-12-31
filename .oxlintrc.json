@@ -480,6 +480,14 @@
             "taskMap"
           ],
           "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
+          "packages/sync/src/topic.ts": [
+            "PublishOptions",
+            "Subscription",
+            "TOPIC_DEFAULTS",
+            "Topic",
+            "TopicOptions",
+            "topic"
+          ],
           "packages/test/src/expect.ts": ["TestAssertionError", "assertFailure", "assertOk"],
           "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
@@ -592,6 +600,8 @@
     "@better-effect/no-race-with-sleep": "warn",
     "@better-effect/no-settled-as-catch": "warn",
     "@better-effect/no-unchecked-path": "error",
+    "@better-effect/no-zod-classic-in-mini": "error",
+    "@better-effect/prefer-zod-mini": ["warn", { "validator": "zod/mini" }],
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
@@ -1041,6 +1051,14 @@
                 "taskMap"
               ],
               "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
+              "packages/sync/src/topic.ts": [
+                "PublishOptions",
+                "Subscription",
+                "TOPIC_DEFAULTS",
+                "Topic",
+                "TopicOptions",
+                "topic"
+              ],
               "packages/test/src/expect.ts": ["TestAssertionError", "assertFailure", "assertOk"],
               "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
@@ -1521,6 +1539,14 @@
                 "taskMap"
               ],
               "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
+              "packages/sync/src/topic.ts": [
+                "PublishOptions",
+                "Subscription",
+                "TOPIC_DEFAULTS",
+                "Topic",
+                "TopicOptions",
+                "topic"
+              ],
               "packages/test/src/expect.ts": ["TestAssertionError", "assertFailure", "assertOk"],
               "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
