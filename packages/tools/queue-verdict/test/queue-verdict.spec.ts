@@ -366,10 +366,10 @@ describe('queue-verdict', () => {
       expect(outcome.code).toBe(EXIT_UNREADABLE);
       expect(outcome.lines).toHaveLength(2);
       const missing = outcome.lines.find((line) =>
-        line.includes(`queue-verdict: PR #${String(assignment.missing)} `),
+        line.startsWith(`queue-verdict: PR #${String(assignment.missing)} `),
       );
       const unread = outcome.lines.find((line) =>
-        line.includes(`queue-verdict: PR #${String(assignment.unreadable)} `),
+        line.startsWith(`queue-verdict: PR #${String(assignment.unreadable)} `),
       );
       expect(missing).toContain('found: none');
       expect(unread).toContain('cannot be read');
