@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261231T173113Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED for #1559: R10-01 to R10-07 fail on the processTemplate stub, R10-08 fails on the missing command page. TR-13 counts 21 recipes and passes.",
+  "verification": "Read inputs/test-report-r2.md: templates-process.spec.ts 7 of 7 failed with NotImplemented ([R10-01] to [R10-07]); templates-process-docs.spec.ts [R10-08] failed with AssertionError, expected [] to strictly equal ['command-airlock.md']; tested-reuse.spec.ts 14 of 14 passed; generate.spec.ts 11 of 15 and recipe-conventions.spec.ts 1 of 25 ([RTC-12]) failed with NotImplemented from the stub. Scenarios: success with a warning returns both streams (R10-02); exit 23 gives CommandFailed once (R10-03); abort of a live child returns the reason after the reap (R10-05); missing executable (R10-04); already aborted run (R10-06); file written, compiled, edit kept, kit imports (R10-01, R10-07); guide to page (R10-08). The cases that stop on the stub were read on against the planned behaviour; no GREEN run proves their expected values. The full check has not run.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "6544e5c1f3515a96dda4b3191abbec957fe04fbc",
+    "message": "test(cli): process red"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": true, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}

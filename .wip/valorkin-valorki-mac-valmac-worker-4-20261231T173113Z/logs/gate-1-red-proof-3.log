@@ -1,0 +1,63 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T17:52:07.428Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-1559/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 14,
+    "failedTests": 0,
+    "passedTests": 14,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 30902,
+    "build": 26,
+    "tests": 30876
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- scripts/test/tested-reuse.spec.ts :: tested-reuse checks > [TR-01] tested packages and recipes pass and each package is listed once
+- scripts/test/tested-reuse.spec.ts :: tested-reuse checks > [TR-02] a published package without a runnable case is reported
+- scripts/test/tested-reuse.spec.ts :: tested-reuse checks > [TR-03] a recipe counts only when a cli case name contains its id
+- scripts/test/tested-reuse.spec.ts :: tested-reuse checks > [TR-04] a private package is neither checked nor counted
+- scripts/test/tested-reuse.spec.ts :: tested-reuse checks > [TR-05] a manifest that is no object with a name is reported and the rest is checked
+- scripts/test/tested-reuse.spec.ts :: tested-reuse checks > [TR-06] a package whose listing failed is listed as failed, not as untested
+- scripts/test/tested-reuse.spec.ts :: tested-reuse command > [TR-07] a tested workspace passes with a summary line
+- scripts/test/tested-reuse.spec.ts :: tested-reuse command > [TR-08] [regression] untested items are printed in path order and fail the run
+- scripts/test/tested-reuse.spec.ts :: tested-reuse command > [TR-09] a setup failure exits 2 and says that nothing was checked
+- scripts/test/tested-reuse.spec.ts :: tested-reuse command > [TR-10] an argument is refused with the usage line
+- scripts/test/tested-reuse.spec.ts :: tested-reuse command > [TR-14] the shipped command reads the cli registry and fails on a recipe no case names
+- scripts/test/tested-reuse.spec.ts :: tested-reuse runner > [TR-11] only the cases the runner would run are collected
+- scripts/test/tested-reuse.spec.ts :: tested-reuse runner > [TR-12] a runner that cannot collect gives no listing
+- scripts/test/tested-reuse.spec.ts :: tested-reuse runner > [TR-13] [regression] the repository state of the cli and sync packages is reported as it is
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
