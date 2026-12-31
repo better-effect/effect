@@ -379,13 +379,24 @@ const MESSAGES: Readonly<Record<ModuleStateMessageId, string>> = Object.freeze({
 });
 
 export const noModuleState: CreateOnceRule = {
-  meta: Object.freeze({
+  meta: {
     type: 'problem',
     fixable: 'code',
     docs: Object.freeze({ description: 'Require every module-level value to be immutable' }),
-    schema: Object.freeze([]),
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          publicExports: {
+            type: 'object',
+            additionalProperties: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
     messages: MESSAGES,
-  }),
+  },
   createOnce(context) {
     return {
       Program(program): void {

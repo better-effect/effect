@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { airlock, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
@@ -18,7 +19,15 @@ export interface ModuleStateFlags {
   readonly plugin: string | undefined;
   readonly glob: string | undefined;
   readonly ignores: readonly string[];
+  readonly publicExports?: string | undefined;
 }
+
+export type PublicExportNames = Readonly<Record<string, readonly string[]>>;
+
+export const loadPublicExports: (
+  file: string,
+  root: string,
+) => Promise<Result<PublicExportNames, ScriptIoError>> = notImplemented;
 
 const SCRIPT_IO = Object.freeze(
   airlock({
