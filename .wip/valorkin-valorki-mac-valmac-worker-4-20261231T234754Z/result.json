@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261231T234754Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "implement-a-change",
+  "summary": "No file changed. The approved plan edits only two ai-sdlc process files, and the issue holds no request or approval of a person for that process change. Asked the owner to approve the two files or to edit them.",
+  "cause": "The plan changes only process paths (ai-sdlc/common-knowledge/limits.md, ai-sdlc/responsibilities/sessions/write-the-sweep-note.md). roles-and-permissions.md 'Process changes' needs a person's request or an APPROVED BY A PERSON or ANSWER marker on #2254. There is none.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/responsibilities/sessions/write-the-sweep-note.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+        "missing": "Denied: the edit of the two process files of the plan, with no request of a person. The file says outcome failed for a denied operation; the work order says blocked for a call that only a person makes. Used blocked."
+      }
+    ]
+  }
+}
