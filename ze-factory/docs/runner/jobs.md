@@ -156,6 +156,32 @@ The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. W
 - A process PR, a sync PR, a fork, a PR of a stranger and a PR to another base get none of these three writes.
 - A pass moves at most 10 items. It writes the list `pulls.json` and the event `pr-care-list` with the counts.
 
+## The heal job
+
+Code finds the signs of a sick process in the open issues that have a stage label and a change in the last 7 days. It reads the comments of an issue again only when the issue changed. The job writes nothing on GitHub. A pass of the code runs each hour. A model session starts only for a hit that is new or worse, and 4 hours after the start of the last session at the earliest, also when that session failed. One session gets at most 10 hits, in the input file `hits.json`. A new escalation or a broken gate waits too, so it waits up to 5 hours.
+
+A run is one TRACE comment of a trusted login. A run that ended as `stopped` or `ownership-lost` does not count. The window is 72 hours.
+
+| Sign                                                  | Limit                                                         |
+| ----------------------------------------------------- | ------------------------------------------------------------- |
+| `too-many-runs`                                       | more than 5 runs in one stage (`jobOptions.heal.runsInStage`) |
+| `escalation`                                          | the newest ask is `NEEDS-HUMAN escalation`                    |
+| `repeated-failure`                                    | 3 failed or blocked runs in one stage                         |
+| `expired-claims`                                      | 3 expired claims in 7 days                                    |
+| `two-states`                                          | 4 moves in each direction between two stages                  |
+| `two-stage-labels`, `unknown-stage`, `marker-missing` | the state now                                                 |
+| `lone-claim-ref`                                      | a claim ref with no CLAIM marker in two passes                |
+
+The stage of a hit is the stage of its runs, also when the issue is in another stage now. When two stages are over a limit, the one with the newest run counts. A hit also holds the newest `cause:` line of the runs in its stage.
+
+One gate that stops failed or blocked runs of 3 issues is a hit of its own.
+
+A long claim is a live claim of more than 2 hours with the same commit for 1 hour and no newer comment. A slow run that ends well looks the same, so one or two of them are no hit. Three or more that no session had yet are one hit together, in the list `claims`. A claim with `head=none` never counts. A closed issue with an open PR stands only in the summary of a pass with no session.
+
+A hit that a completed pass had comes again when it has a new sign, a loop or failures in another stage, or a new escalation. It also comes again at the next step: 6, 11, 21 and 41 runs, or 3, 6, 12 and 24 issues of a gate. The summary counts the hits that wait for the next session and the issues that a cut pass did not read. A hit of an issue that was not read has no `comment`: the pass cannot know if the comment stands already, so the model writes none. The store of the job holds the counted runs and what was sent. It holds no text of an issue except the first line of a comment of the job and the `cause:` line of a run, cut to 200 characters.
+
+With `jobOptions.heal.weeklyPart` true, the model also gets the weekly part once in 7 days. The option is off by default.
+
 ## The polish job
 
 Code reads the trace notes and counts them for each process page. The model gets only the pages with the most trouble, in `pages.json`. The code part writes nothing on GitHub and nothing in the repository. With no page no model session starts.
