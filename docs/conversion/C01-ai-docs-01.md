@@ -1144,7 +1144,16 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 ```ts reference
 const retryableOnly = ({ attempt, error }: { attempt: number; error?: HttpError }) =>
   error?.retryable ? Math.min(250 * 2 ** (attempt - 1), 10_000) : undefined;      // undefined = stop
-const loadUser = retry(fetchUserProfile("user-123"), { times: 5, policy: jitter(retryableOnly), onAttempt: (e) => log.debug("Retrying after " + e.error?.status) });
+const loadUser = retry(fetchUserProfile("user-123"), {
+  times: 5,
+  policy: jitter(retryableOnly),
+  onAttempt: (event) => {
+    if (event.kind === 'failure' && event.delay !== undefined) {
+      const { attempt, step, stepAttempt } = event.position;
+      log.debug({ attempt, step, stepAttempt, duration: event.duration, status: event.error.status, delay: event.delay });
+    }
+  },
+});
 const polling = repeat(poll, { delay: 30_000 });
 const backoff = exponential({ base: 200 });
 ```
@@ -1164,7 +1173,7 @@ const backoff = exponential({ base: 200 });
 | `retryBackoffWithLimit` | const | package | `retry(op, { times: 6, policy: exponential({ base: 250 }) })` | `Schedule.max` of exponential and `recurs(6)` keeps going while both continue: the retry limit is `times`. |
 | `keepTryingUpToTwoSeconds` | const | platform | `({ attempt }) => Math.min(500 * 2 ** (attempt - 1), 2_000)` | Same as `Schedule#min` (C09): continue while either continues, shorter delay: that is a delay capped at 2 s that never stops. The name suggests a 2 s budget; for a time budget use `maxElapsed(policy, 2_000)`. |
 | `retryableOnly` | const | package | `({ attempt, error }: { attempt: number; error?: HttpError }) => error?.retryable ? 200 * 2 ** (attempt - 1) : undefined` | Same as `Schedule#while`: the predicate is the `undefined` branch. Value-based variant: `retryIf`. |
-| `instrumentedRetrySchedule` | const | open | `retry(op, { policy: retryableOnly, onAttempt: (e) => log.debug("Retrying after " + e.error?.status + ": " + e.error?.message) })` | Q-C01-03: does the `onAttempt` info carry the upcoming delay (upstream logs "next retry in N ms")? `onAttempt` itself is N-C09-01. |
+| `instrumentedRetrySchedule` | const | package | `retry(op, { times: 5, policy: retryableOnly, onAttempt: (event) => { if (event.kind === 'failure' && event.delay !== undefined) log.debug({ attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.duration, message: event.error.message, delay: event.delay }); } })` | Q-C01-03 is answered by DL-375: a `failure` event carries the upcoming `delay` in ms, `undefined` when no retry follows. `onAttempt` itself is N-C09-01. |
 
 ## You already have this
 
