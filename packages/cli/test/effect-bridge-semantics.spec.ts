@@ -284,7 +284,7 @@ describe('cli/effect-bridge-semantics', () => {
       expect(
         runProbe(
           dir,
-          `import assert from 'node:assert/strict';\nimport { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\nlet finalized = false;\nconst effect = Effect[${JSON.stringify(callback)}]((resume) => { controller.signal.addEventListener('abort', () => resume(Effect.interrupt()), { once: true }); return Effect[${JSON.stringify(callback)}]((finish) => { setTimeout(() => { finalized = true; finish(Effect.succeed(undefined)); }, 5); }); });\nconst pending = opFromEffect(effect, { errors: [] })({}, { signal: controller.signal });\ncontroller.abort('stop');\nconst result = await pending;\nassert.equal(result.kind, 'aborted');\nassert.equal(finalized, true);\nprocess.stdout.write('ok');`,
+          `import assert from 'node:assert/strict';\nimport { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\nlet finalized = false;\nconst effect = Effect[${JSON.stringify(callback)}]((resume) => { controller.signal.addEventListener('abort', () => resume(Effect.interrupt), { once: true }); return Effect[${JSON.stringify(callback)}]((finish) => { setTimeout(() => { finalized = true; finish(Effect.succeed(undefined)); }, 5); }); });\nconst pending = opFromEffect(effect, { errors: [] })({}, { signal: controller.signal });\ncontroller.abort('stop');\nconst result = await pending;\nassert.equal(result.kind, 'aborted');\nassert.equal(finalized, true);\nprocess.stdout.write('ok');`,
         ),
       ).toBe('ok');
     },
@@ -310,11 +310,11 @@ describe('cli/effect-bridge-semantics', () => {
         [
           `import assert from 'node:assert/strict';`,
           `import { op } from '@better-effect/core';`,
-          `import { calls, compound } from 'effect';`,
+          `import { calls, compound, reads } from 'effect';`,
           `import { effectFromOp, opFromEffect } from './${DEFAULT_BRIDGE_FILE}';`,
           `const fromOp = new Set();`,
           `const fromEffect = new Set();`,
-          `const take = (into) => { for (const name of calls) into.add(name); calls.length = 0; };`,
+          `const take = (into, source = calls) => { for (const name of source) into.add(name); source.length = 0; };`,
           `calls.length = 0;`,
           `const outcomes = [`,
           `  op('ok')(async () => 1),`,
@@ -335,6 +335,7 @@ describe('cli/effect-bridge-semantics', () => {
           `aborter.abort('stop');`,
           `await abortedRun;`,
           `take(fromOp);`,
+          `take(fromOp, reads);`,
           `const error = new Error('listed');`,
           `const success = { run: async () => ({ _tag: 'Success', value: 1 }) };`,
           `const causes = [[{ _tag: 'Fail', error }], [{ _tag: 'Die', defect: error }], [{ _tag: 'Fail', error }, { _tag: 'Die', defect: error }, { _tag: 'Interrupt' }]];`,

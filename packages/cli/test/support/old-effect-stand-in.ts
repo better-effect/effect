@@ -63,6 +63,7 @@ function standInSource(major: 3 | 4): string {
       : 'match: track("Exit.match", (exit, handlers) => exit._tag === "Success" ? handlers.onSuccess(exit.value) : handlers.onFailure(exit.cause)),';
   return `
 export const calls = [];
+export const reads = [];
 const track = (name, run) => (...args) => { calls.push(name); return run(...args); };
 const cause = (reasons) => ({ reasons });
 const succeed = (value) => ({ _tag: 'Success', value });
@@ -114,7 +115,7 @@ const Effect = {
   succeed: track('Effect.succeed', succeed),
   fail: track('Effect.fail', (error) => failCause(error)),
   die: track('Effect.die', (defect) => dieCause(defect)),
-  interrupt: track('Effect.interrupt', () => interruptCause(undefined)),
+  get interrupt() { reads.push('Effect.interrupt'); return interruptCause(undefined); },
   runPromiseExit: track('Effect.runPromiseExit', async (effect, options) => finish(effect, options)),
 };
 const Cause = {
@@ -155,7 +156,7 @@ export declare const Effect: {
   readonly succeed: (value: unknown) => unknown;
   readonly fail: (error: unknown) => unknown;
   readonly die: (defect: unknown) => unknown;
-  readonly interrupt: () => unknown;
+  readonly interrupt: unknown;
   readonly runPromiseExit: (effect: unknown, options?: { readonly signal?: AbortSignal }) => Promise<Exit>;
 };
 export declare const Cause: { ${causeReader} };
