@@ -55,7 +55,7 @@ const BASE_ROW: CatalogueRow = {
   severity: 'warn',
   needs: 'syntax',
   fix: 'none',
-  engine: 'L1',
+  engine: 'l1',
   presets: ['recommended', 'strict'],
   messages: {},
   status: 'built',
@@ -179,7 +179,7 @@ describe('[presets] generated presets', () => {
   it('[presets] recommended-type-checked holds the type rows of recommended and strict-type-checked the type rows of strict', () => {
     const typedRows = CATALOGUE.filter(
       (r) =>
-        r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed' && r.engine !== 'L3',
+        r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed' && r.engine !== 'l3',
     );
     const inRecommended = typedRows.filter((r) => r.presets.includes('recommended'));
     expect(inRecommended).toHaveLength(4);
@@ -326,7 +326,7 @@ describe('[presets] generated presets', () => {
     }
   });
 
-  it('[presets] a plain tier has the rule entry and the TypeScript-only entry', () => {
+  it('[presets][regression] a plain tier has the rule entry and the TypeScript-only entry', () => {
     const plain = PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined);
     expect(plain).not.toHaveLength(0);
     for (const name of plain) {
@@ -382,7 +382,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
     expect(Object.keys(result['strict'] ?? {})).toStrictEqual([fullId('s-only')]);
   });
 
-  it('[presets] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
+  it('[presets][regression] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
     const result: NamedPresets = buildPresets([
       syntheticRow(
         'third-party-rule',
@@ -397,7 +397,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
     }
   });
 
-  it('[presets] a flagged row (no presets) is in no preset', () => {
+  it('[presets][regression] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
     const built = Object.entries(result);
     expect(built).not.toHaveLength(0);
