@@ -1,4 +1,19 @@
 import type { Fix, Scope, SourceCode, Variable } from '@oxlint/plugins';
+import {
+  createSourceFile,
+  forEachChild,
+  isBindingElement,
+  isExpressionWithTypeArguments,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isParameter,
+  isTypeAliasDeclaration,
+  isTypeNode,
+  isVariableDeclaration,
+  ScriptKind,
+  ScriptTarget,
+} from 'typescript';
+import type { Node as TsNode } from 'typescript';
 import { asRecord } from './ast.ts';
 import { hidesValueAt } from './emitted-names.ts';
 import { importedNames } from './imports.ts';
@@ -17,6 +32,7 @@ const TYPE_TOKEN = Object.freeze(
   /=>|[<>]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/.*/u,
 );
 const NO_VALUE_DEFINITIONS: ReadonlySet<string> = new Set(['ImportBinding', 'Type']);
+const SCRIPT_KINDS: readonly ScriptKind[] = Object.freeze([ScriptKind.TS, ScriptKind.TSX]);
 
 function copiesOf(text: string, part: string): number {
   const startsAsWord = IDENTIFIER_AT_START.test(part);
@@ -110,12 +126,81 @@ function isHiddenFrom(sourceCode: SourceCode, name: string, fix: Fix): boolean {
   });
 }
 
+interface Span {
+  readonly fix: Fix;
+  readonly written: readonly [number, number];
+}
+
+interface Rewrite {
+  readonly text: string;
+  readonly spans: readonly Span[];
+}
+
+function rewriteOf(source: string, fixes: readonly Fix[]): Rewrite {
+  const spans: Span[] = [];
+  let text = '';
+  let copied = 0;
+  for (const fix of fixes.toSorted(
+    ({ range: left }, { range: right }) => left[0] + left[1] - right[0] - right[1],
+  )) {
+    const [from, to] = fix.range;
+    text += source.slice(copied, from);
+    spans.push({ fix, written: [text.length, text.length + fix.text.length] });
+    text += fix.text;
+    copied = to;
+  }
+  return { text: `${text}${source.slice(copied)}`, spans };
+}
+
+const isTypeOnly = (node: TsNode): boolean =>
+  isInterfaceDeclaration(node) ||
+  isTypeAliasDeclaration(node) ||
+  (isTypeNode(node) && !isExpressionWithTypeArguments(node));
+
+const declaresValue = (node: TsNode, name: string): boolean =>
+  (isParameter(node) || isVariableDeclaration(node) || isBindingElement(node)) &&
+  isIdentifier(node.name) &&
+  node.name.text === name;
+
+function bindingStarts(text: string, kind: ScriptKind, name: string): readonly number[] {
+  const file = createSourceFile('fix.ts', text, ScriptTarget.Latest, false, kind);
+  const starts: number[] = [];
+  const visit = (node: TsNode): void => {
+    if (isTypeOnly(node)) return;
+    if (declaresValue(node, name)) starts.push(node.getStart(file));
+    forEachChild(node, visit);
+  };
+  forEachChild(file, visit);
+  return starts;
+}
+
+function countWithin(starts: readonly number[], [from, to]: readonly [number, number]): number {
+  return starts.filter((start) => start >= from && start < to).length;
+}
+
+function bindsItself(
+  source: string,
+  rewrite: Rewrite,
+  name: string,
+  { fix, written }: Span,
+): boolean {
+  return SCRIPT_KINDS.some(
+    (kind) =>
+      countWithin(bindingStarts(rewrite.text, kind, name), written) >
+      countWithin(bindingStarts(source, kind, name), fix.range),
+  );
+}
+
 export function writesShadowedName(sourceCode: SourceCode, fixes: readonly Fix[]): boolean {
+  const rewrite = rewriteOf(sourceCode.text, fixes);
   return [...importedNames(sourceCode.ast)].some(
     ([name, { source }]) =>
       source.startsWith(BETTER_EFFECT_SCOPE) &&
-      fixes.some(
-        (fix) => mentionEnds(fix.text, name).length > 0 && isHiddenFrom(sourceCode, name, fix),
+      rewrite.spans.some(
+        (span) =>
+          mentionEnds(span.fix.text, name).length > 0 &&
+          (isHiddenFrom(sourceCode, name, span.fix) ||
+            bindsItself(sourceCode.text, rewrite, name, span)),
       ),
   );
 }
