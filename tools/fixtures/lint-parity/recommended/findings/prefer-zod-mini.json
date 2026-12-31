@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/prefer-zod-mini",
+    "file": "src/prefer-zod-mini.ts",
+    "line": 1,
+    "col": 1
+  }
+]

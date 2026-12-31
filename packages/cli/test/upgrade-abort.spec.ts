@@ -609,6 +609,25 @@ describe('upgrade abort: the temporary file of a write', () => {
     expectAbortRecord(w);
   });
 
+  it('[UPAB-28] [regression] a parent abort during record creation removes the temporary file', async () => {
+    const w = formatterWorld([], []);
+    const controller = cancellation();
+    const t = abortInCreate(w, RECORD, controller);
+    const parent = op('parent')(async (ctx): Promise<ExitCode> =>
+      ctx.use(upgrade({ ...FAKE_BASE, stages: fakes().stages }, t.ports, { signal: ctx.signal })),
+    );
+
+    const ended = await run(parent, {}, { signal: controller.signal });
+    const leftovers = [...w.files.keys()].filter((path) => path.includes(ATOMIC_TEMP_SUFFIX));
+
+    expect(ended.kind).toBe('aborted');
+    expect(ended.kind === 'ok' ? undefined : causeOf(ended)).toBe(STOP);
+    expect(t.removed).toStrictEqual([tempOf(t.created, RECORD)]);
+    expect(t.renamed.filter((path) => path === RECORD)).toHaveLength(1);
+    expect(leftovers).toStrictEqual([]);
+    expectAbortRecord(w);
+  });
+
   it('[UPAB-21] [regression] a temporary name that is taken leaves the other file alone', async () => {
     const w = formatterWorld([], []);
     const t = tempFiles(w, async (path, content) => {
