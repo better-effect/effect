@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T225513Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amended #307 for both code review findings and the plan gap on #5590. RED covers hard links and cleanup failures, including failed recovery writes. GREEN preserves file identity and carries the combined error into the portable abort record while retaining the rejection reason.",
+  "verification": "Read issue #307, PR #5590 at 1058f07675, review 6, plan gap, diff, D1 and #4933. inputs/plan-base-check.txt exited 1 on the old body. Checked README, manifest and init stage (#2966, #5488) and #5824's pipeline update. Refreshed Base to abdb81fcde. inputs/changed-lint.txt showed one main finding already addressed by tempFor.\nAC1 Claude gets one section and skill only (IAF-01, DG-15). AC2 rerun preserves text and one section (IAF-02/03). AC3 no harness gives a note only (IAF-04). AC4 inputs/pr-checks.json shows functional checks and Gates passed on the PR, approval and aggregate checks still pending. AC5 evidence precedes PATH (IAF-05/11). AC6 harness-specific files and stable Cursor reruns (IAF-05/06/25). AC7 unsafe files kept (IAF-07–09). AC8 project failures stop and PATH failures skip (IAF-10/11/14/29). AC9 stale guide names generator (ASG-01–04). AC10 callers work in cli:test. AC11 private edits preserve rights or stay untouched (IAF-12–18/22). AC12 aliases retain links and bytes (IAF-26–34). AC13 abort removes once or reports both causes and relative path with original rejection (UPAB-29–34).\ninputs/test-report-r2.md RED failed 7/31 rights and 2/34 abort as expected. inputs/test-report-r2-3.md full trial on 3a67871126 passed 31, 34, 11, 13, 18 and 8. inputs/target-runs/r2-2-cli-typecheck.log and r2-4-cli-typecheck.log exited 0. r2-5-tools-changed-lint.log on Base reported 22 files, 0 findings. r2-6-cli-test.log passed 2945/2945 on the scratch merge. Revised trials supersede r1's TS2769 and five lint findings.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
