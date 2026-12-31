@@ -32,14 +32,8 @@
   {
     "rule": "@better-effect/no-zod-classic-in-mini",
     "file": "src/zod-classic-in-mini.ts",
-    "line": 8,
-    "col": 34
-  },
-  {
-    "rule": "@better-effect/no-zod-classic-in-mini",
-    "file": "src/zod-classic-in-mini.ts",
     "line": 9,
-    "col": 50
+    "col": 34
   },
   {
     "rule": "@better-effect/no-zod-classic-in-mini",
@@ -51,18 +45,24 @@
     "rule": "@better-effect/no-zod-classic-in-mini",
     "file": "src/zod-classic-in-mini.ts",
     "line": 11,
+    "col": 50
+  },
+  {
+    "rule": "@better-effect/no-zod-classic-in-mini",
+    "file": "src/zod-classic-in-mini.ts",
+    "line": 13,
     "col": 46
   },
   {
     "rule": "@better-effect/no-zod-classic-in-mini",
     "file": "src/zod-classic-in-mini.ts",
-    "line": 12,
+    "line": 14,
     "col": 32
   },
   {
     "rule": "@better-effect/no-zod-classic-in-mini",
     "file": "src/zod-classic-in-mini.ts",
-    "line": 12,
+    "line": 14,
     "col": 43
   }
 ]
