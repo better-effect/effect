@@ -348,7 +348,7 @@ describe('tested-reuse runner', () => {
       const report = testedReuse(reader, rstestLister(RUNNER, REPO_ROOT), recipes);
       expect(report.failed).toEqual([]);
       expect(report.packages).toBe(2);
-      expect(report.recipes).toBe(21);
+      expect(report.recipes).toBe(22);
       expect(report.problems).toEqual([]);
     },
   );
