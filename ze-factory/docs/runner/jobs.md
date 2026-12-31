@@ -150,7 +150,28 @@ The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. W
 - The same marker comes once for each head of a PR. So an item goes back again only after a push. Put an item back by hand and it stays there.
 - A failed check is one that failed, timed out or did not start. The verdict, the job `CI` and a cancelled run do not count: the marker names the job that failed.
 - A PR with no open issue gets one comment. A process PR, a sync PR and a fork get none.
+- The job writes `Closes #<n>` on the first line of a PR body when the body names one open issue for sure: the closing line stands lower, a line starts with a closing word and the number, or the branch is `issue-<n>` and the body does not name the issue. A line in a code block or in an HTML comment does not count.
+- It takes the issue of a PR into `stage:plan` only when nothing is left to read: no stage, no excluded label, no open blocker, no trusted comment, and no word that names a person or holds the work in the title or the body. Else the list says `for-a-person`. The labels `process`, `owner-merge` and `system-change` do not stop it, and the list of words is short. So the sure way to keep an issue is `kind:person-built` or a comment. The job sets the label once for each PR: it notes the PR in its store. When a person takes `stage:plan` off, it stays off. When the note is lost (a lost answer, or another machine), the label can come back while the marker is less than 1 hour old.
+- It updates the branch of a PR in green that is more than 50 commits behind, at most once in 24 hours for one PR and at most 2 in one pass. An issue with an open blocker, `wait:owner`, `blocked`, `kind:person-built` or another label that the adoption excludes gets no update. A read that fails counts the PR as not read.
+- A process PR, a sync PR, a fork, a PR of a stranger and a PR to another base get none of these three writes.
 - A pass moves at most 10 items. It writes the list `pulls.json` and the event `pr-care-list` with the counts.
+
+## The polish job
+
+Code reads the trace notes and counts them for each process page. The model gets only the pages with the most trouble, in `pages.json`. The code part writes nothing on GitHub and nothing in the repository. With no page no model session starts.
+
+The entries are the lines `guess in`, `search in` and `stop in` of a trusted `TRACE` note of the last `windowHours`. A short note keeps its lines in `trace.md` on the wip branch ([effects-and-writes.md](effects-and-writes.md)). The job fetches first and reads that file at the sha of the note (`traceText` of `@better-effect/zf-job-contract`). The job reads the open issues of the board that changed in that time, so an issue that closed in it is not read: its wip branch is gone then too. An issue with no time of change is read last. An issue or a note that cannot be read is counted in the summary. A board, the comments of the polish issue, a commit list or a file that cannot be read fails the pass.
+
+The rule for a page:
+
+- A page that `issuesOfPage` issues name is taken. The page with the most issues is first. A pass takes at most `pagesInPass` pages.
+- An entry does not count when its page changed on main since the start of its day (24 hours back, 48 or 72).
+- A line `fix`, `watch`, `ask`, `not-process` or `dropped` of a trusted `POLISH` marker holds its page. So does a pass that completed. A hold ends when the page changes on main, or after `holdDays`.
+- With `waitingFixes` held pages whose newest line is `fix` no session starts. This is a brake on purpose: a person merges each process PR, and more open ones make that slower. It can last for days. It ends when a fix is on main, or when a line is older than `holdDays`. The summary says how many fixes wait, which one is the oldest and how many pages wait behind them.
+- `work-order-<n>.md`, the order of a later round, counts as `work-order.md`.
+- A page that is a file of the base has `process: true`. A page that is no file and that a commit of the last 96 hours changed is gone: it is counted and not given to the model. Each other page has `process: false`, and its cause is in code.
+
+The store holds the pages of the pass that was asked and the pages that were read. The pages of a pass that did not complete go to the model again.
 
 ## The beat of the start comment
 

@@ -12,6 +12,8 @@ import type {
 import { tried } from '@better-effect/zf-model';
 import type { Board, BoardPull, TrackerComment } from '@better-effect/zf-model';
 import { limitOf } from '@better-effect/zf-process-rules';
+import { adoptIssue } from './adopt.ts';
+import { linkPull } from './link.ts';
 import { sayLost } from './lost-pull.ts';
 import { moveOf } from './move.ts';
 import type { Move } from './move.ts';
@@ -19,6 +21,7 @@ import { failedCheckOf, pullFactsOf, stageOf } from './pull-facts.ts';
 import type { PullFacts, PullFactsInput } from './pull-facts.ts';
 import { countsOf, pullListOf, summaryOf } from './pull-list.ts';
 import { returnItem } from './return-item.ts';
+import { updateBranches } from './update.ts';
 
 const MOVES_PER_PASS = 10;
 const RIGHT = 'return-code-review';
@@ -146,16 +149,19 @@ function isLost({ link, process, input }: PullFacts): boolean {
   );
 }
 
-function acted(
+interface Acted {
+  readonly facts: PullFacts;
+  readonly moved: boolean;
+  readonly linked: boolean;
+  readonly adopted: boolean;
+}
+
+function moved(
   ports: JobPassPorts,
   facts: PullFacts,
   moves: number,
 ): Op<{ readonly facts: PullFacts; readonly moved: boolean }, JobFault> {
-  return op<{ errors: JobFault }>('pr-care-act')(async (ctx) => {
-    if (isLost(facts)) {
-      const said = await ctx.use(tried(sayLost(ports, facts)));
-      return { facts: said.ok ? facts : unread(facts), moved: false };
-    }
+  return op<{ errors: JobFault }>('pr-care-move')(async (ctx) => {
     const move = moveOf(facts);
     if (move === undefined || moves >= MOVES_PER_PASS || !mayDo(ports, move)) {
       return { facts, moved: false };
@@ -163,6 +169,59 @@ function acted(
     const done = await ctx.use(tried(returnItem(ports, move, facts)));
     if (!done.ok) return { facts: unread(facts), moved: false };
     return { facts, moved: done.value === 'moved' };
+  });
+}
+
+function linked(
+  ports: JobPassPorts,
+  facts: PullFacts,
+  board: Board,
+): Op<{ readonly facts: PullFacts; readonly linked: boolean }, JobFault> {
+  return op<{ errors: JobFault }>('pr-care-linked')(async (ctx) => {
+    const isOpen = (number: number): boolean => board.issues.some((i) => i.number === number);
+    const done = await ctx.use(tried(linkPull(ports, facts, isOpen)));
+    if (!done.ok) return { facts: unread(facts), linked: false };
+    if (done.value === 'linked' || !isLost(facts)) {
+      return { facts, linked: done.value === 'linked' };
+    }
+    const said = await ctx.use(tried(sayLost(ports, facts)));
+    return { facts: said.ok ? facts : unread(facts), linked: false };
+  });
+}
+
+function withFact(facts: PullFacts, fact: PullFacts['facts'][number]): PullFacts {
+  return { ...facts, facts: [...facts.facts, fact] };
+}
+
+function adopted(
+  ports: JobPassPorts,
+  facts: PullFacts,
+): Op<{ readonly facts: PullFacts; readonly adopted: boolean }, JobFault> {
+  return op<{ errors: JobFault }>('pr-care-adopted')(async (ctx) => {
+    const done = await ctx.use(tried(adoptIssue(ports, facts)));
+    if (!done.ok) return { facts: unread(facts), adopted: false };
+    if (done.value === 'for-a-person') {
+      return { facts: withFact(facts, 'for-a-person'), adopted: false };
+    }
+    return { facts, adopted: done.value === 'adopted' };
+  });
+}
+
+function acted(
+  ports: JobPassPorts,
+  facts: PullFacts,
+  { moves, board }: { readonly moves: number; readonly board: Board },
+): Op<Acted, JobFault> {
+  return op<{ errors: JobFault }>('pr-care-act')(async (ctx): Promise<Acted> => {
+    const returned = await ctx.use(moved(ports, facts, moves));
+    const link = await ctx.use(linked(ports, returned.facts, board));
+    const adoption = await ctx.use(adopted(ports, link.facts));
+    return {
+      facts: adoption.facts,
+      moved: returned.moved,
+      linked: link.linked,
+      adopted: adoption.adopted,
+    };
   });
 }
 
@@ -177,16 +236,30 @@ function prCarePass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> 
     const walk = walkOf(board);
     const read: PullFacts[] = [];
     let returned = 0;
+    let links = 0;
+    let adoptions = 0;
     for (const pull of walk) {
       if (!pass.mayGoOn()) break;
       const facts = await ctx.use(factsFor(ports, pull, seen));
-      const done = await ctx.use(acted(ports, aged(ports, facts, staleMs), returned));
+      const done = await ctx.use(
+        acted(ports, aged(ports, facts, staleMs), { moves: returned, board }),
+      );
       returned += done.moved ? 1 : 0;
+      links += done.linked ? 1 : 0;
+      adoptions += done.adopted ? 1 : 0;
       read.push(done.facts);
     }
-    const totals = { returned, rest: walk.length - read.length };
-    ports.log.event({ event: 'pr-care-list', detail: countsOf(read, totals) });
-    return { kind: 'done', summary: summaryOf(read, totals), files: [pullListOf(read)] };
+    const { updated, notRead } = await ctx.use(updateBranches(ports, pass, read));
+    const rows = read.map((row) => (notRead.includes(row.number) ? unread(row) : row));
+    const totals = {
+      returned,
+      rest: walk.length - read.length,
+      linked: links,
+      adopted: adoptions,
+      updated,
+    };
+    ports.log.event({ event: 'pr-care-list', detail: countsOf(rows, totals) });
+    return { kind: 'done', summary: summaryOf(rows, totals), files: [pullListOf(rows)] };
   });
 }
 

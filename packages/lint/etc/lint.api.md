@@ -329,6 +329,10 @@ export interface RuleOptions {
         readonly namedErrorModules?: readonly string[];
     };
     // (undocumented)
+    'no-error-reporting-fields': {
+        readonly fieldNames?: readonly string[];
+    };
+    // (undocumented)
     'no-generic-airlock': {
         readonly airlockDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
@@ -402,7 +406,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:125:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point lint.plugin.d.ts
+// dist/types.d.ts:128:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point lint.plugin.d.ts
 
 // (No @packageDocumentation comment for this package)
 
