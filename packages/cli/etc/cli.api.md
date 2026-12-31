@@ -553,6 +553,8 @@ export interface Fs {
     // (undocumented)
     readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
     // (undocumented)
+    readonly createTextLike?: ((path: string, content: string, model: string) => Promise<boolean>) | undefined;
+    // (undocumented)
     readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
     // (undocumented)
     exists: (path: string) => Promise<boolean>;
