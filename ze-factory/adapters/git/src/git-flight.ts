@@ -1,4 +1,4 @@
-import { causeOf, op, panic, run } from '@better-effect/kernel';
+import { causeOf, ok, op, panic, run, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import type { GitError } from '@better-effect/zf-model';
 
@@ -23,13 +23,14 @@ export function joinNext<A>(
     }
   };
   const afterRunning = async (running: Promise<A>): Promise<A> => {
-    await Promise.allSettled([running]);
+    await settle(async () => ok(await running))({});
     state.queued = undefined;
     return launch();
   };
   return async (): Promise<A> => {
+    if (state.queued !== undefined) return state.queued;
     if (state.running === undefined) return launch();
-    state.queued ??= afterRunning(state.running);
+    state.queued = afterRunning(state.running);
     return state.queued;
   };
 }

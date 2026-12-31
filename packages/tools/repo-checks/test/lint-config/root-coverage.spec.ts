@@ -41,6 +41,7 @@ const GROUP_B: readonly string[] = Object.freeze([
   'no-ok-flag-union',
   'no-race-with-sleep',
   'no-runtime-sniffing',
+  'no-settled-as-catch',
   'no-top-level-await',
   'no-unbounded-capacity',
   'no-unchecked-path',
@@ -66,7 +67,6 @@ const GROUP_C: readonly string[] = Object.freeze([
 
 const GROUP_D: readonly string[] = Object.freeze([
   'kernel-boundary',
-  'no-settled-as-catch',
   'no-comments',
   'suggest-extract',
   'no-generic-airlock',
