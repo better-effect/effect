@@ -1,3 +1,4 @@
+import { ok, settle } from '@better-effect/core';
 import { early } from './async.ts';
 import type { Gate } from './async.ts';
 import type { Res } from './resources.ts';
@@ -39,7 +40,11 @@ export function gated(log: string[], name: string, wait: Gate): Res {
 }
 
 export async function tolerate(read: () => unknown): Promise<void> {
-  await Promise.allSettled([Promise.resolve().then(read)]);
+  const reading = settle(async () => {
+    await Promise.resolve();
+    return ok(await read());
+  });
+  await reading({});
 }
 
 export function count(log: readonly string[], entry: string): number {
