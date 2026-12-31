@@ -1118,7 +1118,7 @@ const invalid: readonly InvalidCase[] = [
     '151',
     'a bound message is not discarded by min',
     afterZ("z.string().min(1, 'short');"),
-    [method('min', MIN_BOUND)],
+    [method('min', MIN_LENGTH)],
   ),
 ];
 
