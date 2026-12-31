@@ -284,7 +284,7 @@ describe('[upgrade-lint-config] a manifest that cannot be read safely', () => {
     expect((await sourceTree(dir)).has(OXLINT_FILE)).toBe(false);
   });
 
-  it('[OXP-30] a proxy that throws on every read makes the stage print with the reason and write nothing', async () => {
+  it('[OXP-2066-1] a proxy that throws on every read makes the stage print with the reason and write nothing', async () => {
     const dir = await seed();
     const manifest = new Proxy(
       {},
@@ -300,7 +300,7 @@ describe('[upgrade-lint-config] a manifest that cannot be read safely', () => {
     expect((await sourceTree(dir)).has(OXLINT_FILE)).toBe(false);
   });
 
-  it('[OXP-30] a manifest changed after the stage began is read once, so the package check keeps its first answer', async () => {
+  it('[OXP-2066-2] a manifest changed after the stage began is read once, so the package check keeps its first answer', async () => {
     const dir = await seed();
     const manifest: Record<string, unknown> = {
       devDependencies: { '@better-effect/lint': '1.0.0' },

@@ -106,6 +106,7 @@ export function abortableStages(stages: UpgradeStages, signal: AbortSignal): Upg
     generate: checked(stages.generate),
     planDependencies: checked(stages.planDependencies),
     applyDependencies: checked(stages.applyDependencies),
+    lintConfig: checked(stages.lintConfig),
     repair: checked(stages.repair),
     check: checked(stages.check),
     polish: checked(stages.polish),
