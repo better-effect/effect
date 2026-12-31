@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-2 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-2@20261231T190805Z outcome=handed-off off-path=0 tokens=747222 tokens-in=64317 tokens-cached=675358 tokens-out=7547 cost=0.6075 price=2026-12-24 usage=reported issue=5800 stage=decide round=none harness=claude stage-since=unknown claimed=2026-12-31T19:08:24Z ended=2026-12-31T19:11:00Z agent-s=67 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/decisions/decision-policy.md common-knowledge/decisions/what-models-never-decide.md common-knowledge/places/decision-log.md common-knowledge/decisions/decision-quorum.md
+steps: claim-an-item:39,pick-an-option:117
+self-check: no worktree
+summary: The pick max-safe-integer is posted and is the only counted pick on the issue. The decision waits for the pick of another worker id. The issue held the label decided-by:models before this pick, but it holds no DECIDED BY MODELS marker and no second pick, so the label looks wrong. This run may not remove it.
