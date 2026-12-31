@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261231T223602Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved round 3 of PR #5823 at 9048d66429c7cd5f0db124edee36f7c85c5e012d with zero open findings. NZC-151 now passes on both hosts. The head and scratch merge show identical expected RED failures. Freeze the tests and move #1536 to GREEN.",
+  "verification": "I reviewed the six changed files, approved issue text, prior verdicts, RED READY and plan proof. At 9048d66429 and merged with main, inputs/test-report.md shows 126 output AssertionErrors in 409 rule tests, 63 per host, all retaining source. inputs/test-report-r1.md and inputs/test-report-r1-2.md show one AssertionError in 64 catalogue tests and one in 15 parity tests on each tree. AC1 covers users fixing optional, nullable, default, refine and transform with comments retained and stable second runs in NZC-33–37, 41, 59, 84–85, 100–104, 130, 145–150 and three-host parity. Only the recommended fixed tree fails parity because the calls remain unchanged. AC2 covers known min/max selecting length, numeric or size checks and unknown bounds staying reported without edits in NZC-23–32, 38, 42–43, 75–83, 116–117, 133 and 151. AC3 covers reuse of visible aliases and unchanged imports and calls for missing or hidden helpers in NZC-86–99, 120–122, 129 and 131–132. AC4 requires pnpm check on the completed PR. CI 53047805538 shows the expected RED failures and pending review status. Full check remains due. AC5 preserves diagnostics, options, presets and classic imports in NZC-01–22, 46, 73, 137–144 and corrected 151, parity findings, presets-members and PZM-15. AC6 requires fixable code metadata, a fix row and a generated --fix description. NZC-33 exercises ESLint metadata, catalogue-attributes gets none instead of fix and RP-06 checks the page. inputs/plan-proof.md records the page and import checks on the planning patch.",
+  "effects": [
+    {"kind": "comment", "on": "pr", "marker": "verdict-approved", "bodyFile": "bodies/verdict.md"},
+    {"kind": "edit-pr-body", "bodyFile": "bodies/pr.md"},
+    {"kind": "swap-state-label", "from": "red-review", "to": "green", "row": "tests-approve"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}
