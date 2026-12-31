@@ -842,6 +842,8 @@ The `recommended` and `migrate-from-effect` presets accept an airlock in any fil
 
 For file reads, glob listings and paths from outside input, use the recipe in [File-system airlocks](file-system-airlocks.md).
 
+For outbound commands, use the recipe in [Command airlock](command-airlock.md).
+
 For one database transaction, use the recipe in [SQL transaction airlocks](sql-transaction-airlocks.md).
 
 Before (Effect style, a sketch in plain text, not compiled):
