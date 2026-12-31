@@ -19,6 +19,7 @@
     "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-pick": "workspace:*",
     "@better-effect/tools-process-docs": "workspace:*",
+    "@better-effect/zf-claims": "workspace:*",
     "@better-effect/zf-job-contract": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-ports": "workspace:*",
