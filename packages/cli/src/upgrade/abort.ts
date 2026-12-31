@@ -48,7 +48,7 @@ function abortableGit(git: Git, signal: AbortSignal): Git {
 }
 
 function abortableFs(fs: Fs, signal: AbortSignal): Fs {
-  const { realpath, entryExists, createText, link, createDir } = fs;
+  const { realpath, entryExists, createText, createTextLike, link, createDir } = fs;
   return {
     readText: async (path) => checkedAround(signal, async () => fs.readText(path)),
     exists: async (path) => checkedAround(signal, async () => fs.exists(path)),
@@ -70,6 +70,11 @@ function abortableFs(fs: Fs, signal: AbortSignal): Fs {
         ? undefined
         : async (path, content) =>
             checkedBefore(signal, async () => createText.call(fs, path, content)),
+    createTextLike:
+      createTextLike === undefined
+        ? undefined
+        : async (path, content, model) =>
+            checkedBefore(signal, async () => createTextLike.call(fs, path, content, model)),
     link:
       link === undefined
         ? undefined
