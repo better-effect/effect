@@ -51,6 +51,7 @@ import { choosePresets, scopeOf } from './check/presets.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { readReport } from './check/migration-report.ts';
 import { missingOptionFindings } from './check/missing-options.ts';
+import { uneditedFileFindings } from './check/unedited-files.ts';
 import { checkPackageJson } from './check/package-json.ts';
 import { autofixableCount, withCatalogueCheck } from './check/catalogue.ts';
 import type { CatalogueLookup } from './check/catalogue.ts';
@@ -124,8 +125,13 @@ const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: 
     }> => {
       const removed = await removedExportFindings(project.cwd, files, ports);
       const report = await ctx.use(readReport(project.cwd, ports));
-      const unlisted = await ctx.use(unlistedMarkFindings(project.cwd, files, report, ports));
-      const missing = await ctx.use(missingOptionFindings(project.cwd, files, report, ports));
+      const sources = { cwd: project.cwd, files, ports };
+      const unlisted = await ctx.use(
+        uneditedFileFindings(sources, report?.markedFiles ?? [], unlistedMarkFindings),
+      );
+      const missing = await ctx.use(
+        uneditedFileFindings(sources, report?.optionFiles ?? [], missingOptionFindings),
+      );
       return {
         findings: [...removed, ...unlisted, ...missing],
         notes: [...fallbackNotes(report), ...(await ctx.use(docMentions(project.cwd, ports)))],

@@ -1,5 +1,11 @@
 import { isArray, isRecordOrArray } from '@better-effect/kernel/guards';
-import { argumentsOf, childrenOf, isLocation, programOf } from './idempotent-marks.ts';
+import {
+  argumentsOf,
+  childrenOf,
+  identifierName,
+  isLocation,
+  programOf,
+} from './idempotent-marks.ts';
 import type { Node } from './idempotent-marks.ts';
 import type { MissingOptionCounts, OptionCallName } from './report-model.ts';
 
@@ -26,12 +32,6 @@ const KIT_SCOPE = '@better-effect/';
 
 function isOptionCallName(name: unknown): name is OptionCallName {
   return typeof name === 'string' && Object.hasOwn(EXPLICIT_OPTIONS, name);
-}
-
-function identifierName(node: unknown): string | undefined {
-  if (!isRecordOrArray(node) || node['type'] !== 'Identifier') return undefined;
-  const name = node['name'];
-  return typeof name === 'string' ? name : undefined;
 }
 
 function kitSpecifiers(statement: unknown): readonly unknown[] {

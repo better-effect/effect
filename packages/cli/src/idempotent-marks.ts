@@ -22,6 +22,12 @@ export function isLocation(value: unknown): value is { readonly start: { readonl
   return isRecordOrArray(start) && typeof start['line'] === 'number';
 }
 
+export function identifierName(node: unknown): string | undefined {
+  if (!isRecordOrArray(node) || node['type'] !== 'Identifier') return undefined;
+  const name = node['name'];
+  return typeof name === 'string' ? name : undefined;
+}
+
 function isRange(value: unknown): value is readonly [number, number] {
   return isArray(value) && typeof value[0] === 'number' && typeof value[1] === 'number';
 }

@@ -1,14 +1,7 @@
-import { join } from 'node:path';
-import { op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { idempotentCalls } from '../idempotent-marks.ts';
 import type { IdempotentCall } from '../idempotent-marks.ts';
-import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report-model.ts';
-import type { CheckFinding } from '../types.ts';
-import { sha256 } from '../upgrade/files.ts';
-import type { MarkedCall, MarkedFile, ReportFacts } from './migration-report.ts';
+import type { MarkedCall, MarkedFile } from './migration-report.ts';
 
 type Matches = (call: IdempotentCall, mark: MarkedCall) => boolean;
 
@@ -43,27 +36,11 @@ function messageOf(name: string): string {
   return `\`idempotent(\` in \`${name}\` was written by the last upgrade, but ${REPORT_DIR}/report.json does not list it. Check that the call is safe to repeat, then add it to \`idempotentMarks\` in that report.`;
 }
 
-export const unlistedMarkFindings = (
-  cwd: string,
-  files: readonly string[],
-  report: ReportFacts | undefined,
-  ports: Ports,
-): Op<readonly CheckFinding[]> =>
-  op('unlistedMarkFindings')(async (): Promise<readonly CheckFinding[]> => {
-    const listed = new Set(files);
-    const found: CheckFinding[] = [];
-    for (const marked of report?.markedFiles ?? []) {
-      if (!listed.has(marked.file)) continue;
-      const read = await attempt(async () => ports.fs.readText(join(cwd, marked.file)));
-      if (read.kind !== 'ok' || sha256(read.value) !== marked.sha256After) continue;
-      found.push(
-        ...unlistedCalls(read.value, marked).map((call) => ({
-          rule: 'CK-18',
-          file: marked.file,
-          line: call.line,
-          message: messageOf(call.op),
-        })),
-      );
-    }
-    return found;
-  });
+export function unlistedMarkFindings(text: string, marked: MarkedFile) {
+  return unlistedCalls(text, marked).map((call) => ({
+    rule: 'CK-18',
+    file: marked.file,
+    line: call.line,
+    message: messageOf(call.op),
+  }));
+}
