@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261231T154506Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "init now looks for a shared skill and agent file before each write, so an agent file that links to a not yet written skill no longer replaces it with the pointer.",
+  "verification": "Scenario: a .claude project whose CLAUDE.md links to the missing skill is upgraded. Expected: the skill keeps the guide, CLAUDE.md is kept with a note. Evidence: by reading writeAgentFiles; no frozen case covers it and the reviewer's throwaway cases were not run. Criteria 1-3 and 5-8 (one section and skill, stable reruns, no harness, detection, unsafe files, failures): inputs/test-report-r1-4.md, init-agent-files.spec.ts 11 tests, 0 failed, with the edit. Criteria 4, 9, 10 were not run in this round. Also read: r1-1 cli:typecheck exit 0; r1-2 cli:lint exit 0, warnings only, none in agent-files.ts; r1-3 tools:changed-lint 10 files, 0 findings.",
+  "change": {
+    "base": "f83fecac2c46bc077af0896b107eb8e119a99c34",
+    "message": "fix(cli): check for a shared skill and agent file before each write"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "reply-thread", "pr": 5590, "thread": "PRRT_kwDOV_i25c7K5RFR", "bodyFile": "bodies/reply.md" },
+    { "kind": "resolve-thread", "pr": 5590, "thread": "PRRT_kwDOV_i25c7K5RFR" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/responsibilities/green/hand-off-an-implementation.md"
+    ],
+    "offPath": []
+  }
+}
