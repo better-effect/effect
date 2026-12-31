@@ -7,6 +7,7 @@ import type { StandardSchema } from '../../src/index.ts';
 import { abortController } from '../../../kernel/test/support/abort-controller.ts';
 import { deadline } from '../../../kernel/test/support/host-timers.ts';
 import { throwNow } from '../../../kernel/test/support/ops.ts';
+import { loadClassicZodFixture } from '../airlocks/conformance-zod.ts';
 import type {
   CaseSummary,
   ChildFamily,
@@ -22,7 +23,7 @@ const SECRET = 'hunter2';
 const ADOPTED = 'adopted';
 
 const LOADERS: Record<Family, () => Promise<{ readonly schemas: FamilySchemas }>> = {
-  zod: async () => import('../airlocks/conformance-zod.ts'),
+  zod: loadClassicZodFixture,
   'zod-mini': async () => import('../airlocks/conformance-zod-mini.ts'),
   valibot: async () => import('./conformance-valibot.ts'),
 };
