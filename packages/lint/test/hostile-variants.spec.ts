@@ -61,6 +61,7 @@ const REPORTED_BEHIND_A_PARAMETER: Readonly<Record<string, readonly string[]>> =
 const keyOf = ({ rule, messageId }: SiteCase): string => `${rule}/${messageId}`;
 
 function checked({ rule, options = [], filename = FILENAME }: SiteCase, code: string): Checked {
+  expect(Object.keys(rulesOf(plugin))).toContain(rule);
   const config: Linter.Config[] = [
     {
       files: ['**/*.ts'],

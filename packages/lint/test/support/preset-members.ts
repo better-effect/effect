@@ -114,6 +114,7 @@ export const MIGRATE_EXTRA: readonly string[] = [
   'migrate-option',
   'migrate-pipe',
   'migrate-promise-interop',
+  'migrate-rational',
   'migrate-resources',
   'migrate-run',
   'migrate-schedule',

@@ -109,14 +109,15 @@ function unresolvedSites(
 }
 
 const GAP_SITES: ReadonlySet<string> = new Set(KNOWN_GAPS.map((gap) => gap.site));
-const unresolved = unresolvedSites(MESSAGE_KEYS, SITE_CASES);
+const currentGaps = (): readonly string[] => unresolvedSites(MESSAGE_KEYS, SITE_CASES);
 
 describe('site-key guard (T-1293)', () => {
   it('[site-key-guard] every fixable migrate report resolves to a MAPPING row, known gaps aside', () => {
-    expect(unresolved.filter((site) => !GAP_SITES.has(site))).toStrictEqual([]);
+    expect(currentGaps().filter((site) => !GAP_SITES.has(site))).toStrictEqual([]);
   });
 
   it('[site-key-guard] a known gap that now resolves is removed from the list', () => {
+    const unresolved = currentGaps();
     expect(
       KNOWN_GAPS.map((gap) => gap.site).filter((site) => !unresolved.includes(site)),
     ).toStrictEqual([]);
@@ -126,11 +127,13 @@ describe('site-key guard (T-1293)', () => {
     const messages = new Set(
       CATALOGUE.flatMap((row) => Object.keys(row.messages).map((id) => `${row.id}/${id}`)),
     );
-    for (const gap of KNOWN_GAPS) {
-      expect(gap.fixedBy).toMatch(/^T-\d+/);
-      expect(gap.since).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(messages.has(gap.site)).toBe(true);
-    }
+    const broken = KNOWN_GAPS.filter(
+      (gap) =>
+        !/^T-\d+/.test(gap.fixedBy) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(gap.since) ||
+        !messages.has(gap.site),
+    );
+    expect(broken).toStrictEqual([]);
   });
 
   it('[site-key-guard] the corpus covers every automatic migrate message and names only catalogue messages', () => {

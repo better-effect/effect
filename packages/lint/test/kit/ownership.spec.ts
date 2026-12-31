@@ -1,6 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
-import { hasPendingAutoDescendant, isOwnedCallbackReturn } from '../../src/kit/ownership.ts';
+import {
+  hasPendingAutoDescendant,
+  hasPendingInnerUse,
+  isOwnedCallbackReturn,
+} from '../../src/kit/ownership.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
 const header = "import { Effect } from 'effect';\n";
@@ -30,6 +34,18 @@ describe('hasPendingAutoDescendant', () => {
         bindings,
       ),
     ).toBe(false);
+  });
+
+  it('[RAT-23][regression] a Rational.sum inside Effect.succeed is no pending use', () => {
+    const { parsed, bindings } = setup(
+      "import { Rational } from 'effect';\nconst a = Effect.succeed(Rational.sum(x, y));",
+    );
+    const outer = nodeOf(parsed, 'CallExpression', 'Effect.succeed(Rational.sum(x, y))');
+    const inner = nodeOf(parsed, 'CallExpression', 'Rational.sum(x, y)');
+    expect([
+      hasPendingInnerUse(outer, bindings),
+      hasPendingInnerUse(inner, bindings, true),
+    ]).toStrictEqual([false, false]);
   });
 
   it('is false for a file without effect imports', () => {

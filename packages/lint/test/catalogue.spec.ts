@@ -113,6 +113,7 @@ describe('catalogue rows', () => {
       'migrate-gen',
       'migrate-resources',
       'migrate-logging',
+      'migrate-rational',
       'migrate-schema',
       'migrate-imports',
       'migrate-option',
@@ -136,6 +137,7 @@ describe('catalogue rows', () => {
 
 describe('catalogue and the registered rules', () => {
   it('[catalogue][regression] every rule of the plugin has a row with messages', () => {
+    expect(registeredNames.length).toBeGreaterThan(0);
     for (const name of registeredNames) {
       const found = rowsOfRegistered(name);
       expect(found.length, name).toBeGreaterThan(0);

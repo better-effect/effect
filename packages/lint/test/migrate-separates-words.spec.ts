@@ -260,6 +260,7 @@ runRuleCases(
 );
 
 const GLUED_BEFORE: Readonly<Record<string, readonly string[]>> = {
+  'migrate-rational': ['autoFraction'],
   'migrate-cache': ['autoCacheGet', 'autoCacheMember', 'autoMemo', 'autoMemoHoist'],
   'migrate-combinators': ['autoBody', 'autoCombinator', 'autoFlip', 'autoOp'],
   'migrate-concurrency': ['autoAll', 'autoAny', 'autoTimeout'],

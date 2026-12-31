@@ -26,6 +26,7 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-pipe/autoPipe', 'Function.pipe'],
   ['migrate-pipe/manualPipeArg', 'Function.pipe'],
   ['migrate-pipe/manualPipeShape', 'Function.pipe'],
+  ['migrate-rational/autoFraction', 'Rational.Rational'],
   ['migrate-run/autoRun', 'Effect.runPromise'],
   ['migrate-run/autoRunExit', 'Effect.runPromiseExit'],
   ['migrate-run/autoRunFactoryDeps', 'Run.provide'],
