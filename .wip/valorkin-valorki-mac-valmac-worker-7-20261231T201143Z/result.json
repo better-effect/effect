@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T201143Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 5 requests changes for three correctness gaps in the Rational tests. Inexact arithmetic, missing helpers in selectively generated modules and lost applied sites can pass. Round 4's TR-13 count is fixed. The director could not obtain the CI failed steps and instructed review to proceed without them.",
+  "verification": "Read the approved issue, history, prior verdicts, RED diff and specs. In inputs/test-report.md sections 1–24 at bc77646cd0d44b942bf6d357b45af99dcfeb7055 and 25–48 merged with main, each set had 177 failures in 1,133 tests. AC1 pricing migration should replace all calls and imports. RAT-01–04, 11–12, 16, 22, 28 fail on the NotImplemented stub, unchanged output or registration. AC2 mixed files should stay unchanged with one diagnostic per use. RAT-05–08, 17, 20–21, 24, 26–27 see the stub or old module fallback. AC3 arithmetic should be reduced and exact or throw RangeError. FRG-03–07 see Node exit 1, and FRG-04 misses large subtraction and division. AC4 both styles should generate only required names and helpers across files with no dependencies. FRG-01, 08–09, 11, 13–16 get missing generation, absent rejection or ENOENT. Root-only generation is untested. AC5 edited files should stay present. FRG-02 gets an empty list. AC6 every pricing site should reach OS-15 and the generated module. RAT-18 gets unmapped, RAT-19 gets zero rows and RAT-16 ignores applied drafts. AC7 unrelated names and templates should remain unchanged. RAT-13, 23, 29–30 and FRG-10, 12 pass as regressions. AC8 full gates should pass. TR-13 correctly fails with AssertionError 21 versus 22 in both runs. EV-04 and DL-166 get 80 versus 81. inputs/pr-checks.json shows failing Tools shards and Gates. The failed-log retry returned only the in-progress error, so their causes remain unverified.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
