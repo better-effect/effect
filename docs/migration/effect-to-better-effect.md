@@ -1095,6 +1095,8 @@ The run of `scenario()` gives this log: `attempts:3`, `value:ok`, `attempts:3`, 
 
 Caching and memoising. `memo(factory, { key })` keeps the result of an op per key. Without `key`, one primitive argument is the key, and a factory with no arguments has the key `undefined`: its `ttl` callback receives `undefined`, so let that parameter's type infer, or write `MemoKey`. A factory with more arguments, or a non-primitive argument, names `key`. An explicit `key` also works on a factory with no arguments, and a `ttl` callback receives what `key` returned. A repeated key runs the function once, concurrent callers share one load, and a new key loads again. Options for time to live and capacity are in `MemoOptions`.
 
+A batched request resolver becomes `batch(loader, { maxBatch, window })`. The loader gets the keys of one batch and returns one result for each key, in key order, so one failed key does not fail the others. `RequestResolver.batchN` gives `maxBatch`, `RequestResolver.setDelay` gives `window` in milliseconds, and `Effect.request(key, resolver)` becomes `resolver(key)`. The migration rewrites a `const` resolver from `RequestResolver.makeBatched` with one request type that completes each request in one `Effect.forEach`. It reports each other shape.
+
 Before (Effect style, a sketch in plain text, not compiled):
 
 ```text
@@ -1252,6 +1254,8 @@ The run of `scenario()` gives this log: `settled:err:bad`, `settled:ok:1`, `neve
 
 Time and the fake clock. Code that needs the time or a pause asks the op context: `c.now()` and `c.sleep(ms)`. A test passes `fakeClock()` from `@better-effect/test` to `run`; the clock starts at 0 and only moves when the test calls `advance` or `setTime`, which also fires what is due.
 
+Random numbers come from the op context too: `c.random()` gives a number from 0 up to, but not including, 1. A range is plain arithmetic: `Math.floor(c.random() * 6) + 1` is a whole number from 1 to 6. A test that fixed a seed passes `fakeRandom({ seed })` from `@better-effect/test` as the run option `random`. It draws other values than Effect did for the same seed, so update the expected values. Neither one is for security.
+
 Before (Effect style, a sketch in plain text, not compiled):
 
 ```text
@@ -1343,6 +1347,8 @@ Small combinators. Constructors such as succeed, sync and fail become a plain re
 ## error-handling
 
 Error handling. Catch-all handlers become a typed `recover` or an explicit kind check after `run`. Making a failure fatal means throwing it, which is then a defect. Ignoring a failure is written out, not implied.
+
+The text of a defect. `Cause.pretty(Cause.die(x))` becomes `x instanceof Error ? x.stack ?? x.message : String(x)`: an `Error` gives its stack, or its message when it has no stack, and any other value gives `String(x)`. When `x` is a call, the codemod reports it and changes nothing, because the new text reads `x` more than once: store the value in a `const` first, then write the same expression with that name.
 
 ## flip
 
@@ -1699,6 +1705,12 @@ Retries skip permanent failures (G1). Severity: warn. Fix: Add `retryOnError` wi
 ### rule-no-unmapped-failure
 
 Every failure tag has a mapping entry (G1). Severity: error. Fix: remove the `as any` cast and add the missing tag entry to `failures`.
+
+### rule-no-error-reporting-fields
+
+Errors carry no reporting policy (DL-135). Severity: warn. Fix: remove the field and add the error to the `exitCode` map of process-main, kept complete with `satisfies`.
+
+Choose the exit code and logging policy at the process boundary. Pass expected errors to `traced` there. Keep `transient` on the class for retry decisions.
 
 ### rule-no-unused-deps
 
