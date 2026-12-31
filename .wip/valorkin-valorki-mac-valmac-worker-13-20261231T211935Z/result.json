@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261231T211935Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested: 1 critical finding and 2 notes. The committed parity fixture was reformatted, so its findings and its expected tree no longer fit it, and GREEN cannot repair frozen files. The rule spec, the attribute pin and the stub hold. A corrected fixture passed 15 of 15 with the planned GREEN code.",
+  "verification": "Read: the issue, its comments and body history, the diff, the rule, the stub, the harness and the parity spec. inputs/test-report.md: the rule spec has 126 of 407 failures at 073d3a69 and also merged with main; those read are 'Output is incorrect' with the unfixed source as the actual value. inputs/test-report-r1.md, at 073d3a69: the attributes spec has 1 of 64 failures (the planned row, 'none' against 'fix'); the parity spec has 2 of 15 failures, and one is the findings case, which no stub causes. inputs/test-report-r1-2.md, with the planned GREEN code and the corrected fixture: 407, 64 and 15 tests, 0 failed. Scenarios: AC1 and AC5, the three hosts report and fix the recommended fixture: not met, the fixture contradicts its findings and its expected bytes. AC2, known bounds become checks and unknown bounds stay: the rule cases hold, the parity part waits for the finding. AC3, visible aliases are used and hidden, type-only or missing helpers block the edit: NZC-86 to NZC-99, NZC-120 to NZC-122, NZC-129, NZC-131 and NZC-132. AC4: a gate of the PR, open. AC6: the attribute case fails now as planned; RP-06 was not run in this review. The format check on the corrected fixture was not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/review/findings.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/red-review/check-the-failure.md",
+        "missing": "whether the field patch of a run-tests request may name a patch file that the worker writes"
+      }
+    ]
+  }
+}
