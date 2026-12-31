@@ -51,7 +51,6 @@ describe('airlockSync core documentation and runnable sample', () => {
   });
 
   it('[DAS-1721-2] the airlockSync JSON example is a plain TypeScript module with mapping and all result assertions', () => {
-    const page = readRepoFile(AIRLOCK_SYNC_PAGE);
     const examples = examplesOf(AIRLOCK_SYNC_PAGE);
     const sample = plainTsExample(AIRLOCK_SYNC_PAGE);
 
