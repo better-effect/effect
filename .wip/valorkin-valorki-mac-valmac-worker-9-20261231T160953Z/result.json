@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261231T160953Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5590 at 73ccc52. Two critical findings account for 26 of 53 scratch cases. Editing a shared agent file can overwrite an undetected harness’s skill, and replacing private files can broaden permissions. Return #307 to plan for filesystem support.",
+  "verification": "Reviewed all 17 files in inputs/diff.patch at 73ccc52 against #307, body history, frozen-diff.md and six threads. Head CI in inputs/pr-checks.json and .github/workflows/ci.yml supports the committed cases below. Handoff logs in inputs/gate-logs/index.md show changed-lint 10 files/0 findings, clean room 0 shared lines, unchanged CLI API, passing types, format, repository and vocabulary gates.\n1 Claude project gets CLAUDE.md and a packaged skill only, IAF-01 and DG-15.\n2 Repeat upgrade preserves surrounding bytes and one section, IAF-02/03 and agent-section.ts.\n3 Empty project gets only the no-harness note for agent files, IAF-04.\n4 Maintainer opens PR, all substantive CI checks pass including Static checks and Gates.\n5 Gemini evidence wins over PATH, otherwise PATH supplies the harness, IAF-05/11.\n6 Correct Codex, Cursor and Gemini destinations on upgrade, IAF-05/06/09. Four scratch checks of links to newly created skills passed twice through init.\n7 Unsafe files should stay protected with a note. IAF-07/08/09 cover ordinary cases. inputs/test-report-r1.md and the r1-1 log show 26 failures in 53 director cases. F01–18 changed existing shared .agents skills, F19–26 broadened 0600/0640 to 0644. The permission fix requires an expanded plan.\n8 Failed probes/writes retain notes and stop, locked PATH folders are skipped, IAF-10/11 and installAgentFiles.\n9 Stale guide output names the regeneration command, ASG-01–04 in Gates via tools-repo-checks:test.\n10 Existing runInit callers keep passing per CLI tests. Proposed fixes were not run.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5590,
+      "thread": "PRRT_kwDOV_i25c7KHLlr"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5590,
+      "thread": "PRRT_kwDOV_i25c7K4are"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5590,
+      "thread": "PRRT_kwDOV_i25c7K4arg"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5590,
+      "thread": "PRRT_kwDOV_i25c7K4arl"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5590,
+      "thread": "PRRT_kwDOV_i25c7K4arm"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5590,
+      "thread": "PRRT_kwDOV_i25c7K5RFR"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 5 by gpt-6.3-astra"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
