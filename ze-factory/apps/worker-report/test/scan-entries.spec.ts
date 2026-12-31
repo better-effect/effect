@@ -24,6 +24,7 @@ describe('scan entries', () => {
     const expected = JOBS.map((job) => scanFile(subset, job));
     const threads = await scanInThreads({ entries: subset, worker: scanWorker() }, JOBS);
     expect(threads.threads).toBeGreaterThan(0);
+    expect(threads.threads).toBe(1);
     expect(threads.answers).toStrictEqual(expected);
     expect(expected).not.toStrictEqual(full);
     const logs = threads.answers[0];

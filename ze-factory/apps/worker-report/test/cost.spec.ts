@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { op, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
@@ -15,7 +16,7 @@ import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { PickError } from '@better-effect/tools-pick';
 import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import type { GhFailure } from '@better-effect/tools-pick';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
   EXIT_FAILURE,
   EXIT_PASS,
@@ -276,6 +277,19 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       tokensCached: 631_500,
       tokensOut: 14_330,
     });
+  });
+
+  it('[WRC-5624-1] makes its own cost report without dispatching a scan to a worker', async () => {
+    const dispatch = rs.spyOn(Worker.prototype, 'postMessage');
+    try {
+      const outcome = await outcomeOf(runReport(['--json']));
+      expect(outcome.code).toBe(EXIT_PASS);
+      const view: unknown = JSON.parse(outcome.text);
+      expect(rowOf(view, 'team')['sessions']).toBe(1);
+      expect(dispatch).not.toHaveBeenCalled();
+    } finally {
+      dispatch.mockRestore();
+    }
   });
 
   it('[WRC-04] shows the sessions that serve no single issue as one team row, not spread over the issues', async () => {
