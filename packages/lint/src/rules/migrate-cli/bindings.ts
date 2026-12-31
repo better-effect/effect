@@ -1,6 +1,7 @@
-import type { Context, Node } from '@oxlint/plugins';
+import type { Context, Node, Variable } from '@oxlint/plugins';
 import { asRecord, identifierName, isRecord, nameOrValueOf, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { calleeOfCall } from '../../kit/call-shapes.ts';
 import { importedNames, resolvesToImport, scopeOf, variableNamed } from '../../kit/imports.ts';
 
 export type CliModule = 'Command' | 'Flag' | 'Argument';
@@ -99,13 +100,29 @@ export function cliMemberOf(
   return module === undefined || member === undefined ? undefined : { module, member };
 }
 
+export function calleeOf(call: NodeRecord): NodeRecord {
+  return isRecord(call['callee']) ? call['callee'] : call;
+}
+
+export function stringLiteral(node: NodeRecord | undefined): string | undefined {
+  return node?.['type'] === 'Literal' && typeof node['value'] === 'string'
+    ? node['value']
+    : undefined;
+}
+
+export function receiverOf(node: NodeRecord, property: string): NodeRecord | undefined {
+  if (node['type'] !== 'MemberExpression' || node['computed'] === true) return undefined;
+  const object = node['object'];
+  return nameOrValueOf(node['property']) === property && isRecord(object) ? object : undefined;
+}
+
 export function cliCallOf(
   context: Context,
   bindings: CliBindings,
   call: NodeRecord,
 ): CliMember | undefined {
-  if (call['type'] !== 'CallExpression' || !isRecord(call['callee'])) return undefined;
-  return cliMemberOf(context, bindings, call['callee']);
+  const callee = calleeOfCall(call);
+  return callee === undefined ? undefined : cliMemberOf(context, bindings, callee);
 }
 
 export function isCommandCall(
@@ -146,14 +163,21 @@ export function platformNameOf(
   return bindings.get(local);
 }
 
+export function definitionOf(
+  context: Context,
+  identifier: NodeRecord,
+): Variable['defs'][number] | undefined {
+  const name = identifierName(identifier);
+  return name === undefined
+    ? undefined
+    : variableNamed(scopeOf(context, identifier), name)?.defs.at(0);
+}
+
 export function declaratorBoundTo(
   context: Context,
   identifier: NodeRecord,
 ): NodeRecord | undefined {
-  const name = identifierName(identifier);
-  if (name === undefined) return undefined;
-  const definition = variableNamed(scopeOf(context, identifier), name)?.defs.at(0);
-  if (definition?.type !== 'Variable') return undefined;
-  const node: unknown = definition.node;
+  const definition = definitionOf(context, identifier);
+  const node: unknown = definition?.type === 'Variable' ? definition.node : undefined;
   return isRecord(node) ? node : undefined;
 }

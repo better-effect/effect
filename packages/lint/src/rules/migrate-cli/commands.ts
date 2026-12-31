@@ -9,8 +9,13 @@ import {
   variableDeclarationOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { scopeOf, variableNamed } from '../../kit/imports.ts';
-import { declaratorBoundTo, isCommandCall } from './bindings.ts';
+import {
+  calleeOf,
+  declaratorBoundTo,
+  definitionOf,
+  isCommandCall,
+  stringLiteral,
+} from './bindings.ts';
 import type { CliBindings } from './bindings.ts';
 import { commandChainOf, operandOf } from './command-chain.ts';
 import type { CommandChain } from './command-chain.ts';
@@ -87,10 +92,6 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
   'ClassExpression',
 ]);
 
-function calleeOf(call: NodeRecord): NodeRecord {
-  return isRecord(call['callee']) ? call['callee'] : call;
-}
-
 function makeCallIn(scan: Scan, node: NodeRecord): NodeRecord | undefined {
   if (FUNCTION_TYPES.has(String(node['type']))) return undefined;
   if (isCommandCall(scan.context, scan.bindings, node, 'make')) return node;
@@ -133,12 +134,6 @@ function checkDeclaration(scan: Scan, declared: Declared): void {
   } else if (!isPlainCommand(statement, declarator)) {
     scan.fallbacks.push(calleeOf(make));
   }
-}
-
-function stringLiteral(node: NodeRecord | undefined): string | undefined {
-  return node?.['type'] === 'Literal' && typeof node['value'] === 'string'
-    ? node['value']
-    : undefined;
 }
 
 function nameArgument(scan: Scan, make: NodeRecord, node: NodeRecord | undefined): string {
@@ -218,10 +213,7 @@ function refusedParameter(fn: NodeRecord): NodeRecord | undefined {
 }
 
 function boundFunction(scan: Scan, identifier: NodeRecord): NodeRecord | undefined {
-  const name = identifierName(identifier);
-  if (name === undefined) return undefined;
-  const definition = variableNamed(scopeOf(scan.context, identifier), name)?.defs.at(0);
-  const node: unknown = definition?.node;
+  const node: unknown = definitionOf(scan.context, identifier)?.node;
   if (!isRecord(node)) return undefined;
   if (node['type'] === 'FunctionDeclaration') return node;
   const init = node['init'];

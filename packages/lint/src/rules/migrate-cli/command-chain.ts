@@ -1,7 +1,15 @@
 import type { Context } from '@oxlint/plugins';
-import { isRecord, nameOrValueOf, nodesOf, parentOf } from '../../kit/ast.ts';
+import { isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { cliCallOf, cliMemberOf, isCommandCall } from './bindings.ts';
+import { calleeOfCall } from '../../kit/call-shapes.ts';
+import {
+  calleeOf,
+  cliCallOf,
+  cliMemberOf,
+  isCommandCall,
+  receiverOf,
+  stringLiteral,
+} from './bindings.ts';
 import type { CliBindings } from './bindings.ts';
 
 export type Operand =
@@ -68,17 +76,8 @@ export function operandOf(context: Context, bindings: CliBindings, node: NodeRec
 }
 
 export function pipeTarget(call: NodeRecord): NodeRecord | undefined {
-  const callee = call['callee'];
-  if (call['type'] !== 'CallExpression' || !isRecord(callee)) return undefined;
-  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true) return undefined;
-  if (nameOrValueOf(callee['property']) !== 'pipe') return undefined;
-  return isRecord(callee['object']) ? callee['object'] : undefined;
-}
-
-function stringLiteral(node: NodeRecord): string | undefined {
-  return node['type'] === 'Literal' && typeof node['value'] === 'string'
-    ? node['value']
-    : undefined;
+  const callee = calleeOfCall(call);
+  return callee === undefined ? undefined : receiverOf(callee, 'pipe');
 }
 
 function childFailure(array: NodeRecord, elements: readonly unknown[]): NodeRecord | undefined {
@@ -127,26 +126,26 @@ function stepName(reader: Reader, call: NodeRecord): string | undefined {
 
 function readStep(reader: Reader, step: NodeRecord): void {
   const operand = operandOf(reader.context, reader.bindings, step);
-  if (operand.uncertain !== undefined) {
-    reader.chain.failure ??= operand.uncertain;
-    return;
-  }
-  const name = stepName(reader, operand.node);
-  const args = nodesOf(operand.node['arguments']);
+  if (operand.uncertain === undefined) readPlainStep(reader, operand.node);
+  else reader.chain.failure ??= operand.uncertain;
+}
+
+function readPlainStep(reader: Reader, call: NodeRecord): void {
+  const name = stepName(reader, call);
+  const args = nodesOf(call['arguments']);
   const value = args[0];
   if (name !== undefined && value !== undefined && args.length === 1) {
-    applyStep(reader, operand.node, name, value);
+    applyStep(reader, call, name, value);
     return;
   }
-  const callee = operand.node['callee'];
-  reader.chain.failure ??= name !== undefined && isRecord(callee) ? callee : operand.node;
+  reader.chain.failure ??= name === undefined ? call : calleeOf(call);
 }
 
 function readDataFirst(reader: Reader, call: NodeRecord, name: string): void {
   const args = nodesOf(call['arguments']);
   const [target, value] = args;
   if (target === undefined || value === undefined || args.length !== 2) {
-    reader.chain.failure = isRecord(call['callee']) ? call['callee'] : call;
+    reader.chain.failure = calleeOf(call);
     return;
   }
   readExpression(reader, target);
