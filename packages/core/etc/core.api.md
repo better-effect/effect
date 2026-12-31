@@ -20,6 +20,7 @@ import { asResult } from '@better-effect/kernel';
 import { causeOf } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
+import { DEFAULT_ABANDON_ON_ABORT } from '@better-effect/kernel';
 import { DEFAULT_ATTEMPT } from '@better-effect/kernel';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { DEFAULT_DETACH_GRACE } from '@better-effect/kernel';
@@ -147,6 +148,8 @@ export { Clock }
 export const cryptoIds: IdSource;
 
 export { DEFAULT_ABANDON_AFTER }
+
+export { DEFAULT_ABANDON_ON_ABORT }
 
 export { DEFAULT_ATTEMPT }
 

@@ -13,21 +13,10 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "@better-effect/source": "./src/index.ts",
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
-    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "import": "./dist/index.js",
-        "default": "./dist/index.js"
-      },
       "./package.json": "./package.json"
     }
   },
