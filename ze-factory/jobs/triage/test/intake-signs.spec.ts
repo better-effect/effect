@@ -191,10 +191,12 @@ describe('intake signs: the texts of an issue that name its kind label, the chec
       commentsOf([question], [answer], [question]),
       commentsOf([answer], [question]),
       commentsOf([question], [answer, false]),
+      commentsOf([question], ['ANSWER to the round-1 finding on V-32']),
     ];
     const closed = [
       commentsOf(),
       commentsOf([question], [answer]),
+      commentsOf([question], ['ANSWER Q12 (owner, 27 Dec 2026): yes']),
       commentsOf([question], ['SETTLED by DL-1: close it']),
       commentsOf(['NEEDS-HUMAN stage-conflict labels=a,b'], ['APPROVED BY A PERSON DL-600']),
       commentsOf(['QUESTION'], ['REJECTED BY A PERSON DL-601']),

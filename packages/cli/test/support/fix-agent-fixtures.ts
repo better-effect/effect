@@ -10,7 +10,14 @@ import { nodeExec } from '../../src/node-host.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import type { CheckResult } from '../../src/types.ts';
-import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
+import {
+  makeProject,
+  projectInfo,
+  quietTsc,
+  readFileText,
+  realPorts,
+  writeTree,
+} from './project.ts';
 import { valueOfOp } from './op-value.ts';
 
 export const AGENT_TEST_TIMEOUT_MS = 300_000;
@@ -162,7 +169,7 @@ export interface Process {
 export function interceptingPorts(
   intercept: (call: Process) => Promise<ExecResult | undefined>,
 ): Ports {
-  return {
+  return quietTsc({
     ...realPorts,
     exec: {
       run: async (command, args, cwd) => {
@@ -170,7 +177,7 @@ export function interceptingPorts(
         return (await intercept({ command, args, cwd })) ?? nodeExec.run(command, args, cwd);
       },
     },
-  };
+  });
 }
 
 const NO_DUPLICATE_SCAN: ExecResult = { code: 127, stdout: '', stderr: '' };
