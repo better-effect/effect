@@ -50,6 +50,7 @@ export interface Run {
   startSha: string;
   node: UpgradeRecord['node'];
   harness?: HarnessResult;
+  entryError?: string;
   polished?: PolishOutcome;
   before?: BeforeWorktree;
 }
