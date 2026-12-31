@@ -89,4 +89,14 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
       options: { command: CHANGED_LINT_COMMAND },
     });
   });
+
+  it('[CI-12] [regression] a repeated test target in another step remains visible', () => {
+    const text = workflow();
+    const next = '      - name: Vocabulary check';
+    const extra = 'pnpm nx run-many -t lint,test -p tools';
+    const step = [...sampleStep('Extra test step', [extra]), next].join('\n');
+    expect(targetsIn(text.replace(next, step))).toStrictEqual(
+      [...targetsIn(text), 'test'].toSorted(),
+    );
+  });
 });
