@@ -598,7 +598,7 @@
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
     "@better-effect/no-race-with-sleep": "warn",
-    "@better-effect/no-settled-as-catch": "warn",
+    "@better-effect/no-settled-as-catch": "error",
     "@better-effect/no-unchecked-path": "error",
     "@better-effect/no-zod-classic-in-mini": "error",
     "@better-effect/prefer-zod-mini": ["warn", { "validator": "zod/mini" }],

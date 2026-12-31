@@ -1,5 +1,5 @@
 import { getEventListeners } from 'node:events';
-import { fakeClock, panic } from '@better-effect/kernel';
+import { causeOf, fakeClock, op, panic, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flush, onAbort } from '../../kernel/test/support/ops.ts';
@@ -221,9 +221,9 @@ describe('sync/semaphore', () => {
       release(first);
       for (let step = 0; step < steps; step += 1) await Promise.resolve();
       swept.abort(reason);
-      const [outcome] = await Promise.allSettled([pending]);
-      expect(outcome.status === 'rejected' ? outcome.reason : reason).toBe(reason);
-      if (outcome.status === 'fulfilled') release(outcome.value);
+      const outcome = await run(op('swept')(async () => pending));
+      expect(outcome.kind === 'ok' ? reason : causeOf(outcome)).toBe(reason);
+      if (outcome.kind === 'ok') release(outcome.value);
       expect(sem.available).toBe(1);
     }
   });
