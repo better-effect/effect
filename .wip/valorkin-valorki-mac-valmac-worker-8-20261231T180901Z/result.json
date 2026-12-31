@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261231T180901Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-with-a-conflict",
+  "summary": "PR #4388 conflicts with main. Return issue #1241 to green for conflict resolution without a review verdict.",
+  "verification": "inputs/pr.json reports mergeable=false and mergeState=dirty for PR #4388 at 3209e95cea. inputs/branch.md confirms the head is one commit behind origin/main at fa25d0f6cd. In inputs/diff.patch, packages/cli/src/report-sites.ts emits f3 instead of F3 for residual sites. The public CLI report types in cli.api.md change F1–F3 to f1–f3 and lint.api.md changes the GroupID literal IL to il. inputs/gate-logs/gate-1-api-report.log reports success for both projects. inputs/pr-checks.json shows only Verdict and CI failed. The code-conflict row in inputs/transitions.md ends review without a verdict.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "conflict",
+      "bodyFile": "bodies/conflict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-conflict"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
