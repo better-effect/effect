@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -5,10 +7,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ESLint } from 'eslint';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { NamedError, panic } from '@better-effect/core';
+import { expect } from '@rstest/core';
 import { attempt } from '../../src/airlocks/attempt.ts';
 import { nodeExec, nodeFs, nodeGit } from '../../src/node-host.ts';
-import type { Fs, Ports } from '../../src/ports.ts';
+import type { PolishRequest } from '../../src/polish.ts';
+import type { ExecResult, Fs, Ports } from '../../src/ports.ts';
 import type { ProjectInfo } from '../../src/types.ts';
+import { isRecord } from './json-read.ts';
 
 export const PACKAGES_DIR: string = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -37,9 +42,6 @@ const created: string[] = [];
 
 class FixtureError extends NamedError('FixtureError')<{ readonly message: string }> {}
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 export async function makeProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'be-cli-'));
   created.push(dir);
@@ -60,6 +62,92 @@ export async function writeTree(
 
 export async function readFileText(dir: string, path: string): Promise<string> {
   return readFile(join(dir, path), 'utf8');
+}
+
+const FIXTURE_GIT_CONFIG =
+  '[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n';
+
+const AGENT_PACKAGE = JSON.stringify({
+  name: 'fixture',
+  dependencies: { '@better-effect/core': '1.0.0' },
+});
+
+export const LATE_SOURCE =
+  "import { Schedule } from 'effect/Schedule';\nexport const later = Schedule;\n";
+
+export const FIXED_SOURCE = 'export const later = 1;\n';
+
+export const USER_SOURCE = 'export const user = 1;\n';
+
+export const IGNORED_OUTPUT = 'node_modules/\nbe-check.jsonl\n';
+
+export const lateName = (n: number): string => `src/f${String(n).padStart(2, '0')}.ts`;
+
+export function lateFiles(count: number): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (let n = 1; n <= count; n += 1) files[lateName(n)] = LATE_SOURCE;
+  return files;
+}
+
+export function git(dir: string, ...args: readonly string[]): string {
+  return execFileSync('git', [...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+}
+
+export function commitAll(dir: string): void {
+  git(dir, 'init', '-q', '-b', 'main');
+  appendFileSync(join(dir, '.git', 'config'), FIXTURE_GIT_CONFIG);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'base');
+}
+
+export async function gitProject(files: Readonly<Record<string, string>>): Promise<string> {
+  const dir = await makeProject({
+    'package.json': AGENT_PACKAGE,
+    '.gitignore': IGNORED_OUTPUT,
+    ...files,
+  });
+  commitAll(dir);
+  return dir;
+}
+
+export const head = (dir: string): string => git(dir, 'rev-parse', 'HEAD').trim();
+
+export const status = (dir: string): string => git(dir, 'status', '--porcelain');
+
+export const staged = (dir: string): string => git(dir, 'diff', '--cached');
+
+export const subjects = (dir: string): readonly string[] =>
+  git(dir, 'log', '--reverse', '--format=%s').trim().split('\n');
+
+export const committedFiles = (dir: string, commit = 'HEAD'): readonly string[] =>
+  git(dir, 'show', '--name-only', '--format=', commit).trim().split('\n');
+
+export const filesOfBatch = (batch: string): readonly string[] =>
+  [...batch.matchAll(/^([^:\n]+\.ts):\d+: /gm)].map((match) => String(match[1]));
+
+export async function fixBatch(request: PolishRequest): Promise<void> {
+  const files = filesOfBatch(request.batch).map((file) => [file, FIXED_SOURCE] as const);
+  return writeTree(request.repo, Object.fromEntries(files));
+}
+
+type ByteAssertion = (dir: string, expected: Readonly<Record<string, string>>) => Promise<void>;
+
+function byteAssertion(label: (dir: string, file: string) => string): ByteAssertion {
+  return async (dir, expected) => {
+    for (const [file, text] of Object.entries(expected)) {
+      expect(await readFileText(dir, file), label(dir, file)).toBe(text);
+    }
+  };
+}
+
+export const expectBytes: ByteAssertion = byteAssertion((dir, file) => join(dir, file));
+
+export const expectRelativeBytes: ByteAssertion = byteAssertion((_dir, file) => file);
+
+export function expectNoCheckout(dir: string, requests: readonly PolishRequest[] = []): void {
+  const listed = git(dir, 'worktree', 'list', '--porcelain').match(/^worktree /gm);
+  expect(listed).toHaveLength(1);
+  expect(requests.filter((request) => existsSync(request.repo))).toStrictEqual([]);
 }
 
 export async function listDir(dir: string, path: string): Promise<readonly string[]> {
@@ -84,6 +172,22 @@ export async function linkWorkspace(dir: string, names: readonly string[]): Prom
 }
 
 export const realPorts: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit };
+
+const CLEAN_COMPILE: ExecResult = { code: 0, stdout: '', stderr: '' };
+
+export function quietTsc(ports: Ports): Ports {
+  return {
+    ...ports,
+    exec: {
+      run: async (command, args, cwd, options) =>
+        args.includes('--noEmit') && options?.timeout !== undefined
+          ? CLEAN_COMPILE
+          : ports.exec.run(command, args, cwd, options),
+    },
+  };
+}
+
+export const quietTscPorts: Ports = quietTsc(realPorts);
 
 export const PIPELINE_TEST_TIMEOUT_MS = 120_000;
 
@@ -125,12 +229,12 @@ export async function projectInfo(
   const read = await attempt(async (): Promise<unknown> =>
     JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')),
   );
-  const packageJson: Readonly<Record<string, unknown>> =
+  const manifest: Readonly<Record<string, unknown>> =
     read.kind === 'ok' && isRecord(read.value) ? read.value : {};
   return {
     cwd: dir,
     tsconfig: 'tsconfig.json',
-    packageJson,
+    packageJSON: manifest,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',

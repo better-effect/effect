@@ -1,10 +1,12 @@
-import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import type { Context, Node, Variable } from '@oxlint/plugins';
+import { asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { createCoreImports, isFunctionNode, isOpBuild, opContextAt } from '../kit/core-ops.ts';
+import { floatingOwnedCall, isImportedOpBuild } from '../kit/core-callee.ts';
+import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { messagesOf } from '../catalogue.ts';
+import { importedNames, scopeOf, variableNamed } from '../kit/imports.ts';
+import { isErased } from '../kit/platform-globals.ts';
 
 export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
   'queueMicrotask',
@@ -12,6 +14,26 @@ export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
   'setInterval',
   'setImmediate',
 ]);
+
+const TIMER_MODULES: ReadonlySet<string> = new Set(['node:timers', 'timers']);
+
+const isAmbient = (declaration: unknown): boolean =>
+  isRecord(declaration) &&
+  (declaration['declare'] === true || parentOf(declaration)?.['declare'] === true);
+
+const bindsValue = (variable: Variable): boolean => !variable.defs.every(isErased);
+
+function isPlatformTimer(context: Context, callee: NodeRecord): boolean {
+  const name = identifierName(callee);
+  if (name === undefined || !DEFERRING_CALLS.has(name)) return false;
+  const definition = variableNamed(scopeOf(context, callee), name, bindsValue)?.defs.find(
+    (candidate) => !isErased(candidate),
+  );
+  if (definition === undefined) return true;
+  if (definition.type !== 'ImportBinding') return isAmbient(definition.node);
+  const source = importedNames(context.sourceCode.ast).get(name)?.source;
+  return source !== undefined && TIMER_MODULES.has(source);
+}
 
 export const noDetachedWorkRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -23,21 +45,9 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
         description:
           'Report `void run(...)` and timer callbacks that start ops, which nobody waits for.',
       },
-      messages: messagesOf('no-detached-work'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       const core = createCoreImports(context);
-
-      const isContextUse = (call: NodeRecord): boolean => {
-        const access = opContextAt(call, core.names());
-        const callee = call['callee'];
-        return (
-          access !== undefined &&
-          isRecord(callee) &&
-          context.sourceCode.getText(asNode(callee)) === access.text
-        );
-      };
 
       const isDeferredCallback = (fn: NodeRecord): boolean => {
         const owner = parentOf(fn);
@@ -45,11 +55,10 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
         const args = owner?.['arguments'];
         return (
           owner?.['type'] === 'CallExpression' &&
-          isRecord(callee) &&
-          callee['type'] === 'Identifier' &&
-          DEFERRING_CALLS.has(String(callee['name'])) &&
           Array.isArray(args) &&
-          args[0] === fn
+          args[0] === fn &&
+          isRecord(callee) &&
+          isPlatformTimer(context, callee)
         );
       };
 
@@ -63,7 +72,8 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
       };
 
       const isRunOrContextUse = (call: NodeRecord): boolean =>
-        core.isImported(call['callee'], 'run') || isContextUse(call);
+        core.isImported(call['callee'], 'run') ||
+        floatingOwnedCall(context.sourceCode, call, core.names()) === 'use';
 
       const isDetached = (call: NodeRecord): boolean => {
         const parent = parentOf(call);
@@ -71,7 +81,8 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
           const voided = parent?.['type'] === 'UnaryExpression' && parent['operator'] === 'void';
           return voided || inDeferredCallback(call);
         }
-        if (!isOpBuild(call, core.names()) || !inDeferredCallback(call)) return false;
+        if (!isImportedOpBuild(context.sourceCode, call, core.names())) return false;
+        if (!inDeferredCallback(call)) return false;
         return !(parent?.['type'] === 'CallExpression' && isRunOrContextUse(parent));
       };
 

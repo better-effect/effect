@@ -6,7 +6,8 @@ import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import type { MeasureError } from '../size-check-error.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { isFunction, isRecordOrArray } from '@better-effect/kernel/guards';
 
 const IO_PATH = path.resolve(import.meta.dirname, '../airlocks/size-check-io.ts');
 const SETTINGS: { readonly external: readonly string[]; readonly target: string } = {
@@ -22,11 +23,7 @@ interface SizeCheckIo {
 }
 
 function isSizeCheckIo(value: unknown): value is SizeCheckIo {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'bundleSize') === 'function'
-  );
+  return isRecordOrArray(value) && isFunction(value['bundleSize']);
 }
 
 async function loadIo(): Promise<SizeCheckIo> {
@@ -54,7 +51,7 @@ describe('size check airlocks', () => {
     const { bundleSize } = await loadIo();
     const entry = path.join(root, 'entry.js');
     writeFileSync(entry, 'export const answer = 40 + 2;\n');
-    const bundled = valueOf(await bundleSize(entry, SETTINGS));
+    const bundled = assertOk(await bundleSize(entry, SETTINGS));
     expect(bundled.raw).toBe(statSync(entry).size);
     expect(bundled.code).toContain('42');
   });
@@ -63,7 +60,7 @@ describe('size check airlocks', () => {
     const { bundleSize } = await loadIo();
     const entry = path.join(root, 'entry.js');
     writeFileSync(entry, "import { x } from 'left-out';\nexport const y = x;\n");
-    const bundled = valueOf(await bundleSize(entry, { ...SETTINGS, external: ['left-out'] }));
+    const bundled = assertOk(await bundleSize(entry, { ...SETTINGS, external: ['left-out'] }));
     expect(bundled.code).toContain('left-out');
   });
 

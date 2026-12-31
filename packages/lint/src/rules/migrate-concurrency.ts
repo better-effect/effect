@@ -11,11 +11,9 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { isForkCall, planFork } from './migrate-concurrency/fork.ts';
 import { planOptions } from './migrate-concurrency/options.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -193,11 +191,9 @@ const createMigrateConcurrencyRule = (): YagniRule =>
       docs: {
         description:
           'Replace Effect forEach, all, race, timeout and fork with all, any, timeout and scope.',
-        url: guideUrl('concurrency'),
+        url: guideURL('concurrency'),
       },
-      messages: messagesOf('migrate-concurrency'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let consumed = new WeakSet<object>();
@@ -356,6 +352,4 @@ const createMigrateConcurrencyRule = (): YagniRule =>
     },
   });
 
-export const migrateConcurrencyRule: YagniRule = Object.freeze(
-  withEslintCreate('migrate-concurrency', createMigrateConcurrencyRule()),
-);
+export const migrateConcurrencyRule: YagniRule = Object.freeze(createMigrateConcurrencyRule());

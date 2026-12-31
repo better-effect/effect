@@ -1,4 +1,4 @@
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import {
   SymbolFlags,
   SyntaxKind,
@@ -34,7 +34,7 @@ import type {
   Symbol,
   TypeChecker,
 } from 'typescript';
-import { isInScope } from './fix-agent-scope.ts';
+import { escapes, isInScope } from './fix-agent-scope.ts';
 import type { FileEdit, FixContext, FixGenerator } from './fix.ts';
 import { fieldsOf, joinFields } from './named-error-fields.ts';
 
@@ -44,7 +44,15 @@ export const NAMED_ERROR_SOURCE = '@better-effect/core';
 
 const NAMED_ERROR = 'NamedError';
 
-const OP_CONTEXT = 'OpContext';
+interface FailContext {
+  readonly source: string;
+  readonly name: string;
+}
+
+const FAIL_CONTEXTS: readonly FailContext[] = Object.freeze([
+  Object.freeze({ source: NAMED_ERROR_SOURCE, name: 'OpContext' }),
+  Object.freeze({ source: '@better-effect/wire', name: 'FactoryContext' }),
+]);
 
 const FAIL_MEMBER = 'fail';
 
@@ -54,7 +62,7 @@ const NODE_MODULES = 'node_modules';
 
 const EDITABLE_FILE = Object.freeze(/\.(?:ts|tsx|mts)$/);
 
-const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts)$/);
+const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 
 const ANY_MEANING: SymbolFlags =
   SymbolFlags.Value | SymbolFlags.Type | SymbolFlags.Namespace | SymbolFlags.Alias;
@@ -83,7 +91,7 @@ function keyOf(cwd: string, file: string): string {
 
 function isProjectFile(cwd: string, file: string): boolean {
   const key = relative(cwd, file);
-  return !key.startsWith('..') && !isAbsolute(key) && !key.split(sep).includes(NODE_MODULES);
+  return !escapes(key) && !key.split(sep).includes(NODE_MODULES);
 }
 
 async function configOf(context: FixContext): Promise<ParsedCommandLine | undefined> {
@@ -125,44 +133,66 @@ async function readAll(
   }
 }
 
+function rootNamesOf(context: FixContext, parsed: ParsedCommandLine): readonly string[] {
+  if (context.scope.length === 0) return parsed.fileNames;
+  const configured = parsed.fileNames.filter(
+    (file) => DECLARATION_FILE.test(file) || isInScope(keyOf(context.cwd, file), context.scope),
+  );
+  const named = context.scope
+    .filter((entry) => EDITABLE_FILE.test(entry))
+    .map((entry) => join(context.cwd, entry).split(sep).join('/'))
+    .filter((file) => sys.fileExists(file));
+  return [...new Set([...configured, ...named])];
+}
+
 async function loadProject(context: FixContext, parsed: ParsedCommandLine): Promise<Loaded> {
+  const rootNames = rootNamesOf(context, parsed);
   const texts = new Map<string, string>();
   const asked = new Set<string>();
-  let files = parsed.fileNames.filter((file) => isProjectFile(context.cwd, file));
+  let files = rootNames.filter((file) => isProjectFile(context.cwd, file));
+  await readAll(context, files, texts, asked);
   for (;;) {
-    await readAll(context, files, texts, asked);
     const host = stagedHost(parsed.options, texts);
-    const program = createProgram({
-      rootNames: parsed.fileNames,
-      options: parsed.options,
-      host,
-    });
+    const program = createProgram({ rootNames, options: parsed.options, host });
     files = program
       .getSourceFiles()
       .map((file) => file.fileName)
       .filter((file) => isProjectFile(context.cwd, file) && !asked.has(file));
-    if (files.length === 0) {
+    await readAll(context, files, texts, asked);
+    if (files.every((file) => program.getSourceFile(file)?.text === texts.get(file))) {
       return { program, checker: program.getTypeChecker(), host, options: parsed.options };
     }
   }
 }
 
-function opContextOf(checker: TypeChecker, core: SourceFile): Symbol | undefined {
-  const moduleSymbol = checker.getSymbolAtLocation(core);
+function contextOf(checker: TypeChecker, from: SourceFile, name: string): Symbol | undefined {
+  const moduleSymbol = checker.getSymbolAtLocation(from);
   if (moduleSymbol === undefined) return undefined;
-  const exported = checker
-    .getExportsOfModule(moduleSymbol)
-    .find((symbol) => symbol.name === OP_CONTEXT);
+  const exported = checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.name === name);
   if (exported === undefined || (exported.flags & SymbolFlags.Alias) === 0) return exported;
   return checker.getAliasedSymbol(exported);
 }
 
-function failMembersOf(loaded: Loaded, coreFile: string): ReadonlySet<Node> {
-  const core = loaded.program.getSourceFile(coreFile);
-  const context = core === undefined ? undefined : opContextOf(loaded.checker, core);
+function failDeclarationsIn(loaded: Loaded, moduleFile: string, name: string): ReadonlySet<Node> {
+  const from = loaded.program.getSourceFile(moduleFile);
+  const context = from === undefined ? undefined : contextOf(loaded.checker, from, name);
   if (context === undefined) return new Set<Node>();
   const member = loaded.checker.getDeclaredTypeOfSymbol(context).getProperty(FAIL_MEMBER);
-  return new Set<Node>(member?.declarations ?? []);
+  if (member === undefined) return new Set<Node>();
+  const signatures = loaded.checker.getTypeOfSymbol(member).getCallSignatures();
+  return new Set<Node>(signatures.flatMap(({ declaration }) => declaration ?? []));
+}
+
+function moduleFileOf(loaded: Loaded, file: SourceFile, source: string): string | undefined {
+  return resolveModuleName(
+    source,
+    file.fileName,
+    loaded.options,
+    loaded.host,
+    undefined,
+    undefined,
+    file.impliedNodeFormat,
+  ).resolvedModule?.resolvedFileName;
 }
 
 function failDeclarationsOf(
@@ -170,25 +200,17 @@ function failDeclarationsOf(
   file: SourceFile,
   known: Map<string, ReadonlySet<Node>>,
 ): ReadonlySet<Node> {
-  const resolved = resolveModuleName(
-    NAMED_ERROR_SOURCE,
-    file.fileName,
-    loaded.options,
-    loaded.host,
-    undefined,
-    undefined,
-    file.impliedNodeFormat,
-  ).resolvedModule;
-  if (resolved === undefined) return new Set<Node>();
-  const cached = known.get(resolved.resolvedFileName);
-  if (cached !== undefined) return cached;
-  const declarations = failMembersOf(loaded, resolved.resolvedFileName);
-  known.set(resolved.resolvedFileName, declarations);
-  return declarations;
-}
-
-function declaresFail(failDeclarations: ReadonlySet<Node>, declaration: Node): boolean {
-  return failDeclarations.has(declaration) || failDeclarations.has(declaration.parent);
+  if (moduleFileOf(loaded, file, NAMED_ERROR_SOURCE) === undefined) return new Set<Node>();
+  const found = new Set<Node>();
+  for (const { source, name } of FAIL_CONTEXTS) {
+    const moduleFile = moduleFileOf(loaded, file, source);
+    if (moduleFile === undefined) continue;
+    const key = `${moduleFile}#${name}`;
+    const declarations = known.get(key) ?? failDeclarationsIn(loaded, moduleFile, name);
+    known.set(key, declarations);
+    for (const declaration of declarations) found.add(declaration);
+  }
+  return found;
 }
 
 function siteOf(
@@ -205,7 +227,7 @@ function siteOf(
   if (name === NAMED_ERROR) return undefined;
   const declaration: Declaration | Node | undefined =
     checker.getResolvedSignature(node)?.declaration;
-  if (declaration === undefined || !declaresFail(failDeclarations, declaration)) return undefined;
+  if (declaration === undefined || !failDeclarations.has(declaration)) return undefined;
   if (checker.resolveName(name, first.expression, ANY_MEANING, false) !== undefined) {
     return undefined;
   }

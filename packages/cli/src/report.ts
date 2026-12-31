@@ -1,8 +1,9 @@
-import { op, unreachable } from '@better-effect/core';
+import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import { benchmarkLines } from './report-benchmark.ts';
+import { summaryOf } from './report-summary.ts';
 import type { Ports } from './ports.ts';
 import {
   CONFIDENCES,
@@ -12,6 +13,7 @@ import {
   UNKNOWN_GROUP,
   compare,
 } from './report-model.ts';
+import { bundleSizeLines } from './report-workers.ts';
 import type {
   Confidence,
   FileRecord,
@@ -22,41 +24,17 @@ import type {
   SiteRecord,
 } from './report-model.ts';
 import type { ToolingChange } from './types.ts';
-
-export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
-export type {
-  Confidence,
-  DependencyRecord,
-  FileRecord,
-  MappingRow,
-  MigrationReport,
-  ReportParts,
-  SiteInput,
-  SiteOutcome,
-  SiteRecord,
-  TargetKind,
-} from './report-model.ts';
-
-function countBy<K extends string>(keys: readonly K[], values: readonly K[]): Record<K, number> {
-  const counts: Partial<Record<K, number>> = {};
-  for (const key of keys) counts[key] = 0;
-  for (const value of values) counts[value] = (counts[value] ?? 0) + 1;
-  const isComplete = (candidate: Partial<Record<K, number>>): candidate is Record<K, number> =>
-    keys.every((key) => candidate[key] !== undefined);
-  return isComplete(counts) ? counts : unreachable('countBy lost a key');
-}
+import { projectBenchLines } from './report-project-benches.ts';
 
 const firstDifference = (...orders: readonly number[]): number =>
   orders.find((order) => order !== 0) ?? 0;
 
-function tally(values: readonly string[]): Record<string, number> {
-  const counts = new Map<string, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return Object.fromEntries([...counts].toSorted(([a], [b]) => compare(a, b)));
+function uniqueSiteId(site: SiteInput, seen: Map<string, number>): string {
+  const position = `${site.file}:${String(site.line)}:${String(site.column)}`;
+  const count = (seen.get(position) ?? 0) + 1;
+  seen.set(position, count);
+  return count === 1 ? position : `${position}#${String(count)}`;
 }
-
-const siteId = (site: SiteInput): string =>
-  `${site.file}:${String(site.line)}:${String(site.column)}`;
 
 const missingRow = (site: SiteInput): MappingRow => ({
   row: { id: site.key, ref: '' },
@@ -67,10 +45,10 @@ const missingRow = (site: SiteInput): MappingRow => ({
   decisions: [],
 });
 
-function recordOf(site: SiteInput, row: MappingRow | undefined): SiteRecord {
+function recordOf(id: string, site: SiteInput, row: MappingRow | undefined): SiteRecord {
   const mapped = row ?? missingRow(site);
   return {
-    id: siteId(site),
+    id,
     line: site.line,
     column: site.column,
     from: site.from,
@@ -85,12 +63,21 @@ function recordOf(site: SiteInput, row: MappingRow | undefined): SiteRecord {
   };
 }
 
-function siteProblems(site: SiteInput, row: MappingRow | undefined, known: ReadonlySet<string>) {
-  const id = siteId(site);
+function siteProblems(
+  id: string,
+  site: SiteInput,
+  row: MappingRow | undefined,
+  known: ReadonlySet<string>,
+): string[] {
   const problems: string[] = [];
   if (row === undefined) problems.push(`site ${id}: no mapping entry for \`${site.key}\``);
   if (!known.has(site.file)) problems.push(`site ${id}: file is not in the scanned files`);
   return problems;
+}
+
+function callsBeforeOf(entry: ReportParts['files'][number] | undefined): Partial<FileRecord> {
+  const count = entry?.idempotentCallsBefore;
+  return count === undefined ? {} : { idempotentCallsBefore: count };
 }
 
 function fileRecords(
@@ -106,35 +93,9 @@ function fileRecords(
     changed: (hashes.get(file)?.sha256Before ?? '') !== (hashes.get(file)?.sha256After ?? ''),
     sha256Before: hashes.get(file)?.sha256Before ?? '',
     sha256After: hashes.get(file)?.sha256After ?? '',
+    ...callsBeforeOf(hashes.get(file)),
     sites: byFile.get(file) ?? [],
   }));
-}
-
-function summaryOf(
-  files: readonly FileRecord[],
-  sites: readonly SiteRecord[],
-  repairRounds: number,
-): MigrationReport['summary'] {
-  return {
-    files: files.length,
-    filesChanged: files.filter((file) => file.changed).length,
-    sites: sites.length,
-    byOutcome: countBy(
-      OUTCOMES,
-      sites.map((site) => site.outcome),
-    ),
-    byConfidence: countBy(
-      CONFIDENCES,
-      sites.map((site) => site.confidence),
-    ),
-    byTarget: countBy(
-      TARGETS,
-      sites.map((site) => site.to.kind),
-    ),
-    byGroup: tally(sites.map((site) => site.group)),
-    semantics: tally(sites.flatMap((site) => site.semantics)),
-    repairRounds,
-  };
 }
 
 function optionalSections(parts: ReportParts): Partial<MigrationReport> {
@@ -155,10 +116,12 @@ export function buildReport(parts: ReportParts): MigrationReport {
   );
   const known = new Set(parts.files.map((entry) => entry.file));
   const byFile = new Map<string, SiteRecord[]>();
+  const seen = new Map<string, number>();
   for (const site of sorted) {
     const row = parts.mapping[site.key];
-    problems.push(...siteProblems(site, row, known));
-    byFile.set(site.file, [...(byFile.get(site.file) ?? []), recordOf(site, row)]);
+    const id = uniqueSiteId(site, seen);
+    problems.push(...siteProblems(id, site, row, known));
+    byFile.set(site.file, [...(byFile.get(site.file) ?? []), recordOf(id, site, row)]);
   }
   const files = fileRecords(parts.files, byFile);
   const sites = files.flatMap((file) => file.sites);
@@ -267,6 +230,7 @@ function summaryLines(report: MigrationReport): string[] {
     ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',
+    ...bundleSizeLines(report.harness),
   ];
 }
 
@@ -303,10 +267,12 @@ function dependencyLines({ dependencies }: MigrationReport): string[] {
 }
 
 function generatedLines({ generated }: MigrationReport): string[] {
+  const { policies } = generated;
   return [
     '## Generated',
     `Airlocks: ${listOrDash(generated.airlocks)}`,
     `Helpers: ${listOrDash(generated.helpers)}`,
+    ...(policies === undefined ? [] : [`Policies: ${policies}`]),
     '',
   ];
 }
@@ -366,6 +332,7 @@ export function renderMarkdown(report: MigrationReport): string {
   return [
     ...summaryLines(report),
     ...benchmarkLines(report.harness),
+    ...projectBenchLines(report.harness),
     ...dependencyLines(report),
     ...generatedLines(report),
     ...fileLines(report),

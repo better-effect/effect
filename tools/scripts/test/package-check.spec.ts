@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import {
   ADD_EXPORTS,
   ADD_PUBLISH,
@@ -238,7 +239,7 @@ describe('package-check', () => {
       });
       writePackage(root, 'c', manifest('@demo/c'));
       mkdirSync(path.join(root, 'notes'));
-      expect(valueOf(checkPackages(root))).toStrictEqual({
+      expect(assertOk(checkPackages(root))).toStrictEqual({
         checked: ['@demo/a', '@demo/b', '@demo/c'],
         findings: ['@demo/a', '@demo/b'].flatMap((packageName) =>
           inBothMaps(NO_TYPES, ADD_TYPES).map((found) => ({ ...found, packageName })),
@@ -256,7 +257,7 @@ describe('package-check', () => {
 
   it('[PKC-08] the export maps of this repository follow the policy (DL-37)', () => {
     const root = path.join(REPO_ROOT, 'packages');
-    const result = valueOf(checkPackages(root));
+    const result = assertOk(checkPackages(root));
     const manifestFolders = readdirSync(root, { withFileTypes: true }).filter(
       (entry) =>
         entry.isDirectory() && readdirSync(path.join(root, entry.name)).includes('package.json'),
@@ -272,7 +273,7 @@ describe('package-check', () => {
       writePackage(root, 'c', manifest('@demo/c'));
       writePackage(root, 'nul', null);
       writePackage(root, 'arr', []);
-      expect(valueOf(checkPackages(root))).toStrictEqual({
+      expect(assertOk(checkPackages(root))).toStrictEqual({
         checked: ['@demo/c'],
         findings: ['arr', 'nul'].map((packageName) => ({
           packageName,
@@ -305,7 +306,7 @@ describe('package-check', () => {
   for (const { label, rootIn } of ABSENT_ROOT_ROWS) {
     it(`[PKC-19] a packages root that does not exist gives the empty result: ${label}`, () => {
       inTempRoot((root) => {
-        expect(valueOf(checkPackages(rootIn(root)))).toStrictEqual({
+        expect(assertOk(checkPackages(rootIn(root)))).toStrictEqual({
           checked: [],
           findings: [],
         });

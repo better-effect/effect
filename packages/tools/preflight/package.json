@@ -2,7 +2,7 @@
   "name": "@better-effect/tools-preflight",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The local preflight: the CI check groups, run in parallel with one log file for each.",
+  "description": "The local preflight: the CI check groups, run one after the other with one log file for each: two groups never run Nx builds in one worktree at the same time.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

@@ -3,7 +3,11 @@ import { causeOf, ok, panic, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 import { runCapturedOp, runInheritedOp } from './airlocks/hook-io.ts';
-import { EXIT_CLEAN, EXIT_FINDINGS, EXIT_SETUP } from './exit-codes.ts';
+import {
+  EXIT_CLEAN,
+  EXIT_FINDINGS,
+  EXIT_SETUP,
+} from '@better-effect/tools-changed-files/exit-codes';
 import type { HookSettings } from './settings.ts';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { isFormattable, isLintTarget, partition, splitNul } from './staged-files.ts';
@@ -22,7 +26,9 @@ export const FORMAT_ARGS: readonly string[] = Object.freeze([
   '--no-error-on-unmatched-pattern',
   '--',
 ]);
-export const LINT_ARGS: readonly string[] = Object.freeze(['--deny-warnings', '--']);
+export function oxlintArgs(config: string): readonly string[] {
+  return ['--deny-warnings', '-c', config, '--'];
+}
 export const DIFF_ARGS: readonly string[] = Object.freeze([
   'diff',
   '--name-only',
@@ -80,7 +86,7 @@ async function toolRun(command: string, args: readonly string[], root: string): 
   return toolRunOf(await run(runInheritedOp(command, args, { cwd: root })));
 }
 
-export function defaultTools(root: string, binFolder: string): Tools {
+export function defaultTools(root: string, binFolder: string, oxlintConfig: string): Tools {
   const oxfmt = path.join(root, binFolder, 'oxfmt');
   const oxlint = path.join(root, binFolder, 'oxlint');
   const eslint = path.join(root, binFolder, 'eslint');
@@ -96,7 +102,7 @@ export function defaultTools(root: string, binFolder: string): Tools {
         ? { kind: 'text', text: ended.value.output }
         : { kind: 'rejected', status: ended.value.status };
     },
-    oxlint: async (files) => toolRun(oxlint, [...LINT_ARGS, ...files], root),
+    oxlint: async (files) => toolRun(oxlint, [...oxlintArgs(oxlintConfig), ...files], root),
     eslint: async (files) => toolRun(eslint, [...ESLINT_ARGS, ...files], root),
   };
 }

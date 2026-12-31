@@ -4,7 +4,7 @@ import path from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { field } from './support/banned-words-workspace.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -25,7 +25,7 @@ const PROCESS_TIMEOUT_MS = 60_000;
 
 async function jsonOf(file: string): Promise<unknown> {
   const full = path.join(REPO_ROOT, file);
-  return existsSync(full) ? valueOf(await parseJson(readFileSync(full, 'utf8'), file)) : undefined;
+  return existsSync(full) ? assertOk(await parseJson(readFileSync(full, 'utf8'), file)) : undefined;
 }
 
 function keysOf(value: unknown): readonly string[] {

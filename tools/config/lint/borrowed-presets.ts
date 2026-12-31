@@ -1,6 +1,6 @@
 import { deepFreeze } from '@better-effect/lint/internal';
 import type { LintHost } from '@better-effect/lint/internal';
-import { presetRow, rowBuilders } from '@better-effect/tools-lint-config';
+import { on, presetRow, rowBuilders } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, PresetSource } from '@better-effect/tools-lint-config';
 import { CODE, LIB, SPEC_FILES, TS } from './scope-names.ts';
 
@@ -11,6 +11,14 @@ const OXLINT_HOST: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 
 const presetRule = presetRow;
 const rootRule = rowBuilders({ ts: TS, code: CODE, lib: LIB, specFiles: SPEC_FILES }).plain;
+const TEMPLATE_OPTIONS = Object.freeze({
+  allowAny: false,
+  allowBoolean: false,
+  allowNever: false,
+  allowNullish: false,
+  allowNumber: true,
+  allowRegExp: false,
+});
 
 export const PRESET_ROWS: readonly BorrowedRow[] = Object.freeze(
   deepFreeze<BorrowedRow[]>([
@@ -135,11 +143,14 @@ export const PRESET_ROWS: readonly BorrowedRow[] = Object.freeze(
     presetRule('@typescript-eslint/prefer-return-this-type', STRICT_TYPE_CHECKED, ESLINT_HOST),
     presetRule('@typescript-eslint/related-getter-setter-pairs', STRICT_TYPE_CHECKED, ESLINT_HOST),
     presetRule('@typescript-eslint/restrict-plus-operands', STRICT_TYPE_CHECKED, ESLINT_HOST),
-    presetRule(
-      '@typescript-eslint/restrict-template-expressions',
-      STRICT_TYPE_CHECKED,
-      ESLINT_HOST,
-    ),
+    {
+      ...presetRule(
+        '@typescript-eslint/restrict-template-expressions',
+        STRICT_TYPE_CHECKED,
+        ESLINT_HOST,
+      ),
+      internal: [on(TS, [TEMPLATE_OPTIONS])],
+    },
     presetRule('@typescript-eslint/return-await', STRICT_TYPE_CHECKED, ESLINT_HOST),
     presetRule('@typescript-eslint/triple-slash-reference', STRICT_TYPE_CHECKED, ESLINT_HOST),
     presetRule('@typescript-eslint/unbound-method', STRICT_TYPE_CHECKED, ESLINT_HOST),
@@ -157,8 +168,8 @@ export const PRESET_ROWS: readonly BorrowedRow[] = Object.freeze(
     rootRule('constructor-super', ESLINT_HOST),
     rootRule('for-direction', ESLINT_HOST),
     rootRule('getter-return', ESLINT_HOST),
-    rootRule('import/default', OXLINT_HOST),
-    rootRule('import/namespace', OXLINT_HOST),
+    rootRule('import/default', ESLINT_HOST),
+    rootRule('import/namespace', ESLINT_HOST),
     rootRule('no-caller', ESLINT_HOST),
     rootRule('no-class-assign', ESLINT_HOST),
     rootRule('no-compare-neg-zero', ESLINT_HOST),
@@ -225,7 +236,7 @@ export const PRESET_ROWS: readonly BorrowedRow[] = Object.freeze(
     rootRule('unicorn/no-invalid-remove-event-listener', ESLINT_HOST),
     rootRule('unicorn/no-new-array', ESLINT_HOST),
     rootRule('unicorn/no-single-promise-in-promise-methods', ESLINT_HOST),
-    rootRule('unicorn/no-thenable', OXLINT_HOST),
+    rootRule('unicorn/no-thenable', ESLINT_HOST),
     rootRule('unicorn/no-unnecessary-await', ESLINT_HOST),
     rootRule('unicorn/no-useless-fallback-in-spread', ESLINT_HOST),
     rootRule('unicorn/no-useless-length-check', ESLINT_HOST),

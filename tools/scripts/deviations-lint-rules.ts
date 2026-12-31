@@ -78,7 +78,7 @@ export function lintRuleNames(cell: string): readonly string[] {
 const REGISTRY_EXPORT = 'rules';
 const OBJECT_GLOBAL = 'Object';
 const OBJECT_PASS_THROUGH: readonly string[] = ['freeze', 'fromEntries', 'entries'];
-const ARRAY_PASS_THROUGH: readonly string[] = ['map', 'filter'];
+const KEY_KEEPING_METHOD = 'map';
 
 type Scope = ReadonlyMap<string, ts.Expression>;
 
@@ -95,15 +95,6 @@ function moduleScope(file: ts.SourceFile): Scope {
   return scope;
 }
 
-function passedThrough(call: ts.CallExpression): ts.Expression | undefined {
-  const callee = call.expression;
-  if (!ts.isPropertyAccessExpression(callee)) return undefined;
-  const method = callee.name.text;
-  const isStatic = ts.isIdentifier(callee.expression) && callee.expression.text === OBJECT_GLOBAL;
-  if (isStatic) return OBJECT_PASS_THROUGH.includes(method) ? call.arguments[0] : undefined;
-  return ARRAY_PASS_THROUGH.includes(method) ? callee.expression : undefined;
-}
-
 function isTransparent(
   node: ts.Expression,
 ): node is
@@ -117,6 +108,40 @@ function isTransparent(
     ts.isSatisfiesExpression(node) ||
     ts.isNonNullExpression(node)
   );
+}
+
+function unwrapped(node: ts.Expression): ts.Expression {
+  return isTransparent(node) ? unwrapped(node.expression) : node;
+}
+
+function boundKey(callback: ts.ArrowFunction): string | undefined {
+  const parameter = callback.parameters[0];
+  if (parameter === undefined || parameter.dotDotDotToken !== undefined) return undefined;
+  if (!ts.isArrayBindingPattern(parameter.name)) return undefined;
+  const element = parameter.name.elements[0];
+  if (element === undefined || !ts.isBindingElement(element)) return undefined;
+  if (element.dotDotDotToken !== undefined) return undefined;
+  return ts.isIdentifier(element.name) ? element.name.text : undefined;
+}
+
+function keepsKeys(callback: ts.Expression | undefined): boolean {
+  if (callback === undefined || !ts.isArrowFunction(callback)) return false;
+  const key = boundKey(callback);
+  if (key === undefined || ts.isBlock(callback.body)) return false;
+  const entry = unwrapped(callback.body);
+  if (!ts.isArrayLiteralExpression(entry)) return false;
+  const first = entry.elements[0];
+  return first !== undefined && ts.isIdentifier(first) && first.text === key;
+}
+
+function passedThrough(call: ts.CallExpression): ts.Expression | undefined {
+  const callee = call.expression;
+  if (!ts.isPropertyAccessExpression(callee)) return undefined;
+  const method = callee.name.text;
+  const isStatic = ts.isIdentifier(callee.expression) && callee.expression.text === OBJECT_GLOBAL;
+  if (isStatic) return OBJECT_PASS_THROUGH.includes(method) ? call.arguments[0] : undefined;
+  const isKept = method === KEY_KEEPING_METHOD && keepsKeys(call.arguments[0]);
+  return isKept ? callee.expression : undefined;
 }
 
 function backingObject(

@@ -21,6 +21,5 @@
 - `count-attempt`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && mkdir -p "$D/attempts" && f="$D/attempts/<n>.<action>" && echo $(( $(cat "$f" 2>/dev/null || echo 0) + 1 )) > "$f" && cat "$f"` It prints the count after this attempt. The action is its code without the tags, for example `vcs:push-branch`.
 - `read-attempts`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && cat "$D/attempts/<n>.<action>" 2>/dev/null || echo 0`
 - `clear-attempts`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && rm -f "$D/attempts/<n>.<action>"` It clears the count of one operation of issue <n>.
-- `clear-item-attempts`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && rm -f "$D/attempts/<n>."*` It clears the count of each operation of issue <n>.
 
 </actions>

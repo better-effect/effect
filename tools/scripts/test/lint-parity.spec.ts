@@ -22,7 +22,8 @@ import type {
   ParityPlaces,
 } from '../../../packages/tools/lint-parity/src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];
@@ -45,7 +46,7 @@ const isFinding = (value: unknown): value is ParityFinding =>
   typeof value['col'] === 'number';
 
 async function listedFindingsOf(text: string, file: string): Promise<readonly ParityFinding[]> {
-  const parsed = valueOf(await parseJson(text, file));
+  const parsed = assertOk(await parseJson(text, file));
   if (!Array.isArray(parsed) || !parsed.every(isFinding)) {
     return unreachable(`${file} is not a list of findings`);
   }
@@ -91,8 +92,8 @@ async function projects(
 ): Promise<Readonly<Record<HostName, string>>> {
   const dirs: Record<HostName, string> = { rslint: '', eslint: '', oxlint: '' };
   for (const host of HOSTS) {
-    dirs[host] = valueOf(
-      valueOf(
+    dirs[host] = assertOk(
+      assertOk(
         await runOp(
           prepareHostProject(
             host,
@@ -118,7 +119,7 @@ async function findingsOf(
     oxlint: [],
   };
   for (const host of HOSTS)
-    out[host] = valueOf(valueOf(await runOp(runHost(host, dirs[host], mode, REPO_NODE_MODULES))));
+    out[host] = assertOk(assertOk(await runOp(runHost(host, dirs[host], mode, REPO_NODE_MODULES))));
   return out;
 }
 
@@ -131,7 +132,7 @@ async function treesOf(
     oxlint: {},
   };
   for (const host of HOSTS)
-    out[host] = valueOf(valueOf(await runOp(readTree(path.join(dirs[host], 'src')))));
+    out[host] = assertOk(assertOk(await runOp(readTree(path.join(dirs[host], 'src')))));
   return out;
 }
 
@@ -198,13 +199,13 @@ describe('[lint-host-parity] compareHosts', () => {
 describe('[lint-host-parity] gate values', () => {
   it('[LPR-01] resolveHostBin returns the path of an installed host (valid)', () => {
     const root = folderWith('installed-hosts', { '.bin/oxlint': '' });
-    expect(valueOf(resolveHostBin('oxlint', root))).toBe(path.join(root, '.bin', 'oxlint'));
+    expect(assertOk(resolveHostBin('oxlint', root))).toBe(path.join(root, '.bin', 'oxlint'));
   });
 
   it('[LPR-02] runHost fails with a typed error when the host prints no JSON (invalid)', async () => {
     const empty = folderWith('empty-project', {});
     expectParityFailure(
-      valueOf(await runOp(runHost('eslint', empty, 'lint', REPO_NODE_MODULES))),
+      assertOk(await runOp(runHost('eslint', empty, 'lint', REPO_NODE_MODULES))),
       'eslint output',
     );
   });
@@ -212,7 +213,7 @@ describe('[lint-host-parity] gate values', () => {
   it('[LPR-03] prepareHostProject fails when the fixture root holds no src for the fixture (exceptional)', async () => {
     const bare = folderWith('bare-fixture-root', { 'migrate/expected/a.ts': 'export {};\n' });
     const dest = path.join(tempRoot, 'bare-dest');
-    const prepared = valueOf(
+    const prepared = assertOk(
       await runOp(prepareHostProject('eslint', 'migrate', dest, bare, PLACES)),
     );
     expect(failureOf(prepared)).toBeInstanceOf(LintParityError);
@@ -221,7 +222,7 @@ describe('[lint-host-parity] gate values', () => {
 
   it('[LPR-04] readTree keys the files of nested folders by their / path (valid)', async () => {
     const root = folderWith('nested-tree', { 'a.ts': 'one', 'inner/deep/b.ts': 'two' });
-    expect(valueOf(valueOf(await runOp(readTree(root))))).toStrictEqual({
+    expect(assertOk(assertOk(await runOp(readTree(root))))).toStrictEqual({
       'a.ts': 'one',
       'inner/deep/b.ts': 'two',
     });
@@ -229,7 +230,7 @@ describe('[lint-host-parity] gate values', () => {
 
   it('[LPR-08] readTree of a missing folder is a failure value (exceptional)', async () => {
     expectParityFailure(
-      valueOf(await runOp(readTree(path.join(tempRoot, 'absent-folder')))),
+      assertOk(await runOp(readTree(path.join(tempRoot, 'absent-folder')))),
       'ENOENT',
     );
   });
@@ -283,8 +284,8 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
       async () => {
         await findingsOf(dirs, 'fix');
         const trees = await treesOf(dirs);
-        const expected = valueOf(
-          valueOf(await runOp(readTree(path.join(FIXTURE_ROOT, fixture, 'expected')))),
+        const expected = assertOk(
+          assertOk(await runOp(readTree(path.join(FIXTURE_ROOT, fixture, 'expected')))),
         );
         expect(Object.keys(expected).length).toBeGreaterThan(0);
         for (const host of HOSTS) expect(trees[host], host).toStrictEqual(expected);

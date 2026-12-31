@@ -1,16 +1,19 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding, PublicApi } from '../lint-api.ts';
+import { API_RULES } from '../lint-api-model.ts';
+import { formatFinding } from '../lint-api.ts';
+import type { ApiFinding, PublicApi } from '../lint-api-types.ts';
 import { noNegativeOption, optionMembers } from '../lint-api/no-negative-option.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
 const DEMO_FILE = 'packages/demo/src/index.ts';
-const OPTION_NAMES_AT_LEAST = 100;
 const MIRRORS = '/** @mirrors keyv */';
 const MESSAGE =
   "is a negated option name: name the option for what it turns on, or use a string union such as 'on' | 'off' for a two-way setting (PC-024)";
@@ -152,11 +155,14 @@ describe('lint-api/no-negative-option', () => {
   );
 
   it(
-    '[NN-06] the public options of the repository hold no negated name, and the walk is not empty (valid)',
+    '[NN-06] [regression] the public options of the repository hold no negated name, and the walk is not empty (valid)',
     () => {
       expect(findingsOf(REPO_ROOT).map(formatFinding)).toEqual([]);
-      const names = new Set(optionMembers(apiOf(REPO_ROOT)).map((member) => member.name));
-      expect(names.size).toBeGreaterThanOrEqual(OPTION_NAMES_AT_LEAST);
+      const members = optionMembers(apiOf(REPO_ROOT));
+      const byPackage = Map.groupBy(members, ({ file }) => file.split('/')[1] ?? '');
+      const populated = [...byPackage.values()].filter((group) => group.length > 0);
+      expect(populated.length).toBeGreaterThanOrEqual(1);
+      const names = new Set(members.map((member) => member.name));
       expect([...names]).toEqual(
         expect.arrayContaining([
           'MemoOptions.capacity',

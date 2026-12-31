@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { listExports, resolveMainEntry } from '../api-map-workspace.ts';
+import { listExports, resolveMainEntry } from '../package-exports.ts';
 import { checkRepository } from '../lint-api.ts';
 import { casing } from '../lint-api/casing.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SCHEMA_FOLDER = path.join(REPO_ROOT, 'packages/schema');
@@ -20,7 +20,7 @@ const RENAMED: readonly (readonly [string, string])[] = [
 
 function schemaExportNames(): ReadonlySet<string> {
   const { file = '' } = resolveMainEntry(SCHEMA_FOLDER, '.');
-  const listed = valueOf(listExports([file], REPO_ROOT)).get(file) ?? [];
+  const listed = assertOk(listExports([file], REPO_ROOT)).get(file) ?? [];
   return new Set(listed.map((entry) => entry.name));
 }
 
@@ -38,7 +38,7 @@ describe('schema JSON names', () => {
   );
 
   it('[V-24-2] no public name of a file of the schema package breaks the casing rule', () => {
-    const findings = valueOf(checkRepository(REPO_ROOT, [casing])).findings.filter(({ file }) =>
+    const findings = assertOk(checkRepository(REPO_ROOT, [casing])).findings.filter(({ file }) =>
       file.startsWith(SCHEMA_SOURCES),
     );
     expect(findings.map(({ name }) => name)).toStrictEqual([]);

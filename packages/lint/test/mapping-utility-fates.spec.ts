@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { messagesOf } from '../src/catalogue.ts';
-import { fateOf } from '../src/mapping.ts';
-import type { ModuleFate } from '../src/mapping.ts';
+import { fateOf, MODULE_FATES } from '../src/mapping.ts';
+import type { ModuleFate } from '../src/mapping/entry-types.ts';
 import { migrateImportsRule } from '../src/rules/migrate-imports.ts';
 import { moduleFate } from '../src/rules/migrate-imports/support.ts';
 import { runRuleCases } from './harness.ts';
@@ -24,9 +24,9 @@ const title = (id: keyof typeof BEHAVIOURS, module = '%s'): string =>
 
 const NEW_DEFAULTS: readonly (readonly [string, readonly string[]])[] = [
   ['Arbitrary', ['`fast-check`']],
-  ['Graph', ['`graphology`']],
-  ['BigDecimal', ['`big.js`', '`Big.DP`', '`Big.RM`']],
-  ['Rational', ['`fraction.js`']],
+  ['Graph', ['`@dagrejs/graphlib`', '`src/migrated/`']],
+  ['BigDecimal', ['`bignumber.js`', '`DECIMAL_PLACES`', '`ROUNDING_MODE`']],
+  ['Rational', ['`{ num: bigint; den: bigint }`', '`src/migrated/rational.ts`']],
   ['Trie', ['`mnemonist`', '`Trie`']],
   ['TxPriorityQueue', ['`mnemonist`', '`Heap`']],
   ['HashRing', ['consistent-hash ring']],
@@ -35,6 +35,8 @@ const NEW_DEFAULTS: readonly (readonly [string, readonly string[]])[] = [
   ['Cron', ['`croner`']],
   ['IgnoreFile', ['`ignore`']],
 ];
+
+const DROPPED_PACKAGES: readonly string[] = ['graphology', 'big.js', 'fraction.js'];
 
 const KEPT_DEFAULTS: readonly (readonly [string, readonly string[]])[] = [
   ['SemVer', ['`semver']],
@@ -70,14 +72,14 @@ describe('utility module fates', () => {
   for (const [module, tokens] of NEW_DEFAULTS) {
     it(title('UF-01', module), () => {
       expect(fateOf(module)).toBeDefined();
-      expect(missingTokens(module, tokens)).toEqual([]);
+      expect(missingTokens(module, tokens)).toStrictEqual([]);
     });
   }
 
   for (const [module, tokens] of KEPT_DEFAULTS) {
     it(title('UF-02', module), () => {
       expect(fateOf(module)).toBeDefined();
-      expect(missingTokens(module, tokens)).toEqual([]);
+      expect(missingTokens(module, tokens)).toStrictEqual([]);
     });
   }
 
@@ -93,6 +95,13 @@ describe('utility module fates', () => {
     expect(messagesOf(RULE)['fallbackModule']).toContain(
       'Fix: Rewrite the use of `{{module}}` by hand',
     );
+  });
+
+  it('[UF-2782-1] no module fate names a dropped package @DL-431', () => {
+    const named = MODULE_FATES.filter(({ target }) =>
+      DROPPED_PACKAGES.some((name) => target.includes(name)),
+    );
+    expect(named).toStrictEqual([]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { ok, run } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
 
 function reading(context: RunContext | undefined): number {
@@ -48,9 +49,9 @@ export async function runInvocations(
   const call = async (): Promise<boolean> => {
     inFlight += 1;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
-    const [settled] = await Promise.allSettled([start()]);
+    const result = await run(async () => ok(await start()));
     inFlight -= 1;
-    return settled.status === 'fulfilled';
+    return result.kind === 'ok';
   };
   await pool(plan.warmup, plan.concurrency, async () => {
     await call();

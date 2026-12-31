@@ -2,10 +2,10 @@
 
 A pure rename changes a name and no behaviour, for example `messageId` to `messageID` or a `*Ms` name to its unit-free form. It is one commit by one agent, with no RED/GREEN split:
 
-1. The plan says "rename repair" and lists every old and new name. It has one file list for the one agent. Its RED and GREEN lists are empty.
+1. The plan says "rename repair" and lists every old and new name. It has one file list for the one agent. Its RED and GREEN lists are empty. Write the line `RED files: none` in the plan.
 2. The agent renames every reference with the TypeScript language-service rename, never by hand. Turn off the prefix and suffix text of the rename (the option `providePrefixAndSuffixTextForRename` is `false`). With it on, as in an editor, an import or export keeps the old name as an alias, for example `RuleID as RuleId`. The rename covers `src`, specs, test helpers, doc samples and the `vocabulary.json` row.
-3. The agent regenerates the API reports and adds the changeset.
-4. The commit carries one trailer per name: `Rename-only: <old> -> <new>`.
+3. The API reports change in the same commit. The changeset goes in a second commit: the `pr-size` gate refuses a rename commit that adds, deletes or moves a file, and then counts all its lines.
+4. The rename commit carries one trailer per name: `Rename-only: <old> -> <new>`.
 5. The PR body proves the rename changed nothing else:
    - the spec titles are the same before and after (`rstest list`, diffed);
    - the passing count is the same;

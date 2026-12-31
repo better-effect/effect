@@ -2,7 +2,10 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../api-parameter-names.ts');
 const TIMEOUT_MS = 60_000;
@@ -130,6 +133,30 @@ describe('lint:api/parameter-names', () => {
       expect(result.status).not.toBeNull();
       expect(result.stderr).toContain('packages/demo/package.json: export "./invalid"');
       expect(result.stderr).toContain('packages/demo/src/missing.ts');
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    '[APN-05] [regression] a declaration published from two entry points is reported once',
+    () => {
+      const cwd = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': "export { load } from './reader.ts';",
+            'src/again.ts': "export { load } from './reader.ts';",
+            'src/reader.ts': 'export function load(ctx: string): string { return ctx; }',
+          },
+          exports: { '.': './src/index.ts', './again': './src/again.ts' },
+        },
+      });
+
+      const result = spawnSync(process.execPath, [SCRIPT], { cwd, encoding: 'utf8' });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      const findings = result.stdout.trimEnd().split('\n');
+      expect(findings).toHaveLength(1);
+      expectFinding(findings, 'packages/demo/src/reader.ts:1', 'load', /\bctx\b/);
     },
     TIMEOUT_MS,
   );

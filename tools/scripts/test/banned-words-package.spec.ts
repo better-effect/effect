@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { field } from './support/banned-words-workspace.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -10,10 +10,11 @@ const PACKAGE_ROOT = path.join(REPO_ROOT, 'packages/tools/banned-words');
 const OLD_SCRIPT = path.join(REPO_ROOT, 'tools/scripts/banned-words.ts');
 const RELATIVE_SPECIFIER = /\bfrom\s+['"](\.[^'"]*)['"]/g;
 const STUB_NAME = 'notImplemented';
+const REMOVED_TEXTS: readonly string[] = ['process.exitCode', 'args[index]'];
 
 async function manifest(file: string): Promise<unknown> {
   const full = path.join(PACKAGE_ROOT, file);
-  return existsSync(full) ? valueOf(await parseJson(readFileSync(full, 'utf8'), file)) : undefined;
+  return existsSync(full) ? assertOk(await parseJson(readFileSync(full, 'utf8'), file)) : undefined;
 }
 
 function keysOf(value: unknown): readonly string[] {
@@ -34,12 +35,13 @@ function sourceFiles(directory: string): readonly string[] {
 }
 
 describe('banned-words package', () => {
-  it('[BWP-01] the manifest is private and lists only the kernel, the tools io package and typescript (valid)', async () => {
+  it('[BWP-01] [regression] the manifest is private and lists only the kernel, the entry package, the tools io package and typescript (valid)', async () => {
     const data = await manifest('package.json');
     expect(field(data, 'name')).toBe('@better-effect/tools-banned-words');
     expect(field(data, 'private')).toBe(true);
     expect(keysOf(field(data, 'dependencies'))).toStrictEqual([
       '@better-effect/kernel',
+      '@better-effect/tools-entry',
       '@better-effect/tools-io',
       'typescript',
     ]);
@@ -77,5 +79,17 @@ describe('banned-words package', () => {
       readFileSync(file, 'utf8').includes(STUB_NAME),
     );
     expect(stubs.map((file) => path.relative(PACKAGE_ROOT, file))).toStrictEqual([]);
+  });
+
+  it('[BWP-06] the entry is one runTool call and no argument loop or exit class is left', () => {
+    const statements = readFileSync(path.join(PACKAGE_ROOT, 'src/main.ts'), 'utf8')
+      .split('\n')
+      .filter((line) => line !== '' && !line.startsWith('import '));
+    expect(statements).toStrictEqual(['runTool(checkBannedWords, EXIT_CODES);']);
+    const left = sourceFiles(path.join(PACKAGE_ROOT, 'src')).filter((file) => {
+      const text = readFileSync(file, 'utf8');
+      return REMOVED_TEXTS.some((removed) => text.includes(removed));
+    });
+    expect(left.map((file) => path.relative(PACKAGE_ROOT, file))).toStrictEqual([]);
   });
 });

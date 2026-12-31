@@ -13,7 +13,7 @@ import {
   mergeTree,
 } from '../src/airlocks/git.ts';
 import type { MergeCommits } from '../src/airlocks/git.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import { stubEnvironment, useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 
 const INSIDE_WORK_TREE = ['rev-parse', '--is-inside-work-tree'];
@@ -21,6 +21,7 @@ const HASH_STDIN = ['hash-object', '--stdin'];
 const HELLO_TEXT = 'hello\n';
 const HELLO_BLOB_ID = 'ce013625030ba8dba906f756967f9e9ca394464a';
 const UNKNOWN_OBJECT = 'deadbeef';
+const UNKNOWN_OBJECT_ERROR = 'Not a valid object name';
 const MISSING_FOLDER = 'absent';
 const COUNTER_FILE = 'git.calls';
 const FAKE_GIT = `#!/bin/sh\necho call >> "$0.calls"\necho broken >&2\nexit 1\n`;
@@ -33,6 +34,14 @@ const LAST_THEIRS = 'nine by theirs';
 const FIRST_THEIRS = 'one by theirs';
 const MERGE_COMMAND = 'merge-tree';
 const AUTHOR = ['-c', 'user.name=Frozen Airlocks', '-c', 'user.email=airlocks@example.invalid'];
+const SILENT_STATUS_1 = `#!/bin/sh\nexit 1\n`;
+const SILENT_STATUS_0 = `#!/bin/sh\nexit 0\n`;
+const TREE_THEN_STATUS_128 = `#!/bin/sh\necho tree\nexit 128\n`;
+const NO_COMMITS: MergeCommits = {
+  base: MISSING_COMMIT,
+  ours: MISSING_COMMIT,
+  theirs: MISSING_COMMIT,
+};
 
 const folders: string[] = [];
 
@@ -99,6 +108,13 @@ function failureOf<A>(
     : undefined;
 }
 
+function onlyGit(script: string): string {
+  const bin = folder();
+  writeFileSync(path.join(bin, 'git'), script, { mode: EXECUTABLE });
+  stubEnvironment({ PATH: bin });
+  return bin;
+}
+
 useIsolatedGit();
 
 afterEach(() => {
@@ -108,15 +124,16 @@ afterEach(() => {
 describe('frozen airlocks git', () => {
   it('[FA-01] a git command that succeeds returns its output as an ok value (valid)', async () => {
     const result = await git(repository(), INSIDE_WORK_TREE);
-    expect(valueOf(result)).toBe('true\n');
+    expect(assertOk(result)).toBe('true\n');
   });
 
-  it('[FA-02] a git command that ends with a non-zero status returns a GitError that holds its standard error (invalid)', async () => {
+  it('[FA-02] [regression] a git command that ends with a non-zero status returns a GitError that holds its standard error (invalid)', async () => {
     const result = await git(repository(), ['cat-file', '-t', UNKNOWN_OBJECT]);
     const failure = failureOf(result);
     expect(failure?.name).toBe(GIT_ERROR_NAME);
     expect(failure?.message).toContain(UNKNOWN_OBJECT);
     expect(failure?.message.startsWith(`git cat-file -t ${UNKNOWN_OBJECT}: `)).toBe(true);
+    expect(failure?.message).toContain(UNKNOWN_OBJECT_ERROR);
   });
 
   it('[ACL-86] gitBytesSync of a failing command without stderr names the command and the status (exceptional)', () => {
@@ -141,7 +158,7 @@ describe('frozen airlocks git', () => {
 
   it('[FA-05] the input is read by git from its standard input (valid)', async () => {
     const result = await git(repository(), HASH_STDIN, HELLO_TEXT);
-    expect(valueOf(result).trim()).toBe(HELLO_BLOB_ID);
+    expect(assertOk(result).trim()).toBe(HELLO_BLOB_ID);
   });
 
   it('[FA-06] the failure is an instance of GitError named GitError (valid)', async () => {
@@ -167,9 +184,9 @@ describe('frozen airlocks git', () => {
       ours: { 'a.txt': withLine(0, FIRST_OURS) },
       theirs: { 'a.txt': withLine(8, LAST_THEIRS) },
     });
-    const merged = valueOf(await mergeTree(scene.dir, scene));
+    const merged = assertOk(await mergeTree(scene.dir, scene));
     expect(merged.conflicted).toStrictEqual([]);
-    const file = valueOf(await git(scene.dir, ['cat-file', '-p', `${merged.tree}:a.txt`]));
+    const file = assertOk(await git(scene.dir, ['cat-file', '-p', `${merged.tree}:a.txt`]));
     expect(file).toBe(textOf([FIRST_OURS, ...NINE_LINES.slice(1, 8), LAST_THEIRS]));
   });
 
@@ -179,7 +196,7 @@ describe('frozen airlocks git', () => {
       ours: { 'a.txt': withLine(0, FIRST_OURS) },
       theirs: { 'a.txt': withLine(0, FIRST_THEIRS) },
     });
-    const merged = valueOf(await mergeTree(scene.dir, scene));
+    const merged = assertOk(await mergeTree(scene.dir, scene));
     expect(merged.conflicted).toStrictEqual(['a.txt']);
   });
 
@@ -189,9 +206,9 @@ describe('frozen airlocks git', () => {
       ours: { 'a.txt': withLine(0, FIRST_OURS), 'b.txt': withLine(0, FIRST_OURS) },
       theirs: { 'a.txt': withLine(8, LAST_THEIRS), 'b.txt': withLine(0, FIRST_THEIRS) },
     });
-    const merged = valueOf(await mergeTree(scene.dir, scene));
+    const merged = assertOk(await mergeTree(scene.dir, scene));
     expect(merged.conflicted).toStrictEqual(['b.txt']);
-    const clean = valueOf(await git(scene.dir, ['cat-file', '-p', `${merged.tree}:a.txt`]));
+    const clean = assertOk(await git(scene.dir, ['cat-file', '-p', `${merged.tree}:a.txt`]));
     expect(clean).toBe(textOf([FIRST_OURS, ...NINE_LINES.slice(1, 8), LAST_THEIRS]));
   });
 
@@ -207,6 +224,26 @@ describe('frozen airlocks git', () => {
     expect(failure?.message).toContain(MERGE_COMMAND);
   });
 
+  it('[FA-18] a merge that ends with status 1 and prints no tree fails with the standard error of git (invalid)', async () => {
+    const result = await mergeTree(onlyGit(FAKE_GIT), NO_COMMITS);
+    expect(failureOf(result)?.message).toBe('git merge-tree: broken');
+  });
+
+  it('[FA-19] a merge that ends with status 1 and prints nothing at all fails and names the status (exceptional)', async () => {
+    const result = await mergeTree(onlyGit(SILENT_STATUS_1), NO_COMMITS);
+    expect(failureOf(result)?.message).toBe('git merge-tree: ended with status 1');
+  });
+
+  it('[FA-20] a merge that ends with status 0 and prints nothing at all fails and names the status (exceptional)', async () => {
+    const result = await mergeTree(onlyGit(SILENT_STATUS_0), NO_COMMITS);
+    expect(failureOf(result)?.message).toBe('git merge-tree: ended with status 0');
+  });
+
+  it('[FA-21] [regression] a merge that prints a tree and ends with status 128 fails and names the status (exceptional)', async () => {
+    const result = await mergeTree(onlyGit(TREE_THEN_STATUS_128), NO_COMMITS);
+    expect(failureOf(result)?.message).toBe('git merge-tree: ended with status 128');
+  });
+
   it('[FA-12] the merge changes no file in the working tree, no ref and nothing in the temporary folder (exceptional)', async () => {
     const scene = forked({
       base: { 'a.txt': textOf(NINE_LINES) },
@@ -216,7 +253,7 @@ describe('frozen airlocks git', () => {
     const temporary = folder();
     stubEnvironment({ TMPDIR: temporary });
     const before = snapshot(scene.dir);
-    valueOf(await mergeTree(scene.dir, scene));
+    assertOk(await mergeTree(scene.dir, scene));
     expect(snapshot(scene.dir)).toStrictEqual(before);
     expect(before.status).toBe('');
     expect(readdirSync(temporary)).toStrictEqual([]);
@@ -249,8 +286,8 @@ describe('frozen airlocks git', () => {
   });
 
   it('[ACL-74] gitSync returns the output and feeds the input to git (valid)', () => {
-    expect(valueOf(gitSync(repository(), INSIDE_WORK_TREE))).toBe('true\n');
-    expect(valueOf(gitSync(repository(), HASH_STDIN, { input: HELLO_TEXT })).trim()).toBe(
+    expect(assertOk(gitSync(repository(), INSIDE_WORK_TREE))).toBe('true\n');
+    expect(assertOk(gitSync(repository(), HASH_STDIN, { input: HELLO_TEXT })).trim()).toBe(
       HELLO_BLOB_ID,
     );
   });
@@ -258,8 +295,8 @@ describe('frozen airlocks git', () => {
   it('[ACL-75] gitBytesSync returns the exact bytes of an object, not decoded text (valid)', () => {
     const dir = repository();
     const bytes = Buffer.from([255, 254, 0, 65]);
-    const id = valueOf(gitSync(dir, ['hash-object', '-w', '--stdin'], { input: bytes })).trim();
-    expect([...valueOf(gitBytesSync(dir, ['cat-file', 'blob', id]))]).toStrictEqual([...bytes]);
+    const id = assertOk(gitSync(dir, ['hash-object', '-w', '--stdin'], { input: bytes })).trim();
+    expect([...assertOk(gitBytesSync(dir, ['cat-file', 'blob', id]))]).toStrictEqual([...bytes]);
   });
 
   it("[ACL-75] gitBytesSync of an unknown object is a failure that holds git's stderr (invalid)", () => {
@@ -274,7 +311,7 @@ describe('frozen airlocks git', () => {
       GIT_AUTHOR_NAME: 'Env Name',
       GIT_AUTHOR_EMAIL: 'env@example.invalid',
     };
-    expect(valueOf(gitSync(repository(), ['var', 'GIT_AUTHOR_IDENT'], { env }))).toContain(
+    expect(assertOk(gitSync(repository(), ['var', 'GIT_AUTHOR_IDENT'], { env }))).toContain(
       'Env Name <env@example.invalid>',
     );
   });
@@ -283,7 +320,7 @@ describe('frozen airlocks git', () => {
     const dir = folder();
     writeFileSync(path.join(dir, 'a.txt'), 'one\n');
     writeFileSync(path.join(dir, 'b.txt'), 'two\n');
-    const ran = valueOf(gitRunSync(dir, ['diff', '--no-index', '--', 'a.txt', 'b.txt']));
+    const ran = assertOk(gitRunSync(dir, ['diff', '--no-index', '--', 'a.txt', 'b.txt']));
     expect(ran.status).toBe(1);
     expect(ran.stdout.toString('utf8')).toContain('+two');
     expect(ran.stderr).toBe('');

@@ -1,7 +1,9 @@
 import { NamedError, op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
+import { defectOf, reasonOf } from '../../kernel/test/support/ops.ts';
 import { retry } from '../src/index.ts';
+import { ignoresAbort } from './support/breaker.ts';
 
 class Flaky extends NamedError('Flaky')<{ n: number }> {}
 
@@ -82,5 +84,23 @@ describe('schedule/retry-attempt', () => {
     const outer = retry(onThirdTry(helper), { times: 2, delay: 0 });
     expect(await run(outer)).toEqual({ kind: 'ok', value: 'done' });
     expect(asked).toEqual([1]);
+  });
+
+  it('[RENV-01] [regression] retry refuses an invalid attempt of the caller before the target runs', async () => {
+    const unused = ignoresAbort();
+    const outcome = await run(retry(unused.op, { times: 1 }), {}, { attempt: 0 });
+    expect(defectOf(outcome)).toStrictEqual(
+      new RangeError('attempt must be a whole number of 1 or more'),
+    );
+    expect(unused.runs()).toBe(0);
+  });
+
+  it('[RENV-02] [regression] retry keeps the reason of an already aborted signal and does not run the target', async () => {
+    const unused = ignoresAbort();
+    const reason = new Error('gone');
+    const signal = AbortSignal.abort(reason);
+    const outcome = await run(retry(unused.op, { times: 1 }), {}, { signal });
+    expect(reasonOf(outcome)).toBe(reason);
+    expect(unused.runs()).toBe(0);
   });
 });

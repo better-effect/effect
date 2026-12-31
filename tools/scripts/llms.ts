@@ -4,20 +4,25 @@ import { argv } from 'node:process';
 import { NamedError, panic, settleSync } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
+import { docPagesOf, renderPageList } from './changed-lint-pages.ts';
+import type { DocPage } from './doc-pages-model.ts';
 import { publicEntries, readPublicApi } from './lint-api.ts';
-import type { ApiEntry } from './lint-api.ts';
-import { isTypeOnly } from './lint-api-symbols.ts';
+import type { ApiEntry } from './lint-api-types.ts';
+import { entryExports } from './lint-api-symbols.ts';
+import type { EntryExport } from './lint-api-symbols.ts';
 import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
 export const LLMS_FILE = 'llms.txt';
+export const NAME_TABLE_FILE = 'anti-hallucination-table.md';
 export const DEFAULT_OUT_DIR = 'dist/llms';
 export const MIGRATION_GUIDE = 'docs/agent-guide/llms-migration.txt';
 export const LLMS_TITLE = 'better-effect';
 export const LLMS_SUMMARY =
   'Typed errors, typed dependencies, structured concurrency and cancellation on native async/await.';
 export const DEFAULT_NAME = /(^|_)DEFAULTS?(_|$)/;
+const INTERNAL_PACKAGES: readonly string[] = ['@better-effect/kernel'];
 export const WRITE_TRAPS: readonly string[] = ['set', 'defineProperty', 'deleteProperty'];
 export const RELEASE_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
@@ -55,16 +60,16 @@ export interface ApiManifest {
 
 export class ManifestError extends NamedError('ManifestError')<{ readonly message: string }> {}
 
-type JsonValue =
+type DataValue =
   | null
   | boolean
   | number
   | string
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
+  | readonly DataValue[]
+  | { readonly [key: string]: DataValue };
 
 const NOT_STATIC: unique symbol = Symbol('not static');
-type Static = JsonValue | typeof NOT_STATIC;
+type Static = DataValue | typeof NOT_STATIC;
 
 interface Context {
   readonly program: ts.Program;
@@ -77,12 +82,12 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-// oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
-function isJsonObject(value: JsonValue): value is Readonly<Record<string, JsonValue>> {
+// oxlint-disable-next-line local/no-guard-copy -- narrows a data value to an object type
+function isObjectValue(value: DataValue): value is Readonly<Record<string, DataValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
+function isArrayValue(value: DataValue): value is readonly DataValue[] {
   return isArray(value);
 }
 
@@ -144,13 +149,13 @@ function readLiteral(node: ts.Expression): Static {
 }
 
 function readElements(context: Context, elements: readonly ts.Expression[]): Static {
-  const items: JsonValue[] = [];
+  const items: DataValue[] = [];
   for (const element of elements) {
     const spread = ts.isSpreadElement(element);
     const value = readStatic(context, spread ? element.expression : element);
     if (value === NOT_STATIC) return NOT_STATIC;
     if (!spread) items.push(value);
-    else if (isJsonArray(value)) items.push(...value);
+    else if (isArrayValue(value)) items.push(...value);
     else return NOT_STATIC;
   }
   return items;
@@ -173,7 +178,7 @@ function readMember(context: Context, member: ts.ObjectLiteralElementLike): Stat
 }
 
 function readObject(context: Context, node: ts.ObjectLiteralExpression): Static {
-  const entries: [string, JsonValue][] = [];
+  const entries: [string, DataValue][] = [];
   for (const member of node.properties) {
     const key = ts.isSpreadAssignment(member) ? undefined : propertyName(member.name);
     const value = key === undefined ? NOT_STATIC : readMember(context, member);
@@ -198,7 +203,7 @@ function readDeclaration(context: Context, symbol: ts.Symbol | undefined): Stati
 
 function readProperty(context: Context, node: ts.PropertyAccessExpression): Static {
   const owner = readStatic(context, node.expression);
-  if (owner === NOT_STATIC || !isJsonObject(owner)) return NOT_STATIC;
+  if (owner === NOT_STATIC || !isObjectValue(owner)) return NOT_STATIC;
   const found = Object.entries(owner).find(([key]) => key === node.name.text);
   return found === undefined ? NOT_STATIC : found[1];
 }
@@ -256,11 +261,11 @@ function constantValue(context: Context, symbol: ts.Symbol): string | undefined 
   return value === NOT_STATIC ? undefined : JSON.stringify(value);
 }
 
-function kindOf(symbol: ts.Symbol, typeOnly: boolean): ExportKind {
-  const has = (flags: ts.SymbolFlags): boolean => (symbol.flags & flags) !== 0;
-  if (!typeOnly && has(ts.SymbolFlags.Class)) return 'class';
-  if (!typeOnly && has(ts.SymbolFlags.Function)) return 'function';
-  if (!typeOnly && has(ts.SymbolFlags.Value)) return 'constant';
+function kindOf({ target, value }: EntryExport): ExportKind {
+  const has = (flags: ts.SymbolFlags): boolean => (target.flags & flags) !== 0;
+  if (value && has(ts.SymbolFlags.Class)) return 'class';
+  if (value && has(ts.SymbolFlags.Function)) return 'function';
+  if (value && has(ts.SymbolFlags.Value)) return 'constant';
   return has(ts.SymbolFlags.Interface) ? 'interface' : 'type';
 }
 
@@ -272,33 +277,25 @@ function summaryOf(context: Context, symbol: ts.Symbol): string {
   return sentence.replaceAll(/\s+/g, ' ').trim();
 }
 
-function exportOf(context: Context, exported: ts.Symbol): ManifestExport {
-  const symbol =
-    (exported.flags & ts.SymbolFlags.Alias) === 0
-      ? exported
-      : context.checker.getAliasedSymbol(exported);
-  const kind = kindOf(symbol, isTypeOnly(context.checker, exported));
-  const base = { name: exported.name, kind, summary: summaryOf(context, symbol) };
+function exportOf(context: Context, exported: EntryExport): ManifestExport {
+  const { name, target } = exported;
+  const kind = kindOf(exported);
+  const base = { name, kind, summary: summaryOf(context, target) };
   if (kind !== 'constant') return base;
-  const value = constantValue(context, symbol);
+  const value = constantValue(context, target);
   return value === undefined ? { ...base, computed: true } : { ...base, value };
 }
 
 function entryOf(context: Context, entry: ApiEntry): ManifestEntry {
-  const source = context.program.getSourceFile(entry.file);
-  const moduleSymbol =
-    source === undefined ? undefined : context.checker.getSymbolAtLocation(source);
-  const exported =
-    moduleSymbol === undefined ? [] : context.checker.getExportsOfModule(moduleSymbol);
   return {
     subpath: entry.subpath,
-    exports: exported
-      .map((symbol) => exportOf(context, symbol))
+    exports: entryExports(context.program, entry)
+      .map((exported) => exportOf(context, exported))
       .toSorted((left, right) => compareText(left.name, right.name)),
   };
 }
 
-function readManifestJson(root: string, entry: ApiEntry): Readonly<Record<string, unknown>> {
+function readPackageManifest(root: string, entry: ApiEntry): Readonly<Record<string, unknown>> {
   const packages = path.join(root, 'packages');
   const [folder = ''] = path.relative(packages, entry.file).split(path.sep);
   const parsed: unknown = JSON.parse(
@@ -337,7 +334,7 @@ function packageOf(
   entries: readonly ApiEntry[],
 ): ManifestPackage {
   const [first] = entries;
-  const manifest = first === undefined ? {} : readManifestJson(root, first);
+  const manifest = first === undefined ? {} : readPackageManifest(root, first);
   const description = manifest['description'];
   return {
     name,
@@ -356,7 +353,15 @@ function apiFailure(result: Result<unknown, { readonly message: string }>): neve
 export function buildManifest(root: string): ApiManifest {
   const found = publicEntries(root);
   if (found.kind !== 'ok') return apiFailure(found);
-  const entries = found.value;
+  const entries = found.value.filter((entry) => !INTERNAL_PACKAGES.includes(entry.packageName));
+  if (entries.length === 0) {
+    return panic(
+      new ManifestError({
+        message:
+          'llms: no published package is left to list; the internal packages (@better-effect/kernel) are left out',
+      }),
+    );
+  }
   const api = readPublicApi(root, entries);
   if (api.kind !== 'ok') return apiFailure(api);
   const { program } = api.value;
@@ -387,13 +392,39 @@ function packageBlock(found: ManifestPackage): string {
   return lines.length === 0 ? head : `${head}\n\n${lines.join('\n')}`;
 }
 
-export function renderLlms(manifest: ApiManifest): string {
+export function renderLlms(manifest: ApiManifest, pages: readonly DocPage[] = []): string {
   const blocks = [
     `# ${LLMS_TITLE}`,
     `> ${LLMS_SUMMARY} Release ${manifest.release}.`,
     `Every package is published under \`@better-effect/*\` and shares one version. \`${MANIFEST_FILE}\` next to this file lists every export as JSON, with the value of each constant.`,
     ...manifest.packages.map((found) => packageBlock(found)),
+    ...(pages.length === 0 ? [] : [renderPageList(pages)]),
     `## Optional\n\n- [Migrating from Effect](${path.basename(MIGRATION_GUIDE)}): the upgrade and check commands, their exit codes and the migrate-from-effect rules`,
+  ];
+  return `${blocks.join('\n\n')}\n`;
+}
+
+function tableRows(manifest: ApiManifest): readonly string[] {
+  return manifest.packages
+    .flatMap((found) =>
+      found.entries.flatMap((entry) =>
+        entry.exports.map((item) => ({
+          name: item.name,
+          kind: item.kind,
+          from: importPath(found.name, entry.subpath),
+        })),
+      ),
+    )
+    .toSorted((left, right) => compareText(left.from, right.from))
+    .toSorted((left, right) => compareText(left.name, right.name))
+    .map((row) => `| \`${row.name}\` | ${row.kind} | \`${row.from}\` |`);
+}
+
+export function renderNameTable(manifest: ApiManifest): string {
+  const blocks = [
+    '# Anti-hallucination table',
+    `Every public name of release ${manifest.release}, generated from \`${MANIFEST_FILE}\`. A name that is not in this table is not an export of this release: do not import it.`,
+    ['| Name | Kind | Import from |', '| --- | --- | --- |', ...tableRows(manifest)].join('\n'),
   ];
   return `${blocks.join('\n\n')}\n`;
 }
@@ -432,10 +463,16 @@ function readGuide(root: string): Buffer {
     : panic(new ManifestError({ message: `${MIGRATION_GUIDE} not found: llms.txt links to it` }));
 }
 
+function listedPages(root: string, manifest: ApiManifest): readonly DocPage[] {
+  const folders = new Set(manifest.packages.map((found) => path.basename(found.name)));
+  return docPagesOf(root).filter((page) => folders.has(page.folder));
+}
+
 function generate(args: readonly string[], root: string): void {
   const out = parseOut(args);
   const manifest = buildManifest(root);
   const guide = readGuide(root);
+  const pages = listedPages(root, manifest);
   const folder = path.join(
     out === undefined ? path.join(root, DEFAULT_OUT_DIR) : path.resolve(out),
     manifest.release,
@@ -443,7 +480,8 @@ function generate(args: readonly string[], root: string): void {
   mkdirSync(folder, { recursive: true });
   const files: readonly (readonly [string, string | Buffer])[] = [
     [MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`],
-    [LLMS_FILE, renderLlms(manifest)],
+    [LLMS_FILE, renderLlms(manifest, pages)],
+    [NAME_TABLE_FILE, renderNameTable(manifest)],
     [path.basename(MIGRATION_GUIDE), guide],
   ];
   for (const [file, content] of files) {
