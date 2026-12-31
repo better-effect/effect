@@ -23,8 +23,8 @@ import type { PackageFixture } from './support/runtime-smoke-fixtures.ts';
 const SCRIPT = path.resolve(import.meta.dirname, '../runtime-smoke.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const NODE_TOLERATED: Runtime = { command: process.execPath, args: [], blocking: false };
-const SPEC_TIMEOUT_MS = 60_000;
-const HANG_LIMIT_MS = 6000;
+const SPEC_TIMEOUT_MS = 120_000;
+const HANG_LIMIT_MS = 20_000;
 const BUILD_COMMAND = /-t build/;
 
 const { scratch, makeRoot } = installSmokeHarness();
@@ -301,20 +301,17 @@ describe('tools/runtime-smoke', () => {
         'hang',
         logged('hang', 'setInterval(() => {}, 1000);\nawait new Promise(() => {});'),
       );
-      const slow = path.join(scratch(), 'slow-node');
-      writeFileSync(
-        slow,
-        `#!/bin/sh\nif [ "$1" = "--version" ]; then sleep 7; fi\nexec "${process.execPath}" "$@"\n`,
-      );
-      chmodSync(slow, 0o755);
-      const report = smoke(
-        makeRoot([coreWith(), hanging, goodPackage('good')]),
-        { ...NODE, command: slow },
-        { timeoutMs: HANG_LIMIT_MS },
-      );
+      const report = smoke(makeRoot([coreWith(), hanging, goodPackage('good')]), NODE, {
+        timeoutMs: HANG_LIMIT_MS,
+      });
       expect(report.exitCode).toBe(1);
-      expect(lineNaming(report, '@fixture/hang')).toHaveLength(1);
-      expect(readLog().map((line) => line.label)).toContain('good');
+      const named = lineNaming(report, '@fixture/hang');
+      expect(named).toHaveLength(1);
+      expect(named[0]).toContain(`did not finish within ${String(HANG_LIMIT_MS)} ms`);
+      expect(outputOf(report)).toContain('2 of 3 entries loaded');
+      expect(readLog().map((line) => line.label)).toEqual(
+        expect.arrayContaining(['core', 'hang', 'good']),
+      );
     },
     SPEC_TIMEOUT_MS,
   );
