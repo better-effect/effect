@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-16@20261231T203906Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Test commit pins the no-zod-classic-in-mini rewrites. At backbone 67867831 the rule spec has 126 assertion failures, 63 cases on eslint and oxlint, because actual text is the unfixed source. The catalogue row fails because fix is still none. The parity exact tree fails because rslint still has the classic calls.",
+  "verification": "Read inputs/test-report-r2.md and logs r2-1, r2-2, r2-3 at 67867831d339a2522167ff7ba909f2043af362a3 with uncommitted test edits. Rule spec: 407 tests, 126 failed, 281 passed. F01-F126 are AssertionError \"Output is incorrect\": actual is the unfixed source, expected the rewrite, on eslint and oxlint. Catalogue: 1 of 64 failed, actual 'none' vs 'fix'. Parity: 1 of 15 failed. Exact tree stops at rslint, first host; received file is still the classic calls. unknownMin and unknownMax match. Findings are not that failure. No gate result is claimed.\n\nAC1. User writes z.string().optional().default('ok') and runs --fix. Expected: z._default(z.optional(z.string()), 'ok'), comments kept, second run unchanged. Evidence: NZC-33-37, 41, 59, 84, 85, 100-104, 130, 149 fail with actual equal to the source. NZC-113, 114, 145-150 pass, null output. Parity exact tree fails on the unfixed fixture. Second run is not the parity failure.\n\nAC2. Unknown .min stays reported and unedited. Known z.set(z.string()).min(1) becomes .check(z.minSize(1)). Evidence: NZC-23-32, 38, 43, 75-81, 83, 116, 133 fail with actual equal to the source. Parity keeps both unknown bounds.\n\nAC3. A missing helper keeps the call. A visible local name is reused. Evidence: NZC-40, 44, 60, 72, 86, 94, 96, 98, 120, 122, 131 fail with actual equal to the source. NZC-87-93, 95, 97, 99, 121, 129, 132 pass with null output.\n\nAC4. pnpm check on the PR should pass every gate. Not run. The director runs the red gates after this change.\n\nAC5. Lint without --fix keeps reports, and a classic import is not edited. Evidence: NZC-18-22, 39, 42, 45, 46, 57, 58, 73, 82, 137-144 are absent from F01-F126. Findings are not the parity failure. The visitor is not in this change.\n\nAC6. The row says fix, the rule is fixable, and the page says applied by --fix. Evidence: catalogue fails with actual 'none'. docs/rules/lint-rules.md still says Autofix: none. The fixable flag and the page stay for GREEN.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "67867831d339a2522167ff7ba909f2043af362a3",
+    "message": "test(lint): no-zod-classic-in-mini red"
+  },
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "open-pr",
+      "draft": true,
+      "bodyFile": "bodies/pr.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/plan-actualized.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md"
+    ],
+    "offPath": []
+  }
+}
