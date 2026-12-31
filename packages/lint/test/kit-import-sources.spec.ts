@@ -321,10 +321,10 @@ function writeTypedKitProject(root: string, from: Spelling): void {
     'export interface Op<A, E = never, R = never> { readonly value?: A; readonly error?: E; readonly deps?: R }',
   );
   writeFileSync(
-    join(kit, 'package.json'),
+    join(kitPath, 'package.json'),
     JSON.stringify({ name: '@better-effect/kit', exports: { './core': './core.d.ts' } }),
   );
-  writeFileSync(join(kit, 'core.d.ts'), "export type { Op } from '@better-effect/core';");
+  writeFileSync(join(kitPath, 'core.d.ts'), "export type { Op } from '@better-effect/core';");
   writeFileSync(
     join(root, 'src', 'sample.ts'),
     TYPED_NO_INFER.replace('@better-effect/kit/core', from('core')),
