@@ -3,8 +3,10 @@ import { causeOf, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
+import { missingOptionCounts } from './explicit-options.ts';
 import { addedIdempotentCalls, idempotentCalls } from './idempotent-marks.ts';
 import type { Ports } from './ports.ts';
+import type { MissingOptionCounts } from './report-model.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
 import type { FormatOutcome } from './tidy.ts';
 import type { IdempotentMark } from './types.ts';
@@ -73,6 +75,19 @@ export function callsBefore(
 ): ReadonlyMap<string, number> {
   const read = [...texts].filter(([file]) => !unread.has(file));
   return new Map(read.map(([file, text]) => [file, idempotentCalls(text).length]));
+}
+
+export function missingOptionsBefore(
+  texts: ReadonlyMap<string, string>,
+  unread: ReadonlyMap<string, unknown>,
+): ReadonlyMap<string, MissingOptionCounts> {
+  const read = [...texts].filter(([file]) => !unread.has(file));
+  return new Map(
+    read.flatMap(([file, text]) => {
+      const counts = missingOptionCounts(text);
+      return counts === undefined ? [] : [[file, counts] as const];
+    }),
+  );
 }
 
 export const readMarks = (
