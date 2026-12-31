@@ -25,6 +25,7 @@ interface BoardPullSignals {
   readonly conflict: boolean | undefined;
 }
 export interface BoardPull {
+  readonly baseBranch?: string;
   readonly signals?: BoardPullSignals;
   readonly number: number;
   readonly trusted: boolean;

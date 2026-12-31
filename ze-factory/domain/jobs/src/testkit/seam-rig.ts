@@ -4,7 +4,7 @@ import { SAMPLE_REPOSITORY, sampleConfig, sampleFlags } from '@better-effect/zf-
 import { jobIntervals, tickJobs } from '../jobs.ts';
 import type { JobPorts } from '../job-kit.ts';
 import type { JobConfig } from '../job-order.ts';
-import { kitBoard } from './job-board.ts';
+import { kitBoard } from '@better-effect/zf-job-contract/testkit';
 import { SAMPLE_JOBS } from './job-plugins.ts';
 import { value } from './job-rig.ts';
 import type { JobNode } from './job-rig.ts';

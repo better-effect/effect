@@ -24,7 +24,7 @@ import { runJob } from './job-run.ts';
 import { takeLease } from './job-take.ts';
 import { escPass, watchPass } from './job-watch.ts';
 import { betweenStage, noteUnheld } from './between-stage.ts';
-import { limitOf } from '@better-effect/zf-process-rules';
+import { intervalOf } from '@better-effect/zf-process-rules';
 
 type Mode = 'normal' | 'pass-only';
 interface TickInput {
@@ -50,7 +50,7 @@ export function jobMemory(): JobMemory {
 }
 
 export function jobIntervalOf(limitsText: string, job: JobName): number | undefined {
-  const read = limitOf(limitsText, job);
+  const read = intervalOf(limitsText, job);
   if (read.kind !== 'valid') return undefined;
   const minutes = read.value / MINUTE_MS;
   return Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_INTERVAL_MINUTES

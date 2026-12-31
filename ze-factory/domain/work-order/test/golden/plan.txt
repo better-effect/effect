@@ -173,5 +173,5 @@ PLAN READY round=1 planner=octo/mbp/mbp-worker-1 model=claude-sonnet-5-5
 
 The other outcomes:
 
-- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.
+- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, a `comment` with the marker `question`, or a `comment` with the marker `needs-a-person` and then `add-label` with `wait:owner`.
 - `needs-input`: no `releaseReason`, `"effects": []`, and `requests`, for example `[{"kind":"issue","number":12}]`.

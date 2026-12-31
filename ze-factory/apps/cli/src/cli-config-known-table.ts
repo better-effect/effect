@@ -105,6 +105,8 @@ export function knownKeys(): KeyTable {
         JOBS.filter((job) => job.model !== undefined).map(({ name }) => [name, 'value' as const]),
       ),
     },
+    jobRights: 'own-reader',
+    jobOptions: 'own-reader',
     selfPaths: 'value',
     harnesses: 'value',
     heavyQueue: {

@@ -1,6 +1,7 @@
 import { PERSON_BUILT_LABEL } from '@better-effect/tools-pick';
 import type { BoardIssue, TrackerComment } from '@better-effect/zf-model';
 import {
+  ANSWER_START,
   EVENT_LABEL,
   STAGE_PREFIX,
   isEventTitle,
@@ -52,9 +53,7 @@ const READ_COMMAND = Object.freeze(new RegExp(`^${READ}(?: ${WORD})*$`, 'u'));
 const words = (): RegExp => /(?:'[^']*'|"[^"]*"|[^\s'"])+/gu;
 const substitutions = (): RegExp => /\$\(([^()`$]*)\)/gu;
 const WRITE_FLAG = Object.freeze(/^-(?:[a-zA-Z]*[XfF]|-(?:method|field|raw-field|input))/u);
-const CLOSES = Object.freeze(
-  /^(?:ANSWER \(|SETTLED by |APPROVED BY A PERSON|REJECTED BY A PERSON)/u,
-);
+const CLOSES = Object.freeze(/^(?:SETTLED by |APPROVED BY A PERSON|REJECTED BY A PERSON)/u);
 
 function isPlain(line: string): boolean {
   return PLAIN_TEXT_LINE.test(line) || HEADING_LINE.test(line) || COMMENT_LINE.test(line);
@@ -111,9 +110,14 @@ function newestOf(comments: readonly TrackerComment[]): string {
   );
 }
 
+function closes(comment: TrackerComment): boolean {
+  const line = firstLine(comment);
+  return ANSWER_START.test(line) || CLOSES.test(line);
+}
+
 export function waitsForPerson(comments: readonly TrackerComment[]): boolean {
   const trusted = comments.filter((comment) => comment.trusted);
-  const closing = trusted.filter((comment) => CLOSES.test(firstLine(comment)));
+  const closing = trusted.filter((comment) => closes(comment));
   const opening = trusted.filter((comment) => !closing.includes(comment) && opens(comment));
   if (opening.length === 0) return false;
   return opening.length > closing.length || newestOf(opening) > newestOf(closing);

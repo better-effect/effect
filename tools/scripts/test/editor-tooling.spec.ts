@@ -397,7 +397,7 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     const covered = rowsOf(read(PAGE), STYLE_HEADING).filter(
       (row) => row.disposition === 'covered by',
     );
-    expect(covered).toHaveLength(4);
+    expect(covered).toHaveLength(5);
     expect(
       ruleProblems(covered, (id) => BORROWED_RULE_IDS.includes(id) || ruleFileExists(id)),
     ).toEqual([]);
@@ -550,9 +550,17 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
 
   it('[ET-20] the text above the style table gives the number of its covered and open rows', () => {
     const rows = rowsOf(read(PAGE), STYLE_HEADING);
-    expect(rows.filter((row) => row.disposition === 'open')).toHaveLength(2);
+    expect(rows.filter((row) => row.disposition === 'open')).toHaveLength(1);
     expect(sectionOf(read(PAGE), STYLE_HEADING)).toContain(
-      'Four rows are covered by a rule, and two open rows name the follow-up issue',
+      'Five rows are covered by a rule, and one open row names the follow-up issue',
     );
+  });
+
+  it('[ET-21] the raceFirstWithSleepToTimeout row is covered by no-race-with-sleep and names no issue', () => {
+    const row = rowsOf(read(PAGE), STYLE_HEADING).find(
+      (candidate) => candidate.item === '`raceFirstWithSleepToTimeout`',
+    );
+    expect(row).toMatchObject({ disposition: 'covered by', followUp: '' });
+    expect(row?.reason).toMatch(/^`no-race-with-sleep` /u);
   });
 });
