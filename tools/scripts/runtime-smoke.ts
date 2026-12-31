@@ -4,6 +4,7 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -91,6 +92,7 @@ type Fields = Readonly<Record<string, unknown>>;
 interface Published extends PackageDir {
   readonly manifest: Fields;
   readonly entries: readonly Entry[];
+  readonly fromBin: boolean;
 }
 
 interface Link {
@@ -139,23 +141,22 @@ function binFiles(value: unknown): readonly string[] {
   );
 }
 
-function entriesOf({ dir, name }: PackageDir, manifest: Fields): readonly Entry[] {
+function publishedPackage({ dir, name }: PackageDir): Published {
+  const manifest = publishedManifest(dir);
   const exported = subpathsOf(manifest['exports']).flatMap(([subpath, target]) =>
     [...new Set(targetsOf(target))].map((file) => ({ name, subpath, file: path.join(dir, file) })),
   );
-  if (exported.length > 0) return exported;
-  return [...new Set(binFiles(manifest['bin']))].map((file) => ({
+  if (exported.length > 0) return { dir, name, manifest, entries: exported, fromBin: false };
+  const entries = [...new Set(binFiles(manifest['bin']))].map((file) => ({
     name,
     subpath: file,
     file: path.join(dir, file),
   }));
+  return { dir, name, manifest, entries, fromBin: true };
 }
 
 function publishedPackages(root: string): readonly Published[] {
-  return listPublishable(path.join(root, DEFAULT_PACKAGES_ROOT)).map((found) => {
-    const manifest = publishedManifest(found.dir);
-    return { ...found, manifest, entries: entriesOf(found, manifest) };
-  });
+  return listPublishable(path.join(root, DEFAULT_PACKAGES_ROOT)).map(publishedPackage);
 }
 
 export function smokeEntries(root: string): readonly Entry[] {
@@ -245,6 +246,19 @@ function copyPackage(stage: string, published: Published): void {
   const target = stagedFolder(stage, published);
   mkdirSync(target, { recursive: true });
   const listed = published.manifest['files'];
+  if (listed === undefined && published.fromBin) {
+    cpSync(published.dir, target, {
+      recursive: true,
+      filter: (source) => {
+        if (source === published.dir) return true;
+        const name = path.basename(source);
+        if (name === 'node_modules' || name === '.git' || name === '.npmrc') return false;
+        if (name === '.env' || name.startsWith('.env.')) return false;
+        const stat = lstatSync(source);
+        return stat.isDirectory() || stat.isFile();
+      },
+    });
+  }
   const files = isUnknownList(listed) ? listed : [];
   for (const file of files.filter((item) => typeof item === 'string')) {
     const from = path.join(published.dir, file);

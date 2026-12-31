@@ -108,7 +108,7 @@ export async function rootlessCliReport(
   if (manifest.kind !== 'ok') return manifest;
   if (hasRootExport(manifest.value)) return undefined;
   const packageName = field(manifest.value, 'name');
-  if (typeof packageName !== 'string') return undefined;
+  if (packageName !== '@better-effect/cli') return undefined;
   const reportPath = reportPathOf(project, packageName);
   const committedFile = path.join(root, reportPath);
   const present = existsSync(committedFile);

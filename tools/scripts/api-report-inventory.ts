@@ -35,14 +35,14 @@ function trackedFiles(root: string): Result<ReadonlySet<string>, ApiReportUsageE
   return listed.kind === 'ok' ? ok(new Set(listed.value.split('\0'))) : listed;
 }
 
-function isReportable(folder: string, manifest: unknown): boolean {
+function isReportable(manifest: unknown): boolean {
   const exports = field(manifest, 'exports');
   const publishedExports = field(field(manifest, 'publishConfig'), 'exports');
   const hasRootEntry =
     field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
   if (hasRootEntry) return true;
   if (field(manifest, 'private') === true) return false;
-  return field(manifest, 'name') !== '@better-effect/cli' && folder !== 'cli';
+  return field(manifest, 'name') !== '@better-effect/cli';
 }
 
 async function manifestOf(root: string, folder: string): Checked<unknown> {
@@ -64,7 +64,7 @@ export async function reportedPackages(root: string): Checked<readonly string[]>
   for (const folder of candidates) {
     const manifest = await manifestOf(root, folder);
     if (manifest.kind !== 'ok') return manifest;
-    if (isReportable(folder, manifest.value)) {
+    if (isReportable(manifest.value)) {
       reportable.push(folder);
     }
   }
