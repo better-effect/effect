@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261231T161125Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan approved in round 6 with no critical finding. The three findings of round 5 are fixed in the plan. #5708 moved the mapping hash; the verdict gives RED the new FM-08 value from a run on 6a39b60f. Four notes, no follow-up issue.",
+  "verification": "Read: the plan, the round 5 verdict and the planner's answers with their patches, DL-604 to DL-606, #2782, and the code that the plan changes (migrate-imports scan/plan/edits/support, migrate-pipe, keep-comments, shadowed-names, ownership, seed-build, seed-module-entries, generate.ts, project.ts, airlock-imports.ts, codemod.ts). The verdict holds a table with a user scenario, the expected result and the evidence for each of the eight criteria. inputs/plan-base-check.txt: exit code 1, two listed files changed in #5708 (mapping-frozen.spec.ts, api-spec-all.md); both steps can still be done as written. inputs/changed-lint.txt: exit code 1, 38 files, 3 findings, all three with a conversion in the plan. inputs/test-report-r1.md: mapping-frozen.spec.ts with the planned rows on 6a39b60f, 8 tests, 1 failed: FM-08 against the old pin, as expected; the log prints 1fb5be506efbaba495bdfad6e28455e2c883234f85a4d85a4c5fc04c8ee8cc45. Not run: the RAT and FRG cases, which do not exist yet, the visitor, the generator, red-proof and the full check. The other probe counts in the verdict are the planner's report.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/stubs.md"
+    ],
+    "offPath": []
+  }
+}
