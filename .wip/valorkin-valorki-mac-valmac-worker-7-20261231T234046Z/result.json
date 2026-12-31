@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T234046Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 7 requests changes for one AC5 correctness bug. The trial passed all 114 planned tests but missed ten cases where a string index signature exposes a writable child behind a readonly named property and a shallow freeze. The round 6 object repair is resolved.",
+  "verification": "Read the request, issue, previous reviews, frozen specs at f9754fc993, saved RED at 32805cd912, decisions and five GREEN files. inputs/plan-base-check.txt exited 0 with no listed change. inputs/plan-proof.md reproduces 15 unwanted edits. Rebuilt the 17-case spec and five-module repair. inputs/test-report-r1.md shows 13 failures and 4 regressions before repair. inputs/test-report-r1-2.md shows 114 planned tests passed after repair (17/17/14/11/17/4/34). Probe 7/18 passed. Ten missing reports, plus one invalid compiler group with no new errors.\nAC1 Private readonly lists, const objects and plain regexes pass, MS-4590-1,3,7 and MSP-4590-1,2 passed.\nAC2 Published and nested literals require freezing, MS-4590-2,13,17 and MSP-4590-11 passed.\nAC3 Private unprotected literals report and fixes preserve compilation, MSP-4590-7–9,14–17 and MR-4590-1 passed.\nAC4 Stateful regexes, rebindings and bare collections report, MS-4590-12 and MS-01–06 passed.\nAC5 Exposed writable children must report. MSP-4590-3–5,12 passed but IX-1–7 and IX-14–16 returned no report. IX-00 compiled all 16 index examples.\nAC6 Fully frozen values stay quiet, MS-4590-11 and IX-10 passed.\nAC7 All gates should pass. inputs/target-runs/r1-3-tools-changed-lint.log shows 11 files, 0 findings and r1-4-tools-repo-checks-typecheck.log shows exit 0 on repaired modules without the new spec. Full check and CI on repair not run.\nAC8 Unchanged packages retain scope and a clean report, BR-1 and four root cases including MS-03 passed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
