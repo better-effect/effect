@@ -135,7 +135,7 @@ function judgeParts(literal: Literal, walk: Walk): void {
   const inside: Walk = { ...walk, cover: partsCover(walk.cover), declared: false };
   for (const part of partsOf(literal)) {
     const value = unwrap(part);
-    if (isRegex(value)) judgeRegex(value, inside, inside.exempt, part);
+    if (isRegex(value)) judgeRegex(value, inside, !inside.published, part);
     else judge(part, inside, false);
   }
 }
@@ -357,7 +357,8 @@ function judgeStatement(statement: ESTree.Node, walk: Walk): void {
     !VALUELESS_DEFAULTS.includes(node.type)
   ) {
     const fixable = !walk.bound.has(PLATFORM_OBJECT) && mayWrapDefault(node, walk.context);
-    judge(node, { ...walk, fixable }, false);
+    const published = walk.isPublished([DEFAULT_EXPORT_NAME]);
+    judge(node, { ...walk, fixable, published }, false);
   }
 }
 

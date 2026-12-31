@@ -66,8 +66,17 @@ function elementProtection(element: TupleElement, hides: Hides): Protection {
   if (element.type === 'TSOptionalType') return typeProtection(element.typeAnnotation, hides);
   if (element.type !== 'TSRestType') return typeProtection(element, hides);
   const spread = element.typeAnnotation;
-  const parts = listParts(spread, hides);
+  const parts =
+    spread.type === 'TSTypeReference' ? arrayParts(spread, hides) : listParts(spread, hides);
   return parts === undefined ? typeProtection(spread, hides) : containerOf(parts);
+}
+
+function arrayParts(type: TypeReference, hides: Hides): readonly Protection[] | undefined {
+  const { typeName } = type;
+  if (typeName.type !== 'Identifier' || typeName.name !== 'Array' || hides(typeName)) {
+    return undefined;
+  }
+  return (type.typeArguments?.params ?? []).map((part) => typeProtection(part, hides));
 }
 
 function listParts(type: TypeNode, hides: Hides): readonly Protection[] | undefined {
@@ -76,8 +85,19 @@ function listParts(type: TypeNode, hides: Hides): readonly Protection[] | undefi
   return type.elementTypes.map((element) => elementProtection(element, hides));
 }
 
+function methodProtection(
+  method: Extract<Member, { readonly type: 'TSMethodSignature' }>,
+  forced: boolean,
+  hides: Hides,
+): Protection {
+  if (!forced) return 'mutable';
+  if (method.kind !== 'get') return 'deep';
+  const returned = method.returnType?.typeAnnotation;
+  return returned === undefined ? 'unseen' : typeProtection(returned, hides);
+}
+
 function memberProtection(member: Member, forced: boolean, hides: Hides): Protection {
-  if (member.type === 'TSMethodSignature') return forced ? 'deep' : 'mutable';
+  if (member.type === 'TSMethodSignature') return methodProtection(member, forced, hides);
   if (member.type !== 'TSPropertySignature' && member.type !== 'TSIndexSignature') return 'unseen';
   if (!forced && !member.readonly) return 'mutable';
   const annotated = member.typeAnnotation?.typeAnnotation;
@@ -109,10 +129,9 @@ function recordProtection(parts: readonly TypeNode[], hides: Hides): Protection 
 function wrappedReference(type: TypeReference, hides: Hides): Protection {
   const { typeName } = type;
   if (typeName.type !== 'Identifier' || hides(typeName)) return 'shallow';
+  const array = arrayParts(type, hides);
+  if (array !== undefined) return containerOf(array);
   const parts = type.typeArguments?.params ?? [];
-  if (typeName.name === 'Array') {
-    return containerOf(parts.map((part) => typeProtection(part, hides)));
-  }
   if (MUTABLE_CONTAINERS.includes(typeName.name)) return 'mutable';
   if (typeName.name === 'Record') return recordProtection(parts, hides);
   const known = typeName.name === READONLY_WRAPPER || READONLY_CONTAINERS.includes(typeName.name);
