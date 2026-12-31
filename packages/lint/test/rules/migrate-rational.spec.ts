@@ -233,6 +233,16 @@ const names: InvalidCase[] = [
     lines(HEADER, types, 'let t: Fraction;'),
     auto('Fraction'),
   ),
+  left(
+    '[RAT-07-7] RAT-07: an enum with the generated type name blocks',
+    lines(HEADER, 'enum Fraction { Value }', SAFE),
+    [mixed('the file’s own name Fraction')],
+  ),
+  left(
+    '[RAT-07-8] RAT-07: a namespace with the generated type name blocks',
+    lines(HEADER, 'namespace Fraction { export const value = 1; }', SAFE),
+    [mixed('the file’s own name Fraction')],
+  ),
 ];
 
 const BLOCKING: readonly (readonly [string, string])[] = [
@@ -329,6 +339,10 @@ const valid: ValidCase[] = [
   silent(
     '[RAT-09-1] RAT-09: a constant that hides Rational is no use',
     lines(HEADER, 'export function f() { const Rational = local; return Rational.sum(a, b); }'),
+  ),
+  silent(
+    '[RAT-09-2] RAT-09: a nested var that hides Rational is no use',
+    lines(HEADER, 'export function f() { var Rational = local; return Rational.sum(a, b); }'),
   ),
   silent(
     '[RAT-10] a file with no Rational has no finding, also with the namespace passed on',
