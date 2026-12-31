@@ -3,6 +3,8 @@ import { panic } from './panic.ts';
 import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
 import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
+import { isFailSignal } from './internal/fail-signal.ts';
+import type { FailSignal } from './internal/fail-signal.ts';
 import { settle } from './outcome.ts';
 import { ok, unwrap } from './result.ts';
 import type { Ok, OpResult, Result } from './result.ts';
@@ -110,6 +112,16 @@ async function runScope<A, E, R>(
       controller.abort(reason);
     }
   };
+  let haltedBy: FailSignal | undefined;
+  const haltThrown = (thrown: unknown): void => {
+    if (!scopeSignal.aborted && isFailSignal(thrown)) {
+      haltedBy = thrown;
+      halt(thrown.error);
+    } else {
+      halt(thrown);
+    }
+  };
+  const isRepeat = (thrown: unknown): boolean => isFailSignal(thrown) && thrown === haltedBy;
   const drain = async (): Promise<void> => {
     while (pending.size > 0) {
       await Promise.all(pending);
@@ -161,9 +173,9 @@ async function runScope<A, E, R>(
         if (result.kind === 'failure') {
           observed.push({ kind: 'failure', value: result.error });
           halt(result.error);
-        } else if (result.kind === 'defect') {
+        } else if (result.kind === 'defect' && !isRepeat(result.defect)) {
           observed.push({ kind: 'defect', value: result.defect });
-          halt(result.defect);
+          haltThrown(result.defect);
         }
         return result;
       });
@@ -212,12 +224,12 @@ async function runScope<A, E, R>(
         halt(new DOMException('the scope body has returned', 'AbortError'));
       }
     } catch (error) {
-      if (!scopeSignal.aborted || !Object.is(error, scopeSignal.reason)) {
+      if (!isRepeat(error) && (!scopeSignal.aborted || !Object.is(error, scopeSignal.reason))) {
         observed.push({ kind: 'defect', value: error });
       } else if (observed.length === 0 && !isAborted(caller)) {
         observed.push({ kind: 'aborted', value: error });
       }
-      halt(error);
+      haltThrown(error);
     }
     await drain();
     return undefined;

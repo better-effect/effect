@@ -113,4 +113,12 @@ describe('saved jobs at a start: unit tests generated from this BDD description:
       ),
     ).toStrictEqual([`contribute: the later-job job of answer.json is not started: ${reason}`]);
   });
+
+  it('[AD-SVJ-08] a restart with the line of an unknown job on the harness code goes on without a price for it, and plans the other job (valid)', async () => {
+    const later: JobLine = { job: 'later-job', harness: 'code', model: 'none', everyMinutes: 10 };
+    const files = await savedWith([TRIAGE, later]);
+    const found = await started(STUB_RUN, [], { files, restart: 1 });
+    expect(planOf(found).jobs).toStrictEqual(['triage']);
+    expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'later-job' } }]);
+  });
 });

@@ -3,7 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import { orElse } from '@better-effect/core';
 import { constant } from './check-line.ts';
 import type { CheckLine, MachineReport } from './checks.ts';
-import { Declined, DEFAULT_BASE_REF, WORK_STATE_NAMES } from '@better-effect/zf-model';
+import {
+  Declined,
+  DEFAULT_BASE_REF,
+  WORK_STATE_NAMES,
+  isCodeHarness,
+} from '@better-effect/zf-model';
 import { vendorLineOf, vendorPairOf } from '@better-effect/zf-job-contract';
 import { isLive, jobSlotNameOf, newestLease, twinOf } from '@better-effect/zf-jobs';
 import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
@@ -181,7 +186,11 @@ export function jobSummaryLines(input: JobSummaryInput): readonly string[] {
       (choice) =>
         `Job ${choice.job}  ${choice.harness}  ${choice.model}  ${choice.vendor}  every ${String(choice.everyMinutes)} min  slot ${jobSlotNameOf(input.prefix, choice.job)}`,
     ),
-    `WARN a job session keeps gh and git push: its model writes to ${input.repository} as ${input.login} itself.`,
+    ...(input.choices.every(({ harness }) => isCodeHarness(harness))
+      ? []
+      : [
+          `WARN a job session keeps gh and git push: its model writes to ${input.repository} as ${input.login} itself.`,
+        ]),
     'Job slots do not count in the workers.',
     ...(input.leases === undefined ? [] : input.choices.map((choice) => leaseLine(input, choice))),
   ];

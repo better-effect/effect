@@ -233,19 +233,19 @@ describe('the Geolocation migration recipe', () => {
     expect(unions).toHaveLength(5);
   });
 
-  it('[GL-01] the current-position airlock and the watch callback both call the full classifier name', () => {
+  it('[GL-4169-1] the current-position airlock and the watch callback both call the full classifier name', () => {
     expect(watchForwardsClassifier()).toBe(true);
     expect(sample).toContain('classify: toGeolocationFailure');
   });
 
-  it('[GL-01] the recipe introduces a flat union of three error classes with no wrapper around it', () => {
+  it('[GL-4169-2] the recipe introduces a flat union of three error classes with no wrapper around it', () => {
     expect(introduction).toMatch(/\bflat\b/i);
     expect(introduction).toMatch(/\bunion\b/i);
     expect(introduction).toMatch(/\bthree\b/i);
     expect(introduction).not.toMatch(/\bfourth\b|\bwrapped in\b/i);
   });
 
-  it('[GL-01] the sample type-checks on its own under the strict and DOM settings', () => {
+  it('[GL-4169-3] the sample type-checks on its own under the strict and DOM settings', () => {
     expect(compiled.status, compiled.output).toBe(0);
   });
 
@@ -272,7 +272,7 @@ describe('the Geolocation migration recipe', () => {
     ]);
   });
 
-  it('[GL-04] the watch stream errors with the classified error of a fake port', () => {
+  it('[GL-4169-4] the watch stream errors with the classified error of a fake port', () => {
     expect(report().watch).toEqual([
       { kind: 'rejected', ...classifiedAs('PermissionDenied') },
       { kind: 'rejected', ...classifiedAs('PositionUnavailable') },

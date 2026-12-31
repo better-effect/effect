@@ -712,4 +712,29 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     expect(doc).not.toContain('no prepared list');
     expect(read(TRIAGE_TASK)).not.toContain('intake.json');
   });
+
+  it('[ADDOC-3908-1] planning puts new tools and specs in packages and allows edits and removals under tools/scripts (valid, invalid) @DL-580', () => {
+    const lines = read('ai-sdlc/repository/knowledge/planning.md').split('\n');
+    const item = (prefix: string): string => {
+      const matches = lines.filter((line) => line.startsWith(prefix));
+      expect(matches).toHaveLength(1);
+      return matches.join('');
+    };
+    const rule = item('- A new script or spec:');
+    expect(rule).toContain('never under `tools/scripts/`');
+    expect(rule).toContain('`closed-folders`');
+    expect(rule).toContain('`[ZNS-02]`');
+    expect(rule).toContain('edit a file there, move it out or delete it');
+    expect(rule).toContain('A tool and its spec go in `packages/tools/<tool>`');
+    expect(rule).toContain('`packages/tools/repo-checks/test/`');
+    expect(item('- A new repository gate:')).toContain(
+      'Put a new spec of the gate in `packages/tools/repo-checks/test/`',
+    );
+    const tool = item('- A new tool package:');
+    expect(tool).toContain('its specs in the `test` folder of the package');
+    expect(tool).not.toContain('tools/project.json');
+    expect(tool).not.toContain('tools-test-groups.spec.ts');
+    expect(item('- A new spec file under `tools/lint-fixtures/test/`:')).toContain('[TG-01]');
+    expect(item('- A `packages/*/src` file')).toContain('existing top-level `tools/scripts/*.ts`');
+  });
 });

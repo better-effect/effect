@@ -409,7 +409,7 @@ Package fate: see package summary (`sql/index`)
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `makeRepository` | const | `open` | Q-C28-01. Today: `const users = { insert: (input: UserInsert) => query((db, signal) => db.insertInto('users').values(input).returningAll().executeTakeFirstOrThrow({ signal })), findById, update, remove }`, each an op traced with `traced('users.insert', …)` | Standard Schema cannot enumerate a schema's keys (C18 convention), so a schema-driven generic repository is not implementable validator-neutrally; a table-driven one is, which is why this hangs on Q-C28-01. `query` is the assumed recipe helper (Q-C29-01); without it, `airlock({ classify: toDbError })(…)` |
-| `makeResolvers` | const | `package` | `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | `@better-effect/cache` `batch` over the same queries (see `sql/SqlResolver`). If Q-C28-01 lands on a repository helper, batched variants are an option of it rather than a second factory |
+| `makeResolvers` | const | `package` | `const loadUser = batch(async (ids: readonly string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | `@better-effect/cache` `batch` over the same queries (see `sql/SqlResolver`). If Q-C28-01 lands on a repository helper, batched variants are an option of it rather than a second factory |
 
 ## You already have this
 
@@ -417,7 +417,7 @@ A generic repository generator. The query builder already knows the table; a typ
 
 **Provided by a `@better-effect/*` package** (`package`, 1)
 
-- `SqlModel.makeResolvers` → `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })`
+- `SqlModel.makeResolvers` → `const loadUser = batch(async (ids: readonly string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })`
 
 **Still open; what you write today** (`open`, 1)
 
@@ -492,10 +492,10 @@ Package fate: see package summary (`sql/index`)
 | `SqlRequest` | interface | `not-needed` | No request object: the key is the request, `loadUser(id)` where `const loadUser = batch(loadUsers)` | Same as C11 `Request`: nothing to construct |
 | `request` | const | `package` | `const user = await use(loadUser(id))` | Calling the batched loader is the request. Both upstream call styles (direct and curried) collapse into a function call |
 | `SqlRequest` | const | `not-needed` | `loadUser(id)`; for composite keys a literal: `loadMembership({ teamId, userId })` with `batch(loader, { key: (k) => k.teamId + ':' + k.userId })` | Upstream derives equality and hashing from the payload; `batch` takes a `key` function (option names: Q-C11-02) |
-| `ordered` | const | `package` | `const insertEvents = batch(async (rows: NewEvent[]) => { const saved = await db.insertInto('events').values(rows).returningAll().execute(); return saved.map((r) => ok(r)); })` | Positional matching: fine for `insert … returning`, where databases return rows in input order. For lookups prefer keyed matching (`findById`), which cannot go out of step. A count mismatch is a defect (see `SqlError.ResultLengthMismatch`) |
-| `grouped` | const | `package` | `const loadPosts = batch(async (userIds: string[]) => { const rows = await db.selectFrom('posts').selectAll().where('user_id', 'in', userIds).execute(); const by = Map.groupBy(rows, (r) => r.user_id); return userIds.map((id) => ok(by.get(id) ?? [])); })` | `Map.groupBy` (ES2024) is the grouping step; a key with no rows gets an empty array, not a failure |
-| `findById` | const | `package` | `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | One `Result` per key, in key order (contract: Q-C11-02). `NotFound` is typed per key, so one missing id does not fail its neighbours |
-| `void` | re-export | `package` | `const touch = batch(async (ids: string[]) => { await db.updateTable('users').set({ seen_at: new Date() }).where('id', 'in', ids).execute(); return ids.map(() => ok(undefined)); })` | Write batching with nothing to return. For plain bulk inserts you usually already hold the array: `db.insertInto('events').values(rows)` needs no batching layer |
+| `ordered` | const | `package` | `const insertEvents = batch(async (rows: readonly NewEvent[]) => { const saved = await db.insertInto('events').values(rows).returningAll().execute(); return saved.map((r) => ok(r)); })` | Positional matching: fine for `insert … returning`, where databases return rows in input order. For lookups prefer keyed matching (`findById`), which cannot go out of step. A count mismatch is a defect (see `SqlError.ResultLengthMismatch`) |
+| `grouped` | const | `package` | `const loadPosts = batch(async (userIds: readonly string[]) => { const rows = await db.selectFrom('posts').selectAll().where('user_id', 'in', userIds).execute(); const by = Map.groupBy(rows, (r) => r.user_id); return userIds.map((id) => ok(by.get(id) ?? [])); })` | `Map.groupBy` (ES2024) is the grouping step; a key with no rows gets an empty array, not a failure |
+| `findById` | const | `package` | `const loadUser = batch(async (ids: readonly string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | One `Result` per key, in key order (contract: Q-C11-02). `NotFound` is typed per key, so one missing id does not fail its neighbours |
+| `void` | re-export | `package` | `const touch = batch(async (ids: readonly string[]) => { await db.updateTable('users').set({ seen_at: new Date() }).where('id', 'in', ids).execute(); return ids.map(() => ok(undefined)); })` | Write batching with nothing to return. For plain bulk inserts you usually already hold the array: `db.insertInto('events').values(rows)` needs no batching layer |
 
 ## You already have this
 
@@ -504,10 +504,10 @@ A request class, a resolver class and four constructors to say "collect the ids,
 **Provided by a `@better-effect/*` package** (`package`, 5)
 
 - `SqlResolver.request` → `const user = await use(loadUser(id))`
-- `SqlResolver.ordered` → `const insertEvents = batch(async (rows: NewEvent[]) => { const saved = await db.insertInto('events').values(rows).returningAll().execute(); return saved.map((r) => ok(r)); })`
-- `SqlResolver.grouped` → `const loadPosts = batch(async (userIds: string[]) => { const rows = await db.selectFrom('posts').selectAll().where('user_id', 'in', userIds).execute(); const by = Map.groupBy(rows, (r) => r.user_id); return userIds.map((id) => ok(by.get(id) ?? [])); })`
-- `SqlResolver.findById` → `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })`
-- `SqlResolver.void` → `const touch = batch(async (ids: string[]) => { await db.updateTable('users').set({ seen_at: new Date() }).where('id', 'in', ids).execute(); return ids.map(() => ok(undefined)); })`
+- `SqlResolver.ordered` → `const insertEvents = batch(async (rows: readonly NewEvent[]) => { const saved = await db.insertInto('events').values(rows).returningAll().execute(); return saved.map((r) => ok(r)); })`
+- `SqlResolver.grouped` → `const loadPosts = batch(async (userIds: readonly string[]) => { const rows = await db.selectFrom('posts').selectAll().where('user_id', 'in', userIds).execute(); const by = Map.groupBy(rows, (r) => r.user_id); return userIds.map((id) => ok(by.get(id) ?? [])); })`
+- `SqlResolver.findById` → `const loadUser = batch(async (ids: readonly string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })`
+- `SqlResolver.void` → `const touch = batch(async (ids: readonly string[]) => { await db.updateTable('users').set({ seen_at: new Date() }).where('id', 'in', ids).execute(); return ids.map(() => ok(undefined)); })`
 
 **The concept is gone; write this instead** (`not-needed`, 2)
 
@@ -522,7 +522,7 @@ import { batch } from '@better-effect/cache';
 
 // built once per `db` in the composition root: wire({ loadUser: ({ db }: { db: Db }) => makeLoadUser(db) })
 export const makeLoadUser = (db: Kysely<DB>) =>
-  batch(async (ids: string[]) => {
+  batch(async (ids: readonly string[]) => {
     const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).execute();
     const byId = new Map(rows.map((r) => [r.id, r]));
     return ids.map((id) => (byId.has(id) ? ok(byId.get(id)!) : err(new NotFound({ id }))));
@@ -860,7 +860,7 @@ Package fate: not kept as a package: there is no `@better-effect/sql`. The area 
 | `SqlConnection` | namespace-re-export | `out-of-scope` | `new Pool({ connectionString })` from `pg`, handed to the dialect: `new PostgresDialect({ pool })` | See `sql/SqlConnection`: the connection contract is the driver's (Q-C10-02: rely on driver pools) |
 | `SqlError` | namespace-re-export | `core` | `class DbError extends NamedError('DbError')<{ cause: unknown }> {}` plus the tags you handle, e.g. `class EmailTaken extends NamedError('EmailTaken')<{ email: string }> {}` | See `sql/SqlError`: flat NamedError failures; whether a recipe classifies driver errors is Q-C29-02 |
 | `SqlModel` | namespace-re-export | `open` | Q-C28-01. Today: five short ops over the query builder, grouped in a plain object: `const users = { insert, update, findById, remove }` | See `sql/SqlModel`: repository helper vs recipe is part of Q-C28-01 |
-| `SqlResolver` | namespace-re-export | `package` | `const loadUser = batch(async (ids: string[]) => { … })` from `@better-effect/cache` | See `sql/SqlResolver` |
+| `SqlResolver` | namespace-re-export | `package` | `const loadUser = batch(async (ids: readonly string[]) => { … })` from `@better-effect/cache` | See `sql/SqlResolver` |
 | `SqlSchema` | namespace-re-export | `package` | `const users = await use(decode(z.array(User))(rows))` from `@better-effect/schema` | See `sql/SqlSchema` |
 | `SqlStream` | namespace-re-export | `platform` | `for await (const row of db.selectFrom('users').selectAll().stream())`; from a callback source, `new ReadableStream({ start, pull, cancel })` | See `sql/SqlStream` |
 | `Statement` | namespace-re-export | `out-of-scope` | `` sql<User>`select * from ${sql.table('users')} where id = ${id}`.execute(db, { signal }) `` (Kysely `sql` tag), or the typed builder: `db.selectFrom('users').selectAll().where('id', '=', id)` | See `sql/Statement`; recipe: airlocks/sql.ts (Q-P3-18 open: disposition word) |
@@ -879,7 +879,7 @@ A query builder, a compiler, a pool protocol, a migrator and an ORM-shaped repos
 
 **Provided by a `@better-effect/*` package** (`package`, 2)
 
-- `sql.SqlResolver` → `const loadUser = batch(async (ids: string[]) => { … })` from `@better-effect/cache`
+- `sql.SqlResolver` → `const loadUser = batch(async (ids: readonly string[]) => { … })` from `@better-effect/cache`
 - `sql.SqlSchema` → `const users = await use(decode(z.array(User))(rows))` from `@better-effect/schema`
 
 **The query builder does it (behind the SQL recipe)** (`out-of-scope`, recipe (Q-P3-18), 2)

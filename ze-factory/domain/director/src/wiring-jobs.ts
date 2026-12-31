@@ -1,13 +1,13 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
+import { attemptGit, gapUsage, isCodeHarness, valueOp } from '@better-effect/zf-model';
 import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
 import { homeOf } from '@better-effect/zf-model';
 import type { WiringContext } from './loop-context.ts';
-import { endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
+import { becomeCodeSlot, endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
 import { isSamePath, removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
 import { instanceOf } from './wiring-leftovers.ts';
 import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
@@ -54,11 +54,28 @@ function clearRoom(
   });
 }
 
+function endWithChange(
+  c: WiringContext,
+  session: SessionDeps,
+  slot: string,
+): Op<EndOutcome, StateError> {
+  return op<{ errors: StateError }>('wiring-job-end-session')(async (ctx) => {
+    const next = c.memory.pending.get(slot);
+    const ended = await ctx.use(
+      endSession(session, { slot, next, deadline: undefined, coreId: c.memory.coreID }),
+    );
+    if (next === undefined || !isCodeHarness(next.harness)) return ended;
+    const record = c.cell.get().slots.find((each) => each.slot === slot);
+    if (ended === 'ended' || record?.terminal === null) {
+      await ctx.use(becomeCodeSlot(session, slot, next));
+    }
+    return ended;
+  });
+}
+
 function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('wiring-job-end')(async (ctx) => {
-    const ended = await ctx.use(
-      endSession(session, { slot, next: undefined, deadline: undefined, coreId: c.memory.coreID }),
-    );
+    const ended = await ctx.use(endWithChange(c, session, slot));
     const runID = c.cell.get().slots.find((record) => record.slot === slot)?.run?.runId ?? '';
     if (runID === '') return ended;
     c.memory.watch.delete(runID);

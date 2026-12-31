@@ -184,6 +184,25 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
+    name: '[NR-37] [regression] a sleeper built with `core.op` is followed',
+    code: lines(
+      "import * as core from '@better-effect/core';",
+      "const loadUser = core.op('loadUser')(async () => 'ann');",
+      "const nap = core.op('nap')(async (ctx) => ctx.sleep(1_000));",
+      'export const out = core.race([loadUser, nap]);',
+    ),
+    errors: [
+      {
+        ...reportAt('raceWithSleep', 4, 20, {
+          race: 'core.race([loadUser, nap])',
+          replacement: 'timeout(loadUser, 1_000)',
+        }),
+        suggestions: [],
+      },
+    ],
+    output: null,
+  },
+  {
     name: '[NR-02] the sleeper is the first racer',
     code: source(SLEEP_OP, 'export const out = race([sleepOp(5_000), loadUser]);'),
     errors: [hit(4, 20, 'sleepOp(5_000), loadUser', '5_000')],

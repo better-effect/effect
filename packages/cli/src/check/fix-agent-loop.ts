@@ -1,8 +1,9 @@
 import { causeOf, cryptoIds, op, provide } from '@better-effect/core';
 import type { IdSource, Op } from '@better-effect/core';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
 import { attempt } from '../airlocks/attempt.ts';
+import { copyIgnored } from '../airlocks/checkout.ts';
 import { batchOf, fenceCheck } from '../polish.ts';
 import type { PolishHarness } from '../polish.ts';
 import type { Ports } from '../ports.ts';
@@ -16,6 +17,7 @@ import {
   UNREADABLE_MODES,
   addCheckout,
   changesOf,
+  gitRun,
   isSnapshot,
   publishTree,
   removeCheckout,
@@ -24,6 +26,7 @@ import {
 } from './fix-agent-git.ts';
 import type { ChangedEntry, Snapshot } from './fix-agent-git.ts';
 import { insideOf, isInScope } from './fix-agent-scope.ts';
+import { CHECK_REPORT_FILE } from './output.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 export interface AgentTools {
@@ -75,11 +78,22 @@ interface BatchContext {
   readonly start: string;
   readonly dir: string;
   readonly work: string;
+  readonly verificationDir: string;
 }
 
 export const CHECKOUT_PREFIX = '.be-agent-';
 
 const DELETED_MODE = '000000';
+const NOT_CHECKED = Object.freeze(['the candidate could not be', 'checked'].join(' '));
+
+const IGNORED_ARGS: readonly string[] = Object.freeze([
+  'ls-files',
+  '--others',
+  '--ignored',
+  '--exclude-standard',
+  '--directory',
+  '-z',
+]);
 
 export const BETWEEN_LINE = 'check --fix: the working tree changed between batches; stopped';
 
@@ -217,11 +231,37 @@ const publish = (
     return stopped(line);
   });
 
-const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
+const reportOf = (run: AgentRun): string => posix.join(run.repository.prefix, CHECK_REPORT_FILE);
+
+const preview = (run: AgentRun, ctx: BatchContext, snapshot: Snapshot) =>
+  op('preview')(async (opCtx): Promise<number | string> => {
+    const { ports, project, repository } = run;
+    const dir = ctx.verificationDir;
+    const added = await addCheckout(ports, project.cwd, dir, ctx.start);
+    if (!added.ok) return added.cause;
+    try {
+      const restore = ['restore', '--source', snapshot.tree, '--staged', '--worktree', '--', '.'];
+      const loaded = await gitRun(ports, dir, restore);
+      if (!loaded.ok) return loaded.cause;
+      const ignored = await gitRun(ports, repository.root, IGNORED_ARGS);
+      if (!ignored.ok) return ignored.cause;
+      if (ignored.out !== '' && !ignored.out.endsWith('\0')) return 'incomplete ignored file list';
+      const names = ignored.out.split('\0').filter((name) => name !== '' && name !== reportOf(run));
+      const copied = await copyIgnored(repository.root, dir, names, opCtx.signal);
+      if (copied.kind !== 'ok') return errorMessage(causeOf(copied));
+      const work = join(dir, repository.prefix);
+      return (await opCtx.use(scopedCheck(run, { ...project, cwd: work }))).total;
+    } finally {
+      await removeCheckout(ports, project.cwd, dir);
+    }
+  });
+
+const verified = (run: AgentRun, ctx: BatchContext) =>
   op('verified')(async (opCtx): Promise<BatchResult> => {
     const { ports, project } = run;
     const { prefix, dependencies } = run.repository;
-    const taken = await snapshotOf(ports, ctx.dir, ctx.start, dependencies);
+    const kept = [...dependencies, reportOf(run)];
+    const taken = await snapshotOf(ports, ctx.dir, ctx.start, kept);
     if (!isSnapshot(taken)) {
       return stopped(stoppedLine(ctx.batch, `the checkout could not be read: ${taken.cause}`));
     }
@@ -229,7 +269,15 @@ const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
     const refusal = await refusalOf(run, ctx, snapshot.entries, ctx.live.findings);
     if (refusal !== undefined)
       return stopped(stoppedLine(ctx.batch, refusal.line), refusal.blockedRule);
-    const after = (await opCtx.use(scopedCheck(run, { ...project, cwd: ctx.work }))).total;
+    const before = ctx.live.total;
+    if (snapshot.entries.length === 0) {
+      await opCtx.use(scopedCheck(run, { ...project, cwd: ctx.work }));
+      return stopped(noProgressLine(ctx.batch, { files: [], before, after: before }));
+    }
+    const after = await opCtx.use(preview(run, ctx, snapshot));
+    if (typeof after === 'string') {
+      return stopped(stoppedLine(ctx.batch, `${NOT_CHECKED}: ${after}`));
+    }
     if (after >= before) {
       return stopped(
         noProgressLine(ctx.batch, {
@@ -247,7 +295,6 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
   op('inCheckout')(async (opCtx): Promise<BatchResult> => {
     const unlinked = await opCtx.use(linkDependencies(run.repository, run.tools.linkDir, ctx.dir));
     if (unlinked !== undefined) return stopped(stoppedLine(ctx.batch, unlinked));
-    const before = ctx.live.total;
     const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
     const fixed = await attempt(async () =>
       run.harness.fix({ batch, repo: ctx.work, round: ctx.batch, signal: opCtx.signal }),
@@ -256,7 +303,7 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
       return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(causeOf(fixed))}`));
     }
     if (!(await isUnchanged(run, ctx.start))) return stopped(duringLine(ctx.batch));
-    return opCtx.use(verified(run, ctx, before));
+    return opCtx.use(verified(run, ctx));
   });
 
 const checkoutDir = (repository: AgentRepository, id: string, suffix: string): string =>
@@ -290,13 +337,14 @@ const oneBatch = (run: AgentRun, live: ScopedCheck, batch: number) =>
     if (!clean) return stopped(BETWEEN_LINE);
     const start = await ports.git.headSha(project.cwd, { signal: ctx.signal });
     const dir = checkoutDir(run.repository, ctx.deps.ids.randomUUID(), String(batch));
+    const verificationDir = checkoutDir(run.repository, ctx.deps.ids.randomUUID(), 'verify');
     const added = await addCheckout(ports, project.cwd, dir, start);
     if (!added.ok) {
       return stopped(stoppedLine(batch, `the isolated checkout could not be made: ${added.cause}`));
     }
     try {
       const work = join(dir, run.repository.prefix);
-      return await ctx.use(inCheckout(run, { live, batch, start, dir, work }));
+      return await ctx.use(inCheckout(run, { live, batch, start, dir, work, verificationDir }));
     } finally {
       await removeCheckout(ports, project.cwd, dir);
     }

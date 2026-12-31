@@ -4,7 +4,7 @@ import { NamedError, op } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
-import { nodeFs } from '../src/node-host.ts';
+import { nodeExec, nodeFs } from '../src/node-host.ts';
 import type { PolishRequest } from '../src/polish.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import type { CheckResult } from '../src/types.ts';
@@ -51,6 +51,16 @@ const APP = 'packages/app';
 const APP_DEPENDENCIES = join('packages', 'app', 'node_modules');
 const ORPHAN_RULE = '@better-effect/no-orphan-promise';
 const MEBIBYTE = 1_048_576;
+
+const compilingPorts: Ports = {
+  ...quickPorts,
+  exec: {
+    run: async (command, args, cwd, options) =>
+      args[0]?.endsWith('run-jscpd.js') === true
+        ? { code: 127, stdout: '', stderr: '' }
+        : nodeExec.run(command, args, cwd, options),
+  },
+};
 
 const ROOT_PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -206,9 +216,10 @@ describe('check --fix: the agent step in a workspace', { timeout: AGENT_TEST_TIM
     expect(
       places.map(([checkout, ...below]) => [isCheckout(String(checkout)), ...below]),
     ).toStrictEqual([[true, 'packages', 'app']]);
-    expect(checked.filter((cwd) => cwd.includes('.be-agent-'))).toStrictEqual(
-      requests.map((request) => request.repo),
-    );
+    const previews = checked.filter((cwd) => cwd.includes('.be-agent-'));
+    expect(previews).toHaveLength(1);
+    expect(previews[0]).toMatch(/\.be-agent-[^/\\]+-verify[/\\]packages[/\\]app$/);
+    expect(requests.map((request) => request.repo)).not.toContain(previews[0]);
     expect(committedFiles(root)).toStrictEqual([`${APP}/${lateName(1)}`]);
     await expectBytes(root, { [`${APP}/${lateName(1)}`]: FIXED_SOURCE });
     expectNoCheckout(root, requests);
@@ -430,5 +441,49 @@ describe('check --fix: the agent step in a workspace', { timeout: AGENT_TEST_TIM
       /the packages of the repository cannot be listed: fatal: boom(?:;|$)/,
     );
     expectUntouched(driven);
+  });
+
+  it('[AGW-15] the check of a batch sees the ignored build output of a sibling package', async () => {
+    const source =
+      "import { built } from '../../lib/dist/index.js';\nexport const used: string = built;\n";
+    const driven = await driveIn({
+      files: {
+        'package.json': ROOT_PACKAGE,
+        [`${APP}/package.json`]: MEMBER_PACKAGE,
+        [`${APP}/tsconfig.json`]: FIXTURE_TSCONFIG,
+        [`${APP}/src/used.ts`]: source,
+      },
+      ignored: `${IGNORED_OUTPUT}dist/\n`,
+      untracked: { 'packages/lib/dist/index.d.ts': 'export declare const built: number;\n' },
+      from: APP,
+      ports: compilingPorts,
+      act: async (request) =>
+        writeTree(request.repo, { 'src/used.ts': source.replace('used: string', 'used: number') }),
+    });
+
+    expect([driven.outcome.exitCode, stoppedLines(driven)]).toStrictEqual([0, []]);
+    expect(subjects(driven.root)).toStrictEqual(['base', batchSubject(1, 1, 0)]);
+    expect([committedFiles(driven.root), status(driven.root)]).toStrictEqual([
+      [`${APP}/src/used.ts`],
+      '',
+    ]);
+    expectNoCheckout(driven.root, driven.requests);
+  });
+
+  it('[AGW-16] a report that the agent writes in a package folder is not committed', async () => {
+    const report = `${APP}/be-check.jsonl`;
+    const driven = await driveIn({
+      files: { ...packageIn(APP), [report]: '' },
+      ignored: 'node_modules/\n',
+      from: APP,
+      act: async (request) => {
+        await fixBatch(request);
+        await writeTree(request.repo, { 'be-check.jsonl': 'from the agent\n' });
+      },
+    });
+
+    expect(stoppedLines(driven)).toStrictEqual([]);
+    expect(committedFiles(driven.root)).toStrictEqual([`${APP}/${lateName(1)}`]);
+    expectNoCheckout(driven.root, driven.requests);
   });
 });

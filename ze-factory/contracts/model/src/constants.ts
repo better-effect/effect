@@ -1,5 +1,8 @@
 export const HARNESS_ID_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9-]{0,31}$/u);
 
+export const CODE_HARNESS = 'code';
+export const CODE_MODEL = 'none';
+
 export const JOB_NAME_PATTERN: Readonly<RegExp> = Object.freeze(
   /^(?!worker$)[a-z][a-z0-9-]{0,19}$/u,
 );
