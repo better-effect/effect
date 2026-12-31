@@ -44,11 +44,12 @@ export interface AirlockBaseOptions<E> {
 
 // @public
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
+    readonly abandonOnAbort?: boolean;
     readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
 } & RetryDelay<NoInfer<E>>;
 
-// @public (undocumented)
+// @public
 export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
 
 // @public (undocumented)
@@ -78,6 +79,9 @@ export interface Clock {
 
 // @public
 export const DEFAULT_ABANDON_AFTER: number;
+
+// @public
+export const DEFAULT_ABANDON_ON_ABORT = false;
 
 // @public (undocumented)
 export const DEFAULT_ATTEMPT = 1;
@@ -473,7 +477,7 @@ export type SpecErrors<S> = S extends {
     readonly errors: infer E;
 } ? E : never;
 
-// @public (undocumented)
+// @public
 export type SyncResult<A, E> = Exclude<Result<A, E>, {
     readonly kind: 'aborted';
 }>;

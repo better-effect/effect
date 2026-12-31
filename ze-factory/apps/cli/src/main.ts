@@ -3,19 +3,21 @@ import { op, runMain } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { listenCrashes } from '@better-effect/zf-host-node';
 import { HANDOVER_VARIABLE } from '@better-effect/zf-model';
-import { handoverOf } from './supervisor-renew.ts';
+import { bootstrapOf } from './bootstrap.ts';
 import { ContributeExit } from './exit-report.ts';
 import { isEntry } from './process-targets.ts';
-import { isDirect, parseFlags } from './flags.ts';
+import { parseCommand } from './contribute-command.ts';
+import { isDirect } from './flags.ts';
 import { USAGE } from './cli-usage.ts';
 import { exitCodeOf, failLine } from '@better-effect/zf-model';
 import { mainRuntime } from './main-runtime.ts';
 import type { MainRuntime } from './main-runtime.ts';
-import { supervisorOf } from './supervisor-start.ts';
+import { supervisorCommand } from './supervisor-main.ts';
 
 function command(runtime: MainRuntime): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-command')(async (ctx) => {
-    const parsed = parseFlags(argv.slice(2));
+    if (env[HANDOVER_VARIABLE] !== undefined) return ctx.use(supervisorCommand(runtime, true));
+    const parsed = parseCommand(argv.slice(2));
     if (parsed.kind !== 'ok') {
       runtime.terminal.out(USAGE);
       return ctx.fail(
@@ -25,18 +27,25 @@ function command(runtime: MainRuntime): Op<number, ContributeExit> {
         }),
       );
     }
-    if (parsed.value.help) {
+    const { flags, mode } = parsed.value;
+    if (mode !== 'start') {
+      const { machineSetup } = await import('./machine-setup.ts');
+      return ctx.use(machineSetup(parsed.value, runtime));
+    }
+    if (flags.help) {
       runtime.terminal.out(USAGE);
       return 0;
     }
-    if (isDirect(parsed.value)) {
+    if (isDirect(flags)) {
       listenCrashes(process, runtime.noteEvent);
       const { directorStart } = await import('./director-start.ts');
-      return ctx.use(directorStart(parsed.value, runtime));
+      return ctx.use(directorStart(flags, runtime));
     }
-    const handover = handoverOf(env);
-    Reflect.deleteProperty(env, HANDOVER_VARIABLE);
-    return ctx.use(supervisorOf(runtime, parsed.value, handover, handover !== undefined));
+    if (process.stdin.isTTY && process.stdout.isTTY) {
+      const { machineSetup } = await import('./machine-setup.ts');
+      await ctx.use(machineSetup(parsed.value, runtime));
+    }
+    return ctx.use(bootstrapOf(runtime));
   });
 }
 if (isEntry(import.meta.url)) {

@@ -117,6 +117,7 @@
             "Airlock",
             "AirlockBaseOptions",
             "AirlockOptions",
+            "DEFAULT_ABANDON_ON_ABORT",
             "FailureClass",
             "airlock",
             "isTransient"
@@ -683,6 +684,7 @@
                 "Airlock",
                 "AirlockBaseOptions",
                 "AirlockOptions",
+                "DEFAULT_ABANDON_ON_ABORT",
                 "FailureClass",
                 "airlock",
                 "isTransient"
@@ -1171,6 +1173,7 @@
                 "Airlock",
                 "AirlockBaseOptions",
                 "AirlockOptions",
+                "DEFAULT_ABANDON_ON_ABORT",
                 "FailureClass",
                 "airlock",
                 "isTransient"
