@@ -21,7 +21,7 @@ const ISSUE_SHAPE =
 export const ISSUE_FIELDS = `.[] | select(.pull_request == null) | {${ISSUE_SHAPE}}`;
 export const ISSUE_CHANGE_FIELDS = `.[] | select(.pull_request == null) | {state, ${ISSUE_SHAPE}}`;
 export const PULL_FIELDS =
-  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at, login: .user.login, author_association, head_repo: .head.repo.full_name}';
+  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at, login: .user.login, author_association, head_repo: .head.repo.full_name, base: .base.ref}';
 export const COMMENT_FIELDS =
   '.[] | {created_at, updated_at, body: (.body // ""), login: .user.login, author_association}';
 export const BLOCKER_FIELDS = '.[] | {number, state, labels: [.labels[].name]}';
@@ -142,6 +142,7 @@ export function toPull(row: Row, trust: AuthorTrust, repository: string): PullRe
     updatedAt: text(row, 'updated_at'),
     trusted: trustedOf(row, trust),
     sameRepository: text(row, 'head_repo').toLowerCase() === repository.toLowerCase(),
+    ...(text(row, 'base') === '' ? {} : { baseBranch: text(row, 'base') }),
   };
 }
 

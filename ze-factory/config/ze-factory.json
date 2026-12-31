@@ -289,6 +289,11 @@
       "command": ["pnpm", "nx", "run", "tools:rules-page"]
     },
     {
+      "when": "^(?:packages/lint/src/|docs/architecture/arc42/G3\\.md$)",
+      "writes": "docs/agent-guide/agent-guide.md",
+      "command": ["pnpm", "nx", "run", "tools-repo-checks:catalogue-tables"]
+    },
+    {
       "when": "^packages/(?:(?:cli|core|kernel)/src/|cli/project\\.json$)",
       "writes": "tools/gates/effect-deny.mjs",
       "command": ["pnpm", "nx", "run", "cli:effect-deny-bundle"]

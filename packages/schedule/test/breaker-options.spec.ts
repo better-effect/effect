@@ -11,6 +11,7 @@ const OPEN_MESSAGE = 'breaker needs an open time of 0 or more milliseconds';
 const PAIR_MESSAGE = 'breaker needs a store and a key together, or neither';
 
 const BAD_COUNTS = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY];
+const UNSAFE_COUNTS = [2n, Number.MAX_SAFE_INTEGER + 1];
 const FIELDS = ['failureThreshold', 'halfOpenTrials', 'key', 'open', 'store'];
 
 function refusalOf(options: object): unknown {
@@ -33,6 +34,20 @@ describe('schedule/breaker options', () => {
 
   it('[BRK-39] a halfOpenTrials of 0, -1, 1.5, NaN or Infinity is refused with its own message', () => {
     for (const halfOpenTrials of BAD_COUNTS) expectRangeError({ halfOpenTrials }, TRIALS_MESSAGE);
+  });
+
+  it('[BRK-4433-9] [regression] a bigint or unsafe failureThreshold is refused as in BRK-38', () => {
+    for (const failureThreshold of UNSAFE_COUNTS) {
+      expectRangeError({ failureThreshold }, THRESHOLD_MESSAGE);
+    }
+    expect(refusalOf({ failureThreshold: Number.MAX_SAFE_INTEGER })).toBe('accepted');
+  });
+
+  it('[BRK-4433-10] [regression] a bigint or unsafe halfOpenTrials is refused as in BRK-39', () => {
+    for (const halfOpenTrials of UNSAFE_COUNTS) {
+      expectRangeError({ halfOpenTrials }, TRIALS_MESSAGE);
+    }
+    expect(refusalOf({ halfOpenTrials: Number.MAX_SAFE_INTEGER })).toBe('accepted');
   });
 
   it('[BRK-40] an open time that is negative, NaN or Infinity is refused with its own message', () => {

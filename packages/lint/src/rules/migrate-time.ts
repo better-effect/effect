@@ -45,6 +45,7 @@ import {
   memberOf,
 } from './migrate-time/duration.ts';
 import type { Plan } from './migrate-time/plan.ts';
+import { randomPlan } from './migrate-time/random.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -169,6 +170,7 @@ function memberPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
     return isOwnedTestClockCallee(node, context) ? undefined : fallbackClock();
   }
   if (use.module === 'Clock') return clockMemberPlan(node, use.member, context);
+  if (use.module === 'Random') return randomPlan(node, context);
   return use.module === 'Duration' ? durationMemberPlan(node, context) : undefined;
 }
 
@@ -225,6 +227,7 @@ function sleepCallPlan(node: NodeRecord, context: ClockContext): Plan | undefine
 function timeCallPlan(node: NodeRecord, context: ClockContext): Plan | undefined {
   const use = memberOf(node['callee'], context.bindings);
   if (use?.module === 'Duration') return durationCallPlan(node, use.member, context);
+  if (use?.module === 'Random') return randomPlan(node, context);
   const isSleep = use?.module === 'Effect' && use.member === 'sleep';
   return isSleep ? sleepCallPlan(node, context) : undefined;
 }

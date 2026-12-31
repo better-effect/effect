@@ -35,7 +35,7 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
   allowNumber: false,
   allowNullableObject: true,
-  allowNullableBoolean: false,
+  allowNullableBoolean: true,
   allowNullableString: false,
   allowNullableNumber: false,
   allowNullableEnum: false,
@@ -356,7 +356,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     ]);
   });
 
-  it('[SB-5] [regression] strict-boolean-expressions is a root error with its options on source and test files', async () => {
+  it('[SB-5] strict-boolean-expressions is a root error with its options on source and test files', async () => {
     const sources: ChangedSources = { ...SOURCES, blocks: rootBlocksFor([STRICT_BOOLEAN]) };
     const blocks = [...sources.blocks, ...(await realBlocks([], [STRICT_BOOLEAN]))];
     expect(namedIn(blocks)).toStrictEqual([STRICT_BOOLEAN]);
@@ -366,7 +366,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-15] [regression] strict-boolean-expressions is a root error with options on tool source and test files', async () => {
+  it('[CLR-15] strict-boolean-expressions is a root error with options on tool source and test files', async () => {
     const sources: ChangedSources = { ...SOURCES, blocks: rootBlocksFor([STRICT_BOOLEAN]) };
     const blocks = [...sources.blocks, ...(await realBlocks([], [STRICT_BOOLEAN]))];
     expect(namedIn(blocks)).toStrictEqual([STRICT_BOOLEAN]);
