@@ -21,6 +21,7 @@ const HASH_STDIN = ['hash-object', '--stdin'];
 const HELLO_TEXT = 'hello\n';
 const HELLO_BLOB_ID = 'ce013625030ba8dba906f756967f9e9ca394464a';
 const UNKNOWN_OBJECT = 'deadbeef';
+const UNKNOWN_OBJECT_ERROR = 'Not a valid object name';
 const MISSING_FOLDER = 'absent';
 const COUNTER_FILE = 'git.calls';
 const FAKE_GIT = `#!/bin/sh\necho call >> "$0.calls"\necho broken >&2\nexit 1\n`;
@@ -126,12 +127,13 @@ describe('frozen airlocks git', () => {
     expect(assertOk(result)).toBe('true\n');
   });
 
-  it('[FA-02] a git command that ends with a non-zero status returns a GitError that holds its standard error (invalid)', async () => {
+  it('[FA-02] [regression] a git command that ends with a non-zero status returns a GitError that holds its standard error (invalid)', async () => {
     const result = await git(repository(), ['cat-file', '-t', UNKNOWN_OBJECT]);
     const failure = failureOf(result);
     expect(failure?.name).toBe(GIT_ERROR_NAME);
     expect(failure?.message).toContain(UNKNOWN_OBJECT);
     expect(failure?.message.startsWith(`git cat-file -t ${UNKNOWN_OBJECT}: `)).toBe(true);
+    expect(failure?.message).toContain(UNKNOWN_OBJECT_ERROR);
   });
 
   it('[ACL-86] gitBytesSync of a failing command without stderr names the command and the status (exceptional)', () => {

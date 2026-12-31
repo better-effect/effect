@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { err, ok, op, panic } from '@better-effect/core';
 import type { Work } from '@better-effect/core';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { wire } from '../src/index.ts';
 import type { WireOptions } from '../src/index.ts';
 import { early, untilAborted } from './support/async.ts';
@@ -15,7 +16,7 @@ afterEach(() => {
 });
 
 async function cancelled(signal: AbortSignal): Promise<void> {
-  await Promise.allSettled([untilAborted(signal)]);
+  await rejectionOf(untilAborted(signal));
 }
 
 function withBackground(background: unknown): WireOptions {
@@ -81,7 +82,7 @@ describe('wire/background: what the sink reports', () => {
     });
     await handler({}, { waitUntil: app.waitUntil, shutdown: app.shutdown });
     await detachOn(app, async ({ signal }) => {
-      await Promise.allSettled([untilAborted(signal)]);
+      await cancelled(signal);
       return panic(defect);
     });
     const disposal = early(dispose());
