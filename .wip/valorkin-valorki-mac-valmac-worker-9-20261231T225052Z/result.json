@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261231T225052Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 20 requests changes for four reproduced bugs in #255. Caller-supplied cleanup lists allow unowned acquisition, repeated drains lose their promise, a getter throwing undefined bypasses refusal, and attaching an abort cause can replace the release defect. Round 19's missing specs are covered. All seven merge conflicts have planned resolutions.",
+  "verification": "Compared inputs/issue.md, earlier issue and PR verdicts, frozen specs on 19a0d849d, main 728761f24, G3, D1 and Q7/Q102/Q176/Q271. Reviewed packages/core/src/resource.ts, packages/kernel/src/{op.ts,internal/cleanups.ts,internal/run-hook.ts}, public entries, resource and hook tests, managed-entry.ts, transaction.ts and migrate-resources emitters and readers. Main gives a disposable Resource<T> handle. The final API gives T, drops the handle export, adds ResourceOutsideOp and ThenableResource, and transfers release to the owning op. inputs/plan-base-check.txt exit 0, no listed change. inputs/changed-lint.txt exit 0, 41 files and 0 findings. inputs/plan-proof.md and .patch cover two parity fixtures, 5 tests and 0 failures. work-order-2.md reports conflicts in packages/core/test/{index,resource-endings,types-context}.spec.ts, packages/kernel/src/{internal/index,op}.ts and packages/kernel/test/{entry-points,yield-now}.spec.ts. The plan resolves all seven. Director's patched runtime probe on main in inputs/test-report-r2.md had 13/13 failures, discarded due to my missing import. After correction inputs/test-report-r3.md had 6/13 failures. Expanded inputs/test-report-r4.md and inputs/test-runs/r4-1-plan-255-probe.spec.ts.log show exit 1, 38 tests, 24 passed and 14 failed across four causes. All seven planner cases passed. No full merged run or proposed fix was tested.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
