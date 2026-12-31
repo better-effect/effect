@@ -595,7 +595,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), batc
 
 ## better-effect page outline
 
-- Loader: `(keys: K[], signal) => Promise<Map<K, V>>`
+- Loader: `(keys: readonly K[], { signal }) => Promise<Result<V, E>[]>`, one `Result` per key in key order
 - `const getUser = batch(loadUsers)`; calls in one tick coalesce
 - Disable: call the loader directly
 - Context: close over deps when building the loader
@@ -604,11 +604,12 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), batc
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
 ```ts reference
-const users = batch<string, User>(async (ids, { signal }) => {
+const users = batch<string, User, NotFound>(async (ids, { signal }) => {
   const rows = await deps.db.users.byIds(ids, { signal });
-  return new Map(rows.map((u) => [u.id, u]));
+  const byId = new Map(rows.map((u) => [u.id, u]));
+  return ids.map((id) => (byId.has(id) ? ok(byId.get(id)!) : err(new NotFound({ id }))));
 });
-const [a, b] = await use(all([users.get("1"), users.get("2")]));  // one query
+const [a, b] = await use(all([users("1"), users("2")]));  // one query
 ```
 
 ## Upstream APIs mentioned → better-effect
@@ -616,7 +617,7 @@ const [a, b] = await use(all([users.get("1"), users.get("2")]));  // one query
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | `Effect.withRequestBatching` | package | call the loader directly to skip batching |  |
-| `Effect.withRequestCache / withRequestCaching / Layer.setRequestCache` | package | `batch(loader, { cache: false })` or wrap in `memo` | open in v4 notes |
+| `Effect.withRequestCache / withRequestCaching / Layer.setRequestCache` | package | `batch(loader)` keeps no cache; wrap it in `memo` to add one | open in v4 notes |
 | `Request.makeCache` | package | `memo` options `{ capacity, ttl }` |  |
 | `RequestResolver.makeBatched` | package | `batch(loader)` | Q-C11-02 |
 | `RequestResolver.contextFromServices` | not-needed | close over `deps` |  |
@@ -624,9 +625,9 @@ const [a, b] = await use(all([users.get("1"), users.get("2")]));  // one query
 | `Effect.catchAll` | core | `recover(op, (e) => …)`; both outcomes at once: `settle(op)` | v4 name: catch; see "Errors" |
 | `Request.Request` | not-needed | No request object: `getUser(id)` where `const getUser = batch(loadUsers)` | The key is the request |
 | `Request.tagged` | not-needed | `get({ kind: "user", id })` with `type Key = { kind: "user"; id: string } \| { kind: "team"; id: string }` | A discriminated union replaces tagged requests |
-| `Request.completeEffect` | package | Inside the loader: `return use(allSettled(ids.map(loadOne), { concurrency: 8 }))` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
-| `RequestResolver.fromEffect` | package | `batch((ids: readonly string[]) => allSettled(ids.map(loadOne), { concurrency: 8 }))` | One op per key; `allSettled` is the existing proposal |
-| `Effect.request` | package | `const loadUser = batch(async (ids: string[]) => fetchUsers(ids)); await use(loadUser(id))` from `@better-effect/cache` | DataLoader semantics (G1 parity table) |
+| `Request.completeEffect` | package | Inside the loader: `return run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal })` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
+| `RequestResolver.fromEffect` | package | `batch((ids: readonly string[], { signal }) => run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal }))` | One op per key; `allSettled` is the existing proposal |
+| `Effect.request` | package | `const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache` | DataLoader semantics (G1 parity table) |
 | `Effect.forEach` | core | `await use(all(xs.map(f), { concurrency: 1 }))` (migration writes `concurrency: 1` where Effect had no option, DL-59); parallel: `await use(all(xs.map(f)))`; same as `for (const x of xs) await use(f(x))` when sequential | R3 mapping |
 | `Layer.effect` | package | `wire({ name: async (deps) => … })`; return a disposable for cleanup | Typed failure depends on Q-C09-04 |
 | `Data.TaggedError` | core | `class NotFound extends NamedError('NotFound')<{ id: string }> {}` | G1 parity table, R3 section 3 |
