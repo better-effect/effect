@@ -7,8 +7,9 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import { configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
 
@@ -65,7 +66,7 @@ const STRICT_RULES = Object.fromEntries(
   ]),
 );
 const OXLINT_PRESETS = [
-  ['recommended', 67],
+  ['recommended', 69],
   ['migrate-from-effect', 80],
 ] as const;
 
@@ -105,8 +106,11 @@ const CORE_BORROWED: Readonly<
 };
 
 const PRESET_OPTIONS: typeof CORE_BORROWED = {
-  recommended: {},
-  strict: { '@better-effect/airlock-at-edges': ['error', { airlockDirs: ['airlocks'] }] },
+  recommended: { '@better-effect/prefer-zod-mini': ['warn', { validator: 'zod/mini' }] },
+  strict: {
+    '@better-effect/airlock-at-edges': ['error', { airlockDirs: ['airlocks'] }],
+    '@better-effect/prefer-zod-mini': ['error', { validator: 'zod/mini' }],
+  },
   'migrate-from-effect': {},
 };
 

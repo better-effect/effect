@@ -94,6 +94,7 @@ Rules of the migrate-from-effect preset:
 - no-use-in-stream-callback
 - no-wildcard-module-syntax
 - no-wire-deps
+- no-zod-classic-in-mini
 - race-semantics
 - transient-flag
 - unwrap-at-edges

@@ -336,4 +336,20 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'Replace the call with `use(<combinator>([...]))` of the matching core combinator',
     ],
   },
+  'no-zod-classic-in-mini': {
+    classicImportBesideMini: [
+      'This file imports `{{source}}` next to `zod/mini`, so classic zod and the mini form are both bundled',
+      'use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-no-zod-classic-in-mini`',
+    ],
+    classicMethodOnMini: [
+      '`.{{method}}()` is a method of classic zod, and a `zod/mini` schema does not have it',
+      'write the function form `{{form}}`; see `#rule-no-zod-classic-in-mini`',
+    ],
+  },
+  'prefer-zod-mini': {
+    classicImport: [
+      'This file imports classic zod from `{{source}}` in a project that uses `zod/mini`',
+      'use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-prefer-zod-mini`',
+    ],
+  },
 };

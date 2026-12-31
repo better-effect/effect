@@ -105,6 +105,8 @@
     "@better-effect/no-weakmap-side-table": "dd3ca894b0694215",
     "@better-effect/no-wildcard-module-syntax": "ed69d1d594309d2d",
     "@better-effect/no-wire-deps": "ed69d1d594309d2d",
+    "@better-effect/no-zod-classic-in-mini": "ed69d1d594309d2d",
+    "@better-effect/prefer-zod-mini": "37bde9c487c1db18",
     "@better-effect/race-semantics": "ed69d1d594309d2d",
     "@better-effect/see-link-resolves": "ed69d1d594309d2d",
     "@better-effect/suggest-extract": "ed69d1d594309d2d",

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { formatFinding } from '../src/catalogue.ts';
 import type { Finding } from '../src/catalogue.ts';
 import plugin from '../src/lint.plugin.ts';
-import type { BorrowedRule } from '../src/presets.ts';
+import type { BorrowedRule } from '../src/presets/borrowed.ts';
 
 const HOST_FINDING: Finding = {
   severity: 'warn',
