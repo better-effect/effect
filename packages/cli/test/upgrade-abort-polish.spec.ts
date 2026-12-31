@@ -224,8 +224,9 @@ describe('upgrade abort in the polish loop: the record after a commit', () => {
     expectAbortRecord(w, true);
   });
 
-  it('[UAP-8] an abort in the first fix with no changed file records no rewritten files', async () => {
+  it('[UAP-8] [regression] an abort in the first fix with no changed file records no rewritten files', async () => {
     const w = formatterWorld([], []);
+    w.files.set(`${FAKE_BASE.cwd}/src/policies.ts`, 'export const network = {} as const;\n');
     const controller = cancellation();
     const r = rig({
       fix: () => {
@@ -269,8 +270,9 @@ describe('upgrade abort in the polish loop: the record after a commit', () => {
     expectAbortRecord(w, true);
   });
 
-  it('[UAP-10] a commit that aborts and rejects without a change records no rewritten files', async () => {
+  it('[UAP-10] [regression] a commit that aborts and rejects without a change records no rewritten files', async () => {
     const w = formatterWorld([], []);
+    w.files.set(`${FAKE_BASE.cwd}/src/policies.ts`, 'export const network = {} as const;\n');
     const controller = cancellation();
     const r = rig({
       during: (name) => {
@@ -319,6 +321,7 @@ const laterThan = (calls: readonly string[], prefix: string): readonly string[] 
 
 async function abortedAdd(headFails: boolean) {
   const w = formatterWorld([], []);
+  w.files.set(`${FAKE_BASE.cwd}/src/policies.ts`, 'export const network = {} as const;\n');
   const controller = cancellation();
   const r = rig({
     fix: (_request, state) => {
@@ -376,7 +379,7 @@ describe('upgrade abort in the polish loop: the built-in git', () => {
     expectAbortRecord(w, true);
   });
 
-  it('[UAP-12] an abort in git add with an unchanged HEAD records no rewritten files', async () => {
+  it('[UAP-12] [regression] an abort in git add with an unchanged HEAD records no rewritten files', async () => {
     const { w, calls, ending } = await abortedAdd(false);
 
     expect(ending).toBe(STOP);
@@ -385,7 +388,7 @@ describe('upgrade abort in the polish loop: the built-in git', () => {
     expectAbortRecord(w, false);
   });
 
-  it('[UAP-13] an abort in git add with an unreadable HEAD records rewritten files', async () => {
+  it('[UAP-13] [regression] an abort in git add with an unreadable HEAD records rewritten files', async () => {
     const { w, calls, ending } = await abortedAdd(true);
 
     expect(ending).toBe(STOP);

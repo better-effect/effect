@@ -1,4 +1,4 @@
-export const VALIBOT_FIXTURE_SOURCE = `import {
+import {
   checkAsync,
   exactOptional,
   isoTimestamp,
@@ -14,8 +14,8 @@ export const VALIBOT_FIXTURE_SOURCE = `import {
 } from 'valibot';
 import { codec } from '../../src/index.ts';
 import { throwNow } from '../../../kernel/test/support/ops.ts';
-import { PASSWORD_MIN_LENGTH } from '../../test/support/conformance-cases.ts';
-import type { FamilySchemas, Refinement } from '../../test/support/conformance-cases.ts';
+import { PASSWORD_MIN_LENGTH } from './conformance-cases.ts';
+import type { FamilySchemas } from './conformance-cases.ts';
 
 function user() {
   return object({ name: string(), age: number() });
@@ -32,15 +32,14 @@ function isoDate() {
 export const schemas: FamilySchemas = {
   jitless: () => false,
   user,
-  refinedUser: (check: Refinement) => pipeAsync(user(), checkAsync(() => check())),
+  refinedUser: (check) => pipeAsync(user(), checkAsync(check)),
   numberFromString: () => pipe(string(), transform(Number)),
   password: () => object({ password: pipe(string(), minLength(PASSWORD_MIN_LENGTH)) }),
-  refinedString: (check: Refinement) => pipeAsync(string(), checkAsync(() => check())),
+  refinedString: (check) => pipeAsync(string(), checkAsync(check)),
   anything: () => unknown(),
   objectSet: () => set(object({ value: string() })),
   optionalValue: () => object({ value: exactOptional(string()) }),
   isoDate: () => codec(isoDate(), (date) => date.toISOString()),
   datedObject: () => codec(object({ at: isoDate() }), (value) => ({ at: value.at.toISOString() })),
-  throwingCodec: (error: Error) => codec(string(), () => throwNow(error)),
+  throwingCodec: (error) => codec(string(), () => throwNow(error)),
 };
-`;

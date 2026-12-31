@@ -165,7 +165,12 @@ describe('[upgrade-format] with fake ports', () => {
     const calls = formatterCalls(w);
     expect(calls[0]?.command).toBe(OXFMT);
     expect(sorted(calls[0]?.args ?? [])).toStrictEqual(
-      sorted([`${CWD}/src/index.ts`, `${CWD}/src/migrated/log.ts`, `${CWD}/src/repaired.ts`]),
+      sorted([
+        `${CWD}/src/index.ts`,
+        `${CWD}/src/migrated/log.ts`,
+        `${CWD}/src/policies.ts`,
+        `${CWD}/src/repaired.ts`,
+      ]),
     );
     expect(log.slice(log.indexOf('repair'), log.indexOf('check') + 1)).toStrictEqual([
       'repair',
@@ -233,7 +238,9 @@ describe('[upgrade-format] with fake ports', () => {
 
   it('[upgrade-format] formats only the report files when no stage changed a source file', async () => {
     const log: string[] = [];
-    const w = formatterWorld(log, ['oxfmt']);
+    const w = formatterWorld(log, ['oxfmt'], OK, {
+      [`${CWD}/src/policies.ts`]: 'export const mine = 1;\n',
+    });
     expect(
       await valueOfOp(upgrade({ ...FAKE_BASE, stages: reportingStages(log, NO_CHANGES) }, w.ports)),
     ).toBe(0);
