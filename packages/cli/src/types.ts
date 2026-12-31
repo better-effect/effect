@@ -48,7 +48,8 @@ export type GeneratedModuleId =
   | 'airlocks/mssql.ts'
   | 'airlocks/kysely.ts'
   | 'airlocks/drizzle.ts'
-  | 'airlocks/fs.ts';
+  | 'airlocks/fs.ts'
+  | 'airlocks/process.ts';
 
 export interface GeneratedFile {
   readonly module: GeneratedModuleId;
