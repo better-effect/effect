@@ -34,6 +34,7 @@ export type GeneratedModuleId =
   | 'src/migrated/duration.ts'
   | 'src/migrated/log.ts'
   | 'src/migrated/hash-ring.ts'
+  | 'src/migrated/sse.ts'
   | 'src/migrated/event-log.ts'
   | 'src/migrated/bun-sqlite.ts'
   | 'src/migrated/pool.ts'
