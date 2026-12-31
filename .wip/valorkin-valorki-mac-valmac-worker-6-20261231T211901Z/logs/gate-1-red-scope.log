@@ -1,0 +1,7 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 4
+RED scope (Q42, Q43): files outside RED scope since 32805cd:
+tools/lint-local/no-module-state.ts
+A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or ze-factory/<group>/<name>/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.
+tools/lint-local/no-module-state.ts is not in the approved red-files list of #4590; add it to the plan or move it to GREEN
+red-scope: the stub shape is not checked: the branch has GREEN commits before 32805cd9.
+[ELIFECYCLE] Command failed with exit code 1.

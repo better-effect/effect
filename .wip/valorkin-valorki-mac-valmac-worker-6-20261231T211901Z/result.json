@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261231T211901Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "red-scope lists tools/lint-local/no-module-state.ts because PLAN READY round 4 has no red-files block. The unpushed test commit is 32805cd9. The file stays unedited and the item returns to plan.",
+  "verification": "logs/gate-1-red-scope.log lists tools/lint-local/no-module-state.ts as outside RED scope since 32805cd912f61b342cd1e075855fb55a21527ae6 and says it is not in the approved red-files list of #4590. PLAN READY round 4 has no red-files block. The backbone commit f09340cd5b changed that file. The plan review says RED reports this gap and does not edit the file. The spec on that commit still has 11 failing cases and 4 regression cases in inputs/test-report-r1.md. No source file was edited.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "convert-pr-to-draft"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "plan",
+      "row": "red-to-plan"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
