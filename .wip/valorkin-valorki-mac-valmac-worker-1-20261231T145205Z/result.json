@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261231T145205Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 1: 1 critical finding, 1 note. [RQS-24] does not lose each read alone: for issuesWithLabel, the issue of the PR and the second pull, an earlier failure hides the read of the queue step. A job that queues on that unknown fact passes all cases (criteria 10 and 11). RED adds three losses to one spec. The red state itself is honest: 72 expected failures, the same on the branch merged with main.",
+  "verification": "Read: the issue body and its edit times, the markers, the whole diff, inputs/test-report.md, parts of the run logs and the log of the failed CI run, and src/job.ts, src/cause-issue.ts and src/cause-count.ts of main-care. Representative run (inputs/test-report.md, sections 1 to 8, at 60d57df166c94ae8f28897f37954139a5825bedd): 72 cases fail, 70 in zf-job-main-care and 2 in zf-process-rules; 27 throw NotImplemented and 45 fail on an assertion because job.ts does not call the new steps yet. Sections 9 to 16, the branch merged with origin/main fd5a7edf81, give the same counts. Compatibility with existing users: main-care.spec.ts, the pass cases of #5264, passes 18 of 18 on both. The critical finding comes from reading: causesOf in src/job.ts reads causeRows before the queue step, and [RQS-24] itself expects no plan for issuesWithLabel. The three wrong implementations were not run, because the branch holds no GREEN code. The 224 wrong versions and the GREEN draft are the word of the author and were not run in this review.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
