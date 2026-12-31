@@ -1,5 +1,0 @@
-HEAD:packages/cli/test/agent-file-rights.spec.ts
-HEAD:packages/cli/test/init-agent-files.spec.ts
-HEAD:packages/cli/test/upgrade-abort.spec.ts
-HEAD:packages/tools/repo-checks/test/agent-skill.spec.ts
-origin/main:packages/cli/test/upgrade-abort.spec.ts
