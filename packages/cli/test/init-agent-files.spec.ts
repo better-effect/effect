@@ -14,7 +14,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { runInit } from '../src/init/stage.ts';
-import { nodeExec, nodeFs, nodeGit } from '../src/node-host.ts';
+import { nodeFs, nodeGit } from '../src/node-host.ts';
 import type { Fs } from '../src/ports.ts';
 import { valueOfOp } from './support/op-value.ts';
 
@@ -44,7 +44,12 @@ function folderWith(files: Readonly<Record<string, string | Uint8Array>>): strin
 }
 
 async function init(root: string, fs: Partial<Fs> = {}, path = '') {
-  const ports = { exec: nodeExec, fs: { ...nodeFs, ...fs }, git: nodeGit, env: { PATH: path } };
+  const ports = {
+    exec: { run: async () => Promise.resolve({ code: 1, stdout: '', stderr: '' }) },
+    fs: { ...nodeFs, ...fs },
+    git: nodeGit,
+    env: { PATH: path },
+  };
   return valueOfOp(runInit(root, ports, STYLE));
 }
 
