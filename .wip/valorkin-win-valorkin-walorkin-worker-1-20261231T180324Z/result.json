@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261231T180324Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 2 answers all seven findings. The base is now cccaef4943: #5785 changed one generated page of the plan, and its block still fits. The revised patch passes the full lint and cli tests, the lint typecheck and changed-lint at cd74185d68.",
+  "verification": "Reports of the director at origin/main cd74185d6861b6b0f7075847d3bb2860f2f3fc71 with the final patch: lint:test exit 0, 18560 tests, 0 failed; cli:test exit 0, 2843 tests, 0 failed; lint:typecheck exit 0; tools:changed-lint exit 0, 22 files, 0 findings. Nothing ran again at the new base cccaef4943fd326ab0b44ca5fdeb693b130fff7c: the gate lists only docs/migration/effect-to-better-effect.md as changed, and a read of the new worktree shows its generated blocks naming and rules in place. Tests only: lint:typecheck exit 0; at fa25d0f6cdbd877a1375b1ff2f8ec38335797fbd the new cases with no [regression] tag fail (52 of 122, 22 of 40, 4 of 4, and one each in migrate-keeps-comments, site-keys and mapping-frozen). An earlier draft changed the shared emittedName and broke four [SH-11] cases; the final patch leaves that function as it is on main. Not run on the final patch: pnpm check, format-check, lint:lint, tools:test, tools-repo-checks:test and the generators.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ze-factory/domain/work-order/src/plan-proof.ts",
+        "missing": "The order does not say whether the patch of a run request can be a path of a file in the run folder, or must be the text of the patch. I also searched the other files of ze-factory/domain/work-order/src for it."
+      }
+    ]
+  }
+}
