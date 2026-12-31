@@ -1,0 +1,2493 @@
+
+ NX   Running targets jscpd, behaviour-coverage, banned-words, generated-paths, lint-rule-rows, docs-samples for project tools and 6 tasks it depends on:
+
+- tools
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.19s
+ready   declaration files generated in 0.67 s (esm)
+
+35 files generated in dist, total: 57.7 kB (esm)
+
+
+> nx run core:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run lint:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/lint --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+ready   built in 0.07s
+start   generating declaration files... (esm)
+ready   declaration files generated in 0.46 s (esm)
+
+13 files generated in dist, total: 26.2 kB (esm)
+
+
+> nx run lint:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.27s
+ready   declaration files generated in 2.28 s (esm)
+
+442 files generated in dist, total: 1928.1 kB (esm)
+
+
+> nx run tools:banned-words
+
+> nx run tools-banned-words:run --excludeTaskDependencies --output-style=static
+
+
+> nx run tools-banned-words:run
+
+> node packages/tools/banned-words/src/main.ts --packages packages --mapping packages/lint/src/mapping --docs docs/migration --docs docs/agent-guide --docs docs/rules --docs docs/specs/api-sources --generated docs/migration/exports --api-reports packages --exceptions-file tools/scripts/banned-words-exceptions.json
+
+banned words: 0 findings
+
+
+
+ NX   Successfully ran target run for project tools-banned-words
+
+
+  Run duration:      3.0s
+  Cache:             0/1 hit (0%)
+  Critical path:     3.0s (1 task)
+  Recoverable time:  <1ms
+
+> nx run tools:jscpd
+
+> jscpd --config .jscpd.json || { echo 'Research why this code was copied and which lint rule would prevent it (DL-437).' >&2; exit 1; }
+
+Using config from .jscpd.json
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   cli/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   core/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   kernel/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 8:13] (4 lines, 37 tokens)
+   kit/rslib.config.ts [5:1 - 8:13]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   lint/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   schedule/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   schema/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   sql-pg/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   sync/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [5:1 - 13:4] (9 lines, 77 tokens)
+   wire/rslib.config.ts [5:1 - 13:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/rslib.config.ts[39m[22m [8:39 - 13:4] (6 lines, 35 tokens)
+   kit/rslib.config.ts [18:5 - 23:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/src/memo-options.ts[39m[22m [11:26 - 18:16] (8 lines, 49 tokens)
+   wire/src/wire.ts [536:32 - 547:16]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/src/memo.ts[39m[22m [170:21 - 173:40] (4 lines, 30 tokens)
+   cache/src/memo.ts [248:12 - 251:40]
+[1mClone found (typescript)[22m
+ - [1m[32mcache/src/memo.ts[39m[22m [297:21 - 302:30] (6 lines, 34 tokens)
+   cache/src/memo.ts [311:18 - 316:30]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/airlocks/node.ts[39m[22m [86:51 - 91:7] (6 lines, 39 tokens)
+   cli/src/airlocks/node.ts [93:50 - 98:7]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/bench/bundle.ts[39m[22m [101:7 - 104:12] (4 lines, 32 tokens)
+   cli/src/bench/tests.ts [58:5 - 61:7]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/bench/search-benches.ts[39m[22m [52:19 - 55:30] (4 lines, 62 tokens)
+   cli/src/bench/search-benches.ts [93:16 - 96:30]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/bench/search-benches.ts[39m[22m [115:5 - 118:11] (4 lines, 55 tokens)
+   cli/src/project.ts [90:5 - 93:11]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/bench/tests-assertions.ts[39m[22m [99:95 - 103:6] (5 lines, 35 tokens)
+   cli/src/repair-spec-text.ts [84:18 - 88:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/bench/tests-read.ts[39m[22m [114:23 - 118:45] (5 lines, 42 tokens)
+   cli/src/bench/tests-read.ts [159:24 - 163:45]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/bench/tests-read.ts[39m[22m [243:22 - 246:3] (4 lines, 35 tokens)
+   cli/src/compose/importers-collect.ts [149:21 - 152:3]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/bench/tests-read.ts[39m[22m [243:1 - 246:3] (4 lines, 38 tokens)
+   cli/src/report-model.ts [187:1 - 190:3]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check.ts[39m[22m [98:23 - 102:21] (5 lines, 30 tokens)
+   cli/src/check/removed-exports.ts [109:27 - 113:21]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/airlock-templates.ts[39m[22m [140:36 - 144:54] (5 lines, 46 tokens)
+   cli/src/check/fix-agent-scope.ts [37:47 - 41:54]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/dep-names.ts[39m[22m [46:79 - 53:9] (8 lines, 36 tokens)
+   cli/src/compose.ts [100:44 - 107:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/dep-names.ts[39m[22m [194:54 - 197:8] (4 lines, 40 tokens)
+   cli/src/compose.ts [108:57 - 111:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/doc-mentions.ts[39m[22m [25:14 - 28:6] (4 lines, 48 tokens)
+   cli/src/codemod-files.ts [33:19 - 36:6]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/doc-mentions.ts[39m[22m [25:14 - 30:9] (6 lines, 49 tokens)
+   cli/src/project.ts [123:19 - 128:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-agent-companions.ts[39m[22m [29:86 - 36:9] (8 lines, 39 tokens)
+   tools/queue-verdict/src/queue-verdict.ts [79:65 - 86:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-agent-companions.ts[39m[22m [32:17 - 36:9] (5 lines, 35 tokens)
+   tools/hooks/src/settings.ts [14:15 - 18:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-agent-companions.ts[39m[22m [32:1 - 36:9] (5 lines, 37 tokens)
+   no-constant-restatement.ts [20:1 - 24:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-airlock.ts[39m[22m [369:16 - 372:61] (4 lines, 38 tokens)
+   cli/src/check/fix-json-assertion.ts [56:23 - 59:61]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-airlock.ts[39m[22m [369:16 - 373:31] (5 lines, 44 tokens)
+   cli/src/check/fix-require-await.ts [132:22 - 136:31]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-empty-assertion.ts[39m[22m [254:29 - 258:56] (5 lines, 32 tokens)
+   cli/src/check/fix-empty-assertion.ts [272:65 - 276:56]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-empty-assertion.ts[39m[22m [327:1 - 333:12] (7 lines, 34 tokens)
+   cli/src/check/fix-type-assertion.ts [223:1 - 229:12]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-empty-assertion.ts[39m[22m [349:24 - 353:16] (5 lines, 40 tokens)
+   cli/src/check/fix-type-assertion.ts [245:23 - 249:16]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-empty-assertion.ts[39m[22m [351:43 - 355:19] (5 lines, 44 tokens)
+   cli/src/check/fix-require-await.ts [134:41 - 138:19]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-empty-assertion.ts[39m[22m [354:5 - 359:10] (6 lines, 40 tokens)
+   cli/src/check/fix-type-assertion.ts [254:5 - 259:10]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/fix-require-await.ts[39m[22m [152:44 - 156:4] (5 lines, 33 tokens)
+   cli/src/check/fix-type-assertion.ts [269:45 - 273:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/check/presets.ts[39m[22m [72:77 - 75:8] (4 lines, 32 tokens)
+   cli/src/check/presets.ts [83:86 - 86:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/codemod-rules.ts[39m[22m [89:16 - 94:9] (6 lines, 33 tokens)
+   cli/src/deps-manifest.ts [31:16 - 36:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/codemod-rules.ts[39m[22m [89:16 - 94:9] (6 lines, 33 tokens)
+   render-migration-guide.ts [78:16 - 83:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-collect.ts[39m[22m [149:8 - 152:3] (4 lines, 37 tokens)
+   export-drift-report.ts [36:1 - 39:3]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-collect.ts[39m[22m [149:1 - 154:16] (6 lines, 40 tokens)
+   render-export-parse.ts [39:1 - 44:16]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-collect.ts[39m[22m [183:11 - 186:10] (4 lines, 37 tokens)
+   cli/src/compose/importers.ts [141:17 - 144:10]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-collect.ts[39m[22m [187:62 - 190:2] (4 lines, 44 tokens)
+   cli/src/compose/importers.ts [155:60 - 158:2]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-collect.ts[39m[22m [187:80 - 190:2] (4 lines, 38 tokens)
+   cli/src/compose/importers.ts [194:6 - 197:2]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-ops.ts[39m[22m [93:30 - 97:9] (5 lines, 35 tokens)
+   cli/src/compose/importers-ops.ts [195:33 - 199:9]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-ops.ts[39m[22m [93:30 - 97:51] (5 lines, 50 tokens)
+   cli/src/compose/importers-runtime.ts [187:38 - 191:51]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-ops.ts[39m[22m [97:52 - 100:13] (4 lines, 31 tokens)
+   cli/src/compose/importers-runtime.ts [177:12 - 180:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/compose/importers-runtime.ts[39m[22m [121:57 - 124:9] (4 lines, 31 tokens)
+   cli/src/compose/importers.ts [171:58 - 174:12]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/deps-manifest.ts[39m[22m [28:89 - 34:2] (7 lines, 36 tokens)
+   pack-offline.ts [175:26 - 181:2]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/report-model.ts[39m[22m [22:3 - 27:11] (6 lines, 32 tokens)
+   cli/src/report-model.ts [52:3 - 57:11]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/report-model.ts[39m[22m [131:40 - 138:27] (8 lines, 49 tokens)
+   cli/src/report-model.ts [160:32 - 167:27]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/templates/fs.ts[39m[22m [194:25 - 198:74] (5 lines, 34 tokens)
+   cli/src/templates/http.ts [219:27 - 223:74]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/tidy.ts[39m[22m [140:45 - 143:19] (4 lines, 40 tokens)
+   lint/src/kit/import-kind.ts [162:55 - 165:19]
+[1mClone found (typescript)[22m
+ - [1m[32mcli/src/upgrade/files.ts[39m[22m [80:22 - 85:6] (6 lines, 31 tokens)
+   cli/src/upgrade/files.ts [91:21 - 96:6]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   kernel/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   kit/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   lint/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   schedule/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   schema/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   sql-pg/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   sync/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   tools/lint-config/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   wire/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   adapters/git/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   adapters/session-host-herdr/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   adapters/telemetry/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   adapters/tracing/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   adapters/tracker-github/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   apps/registry/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   apps/session-check/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   apps/tap-bridge/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   contracts/harness/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   contracts/model/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   contracts/ports/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   contracts/session-host/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/claims/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/director/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/effects/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/eligibility/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/gates/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/heavy-queue/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/jobs/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/process-rules/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/run-report/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/sessions/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/state/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/work-order/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   domain/worktrees/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   harnesses/claude/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   harnesses/codex/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   harnesses/grok/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   harnesses/opencode/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [3:1 - 8:4] (6 lines, 36 tokens)
+   support/testkit/rstest.config.ts [3:1 - 8:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/rstest.config.ts[39m[22m [4:3 - 8:4] (5 lines, 31 tokens)
+   apps/factory-board/rstest.config.ts [5:3 - 9:4]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/src/all.ts[39m[22m [288:75 - 299:7] (12 lines, 30 tokens)
+   core/src/race-any.ts [184:74 - 195:7]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/src/all.ts[39m[22m [307:20 - 310:15] (4 lines, 33 tokens)
+   core/src/all.ts [329:27 - 332:15]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/src/all.ts[39m[22m [311:20 - 314:19] (4 lines, 37 tokens)
+   core/src/all.ts [333:27 - 336:19]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/src/race-any.ts[39m[22m [205:24 - 211:16] (7 lines, 32 tokens)
+   core/src/race-any.ts [225:9 - 231:16]
+[1mClone found (typescript)[22m
+ - [1m[32mcore/src/transform.ts[39m[22m [38:67 - 44:11] (7 lines, 36 tokens)
+   core/src/transform.ts [72:84 - 78:11]
+[1mClone found (typescript)[22m
+ - [1m[32mkernel/src/result.ts[39m[22m [43:8 - 53:7] (11 lines, 33 tokens)
+   domain/claims/src/claim-io.ts [56:48 - 66:7]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [5:53 - 15:6] (11 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [16:91 - 26:6]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 59:12] (10 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [66:72 - 75:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 59:12] (10 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [82:80 - 91:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 59:12] (10 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [98:98 - 107:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 59:12] (10 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [114:82 - 123:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 59:12] (10 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [130:63 - 139:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 59:12] (10 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [146:65 - 155:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 59:12] (10 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [162:65 - 171:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 59:12] (10 lines, 35 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [178:79 - 187:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [50:56 - 58:14] (9 lines, 31 tokens)
+   lint/src/catalogue/rows/naming.ts [58:120 - 66:14]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [310:60 - 318:12] (9 lines, 31 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [325:61 - 333:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/enforce/borrowed.ts[39m[22m [310:60 - 318:12] (9 lines, 31 tokens)
+   lint/src/catalogue/rows/enforce/borrowed.ts [340:79 - 348:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/factory.ts[39m[22m [48:58 - 51:4] (4 lines, 36 tokens)
+   lint/src/catalogue/rows/factory.ts [60:35 - 63:4]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/catalogue/rows/factory.ts[39m[22m [106:21 - 111:25] (6 lines, 30 tokens)
+   lint/src/catalogue/rows/factory.ts [179:34 - 184:25]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/ast.ts[39m[22m [120:52 - 124:25] (5 lines, 34 tokens)
+   lint/src/kit/ast.ts [132:65 - 136:25]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/ast.ts[39m[22m [120:29 - 123:38] (4 lines, 35 tokens)
+   lint/src/rules/migrate-error-handling/catch-cause-nodes.ts [47:15 - 50:38]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/ast.ts[39m[22m [120:3 - 123:38] (4 lines, 41 tokens)
+   lint/src/rules/migrate-pipe.ts [180:3 - 183:38]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/ast.ts[39m[22m [163:76 - 168:2] (6 lines, 36 tokens)
+   lint/src/rules/no-io-outside-op.ts [188:36 - 193:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/ast.ts[39m[22m [215:48 - 220:16] (6 lines, 34 tokens)
+   lint/src/rules/no-repo-paths/texts.ts [90:40 - 95:16]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/better-effect-imports.ts[39m[22m [31:60 - 39:9] (9 lines, 47 tokens)
+   lint/src/rules/no-renamed-api.ts [16:60 - 24:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/better-effect-imports.ts[39m[22m [102:3 - 106:24] (5 lines, 35 tokens)
+   lint/src/kit/better-effect-imports.ts [111:3 - 115:24]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/better-effect-imports.ts[39m[22m [114:11 - 117:5] (4 lines, 37 tokens)
+   lint/src/kit/core-ops.ts [252:11 - 255:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/better-effect-imports.ts[39m[22m [117:75 - 120:59] (4 lines, 34 tokens)
+   lint/src/rules/no-promise-all-in-op.ts [27:65 - 32:36]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/better-effect-imports.ts[39m[22m [117:48 - 121:29] (5 lines, 52 tokens)
+   lint/src/rules/no-shared-op-state.ts [92:13 - 96:35]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/better-effect-imports.ts[39m[22m [160:40 - 166:2] (7 lines, 33 tokens)
+   lint/src/rules/no-underscore-tag/shapes.ts [64:38 - 70:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/call-shapes.ts[39m[22m [28:29 - 31:9] (4 lines, 36 tokens)
+   lint/src/rules/migrate-resources.ts [52:24 - 55:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-callee.ts[39m[22m [85:3 - 88:17] (4 lines, 40 tokens)
+   lint/src/rules/forward-signal/matching.ts [94:3 - 97:17]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-callee.ts[39m[22m [175:49 - 182:9] (8 lines, 30 tokens)
+   lint/src/rules/no-wire-deps.ts [46:40 - 53:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [12:24 - 15:8] (4 lines, 36 tokens)
+   lint/src/kit/imports.ts [12:35 - 15:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [20:15 - 26:9] (7 lines, 41 tokens)
+   lint/src/rules/no-throw-in-op.ts [112:15 - 118:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [71:58 - 74:80] (4 lines, 48 tokens)
+   lint/src/rules/no-traced-single-op.ts [35:56 - 38:80]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [94:70 - 97:24] (4 lines, 37 tokens)
+   lint/src/rules/migrate-run/flip-tag.ts [135:70 - 138:24]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [97:80 - 100:9] (4 lines, 34 tokens)
+   lint/src/rules/no-floating-spawn.ts [31:83 - 35:5]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [152:59 - 157:34] (6 lines, 31 tokens)
+   lint/src/rules/migrate-run/run-sync.ts [66:38 - 71:34]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [152:59 - 157:34] (6 lines, 31 tokens)
+   lint/src/rules/migrate-services/edits.ts [33:3 - 38:34]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [155:34 - 158:49] (4 lines, 35 tokens)
+   lint/src/rules/no-throw-in-op/nearest-function.ts [5:32 - 8:49]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/core-ops.ts[39m[22m [187:45 - 190:39] (4 lines, 32 tokens)
+   lint/src/rules/no-floating-spawn.ts [67:46 - 70:39]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/duration-grammar.ts[39m[22m [14:33 - 18:20] (5 lines, 32 tokens)
+   lint/src/kit/duration.ts [7:30 - 11:20]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/duration-grammar.ts[39m[22m [33:36 - 37:8] (5 lines, 34 tokens)
+   lint/src/kit/duration.ts [74:39 - 78:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/effect-bindings.ts[39m[22m [232:21 - 238:9] (7 lines, 44 tokens)
+   lint/src/rules/migrate-cache/memo-reach.ts [7:26 - 13:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/effect-bindings.ts[39m[22m [232:21 - 238:9] (7 lines, 44 tokens)
+   lint/src/rules/migrate-gen/type-import.ts [9:16 - 15:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/factory-ops.ts[39m[22m [37:72 - 43:9] (7 lines, 33 tokens)
+   lint/src/kit/platform-globals.ts [147:65 - 153:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/failure-provenance.ts[39m[22m [19:24 - 22:35] (4 lines, 38 tokens)
+   lint/src/rules/no-nonexhaustive-switch/clauses.ts [10:19 - 13:35]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/failure-provenance.ts[39m[22m [38:55 - 41:11] (4 lines, 33 tokens)
+   lint/src/rules/migrate-tagged-error/reads.ts [145:75 - 148:11]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/failure-provenance.ts[39m[22m [72:84 - 76:9] (5 lines, 32 tokens)
+   lint/src/kit/failure-provenance.ts [83:58 - 87:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/failure-tag.ts[39m[22m [95:3 - 98:11] (4 lines, 30 tokens)
+   lint/src/rules/no-ignored-outcome/references.ts [16:3 - 19:11]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/handles.ts[39m[22m [87:39 - 90:9] (4 lines, 30 tokens)
+   lint/src/rules/no-unbounded-capacity.ts [102:44 - 105:17]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/import-kind.ts[39m[22m [10:17 - 13:45] (4 lines, 34 tokens)
+   lint/src/rules/migrate-services/statics.ts [191:20 - 194:45]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/import-kind.ts[39m[22m [60:18 - 63:6] (4 lines, 32 tokens)
+   lint/src/rules/migrate-error-handling/catch-cause-nodes.ts [45:25 - 48:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/import-kind.ts[39m[22m [159:43 - 162:26] (4 lines, 34 tokens)
+   lint/src/rules/no-manual-release.ts [46:41 - 49:26]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/imports.ts[39m[22m [70:13 - 74:31] (5 lines, 32 tokens)
+   lint/src/kit/node-guards.ts [48:31 - 52:31]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/imports.ts[39m[22m [70:25 - 74:31] (5 lines, 30 tokens)
+   lint/src/rules/no-instanceof-failure/operand.ts [61:12 - 65:31]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/mixed-sources.ts[39m[22m [74:54 - 80:64] (7 lines, 31 tokens)
+   lint/src/rules/no-duplicate-error-name.ts [78:48 - 84:64]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/mixed-sources.ts[39m[22m [80:63 - 85:22] (6 lines, 40 tokens)
+   lint/src/rules/no-duplicate-error-name.ts [91:46 - 96:22]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/mixed-sources.ts[39m[22m [85:23 - 88:16] (4 lines, 32 tokens)
+   lint/src/rules/no-duplicate-error-name.ts [96:72 - 99:16]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/node-guards.ts[39m[22m [49:3 - 52:32] (4 lines, 30 tokens)
+   lint/src/rules/no-instanceof-failure/operand.ts [62:3 - 65:32]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/op-naming.ts[39m[22m [32:24 - 35:51] (4 lines, 34 tokens)
+   lint/src/kit/op-naming.ts [83:24 - 86:53]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/options.ts[39m[22m [35:100 - 40:9] (6 lines, 31 tokens)
+   lint/src/rules/no-result-in-factory/stored-factory.ts [14:61 - 19:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/options.ts[39m[22m [94:29 - 97:5] (4 lines, 39 tokens)
+   lint/src/rules/no-foreign-fail.ts [34:20 - 37:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/scan.ts[39m[22m [17:36 - 20:56] (4 lines, 45 tokens)
+   lint/src/rules/no-hand-rolled-cache.ts [24:24 - 27:56]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/kit/spec-scope.ts[39m[22m [35:10 - 38:59] (4 lines, 35 tokens)
+   lint/src/rules/migrate-combinators.ts [105:9 - 109:29]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/mapping/seed.ts[39m[22m [12:39 - 20:20] (9 lines, 33 tokens)
+   lint/src/mapping/seed.ts [21:32 - 29:20]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/mapping/seed.ts[39m[22m [12:39 - 20:20] (9 lines, 33 tokens)
+   lint/src/mapping/seed.ts [30:40 - 38:20]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/mapping/seed.ts[39m[22m [12:39 - 20:20] (9 lines, 33 tokens)
+   lint/src/mapping/seed.ts [39:64 - 47:20]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/mapping/seed.ts[39m[22m [12:39 - 20:20] (9 lines, 33 tokens)
+   lint/src/mapping/seed.ts [48:77 - 56:20]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/mapping/seed.ts[39m[22m [12:39 - 20:20] (9 lines, 33 tokens)
+   lint/src/mapping/seed.ts [57:47 - 65:20]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/mapping/seed.ts[39m[22m [12:39 - 20:11] (9 lines, 31 tokens)
+   lint/src/mapping/seed.ts [66:50 - 74:11]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/mapping/seed.ts[39m[22m [12:39 - 20:20] (9 lines, 33 tokens)
+   lint/src/mapping/seed.ts [94:36 - 102:20]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/mapping/seed.ts[39m[22m [84:61 - 93:11] (10 lines, 35 tokens)
+   lint/src/mapping/seed.ts [103:32 - 112:11]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/airlock-at-edges.ts[39m[22m [48:27 - 54:21] (7 lines, 34 tokens)
+   lint/src/rules/no-shared-op-state.ts [42:28 - 47:27]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/airlock-at-edges.ts[39m[22m [48:27 - 54:21] (7 lines, 34 tokens)
+   lint/src/rules/suggest-extract.ts [52:24 - 57:27]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/airlock-needs-library-call.ts[39m[22m [225:20 - 233:24] (9 lines, 31 tokens)
+   lint/src/rules/no-duplicate-error-name.ts [55:39 - 63:24]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/airlock-needs-library-call.ts[39m[22m [225:1 - 233:24] (9 lines, 33 tokens)
+   lint/src/rules/no-repo-paths.ts [32:1 - 40:24]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/airlock-needs-library-call/row.ts[39m[22m [6:37 - 15:10] (10 lines, 38 tokens)
+   lint/src/rules/no-io-outside-op/row.ts [6:27 - 15:10]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/airlock-needs-library-call/row.ts[39m[22m [6:37 - 15:10] (10 lines, 38 tokens)
+   lint/src/rules/no-repo-paths/row.ts [6:24 - 15:10]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/airlock-needs-library-call/row.ts[39m[22m [8:22 - 15:10] (8 lines, 30 tokens)
+   lint/src/rules/no-ok-flag-union/row.ts [8:21 - 15:10]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/bound-hard-deadlines.ts[39m[22m [121:98 - 127:15] (7 lines, 33 tokens)
+   lint/src/rules/no-nested-run.ts [109:69 - 115:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/bound-hard-deadlines.ts[39m[22m [123:9 - 127:16] (5 lines, 30 tokens)
+   lint/src/rules/race-semantics.ts [25:9 - 29:16]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/check-signal-in-loops.ts[39m[22m [87:62 - 91:21] (5 lines, 39 tokens)
+   lint/src/rules/no-catch-all-in-op/suggest.ts [29:94 - 33:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/explicit-return-type/annotation.ts[39m[22m [12:25 - 15:8] (4 lines, 38 tokens)
+   lint/src/rules/explicit-return-type/fixable-type.ts [125:25 - 128:5]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/explicit-scope-exit.ts[39m[22m [14:2 - 18:73] (5 lines, 40 tokens)
+   lint/src/rules/forward-signal/insertion.ts [12:55 - 16:73]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/explicit-scope-exit.ts[39m[22m [14:3 - 18:73] (5 lines, 39 tokens)
+   lint/src/rules/migrate-concurrency/options.ts [9:32 - 13:73]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/explicit-scope-exit.ts[39m[22m [55:9 - 64:15] (10 lines, 43 tokens)
+   lint/src/rules/no-detached-work.ts [86:84 - 95:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/explicit-scope-exit.ts[39m[22m [55:9 - 63:39] (9 lines, 41 tokens)
+   lint/src/rules/no-floating-spawn.ts [176:24 - 184:39]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/explicit-scope-exit.ts[39m[22m [56:8 - 62:43] (7 lines, 30 tokens)
+   lint/src/rules/race-semantics.ts [22:46 - 28:43]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/explicit-scope-exit.ts[39m[22m [60:29 - 64:48] (5 lines, 32 tokens)
+   lint/src/rules/no-instant-network-retry.ts [143:27 - 147:48]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/explicit-scope-exit.ts[39m[22m [75:19 - 79:39] (5 lines, 31 tokens)
+   lint/src/rules/explicit-scope-exit.ts [92:31 - 96:37]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/fallible-returns-result/wrapper.ts[39m[22m [4:67 - 8:8] (5 lines, 33 tokens)
+   lint/src/rules/migrate-services/returns.ts [14:61 - 18:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/fallible-returns-result/wrapper.ts[39m[22m [4:26 - 8:8] (5 lines, 42 tokens)
+   lint/src/rules/no-unlisted-secret/discover.ts [28:28 - 32:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/fallible-returns-result/wrapper.ts[39m[22m [4:26 - 8:8] (5 lines, 42 tokens)
+   lint/src/rules/no-unsafe-transient.ts [152:18 - 156:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/forward-signal.ts[39m[22m [133:53 - 138:39] (6 lines, 32 tokens)
+   lint/src/rules/migrate-combinators.ts [205:10 - 210:39]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/forward-signal.ts[39m[22m [134:8 - 139:14] (6 lines, 32 tokens)
+   lint/src/rules/migrate-error-handling.ts [255:8 - 260:14]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/forward-signal.ts[39m[22m [140:41 - 144:14] (5 lines, 31 tokens)
+   lint/src/rules/forward-signal.ts [177:43 - 181:14]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/forward-signal/airlock-callee.ts[39m[22m [18:49 - 21:76] (4 lines, 39 tokens)
+   lint/src/rules/migrate-concurrency.ts [204:39 - 207:82]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/forward-signal/airlock-callee.ts[39m[22m [18:49 - 21:76] (4 lines, 39 tokens)
+   lint/src/rules/no-floating-op.ts [204:30 - 207:82]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/forward-signal/insertion.ts[39m[22m [14:48 - 17:35] (4 lines, 37 tokens)
+   lint/src/rules/migrate-concurrency/options.ts [11:48 - 14:35]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/forward-signal/insertion.ts[39m[22m [14:48 - 18:9] (5 lines, 48 tokens)
+   lint/src/rules/migrate-promise-interop.ts [45:53 - 49:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/forward-signal/place.ts[39m[22m [100:84 - 103:27] (4 lines, 34 tokens)
+   lint/src/rules/no-throw-in-op.ts [211:24 - 214:33]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/kernel-boundary.ts[39m[22m [91:29 - 94:11] (4 lines, 33 tokens)
+   lint/src/rules/no-weakmap-side-table.ts [63:25 - 66:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache.ts[39m[22m [15:76 - 19:9] (5 lines, 31 tokens)
+   lint/src/rules/migrate-gen.ts [36:1 - 39:6]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache.ts[39m[22m [54:91 - 58:36] (5 lines, 31 tokens)
+   lint/src/rules/migrate-services.ts [256:8 - 261:36]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache.ts[39m[22m [64:43 - 68:78] (5 lines, 34 tokens)
+   lint/src/rules/migrate-services.ts [264:89 - 268:78]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache.ts[39m[22m [64:44 - 68:78] (5 lines, 33 tokens)
+   lint/src/rules/migrate-tagged-error.ts [204:50 - 208:78]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/cache-file.ts[39m[22m [14:29 - 19:9] (6 lines, 46 tokens)
+   lint/src/rules/migrate-combinators/query-parts.ts [34:31 - 39:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/cache-file.ts[39m[22m [14:29 - 18:4] (5 lines, 45 tokens)
+   lint/src/rules/no-duration-string.ts [34:15 - 38:4]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/cache-use.ts[39m[22m [57:26 - 60:36] (4 lines, 42 tokens)
+   lint/src/rules/migrate-cache/cache-use.ts [129:29 - 132:36]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/construction.ts[39m[22m [117:63 - 121:2] (5 lines, 33 tokens)
+   lint/src/rules/migrate-gen.ts [292:35 - 296:10]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/hoist.ts[39m[22m [142:31 - 146:37] (5 lines, 32 tokens)
+   lint/src/rules/migrate-run/wire-hoist.ts [38:33 - 42:37]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/memo-reach.ts[39m[22m [7:8 - 13:9] (7 lines, 46 tokens)
+   lint/src/rules/migrate-schedule/retry-on-value.ts [95:1 - 101:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/memo-reach.ts[39m[22m [7:8 - 11:2] (5 lines, 45 tokens)
+   lint/src/rules/no-unmapped-failure/recipe.ts [27:1 - 31:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/memo-reach.ts[39m[22m [37:25 - 41:8] (5 lines, 45 tokens)
+   lint/src/rules/migrate-cache/memo-reach.ts [84:20 - 88:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/memo-reach.ts[39m[22m [37:25 - 41:8] (5 lines, 45 tokens)
+   lint/src/rules/migrate-cache/memo-reach.ts [92:29 - 96:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-cache/ttl.ts[39m[22m [38:21 - 41:8] (4 lines, 32 tokens)
+   lint/src/rules/migrate-cache/ttl.ts [79:22 - 82:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators.ts[39m[22m [81:34 - 84:17] (4 lines, 33 tokens)
+   lint/src/rules/migrate-resources.ts [340:36 - 343:18]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators.ts[39m[22m [96:35 - 104:12] (9 lines, 37 tokens)
+   lint/src/rules/migrate-promise-interop.ts [123:34 - 131:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators.ts[39m[22m [105:33 - 109:92] (5 lines, 44 tokens)
+   lint/src/rules/migrate-promise-interop.ts [64:14 - 68:86]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators.ts[39m[22m [189:7 - 193:10] (5 lines, 31 tokens)
+   lint/src/rules/migrate-error-handling.ts [166:75 - 170:10]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators.ts[39m[22m [204:76 - 210:39] (7 lines, 36 tokens)
+   lint/src/rules/migrate-error-handling.ts [253:76 - 259:39]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators/bodies.ts[39m[22m [21:31 - 24:90] (4 lines, 32 tokens)
+   lint/src/rules/migrate-resources.ts [44:25 - 47:90]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators/plans.ts[39m[22m [93:28 - 96:8] (4 lines, 37 tokens)
+   lint/src/rules/migrate-combinators/plans.ts [157:26 - 160:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators/query-parts.ts[39m[22m [21:28 - 26:43] (6 lines, 37 tokens)
+   lint/src/rules/migrate-services/layer-maps.ts [155:22 - 160:43]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-combinators/query.ts[39m[22m [280:5 - 285:2] (6 lines, 43 tokens)
+   lint/src/rules/migrate-error-handling/catch-cause-nodes.ts [23:5 - 28:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency.ts[39m[22m [43:45 - 48:8] (6 lines, 40 tokens)
+   lint/src/rules/no-ambient-clock/classify.ts [24:76 - 29:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency.ts[39m[22m [65:76 - 68:9] (4 lines, 30 tokens)
+   lint/src/rules/migrate-schema/can-throw.ts [102:45 - 105:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency.ts[39m[22m [73:40 - 79:22] (7 lines, 40 tokens)
+   lint/src/rules/migrate-services/service-class.ts [27:41 - 33:22]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency.ts[39m[22m [220:24 - 223:14] (4 lines, 33 tokens)
+   lint/src/rules/migrate-concurrency.ts [251:25 - 254:14]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency.ts[39m[22m [319:33 - 324:12] (6 lines, 40 tokens)
+   lint/src/rules/migrate-error-handling.ts [203:38 - 208:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency.ts[39m[22m [346:11 - 355:13] (10 lines, 35 tokens)
+   lint/src/rules/migrate-error-handling.ts [284:11 - 293:13]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency/fork.ts[39m[22m [35:24 - 40:24] (6 lines, 33 tokens)
+   lint/src/rules/migrate-run/exit-usage.ts [33:35 - 38:24]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency/fork.ts[39m[22m [38:65 - 41:8] (4 lines, 30 tokens)
+   lint/src/rules/no-catch-all-in-op.ts [15:54 - 18:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency/fork.ts[39m[22m [40:65 - 43:2] (4 lines, 35 tokens)
+   lint/src/rules/migrate-run/exit-usage.ts [38:24 - 41:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency/fork.ts[39m[22m [102:26 - 106:28] (5 lines, 35 tokens)
+   lint/src/rules/migrate-pipe.ts [180:51 - 185:26]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency/fork.ts[39m[22m [102:26 - 106:28] (5 lines, 35 tokens)
+   lint/src/rules/migrate-run/run-sync.ts [10:36 - 14:28]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency/fork.ts[39m[22m [102:26 - 106:28] (5 lines, 35 tokens)
+   lint/src/rules/migrate-time/clock-fixture.ts [42:39 - 46:28]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency/fork.ts[39m[22m [102:26 - 106:9] (5 lines, 30 tokens)
+   lint/src/rules/migrate-time/clock-use.ts [174:36 - 178:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-concurrency/fork.ts[39m[22m [230:44 - 233:6] (4 lines, 30 tokens)
+   lint/src/rules/migrate-promise-interop/callback.ts [160:32 - 163:6]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling.ts[39m[22m [220:70 - 225:12] (6 lines, 30 tokens)
+   lint/src/rules/migrate-error-handling.ts [252:38 - 257:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling/catch-cause-nodes.ts[39m[22m [35:69 - 39:8] (5 lines, 33 tokens)
+   lint/src/rules/migrate-error-handling/defect-text.ts [43:26 - 47:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling/catch-cause-nodes.ts[39m[22m [58:36 - 62:17] (5 lines, 31 tokens)
+   lint/src/rules/migrate-time/clock-layer.ts [51:39 - 55:17]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling/catch-cause-nodes.ts[39m[22m [58:3 - 61:38] (4 lines, 37 tokens)
+   lint/src/rules/migrate-time/clock-use.ts [174:3 - 177:38]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling/catch-cause-settle.ts[39m[22m [42:5 - 45:9] (4 lines, 31 tokens)
+   lint/src/rules/migrate-services/edits.ts [24:5 - 27:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling/defect-text.ts[39m[22m [39:19 - 44:64] (6 lines, 38 tokens)
+   lint/src/rules/migrate-error-handling/recover.ts [48:20 - 53:64]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling/defect-text.ts[39m[22m [44:72 - 48:26] (5 lines, 33 tokens)
+   lint/src/rules/migrate-error-handling/recover.ts [53:78 - 57:26]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling/recover.ts[39m[22m [72:21 - 75:37] (4 lines, 37 tokens)
+   lint/src/rules/migrate-promise-interop.ts [47:54 - 49:71]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-error-handling/recover.ts[39m[22m [127:9 - 130:9] (4 lines, 30 tokens)
+   lint/src/rules/migrate-promise-interop/callback.ts [167:15 - 170:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen.ts[39m[22m [94:24 - 101:21] (8 lines, 46 tokens)
+   lint/src/rules/migrate-run.ts [52:30 - 59:21]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen.ts[39m[22m [95:22 - 101:21] (7 lines, 30 tokens)
+   lint/src/rules/migrate-services.ts [77:32 - 83:21]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen.ts[39m[22m [95:22 - 101:21] (7 lines, 30 tokens)
+   lint/src/rules/no-throw-in-op.ts [182:26 - 188:21]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/cache-read.ts[39m[22m [41:50 - 46:23] (6 lines, 35 tokens)
+   lint/src/rules/no-signal-swallow.ts [77:49 - 82:33]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/op-context.ts[39m[22m [74:20 - 77:8] (4 lines, 32 tokens)
+   lint/src/rules/migrate-time/clock-use.ts [152:24 - 155:5]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/site.ts[39m[22m [53:45 - 56:44] (4 lines, 35 tokens)
+   lint/src/rules/no-unwrap-as-throw/built-result.ts [19:60 - 22:44]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/sync.ts[39m[22m [116:25 - 120:38] (5 lines, 43 tokens)
+   lint/src/rules/migrate-time/clock-layer.ts [50:22 - 54:38]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/sync.ts[39m[22m [116:32 - 121:36] (6 lines, 45 tokens)
+   lint/src/rules/migrate-time/clock-use.ts [273:64 - 278:36]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/sync.ts[39m[22m [117:39 - 122:10] (6 lines, 36 tokens)
+   lint/src/rules/migrate-run/flip-tag.ts [63:37 - 68:10]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/sync.ts[39m[22m [117:39 - 121:36] (5 lines, 35 tokens)
+   lint/src/rules/migrate-run/flip-tag.ts [181:55 - 185:36]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/sync.ts[39m[22m [117:3 - 120:38] (4 lines, 37 tokens)
+   lint/src/rules/migrate-time/clock-fixture.ts [42:3 - 45:38]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/type-import.ts[39m[22m [9:1 - 15:9] (7 lines, 46 tokens)
+   lint/src/rules/migrate-services/provided-deps.ts [12:1 - 18:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/type-import.ts[39m[22m [9:1 - 15:9] (7 lines, 46 tokens)
+   lint/src/rules/migrate-services/types.ts [70:1 - 76:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-gen/type-import.ts[39m[22m [28:21 - 31:13] (4 lines, 37 tokens)
+   lint/src/rules/migrate-services/types.ts [82:98 - 85:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-imports.ts[39m[22m [94:76 - 104:8] (11 lines, 48 tokens)
+   lint/src/rules/migrate-option.ts [200:41 - 209:6]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-logging.ts[39m[22m [121:52 - 125:12] (5 lines, 44 tokens)
+   lint/src/rules/migrate-resources.ts [186:8 - 189:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-logging.ts[39m[22m [368:70 - 374:30] (7 lines, 39 tokens)
+   lint/src/rules/migrate-resources.ts [355:55 - 361:30]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-logging.ts[39m[22m [368:70 - 374:30] (7 lines, 39 tokens)
+   lint/src/rules/migrate-services.ts [216:48 - 222:30]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-logging.ts[39m[22m [386:18 - 394:3] (9 lines, 42 tokens)
+   lint/src/rules/migrate-resources.ts [373:17 - 381:3]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-option.ts[39m[22m [72:92 - 78:2] (7 lines, 37 tokens)
+   lint/src/rules/no-hand-rolled-cache/reads.ts [55:64 - 61:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-option/representation.ts[39m[22m [291:31 - 295:31] (5 lines, 38 tokens)
+   lint/src/rules/migrate-option/representation.ts [306:28 - 308:74]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-pipe.ts[39m[22m [68:47 - 71:53] (4 lines, 31 tokens)
+   no-literal-expect.ts [65:79 - 68:53]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-promise-interop/callback.ts[39m[22m [66:26 - 69:11] (4 lines, 31 tokens)
+   lint/src/rules/migrate-promise-interop/signal-note.ts [21:25 - 24:11]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-promise-interop/callback.ts[39m[22m [159:93 - 162:5] (4 lines, 35 tokens)
+   lint/src/rules/migrate-schedule/retry-on-value.ts [319:88 - 322:5]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-resources.ts[39m[22m [44:1 - 48:27] (5 lines, 41 tokens)
+   lint/src/rules/migrate-resources/release.ts [20:1 - 24:27]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-resources.ts[39m[22m [331:88 - 335:21] (5 lines, 39 tokens)
+   lint/src/rules/migrate-services/provided-deps.ts [21:65 - 24:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-resources.ts[39m[22m [358:32 - 362:27] (5 lines, 38 tokens)
+   lint/src/rules/migrate-services.ts [219:32 - 223:27]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-run/factory-deps.ts[39m[22m [45:54 - 48:48] (4 lines, 30 tokens)
+   lint/src/rules/no-traced-single-op.ts [79:69 - 82:48]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-run/provide-calls.ts[39m[22m [137:58 - 141:9] (5 lines, 32 tokens)
+   lint/src/rules/migrate-services/layer-maps.ts [173:86 - 177:7]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-run/run-env.ts[39m[22m [127:20 - 130:9] (4 lines, 41 tokens)
+   lint/src/rules/migrate-services.ts [95:23 - 98:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-run/run-sync.ts[39m[22m [67:1 - 74:15] (8 lines, 41 tokens)
+   lint/src/rules/migrate-services/edits.ts [34:1 - 41:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-run/wrapper-spec.ts[39m[22m [37:20 - 40:8] (4 lines, 36 tokens)
+   lint/src/rules/no-unsafe-transient.ts [53:19 - 56:5]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-schedule/retry-on-value.ts[39m[22m [324:63 - 329:11] (6 lines, 35 tokens)
+   lint/src/rules/migrate-services/edits.ts [19:31 - 24:11]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-schedule/retry-on-value.ts[39m[22m [329:16 - 332:26] (4 lines, 34 tokens)
+   lint/src/rules/migrate-services/edits.ts [24:18 - 27:26]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-schema/can-throw.ts[39m[22m [165:26 - 168:9] (4 lines, 32 tokens)
+   lint/src/rules/migrate-schema/can-throw.ts [249:25 - 252:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-schema/model.ts[39m[22m [43:11 - 46:46] (4 lines, 30 tokens)
+   lint/src/rules/migrate-tagged-error.ts [38:67 - 41:46]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-schema/model.ts[39m[22m [43:13 - 46:64] (4 lines, 30 tokens)
+   lint/src/rules/migrate-time/duration.ts [23:77 - 26:64]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-schema/model.ts[39m[22m [82:69 - 85:8] (4 lines, 32 tokens)
+   lint/src/rules/migrate-services/types.ts [59:47 - 62:10]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-schema/model.ts[39m[22m [152:88 - 155:8] (4 lines, 32 tokens)
+   lint/src/rules/migrate-schema/tagged-shape.ts [106:66 - 109:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-services/factory.ts[39m[22m [20:15 - 25:16] (6 lines, 38 tokens)
+   lint/src/rules/migrate-services/layers.ts [65:13 - 70:16]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-services/layer-maps.ts[39m[22m [53:35 - 56:8] (4 lines, 34 tokens)
+   lint/src/rules/migrate-services/layer-maps.ts [173:38 - 176:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-services/layer-maps.ts[39m[22m [174:31 - 177:24] (4 lines, 30 tokens)
+   lint/src/rules/no-unsafe-transient.ts [231:38 - 234:24]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-services/managed-runtime.ts[39m[22m [221:73 - 225:30] (5 lines, 37 tokens)
+   lint/src/rules/migrate-services/returns.ts [17:53 - 21:30]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-services/statics.ts[39m[22m [120:18 - 123:7] (4 lines, 41 tokens)
+   lint/src/rules/migrate-services/types.ts [60:15 - 63:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-tagged-error.ts[39m[22m [38:17 - 41:46] (4 lines, 41 tokens)
+   lint/src/rules/migrate-time/duration.ts [23:25 - 26:46]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-tagged-error.ts[39m[22m [215:11 - 218:15] (4 lines, 39 tokens)
+   lint/src/rules/no-underscore-tag.ts [82:11 - 85:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-tagged-error/reads.ts[39m[22m [59:17 - 62:15] (4 lines, 33 tokens)
+   lint/src/rules/migrate-tagged-error/switch-default.ts [25:18 - 28:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-time/clock-layer.ts[39m[22m [28:3 - 33:64] (6 lines, 31 tokens)
+   lint/src/rules/migrate-time/clock-layer.ts [162:3 - 167:64]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/migrate-time/clock-layer.ts[39m[22m [154:33 - 158:9] (5 lines, 48 tokens)
+   lint/src/rules/migrate-time/clock-layer.ts [220:39 - 224:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/name-your-ops.ts[39m[22m [9:21 - 13:2] (5 lines, 47 tokens)
+   lint/src/rules/no-repo-paths/texts.ts [145:18 - 149:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/name-your-ops.ts[39m[22m [69:8 - 76:16] (8 lines, 31 tokens)
+   lint/src/rules/no-unused-deps.ts [104:39 - 111:16]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-ambient-clock.ts[39m[22m [90:13 - 97:3] (8 lines, 36 tokens)
+   lint/src/rules/no-throwing-parse.ts [155:13 - 162:3]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-ambient-clock/suggest.ts[39m[22m [42:92 - 45:5] (4 lines, 33 tokens)
+   lint/src/rules/no-nested-run.ts [88:56 - 91:14]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-ambient-deps.ts[39m[22m [26:17 - 31:13] (6 lines, 34 tokens)
+   lint/src/rules/no-duplicate-error-name.ts [44:34 - 49:13]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-ambient-deps.ts[39m[22m [26:17 - 29:13] (4 lines, 32 tokens)
+   lint/src/rules/unwrap-at-edges.ts [53:20 - 56:13]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-ambient-deps/singletons.ts[39m[22m [5:42 - 9:6] (5 lines, 44 tokens)
+   lint/src/rules/no-shared-op-state/targets.ts [12:52 - 15:65]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-catch-all-in-op.ts[39m[22m [83:43 - 89:16] (7 lines, 42 tokens)
+   lint/src/rules/no-signal-swallow.ts [160:40 - 166:16]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-catch-all-in-op.ts[39m[22m [101:43 - 108:3] (8 lines, 33 tokens)
+   lint/src/rules/no-nested-run.ts [124:35 - 131:3]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-catch-all-in-op/suggest.ts[39m[22m [29:87 - 33:15] (5 lines, 41 tokens)
+   lint/src/rules/no-signal-swallow.ts [125:55 - 129:21]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-comments.ts[39m[22m [85:22 - 93:15] (9 lines, 37 tokens)
+   lint/src/rules/see-link-resolves.ts [44:22 - 52:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-comments.ts[39m[22m [85:22 - 97:9] (13 lines, 47 tokens)
+   no-constant-restatement.ts [143:6 - 155:7]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-comments.ts[39m[22m [88:25 - 98:11] (11 lines, 39 tokens)
+   no-constant-restatement.ts [146:23 - 156:13]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-detached-work.ts[39m[22m [55:41 - 60:30] (6 lines, 31 tokens)
+   lint/src/rules/no-raw-library-call/raw-call-finder.ts [104:36 - 109:26]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-detached-work.ts[39m[22m [65:32 - 68:38] (4 lines, 31 tokens)
+   lint/src/rules/no-raw-library-call/raw-call-finder.ts [114:24 - 117:34]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-duration-string.ts[39m[22m [140:34 - 146:41] (7 lines, 48 tokens)
+   lint/src/rules/no-generator-ops.ts [36:20 - 42:41]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-duration-string.ts[39m[22m [141:38 - 146:41] (6 lines, 41 tokens)
+   lint/src/rules/no-pipe-chains.ts [69:34 - 74:41]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-escaping-lease-value.ts[39m[22m [114:60 - 119:6] (6 lines, 32 tokens)
+   lint/src/rules/no-manual-release.ts [131:62 - 136:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-escaping-lease-value.ts[39m[22m [114:60 - 120:5] (7 lines, 36 tokens)
+   lint/src/rules/no-result-in-factory.ts [70:20 - 76:5]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-escaping-lease-value.ts[39m[22m [114:60 - 119:6] (6 lines, 32 tokens)
+   lint/src/rules/no-suspicious-duration.ts [143:61 - 148:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-escaping-lease-value.ts[39m[22m [114:60 - 119:6] (6 lines, 32 tokens)
+   lint/src/rules/no-unbounded-capacity.ts [114:60 - 119:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-fail-without-return.ts[39m[22m [27:19 - 30:33] (4 lines, 32 tokens)
+   lint/src/rules/no-floating-op.ts [158:28 - 161:33]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-floating-op.ts[39m[22m [224:15 - 229:91] (6 lines, 34 tokens)
+   lint/src/rules/no-floating-op.ts [295:17 - 302:58]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-generator-ops.ts[39m[22m [39:35 - 43:15] (5 lines, 31 tokens)
+   lint/src/rules/no-pipe-chains.ts [71:35 - 75:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-hand-rolled-cache.ts[39m[22m [85:37 - 90:6] (6 lines, 30 tokens)
+   lint/src/rules/no-throwing-parse.ts [154:67 - 159:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-handle-in-op-body.ts[39m[22m [87:82 - 97:3] (11 lines, 41 tokens)
+   lint/src/rules/no-unannotated-factory.ts [84:17 - 94:3]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-handle-in-op-body.ts[39m[22m [90:13 - 97:3] (8 lines, 36 tokens)
+   lint/src/rules/no-manual-release.ts [132:13 - 139:3]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-instanceof-failure/classes.ts[39m[22m [31:51 - 34:25] (4 lines, 33 tokens)
+   lint/src/rules/no-unused-deps/reads.ts [13:56 - 16:25]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-leaky-failure-body.ts[39m[22m [168:11 - 173:16] (6 lines, 35 tokens)
+   lint/src/rules/no-unmapped-failure.ts [42:93 - 47:16]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-magic-option-values.ts[39m[22m [130:25 - 134:12] (5 lines, 32 tokens)
+   lint/src/rules/no-unsafe-transient.ts [289:70 - 293:12]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-manual-release.ts[39m[22m [131:68 - 139:3] (9 lines, 37 tokens)
+   lint/src/rules/no-suspicious-duration.ts [143:67 - 151:3]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-manual-release.ts[39m[22m [131:68 - 139:3] (9 lines, 37 tokens)
+   lint/src/rules/no-unbounded-capacity.ts [114:66 - 122:3]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-nested-run.ts[39m[22m [51:25 - 55:14] (5 lines, 30 tokens)
+   lint/src/rules/no-signal-swallow.ts [107:21 - 111:14]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-raw-library-call/raw-call-finder.ts[39m[22m [34:10 - 37:17] (4 lines, 30 tokens)
+   lint/src/rules/no-raw-library-call/raw-call-finder.ts [38:16 - 41:17]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-repo-paths/texts.ts[39m[22m [38:29 - 41:8] (4 lines, 37 tokens)
+   lint/src/rules/no-repo-paths/texts.ts [135:30 - 138:8]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-throw-in-op.ts[39m[22m [150:42 - 154:25] (5 lines, 35 tokens)
+   lint/src/rules/no-throw-in-op.ts [319:49 - 323:31]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-throw-in-op.ts[39m[22m [229:9 - 232:19] (4 lines, 36 tokens)
+   lint/src/rules/no-unwrap-as-throw/panic-call.ts [47:5 - 50:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-throwing-parse.ts[39m[22m [82:3 - 85:68] (4 lines, 31 tokens)
+   lint/src/rules/no-throwing-parse.ts [137:13 - 140:78]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-underscore-tag.ts[39m[22m [109:27 - 112:72] (4 lines, 40 tokens)
+   lint/src/rules/no-underscore-tag.ts [133:28 - 136:72]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-unlisted-secret/discover.ts[39m[22m [29:16 - 32:21] (4 lines, 31 tokens)
+   lint/src/rules/no-unsafe-transient.ts [153:16 - 156:21]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-unlisted-secret/discover.ts[39m[22m [51:26 - 54:31] (4 lines, 35 tokens)
+   lint/src/rules/no-unused-deps/reads.ts [60:31 - 63:33]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-weakmap-side-table.ts[39m[22m [129:3 - 134:13] (6 lines, 39 tokens)
+   lint/src/rules/no-weakmap-side-table.ts [144:3 - 149:13]
+[1mClone found (typescript)[22m
+ - [1m[32mlint/src/rules/no-weakmap-side-table.ts[39m[22m [257:36 - 263:27] (7 lines, 31 tokens)
+   lint/src/rules/transient-flag.ts [162:31 - 169:21]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/banned-words/src/banned-words.ts[39m[22m [160:3 - 165:18] (6 lines, 48 tokens)
+   tools/banned-words/src/banned-words.ts [187:5 - 192:20]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/banned-words/src/banned-words.ts[39m[22m [278:18 - 282:21] (5 lines, 30 tokens)
+   tools/banned-words/src/banned-words.ts [285:55 - 289:21]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/banned-words/src/banned-words.ts[39m[22m [321:64 - 324:10] (4 lines, 38 tokens)
+   tools/behaviour-coverage/src/behaviour-coverage.ts [183:67 - 186:7]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/banned-words/src/code-hits.ts[39m[22m [17:8 - 21:9] (5 lines, 30 tokens)
+   red-scope-stubs.ts [93:1 - 97:9]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/banned-words/src/code-hits.ts[39m[22m [46:10 - 50:36] (5 lines, 34 tokens)
+   changed-lint-public.ts [108:5 - 112:36]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/banned-words/src/code-hits.ts[39m[22m [46:44 - 51:38] (6 lines, 36 tokens)
+   doc-pages-exports.ts [206:39 - 211:38]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/banned-words/src/locations.ts[39m[22m [30:74 - 36:10] (7 lines, 42 tokens)
+   tools/behaviour-coverage/src/behaviour-coverage.ts [30:55 - 36:10]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/banned-words/src/locations.ts[39m[22m [31:49 - 36:10] (6 lines, 30 tokens)
+   tools/clean-room/src/options.ts [34:61 - 39:10]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/build-info-check/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/changed-files/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/docs-nav/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/entry/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/hooks/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/new-package/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/plan-base-check/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/plan-readers/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/plan-shape/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/pr-size/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/preflight/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 10:4] (8 lines, 50 tokens)
+   tools/queue-verdict/rstest.config.ts [3:1 - 10:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/behaviour-coverage/rstest.config.ts[39m[22m [3:1 - 8:25] (6 lines, 33 tokens)
+   tools/repo-checks/rstest.config.ts [4:1 - 9:25]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/check-boundaries.ts[39m[22m [251:32 - 255:17] (5 lines, 41 tokens)
+   pack-offline.ts [211:43 - 215:17]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/check-boundaries.ts[39m[22m [332:52 - 337:7] (6 lines, 43 tokens)
+   tools/new-package/src/new-package.ts [50:43 - 55:7]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/check-boundaries.ts[39m[22m [332:52 - 335:6] (4 lines, 42 tokens)
+   tools/queue-verdict/src/queue-verdict.ts [112:76 - 115:6]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/check-boundaries.ts[39m[22m [332:51 - 337:7] (6 lines, 44 tokens)
+   export-drift-report.ts [166:67 - 171:7]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/check-boundaries.ts[39m[22m [332:52 - 337:7] (6 lines, 43 tokens)
+   render-migration-guide.ts [356:39 - 361:7]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/check-boundaries.ts[39m[22m [334:85 - 339:10] (6 lines, 46 tokens)
+   tools/global-changes/src/check-built-globals.ts [101:58 - 106:10]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [5:57 - 9:17] (5 lines, 32 tokens)
+   tools/lint-config/src/main.ts [5:57 - 9:17]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [5:57 - 9:17] (5 lines, 32 tokens)
+   tools/preflight/src/main.ts [87:55 - 91:17]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [11:67 - 15:2] (5 lines, 34 tokens)
+   tools/global-changes/src/main.ts [15:73 - 19:2]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [11:67 - 14:5] (4 lines, 33 tokens)
+   tools/hooks/src/push.ts [33:62 - 36:3]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [11:67 - 14:5] (4 lines, 33 tokens)
+   tools/hooks/src/staged-run.ts [28:64 - 31:3]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [11:67 - 15:2] (5 lines, 34 tokens)
+   tools/lint-config/src/main.ts [11:67 - 15:2]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [11:67 - 14:5] (4 lines, 33 tokens)
+   tools/new-package/src/main.ts [10:65 - 13:3]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [11:67 - 15:2] (5 lines, 34 tokens)
+   tools/preflight/src/main.ts [102:60 - 106:2]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [11:67 - 14:5] (4 lines, 33 tokens)
+   tools/queue-verdict/src/main.ts [18:69 - 21:3]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/check-boundaries/src/main.ts[39m[22m [11:67 - 15:2] (5 lines, 34 tokens)
+   tools/release-version/src/start-command.ts [22:75 - 26:4]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/dependencies-migration/src/dependencies-migration.ts[39m[22m [90:35 - 93:10] (4 lines, 36 tokens)
+   tools/plan-base-check/src/plan-base-check.ts [290:30 - 293:10]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/dependencies-migration/src/dependencies-migration.ts[39m[22m [90:35 - 93:10] (4 lines, 36 tokens)
+   tools/plan-readers/src/plan-readers.ts [203:27 - 206:10]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/dependencies-migration/src/main.ts[39m[22m [14:35 - 17:3] (4 lines, 32 tokens)
+   tools/plan-shape/src/main.ts [14:62 - 17:3]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/dependencies-migration/src/tracker.ts[39m[22m [19:15 - 23:16] (5 lines, 37 tokens)
+   adapters/git/src/git-parse.ts [7:24 - 11:16]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/docs-nav/src/docs-nav-parse.ts[39m[22m [44:91 - 51:6] (8 lines, 61 tokens)
+   render-export-parse.ts [42:2 - 49:6]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/docs-nav/src/docs-nav.ts[39m[22m [251:68 - 255:50] (5 lines, 32 tokens)
+   check-no-stubs.ts [125:31 - 129:50]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/docs-nav/src/docs-nav.ts[39m[22m [251:69 - 256:2] (6 lines, 37 tokens)
+   doc-pages.ts [382:56 - 387:2]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/docs-nav/src/docs-nav.ts[39m[22m [251:68 - 256:2] (6 lines, 38 tokens)
+   lint-api-gate.ts [17:4 - 22:2]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/docs-nav/src/docs-nav.ts[39m[22m [251:68 - 255:41] (5 lines, 30 tokens)
+   runtime-smoke.ts [401:27 - 405:41]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/global-changes/src/airlocks/global-changes-io.ts[39m[22m [20:7 - 23:48] (4 lines, 36 tokens)
+   tools/global-changes/src/airlocks/global-changes-io.ts [27:7 - 30:48]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/hooks/src/airlocks/hook-io.ts[39m[22m [60:16 - 63:14] (4 lines, 32 tokens)
+   tools/hooks/src/airlocks/hook-io.ts [126:24 - 129:12]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/hooks/src/airlocks/hook-io.ts[39m[22m [99:28 - 104:33] (6 lines, 35 tokens)
+   tools/hooks/src/airlocks/hook-io.ts [154:24 - 159:33]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/hooks/src/push-checks.ts[39m[22m [82:15 - 88:11] (7 lines, 35 tokens)
+   tools/hooks/src/push-checks.ts [88:18 - 94:11]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/hooks/src/push-checks.ts[39m[22m [82:15 - 87:46] (6 lines, 33 tokens)
+   tools/hooks/src/push-checks.ts [112:2 - 117:44]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/hooks/src/push.ts[39m[22m [15:21 - 20:37] (6 lines, 40 tokens)
+   tools/hooks/src/staged-run.ts [13:37 - 16:73]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/hooks/src/settings.ts[39m[22m [14:1 - 18:9] (5 lines, 37 tokens)
+   tools/preflight/src/settings.ts [4:1 - 8:9]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/io/src/airlocks/github-io.ts[39m[22m [68:31 - 74:19] (7 lines, 35 tokens)
+   adapters/telemetry/src/airlocks/loopback-post.ts [37:58 - 41:63]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/io/src/airlocks/io.ts[39m[22m [67:42 - 74:16] (8 lines, 34 tokens)
+   adapters/otel-setup/src/airlocks/setup-system.ts [72:47 - 79:16]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/io/src/airlocks/io.ts[39m[22m [113:4 - 120:16] (8 lines, 32 tokens)
+   adapters/otel-setup/src/airlocks/setup-system.ts [76:50 - 83:16]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/io/src/airlocks/io.ts[39m[22m [143:30 - 147:49] (5 lines, 55 tokens)
+   tools/io/src/airlocks/script-io.ts [95:3 - 100:29]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/io/src/options.ts[39m[22m [21:43 - 25:9] (5 lines, 41 tokens)
+   tools/release-version/src/tree-args.ts [30:39 - 34:9]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/io/src/options.ts[39m[22m [25:29 - 30:44] (6 lines, 31 tokens)
+   tools/release-version/src/tree-args.ts [34:48 - 39:44]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/lint-rules/src/module-state-report.ts[39m[22m [109:18 - 113:9] (5 lines, 35 tokens)
+   lint-api-symbols.ts [5:29 - 9:7]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/new-package/src/layout-args.ts[39m[22m [39:96 - 45:8] (7 lines, 38 tokens)
+   support/process-docs/src/layout-args.ts [13:35 - 19:8]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/new-package/src/manifest.ts[39m[22m [21:4 - 30:26] (10 lines, 43 tokens)
+   tools/new-package/src/manifest.ts [48:78 - 57:26]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/new-package/src/new-package.ts[39m[22m [49:48 - 59:36] (11 lines, 124 tokens)
+   pack-offline.ts [334:45 - 344:36]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/new-package/src/new-package.ts[39m[22m [49:48 - 59:53] (11 lines, 128 tokens)
+   size-check.ts [198:43 - 208:53]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/new-package/src/new-package.ts[39m[22m [51:50 - 57:29] (7 lines, 72 tokens)
+   export-drift-report.ts [167:50 - 173:29]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/new-package/src/new-package.ts[39m[22m [51:50 - 55:22] (5 lines, 31 tokens)
+   render-migration-guide.ts [357:50 - 361:22]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/new-package/src/new-package.ts[39m[22m [52:86 - 57:29] (6 lines, 49 tokens)
+   export-paths.ts [100:59 - 105:29]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/new-package/src/new-package.ts[39m[22m [52:85 - 59:9] (8 lines, 66 tokens)
+   render-export-migration.ts [323:76 - 330:9]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/plan-base-check/src/main.ts[39m[22m [9:70 - 15:24] (7 lines, 48 tokens)
+   tools/plan-readers/src/main.ts [9:69 - 15:24]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/plan-base-check/src/plan-base-check.ts[39m[22m [100:5 - 104:10] (5 lines, 38 tokens)
+   tools/plan-readers/src/plan-readers.ts [83:99 - 87:10]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/plan-base-check/src/plan-base-check.ts[39m[22m [104:24 - 112:13] (9 lines, 34 tokens)
+   tools/plan-readers/src/plan-readers.ts [87:27 - 95:13]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/plan-base-check/src/plan-measures.ts[39m[22m [25:41 - 32:9] (8 lines, 33 tokens)
+   tools/plan-readers/src/configs.ts [44:61 - 51:9]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/plan-readers/src/plan-readers.ts[39m[22m [206:63 - 209:11] (4 lines, 34 tokens)
+   adapters/tracker-github/src/first-scan.ts [27:57 - 30:15]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/plan-readers/src/repository.ts[39m[22m [162:22 - 165:35] (4 lines, 47 tokens)
+   export-drift-release.ts [47:20 - 50:35]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/pr-size/src/pr-size-claims.ts[39m[22m [219:25 - 223:8] (5 lines, 56 tokens)
+   tools/pr-size/src/pr-size-rename.ts [108:29 - 112:8]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/pr-size/src/pr-size-rename.ts[39m[22m [46:55 - 50:2] (5 lines, 32 tokens)
+   adapters/telemetry/src/expected-path.ts [28:21 - 32:2]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/pr-size/src/rename-text.ts[39m[22m [66:19 - 71:9] (6 lines, 38 tokens)
+   contracts/harness/src/otel/setup-jsonc.ts [7:17 - 12:9]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/pr-size/src/rename-text.ts[39m[22m [247:1 - 250:2] (4 lines, 47 tokens)
+   contracts/harness/src/otel/setup-files.ts [34:8 - 37:2]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/preflight/src/settings.ts[39m[22m [12:79 - 17:32] (6 lines, 31 tokens)
+   tools/preflight/src/settings.ts [21:90 - 26:32]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/release-version/src/manifests.ts[39m[22m [38:51 - 41:9] (4 lines, 36 tokens)
+   support/process-docs/src/files.ts [14:62 - 17:8]
+[1mClone found (typescript)[22m
+ - [1m[32mtools/test-support/src/fixtures/pr-frozen.ts[39m[22m [93:3 - 97:16] (5 lines, 30 tokens)
+   tools/test-support/src/fixtures/pr-frozen.ts [117:3 - 121:16]
+[1mClone found (typescript)[22m
+ - [1m[32mno-constant-restatement.ts[39m[22m [18:55 - 24:9] (7 lines, 38 tokens)
+   domain/director/src/resume-file.ts [19:57 - 25:9]
+[1mClone found (typescript)[22m
+ - [1m[32mno-constant-restatement.ts[39m[22m [95:25 - 98:10] (4 lines, 32 tokens)
+   no-constant-restatement.ts [103:24 - 106:10]
+[1mClone found (typescript)[22m
+ - [1m[32mno-literal-expect.ts[39m[22m [131:22 - 135:24] (5 lines, 36 tokens)
+   no-literal-expect.ts [170:61 - 174:24]
+[1mClone found (typescript)[22m
+ - [1m[32mapi-report.ts[39m[22m [378:21 - 383:2] (6 lines, 38 tokens)
+   check-test-ids.ts [362:98 - 367:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapi-report.ts[39m[22m [378:21 - 383:2] (6 lines, 38 tokens)
+   export-paths.ts [110:20 - 115:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapi-report.ts[39m[22m [378:21 - 383:2] (6 lines, 38 tokens)
+   kit-reexports.ts [111:20 - 116:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapi-report.ts[39m[22m [378:21 - 383:2] (6 lines, 38 tokens)
+   pack-offline.ts [344:64 - 349:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapi-report.ts[39m[22m [378:10 - 383:2] (6 lines, 39 tokens)
+   size-check.ts [210:7 - 215:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapi-report.ts[39m[22m [378:21 - 382:47] (5 lines, 30 tokens)
+   tested-reuse.ts [229:44 - 234:19]
+[1mClone found (typescript)[22m
+ - [1m[32mbehaviour-owners.ts[39m[22m [267:26 - 272:19] (6 lines, 44 tokens)
+   size-check.ts [103:37 - 108:19]
+[1mClone found (typescript)[22m
+ - [1m[32mbehaviour-owners.ts[39m[22m [339:11 - 344:2] (6 lines, 42 tokens)
+   generated-paths.ts [333:61 - 338:2]
+[1mClone found (typescript)[22m
+ - [1m[32mchanged-lint-public.ts[39m[22m [107:6 - 112:36] (6 lines, 35 tokens)
+   doc-pages-exports.ts [205:10 - 210:36]
+[1mClone found (typescript)[22m
+ - [1m[32mchanged-lint-public.ts[39m[22m [214:61 - 220:30] (7 lines, 44 tokens)
+   lint-api.ts [79:81 - 85:30]
+[1mClone found (typescript)[22m
+ - [1m[32mchanged-lint-public.ts[39m[22m [217:55 - 220:30] (4 lines, 31 tokens)
+   vocabulary-surface.ts [328:68 - 331:30]
+[1mClone found (typescript)[22m
+ - [1m[32mchanged-lint.ts[39m[22m [169:31 - 174:8] (6 lines, 35 tokens)
+   changed-lint.ts [292:55 - 297:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcheck-no-stubs.ts[39m[22m [106:8 - 110:3] (5 lines, 30 tokens)
+   check-red-scope.ts [393:14 - 397:3]
+[1mClone found (typescript)[22m
+ - [1m[32mcheck-red-scope.ts[39m[22m [246:36 - 249:8] (4 lines, 30 tokens)
+   check-red-scope.ts [359:25 - 362:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcheck-red-scope.ts[39m[22m [370:21 - 374:12] (5 lines, 30 tokens)
+   check-red-scope.ts [393:27 - 397:12]
+[1mClone found (typescript)[22m
+ - [1m[32mcheck-test-ids.ts[39m[22m [362:97 - 367:2] (6 lines, 39 tokens)
+   vocabulary-check.ts [168:36 - 173:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdoc-pages-exports.ts[39m[22m [8:35 - 13:36] (6 lines, 40 tokens)
+   package-exports.ts [29:23 - 34:36]
+[1mClone found (typescript)[22m
+ - [1m[32mdoc-pages-exports.ts[39m[22m [55:26 - 60:9] (6 lines, 33 tokens)
+   lint-api/no-duplicate-concept.ts [38:21 - 43:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdoc-pages-exports.ts[39m[22m [98:17 - 102:9] (5 lines, 44 tokens)
+   lint-api-signals.ts [234:18 - 238:9]
+[1mClone found (typescript)[22m
+ - [1m[32mexport-drift-report.ts[39m[22m [171:64 - 174:30] (4 lines, 37 tokens)
+   export-paths.ts [103:64 - 106:30]
+[1mClone found (typescript)[22m
+ - [1m[32mexport-paths.ts[39m[22m [109:3 - 115:2] (7 lines, 50 tokens)
+   render-export-migration.ts [329:3 - 335:2]
+[1mClone found (typescript)[22m
+ - [1m[32mgenerated-paths.ts[39m[22m [260:78 - 263:8] (4 lines, 31 tokens)
+   generated-paths.ts [290:80 - 293:5]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api-signals.ts[39m[22m [227:21 - 234:9] (8 lines, 72 tokens)
+   vocabulary-surface.ts [168:25 - 175:9]
+[1mClone found (typescript)[22m [31m[NEW][39m
+ - [1m[32mlint-api-signals.ts[39m[22m [231:64 - 238:9] (8 lines, 48 tokens)
+   lint-api/no-duplicate-concept.ts [113:76 - 120:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api-signals.ts[39m[22m [279:76 - 283:45] (5 lines, 50 tokens)
+   lint-api-symbols.ts [97:24 - 101:45]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api-symbols.ts[39m[22m [99:46 - 102:71] (4 lines, 45 tokens)
+   lint-api/boolean-is-prefix.ts [51:50 - 54:71]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api-symbols.ts[39m[22m [104:22 - 109:2] (6 lines, 44 tokens)
+   lint-api/boolean-is-prefix.ts [57:24 - 62:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api.ts[39m[22m [82:58 - 86:15] (5 lines, 33 tokens)
+   vocabulary-surface.ts [328:71 - 332:15]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api/boolean-is-prefix.ts[39m[22m [49:71 - 54:68] (6 lines, 68 tokens)
+   lint-api/mirrors-tag.ts [65:78 - 72:23]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api/boolean-is-prefix.ts[39m[22m [49:71 - 54:71] (6 lines, 70 tokens)
+   lint-api/no-negative-option.ts [55:71 - 60:71]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api/boolean-is-prefix.ts[39m[22m [107:97 - 110:11] (4 lines, 31 tokens)
+   lint-api/bytes-are-uint8array.ts [272:88 - 275:11]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api/bytes-are-uint8array.ts[39m[22m [272:69 - 276:24] (5 lines, 40 tokens)
+   lint-api/sync-twin-naming.ts [65:81 - 69:24]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api/bytes-are-uint8array.ts[39m[22m [273:9 - 276:24] (4 lines, 33 tokens)
+   lint-api/no-date-object.ts [65:9 - 68:24]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api/bytes-generic-forms.ts[39m[22m [63:17 - 67:9] (5 lines, 32 tokens)
+   lint-api/sync-twin-naming.ts [298:22 - 302:9]
+[1mClone found (typescript)[22m [31m[NEW][39m
+ - [1m[32mlint-api/bytes-walk.ts[39m[22m [63:8 - 69:2] (7 lines, 69 tokens)
+   lint-api/no-date-object.ts [205:1 - 211:2]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api/mirrors-tag.ts[39m[22m [45:31 - 54:9] (10 lines, 52 tokens)
+   lint-api/no-negative-option.ts [65:4 - 73:9]
+[1mClone found (typescript)[22m [31m[NEW][39m
+ - [1m[32mlint-api/no-date-object.ts[39m[22m [202:4 - 209:9] (8 lines, 35 tokens)
+   lint-api/no-duplicate-concept.ts [154:94 - 161:9]
+[1mClone found (typescript)[22m
+ - [1m[32mlint-api/no-date-object.ts[39m[22m [270:18 - 276:10] (7 lines, 35 tokens)
+   lint-api/no-date-object.ts [291:21 - 297:10]
+[1mClone found (typescript)[22m
+ - [1m[32mllms.ts[39m[22m [407:19 - 411:23] (5 lines, 36 tokens)
+   llms.ts [446:22 - 451:12]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/git/src/git-call.ts[39m[22m [52:7 - 55:12] (4 lines, 32 tokens)
+   adapters/git/src/git-flight.ts [39:31 - 42:11]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/git/src/git-call.ts[39m[22m [91:9 - 95:16] (5 lines, 32 tokens)
+   adapters/git/src/git-call.ts [105:9 - 109:16]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/git/src/git-fetch.ts[39m[22m [21:29 - 27:11] (7 lines, 46 tokens)
+   adapters/git/src/git-push.ts [35:28 - 41:11]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/git/src/git-fetch.ts[39m[22m [21:29 - 26:11] (6 lines, 33 tokens)
+   adapters/git/src/git-tree-commit.ts [13:27 - 18:11]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/git/src/git-fetch.ts[39m[22m [36:41 - 39:21] (4 lines, 40 tokens)
+   adapters/git/src/git-fetch.ts [55:47 - 58:21]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/git/src/git-fetch.ts[39m[22m [58:68 - 62:13] (5 lines, 34 tokens)
+   adapters/git/src/git-fetch.ts [78:53 - 82:13]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/git/src/git-kept-commit.ts[39m[22m [14:29 - 18:2] (5 lines, 36 tokens)
+   adapters/git/src/git-tree-commit.ts [15:23 - 19:2]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/git/src/git-kept-commit.ts[39m[22m [36:60 - 40:46] (5 lines, 59 tokens)
+   adapters/git/src/git-tree-commit.ts [32:59 - 36:46]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/disk.ts[39m[22m [7:67 - 11:6] (5 lines, 31 tokens)
+   adapters/host-node/src/airlocks/run-list.ts [16:57 - 20:6]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/exec-call.ts[39m[22m [22:3 - 25:5] (4 lines, 40 tokens)
+   adapters/host-node/src/airlocks/tool-files.ts [6:3 - 9:5]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/exec-call.ts[39m[22m [37:48 - 41:5] (5 lines, 47 tokens)
+   adapters/host-node/src/airlocks/exec-call.ts [61:49 - 65:5]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/exec-call.ts[39m[22m [79:17 - 83:6] (5 lines, 31 tokens)
+   adapters/host-node/src/airlocks/worker-call.ts [10:8 - 14:6]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/files-io.ts[39m[22m [64:30 - 68:73] (5 lines, 33 tokens)
+   adapters/host-node/src/airlocks/files-io.ts [151:26 - 155:73]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/files-io.ts[39m[22m [94:5 - 98:35] (5 lines, 40 tokens)
+   adapters/host-node/src/airlocks/files-io.ts [124:5 - 128:35]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/files-io.ts[39m[22m [104:7 - 109:37] (6 lines, 38 tokens)
+   adapters/host-node/src/airlocks/files-io.ts [140:9 - 145:37]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/files-io.ts[39m[22m [138:32 - 144:26] (7 lines, 34 tokens)
+   adapters/host-node/src/airlocks/files-io.ts [173:35 - 179:26]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/files-io.ts[39m[22m [228:32 - 234:16] (7 lines, 39 tokens)
+   adapters/host-node/src/airlocks/files-io.ts [270:5 - 276:16]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/run-list.ts[39m[22m [47:30 - 50:36] (4 lines, 35 tokens)
+   adapters/host-node/src/detached-host.ts [60:57 - 63:34]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/airlocks/terminal-io.ts[39m[22m [23:54 - 27:6] (5 lines, 37 tokens)
+   adapters/host-node/src/airlocks/terminal-menu.ts [15:24 - 19:6]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/detached-watch.ts[39m[22m [28:49 - 31:11] (4 lines, 44 tokens)
+   adapters/host-node/src/exec-run.ts [26:56 - 29:11]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/detached-watch.ts[39m[22m [53:31 - 56:15] (4 lines, 41 tokens)
+   adapters/host-node/src/detached-watch.ts [59:24 - 62:15]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/director-files.ts[39m[22m [61:33 - 65:11] (5 lines, 32 tokens)
+   adapters/host-node/src/heavy-lanes.ts [33:29 - 37:11]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/director-files.ts[39m[22m [290:52 - 293:23] (4 lines, 43 tokens)
+   adapters/host-node/src/director-files.ts [300:53 - 303:23]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/host-node/src/safe-read.ts[39m[22m [42:52 - 47:6] (6 lines, 49 tokens)
+   adapters/host-node/src/safe-read.ts [83:46 - 88:4]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/otel-setup/src/telemetry-files.ts[39m[22m [16:33 - 26:17] (11 lines, 47 tokens)
+   domain/director/src/daily-telemetry.ts [3:31 - 13:17]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/session-host-herdr/src/core-decode.ts[39m[22m [139:77 - 142:69] (4 lines, 40 tokens)
+   adapters/session-host-herdr/src/core-decode.ts [166:17 - 169:69]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/airlocks/harness-files.ts[39m[22m [17:41 - 24:16] (8 lines, 36 tokens)
+   apps/worker-report/src/airlocks/runs.ts [31:39 - 38:16]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/airlocks/otel-files.ts[39m[22m [46:27 - 51:10] (6 lines, 38 tokens)
+   adapters/telemetry/src/airlocks/otel-files.ts [72:15 - 77:10]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/airlocks/otel-files.ts[39m[22m [53:31 - 58:14] (6 lines, 34 tokens)
+   adapters/telemetry/src/airlocks/otel-files.ts [79:18 - 84:14]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/lean-wire.ts[39m[22m [20:47 - 23:27] (4 lines, 31 tokens)
+   adapters/telemetry/src/lean-wire.ts [38:46 - 41:27]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/model.ts[39m[22m [54:29 - 62:7] (9 lines, 31 tokens)
+   contracts/model/src/documents.ts [369:27 - 376:7]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/otlp.ts[39m[22m [23:3 - 27:9] (5 lines, 32 tokens)
+   contracts/harness/src/otel/otlp.ts [45:3 - 49:7]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/render.ts[39m[22m [99:9 - 106:16] (8 lines, 41 tokens)
+   apps/worker-report/src/render.ts [62:9 - 69:16]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/render.ts[39m[22m [143:30 - 146:10] (4 lines, 35 tokens)
+   apps/worker-report/src/diagnose.ts [232:26 - 235:7]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/server-report.ts[39m[22m [34:33 - 40:79] (7 lines, 36 tokens)
+   adapters/telemetry/src/slow-report.ts [75:5 - 81:79]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/server-report.ts[39m[22m [51:26 - 56:13] (6 lines, 38 tokens)
+   apps/worker-report/src/server-row.ts [6:32 - 11:13]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/telemetry/src/server.ts[39m[22m [60:57 - 63:23] (4 lines, 36 tokens)
+   harnesses/opencode/src/otel/usage.ts [54:77 - 57:23]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/tracker-github/src/gh-project.ts[39m[22m [42:21 - 46:11] (5 lines, 41 tokens)
+   adapters/tracker-github/src/gh-project.ts [50:21 - 54:11]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/tracker-github/src/github-ci-runs.ts[39m[22m [86:94 - 91:2] (6 lines, 40 tokens)
+   adapters/tracker-github/src/github-ci-texts.ts [13:95 - 18:2]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/tracker-github/src/held-decode.ts[39m[22m [40:28 - 43:42] (4 lines, 33 tokens)
+   adapters/tracker-github/src/pull-graph.ts [78:19 - 81:42]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/tracker-github/src/tracker-decode.ts[39m[22m [136:22 - 140:37] (5 lines, 48 tokens)
+   support/pick/src/tracker-rows.ts [40:17 - 45:13]
+[1mClone found (typescript)[22m
+ - [1m[32madapters/tracker-github/src/tracker-decode.ts[39m[22m [338:50 - 343:12] (6 lines, 37 tokens)
+   adapters/tracker-github/src/tracker-decode.ts [363:52 - 368:12]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/check-line.ts[39m[22m [68:8 - 72:7] (5 lines, 39 tokens)
+   apps/cli/src/cli.ts [58:1 - 62:9]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/check-result.ts[39m[22m [85:26 - 89:33] (5 lines, 42 tokens)
+   domain/director/src/finish-intake.ts [141:97 - 145:33]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/choose-jobs.ts[39m[22m [140:12 - 143:11] (4 lines, 33 tokens)
+   apps/cli/src/choose.ts [148:9 - 151:13]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/choose-jobs.ts[39m[22m [145:52 - 151:30] (7 lines, 35 tokens)
+   apps/cli/src/choose.ts [153:35 - 159:32]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/choose.ts[39m[22m [125:21 - 128:38] (4 lines, 32 tokens)
+   apps/cli/src/choose.ts [181:27 - 184:38]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/cli-config-closed-folders.ts[39m[22m [11:27 - 16:2] (6 lines, 33 tokens)
+   apps/cli/src/cli-config-public-entries.ts [9:25 - 14:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/cli-config-gate-executor.ts[39m[22m [47:72 - 51:9] (5 lines, 35 tokens)
+   apps/cli/src/cli-config-gate-executor.ts [83:93 - 87:9]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/cli-config-gate-reuse.ts[39m[22m [6:24 - 13:9] (8 lines, 49 tokens)
+   apps/cli/src/cli-config-generators.ts [6:25 - 13:9]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/cli-config-lint-parts.ts[39m[22m [7:24 - 13:16] (7 lines, 44 tokens)
+   apps/cli/src/cli-config-red-case-judge.ts [6:27 - 12:16]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/cli-config-pool.ts[39m[22m [23:45 - 26:26] (4 lines, 47 tokens)
+   apps/cli/src/cli-config-tool-starts.ts [58:59 - 61:26]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/cli-config-section.ts[39m[22m [43:1 - 46:8] (4 lines, 39 tokens)
+   apps/cli/src/cli-config-section.ts [56:74 - 59:9]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/flags.ts[39m[22m [168:33 - 177:12] (10 lines, 37 tokens)
+   support/testkit/src/fixtures.ts [71:17 - 80:12]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/gate-start-line.ts[39m[22m [19:29 - 29:8] (11 lines, 46 tokens)
+   domain/director/src/wiring-gate-start.ts [20:12 - 31:12]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/cli/src/setup-otel-main.ts[39m[22m [29:67 - 33:4] (5 lines, 32 tokens)
+   apps/factory-board/src/airlocks/build.ts [80:34 - 83:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/build.ts[39m[22m [18:17 - 22:9] (5 lines, 31 tokens)
+   apps/factory-board/src/airlocks/serve.ts [30:17 - 34:9]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/build.ts[39m[22m [18:17 - 21:6] (4 lines, 30 tokens)
+   apps/factory-board/src/airlocks/store.ts [50:20 - 53:10]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/build.ts[39m[22m [18:17 - 21:6] (4 lines, 30 tokens)
+   apps/factory-board/src/airlocks/upstream.ts [20:16 - 23:6]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/catalog.ts[39m[22m [37:31 - 42:10] (6 lines, 41 tokens)
+   apps/factory-board/src/airlocks/catalog.ts [97:49 - 102:10]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/catalog.ts[39m[22m [37:31 - 41:13] (5 lines, 36 tokens)
+   apps/factory-board/src/airlocks/catalog.ts [112:52 - 116:13]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/catalog.ts[39m[22m [130:13 - 137:10] (8 lines, 43 tokens)
+   apps/factory-board/src/airlocks/catalog.ts [196:19 - 203:8]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/catalog.ts[39m[22m [220:68 - 226:13] (7 lines, 37 tokens)
+   support/pick/src/report.ts [41:30 - 47:9]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/dom.ts[39m[22m [65:36 - 68:4] (4 lines, 36 tokens)
+   apps/factory-board/src/airlocks/dom.ts [86:28 - 89:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/store.ts[39m[22m [50:22 - 54:12] (5 lines, 30 tokens)
+   apps/factory-board/src/airlocks/upstream.ts [20:18 - 24:8]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/airlocks/workspace.ts[39m[22m [18:63 - 21:10] (4 lines, 36 tokens)
+   apps/factory-board/src/airlocks/workspace.ts [164:46 - 167:10]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/model/order.ts[39m[22m [45:5 - 48:16] (4 lines, 35 tokens)
+   apps/factory-board/src/model/order.ts [59:19 - 62:16]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/model/types.ts[39m[22m [43:29 - 49:22] (7 lines, 39 tokens)
+   apps/factory-board/src/reader/types.ts [45:31 - 51:22]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/factory-board/src/reader/answers.ts[39m[22m [223:26 - 226:66] (4 lines, 38 tokens)
+   apps/factory-board/src/reader/answers.ts [232:82 - 235:66]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/tap-bridge/src/airlocks/console.ts[39m[22m [9:1 - 14:16] (6 lines, 42 tokens)
+   apps/tap-bridge/src/airlocks/files.ts [33:1 - 38:16]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/tap-bridge/src/airlocks/files.ts[39m[22m [32:70 - 38:16] (7 lines, 43 tokens)
+   apps/tap-bridge/src/airlocks/http.ts [28:28 - 34:16]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/tap-bridge/src/commands.ts[39m[22m [116:44 - 119:17] (4 lines, 31 tokens)
+   apps/tap-bridge/src/setup.ts [105:53 - 108:17]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/tap-bridge/src/commands.ts[39m[22m [229:1 - 234:2] (6 lines, 38 tokens)
+   domain/sessions/src/placement.ts [20:1 - 25:2]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/tap-bridge/src/commands.ts[39m[22m [668:36 - 671:8] (4 lines, 37 tokens)
+   apps/tap-bridge/src/commands.ts [676:38 - 679:8]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/tap-bridge/src/model/chat-decode.ts[39m[22m [39:77 - 43:43] (5 lines, 42 tokens)
+   apps/tap-bridge/src/model/chat-decode.ts [57:87 - 61:43]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/tap-bridge/src/model/chat-decode.ts[39m[22m [39:77 - 44:8] (6 lines, 43 tokens)
+   apps/tap-bridge/src/model/chat-decode.ts [65:77 - 70:8]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/tap-bridge/src/setup.ts[39m[22m [54:61 - 57:39] (4 lines, 36 tokens)
+   apps/tap-bridge/src/token-source.ts [50:63 - 53:39]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/worker-report/src/cost-model.ts[39m[22m [28:3 - 35:17] (8 lines, 31 tokens)
+   apps/worker-report/src/cost-model.ts [36:3 - 43:17]
+[1mClone found (typescript)[22m
+ - [1m[32mapps/worker-report/src/self-hardened.ts[39m[22m [73:46 - 77:27] (5 lines, 33 tokens)
+   apps/worker-report/src/worker-report.ts [102:56 - 106:27]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/input-box.ts[39m[22m [34:3 - 37:2] (4 lines, 37 tokens)
+   harnesses/codex/src/otel/setup-codex.ts [38:3 - 41:2]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/otel/block-homes.ts[39m[22m [31:17 - 36:16] (6 lines, 32 tokens)
+   contracts/harness/src/otel/setup-files.ts [184:28 - 189:16]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/otel/events.ts[39m[22m [28:30 - 35:2] (8 lines, 38 tokens)
+   contracts/harness/src/otel/events.ts [41:25 - 48:2]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/otel/events.ts[39m[22m [41:3 - 46:42] (6 lines, 36 tokens)
+   support/pricing/src/usage-cost.ts [7:3 - 12:42]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/otel/setup-files.ts[39m[22m [77:31 - 83:37] (7 lines, 36 tokens)
+   contracts/harness/src/otel/setup-files.ts [189:28 - 195:37]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/otel/setup-files.ts[39m[22m [94:58 - 97:11] (4 lines, 34 tokens)
+   contracts/harness/src/otel/setup-files.ts [140:55 - 143:10]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/otel/setup-jsonc.ts[39m[22m [18:24 - 22:17] (5 lines, 34 tokens)
+   contracts/harness/src/otel/setup-jsonc.ts [32:16 - 36:17]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/otel/setup-merges.ts[39m[22m [177:26 - 185:8] (9 lines, 30 tokens)
+   contracts/harness/src/otel/setup-merges.ts [192:28 - 200:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/shared.ts[39m[22m [87:27 - 90:11] (4 lines, 32 tokens)
+   contracts/harness/src/testkit/fake.ts [28:18 - 31:11]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/testkit/otel-cases.ts[39m[22m [93:26 - 98:8] (6 lines, 37 tokens)
+   contracts/harness/src/testkit/otel-cases.ts [113:27 - 118:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/harness/src/testkit/place-cases.ts[39m[22m [48:17 - 54:8] (7 lines, 32 tokens)
+   contracts/harness/src/testkit/place-cases.ts [69:14 - 75:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/board.ts[39m[22m [9:29 - 15:11] (7 lines, 30 tokens)
+   support/pick/src/model.ts [63:24 - 69:11]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/board.ts[39m[22m [32:35 - 38:31] (7 lines, 36 tokens)
+   support/pick/src/model.ts [94:26 - 100:31]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/board.ts[39m[22m [41:31 - 49:28] (9 lines, 31 tokens)
+   support/pick/src/model.ts [105:26 - 113:28]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/board.ts[39m[22m [52:23 - 60:19] (9 lines, 32 tokens)
+   support/pick/src/model.ts [121:83 - 129:19]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/board.ts[39m[22m [60:32 - 63:31] (4 lines, 42 tokens)
+   support/pick/src/model.ts [129:27 - 132:31]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/board.ts[39m[22m [63:57 - 71:7] (9 lines, 44 tokens)
+   support/pick/src/model.ts [116:23 - 124:7]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/event-log.ts[39m[22m [12:3 - 17:44] (6 lines, 39 tokens)
+   contracts/ports/src/log.ts [4:3 - 9:44]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/event-log.ts[39m[22m [27:19 - 31:2] (5 lines, 35 tokens)
+   contracts/model/src/schema-kit.ts [41:32 - 45:2]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/model.ts[39m[22m [250:27 - 257:11] (8 lines, 36 tokens)
+   domain/claims/src/claim-start.ts [36:37 - 43:11]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/model.ts[39m[22m [289:29 - 295:27] (7 lines, 31 tokens)
+   domain/sessions/src/slots.ts [23:27 - 29:27]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/model.ts[39m[22m [420:20 - 426:17] (7 lines, 39 tokens)
+   domain/heavy-queue/src/queue.ts [64:16 - 70:17]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/model/src/serial-lock.ts[39m[22m [30:22 - 35:14] (6 lines, 37 tokens)
+   domain/state/src/state-cell.ts [41:24 - 46:14]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/ports/src/tracker.ts[39m[22m [18:20 - 21:16] (4 lines, 30 tokens)
+   support/pick/src/gh-access.ts [4:20 - 7:16]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/session-host/src/testkit/cases.ts[39m[22m [107:16 - 111:8] (5 lines, 50 tokens)
+   contracts/session-host/src/testkit/cases.ts [287:16 - 291:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/session-host/src/testkit/cases.ts[39m[22m [123:16 - 127:8] (5 lines, 50 tokens)
+   contracts/session-host/src/testkit/cases.ts [168:19 - 172:8]
+[1mClone found (typescript)[22m
+ - [1m[32mcontracts/session-host/src/testkit/cases.ts[39m[22m [249:18 - 253:20] (5 lines, 44 tokens)
+   contracts/session-host/src/testkit/cases.ts [269:24 - 273:20]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/beat-memory.ts[39m[22m [47:58 - 54:7] (8 lines, 31 tokens)
+   domain/claims/src/beat.ts [76:30 - 83:7]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/beat-memory.ts[39m[22m [99:18 - 104:37] (6 lines, 34 tokens)
+   domain/claims/src/beat-memory.ts [110:17 - 115:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/beat.ts[39m[22m [69:3 - 78:11] (10 lines, 48 tokens)
+   domain/claims/src/beat.ts [84:3 - 93:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/candidate-snapshot.ts[39m[22m [211:13 - 218:68] (8 lines, 47 tokens)
+   domain/claims/src/restore-stage.ts [34:22 - 41:58]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/claim-start.ts[39m[22m [70:19 - 74:13] (5 lines, 31 tokens)
+   support/testkit/src/fixtures.ts [226:18 - 230:13]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/claim-start.ts[39m[22m [125:25 - 131:37] (7 lines, 36 tokens)
+   domain/claims/src/claim-start.ts [137:26 - 143:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/claim-turn.ts[39m[22m [9:12 - 12:4] (4 lines, 45 tokens)
+   domain/claims/src/claim-turn.ts [38:5 - 41:6]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/decide-gap.ts[39m[22m [61:60 - 64:19] (4 lines, 36 tokens)
+   domain/claims/src/decide-gap.ts [73:1 - 76:19]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/decide-gap.ts[39m[22m [64:42 - 70:9] (7 lines, 33 tokens)
+   domain/claims/src/decide-gap.ts [76:46 - 82:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/decide-gap.ts[39m[22m [97:49 - 102:13] (6 lines, 46 tokens)
+   domain/claims/src/decide-gap.ts [110:76 - 115:13]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/flow-stall.ts[39m[22m [82:28 - 86:6] (5 lines, 42 tokens)
+   domain/claims/src/owner-waits.ts [86:11 - 90:6]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/claims/src/restore-stage.ts[39m[22m [211:96 - 214:10] (4 lines, 33 tokens)
+   domain/director/src/finish-worktree.ts [245:45 - 248:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/ahead-pass.ts[39m[22m [76:37 - 80:7] (5 lines, 37 tokens)
+   domain/director/src/ready-pass.ts [61:37 - 65:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/ahead-pass.ts[39m[22m [154:50 - 157:35] (4 lines, 34 tokens)
+   domain/director/src/ahead-pass.ts [219:54 - 222:35]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/ahead-pass.ts[39m[22m [295:33 - 299:28] (5 lines, 30 tokens)
+   domain/director/src/pool-pass.ts [161:31 - 165:24]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/claim-first.ts[39m[22m [99:32 - 104:37] (6 lines, 36 tokens)
+   domain/director/src/loop.ts [194:15 - 199:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/claim-first.ts[39m[22m [125:5 - 128:6] (4 lines, 34 tokens)
+   domain/director/src/loop.ts [186:67 - 189:6]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-common.ts[39m[22m [40:48 - 43:57] (4 lines, 39 tokens)
+   domain/director/src/finish-release.ts [215:52 - 220:30]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-early-gates.ts[39m[22m [82:38 - 86:15] (5 lines, 30 tokens)
+   domain/director/src/finish-gate-deps.ts [58:13 - 62:15]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-intake.ts[39m[22m [111:7 - 115:17] (5 lines, 33 tokens)
+   domain/director/src/finish-intake.ts [161:5 - 165:15]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-intake.ts[39m[22m [116:32 - 122:6] (7 lines, 38 tokens)
+   domain/director/src/finish-intake.ts [166:35 - 172:4]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-intake.ts[39m[22m [201:9 - 209:10] (9 lines, 30 tokens)
+   domain/director/src/proposal-common.ts [43:10 - 51:4]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-made.ts[39m[22m [43:21 - 53:14] (11 lines, 40 tokens)
+   support/testkit/src/fixtures.ts [344:31 - 354:14]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-post.ts[39m[22m [85:52 - 89:43] (5 lines, 50 tokens)
+   domain/director/src/tail-recover.ts [85:43 - 89:43]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-release.ts[39m[22m [140:43 - 143:8] (4 lines, 31 tokens)
+   domain/director/src/finish-worktree.ts [62:77 - 65:8]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-retry.ts[39m[22m [32:3 - 35:2] (4 lines, 32 tokens)
+   domain/director/src/loop-memory.ts [54:3 - 57:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-types.ts[39m[22m [144:5 - 149:4] (6 lines, 37 tokens)
+   domain/work-order/src/follow-up-write.ts [16:3 - 21:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-types.ts[39m[22m [167:88 - 170:11] (4 lines, 34 tokens)
+   domain/gates/src/gate-types.ts [36:24 - 39:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/finish-worktree.ts[39m[22m [213:18 - 219:37] (7 lines, 41 tokens)
+   domain/director/src/finish-worktree.ts [256:19 - 262:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/generate-failures.ts[39m[22m [29:17 - 32:39] (4 lines, 32 tokens)
+   domain/director/src/proposal-upkeep.ts [76:10 - 79:39]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/holds.ts[39m[22m [263:47 - 268:78] (6 lines, 42 tokens)
+   domain/director/src/holds.ts [480:5 - 485:78]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/holds.ts[39m[22m [467:26 - 472:37] (6 lines, 32 tokens)
+   domain/director/src/loop-cap-drain.ts [35:30 - 40:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/holds.ts[39m[22m [467:26 - 472:37] (6 lines, 32 tokens)
+   domain/director/src/loop-self-drain.ts [24:31 - 29:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/holds.ts[39m[22m [525:64 - 528:71] (4 lines, 40 tokens)
+   domain/director/src/loop-core.ts [11:67 - 14:71]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/holds.ts[39m[22m [642:5 - 647:9] (6 lines, 33 tokens)
+   domain/director/src/holds.ts [660:5 - 665:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-cap-drain.ts[39m[22m [46:52 - 50:36] (5 lines, 54 tokens)
+   domain/director/src/loop-self-drain.ts [35:34 - 39:36]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-cap-drain.ts[39m[22m [56:58 - 59:2] (4 lines, 34 tokens)
+   domain/director/src/loop-self-drain.ts [45:64 - 48:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-control.ts[39m[22m [56:19 - 60:37] (5 lines, 30 tokens)
+   domain/director/src/loop-control.ts [70:18 - 74:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-control.ts[39m[22m [56:19 - 60:37] (5 lines, 30 tokens)
+   domain/director/src/loop-control.ts [99:28 - 103:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-control.ts[39m[22m [104:36 - 107:10] (4 lines, 31 tokens)
+   domain/director/src/loop.ts [168:38 - 171:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-finish.ts[39m[22m [116:27 - 121:21] (6 lines, 30 tokens)
+   domain/director/src/loop-finish.ts [214:17 - 219:17]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-finish.ts[39m[22m [116:21 - 121:21] (6 lines, 31 tokens)
+   domain/director/src/loop-slot.ts [107:13 - 112:21]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-finish.ts[39m[22m [127:9 - 132:17] (6 lines, 30 tokens)
+   domain/director/src/loop-slot.ts [125:9 - 130:17]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-pool.ts[39m[22m [28:38 - 31:7] (4 lines, 31 tokens)
+   domain/director/src/loop-ready.ts [24:41 - 27:8]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-pool.ts[39m[22m [33:37 - 37:40] (5 lines, 55 tokens)
+   domain/director/src/loop-ready.ts [29:38 - 33:40]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/loop-slot.ts[39m[22m [48:32 - 51:2] (4 lines, 32 tokens)
+   domain/sessions/src/launch-kit.ts [91:29 - 94:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/main-in-run.ts[39m[22m [168:5 - 171:45] (4 lines, 43 tokens)
+   domain/director/src/main-in-run.ts [225:5 - 227:57]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/main-in-run.ts[39m[22m [168:43 - 171:45] (4 lines, 33 tokens)
+   domain/director/src/main-in-run.ts [263:46 - 265:57]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/pool-pass.ts[39m[22m [203:58 - 208:11] (6 lines, 37 tokens)
+   domain/director/src/pool-take.ts [58:33 - 63:13]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/progress.ts[39m[22m [9:27 - 13:2] (5 lines, 36 tokens)
+   domain/work-order/src/tree-stamp.ts [15:29 - 19:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/proposal-allowed.ts[39m[22m [17:3 - 20:27] (4 lines, 55 tokens)
+   domain/director/src/proposal-attributes.ts [80:3 - 83:27]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/proposal-generate.ts[39m[22m [91:44 - 96:7] (6 lines, 46 tokens)
+   domain/director/src/proposal-upkeep.ts [102:30 - 107:5]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/proposal.ts[39m[22m [226:23 - 233:28] (8 lines, 32 tokens)
+   domain/director/src/proposal.ts [250:24 - 257:28]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/self-update-check.ts[39m[22m [61:5 - 64:2] (4 lines, 31 tokens)
+   domain/work-order/src/target-run.ts [52:5 - 55:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/self-update.ts[39m[22m [52:19 - 57:37] (6 lines, 32 tokens)
+   domain/director/src/self-update.ts [104:21 - 109:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/steady-git.ts[39m[22m [73:14 - 76:41] (4 lines, 41 tokens)
+   domain/director/src/steady-git.ts [77:15 - 80:41]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/stop-note.ts[39m[22m [7:5 - 10:7] (4 lines, 33 tokens)
+   domain/director/src/stop-resume.ts [70:15 - 73:5]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/stop-now.ts[39m[22m [97:26 - 100:2] (4 lines, 41 tokens)
+   domain/director/src/stop-resume.ts [142:32 - 145:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/stop-resume-end.ts[39m[22m [49:21 - 54:37] (6 lines, 32 tokens)
+   domain/director/src/stop-resume-end.ts [73:26 - 78:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/testkit/finish-bench.ts[39m[22m [100:12 - 105:6] (6 lines, 30 tokens)
+   domain/director/src/testkit/finish-bench.ts [230:9 - 235:6]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/testkit/finish-bench.ts[39m[22m [138:17 - 141:25] (4 lines, 36 tokens)
+   domain/heavy-queue/src/queue.ts [513:16 - 516:25]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/traced.ts[39m[22m [21:70 - 25:42] (5 lines, 37 tokens)
+   domain/director/src/traced.ts [51:21 - 55:42]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/tracker-share-read.ts[39m[22m [45:15 - 49:30] (5 lines, 32 tokens)
+   domain/director/src/tracker-share-read.ts [97:16 - 101:30]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/tracker-share-read.ts[39m[22m [223:34 - 228:59] (6 lines, 38 tokens)
+   domain/director/src/tracker-share-read.ts [250:38 - 256:34]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/wiring-deps.ts[39m[22m [393:34 - 398:48] (6 lines, 49 tokens)
+   domain/director/src/wiring-deps.ts [463:28 - 468:48]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/wiring-housekeeping.ts[39m[22m [204:33 - 209:4] (6 lines, 41 tokens)
+   domain/director/src/wiring-housekeeping.ts [297:9 - 302:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/wiring-place.ts[39m[22m [224:25 - 229:17] (6 lines, 30 tokens)
+   domain/work-order/src/room-scratch.ts [31:26 - 36:15]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/wiring-place.ts[39m[22m [356:63 - 359:69] (4 lines, 48 tokens)
+   domain/director/src/wiring-planned.ts [21:73 - 24:65]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/director/src/wiring.ts[39m[22m [106:68 - 109:68] (4 lines, 49 tokens)
+   domain/director/src/wiring.ts [194:75 - 197:70]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-back.ts[39m[22m [154:53 - 158:9] (5 lines, 31 tokens)
+   domain/effects/src/effect-write.ts [116:48 - 120:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-back.ts[39m[22m [155:9 - 159:13] (5 lines, 32 tokens)
+   domain/effects/src/effect-write.ts [146:9 - 150:13]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-checks.ts[39m[22m [137:63 - 143:47] (7 lines, 36 tokens)
+   domain/effects/src/effect-normalize.ts [233:58 - 239:47]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-own.ts[39m[22m [112:56 - 115:12] (4 lines, 30 tokens)
+   domain/effects/src/effect-retry.ts [181:47 - 184:12]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-own.ts[39m[22m [138:1 - 148:4] (11 lines, 34 tokens)
+   domain/effects/src/transitions.ts [32:1 - 42:4]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-retry.ts[39m[22m [33:7 - 38:6] (6 lines, 31 tokens)
+   domain/effects/src/effect-step.ts [238:5 - 243:4]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-retry.ts[39m[22m [104:51 - 107:16] (4 lines, 34 tokens)
+   domain/effects/src/effect-retry.ts [124:62 - 127:16]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-types.ts[39m[22m [68:32 - 71:11] (4 lines, 31 tokens)
+   domain/effects/src/owner-proof.ts [24:49 - 27:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-write.ts[39m[22m [116:41 - 120:9] (5 lines, 34 tokens)
+   domain/effects/src/effect-write.ts [145:41 - 149:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-write.ts[39m[22m [177:63 - 180:9] (4 lines, 35 tokens)
+   domain/effects/src/effect-write.ts [186:57 - 189:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-write.ts[39m[22m [177:63 - 180:9] (4 lines, 35 tokens)
+   domain/effects/src/effect-write.ts [195:60 - 198:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/effect-write.ts[39m[22m [186:71 - 189:14] (4 lines, 31 tokens)
+   domain/effects/src/effect-write.ts [195:74 - 198:14]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/ledger-safe.ts[39m[22m [17:6 - 25:37] (9 lines, 39 tokens)
+   domain/state/src/effect-ledger.ts [72:48 - 80:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/ledger-safe.ts[39m[22m [32:96 - 40:37] (9 lines, 37 tokens)
+   domain/state/src/effect-ledger.ts [82:4 - 90:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/outcome-rules.ts[39m[22m [111:23 - 114:10] (4 lines, 34 tokens)
+   domain/effects/src/outcome-rules.ts [169:79 - 172:7]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/effects/src/outcome-rules.ts[39m[22m [207:32 - 213:30] (7 lines, 31 tokens)
+   domain/effects/src/transitions.ts [244:30 - 250:30]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/eligibility/src/eligibility.ts[39m[22m [59:22 - 63:4] (5 lines, 31 tokens)
+   domain/process-rules/src/route-facts.ts [74:21 - 78:4]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/eligibility/src/eligibility.ts[39m[22m [250:17 - 256:11] (7 lines, 33 tokens)
+   domain/eligibility/src/eligibility.ts [301:23 - 307:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/eligibility/src/models-policy.ts[39m[22m [85:38 - 89:2] (5 lines, 42 tokens)
+   support/pick/src/vendors.ts [16:59 - 20:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/ci-executor.ts[39m[22m [81:5 - 84:19] (4 lines, 58 tokens)
+   domain/gates/src/ci-requests.ts [101:5 - 104:19]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/ci-executor.ts[39m[22m [84:50 - 88:2] (5 lines, 47 tokens)
+   domain/gates/src/ci-requests.ts [104:40 - 108:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/ci-executor.ts[39m[22m [106:5 - 109:23] (4 lines, 40 tokens)
+   domain/gates/src/ci-requests.ts [78:97 - 81:23]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/ci-trust.ts[39m[22m [35:29 - 40:22] (6 lines, 37 tokens)
+   domain/gates/src/ci-trust.ts [47:28 - 52:22]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-affected.ts[39m[22m [41:73 - 44:9] (4 lines, 35 tokens)
+   domain/worktrees/src/room-pool-text.ts [45:50 - 48:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-after-main.ts[39m[22m [33:42 - 36:2] (4 lines, 30 tokens)
+   domain/work-order/src/prepare-fault.ts [17:35 - 20:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-cache.ts[39m[22m [210:34 - 214:40] (5 lines, 38 tokens)
+   domain/gates/src/gate-failure-memory.ts [23:36 - 27:40]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-cache.ts[39m[22m [256:57 - 260:2] (5 lines, 38 tokens)
+   domain/gates/src/gate-cache.ts [275:35 - 279:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-ci-names.ts[39m[22m [13:36 - 23:13] (11 lines, 32 tokens)
+   domain/gates/src/gate-parse.ts [189:43 - 199:13]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-closed-folders.ts[39m[22m [110:1 - 114:9] (5 lines, 32 tokens)
+   domain/gates/src/gate-test-ids.ts [15:1 - 19:7]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-frozen.ts[39m[22m [236:88 - 239:39] (4 lines, 39 tokens)
+   domain/gates/src/gate-remote.ts [187:94 - 190:39]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-pass.ts[39m[22m [7:27 - 14:27] (8 lines, 37 tokens)
+   domain/gates/src/gate-pass.ts [20:26 - 27:27]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-plan-base.ts[39m[22m [92:71 - 95:46] (4 lines, 30 tokens)
+   domain/gates/src/gate-remote.ts [184:46 - 187:46]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-plan-base.ts[39m[22m [101:8 - 104:8] (4 lines, 39 tokens)
+   domain/gates/src/gates.ts [309:8 - 312:12]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/gates/src/gate-rstest-report.ts[39m[22m [8:3 - 14:17] (7 lines, 34 tokens)
+   domain/gates/src/gate-spec-parse.ts [8:3 - 14:17]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/heavy-queue/src/queue-state.ts[39m[22m [250:56 - 253:9] (4 lines, 35 tokens)
+   domain/heavy-queue/src/queue-state.ts [260:44 - 263:8]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/heavy-queue/src/queue-state.ts[39m[22m [332:87 - 337:22] (6 lines, 30 tokens)
+   domain/heavy-queue/src/queue-state.ts [347:22 - 349:64]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/jobs/src/job-beat.ts[39m[22m [73:6 - 77:40] (5 lines, 36 tokens)
+   domain/jobs/src/job-take.ts [155:26 - 159:40]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/jobs/src/job-lease.ts[39m[22m [45:3 - 52:7] (8 lines, 34 tokens)
+   domain/process-rules/src/marker-lines.ts [69:3 - 77:7]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/jobs/src/jobs.ts[39m[22m [182:53 - 185:9] (4 lines, 46 tokens)
+   domain/jobs/src/jobs.ts [204:56 - 207:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/process-rules/src/marker-lines.ts[39m[22m [61:3 - 64:54] (4 lines, 30 tokens)
+   domain/process-rules/src/marker-lines.ts [219:3 - 222:54]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/process-rules/src/marker-lines.ts[39m[22m [159:38 - 163:8] (5 lines, 33 tokens)
+   domain/process-rules/src/marker-lines.ts [237:36 - 241:8]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/process-rules/src/markers.ts[39m[22m [110:80 - 113:48] (4 lines, 33 tokens)
+   domain/process-rules/src/markers.ts [135:19 - 138:48]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/run-report/src/folder.ts[39m[22m [37:54 - 42:9] (6 lines, 38 tokens)
+   domain/run-report/src/folder.ts [44:52 - 49:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/run-report/src/sections.ts[39m[22m [37:21 - 40:27] (4 lines, 49 tokens)
+   domain/run-report/src/sections.ts [88:20 - 91:27]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/run-report/src/stats.ts[39m[22m [5:51 - 8:8] (4 lines, 36 tokens)
+   domain/run-report/src/stats.ts [14:72 - 17:8]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/sessions/src/launch-proof.ts[39m[22m [225:27 - 230:37] (6 lines, 32 tokens)
+   domain/sessions/src/launch-proof.ts [238:26 - 243:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/sessions/src/launch-turn.ts[39m[22m [78:41 - 81:2] (4 lines, 35 tokens)
+   domain/sessions/src/launch.ts [229:9 - 232:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/sessions/src/session-boot.ts[39m[22m [45:8 - 49:16] (5 lines, 33 tokens)
+   domain/sessions/src/session-occupant.ts [18:1 - 22:16]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/sessions/src/session-place.ts[39m[22m [192:19 - 197:40] (6 lines, 30 tokens)
+   domain/sessions/src/session-place.ts [241:16 - 246:40]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/sessions/src/session-place.ts[39m[22m [221:71 - 226:26] (6 lines, 34 tokens)
+   domain/sessions/src/session-reopen.ts [54:7 - 59:26]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/sessions/src/session-start.ts[39m[22m [277:31 - 281:37] (5 lines, 40 tokens)
+   domain/sessions/src/session-start.ts [293:27 - 297:37]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/sessions/src/session-start.ts[39m[22m [281:54 - 285:6] (5 lines, 40 tokens)
+   domain/sessions/src/session-start.ts [297:50 - 301:6]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/gate-log-inputs.ts[39m[22m [66:17 - 70:7] (5 lines, 40 tokens)
+   domain/work-order/src/plan-proof.ts [86:16 - 90:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/gate-log-inputs.ts[39m[22m [97:5 - 100:10] (4 lines, 40 tokens)
+   domain/work-order/src/plan-proof.ts [211:5 - 214:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/input-requests.ts[39m[22m [223:17 - 228:49] (6 lines, 36 tokens)
+   domain/work-order/src/input-requests.ts [242:16 - 247:49]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/input-requests.ts[39m[22m [223:17 - 228:49] (6 lines, 36 tokens)
+   domain/work-order/src/input-requests.ts [292:22 - 297:49]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/input-requests.ts[39m[22m [435:15 - 440:9] (6 lines, 37 tokens)
+   domain/work-order/src/input-requests.ts [457:16 - 462:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/inputs.ts[39m[22m [78:14 - 82:7] (5 lines, 34 tokens)
+   domain/work-order/src/work-order.ts [166:19 - 170:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/inputs.ts[39m[22m [89:26 - 94:16] (6 lines, 32 tokens)
+   domain/work-order/src/queue-group.ts [34:22 - 39:16]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/order-build.ts[39m[22m [71:22 - 77:11] (7 lines, 32 tokens)
+   domain/work-order/src/request-kinds.ts [33:20 - 39:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/request-kinds.ts[39m[22m [85:7 - 91:17] (7 lines, 31 tokens)
+   domain/work-order/src/scratch-request.ts [117:32 - 123:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/requests-done.ts[39m[22m [128:42 - 132:10] (5 lines, 33 tokens)
+   domain/worktrees/src/prepare-done.ts [37:54 - 41:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/result-example.ts[39m[22m [182:37 - 189:33] (8 lines, 35 tokens)
+   domain/work-order/src/result-example.ts [207:46 - 214:33]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/room-scratch.ts[39m[22m [66:7 - 70:30] (5 lines, 30 tokens)
+   domain/work-order/src/scratch-request.ts [327:15 - 331:38]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/room-scratch.ts[39m[22m [103:85 - 107:2] (5 lines, 36 tokens)
+   domain/work-order/src/room-scratch.ts [139:72 - 143:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/room-scratch.ts[39m[22m [104:30 - 109:7] (6 lines, 30 tokens)
+   domain/work-order/src/scratch-request.ts [350:30 - 355:7]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/room-scratch.ts[39m[22m [139:71 - 143:2] (5 lines, 37 tokens)
+   domain/work-order/src/scratch-request.ts [349:95 - 353:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/run-requests.ts[39m[22m [71:5 - 74:10] (4 lines, 45 tokens)
+   domain/work-order/src/run-requests.ts [106:5 - 109:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/work-order/src/spec-run.ts[39m[22m [153:21 - 157:25] (5 lines, 34 tokens)
+   domain/work-order/src/spec-run.ts [172:25 - 176:25]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/ahead-take.ts[39m[22m [201:81 - 209:9] (9 lines, 32 tokens)
+   domain/worktrees/src/room-pool.ts [194:56 - 202:9]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/ahead-take.ts[39m[22m [215:21 - 218:64] (4 lines, 74 tokens)
+   domain/worktrees/src/room-pool.ts [215:20 - 218:64]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/ahead.ts[39m[22m [28:33 - 35:11] (8 lines, 34 tokens)
+   domain/worktrees/src/worktree-plan.ts [116:29 - 123:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/ahead.ts[39m[22m [160:51 - 166:10] (7 lines, 41 tokens)
+   domain/worktrees/src/room-pool.ts [98:85 - 104:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/ahead.ts[39m[22m [184:32 - 193:8] (10 lines, 49 tokens)
+   domain/worktrees/src/room-pool.ts [142:10 - 153:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/base-stand.ts[39m[22m [56:18 - 61:35] (6 lines, 35 tokens)
+   domain/worktrees/src/base-stand.ts [88:16 - 93:35]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover-remove.ts[39m[22m [47:28 - 52:35] (6 lines, 36 tokens)
+   domain/worktrees/src/leftover-remove.ts [76:32 - 81:35]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover-remove.ts[39m[22m [52:58 - 55:10] (4 lines, 40 tokens)
+   domain/worktrees/src/leftover-remove.ts [81:62 - 84:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover-work.ts[39m[22m [114:77 - 117:10] (4 lines, 44 tokens)
+   domain/worktrees/src/leftover-work.ts [150:49 - 153:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover.ts[39m[22m [66:18 - 70:9] (5 lines, 40 tokens)
+   domain/worktrees/src/worktree.ts [35:21 - 39:7]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover.ts[39m[22m [104:27 - 107:11] (4 lines, 35 tokens)
+   domain/worktrees/src/leftover.ts [282:25 - 285:11]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover.ts[39m[22m [203:32 - 206:10] (4 lines, 36 tokens)
+   domain/worktrees/src/room-prune.ts [36:29 - 39:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover.ts[39m[22m [203:32 - 207:28] (5 lines, 59 tokens)
+   domain/worktrees/src/scratch-prune.ts [143:32 - 147:28]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover.ts[39m[22m [280:30 - 283:55] (4 lines, 53 tokens)
+   domain/worktrees/src/room-prune.ts [56:26 - 59:55]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/leftover.ts[39m[22m [287:52 - 293:2] (7 lines, 47 tokens)
+   domain/worktrees/src/room-prune.ts [61:46 - 67:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/main-merge.ts[39m[22m [26:52 - 29:10] (4 lines, 32 tokens)
+   domain/worktrees/src/main-merge.ts [70:39 - 73:10]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/prepare.ts[39m[22m [502:85 - 505:17] (4 lines, 31 tokens)
+   domain/worktrees/src/prepare.ts [513:43 - 516:6]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/room-aside.ts[39m[22m [75:5 - 80:2] (6 lines, 42 tokens)
+   domain/worktrees/src/scratch-save.ts [37:27 - 42:2]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/room-pool.ts[39m[22m [154:7 - 157:47] (4 lines, 31 tokens)
+   domain/worktrees/src/room-reuse.ts [293:85 - 296:47]
+[1mClone found (typescript)[22m
+ - [1m[32mdomain/worktrees/src/room-reuse.ts[39m[22m [190:24 - 196:9] (7 lines, 42 tokens)
+   domain/worktrees/src/room-reuse.ts [204:19 - 210:9]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/codex/src/bare-items.ts[39m[22m [49:55 - 52:8] (4 lines, 31 tokens)
+   harnesses/codex/src/bare-items.ts [89:45 - 92:8]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/codex/src/bare-items.ts[39m[22m [49:55 - 52:8] (4 lines, 31 tokens)
+   harnesses/opencode/src/opencode.ts [52:83 - 55:8]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/codex/src/otel/events.ts[39m[22m [36:18 - 39:59] (4 lines, 32 tokens)
+   harnesses/codex/src/otel/usage.ts [19:37 - 22:57]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/codex/src/otel/telemetry.ts[39m[22m [47:1 - 51:48] (5 lines, 31 tokens)
+   harnesses/grok/src/otel/telemetry.ts [39:1 - 43:48]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/codex/src/otel/telemetry.ts[39m[22m [116:16 - 121:37] (6 lines, 30 tokens)
+   harnesses/grok/src/otel/telemetry.ts [93:86 - 98:37]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/codex/src/otel/telemetry.ts[39m[22m [146:16 - 153:3] (8 lines, 36 tokens)
+   harnesses/grok/src/otel/telemetry.ts [121:15 - 128:3]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/codex/src/profile.ts[39m[22m [64:31 - 71:37] (8 lines, 35 tokens)
+   harnesses/grok/src/profile.ts [114:57 - 121:37]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/grok/src/otel/telemetry.ts[39m[22m [93:84 - 98:37] (6 lines, 32 tokens)
+   harnesses/opencode/src/otel/telemetry.ts [75:97 - 80:37]
+[1mClone found (typescript)[22m
+ - [1m[32mharnesses/opencode/src/otel/events.ts[39m[22m [31:23 - 34:50] (4 lines, 45 tokens)
+   harnesses/opencode/src/otel/events.ts [58:20 - 61:50]
+[1mClone found (typescript)[22m
+ - [1m[32mjobs/triage/src/intake-kinds.ts[39m[22m [66:64 - 71:9] (6 lines, 37 tokens)
+   jobs/triage/src/intake-kinds.ts [78:67 - 83:9]
+[1mClone found (typescript)[22m
+ - [1m[32mjobs/triage/src/intake-take.ts[39m[22m [106:29 - 109:52] (4 lines, 36 tokens)
+   jobs/triage/src/intake-take.ts [126:38 - 129:52]
+[1mClone found (typescript)[22m
+ - [1m[32mjobs/triage/src/intake-take.ts[39m[22m [106:29 - 109:52] (4 lines, 36 tokens)
+   jobs/triage/src/intake-take.ts [143:35 - 146:52]
+[1mClone found (typescript)[22m
+ - [1m[32mjobs/triage/src/job-intake.ts[39m[22m [109:3 - 113:9] (5 lines, 31 tokens)
+   jobs/triage/src/job-intake.ts [114:3 - 118:9]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/pick/rstest.config.ts[39m[22m [3:1 - 9:4] (7 lines, 40 tokens)
+   support/pricing/rstest.config.ts [3:1 - 9:4]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/pick/rstest.config.ts[39m[22m [3:1 - 9:4] (7 lines, 40 tokens)
+   support/process-docs/rstest.config.ts [3:1 - 9:4]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/pick/src/categories.ts[39m[22m [89:22 - 92:78] (4 lines, 33 tokens)
+   support/pick/src/categories.ts [107:20 - 110:78]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/pick/src/check-runs.ts[39m[22m [48:8 - 51:10] (4 lines, 30 tokens)
+   support/process-docs/src/model.ts [171:6 - 175:6]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/pick/src/pick-markers.ts[39m[22m [86:34 - 90:7] (5 lines, 31 tokens)
+   support/pick/src/verdicts.ts [29:49 - 33:9]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/pick/src/pull-signals.ts[39m[22m [6:14 - 9:2] (4 lines, 31 tokens)
+   support/pick/src/tracker-rows.ts [51:21 - 54:2]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/pick/src/vendors.ts[39m[22m [23:63 - 27:2] (5 lines, 42 tokens)
+   support/pick/src/vendors.ts [30:61 - 34:2]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/process-docs/src/files.ts[39m[22m [15:53 - 18:36] (4 lines, 32 tokens)
+   support/process-docs/src/files.ts [49:51 - 52:36]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/process-docs/src/model.ts[39m[22m [386:21 - 389:23] (4 lines, 50 tokens)
+   support/process-docs/src/model.ts [562:26 - 565:23]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/process-docs/src/model.ts[39m[22m [388:50 - 392:34] (5 lines, 30 tokens)
+   support/process-docs/src/model.ts [543:68 - 547:34]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/process-docs/src/process-docs.ts[39m[22m [21:3 - 24:43] (4 lines, 36 tokens)
+   support/process-docs/src/process-trace.ts [27:3 - 30:43]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/process-docs/src/process-docs.ts[39m[22m [43:22 - 47:2] (5 lines, 41 tokens)
+   support/process-docs/src/process-trace.ts [48:27 - 52:2]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/testkit/src/fake-session-host.ts[39m[22m [99:1 - 103:9] (5 lines, 35 tokens)
+   support/testkit/src/hc-stub.ts [148:1 - 152:9]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/testkit/src/fake-tracker.ts[39m[22m [179:35 - 183:10] (5 lines, 42 tokens)
+   support/testkit/src/fake-tracker.ts [192:31 - 196:10]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/testkit/src/hc-stub.ts[39m[22m [288:14 - 291:10] (4 lines, 39 tokens)
+   support/testkit/src/hc-stub.ts [299:14 - 302:10]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/testkit/src/tracker-contract-issues.ts[39m[22m [9:33 - 16:48] (8 lines, 35 tokens)
+   support/testkit/src/tracker-contract-pulls.ts [9:32 - 16:48]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/testkit/src/tracker-contract-pulls.ts[39m[22m [41:24 - 44:14] (4 lines, 31 tokens)
+   support/testkit/src/tracker-contract-pulls.ts [64:9 - 67:14]
+[1mClone found (typescript)[22m
+ - [1m[32msupport/testkit/src/tracker-contract-pulls.ts[39m[22m [195:57 - 198:7] (4 lines, 35 tokens)
+   support/testkit/src/tracker-contract-pulls.ts [206:56 - 209:7]
+[90m┌────────────┬────────────────┬─────────────┬──────────────┬──────────────┬──────────────────┬───────────────────┐[39m
+[90m│[39m[31m Format     [39m[90m│[39m[31m Files analyzed [39m[90m│[39m[31m Total lines [39m[90m│[39m[31m Total tokens [39m[90m│[39m[31m Clones found [39m[90m│[39m[31m Duplicated lines [39m[90m│[39m[31m Duplicated tokens [39m[90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m typescript [90m│[39m 2556           [90m│[39m 301196      [90m│[39m 2267750      [90m│[39m 758          [90m│[39m 4349 (1.44%)     [90m│[39m 28691 (1.27%)     [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m [1mTotal:[22m     [90m│[39m 2556           [90m│[39m 301196      [90m│[39m 2267750      [90m│[39m 758          [90m│[39m 4349 (1.44%)     [90m│[39m 28691 (1.27%)     [90m│[39m
+[90m└────────────┴────────────────┴─────────────┴──────────────┴──────────────┴──────────────────┴───────────────────┘[39m
+[90mFound 758 clones (3 new).[39m
+[90mtime: 5.99s[39m
+ERROR: jscpd found 3 new clones not in the baseline (allowed: 0)
+Research why this code was copied and which lint rule would prevent it (DL-437).
+Warning: command "jscpd --config .jscpd.json || { echo 'Research why this code was copied and which lint rule would prevent it (DL-437).' >&2; exit 1; }" exited with non-zero status code
+> nx run tools:behaviour-coverage
+
+> nx run tools-behaviour-coverage:run --excludeTaskDependencies --output-style=static
+
+
+> nx run tools-behaviour-coverage:run
+
+> node packages/tools/behaviour-coverage/src/main.ts --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --packages-root packages --base origin/main
+
+cache: 35/35 spec rows covered, 29 open, 0 na
+core: 116/116 spec rows covered, 41 open, 0 na
+schedule: 12/28 spec rows covered, 27 open, 0 na
+sync: 103/103 spec rows covered, 21 open, 16 na
+test: 12/12 spec rows covered, 20 open, 27 na
+wire: 18/43 spec rows covered, 20 open, 0 na
+warning: schedule: spec row B-Effect-coreconc01-35 waits for the export repeat
+warning: schedule: spec row B-Effect-coreconc01-36 waits for the export repeat
+warning: schedule: spec row B-Effect-coreconc01-57 waits for the export repeat
+warning: schedule: spec row B-Schedule-coreconc03-05 waits for the export repeat
+warning: schedule: spec row B-Schedule-coreconc03-08 waits for the export repeat
+warning: schedule: spec row B-ExecutionPlan-coreother02-01 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-02 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-04 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-05 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-08 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-09 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-10 waits for the export fallback
+warning: schedule: spec row B-Resource-coreother04-01 waits for the export wire#lazy
+warning: schedule: spec row B-Resource-coreother04-02 waits for the export repeat, wire#lazy
+warning: schedule: spec row B-Resource-coreother04-04 waits for the export repeat, wire#lazy
+warning: schedule: spec row B-Resource-coreother04-05 waits for the export repeat, wire#lazy
+warning: wire: spec row B-LayerRef-coreconc02-03 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-05 waits for the export lazy
+warning: wire: spec row B-LayerMap-coreconc02-01 waits for the export resourceMap
+warning: wire: spec row B-LayerMap-coreconc02-05 waits for the export resourceMap
+warning: wire: spec row B-LayerRef-coreconc02-06 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-07 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-08 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-02 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-07 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-08 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-09 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-10 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-11 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-12 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-13 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-01 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-02 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-03 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-04 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-05 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-07 waits for the export lazy
+warning: wire: spec row B-Resource-coreother04-01 waits for the export lazy
+warning: wire: spec row B-Resource-coreother04-02 waits for the export lazy, schedule#repeat
+warning: wire: spec row B-Resource-coreother04-04 waits for the export lazy, schedule#repeat
+warning: wire: spec row B-Resource-coreother04-05 waits for the export lazy, schedule#repeat
+behaviour-coverage: 0 warnings in untouched packages, 0 findings in touched packages, 41 rows wait for an export
+
+
+
+ NX   Successfully ran target run for project tools-behaviour-coverage
+
+
+  Run duration:      6.9s
+  Cache:             0/1 hit (0%)
+  Critical path:     6.9s (1 task)
+  Recoverable time:  <1ms
+
+> nx run tools:generated-paths
+
+> node --conditions=@better-effect/source tools/scripts/generated-paths.ts
+
+generated-paths: every generated pattern has a generator and a gate
+
+> nx run tools:docs-samples
+
+> node packages/tools/doc-samples/src/docs-samples.ts --config tools/config/doc-samples/doc-samples.json
+
+warning: docs/specs/api-sources/config.typetest.ts:7 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/recipe-http.typetest.ts:10 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/recipe-sql.typetest.ts:22 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+warning: docs/specs/api-sources/recipe-sql.typetest.ts:23 wildcard-module-syntax: a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'
+docs samples: 4 warnings in untouched files, 0 findings in touched files
+
+> nx run tools:lint-rule-rows
+
+> nx run tools-lint-rules:rows --excludeTaskDependencies --output-style=static
+
+
+> nx run tools-lint-rules:rows
+
+> node packages/tools/lint-rules/src/check-lint-rule-rows.ts --files 'packages/*.ts' --files 'tools/*.ts' --catalogue packages/lint/src/catalogue.ts --rows tools/config/lint/borrowed.ts --config tools/config/lint/index.ts
+
+lint-rule-rows: rules checked: 274, every enabled rule has a catalogue row
+
+
+
+ NX   Successfully ran target rows for project tools-lint-rules
+
+
+  Run duration:      14.1s
+  Cache:             0/1 hit (0%)
+  Critical path:     14.1s (1 task)
+  Recoverable time:  <1ms
+
+
+
+ NX   Running targets jscpd, behaviour-coverage, banned-words, generated-paths, lint-rule-rows, docs-samples for project tools and 6 tasks it depends on failed
+
+Failed tasks:
+
+- tools:jscpd
+
+  Run duration:      22.0s
+  Cache:             6/11 hit (55%)
+  Critical path:     22.0s (4 tasks)
+  Recoverable time:  26ms (0% of the run)

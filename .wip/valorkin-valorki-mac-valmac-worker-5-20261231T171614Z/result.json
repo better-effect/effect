@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261231T171614Z",
+  "outcome": "paused",
+  "step": "hand-off-an-implementation",
+  "summary": "The implementation is committed at 232d2644, not pushed. jscpd fails on 3 clones in tools/scripts files that this change does not touch. origin/main changed those files after the base of the branch.",
+  "cause": "green-repository: tools:jscpd reports 3 clones between tools/scripts files outside this change. Newest origin/main changed them: no-date-object.ts now imports isObjectType and isTypeReference from tools-io, and bytes-walk.ts holds neither copy. Start the next run with main merged. jscpd itself did not run on origin/main: there is no run target for it, so this rests on a read of the files. Then hand off with the bodies in bodies/.",
+  "effects": [],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md",
+        "missing": "How to run a gate such as jscpd on origin/main when no run target or spec covers it."
+      }
+    ]
+  }
+}
