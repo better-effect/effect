@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20261231T175527Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Files research record 11 (G11 comment c8261520148), after its copy check passed with 2 tests and 0 failed, and posts group table batch 70. All 37 rows are done and name a record. The next GREEN run does the final hand-off of the plan.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record11",
+      "title": "Research record 11 of #2812: G11",
+      "bodyFile": "bodies/record-11.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-70.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
