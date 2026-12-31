@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261231T224333Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 3 of #347 on Base 728761f24. The spec lists come from runs of the planned GREEN code: 25 lint and 9 cli files. The plan gains the internal-entry block, a fix in match-edge.ts for a measured regression (criterion 10), and a report line for an unreadable file (criterion 9).",
+  "verification": "Read: the issue, its comments, the round 2 verdict, and the named sources and specs in the scratch worktree at 728761f24. inputs/plan-base-check.txt: exit code 1, 5 listed files changed; each block was checked again and Base is set to 728761f24. Reports on that commit: r2-1-lint-test.log, 25 failed files of 468, 262 failed cases of 18392, the list of the plan; r1-2-cli-test.log, 10 failed files, 9 of them in the plan and 1 the throwaway probe (run without the match-edge.ts edit); test-report-r1-3.md, the probe on plain main; test-report-r2-2.md, 5 cases, 0 failed, for CMC-01 to CMC-05; r2-3-cli-typecheck.log, exit code 0; r1-5 and r2-4 changed-lint, 10 files and 2 files, 0 findings each; r1-4 test-quality-gates with both parity fixtures edited, exit code 0. Each of the 10 criteria has a user scenario, an expected result and named cases in the body. Criterion 10 has passing evidence on the GREEN shape. The CMK and CMR cases are planned and not written. Not measured: the whole cli test run with the match-edge.ts edit, the two new expressions of [EOP-06], the count of cases that fail at RED through the stub, and pnpm check.",
+  "effects": [
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
