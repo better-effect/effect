@@ -16,6 +16,3 @@ export const sweepJob: JobPlugin = Object.freeze(
 export const watchJob: JobPlugin = Object.freeze(
   modelJob('watch', 15, 'watch the team', { otherVendorThan: 'sweep', prepare: askModel }),
 );
-export const healJob: JobPlugin = Object.freeze(
-  modelJob('heal', 60, 'heal the process', { prepare: askModel }),
-);
