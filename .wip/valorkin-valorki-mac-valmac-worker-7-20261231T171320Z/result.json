@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T171320Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 4 answers the abort cleanup finding. Both writers finish handling the temporary file inside one operation. RED adds six cancellation cases. The final patch passed all 56 focused tests and changed-lint. The git-ignore suite timed out both with and without the patch.",
+  "verification": "Read #307, verdict 8260492580, PR #5590 diff, decision log, kernel use, atomic writer, upgrade pipeline, guarded ports and tests. inputs/plan-base-check.txt exited 0 at the assigned Base 398542ed. inputs/changed-lint.txt had 1 UUID finding in 11 files. Director reports for the trial patches follow.\n1 Claude project gets section and skill only [IAF-01], package list [DG-15]. 2 Repeated edits preserve outside bytes [IAF-02/03]. 3 No harness writes nothing and explains [IAF-04], per #4933. 4 PR must pass CI, still open. 5 Project evidence wins over PATH [IAF-05/11]. 6 Cursor, Codex and Gemini use their own paths [IAF-05/06/11]. 7 Unsafe files stay [IAF-07..09]. 8 Probe or write failure stops, inaccessible PATH entry skipped [IAF-10/11/14]. 9 Stale guide skill names generator [ASG-01/04] in diff, CI pending. 10 Existing callers retain behavior. inputs/test-report-r1-6.md shows 24 airlock, 18 plan-port, 14 workspace, 8 init-stage and 11 installer cases pass. Git-ignore had 5/12 timeouts, unpatched 11/12 in test-report-r2.md. 11 Preserve private rights or keep file [IAF-12..18]. 12 Undetected shared skill stays [IAF-19]. 13 Abort removes temporary files [IAF-20/21, AW-09..11, UPAB-28]. inputs/test-report-r2-2.md RED 15 rights failures, 13 atomic and 28 upgrade cases pass. r2-4 reproduced all six missing removals. r2-7 passed 15+13+28. Target logs r2-3 and r2-6 typecheck exit 0. r2-5 changed-lint at 30db6e5a exit 0, 20 files, 0 findings.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
