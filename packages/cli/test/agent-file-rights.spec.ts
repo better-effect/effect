@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  chownSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -121,6 +122,16 @@ const SHARED = [
   },
 ] as const;
 
+const OWN_SKILL = [
+  ...SHARED,
+  {
+    name: 'codex',
+    evidence: '.codex/config.toml',
+    skill: CODEX_SKILL,
+    agentFile: 'AGENTS.md',
+  },
+] as const;
+
 describe('access rights of agent files', () => {
   for (const { edit, file, text, link, notes } of EDITS) {
     it(`[IAF-12] ${edit} keeps the access rights of the file`, async () => {
@@ -135,6 +146,20 @@ describe('access rights of agent files', () => {
       }
     });
   }
+
+  it('[IAF-22] an edited file keeps its group', async () => {
+    const root = folderWith({ 'CLAUDE.md': RULES });
+    const file = join(root, 'CLAUDE.md');
+    const { uid, gid } = statSync(file);
+    const group = (process.getgroups?.() ?? []).find((other) => other !== gid);
+    expect(group).toBeDefined();
+    chownSync(file, uid, group ?? gid);
+    chmodSync(file, 0o640);
+    await init(root, portsWith());
+    expect(textOf(root, 'CLAUDE.md')).not.toBe(RULES);
+    expect(statSync(file).gid).toBe(group);
+    expect(modeOf(file)).toBe(0o640);
+  });
 
   it('[IAF-13] a file whose access rights cannot be kept stays as it is', async () => {
     for (const createTextLike of [undefined, async () => Promise.resolve(false)]) {
@@ -271,6 +296,23 @@ describe('skills of a harness that is not detected', () => {
           ]);
           expect(textOf(root, target)).toBe(text);
         }
+      }
+    });
+  }
+});
+
+describe('the skill of a detected harness', () => {
+  for (const { name, evidence, skill, agentFile } of OWN_SKILL) {
+    it(`[IAF-23] [regression] ${name} keeps an agent file that is its own skill`, async () => {
+      for (const text of [RULES, PACKAGED]) {
+        const root = folderWith({ [evidence]: '{}', [skill]: text });
+        linkTo(root, skill, agentFile);
+        const { lines } = await init(root, portsWith());
+        expect(fileLines(lines)).toStrictEqual([
+          note(skill, 'kept (a skill and an agent file are the same file)'),
+          note(agentFile, 'kept (a skill and an agent file are the same file)'),
+        ]);
+        expect(textOf(root, skill)).toBe(text);
       }
     });
   }
