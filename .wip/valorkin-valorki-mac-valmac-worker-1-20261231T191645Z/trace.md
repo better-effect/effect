@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-1 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-1@20261231T191645Z outcome=handed-off off-path=1 tokens=854450 tokens-in=73330 tokens-cached=771649 tokens-out=9471 cost=0.7103 price=2026-12-24 usage=reported issue=5800 stage=decide round=none harness=claude stage-since=unknown claimed=2026-12-31T19:16:58Z ended=2026-12-31T19:19:58Z agent-s=88 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/decisions/decision-policy.md common-knowledge/decisions/what-models-never-decide.md common-knowledge/places/decision-log.md common-knowledge/decisions/decision-quorum.md repository/knowledge/sources.md
+steps: claim-an-item:48,pick-an-option:133
+search in ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md: the field names of the effect swap-state-label, which the work order does not show
+self-check: no worktree
+summary: Two counted picks agree on max-safe-integer (valmac-worker-2, then valmac-worker-1). The decision goes to approval. Both picks are from Anthropic, as the top-models rule allows; no other vendor voted. The label decided-by:models was already on the issue in inputs/issue.md, so no effect adds it.

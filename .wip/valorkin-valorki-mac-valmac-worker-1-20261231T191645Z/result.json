@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261231T191645Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two counted picks agree on max-safe-integer (valmac-worker-2, then valmac-worker-1). The decision goes to approval. Both picks are from Anthropic, as the top-models rule allows; no other vendor voted. The label decided-by:models was already on the issue in inputs/issue.md, so no effect adds it.",
+  "verification": "Read inputs/issue-comments.json and inputs/markers.txt: two pick markers from two worker ids, valmac-worker-2 (2026-12-31T19:09:57Z) and valmac-worker-1 (2026-12-31T19:18:40Z), both option=max-safe-integer on the top model claude-opus-5-6. The asker is valorkin/win-valorkin/walorkin-worker-1 (inputs/issue.md), so neither picker asked. Both picks hold evidence pinned to 50324d3a133d84f1fdd2c484a14f0d23411810d2; the files cited were found in the main clone, and #346 and #360 are in the inputs. The question is on no line of what-models-never-decide.md. Both votes come from one vendor: rule 1 of the work order (top-models) allows it, while its section 'What you do' asks for two different providers; rule 1 was followed. The owner has not decided yet: the approval is open. No test was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "decided-by-models",
+      "bodyFile": "bodies/decided.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "decide",
+      "to": "approval",
+      "row": "agreed-pick"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/repository/knowledge/sources.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md",
+        "missing": "the field names of the effect swap-state-label, which the work order does not show"
+      }
+    ]
+  }
+}
