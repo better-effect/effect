@@ -1,6 +1,7 @@
-import type { Node } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode, isRecord } from '../kit/ast.ts';
+import { asNode, isRecord, span } from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { keyName } from '../kit/failure-provenance.ts';
@@ -13,6 +14,7 @@ import {
   reportClassicImports,
   valueImportsFrom,
 } from '../kit/zod-imports.ts';
+import { miniReplacement } from './no-zod-classic-in-mini/fix.ts';
 
 const LENGTH_FORM_MIN = 'schema.check(z.minLength(n))';
 const BOUND_FORM_MIN = 'schema.check(z.gte(n))';
@@ -56,11 +58,20 @@ function formOf(method: string, kind: SchemaKind): string | undefined {
   return CLASSIC_ZOD_METHOD_FORMS[method]?.[kind];
 }
 
+function fixOf(
+  call: NodeRecord,
+  text: string | undefined,
+): { readonly fix?: (fixer: Fixer) => ReturnType<Fixer['replaceTextRange']> } {
+  if (text === undefined) return {};
+  return { fix: (fixer: Fixer) => fixer.replaceTextRange(span(call), text) };
+}
+
 export const noZodClassicInMiniRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-zod-classic-in-mini',
     meta: {
       type: 'problem',
+      fixable: 'code',
       schema: [],
       docs: {
         description:
@@ -79,17 +90,21 @@ export const noZodClassicInMiniRule: YagniRule = Object.freeze(
         },
         CallExpression(node: Node): void {
           const call = unwrapped(node);
-          const callee = call === undefined ? undefined : unwrapped(call['callee']);
+          if (call === undefined) return;
+          const callee = unwrapped(call['callee']);
           if (callee?.['type'] !== 'MemberExpression') return;
           const method = keyName(callee);
           if (method === undefined || !isRecord(callee['property'])) return;
           const kind = miniSchemaKind(context, bindings, callee['object']);
-          const form = kind === undefined ? undefined : formOf(method, kind);
+          if (kind === undefined) return;
+          const form = formOf(method, kind);
           if (form === undefined) return;
+          const text = miniReplacement(context, { bindings, call, method, kind });
           context.report({
             node: asNode(callee['property']),
             messageId: 'classicMethodOnMini',
             data: { method, form },
+            ...fixOf(call, text),
           });
         },
       };

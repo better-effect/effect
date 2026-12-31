@@ -1736,7 +1736,7 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 ## no-zod-classic-in-mini
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
 
 - This file imports `{{source}}` next to `zod/mini`, so classic zod and the mini form are both bundled
   - Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-no-zod-classic-in-mini`
