@@ -1,0 +1,933 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T17:13:32.392Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-1241/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 21,
+    "failedFiles": 6,
+    "tests": 485,
+    "failedTests": 14,
+    "passedTests": 471,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 3551,
+    "build": 280,
+    "tests": 3271
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-manual-cause has the attributes the plan lists
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-attributes.spec.ts' --testNamePattern 'catalogue row attributes > \[catalogue\] row no-manual-cause has the attributes the plan lists'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-attributes.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue row attributes > [catalogue] row no-manual-cause has the attributes the plan lists",
+  "status": "fail",
+  "duration": 26,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-manual-cause.engine: expected 'L1' to strictly equal 'l1'",
+      "topFrame": {
+        "file": "test/catalogue-attributes.spec.ts",
+        "line": 24,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-attributes.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- l1
++ L1
+```
+
+codeFrame (error 1):
+
+```text
+22 |       const actual: Readonly<Record<string, unknown>> = { ...found };
+23 |       for (const [key, value] of Object.entries(expected))
+24 |         expect(actual[key], `${id}.${key}`).toStrictEqual(value);
+   |                                             ^
+25 |     });
+26 |   }
+```
+
+### [F02] test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-settled-as-catch has the attributes the plan lists
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-attributes.spec.ts' --testNamePattern 'catalogue row attributes > \[catalogue\] row no-settled-as-catch has the attributes the plan lists'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-attributes.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue row attributes > [catalogue] row no-settled-as-catch has the attributes the plan lists",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-settled-as-catch.engine: expected 'L1' to strictly equal 'l1'",
+      "topFrame": {
+        "file": "test/catalogue-attributes.spec.ts",
+        "line": 24,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-attributes.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- l1
++ L1
+```
+
+codeFrame (error 1):
+
+```text
+22 |       const actual: Readonly<Record<string, unknown>> = { ...found };
+23 |       for (const [key, value] of Object.entries(expected))
+24 |         expect(actual[key], `${id}.${key}`).toStrictEqual(value);
+   |                                             ^
+25 |     });
+26 |   }
+```
+
+### [F03] test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-unwrap-as-throw has the attributes the plan lists
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-attributes.spec.ts' --testNamePattern 'catalogue row attributes > \[catalogue\] row no-unwrap-as-throw has the attributes the plan lists'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-attributes.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue row attributes > [catalogue] row no-unwrap-as-throw has the attributes the plan lists",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-unwrap-as-throw.engine: expected 'L1' to strictly equal 'l1'",
+      "topFrame": {
+        "file": "test/catalogue-attributes.spec.ts",
+        "line": 24,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-attributes.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- l1
++ L1
+```
+
+codeFrame (error 1):
+
+```text
+22 |       const actual: Readonly<Record<string, unknown>> = { ...found };
+23 |       for (const [key, value] of Object.entries(expected))
+24 |         expect(actual[key], `${id}.${key}`).toStrictEqual(value);
+   |                                             ^
+25 |     });
+26 |   }
+```
+
+### [F04] test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-untyped-failure has the attributes the plan lists
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-attributes.spec.ts' --testNamePattern 'catalogue row attributes > \[catalogue\] row no-untyped-failure has the attributes the plan lists'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-attributes.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue row attributes > [catalogue] row no-untyped-failure has the attributes the plan lists",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-untyped-failure.engine: expected 'L2' to strictly equal 'l2'",
+      "topFrame": {
+        "file": "test/catalogue-attributes.spec.ts",
+        "line": 24,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-attributes.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- l2
++ L2
+```
+
+codeFrame (error 1):
+
+```text
+22 |       const actual: Readonly<Record<string, unknown>> = { ...found };
+23 |       for (const [key, value] of Object.entries(expected))
+24 |         expect(actual[key], `${id}.${key}`).toStrictEqual(value);
+   |                                             ^
+25 |     });
+26 |   }
+```
+
+### [F05] test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-race-with-sleep has the attributes the plan lists
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-attributes.spec.ts' --testNamePattern 'catalogue row attributes > \[catalogue\] row no-race-with-sleep has the attributes the plan lists'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-attributes.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue row attributes > [catalogue] row no-race-with-sleep has the attributes the plan lists",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-race-with-sleep.engine: expected 'L1' to strictly equal 'l1'",
+      "topFrame": {
+        "file": "test/catalogue-attributes.spec.ts",
+        "line": 24,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-attributes.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- l1
++ L1
+```
+
+codeFrame (error 1):
+
+```text
+22 |       const actual: Readonly<Record<string, unknown>> = { ...found };
+23 |       for (const [key, value] of Object.entries(expected))
+24 |         expect(actual[key], `${id}.${key}`).toStrictEqual(value);
+   |                                             ^
+25 |     });
+26 |   }
+```
+
+### [F06] test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-generic-airlock has the attributes the plan lists
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-attributes.spec.ts' --testNamePattern 'catalogue row attributes > \[catalogue\] row no-generic-airlock has the attributes the plan lists'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-attributes.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue row attributes > [catalogue] row no-generic-airlock has the attributes the plan lists",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-generic-airlock.engine: expected 'L1' to strictly equal 'l1'",
+      "topFrame": {
+        "file": "test/catalogue-attributes.spec.ts",
+        "line": 24,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-attributes.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- l1
++ L1
+```
+
+codeFrame (error 1):
+
+```text
+22 |       const actual: Readonly<Record<string, unknown>> = { ...found };
+23 |       for (const [key, value] of Object.entries(expected))
+24 |         expect(actual[key], `${id}.${key}`).toStrictEqual(value);
+   |                                             ^
+25 |     });
+26 |   }
+```
+
+### [F07] test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-unchecked-path has the attributes the plan lists
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-attributes.spec.ts' --testNamePattern 'catalogue row attributes > \[catalogue\] row no-unchecked-path has the attributes the plan lists'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-attributes.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue row attributes > [catalogue] row no-unchecked-path has the attributes the plan lists",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-unchecked-path.engine: expected 'L1' to strictly equal 'l1'",
+      "topFrame": {
+        "file": "test/catalogue-attributes.spec.ts",
+        "line": 24,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-attributes.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- l1
++ L1
+```
+
+codeFrame (error 1):
+
+```text
+22 |       const actual: Readonly<Record<string, unknown>> = { ...found };
+23 |       for (const [key, value] of Object.entries(expected))
+24 |         expect(actual[key], `${id}.${key}`).toStrictEqual(value);
+   |                                             ^
+25 |     });
+26 |   }
+```
+
+### [F08] test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-ok-flag-union has the attributes the plan lists
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-attributes.spec.ts' --testNamePattern 'catalogue row attributes > \[catalogue\] row no-ok-flag-union has the attributes the plan lists'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-attributes.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue row attributes > [catalogue] row no-ok-flag-union has the attributes the plan lists",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-ok-flag-union.engine: expected 'L1' to strictly equal 'l1'",
+      "topFrame": {
+        "file": "test/catalogue-attributes.spec.ts",
+        "line": 24,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-attributes.spec.ts",
+      "line": 24
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- l1
++ L1
+```
+
+codeFrame (error 1):
+
+```text
+22 |       const actual: Readonly<Record<string, unknown>> = { ...found };
+23 |       for (const [key, value] of Object.entries(expected))
+24 |         expect(actual[key], `${id}.${key}`).toStrictEqual(value);
+   |                                             ^
+25 |     });
+26 |   }
+```
+
+### [F09] test/catalogue-contracts.spec.ts :: catalogue H7 texts > [Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and the type-checked tiers
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue H7 texts > \[Q17 Q87\] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and the type-checked tiers'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-contracts.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue H7 texts > [Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and the type-checked tiers",
+  "status": "fail",
+  "duration": 18,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { id: 'no-retry-if', …(11) } to match object { status: 'built', …(8) }\n(6 matching properties omitted from actual)",
+      "topFrame": {
+        "file": "test/catalogue-contracts.spec.ts",
+        "line": 199,
+        "column": 17,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-contracts.spec.ts",
+      "line": 199
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,8 +1,8 @@
+  {
+    "docRow": "lint-and-tooling-plan §3.1 #21",
+-   "engine": "l2",
++   "engine": "L2",
+    "fix": "fix",
+    "goal": "Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)",
+    "kind": "enforce",
+    "needs": "types",
+    "presets": [
+```
+
+codeFrame (error 1):
+
+```text
+197 |   it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and the type-checked tiers', () => {
+198 |     const row = rowOf('no-retry-if');
+199 |     expect(row).toMatchObject({
+    |                 ^
+200 |       status: 'built',
+201 |       kind: 'enforce',
+```
+
+### [F10] test/catalogue-contracts.spec.ts :: catalogue H7 texts > [texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue H7 texts > \[texts-only\] severity, needs, fix, engine and letter of the other touched rows stay as before \(exceptional\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-contracts.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue H7 texts > [texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-duplicate-error-name: expected [ 'error', 'syntax', 'none', 'L1+L3' ] to strictly equal [ 'error', 'syntax', 'none', 'l1+l3' ]",
+      "topFrame": {
+        "file": "test/catalogue-contracts.spec.ts",
+        "line": 242,
+        "column": 70,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-contracts.spec.ts",
+      "line": 242
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "error",
+    "syntax",
+    "none",
+-   "l1+l3",
++   "L1+L3",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+240 |     for (const [id, [severity, needs, fix, engine]] of Object.entries(before)) {
+241 |       const row = rowOf(id);
+242 |       expect([row?.severity, row?.needs, row?.fix, row?.engine], id).toStrictEqual([
+    |                                                                      ^
+243 |         severity,
+244 |         needs,
+```
+
+### [F11] test/catalogue.spec.ts :: catalogue rows > [catalogue] holds rows with valid field values and unique ids
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue.spec.ts' --testNamePattern 'catalogue rows > \[catalogue\] holds rows with valid field values and unique ids'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue rows > [catalogue] holds rows with valid field values and unique ids",
+  "status": "fail",
+  "duration": 26,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'l1', 'l2', 'l1+l3', 'l3' ] to include 'L1+L3'",
+      "topFrame": {
+        "file": "test/catalogue.spec.ts",
+        "line": 54,
+        "column": 23,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue.spec.ts",
+      "line": 54
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"L1+L3"
+
++ Received:
+[
+  "l1",
+  "l2",
+  "l1+l3",
+  "l3",
+]
+```
+
+codeFrame (error 1):
+
+```text
+52 |       expect(NEEDS).toContain(row.needs);
+53 |       expect(FIXES).toContain(row.fix);
+54 |       expect(ENGINES).toContain(row.engine);
+   |                       ^
+55 |       expect(STATUSES).toContain(row.status);
+56 |       expect(row.goal.trim()).not.toBe('');
+```
+
+### [F12] test/rules/no-error-reporting-fields.spec.ts :: no-error-reporting-fields catalogue row > [RF-11] the row is built, syntax-only, in three user presets, with no fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-error-reporting-fields.spec.ts' --testNamePattern 'no-error-reporting-fields catalogue row > \[RF-11\] the row is built, syntax-only, in three user presets, with no fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-error-reporting-fields.spec.ts",
+  "project": "rstest",
+  "fullName": "no-error-reporting-fields catalogue row > [RF-11] the row is built, syntax-only, in three user presets, with no fix",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(12) } to match object { kind: 'enforce', …(9) }\n(3 matching properties omitted from actual)",
+      "topFrame": {
+        "file": "test/rules/no-error-reporting-fields.spec.ts",
+        "line": 278,
+        "column": 25,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-error-reporting-fields.spec.ts",
+      "line": 278
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,8 +1,8 @@
+  {
+    "docRow": "D1 DL-135",
+-   "engine": "l1",
++   "engine": "L1",
+    "fix": "none",
+    "goal": "Errors carry no reporting policy (DL-135)",
+    "host": [
+      "oxlint",
+    ],
+```
+
+codeFrame (error 1):
+
+```text
+276 | describe('no-error-reporting-fields catalogue row', () => {
+277 |   it('[RF-11] the row is built, syntax-only, in three user presets, with no fix', () => {
+278 |     expect(rowOf(NAME)).toMatchObject({
+    |                         ^
+279 |       kind: 'enforce',
+280 |       severity: 'warn',
+```
+
+### [F13] test/strict-type-assertion.spec.ts :: strict-type-checked no-unsafe-type-assertion > [UA-03] the row is a built borrowed type-aware row with engine l2 and presets exactly strict-type-checked
+
+repro:
+
+```bash
+pnpm exec rstest 'test/strict-type-assertion.spec.ts' --testNamePattern 'strict-type-checked no-unsafe-type-assertion > \[UA-03\] the row is a built borrowed type-aware row with engine l2 and presets exactly strict-type-checked'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/strict-type-assertion.spec.ts",
+  "project": "rstest",
+  "fullName": "strict-type-checked no-unsafe-type-assertion > [UA-03] the row is a built borrowed type-aware row with engine l2 and presets exactly strict-type-checked",
+  "status": "fail",
+  "duration": 11,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(12) } to match object { kind: 'borrowed', …(6) }\n(6 matching properties omitted from actual)",
+      "topFrame": {
+        "file": "test/strict-type-assertion.spec.ts",
+        "line": 166,
+        "column": 17,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/strict-type-assertion.spec.ts",
+      "line": 166
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,7 +1,7 @@
+  {
+-   "engine": "l2",
++   "engine": "L2",
+    "fix": "none",
+    "kind": "borrowed",
+    "needs": "types",
+    "presets": [
+      "strict-type-checked",
+```
+
+codeFrame (error 1):
+
+```text
+164 |   it('[UA-03] the row is a built borrowed type-aware row with engine l2 and presets exactly strict-type-checked', () => {
+165 |     const row = rowOf(RULE_NAME);
+166 |     expect(row).toMatchObject({
+    |                 ^
+167 |       kind: 'borrowed',
+168 |       status: 'built',
+```
+
+### [F14] test/typed-error-rules.spec.ts :: typed error rules > [TE-04] the seven rows are built borrowed type-aware rows listed in both type-checked tiers only
+
+repro:
+
+```bash
+pnpm exec rstest 'test/typed-error-rules.spec.ts' --testNamePattern 'typed error rules > \[TE-04\] the seven rows are built borrowed type-aware rows listed in both type-checked tiers only'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/typed-error-rules.spec.ts",
+  "project": "rstest",
+  "fullName": "typed error rules > [TE-04] the seven rows are built borrowed type-aware rows listed in both type-checked tiers only",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "await-thenable: expected { id: 'await-thenable', …(11) } to match object { kind: 'borrowed', …(6) }\n(6 matching properties omitted from actual)",
+      "topFrame": {
+        "file": "test/typed-error-rules.spec.ts",
+        "line": 264,
+        "column": 25,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/typed-error-rules.spec.ts",
+      "line": 264
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,7 +1,7 @@
+  {
+-   "engine": "l2",
++   "engine": "L2",
+    "fix": "none",
+    "kind": "borrowed",
+    "needs": "types",
+    "presets": [
+      "recommended-type-checked",
+```
+
+codeFrame (error 1):
+
+```text
+262 |     for (const [name] of SEVEN) {
+263 |       const row = rowOf(name);
+264 |       expect(row, name).toMatchObject({
+    |                         ^
+265 |         kind: 'borrowed',
+266 |         status: 'built',
+```
+

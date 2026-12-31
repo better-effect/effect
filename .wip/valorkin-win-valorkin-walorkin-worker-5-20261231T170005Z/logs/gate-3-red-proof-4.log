@@ -1,0 +1,73 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T17:13:33.927Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-1241/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 24,
+    "failedTests": 0,
+    "passedTests": 24,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 197,
+    "build": 55,
+    "tests": 142
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-01] the guide file exists
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-02] the four generated blocks are present, ordered and closed
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-03] the renderer check finds no drift and no missing anchor
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-04] every mapping anchor is a heading
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-05] every built migrate-from-effect rule has a rule-<id> heading
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-06] rule messages link into the guide file
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-07] the prose sections are there
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-08] a missing marker is an error that names the block
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-09] a hand-edited generated row is drift
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-10] a removed heading is a missing anchor
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-11] retired names appear only in the retired block
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-12] the guide does not say that a removed rule id still works
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-13] the best-practices section sits between fallbacks and the mapping groups and has five titled points
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-14] each point says what to do and names its key terms
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-15] the points never allow a weaker test, name a removed export, or send the reader to docs/architecture
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-16] [regression] the drift check reports nothing with or without the best-practices section
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-17] the deviations block has one row for each of DV-34 to DV-38
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-18] each example of a deviation stands under the heading of its id
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-19] the text beside the table gives the current option names
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-3762-1] the no-raw-library-call section tells the reader to give allow to forward-signal too
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-3762-2][regression] the guide names noRawLibraryCall for forward-signal only while it names allow
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-1235-1] the guide names DV-47 for a check that can throw and lists its row
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-531-1] the error-handling section gives the text of a defect as the lint rule writes it
+- scripts/test/migration-guide.spec.ts :: migration guide > [MG-531-2] the line says what to do when the thrown value is a call
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
