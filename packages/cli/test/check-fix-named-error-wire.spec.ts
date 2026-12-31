@@ -17,6 +17,10 @@ const WIRE_IMPORT = "import { wire } from '@better-effect/wire';";
 const CONTEXT_IMPORT = "import type { FactoryContext } from '@better-effect/wire';";
 const KIT_CONTEXT_IMPORT = "import type { FactoryContext } from './kit.ts';";
 const CORE_IMPORT = "import { NamedError } from '@better-effect/core';";
+const inKit = (source: string): string =>
+  source
+    .replaceAll("'@better-effect/core'", "'@better-effect/kit/core'")
+    .replaceAll("'@better-effect/wire'", "'@better-effect/kit/wire'");
 const MISSING_CLASS = "class Missing extends NamedError('Missing')<{ id: string }> {}";
 const KIT_MODULE =
   "export { wire } from '@better-effect/wire';\nexport type { FactoryContext } from '@better-effect/wire';\n";
@@ -162,6 +166,21 @@ describe(
         await expectCompiledEdit(dir, text);
       },
     );
+
+    it('[WF-07] a kit-only wire factory gets its class and kit/core import', async () => {
+      const source = inKit(FACTORY_SOURCE);
+      const dir = await wireProject({ [FILE]: source }, []);
+      await expectCompiledEdit(dir, inKit(withClass(FACTORY_SOURCE)));
+    });
+
+    it('[WF-08] kit/core supplies NamedError when only wire and kit are linked', async () => {
+      const dir = await wireProject({ [FILE]: FACTORY_SOURCE }, ['wire']);
+      const expected = withClass(FACTORY_SOURCE).replace(
+        CORE_IMPORT,
+        "import { NamedError } from '@better-effect/kit/core';",
+      );
+      await expectCompiledEdit(dir, expected);
+    });
   },
   PIPELINE_TEST_TIMEOUT_MS,
 );
