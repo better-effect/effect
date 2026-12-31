@@ -17,5 +17,7 @@ import { row as noRepoPathsRow } from '../rules/no-repo-paths/row.ts';
 import { row as noSettledAsCatchRow } from '../rules/no-settled-as-catch/row.ts';
 import { row as noUncheckedPathRow } from '../rules/no-unchecked-path/row.ts';
 import { row as noUnwrapAsThrowRow } from '../rules/no-unwrap-as-throw/row.ts';
+import { row as noZodClassicInMiniRow } from '../rules/no-zod-classic-in-mini/row.ts';
+import { row as preferZodMiniRow } from '../rules/prefer-zod-mini/row.ts';
 
-export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze(deepFreeze<readonly CatalogueRow[]>([...LEGACY_ROWS, airlockNeedsLibraryCallRow, fallibleReturnsResultRow, noConflictingDepNamesRow, noErrorReportingFieldsRow, noGenericAirlockRow, noHandRolledCacheRow, noIoOutsideOpRow, noManualCauseRow, noMixedBreakersRow, noMixedRateLimitersRow, noOkFlagUnionRow, noRaceWithSleepRow, noRepoPathsRow, noSettledAsCatchRow, noUncheckedPathRow, noUnwrapAsThrowRow]));
+export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze(deepFreeze<readonly CatalogueRow[]>([...LEGACY_ROWS, airlockNeedsLibraryCallRow, fallibleReturnsResultRow, noConflictingDepNamesRow, noErrorReportingFieldsRow, noGenericAirlockRow, noHandRolledCacheRow, noIoOutsideOpRow, noManualCauseRow, noMixedBreakersRow, noMixedRateLimitersRow, noOkFlagUnionRow, noRaceWithSleepRow, noRepoPathsRow, noSettledAsCatchRow, noUncheckedPathRow, noUnwrapAsThrowRow, noZodClassicInMiniRow, preferZodMiniRow]));

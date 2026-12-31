@@ -311,6 +311,26 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'A result is the `Result` of core, never a local union on an `ok` flag (DL-62)',
   },
+  'no-zod-classic-in-mini': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: 'A file that uses `zod/mini` uses no classic zod import and no classic zod method (DL-104)',
+  },
+  'prefer-zod-mini': {
+    kind: 'enforce',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict'],
+    goal: 'A project that says it uses `zod/mini` imports zod only from `zod/mini` (DL-104)',
+  },
 };
 
 export const CK05_IDS: readonly string[] = [
