@@ -14,6 +14,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  writeTree,
 } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 
@@ -332,6 +333,19 @@ describe('codemod over Rational', () => {
         results.push([text, generated]);
       }
       expect(results).toStrictEqual(sources.map((source) => [source, []]));
+
+      const ambient = lines(
+        'declare class Fraction { constructor(num: number, den: number); }',
+        'declare const left: Fraction;',
+        'declare const right: Fraction;',
+        'declare const addFractions: (left: Fraction, right: Fraction) => Fraction;',
+      );
+      for (const source of sources.slice(0, 3)) {
+        const { dir, text } = await migrate(source);
+        await writeTree(dir, { 'src/ambient.d.ts': ambient });
+        expect(await typecheck(dir, 'packages')).toStrictEqual([0, '']);
+        expect(await readFileText(dir, FILE)).toBe(text);
+      }
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
