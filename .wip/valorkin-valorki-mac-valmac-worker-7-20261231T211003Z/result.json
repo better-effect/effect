@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T211003Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "list-the-files",
+  "summary": "The existing tools:behaviour-owners target is absent from Repository gates, pnpm check and the repository preflight group. A person must enable the workflow edit for #2346 before plan hand-off. The former Gates documentation is assigned to a separate process follow-up.",
+  "cause": "The required .github/workflows/ci.yml change replaces the Repository gates name and command. ze-factory/config/ze-factory.json grants only #384 two exact DocsCI additions. Only a person can add the #2346 entry required by ai-sdlc/repository/knowledge/planning.md.",
+  "verification": "Read #2346, closed #848 and #594, the empty comment list and branch reports. At b3ca4e6b3f1b584e9421f4e4630e29283389bd7d, tools/project.json defines the target, nx.json disables caching, and tools/scripts/behaviour-owners.ts reports unknown packages with row IDs and exits 1. The workflow, package.json and tools/config/preflight/preflight.json omit it. CI-02 pins the workflow via TOOLS_COMMAND and PF-24 requires preflight coverage. DL-596, the director config in both checkouts, commitAllowOf and allowedDiffStep confirm that #384 cannot authorize these replacements. The Gates list and command have moved to separate process files. inputs/plan-base-check.txt exited 1 on the original issue with no Base line. inputs/changed-lint.txt reports no run because the original issue has no How files. No tests or builds were run by this worker.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "gates-docs",
+      "title": "docs(tools): document behaviour-owners in the Gates guide and repository command",
+      "bodyFile": "bodies/gates-docs.md",
+      "labels": [
+        "scope:tools",
+        "priority:P2"
+      ],
+      "parent": 2346
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/workflow.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 2346,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/setup/build.md",
+      "ai-sdlc/common-knowledge/gates/gates.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
