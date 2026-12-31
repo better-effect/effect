@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261231T212954Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 2 of #347: changes requested, 2 critical findings. The file list is stale on the newest main (a listed spec and the name siteId are gone, five specs that pin the emitted text are missing), and internal-entry.spec.ts [IE-03], which pins the exports of the lint internal entry, is not listed. The three round 1 findings are closed.",
+  "verification": "Read: the plan in inputs/issue.md, the round 1 verdict and answers in inputs/issue-comments.json, inputs/plan-base-check.txt (exit code 1, 5 listed files changed on main), inputs/changed-lint.txt (not run), inputs/plan-proof.md (none), and the planned sources and pinning specs in the scratch worktree at origin/main 4d340852. No test was run or requested: the list is stale and the planner measures again. Scenario, expected result and evidence per criterion: 1 and 2, a forEach with no concurrency gets the marked option and an explicit one gets none: CMK-01 to CMK-04 planned, existing-spec list incomplete by text search. 3, a composed wire has the marked onBuildFailure: CMR-04 and compose.spec.ts planned, KEEP_FAILED_BUILD still in rewrite.ts. 4 and 5, the report lists each piece or a dash: CMR-01 to CMR-05 planned. 6 and 7, the marker equals compatMarker(id) and is read back: CMK-05 to CMK-07 planned, compatMarker is on main. 8, other output unchanged and gates pass: not met as planned, because [IE-03] pins an exact export list and five unlisted specs pin the unmarked text.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
