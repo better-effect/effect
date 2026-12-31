@@ -1,6 +1,0 @@
-RED scope (Q42, Q43): all files changed since cbb419f are in scope
-red-scope: packages/cli/src/upgrade/abort.ts:93 holds logic in a RED stub.
-Fix: replace the body with the stub. GREEN writes the logic.
-  export function abortableStages(stages: UpgradeStages, signal: AbortSignal): UpgradeStages { return notImplemented(); }
-Guide: ai-sdlc/repository/knowledge/stubs.md
-[ELIFECYCLE] Command failed with exit code 1.
