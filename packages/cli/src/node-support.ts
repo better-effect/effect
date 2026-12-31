@@ -26,6 +26,10 @@ export function kindOf(stats: Stats): EntryKind {
   return stats.isDirectory() ? 'directory' : 'other';
 }
 
+export function permissionsOf(stats: Stats): number {
+  return stats.mode & 0o777;
+}
+
 export function stoppedBy(error: ExecFileException | null): Pick<ExecResult, 'stopped'> {
   return error?.killed === true ? { stopped: 'timeout' } : {};
 }

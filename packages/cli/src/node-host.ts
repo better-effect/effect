@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/core';
 import {
   createDirOp,
   createTextOp,
+  createTextLikeOp,
   entryExistsOp,
   entryKindOp,
   execOp,
@@ -59,6 +60,7 @@ export const nodeFs: Fs = Object.freeze<Fs>({
   realpath: async (path) => settled(realpathOp(path)),
   entryExists: async (path) => settled(entryExistsOp(path)),
   createText: async (path, content) => settled(createTextOp(path, content)),
+  createTextLike: async (path, content, model) => settled(createTextLikeOp(path, content, model)),
   link: async (target, path) => settled(linkOp(target, path)),
   createDir: async (path) => settled(createDirOp(path)),
 });
