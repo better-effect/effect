@@ -38,6 +38,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
   },
+  'no-settled-as-catch': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: '`Promise.allSettled` collects several results; it never stands in for a `catch` around one call (#2703)',
+  },
   'no-unwrap-as-throw': {
     severity: 'error',
     needs: 'syntax',
@@ -271,6 +280,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
+  },
+  'no-generic-airlock': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'An airlock wraps one named library call, not any callback of its caller',
   },
   'no-unchecked-path': {
     kind: 'enforce',

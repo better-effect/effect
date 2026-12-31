@@ -55,7 +55,7 @@ export const drainJobs = (jobs: Job[]) =>
 // ── 2. Broadcast with replay: late subscribers start from the latest price ───────
 export async function priceFeed(signal: AbortSignal) {
   const prices = topic<number>(64, { overflow: "slide", replay: 1 });
-  await prices.publish(101, signal);
+  await prices.publish(101, { signal });
   using sub = prices.subscribe(); // receives 101 first, then live prices
   prices.close();
   const seen: number[] = [];

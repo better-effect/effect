@@ -259,4 +259,17 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       { gate: 'changed', level: 'error', options },
     ]);
   });
+
+  it('[GBD-19] no-generic-airlock is in no preset, warns at the root gate and is an error on changed files, with the border scope', () => {
+    expect(rowOf('no-generic-airlock')?.presets).toStrictEqual([]);
+    const options = [
+      { airlockDirs: scopeRef('tools-border'), airlockModules: scopeRef('airlock-modules') },
+    ];
+    const reason = 'warn for the repository; enforced on touched files';
+    expect(settingsOfID('no-generic-airlock')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'warn', options, reason },
+      { gate: 'changed', level: 'error', options },
+    ]);
+  });
 });

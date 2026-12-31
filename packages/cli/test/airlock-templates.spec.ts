@@ -14,6 +14,7 @@ import {
   linkWorkspace,
   makeProject,
   projectInfo,
+  quietTscPorts,
   readFileText,
   realPorts,
 } from './support/project.ts';
@@ -113,7 +114,9 @@ describe('check: generated airlocks against the latest template', () => {
       async () => {
         const dir = await makeProject({ ...BASE, [FILE]: EDITED });
         const before = await stat(join(dir, FILE), { bigint: true });
-        const outcome = await valueOfOp(runCheckCommand(args, await projectInfo(dir), realPorts));
+        const outcome = await valueOfOp(
+          runCheckCommand(args, await projectInfo(dir), quietTscPorts),
+        );
         const after = await stat(join(dir, FILE), { bigint: true });
         expect(outcome.exitCode).toBe(0);
         expect(await readFileText(dir, FILE)).toBe(EDITED);
@@ -223,7 +226,7 @@ describe('check: generated airlocks against the latest template', () => {
       const dir = await makeProject({ ...BASE, [FILE]: held, 'airlocks/own.ts': SLEEPS });
       const before = await stat(join(dir, FILE), { bigint: true });
       const outcome = await valueOfOp(
-        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), realPorts),
+        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietTscPorts),
       );
       const after = await stat(join(dir, FILE), { bigint: true });
       expect(await readFileText(dir, FILE)).toBe(held);
@@ -242,7 +245,7 @@ describe('check: generated airlocks against the latest template', () => {
       const held = OLD + EMPTY;
       const dir = await makeProject({ ...BASE, [FILE]: held, 'airlocks/own.ts': EMPTY });
       const outcome = await valueOfOp(
-        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), realPorts),
+        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietTscPorts),
       );
       const printed = outcome.lines.join('\n');
       expect(await readFileText(dir, FILE)).toBe(held);

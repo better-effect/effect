@@ -5,6 +5,7 @@ import { run } from '../../src/run.ts';
 import type { Result } from '../../src/result.ts';
 import type { Op, RunContext } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
+import { settledProbe } from './unhandled.ts';
 
 export async function flush(): Promise<void> {
   return new Promise((resolve) => {
@@ -23,7 +24,7 @@ export function throwNow(thrown: unknown): never {
 }
 
 export function early<P extends Promise<unknown>>(pending: P): P {
-  void pending.catch(() => undefined);
+  settledProbe(pending);
   return pending;
 }
 

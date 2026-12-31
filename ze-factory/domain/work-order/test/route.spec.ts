@@ -598,4 +598,26 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
       'no model turn: by-state: When the issue waits on a person',
     );
   });
+
+  it('[ADRT-69] each form of an answer ends the question before it, a newer question stops the issue again, and an answer to a review ends no question (valid, invalid)', () => {
+    const planned = (...bodies: readonly string[]): string => {
+      const issueComments = bodies.map((body, at) => comment(at + 1, body));
+      return entryPath(route({ labels: ['stage:plan'], issueComments }));
+    };
+    const question = '## Q12: Which form does the runner read?';
+    for (const answer of [
+      'ANSWER Q432 (owner, 29 Dec 2026): A',
+      'ANSWER (Q366, owner, 27 Dec 2026): C',
+      'ANSWER (by decision, DL-600): yes',
+      'ANSWER (owner desk, 28 Dec 2026): B',
+    ]) {
+      expect([
+        planned(question, answer),
+        planned(question, answer, '## Q13: And the next one?'),
+      ]).toStrictEqual(['routes/in-plan.md', 'no-model:blocked']);
+    }
+    expect(planned(question, 'ANSWER to the round-5 plan-review findings (worker-9)')).toBe(
+      'no-model:blocked',
+    );
+  });
 });

@@ -29,3 +29,8 @@ export function partnerIn(pair: VendorPair, name: string): JobName {
 export function vendorLineOf({ job, other }: VendorPair): string {
   return `the ${job} runs on a model of another vendor than the ${other}`;
 }
+
+export function isCodeOnly(plugins: readonly JobPlugin[], name: JobName): boolean {
+  const found = jobOf(plugins, name);
+  return found !== undefined && found.model === undefined;
+}

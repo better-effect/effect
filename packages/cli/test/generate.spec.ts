@@ -21,6 +21,10 @@ const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const nodeTypes = dirname(createRequire(import.meta.url).resolve('@types/node/package.json'));
 const NODE_TSCONFIG = FIXTURE_TSCONFIG.replace('"types":[]', '"types":["node"]');
+const KIT_SOURCES: Readonly<Record<string, string>> = Object.freeze({
+  'airlocks/sql-failures.ts': '@better-effect/kit/core',
+  'src/migrated/pool.ts': '@better-effect/kit/sync',
+});
 
 const PROBE = String.raw`
 import { op, run } from '@better-effect/core';
@@ -302,8 +306,7 @@ describe('generate', () => {
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
       expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test|sync)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-      const source =
-        id === 'airlocks/sql-failures.ts' ? '@better-effect/kit/core' : '@better-effect/kit';
+      const source = KIT_SOURCES[id] ?? '@better-effect/kit';
       if (packages.includes("from '@better-effect/")) expect(kit).toContain(`from '${source}'`);
     }
   });

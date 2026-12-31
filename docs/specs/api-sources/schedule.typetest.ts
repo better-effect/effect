@@ -6,7 +6,7 @@
 import { NamedError, op, timeout, idempotent, recover } from "./core.js";
 import type { Op, TimeoutLimitError } from "./core.js";
 import { retry, repeat, fallback, exponential, jitter, maxElapsed, StepUnavailable, breaker, limiter, BREAKER_DEFAULTS, CircuitOpen, RateLimitExceeded } from "./schedule.js";
-import type { Policy, AttemptEvent } from "./schedule.js";
+import type { Policy, AttemptEvent, BreakerRecord } from "./schedule.js";
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 declare function expectType<Expected>(): <Actual>(value: Actual & (Equal<Actual, Expected> extends true ? unknown : never)) => void;
@@ -142,8 +142,14 @@ repeat(chargeFor(1), { until: (v) => v > 2, times: 3 });
 
 // ── H11. Breaker and limiter (DL-101, DL-89, DL-86) ────────────────────────────
 {
-  const guarded = breaker({ failureThreshold: BREAKER_DEFAULTS.failureThreshold, open: 30_000, key: "stripe" })(charge);
+  const guarded = breaker({ failureThreshold: BREAKER_DEFAULTS.failureThreshold, open: 30_000 })(charge);
   expectType<Op<{ id: string }, Transient | NotFound | CircuitOpen, { stripe: unknown }>>()(guarded);
+  breaker({ store: new Map<string, BreakerRecord>(), key: "stripe" })(charge);
+  expectType<string | undefined>()(new CircuitOpen({ retryAfter: 0 }).key);
+  // @ts-expect-error a store needs a key (DL-171)
+  breaker({ store: new Map<string, BreakerRecord>() });
+  // @ts-expect-error a key needs a store (DL-171)
+  breaker({ key: "stripe" });
   const limited = limiter({ limit: 10, window: 1_000 })(charge);
   expectType<Op<{ id: string }, Transient | NotFound | RateLimitExceeded, { stripe: unknown }>>()(limited);
   expectType<5>()(BREAKER_DEFAULTS.failureThreshold);

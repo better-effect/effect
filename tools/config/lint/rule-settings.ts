@@ -93,6 +93,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'changed', level: 'off', files: KERNEL },
   ],
   'no-raw-throw': [on(TS)],
+  'no-settled-as-catch': [ROOT_WARN_ALL, CHANGED_ON],
   'no-unwrap-as-throw': [on(TS)],
   'no-weakmap-side-table': bothGates(SOURCES_ONLY),
   'airlock-at-edges': bothGates([
@@ -109,6 +110,13 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'fallible-returns-result': bothGates([
     changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
   ]),
+  'no-generic-airlock': [
+    {
+      ...ROOT_WARN_ALL,
+      options: [{ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }],
+    },
+    changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
+  ],
   'no-wire-deps': [ROOT_ERROR],
   'race-semantics': [ROOT_WARN, CHANGED_ON],
   'no-race-with-sleep': [ROOT_WARN, CHANGED_ON],
