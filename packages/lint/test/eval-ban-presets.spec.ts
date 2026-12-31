@@ -5,8 +5,9 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import { configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
 const PRESET_KEYS: readonly string[] = [
@@ -20,7 +21,7 @@ const PRESET_KEYS: readonly string[] = [
 const presetMap: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>> = presets;
 const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const MIGRATE_OXLINT_ENTRIES = 79;
+const MIGRATE_OXLINT_ENTRIES = 80;
 const ROW_SHAPE = {
   kind: 'borrowed',
   status: 'built',

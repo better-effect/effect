@@ -1,21 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { settleSync } from '@better-effect/kernel';
+import { causeOf } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { parseJsonText } from '../src/airlocks/project-files.ts';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import {
   PLUGIN_PREFIX,
-  borrowed,
   buildPresets,
   configs,
   plugin,
   presets,
   renderOxlintPreset,
 } from '../src/presets.ts';
-import type { BorrowedRule, FlatConfigEntry, PresetRules } from '../src/presets.ts';
+import type { FlatConfigEntry, PresetRules } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
+import type { BorrowedRule } from '../src/presets/borrowed.ts';
 import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJSON, row } from './support/preset-rows.ts';
 import { sorted } from './support/preset-members.ts';
 
@@ -53,7 +55,7 @@ const BASE_ROW: CatalogueRow = {
   severity: 'warn',
   needs: 'syntax',
   fix: 'none',
-  engine: 'l1',
+  engine: 'L1',
   presets: ['recommended', 'strict'],
   messages: {},
   status: 'built',
@@ -103,21 +105,23 @@ function ruleIDsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
-function oxlintRuleIDs(run: CommandRun): RuleList {
+async function oxlintRuleIDs(run: CommandRun): Promise<RuleList> {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const parsed = settleSync((): unknown => JSON.parse(stdout));
-  if (parsed.kind !== 'ok') return failed('did not print JSON', parsed.defect);
-  const ids = ruleIDsOf(parsed.value);
+  const parsing = await Promise.resolve(parseJsonText(stdout, OXLINT_RULES_COMMAND));
+  if (parsing.kind !== 'ok') return failed('did not print JSON', causeOf(parsing));
+  const ids = ruleIDsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
   return { kind: 'ids', ids };
 }
 
-function oxlintBuiltinIDs(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {
-  const list = oxlintRuleIDs(
+async function oxlintBuiltinIDs(
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ReadonlySet<string>> {
+  const list = await oxlintRuleIDs(
     spawnSync('pnpm', ['oxlint', '--rules', '--format=json'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -175,7 +179,7 @@ describe('[presets] generated presets', () => {
   it('[presets] recommended-type-checked holds the type rows of recommended and strict-type-checked the type rows of strict', () => {
     const typedRows = CATALOGUE.filter(
       (r) =>
-        r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed' && r.engine !== 'l3',
+        r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed' && r.engine !== 'L3',
     );
     const inRecommended = typedRows.filter((r) => r.presets.includes('recommended'));
     expect(inRecommended).toHaveLength(4);
@@ -192,8 +196,8 @@ describe('[presets] generated presets', () => {
     expect(Object.keys(borrowed).toSorted()).toStrictEqual(['recommended', 'typed', 'unicorn']);
   });
 
-  it('[presets] oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides', () => {
-    const builtins = oxlintBuiltinIDs();
+  it('[presets] oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides', async () => {
+    const builtins = await oxlintBuiltinIDs();
     const ours = new Set(Object.keys(rules).map(fullId));
     for (const name of ['recommended', 'migrate-from-effect']) {
       const json = oxlintJSON(name);
@@ -207,55 +211,55 @@ describe('[presets] generated presets', () => {
 
   it(
     "[presets] exceptional: oxlint's rule list does not depend on who runs it",
-    () => {
+    async () => {
       const person: NodeJS.ProcessEnv = Object.fromEntries(
         Object.entries(process.env).filter(([key]) => PNPM_ENV_KEYS.includes(key)),
       );
-      const idsIn = (env: NodeJS.ProcessEnv): readonly string[] =>
-        sorted([...oxlintBuiltinIDs(env)]);
-      const agent = idsIn({ ...person, AI_AGENT: '1' });
+      const idsIn = async (env: NodeJS.ProcessEnv): Promise<readonly string[]> =>
+        sorted([...(await oxlintBuiltinIDs(env))]);
+      const agent = await idsIn({ ...person, AI_AGENT: '1' });
       expect(agent).toContain('no-empty');
-      expect(idsIn(person)).toStrictEqual(agent);
-      expect(idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toStrictEqual(agent);
+      expect(await idsIn(person)).toStrictEqual(agent);
+      expect(await idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toStrictEqual(agent);
     },
     OXLINT_LIST_TIMEOUT_MS,
   );
 
-  it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', () => {
+  it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', async () => {
     const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
-    expect(oxlintRuleIDs(missing)).toStrictEqual({
+    expect(await oxlintRuleIDs(missing)).toStrictEqual({
       kind: 'failed',
       message:
         'oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT',
       cause: missing.error,
     });
-    expect(oxlintRuleIDs({ signal: 'SIGTERM', status: null, stdout: '' })).toMatchObject({
+    expect(await oxlintRuleIDs({ signal: 'SIGTERM', status: null, stdout: '' })).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json was stopped by signal SIGTERM',
     });
     const validList = '[{"scope":"eslint","value":"no-empty"}]';
-    expect(oxlintRuleIDs({ signal: null, status: 2, stdout: validList })).toMatchObject({
+    expect(await oxlintRuleIDs({ signal: null, status: 2, stdout: validList })).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json exited with status 2',
     });
   });
 
-  it('[presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)', () => {
-    const reading = (stdout: string | null): RuleList =>
+  it('[presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)', async () => {
+    const reading = async (stdout: string | null): Promise<RuleList> =>
       oxlintRuleIDs({ signal: null, status: 0, stdout });
     for (const stdout of [null, ' ']) {
-      expect(reading(stdout), String(stdout)).toMatchObject({
+      expect(await reading(stdout), String(stdout)).toMatchObject({
         kind: 'failed',
         message: 'oxlint --rules --format=json printed nothing',
       });
     }
-    expect(reading('| no-empty | eslint |')).toMatchObject({
+    expect(await reading('| no-empty | eslint |')).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json did not print JSON',
-      cause: { name: 'SyntaxError' },
+      cause: { name: 'BorderConfigError', file: OXLINT_RULES_COMMAND },
     });
     for (const stdout of ['[]', '[{"scope":1}]']) {
-      expect(reading(stdout), stdout).toMatchObject({
+      expect(await reading(stdout), stdout).toMatchObject({
         kind: 'failed',
         message: 'oxlint --rules --format=json listed no rules',
       });
@@ -270,8 +274,14 @@ describe('[presets] generated presets', () => {
         CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
       );
       for (const [id, level] of Object.entries(generated)) {
-        expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
+        let expected: unknown = level;
+        if (id === fullId('prefer-zod-mini')) expected = [level, { validator: 'zod/mini' }];
+        else if (typed.has(id)) expected = undefined;
+        expect(json[id], `${name}: ${id}`).toStrictEqual(expected);
       }
+      expect(json[fullId('prefer-zod-mini')], `${name}: prefer-zod-mini`).toStrictEqual(
+        name === 'recommended' ? ['warn', { validator: 'zod/mini' }] : undefined,
+      );
     }
   });
 
@@ -316,10 +326,10 @@ describe('[presets] generated presets', () => {
     }
   });
 
-  it('[presets][regression] a plain tier has the rule entry and the TypeScript-only entry', () => {
-    const plainTiers = PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined);
-    expect(plainTiers).not.toHaveLength(0);
-    for (const name of plainTiers) {
+  it('[presets] a plain tier has the rule entry and the TypeScript-only entry', () => {
+    const plain = PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined);
+    expect(plain).not.toHaveLength(0);
+    for (const name of plain) {
       const entries = configMap[name] ?? [];
       expect(entries, name).toHaveLength(2);
       expect(entries[1]?.files, name).toStrictEqual(['**/*.ts']);
@@ -372,7 +382,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
     expect(Object.keys(result['strict'] ?? {})).toStrictEqual([fullId('s-only')]);
   });
 
-  it('[presets][regression] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
+  it('[presets] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
     const result: NamedPresets = buildPresets([
       syntheticRow(
         'third-party-rule',
@@ -387,7 +397,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
     }
   });
 
-  it('[presets][regression] a flagged row (no presets) is in no preset', () => {
+  it('[presets] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
     const built = Object.entries(result);
     expect(built).not.toHaveLength(0);
@@ -432,7 +442,9 @@ describe('[presets] borrowed lists', () => {
 
 describe('[presets] plugin prefix (user decision 2026-11-30: @better-effect/lint)', () => {
   it('[presets] rule ids use the @better-effect prefix', () => {
-    expect(PLUGIN_PREFIX).toBe('@better-effect');
+    const ids = PRESET_NAMES.flatMap((name) => Object.keys(presetOf(name)));
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) expect(id).toMatch(/^@better-effect\/[a-z0-9-]+$/u);
   });
 });
 
