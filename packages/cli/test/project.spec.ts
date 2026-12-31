@@ -49,7 +49,10 @@ describe('readPackageJSON', () => {
 
 describe('bundlerEntriesOf', () => {
   it('[PJ-03] [regression] entries that cannot be read give an empty list', async () => {
-    const readable = withFiles({ 'package.json': '{"main":"dist/server.js"}' });
+    const readable = withFiles({
+      'package.json': '{"main":"dist/server.js"}',
+      'src/server.ts': '',
+    });
     const broken: Ports = { ...readable, fs: { ...readable.fs, exists: unreadable } };
 
     await expect(valueOfOp(bundlerEntriesOf(ROOT, readable))).resolves.toStrictEqual([
