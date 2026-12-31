@@ -1,0 +1,141 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T18:11:34.888Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-307/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 11,
+    "failedTests": 2,
+    "passedTests": 9,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 31042,
+    "build": 40,
+    "tests": 31002
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/init-agent-files.spec.ts :: init agent files > [IAF-02] the text of an existing agent file stays and a second run changes nothing
+
+repro:
+
+```bash
+pnpm exec rstest 'test/init-agent-files.spec.ts' --testNamePattern 'init agent files > \[IAF-02\] the text of an existing agent file stays and a second run changes nothing'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/init-agent-files.spec.ts",
+  "project": "rstest",
+  "fullName": "init agent files > [IAF-02] the text of an existing agent file stays and a second run changes nothing",
+  "status": "fail",
+  "duration": 5030,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "Error",
+      "message": "test timed out in 5000ms (completed 5 expect assertions)",
+      "topFrame": {
+        "file": "test/init-agent-files.spec.ts",
+        "line": 116,
+        "column": 5,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/init-agent-files.spec.ts",
+      "line": 116
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+114 |   });
+115 | 
+116 |   it('[IAF-02] the text of an existing agent file stays and a second run changes nothing', async () => {
+    |     ^
+117 |     const forms = [
+118 |       { before: '# Team\n\nOur rules', gap: '\n\n', eol: '\n' },
+```
+
+### [F02] test/init-agent-files.spec.ts :: init agent files > [IAF-07] broken markers and the skill of a user keep their bytes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/init-agent-files.spec.ts' --testNamePattern 'init agent files > \[IAF-07\] broken markers and the skill of a user keep their bytes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/init-agent-files.spec.ts",
+  "project": "rstest",
+  "fullName": "init agent files > [IAF-07] broken markers and the skill of a user keep their bytes",
+  "status": "fail",
+  "duration": 5005,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "Error",
+      "message": "test timed out in 5000ms (completed 9 expect assertions)",
+      "topFrame": {
+        "file": "test/init-agent-files.spec.ts",
+        "line": 223,
+        "column": 5,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/init-agent-files.spec.ts",
+      "line": 223
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+221 |   });
+222 | 
+223 |   it('[IAF-07] broken markers and the skill of a user keep their bytes', async () => {
+    |     ^
+224 |     const broken = [
+225 |       `# Team\n${START}\nmine\n`,
+```
+
