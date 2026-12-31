@@ -198,7 +198,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
     const { sites, rows } = sitesOf(codemod, table, emittedNames);
     const split = splitMoves(inputs.outcome.changes);
     const added = addedDependencies(split.rest, inputs.used, finishedAt);
-    const { polished, harness } = run;
+    const { polished, harness, entryError } = run;
     const repairNote = run.notes.find((note) => note.startsWith('repair:'));
     const spansNote = await ctx.use(spansNoteOf(run, inputs));
     const portable = await ctx.use(portableFor(run));
@@ -233,6 +233,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       ...(polished === undefined
         ? {}
         : { polish: polished.result, testsRewritten: polished.testsRewritten }),
+      ...(entryError === undefined ? {} : { harness: { entryError } }),
       ...(harness === undefined ? {} : { harness: { ...harness } }),
     });
   });
