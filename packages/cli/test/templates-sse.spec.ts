@@ -45,8 +45,8 @@ describe('cli/templates-sse', () => {
   it('[SSE-01] src/migrated/sse.ts writes one import-free template for both import styles', async () => {
     const packages = await writeSse('packages');
     const kit = await writeSse('kit');
-    expect(packages.generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
-    expect(kit.generated).toEqual(packages.generated);
+    expect(packages.generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
+    expect(kit.generated).toStrictEqual(packages.generated);
     const packagesText = await readFileText(packages.dir, SSE_ID);
     const kitText = await readFileText(kit.dir, SSE_ID);
     expect(packagesText).toBe(kitText);
@@ -56,7 +56,7 @@ describe('cli/templates-sse', () => {
   it('[SSE-02] an existing SSE file stays unchanged', async () => {
     const dir = await makeProject({ 'src/input.ts': IMPORT, [SSE_ID]: 'mine\n' });
     const generated = await generateModules(await projectInfo(dir), ['src/input.ts'], realPorts);
-    expect(generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'present' }]);
+    expect(generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'present' }]);
     expect(await readFileText(dir, SSE_ID)).toBe('mine\n');
   });
 
@@ -71,7 +71,7 @@ describe('cli/templates-sse', () => {
     ];
     for (const { data, expected } of cases) {
       const { dir, generated } = await writeSse();
-      expect(generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
+      expect(generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
       const result = await probe(
         dir,
         `const result = formatSseEvent({ data: ${JSON.stringify(data)} });`,
@@ -83,7 +83,7 @@ describe('cli/templates-sse', () => {
 
   it('[SSE-04] id and event precede data and an empty id is retained', async () => {
     const { dir, generated } = await writeSse();
-    expect(generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
     const result = await probe(
       dir,
       `const result = [
@@ -104,7 +104,7 @@ describe('cli/templates-sse', () => {
 
   it('[SSE-05] field-like text, leading spaces and non-ASCII text stay in data', async () => {
     const { dir, generated } = await writeSse();
-    expect(generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
     const result = await probe(
       dir,
       `const result = formatSseEvent({ data: 'event: forged\\n id: 8\\ncafé 🧭' });`,
@@ -117,7 +117,7 @@ describe('cli/templates-sse', () => {
 
   it('[SSE-06] line breaks in event and id and a null id are refused', async () => {
     const { dir, generated } = await writeSse();
-    expect(generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
     const result = await probe(
       dir,
       `const capture = (run) => {
@@ -146,7 +146,7 @@ const result = [
 
   it('[SSE-07] valid retry delays are written as their own block', async () => {
     const { dir, generated } = await writeSse();
-    expect(generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
     const result = await probe(dir, `const result = [formatSseRetry(0), formatSseRetry(3000)];`);
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(JSON.stringify(['retry: 0\n\n', 'retry: 3000\n\n']));
@@ -154,7 +154,7 @@ const result = [
 
   it('[SSE-08] invalid retry delays are refused with the value', async () => {
     const { dir, generated } = await writeSse();
-    expect(generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
     const result = await probe(
       dir,
       `const capture = (value) => {
@@ -177,7 +177,7 @@ const result = [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 1e21].map(capture
 
   it('[SSE-09] each event field is read once', async () => {
     const { dir, generated } = await writeSse();
-    expect(generated).toEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SSE_ID, path: SSE_ID, status: 'written' }]);
     const result = await probe(
       dir,
       `const reads = { data: 0, event: 0, id: 0 };
