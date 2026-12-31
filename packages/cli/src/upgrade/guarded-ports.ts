@@ -86,7 +86,7 @@ async function containedIn(
 
 function guardedFs(realRoot: string, fs: Fs, containment: Containment): Fs {
   const inCopy = async (path: string): Promise<string> => containedIn(path, realRoot, containment);
-  const { createText, createDir, link } = fs;
+  const { createText, createTextLike, createDir, link } = fs;
   return {
     readText: async (path) => fs.readText(path),
     exists: async (path) => fs.exists(path),
@@ -104,6 +104,11 @@ function guardedFs(realRoot: string, fs: Fs, containment: Containment): Fs {
       createText === undefined
         ? undefined
         : async (path, content) => createText.call(fs, await inCopy(path), content),
+    createTextLike:
+      createTextLike === undefined
+        ? undefined
+        : async (path, content, model) =>
+            createTextLike.call(fs, await inCopy(path), content, model),
     createDir:
       createDir === undefined ? undefined : async (path) => createDir.call(fs, await inCopy(path)),
     link:

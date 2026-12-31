@@ -3,7 +3,7 @@ import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { readPackageText } from '../airlocks/package-text.ts';
-import { writeAtomic } from '../atomic-write.ts';
+import { replaceKeepingRights } from '../atomic-write.ts';
 import { HARNESS_ORDER, HARNESS_PROGRAM, detectHarness } from '../polish/launchers.ts';
 import type { HarnessName } from '../polish.ts';
 import type { Ports } from '../ports.ts';
@@ -76,6 +76,9 @@ const AGENT_TARGETS: Readonly<Record<HarnessName, AgentTarget>> = Object.freeze(
 });
 
 const SKILL_FILE = 'better-effect/SKILL.md';
+const SKILL_PATHS: readonly string[] = Object.freeze(
+  HARNESS_ORDER.map((name) => `${AGENT_TARGETS[name].skillFolder}/${SKILL_FILE}`),
+);
 
 const POINTER_TEXT =
   'This project uses better-effect for operations with typed failures. Before you write or change an operation or an airlock, load the `better-effect` skill of this project. Run `better-effect check` after your edits and fix what it reports.';
@@ -171,12 +174,14 @@ const editExisting = (at: string, file: PlannedFile, ports: Ports): Op<string> =
     if (edit.kind === 'broken') return kept('its better-effect markers are broken');
     if (edit.kind === 'same') return 'unchanged';
     if (edit.kind === 'changed') {
-      await ctx.use(writeAtomic(ports, at, edit.text));
-      return 'section updated';
+      const replaced = await ctx.use(replaceKeepingRights(ports, at, edit.text));
+      return replaced ? 'section updated' : kept('its access rights cannot be kept');
     }
     if (file.isSkill) return kept('it has no better-effect section, so it is your own skill');
-    await ctx.use(writeAtomic(ports, at, appendSection(text, file.section)));
-    return 'section added';
+    const replaced = await ctx.use(
+      replaceKeepingRights(ports, at, appendSection(text, file.section)),
+    );
+    return replaced ? 'section added' : kept('its access rights cannot be kept');
   });
 
 const installFile = (file: PlannedFile, place: Place): Op<string> =>
@@ -200,8 +205,12 @@ const sharedSkillAndAgent = (
   op('sharedSkillAndAgent')(async (ctx): Promise<ReadonlySet<string>> => {
     const resolve = ports.fs.realpath;
     if (resolve === undefined) return new Set<string>();
+    const checkedFiles: readonly PlannedFile[] = [
+      ...files.filter((file) => !file.isSkill),
+      ...SKILL_PATHS.map((path) => ({ path, whole: '', section: '', isSkill: true })),
+    ];
     const byReal = new Map<string, PlannedFile[]>();
-    for (const file of files) {
+    for (const file of checkedFiles) {
       const at = join(cwd, file.path);
       if (!(await ctx.use(fileExists(at, ports)))) continue;
       const real = await resolve.call(ports.fs, at);
