@@ -1,0 +1,1649 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T16:55:50.170Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-4590/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 3,
+    "tests": 93,
+    "failedTests": 15,
+    "passedTests": 78,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 10132,
+    "build": 209,
+    "tests": 9923
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1] local/no-module-state is an eslint-only row that is on for the sources at both gates
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-config/repo-borrowed-rows.spec.ts' --testNamePattern '\[repo-borrowed-rows\]\[DL-224\] the rows hold what changed-lint listed by hand > \[BR-1\] local/no-module-state is an eslint-only row that is on for the sources at both gates'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-config/repo-borrowed-rows.spec.ts",
+  "project": "rstest",
+  "fullName": "[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1] local/no-module-state is an eslint-only row that is on for the sources at both gates",
+  "status": "fail",
+  "duration": 213,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { gate: 'root', …(2) }, …(1) ] to strictly equal [ { gate: 'root', …(3) }, …(1) ]",
+      "topFrame": {
+        "file": "test/lint-config/repo-borrowed-rows.spec.ts",
+        "line": 148,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-config/repo-borrowed-rows.spec.ts",
+      "line": 148
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -5,615 +5,10 @@
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+      ],
+      "gate": "root",
+      "level": "error",
+-     "options": [
+-       {
+-         "publicExports": {
+-           "packages/cache/src/batch.ts": [
+-             "BatchLoader",
+-             "BatchLoaderContext",
+-             "BatchLoaderResult",
+-             "BatchOptions",
+-             "DEFAULT_BATCH_WINDOW",
+-             "DEFAULT_MAX_BATCH",
+-             "batch",
+-           ],
+-           "packages/cache/src/memo-persist.ts": [
+-             "MemoPersistOptions",
+-             "StandardSchemaLike",
+-             "StoredEntry",
+-           ],
+-           "packages/cache/src/memo.ts": [
+-             "BaseMemoOptions",
+-             "DEFAULT_MEMO_CAPACITY",
+-             "DEFAULT_MEMO_IN_FLIGHT",
+-             "DefaultKey",
+-             "KeyArg",
+-             "MemoKey",
+-             "MemoOptions",
+-             "Memoized",
+-             "memo",
+-           ],
+-           "packages/config/src/config-error.ts": [
+-             "ConfigError",
+-           ],
+-           "packages/config/src/config.ts": [
+-             "config",
+-           ],
+-           "packages/config/src/types.ts": [
+-             "ConfigRecord",
+-             "ConfigSource",
+-             "SourceFunction",
+-           ],
+-           "packages/core/src/all.ts": [
+-             "DEFAULT_CONCURRENCY",
+-             "all",
+-             "allSettled",
+-           ],
+-           "packages/core/src/idempotent.ts": [
+-             "Idempotent",
+-             "idempotent",
+-           ],
+-           "packages/core/src/ids.ts": [
+-             "IdSource",
+-             "cryptoIds",
+-           ],
+-           "packages/core/src/provide.ts": [
+-             "provide",
+-           ],
+-           "packages/core/src/race-any.ts": [
+-             "RaceOptions",
+-             "any",
+-             "race",
+-           ],
+-           "packages/core/src/recover.ts": [
+-             "recover",
+-           ],
+-           "packages/core/src/resource.ts": [
+-             "DEFAULT_RELEASE_DEADLINE_MS",
+-             "resource",
+-           ],
+-           "packages/core/src/shield.ts": [
+-             "shield",
+-           ],
+-           "packages/core/src/timeout.ts": [
+-             "timeout",
+-           ],
+-           "packages/core/src/transform.ts": [
+-             "map",
+-             "mapError",
+-             "orElse",
+-             "tap",
+-           ],
+-           "packages/kernel/src/airlock-sync.ts": [
+-             "SyncResult",
+-             "airlockSync",
+-           ],
+-           "packages/kernel/src/airlock.ts": [
+-             "AIRLOCK_RETRY_BASE",
+-             "AIRLOCK_RETRY_FACTOR",
+-             "AIRLOCK_RETRY_MAX_DELAY",
+-             "AIRLOCK_RETRY_TIMES",
+-             "Airlock",
+-             "AirlockBaseOptions",
+-             "AirlockOptions",
+-             "FailureClass",
+-             "airlock",
+-             "isTransient",
+-           ],
+-           "packages/kernel/src/clock.ts": [
+-             "DEFAULT_CLOCK",
+-             "HOST_TIMER_LIMIT",
+-             "restOfWait",
+-           ],
+-           "packages/kernel/src/defaults.ts": [
+-             "DEFAULT_ATTEMPT",
+-             "DEFAULT_DETACH_GRACE",
+-             "DEFAULT_RANDOM",
+-             "DEFAULT_SIGNAL",
+-           ],
+-           "packages/kernel/src/fake-clock.ts": [
+-             "DEFAULT_FAKE_CLOCK_START",
+-             "FakeClock",
+-             "FakeClockOptions",
+-             "fakeClock",
+-           ],
+-           "packages/kernel/src/guards.ts": [
+-             "UnknownFunction",
+-             "UnknownRecord",
+-             "errorCode",
+-             "errorMessage",
+-             "isArray",
+-             "isBoolean",
+-             "isFunction",
+-             "isNonNegativeFinite",
+-             "isNonNegativeInteger",
+-             "isNonNegativeSafeInteger",
+-             "isNumber",
+-             "isPositiveSafeInteger",
+-             "isRecord",
+-             "isRecordOrArray",
+-             "isString",
+-             "outcomeMessage",
+-             "propertyOf",
+-           ],
+-           "packages/kernel/src/internal/abandon.ts": [
+-             "Abandonable",
+-             "startAbandonable",
+-           ],
+-           "packages/kernel/src/internal/abort-wait.ts": [
+-             "waitOrAbort",
+-           ],
+-           "packages/kernel/src/internal/cancellation.ts": [
+-             "Cancellation",
+-             "cancellation",
+-           ],
+-           "packages/kernel/src/internal/combine.ts": [
+-             "CombinedEnding",
+-             "NO_ENDINGS_MESSAGE",
+-             "ObservedEnding",
+-             "combineEndings",
+-             "endWith",
+-           ],
+-           "packages/kernel/src/internal/context.ts": [
+-             "ResolvedContext",
+-             "checkMs",
+-             "isAborted",
+-             "linkAbort",
+-             "monotonicNow",
+-             "onAborted",
+-             "resolveContext",
+-           ],
+-           "packages/kernel/src/internal/ending.ts": [
+-             "ENDING_SINK",
+-             "EndingContext",
+-             "EndingKind",
+-             "EndingRecord",
+-             "EndingSink",
+-             "reportEnding",
+-             "rethrowDefect",
+-             "withSink",
+-           ],
+-           "packages/kernel/src/internal/fail-signal.ts": [
+-             "FailSignal",
+-             "isFailSignal",
+-           ],
+-           "packages/kernel/src/internal/invoke.ts": [
+-             "MAX_SYNC_DEPTH",
+-             "invoke",
+-           ],
+-           "packages/kernel/src/internal/join.ts": [
+-             "JOIN_LIST",
+-             "detachedSignalOf",
+-             "joinable",
+-             "sinkOf",
+-           ],
+-           "packages/kernel/src/internal/retry-after.ts": [
+-             "retryAfterOf",
+-           ],
+-           "packages/kernel/src/key-value-store.ts": [
+-             "KeyValueStore",
+-           ],
+-           "packages/kernel/src/named-error.ts": [
+-             "NamedError",
+-             "NamedErrorConstructor",
+-             "TimeoutLimitError",
+-           ],
+-           "packages/kernel/src/not-implemented.ts": [
+-             "notImplemented",
+-           ],
+-           "packages/kernel/src/op.ts": [
+-             "op",
+-           ],
+-           "packages/kernel/src/outcome.ts": [
+-             "asResult",
+-             "settle",
+-           ],
+-           "packages/kernel/src/panic.ts": [
+-             "panic",
+-           ],
+-           "packages/kernel/src/result.ts": [
+-             "Err",
+-             "Ok",
+-             "OpResult",
+-             "Result",
+-             "causeOf",
+-             "err",
+-             "ok",
+-             "unwrap",
+-           ],
+-           "packages/kernel/src/retry.ts": [
+-             "Policy",
+-             "PolicyInfo",
+-             "RetryDelay",
+-             "RetryOnError",
+-           ],
+-           "packages/kernel/src/run-main.ts": [
+-             "DEFAULT_EXIT_TIMEOUT",
+-             "DEFAULT_SIGNALS",
+-             "MainArgs",
+-             "MainContext",
+-             "MainOptions",
+-             "MainSignal",
+-             "runMain",
+-             "writeConsoleError",
+-           ],
+-           "packages/kernel/src/run.ts": [
+-             "run",
+-           ],
+-           "packages/kernel/src/scope.ts": [
+-             "AbandonedWork",
+-             "DEFAULT_ABANDON_AFTER",
+-             "DEFAULT_ON_EXIT",
+-             "INVALID_ABANDON_AFTER_MESSAGE",
+-             "INVALID_ON_EXIT_MESSAGE",
+-             "ScopeOptions",
+-             "scope",
+-           ],
+-           "packages/kernel/src/settle-sync.ts": [
+-             "settleSync",
+-           ],
+-           "packages/kernel/src/types.ts": [
+-             "AllOptions",
+-             "AnyOp",
+-             "Clock",
+-             "Deps",
+-             "DepsOfAll",
+-             "ErrorOf",
+-             "HandlerReturn",
+-             "Handlers",
+-             "HookFields",
+-             "Intersect",
+-             "MemberOf",
+-             "NameOf",
+-             "Op",
+-             "OpCollection",
+-             "OpContext",
+-             "OpSpec",
+-             "Recovered",
+-             "Resource",
+-             "ResourceOptions",
+-             "ResultsOf",
+-             "ReturnedDeps",
+-             "ReturnedError",
+-             "ReturnedValue",
+-             "RunArgs",
+-             "RunContext",
+-             "RunHook",
+-             "RunnableOp",
+-             "Scope",
+-             "SleepOptions",
+-             "SpawnOptions",
+-             "SpecDeps",
+-             "SpecErrors",
+-             "Task",
+-             "TimeoutOptions",
+-             "UnknownTags",
+-             "ValueHandlers",
+-             "ValueOf",
+-             "ValuesOf",
+-             "Work",
+-           ],
+-           "packages/kernel/src/unreachable.ts": [
+-             "unreachable",
+-           ],
+-           "packages/kernel/src/yield-now.ts": [
+-             "yieldNow",
+-           ],
+-           "packages/lint/src/catalogue.ts": [
+-             "CATALOGUE",
+-             "FIX_MESSAGE_MISSING",
+-             "FixMessageFinding",
+-             "FixMessagePlugin",
+-             "checkFixMessages",
+-             "rowOf",
+-           ],
+-           "packages/lint/src/catalogue/freeze.ts": [
+-             "deepFreeze",
+-           ],
+-           "packages/lint/src/catalogue/row-types.ts": [
+-             "CatalogueRow",
+-             "CompilerFlag",
+-             "CompilerFlagNeed",
+-             "LintHost",
+-             "RuleNeeds",
+-           ],
+-           "packages/lint/src/catalogue/rows/naming.ts": [
+-             "NAMING_OPTIONS",
+-           ],
+-           "packages/lint/src/catalogue/strict-boolean.ts": [
+-             "STRICT_BOOLEAN_OPTIONS",
+-           ],
+-           "packages/lint/src/check-defaults.ts": [
+-             "CHECK_DEFAULTS",
+-           ],
+-           "packages/lint/src/compiler-flags.ts": [
+-             "CompilerFlags",
+-             "FlagFilteredEntries",
+-             "LeftOutRule",
+-             "filterByCompilerFlags",
+-           ],
+-           "packages/lint/src/internal/define-row.ts": [
+-             "defineRow",
+-           ],
+-           "packages/lint/src/kit/ast.ts": [
+-             "NodeRecord",
+-           ],
+-           "packages/lint/src/kit/core-callee.ts": [
+-             "CoreCallee",
+-           ],
+-           "packages/lint/src/kit/cross-file-hints.ts": [
+-             "RuleHints",
+-           ],
+-           "packages/lint/src/kit/undeclared-uses.ts": [
+-             "UndeclaredUse",
+-             "findUndeclaredUses",
+-           ],
+-           "packages/lint/src/limits.ts": [
+-             "DEFAULT_RECOMMENDED_COMPLEXITY",
+-             "DEFAULT_RECOMMENDED_MAX_DEPTH",
+-             "DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION",
+-             "DEFAULT_STRICT_COMPLEXITY",
+-             "DEFAULT_STRICT_MAX_DEPTH",
+-             "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION",
+-           ],
+-           "packages/lint/src/mapping.ts": [
+-             "GENERATED_NAMES",
+-             "KNOWN_NAMES",
+-             "MAPPING",
+-             "MAPPING_HASH",
+-           ],
+-           "packages/lint/src/mapping/entry-types.ts": [
+-             "Confidence",
+-             "FixKind",
+-             "GeneratedModuleID",
+-             "GeneratedName",
+-             "GroupID",
+-             "GuideAnchor",
+-             "KnownName",
+-             "MappingEntry",
+-             "RuleID",
+-             "SiteOutcome",
+-             "TargetPackage",
+-           ],
+-           "packages/lint/src/mapping/site-keys.ts": [
+-             "MESSAGE_KEYS",
+-             "MESSAGE_KEY_WINS",
+-           ],
+-           "packages/lint/src/presets.ts": [
+-             "FlatConfigEntry",
+-             "PLUGIN_PREFIX",
+-             "PresetRules",
+-             "YagniPlugin",
+-             "plugin",
+-             "presets",
+-           ],
+-           "packages/lint/src/presets/borrowed.ts": [
+-             "BorrowedRule",
+-             "borrowed",
+-           ],
+-           "packages/lint/src/repo/repo-configs.ts": [
+-             "RepoConfigs",
+-             "RepoSettings",
+-             "changedHints",
+-             "gateBlocks",
+-             "repoConfigsFor",
+-             "rootBlocks",
+-           ],
+-           "packages/lint/src/repo/rule-blocks.ts": [
+-             "HostBlock",
+-             "InternalGate",
+-             "InternalLevel",
+-             "InternalSetting",
+-             "RuleRow",
+-           ],
+-           "packages/lint/src/repo/scopes.ts": [
+-             "RepoLayout",
+-             "Scope",
+-             "ScopeRef",
+-             "Scopes",
+-             "scopeRef",
+-           ],
+-           "packages/lint/src/rules/migrate-combinators/call-spec.ts": [
+-             "callSpecOf",
+-           ],
+-           "packages/lint/src/rules/migrate-combinators/query-parts.ts": [
+-             "CallSpec",
+-             "TextOf",
+-           ],
+-           "packages/lint/src/rules/no-conflicting-dep-names/conflicts.ts": [
+-             "DepDeclaration",
+-             "DepNameConflict",
+-             "findConflictingDepNames",
+-           ],
+-           "packages/lint/src/types.ts": [
+-             "BetterEffectLintPlugin",
+-             "QualifiedRuleName",
+-             "RuleMeta",
+-             "RuleModule",
+-             "RuleName",
+-             "RuleOptions",
+-             "Severity",
+-           ],
+-           "packages/schedule/src/attempt.ts": [
+-             "AttemptEvent",
+-             "AttemptPosition",
+-           ],
+-           "packages/schedule/src/breaker-record.ts": [
+-             "BreakerRecord",
+-           ],
+-           "packages/schedule/src/breaker.ts": [
+-             "BREAKER_DEFAULTS",
+-             "BreakerOptions",
+-             "CircuitOpen",
+-             "breaker",
+-           ],
+-           "packages/schedule/src/policies.ts": [
+-             "DEFAULT_EXPONENTIAL_FACTOR",
+-             "DEFAULT_EXPONENTIAL_MAX_DELAY",
+-             "ExponentialOptions",
+-             "JitterRange",
+-             "exponential",
+-             "jitter",
+-             "maxElapsed",
+-           ],
+-           "packages/schedule/src/retry.ts": [
+-             "DEFAULT_RETRY_AFTER",
+-             "RetryOptions",
+-             "RetrySafe",
+-             "retry",
+-           ],
+-           "packages/schema/src/decode-json.ts": [
+-             "decodeJSON",
+-           ],
+-           "packages/schema/src/decode.ts": [
+-             "Decoder",
+-             "decode",
+-           ],
+-           "packages/schema/src/encode-json.ts": [
+-             "encodeJSON",
+-           ],
+-           "packages/schema/src/encode.ts": [
+-             "Encoder",
+-             "codec",
+-             "encode",
+-           ],
+-           "packages/schema/src/json-schema.ts": [
+-             "jsonSchema",
+-           ],
+-           "packages/schema/src/parse-error.ts": [
+-             "ParseError",
+-             "formatIssues",
+-           ],
+-           "packages/schema/src/types.ts": [
+-             "FormatIssuesOptions",
+-             "InferInput",
+-             "InferOutput",
+-             "Issue",
+-             "JSONSchemaDocument",
+-             "JSONSchemaOptions",
+-             "JSONSchemaTarget",
+-             "StandardIssue",
+-             "StandardJSONSchema",
+-             "StandardJSONSchemaOptions",
+-             "StandardPathSegment",
+-             "StandardResult",
+-             "StandardSchema",
+-           ],
+-           "packages/sql-pg/src/airlock/classify.ts": [
+-             "toDatabaseFailure",
+-           ],
+-           "packages/sql-pg/src/airlock/failures.ts": [
+-             "ClassifyOptions",
+-             "CommitOutcomeUnknown",
+-             "ConnectionFailed",
+-             "ConstraintFields",
+-             "ConstraintKind",
+-             "ConstraintViolation",
+-             "ConstraintViolationFields",
+-             "DatabaseError",
+-             "DatabaseFailure",
+-             "DatabaseFailureFields",
+-             "DatabaseFailureJSON",
+-             "DatabaseTimeout",
+-             "Deadlock",
+-             "SerializationFailure",
+-             "UniqueViolation",
+-           ],
+-           "packages/sync/src/channel.ts": [
+-             "CHANNEL_DEFAULTS",
+-             "Channel",
+-             "ChannelOptions",
+-             "CloseOptions",
+-             "HandOff",
+-             "Item",
+-             "Overflow",
+-             "ReceiveOptions",
+-             "Receiver",
+-             "SendOptions",
+-             "Sender",
+-             "TryReceiveAllOptions",
+-             "channel",
+-           ],
+-           "packages/sync/src/gate.ts": [
+-             "GATE_DEFAULTS",
+-             "Gate",
+-             "GateOptions",
+-             "GateWaitOptions",
+-             "gate",
+-           ],
+-           "packages/sync/src/semaphore.ts": [
+-             "AcquireOptions",
+-             "DEFAULT_PERMITS",
+-             "Permit",
+-             "Semaphore",
+-             "semaphore",
+-           ],
+-           "packages/sync/src/task-map.ts": [
+-             "DEFAULT_IF_BUSY",
+-             "TaskMap",
+-             "TaskRunOptions",
+-             "WhenEmptyOptions",
+-             "taskMap",
+-           ],
+-           "packages/sync/src/task-slot.ts": [
+-             "TaskSlot",
+-             "taskSlot",
+-           ],
+-           "packages/sync/src/topic.ts": [
+-             "PublishOptions",
+-             "Subscription",
+-             "TOPIC_DEFAULTS",
+-             "Topic",
+-             "TopicOptions",
+-             "topic",
+-           ],
+-           "packages/test/src/expect.ts": [
+-             "TestAssertionError",
+-             "assertFailure",
+-             "assertOk",
+-           ],
+-           "packages/test/src/fake-deps.ts": [
+-             "FakeDepsInput",
+-             "Unimplemented",
+-             "fakeDeps",
+-           ],
+-           "packages/test/src/fake-ids.ts": [
+-             "FakeIdsOptions",
+-             "fakeIds",
+-           ],
+-           "packages/test/src/fake-random.ts": [
+-             "FakeRandomOptions",
+-             "fakeRandom",
+-           ],
+-           "packages/wire/src/background.ts": [
+-             "BackgroundOptions",
+-           ],
+-           "packages/wire/src/error-reporter.ts": [
+-             "ErrorReporter",
+-           ],
+-           "packages/wire/src/wire.ts": [
+-             "BadInputs",
+-             "Factories",
+-             "FactoryContext",
+-             "FactoryError",
+-             "FactoryRecord",
+-             "InputOf",
+-             "WIRE_DEFAULTS",
+-             "WireErrors",
+-             "WireInputError",
+-             "WireOptions",
+-             "WireResult",
+-             "WiredDeps",
+-             "Wiring",
+-             "wire",
+-           ],
+-         },
+-       },
+-     ],
+    },
+    {
+      "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+```
+
+codeFrame (error 1):
+
+```text
+146 |     const found = rowOf(MODULE_STATE);
+147 |     expect(found?.host).toStrictEqual(['eslint']);
+148 |     expect(found?.internal).toStrictEqual([
+    |                             ^
+149 |       {
+150 |         gate: 'root',
+```
+
+### [F02] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-1] a private constant with a readonly type, as const or a plain regular expression is accepted
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-1\] a private constant with a readonly type, as const or a plain regular expression is accepted'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-1] a private constant with a readonly type, as const or a plain regular expression is accepted",
+  "status": "fail",
+  "duration": 49,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "const NAMES: readonly string[] = ['a'];: expected [ [ 'unfrozenLiteral', 1, 34 ] ] to strictly equal []",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 47,
+        "column": 57,
+        "method": "expectReports"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 47
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   [
++     "unfrozenLiteral",
++     1,
++     34,
++   ],
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+45 |   ...expected: readonly Expected[]
+46 | ): void {
+47 |   expect(reportsOf(code, SAMPLE_FILE, published), code).toStrictEqual(
+   |                                                         ^
+48 |     expected.map((entry) => positionOf(code, entry)),
+49 |   );
+```
+
+### [F03] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-3] a type that is readonly at every level accepts the outer and the inner literals
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-3\] a type that is readonly at every level accepts the outer and the inner literals'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-3] a type that is readonly at every level accepts the outer and the inner literals",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "const X: readonly string[] = ['a'];: expected [ [ 'unfrozenLiteral', 1, 30 ] ] to strictly equal []",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 47,
+        "column": 57,
+        "method": "expectReports"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 47
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   [
++     "unfrozenLiteral",
++     1,
++     30,
++   ],
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+45 |   ...expected: readonly Expected[]
+46 | ): void {
+47 |   expect(reportsOf(code, SAMPLE_FILE, published), code).toStrictEqual(
+   |                                                         ^
+48 |     expected.map((entry) => positionOf(code, entry)),
+49 |   );
+```
+
+### [F04] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-5] a type that the rule does not see protects nothing, and a declared type wins over as const
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-5\] a type that the rule does not see protects nothing, and a declared type wins over as const'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-5] a type that the rule does not see protects nothing, and a declared type wins over as const",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "const X: readonly Row[] = [{ n: 1 }];: expected [ [ 'unfrozenLiteral', 1, 27 ] ] to strictly equal [ [ 'unfrozenLiteral', 1, 28 ] ]",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 47,
+        "column": 57,
+        "method": "expectReports"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 47
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    [
+      "unfrozenLiteral",
+      1,
+-     28,
++     27,
+    ],
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+45 |   ...expected: readonly Expected[]
+46 | ): void {
+47 |   expect(reportsOf(code, SAMPLE_FILE, published), code).toStrictEqual(
+   |                                                         ^
+48 |     expected.map((entry) => positionOf(code, entry)),
+49 |   );
+```
+
+### [F05] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-7] as const protects elements, properties and spreads, and stops at ??, a conditional, a call and satisfies
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-7\] as const protects elements, properties and spreads, and stops at \?\?, a conditional, a call and satisfies'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-7] as const protects elements, properties and spreads, and stops at ??, a conditional, a call and satisfies",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "const X = <const>[[1]];: expected [ [ 'unfrozenLiteral', 1, 18 ] ] to strictly equal []",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 47,
+        "column": 57,
+        "method": "expectReports"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 47
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   [
++     "unfrozenLiteral",
++     1,
++     18,
++   ],
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+45 |   ...expected: readonly Expected[]
+46 | ): void {
+47 |   expect(reportsOf(code, SAMPLE_FILE, published), code).toStrictEqual(
+   |                                                         ^
+48 |     expected.map((entry) => positionOf(code, entry)),
+49 |   );
+```
+
+### [F06] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-8] the fix writes as const or a freeze on a private constant, and a second run changes nothing
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-8\] the fix writes as const or a freeze on a private constant, and a second run changes nothing'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-8] the fix writes as const or a freeze on a private constant, and a second run changes nothing",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "const X = ['a', 'b'];\nfunction show() { return X.join('-'); }: expected 'const X = Object.freeze([\\'a\\', \\'b\\'…' to be 'const X = [\\'a\\', \\'b\\'] as const;\\nf…' // Object.is equality",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 70,
+        "column": 51,
+        "method": "expectRewrites"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 70
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- const X = ['a', 'b'] as const;
++ const X = Object.freeze(['a', 'b']);
+  function show() { return X.join('-'); }
+```
+
+codeFrame (error 1):
+
+```text
+68 | function expectRewrites(table: readonly Rewrite[], published: readonly string[]): void {
+69 |   for (const [source, expected] of table) {
+70 |     expect(applyFixes(source, published), source).toBe(expected);
+   |                                                   ^
+71 |     expect(applyFixes(expected, published), expected).toBe(expected);
+72 |     expect(reportsOf(expected, SAMPLE_FILE, published), expected).toStrictEqual([]);
+```
+
+### [F07] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-9] a use that the narrower type can break, a write or a mutable type gets one message and no fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-9\] a use that the narrower type can break, a write or a mutable type gets one message and no fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-9] a use that the narrower type can break, a write or a mutable type gets one message and no fix",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "includes: expected [ [ 'unfrozenLiteral', true, …(1) ] ] to strictly equal [ [ 'unfrozenLiteral', false, …(1) ] ]",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 328,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 328
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    [
+      "unfrozenLiteral",
+-     false,
+-     "Any caller can change this module-level object or array. Fix: give it a type that is `readonly` at every level. No mechanical fix applies here",
++     true,
++     "Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>",
+    ],
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+326 |     ];
+327 |     for (const [label, source, action] of rows) {
+328 |       expect(messagesOf(source), label).toStrictEqual([
+    |                                         ^
+329 |         ['unfrozenLiteral', false, `${LITERAL}${action}${NO_FIX}`],
+330 |       ]);
+```
+
+### [F08] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-10] each message of a private constant names one action, and the published texts stay
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-10\] each message of a private constant names one action, and the published texts stay'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-10] each message of a private constant names one action, and the published texts stay",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ [ 'unfrozenLiteral', true, …(1) ] ] to strictly equal [ [ 'unfrozenLiteral', true, …(1) ] ]",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 335,
+        "column": 42,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 335
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    [
+      "unfrozenLiteral",
+      true,
+-     "Any caller can change this module-level object or array. Fix: add `as const`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>",
++     "Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>",
+    ],
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+333 | 
+334 |   it('[MS-4590-10] each message of a private constant names one action, and the published texts stay', () => {
+335 |     expect(messagesOf('const X = [1];')).toStrictEqual([
+    |                                          ^
+336 |       ['unfrozenLiteral', true, `${LITERAL}${ADD_CONST}${FIX_COMMAND}`],
+337 |     ]);
+```
+
+### [F09] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-13] a name is published only in its listed file, and a static field counts with its class
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-13\] a name is published only in its listed file, and a static field counts with its class'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-13] a name is published only in its listed file, and a static field counts with its class",
+  "status": "fail",
+  "duration": 6,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ [ 'unfrozenLiteral', 1, 41 ] ] to strictly equal []",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 400,
+        "column": 75,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 400
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   [
++     "unfrozenLiteral",
++     1,
++     41,
++   ],
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+398 |     expect(reportsOf(code, LISTED, ['NAMES'], LISTED)).toStrictEqual([report]);
+399 |     expect(reportsOf(code, `repo/${LISTED}`, ['NAMES'], LISTED)).toStrictEqual([report]);
+400 |     expect(reportsOf(code, 'packages/b/src/index.ts', ['NAMES'], LISTED)).toStrictEqual([]);
+    |                                                                           ^
+401 |     expect(reportsOf(code, `x${LISTED}`, ['NAMES'], LISTED)).toStrictEqual([]);
+402 |     expectReports(code, ['OTHER']);
+```
+
+### [F10] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-14] as const counts only as an assertion, and a non-null assertion stays opaque
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-14\] as const counts only as an assertion, and a non-null assertion stays opaque'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-14] as const counts only as an assertion, and a non-null assertion stays opaque",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "const X = { a: 1 } as /* kept */ const;: expected [ [ 'unfrozenLiteral', 1, 11 ] ] to strictly equal []",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 47,
+        "column": 57,
+        "method": "expectReports"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 47
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   [
++     "unfrozenLiteral",
++     1,
++     11,
++   ],
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+45 |   ...expected: readonly Expected[]
+46 | ): void {
+47 |   expect(reportsOf(code, SAMPLE_FILE, published), code).toStrictEqual(
+   |                                                         ^
+48 |     expected.map((entry) => positionOf(code, entry)),
+49 |   );
+```
+
+### [F11] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-15] the program that the fix writes compiles, and as const beside includes does not
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-15\] the program that the fix writes compiles, and as const beside includes does not'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-15] the program that the fix writes compiles, and as const beside includes does not",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'const NAMES = Object.freeze([\\'a\\', \\…' to be 'const NAMES = [\\'a\\', \\'b\\'] as const…' // Object.is equality",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 430,
+        "column": 22,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 430
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- const NAMES = ['a', 'b'] as const;
+- const LIMITS = { min: 1, max: 9 } as const;
++ const NAMES = Object.freeze(['a', 'b']);
++ const LIMITS = Object.freeze({ min: 1, max: 9 });
+  export function show(n: number): string {
+    const over = n > LIMITS.max || LIMITS.min * 2 >= n;
+    return NAMES.join('-') + String(over) + String(LIMITS.min + n);
+  }
+```
+
+codeFrame (error 1):
+
+```text
+428 |     const source = `const NAMES = ['a', 'b'];\nconst LIMITS = { min: 1, max: 9 };\n${uses}`;
+429 |     const repaired = applyFixes(source, []);
+430 |     expect(repaired).toBe(
+    |                      ^
+431 |       `const NAMES = ['a', 'b'] as const;\nconst LIMITS = { min: 1, max: 9 } as const;\n${uses}`,
+432 |     );
+```
+
+### [F12] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-16] a value of a readonly name hides nothing, and a local type of that name hides a collection type
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-16\] a value of a readonly name hides nothing, and a local type of that name hides a collection type'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-16] a value of a readonly name hides nothing, and a local type of that name hides a collection type",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "const ReadonlyArray = 1;\nconst X: ReadonlyArray<string> = ['a'];: expected [ [ 'unfrozenLiteral', 2, 34 ] ] to strictly equal []",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 47,
+        "column": 57,
+        "method": "expectReports"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 47
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   [
++     "unfrozenLiteral",
++     2,
++     34,
++   ],
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+45 |   ...expected: readonly Expected[]
+46 | ): void {
+47 |   expect(reportsOf(code, SAMPLE_FILE, published), code).toStrictEqual(
+   |                                                         ^
+48 |     expected.map((entry) => positionOf(code, entry)),
+49 |   );
+```
+
+### [F13] test/lint-rules/module-state-readonly.spec.ts :: no-module-state on readonly constants > [MS-4590-17] a regular expression inside a published literal needs its own freeze
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-readonly.spec.ts' --testNamePattern 'no-module-state on readonly constants > \[MS-4590-17\] a regular expression inside a published literal needs its own freeze'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-readonly.spec.ts",
+  "project": "rstest",
+  "fullName": "no-module-state on readonly constants > [MS-4590-17] a regular expression inside a published literal needs its own freeze",
+  "status": "fail",
+  "duration": 6,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ [ 'unfrozenRegex', true, …(1) ] ]",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-readonly.spec.ts",
+        "line": 460,
+        "column": 87,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-readonly.spec.ts",
+      "line": 460
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   [
+-     "unfrozenRegex",
+-     true,
+-     "Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>",
+-   ],
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+458 |   it('[MS-4590-17] a regular expression inside a published literal needs its own freeze', () => {
+459 |     const published = ['X'];
+460 |     expect(messagesOf('export const X = Object.freeze({ word: /a+/u });', published)).toStrictEqual(
+    |                                                                                       ^
+461 |       [['unfrozenRegex', true, `${REGEX}${FIX_COMMAND}`]],
+462 |     );
+```
+
+### [F14] test/lint-rules/module-state-report.spec.ts :: module-state-report > [MR-05] the report has an Nx target
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-report.spec.ts' --testNamePattern 'module-state-report > \[MR-05\] the report has an Nx target'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-report.spec.ts",
+  "project": "rstest",
+  "fullName": "module-state-report > [MR-05] the report has an Nx target",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { executor: 'nx:run-commands', …(3) } to match object { cache: false, …(2) }\n(2 matching properties omitted from actual)",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-report.spec.ts",
+        "line": 174,
+        "column": 7,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-report.spec.ts",
+      "line": 174
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -2,8 +2,8 @@
+    "cache": false,
+    "dependsOn": [
+      "^build",
+    ],
+    "options": {
+-     "command": "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --public-exports tools/scripts/changed-lint-public.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
++     "command": "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
+    },
+  }
+```
+
+codeFrame (error 1):
+
+```text
+172 |     expect(
+173 |       jsonValue('packages/tools/lint-rules/project.json', 'targets', 'module-state'),
+174 |     ).toMatchObject({
+    |       ^
+175 |       cache: false,
+176 |       dependsOn: ['^build'],
+```
+
+### [F15] test/lint-rules/module-state-report.spec.ts :: module-state-report > [MR-4590-1] --fix on a tree that publishes nothing writes as const on a joined list and leaves an exported constant
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-rules/module-state-report.spec.ts' --testNamePattern 'module-state-report > \[MR-4590-1\] --fix on a tree that publishes nothing writes as const on a joined list and leaves an exported constant'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-rules/module-state-report.spec.ts",
+  "project": "rstest",
+  "fullName": "module-state-report > [MR-4590-1] --fix on a tree that publishes nothing writes as const on a joined list and leaves an exported constant",
+  "status": "fail",
+  "duration": 333,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(2) ] to strictly equal [ …(4) ]",
+      "topFrame": {
+        "file": "test/lint-rules/module-state-report.spec.ts",
+        "line": 406,
+        "column": 36,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-rules/module-state-report.spec.ts",
+      "line": 406
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "fixed: packages/alpha/src/one.ts",
+-   "packages/alpha/src/one.ts:5:23 unfrozenLiteral Any caller can change this module-level object or array. Fix: give it a type that is `readonly` at every level. No mechanical fix applies here",
+-   "alpha: 1",
+-   "total: 1",
++   "total: 0",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+404 |     const result = runScript(['--root', root, '--fix'], WORKSPACE);
+405 |     expect(result.status, result.stderr).toBe(0);
+406 |     expect(linesOf(result.stdout)).toStrictEqual([
+    |                                    ^
+407 |       `fixed: ${FIRST}`,
+408 |       `${FIRST}:5:23 unfrozenLiteral Any caller can change this module-level object or array. Fix: give it a type that is \`readonly\` at every level. No mechanical fix applies here`,
+```
+

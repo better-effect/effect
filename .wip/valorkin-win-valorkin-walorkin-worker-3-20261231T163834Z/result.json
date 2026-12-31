@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261231T163834Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED for #4590: 22 new cases, 17 of them fail on a stub or on today's behaviour and 5 are regression cases. MR-05, MR-19, BR-1, MSI-05 and MSI-12 fail too.",
+  "verification": "Read inputs/test-report-r2.md (8 specs, run with these edits on f09340cd). AC1: MS-4590-1, a private readonly list: expected no report, got unfrozenLiteral. AC2: MS-4590-17, published nested regex: expected unfrozenRegex, got none; MS-4590-2 passes. AC3: MS-4590-5, 8, 9, 10, 15 and MR-4590-1: got today's freeze fix and texts. AC4: MS-4590-12 and MS-4590-16. AC5: MS-4590-4 passes. AC6: MS-4590-11 passes. AC7: the full check did not run. AC8: module-state-root.spec.ts, 4 passed. Also failing: MS-4590-3, 7, 13, 14, MR-05, MR-19, MR-4590-2, MR-4590-3, BR-1, MSI-05, MSI-12 on assertions; MSI-4590-1 and 2 on NotImplemented. After that run one edit: an `as const` and a line wrap in module-state-report.spec.ts, to clear the one lint error (no-unsafe-assignment) of the lint and changed-lint logs; no run followed it.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "f09340cd5b528f05bb759ec6c7b56dc732a41f05",
+    "message": "test(lint): no-module-state readonly constants red"
+  },
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/actualized.md"
+    },
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "open-pr",
+      "draft": true,
+      "bodyFile": "bodies/pr.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md"
+    ],
+    "offPath": []
+  }
+}

@@ -1,0 +1,4 @@
+HEAD:packages/tools/lint-rules/test/module-state-arguments.spec.ts
+HEAD:packages/tools/lint-rules/test/module-state-io.spec.ts
+HEAD:packages/tools/repo-checks/test/lint-rules/module-state-readonly.spec.ts
+HEAD:packages/tools/repo-checks/test/lint-rules/module-state-report.spec.ts

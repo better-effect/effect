@@ -1,0 +1,3 @@
+RED scope (DL-423): allowed by the approved red-files list of #4590:
+tools/lint-local/no-module-state.ts
+RED scope (Q42, Q43): all files changed since c251095 are in scope
