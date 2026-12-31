@@ -173,7 +173,7 @@ describe('check: generated airlocks against the latest template', () => {
   });
 
   it(
-    '[ATD-1538-1] the message names both versions and holds no command',
+    '[ATD-1538-1] [regression] the message names both versions and holds no command',
     async () => {
       const dir = await makeProject({ ...BASE, [FILE]: EDITED });
       const found = await valueOfOp(checkAirlockTemplates(await projectInfo(dir), realPorts));

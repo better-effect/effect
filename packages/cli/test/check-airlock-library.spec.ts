@@ -261,7 +261,7 @@ describe('checks for an airlock library', () => {
     ]);
   });
 
-  it('[CAL-1538-1] the warning for a workspace path with special characters names the file and holds no command', async () => {
+  it('[CAL-1538-1] [regression] the warning for a workspace path with special characters names the file and holds no command', async () => {
     for (const parent of ['shared libs', 'a # b', "team's", '-team'] as const) {
       const file = `${parent}/airlocks/src/unknown.ts`;
       const world = fakeWorld({ files: { [`/p/${file}`]: OLD_VERSION_LINE + SLEEPS } });
