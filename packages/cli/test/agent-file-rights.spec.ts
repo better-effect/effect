@@ -216,7 +216,9 @@ describe('access rights of agent files', () => {
       expect(stopped?.cause).toBe(error);
       expect(textOf(root, 'CLAUDE.md')).toBe(RULES);
       expect(removed).toStrictEqual([]);
-      if (competing) expect(readFileSync(created[0]!, 'utf8')).toBe(sentinel);
+      const [temp] = created;
+      expect(temp).toBeDefined();
+      if (competing && temp !== undefined) expect(readFileSync(temp, 'utf8')).toBe(sentinel);
     }
   });
 
