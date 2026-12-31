@@ -96,7 +96,7 @@ const refusing = (isRefused: (path: string) => boolean): Partial<Fs> => ({
 });
 
 describe('init agent files', () => {
-  it('[IAF-01] a Claude Code project gets one section and the skill, and no AGENTS.md', async () => {
+  it('[IAF-01] [regression] a Claude Code project gets one section and the skill, and no AGENTS.md', async () => {
     const root = folderWith({ '.claude/settings.json': '{}' });
     const { lines, stopped } = await init(root);
     expect(harnessLines(lines)).toStrictEqual(['init: harness = claude-code (evidence: .claude)']);
@@ -118,7 +118,7 @@ describe('init agent files', () => {
     expectPackagedSkill(root, CLAUDE_SKILL);
   });
 
-  it('[IAF-02] the text of an existing agent file stays and a second run changes nothing', async () => {
+  it('[IAF-02] [regression] the text of an existing agent file stays and a second run changes nothing', async () => {
     const forms = [
       { before: '# Team\n\nOur rules', gap: '\n\n', eol: '\n' },
       { before: '# Team\n', gap: '\n', eol: '\n' },
@@ -143,7 +143,7 @@ describe('init agent files', () => {
     }
   });
 
-  it('[IAF-03] an old section is replaced in its place', async () => {
+  it('[IAF-03] [regression] an old section is replaced in its place', async () => {
     const root = folderWith({
       'CLAUDE.md': `# Team\n\n${START}\nold text\n${END}\n\nMore rules\n`,
     });
@@ -156,7 +156,7 @@ describe('init agent files', () => {
     expect(textOf(root, 'CLAUDE.md')).toBe(`# Team\n\n${section}\nMore rules\n`);
   });
 
-  it('[IAF-04] a project with no harness gets no agent file and one note', async () => {
+  it('[IAF-04] [regression] a project with no harness gets no agent file and one note', async () => {
     const root = folderWith({ 'package.json': '{}' });
     const { lines, stopped } = await init(root);
     expect(harnessLines(lines)).toStrictEqual([NOT_FOUND]);
@@ -166,7 +166,7 @@ describe('init agent files', () => {
     expect(textOf(root, '.gitignore')).toBe('be-check.jsonl\n');
   });
 
-  it('[IAF-05] file evidence wins over a harness program in PATH', async () => {
+  it('[IAF-05] [regression] file evidence wins over a harness program in PATH', async () => {
     const root = folderWith({ 'GEMINI.md': '' });
     const bin = folderWith({ claude: '' });
     const { lines } = await init(root, {}, bin);
@@ -185,7 +185,7 @@ describe('init agent files', () => {
     expectPackagedSkill(root, GEMINI_SKILL);
   });
 
-  it('[IAF-06] Cursor and Codex projects get their own skill folder, also on a second run', async () => {
+  it('[IAF-06] [regression] Cursor and Codex projects get their own skill folder, also on a second run', async () => {
     const cursor = folderWith({ '.cursor/rules.md': '', 'AGENTS.md': '' });
     const cursorLine = 'init: harness = cursor (evidence: .cursor)';
     const first = await init(cursor);
@@ -225,7 +225,7 @@ describe('init agent files', () => {
     expectPackagedSkill(codex, CODEX_SKILL);
   });
 
-  it('[IAF-07] broken markers and the skill of a user keep their bytes', async () => {
+  it('[IAF-07] [regression] broken markers and the skill of a user keep their bytes', async () => {
     const broken = [
       `# Team\n${START}\nmine\n`,
       `${END}\nmine\n${START}\n`,
@@ -247,7 +247,7 @@ describe('init agent files', () => {
     expect(textOf(own, CLAUDE_SKILL)).toBe('my own skill\n');
   });
 
-  it('[IAF-08] an agent file that is not UTF-8 keeps its bytes', async () => {
+  it('[IAF-08] [regression] an agent file that is not UTF-8 keeps its bytes', async () => {
     const bytes = Uint8Array.from([0x23, 0x20, 0xff, 0xfe, 0x0a]);
     const root = folderWith({ 'CLAUDE.md': bytes });
     const { lines, stopped } = await init(root);
@@ -256,7 +256,7 @@ describe('init agent files', () => {
     expect([...readFileSync(join(root, 'CLAUDE.md'))]).toStrictEqual([...bytes]);
   });
 
-  it('[IAF-09] a link in the project is followed and a link out of it is kept', async () => {
+  it('[IAF-09] [regression] a link in the project is followed and a link out of it is kept', async () => {
     const inside = folderWith({ 'AGENTS.md': '# Team\n' });
     symlinkSync('AGENTS.md', join(inside, 'CLAUDE.md'));
     const followed = await init(inside);
@@ -280,7 +280,7 @@ describe('init agent files', () => {
     expect(treeOf(shared)).toStrictEqual(['notes.md']);
   });
 
-  it('[IAF-10] a failed write or probe stops the stage and is never "not detected"', async () => {
+  it('[IAF-10] [regression] a failed write or probe stops the stage and is never "not detected"', async () => {
     const root = folderWith({ 'CLAUDE.md': '# Team\n' });
     const full: Partial<Fs> = {
       rename: async () => Promise.reject(new RangeError('disk full')),
@@ -305,7 +305,7 @@ describe('init agent files', () => {
     expect(existsSync(join(other, 'CLAUDE.md'))).toBe(false);
   });
 
-  it('[IAF-11] a PATH folder that cannot be read is skipped', async () => {
+  it('[IAF-11] [regression] a PATH folder that cannot be read is skipped', async () => {
     const root = folderWith({});
     const locked = folderWith({ claude: '' });
     const bin = folderWith({ gemini: '' });

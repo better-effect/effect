@@ -25,12 +25,12 @@ afterEach(() => {
 });
 
 describe('agent skill', () => {
-  it('[ASG-01] the committed skill matches the agent guide', () => {
+  it('[ASG-01] [regression] the committed skill matches the agent guide', () => {
     const result = syncAgentSkill(GUIDE, SKILL, 'check');
     expect(result.kind === 'failure' ? result.error.message : result.kind).toBe('ok');
   });
 
-  it('[ASG-02] the skill has front matter, one section, absolute links and no audit @DL-31', () => {
+  it('[ASG-02] [regression] the skill has front matter, one section, absolute links and no audit @DL-31', () => {
     const result = renderAgentSkill(SMALL_GUIDE, 'guide.md');
     const text = result.kind === 'ok' ? result.value : result.kind;
     const lines = text.split('\n');
@@ -50,14 +50,14 @@ describe('agent skill', () => {
     ]);
   });
 
-  it('[ASG-03] a guide with no audit heading is an error that names the file', () => {
+  it('[ASG-03] [regression] a guide with no audit heading is an error that names the file', () => {
     const result = renderAgentSkill('# Agent guide\n', 'guide.md');
     expect(result.kind === 'failure' ? result.error.message : result.kind).toBe(
       'guide.md: the heading ## QG-10 audit is missing',
     );
   });
 
-  it('[ASG-04] a stale skill is an error that names the command', () => {
+  it('[ASG-04] [regression] a stale skill is an error that names the command', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'agent skill '));
     folders.push(folder);
     const skill = path.join(folder, 'SKILL.md');
