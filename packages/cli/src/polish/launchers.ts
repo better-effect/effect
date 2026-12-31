@@ -53,9 +53,8 @@ const HEADLESS: Readonly<Record<HarnessName, (prompt: string) => readonly string
 export function launcherFor(
   name: HarnessName,
   ports: Ports,
-  argsOf?: (prompt: string) => readonly string[],
-): PolishHarness;
-export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
+  argsOf: (prompt: string) => readonly string[] = HEADLESS[name],
+): PolishHarness {
   const program = HARNESS_PROGRAM[name];
   const run = async (
     args: readonly string[],
@@ -82,7 +81,7 @@ export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
     version: async () => (await run(['--version'], '.')).trim(),
     fix: async (request) => {
       const { signal } = request;
-      await run(HEADLESS[name](promptOf(request)), request.repo, signal);
+      await run(argsOf(promptOf(request)), request.repo, signal);
     },
   };
 }
