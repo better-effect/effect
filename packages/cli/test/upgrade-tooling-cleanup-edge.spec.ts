@@ -195,6 +195,7 @@ async function formattedFirst(tooling: readonly ToolingChange[]): Promise<readon
     [`${CWD}/pnpm-lock.yaml`]: 'lockfileVersion: 9\n',
     [`${CWD}/tsconfig.json`]: '{}',
     [`${CWD}/node_modules/.bin/oxfmt`]: '',
+    [`${CWD}/src/policies.ts`]: 'export const network = {} as const;\n',
   };
   const world = fakeWorld({ files });
   await valueOfOp(upgrade({ ...BASE, stages: stagesWith(tooling) }, world.ports));
