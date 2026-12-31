@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261231T165024Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Both findings of plan review round 11 are fixed. RED pins the measured digest of the mapping of main (#5708) with the CLI row, and the MC-25 case of the CLI spec checks the platform import and exactly one fallbackCliTree report. Base is 398542ed0a. The split and the GREEN part did not change.",
+  "verification": "The plan has a table with a user scenario, the expected result and the evidence for each acceptance criterion. Read: the issue, the round 11 verdict, the branch diff, and on origin/main mapping.ts, mapping-frozen.spec.ts, codemod.ts and codemod-rules.ts. inputs/plan-base-check.txt: exit code 0 on the old Base; it notes mapping-frozen.spec.ts and .oxlintrc.json as changed, and the plan covers both. inputs/test-report-r1.md: mapping-frozen.spec.ts on origin/main 398542ed0a with the mapping changes of the branch, 8 tests, 1 failed ([FM-08], expected); the log gives the digest 86aee15c09803c741e7faf7e9beb5904ece539dfcb9ab3745d466b9d8cc0a096. inputs/test-report-r1-2.md: the revised codemod-cli-tree.spec.ts on 2c81971656 with the run reader on, 5 tests, 1 failed (MC-25, as RED needs). inputs/test-report-r1-3.md: the same spec with the reader off, 5 tests, 0 failed. inputs/target-runs/r1-4-tools-changed-lint.log: exit code 1, 43 files, 1 finding, a partial message match in the draft of the new case; the plan now asks for toBe with the whole message. Not run: that toBe form in the CLI spec, the git merge of main, the source with the run code deleted, and the full check on the slice.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/worktree.md",
+        "missing": "How to measure on the merge of the issue branch with main when that merge has a conflict. The mapping rows of the branch were applied to origin/main instead."
+      }
+    ]
+  }
+}
