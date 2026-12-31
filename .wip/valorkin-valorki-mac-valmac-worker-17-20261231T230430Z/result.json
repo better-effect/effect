@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261231T230430Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 3 requests changes on #347. Both prior findings are resolved. One new AC10 defect was reproduced in five cases. The planned comment guard rewrites returned matches containing user notes that quote marker text or use an unknown id.",
+  "verification": "Read inputs/issue.md, earlier verdicts and answers, #1471, DL-121/236, the compat table, options, airlock and wire emitters, match-edge.ts, compose/rewrite.ts, report-model.ts, report.ts, upgrade/report-stage.ts, IE-03 and the pinned expectations. inputs/plan-base-check.txt exited 0. #5824 still allows the edits. Rebuilt GREEN from the plan because inputs/plan-proof.md says none. AC1–3 default options get markers, explicit options bypass them. CMC-01–04 passed, CLI F10–11 show marked wire. AC4–5 changed files list sorted known marks or a dash. F12 shows the empty section. AC6–7 repeated marks use one-based lines and table text for #1471. Reviewed the scanner and CMC exact text. AC9 failed reads should name the file without changing exit status. Reviewed attempt and SN-10. CMK/CMR not run. AC10 user comments must stop the switch. inputs/test-report-r1-2.md and inputs/test-runs/r1-2-1-codemod-compat-marks.spec.ts.log show 8/13 passed, including CMC-01–05. PROBE-1–5 moved comments and emitted a switch. CK-16 passed 11/11 and fixture gates 5/5. AC8 unchanged callers and gates, inputs/target-runs/r1-1 tools changed-lint 46 files 0 findings, r1-3 cli typecheck exit 0, r1-4 lint 262/18392 failed in 25/468 files, r1-5 cli 18/2941 failed in 11/267 files with old expectations including four timeouts, r1-6 quality gates 320/320 passed. Full check not run. Verdict has per-criterion evidence.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
