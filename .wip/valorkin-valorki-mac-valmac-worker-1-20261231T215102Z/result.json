@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261231T215102Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, 1 critical finding: NZC-151 expects the z.gte message for a string, so it fails on both hosts and GREEN can never pass it. The fix is MIN_LENGTH in place of MIN_BOUND. The round 1 finding on the parity fixture is fixed. With the planned GREEN source and that one word changed, all 488 cases of the three specs pass.",
+  "verification": "Read: the issue with its plan, the whole diff, the newest RED commit, the round 1 verdict, both RED READY comments, the gate logs and the test reports. inputs/test-report.md: the rule spec at 20516d18 has 409 tests and 128 failed, the same when merged with main; 126 are 'Output is incorrect' and 2 are NZC-151 with a wrong expected message. inputs/test-report-r1.md, as committed: parity 15 tests, 1 failed (the fixed tree); attributes 64 tests, 1 failed (none against fix). inputs/test-report-r1-2.md, with the planned GREEN source and NZC-151 corrected: 409, 64 and 15 tests, 0 failed. AC1: chained optional and default become the mini form in three hosts, shown by the parity spec. AC2: known bounds get a check and unknown bounds stay, shown by the NZC bound cases and the parity spec. AC3: a visible alias is used and a hidden or type-only helper gives no edit, shown by NZC-86 to 99, 120 to 122, 129, 131 and 132. AC4: pnpm check is a PR gate, not run here. AC5: the parity findings pass, but NZC-151 pins wrong report data, so it is not met. AC6: the attribute case fails now and passes with the planned row; RP-06 was not run here. The log of the red CI check Tools tests (shard-4) was not available.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md"
+    ],
+    "offPath": []
+  }
+}
