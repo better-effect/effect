@@ -200,7 +200,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
         );
     }
     expect(Object.keys(oxlintJSON('recommended').rules)).toHaveLength(69);
-    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(80);
+    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(81);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJSON(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',

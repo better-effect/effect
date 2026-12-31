@@ -64,6 +64,11 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
     code: "import { Option } from 'effect';\ndeclare const a: unknown;\nexport const r = Option.getOrNull(a);",
   },
   {
+    rule: 'migrate-rational',
+    messageId: 'autoFraction',
+    code: "import { Rational } from 'effect';\nconst total = Rational.sum(a, b);",
+  },
+  {
     rule: 'migrate-pipe',
     messageId: 'autoPipe',
     code: "import * as Effect from 'effect/Effect';\nx.pipe(Effect.map(f));",

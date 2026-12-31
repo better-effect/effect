@@ -89,6 +89,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'migrate-option': true,
   'migrate-pipe': true,
   'migrate-promise-interop': true,
+  'migrate-rational': true,
   'migrate-resources': true,
   'migrate-run': true,
   'migrate-schedule': true,
@@ -266,6 +267,10 @@ describe('lint public entry', () => {
     const names = [...union.matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1] ?? '');
     expect(names.length).toBeGreaterThan(0);
     expect(names.toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
+  });
+
+  it('[RAT-28] the plugin registers migrate-rational', () => {
+    expect(Object.keys(plugin.rules)).toContain('migrate-rational');
   });
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {

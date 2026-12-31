@@ -21,6 +21,7 @@
     "@better-effect/migrate-option": "ed69d1d594309d2d",
     "@better-effect/migrate-pipe": "ed69d1d594309d2d",
     "@better-effect/migrate-promise-interop": "ed69d1d594309d2d",
+    "@better-effect/migrate-rational": "ed69d1d594309d2d",
     "@better-effect/migrate-resources": "ed69d1d594309d2d",
     "@better-effect/migrate-run": "ed69d1d594309d2d",
     "@better-effect/migrate-schedule": "ed69d1d594309d2d",

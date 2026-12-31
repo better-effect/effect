@@ -113,6 +113,7 @@ describe('catalogue rows', () => {
       'migrate-gen',
       'migrate-resources',
       'migrate-logging',
+      'migrate-rational',
       'migrate-schema',
       'migrate-imports',
       'migrate-option',

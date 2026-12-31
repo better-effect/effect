@@ -60,6 +60,11 @@ const FIXTURES: readonly Fixture[] = [
     mark: GUARD,
     code: lines(EFFECT, 'Effect.promise(() => send(r));'),
   },
+  {
+    rule: 'migrate-rational',
+    mark: '',
+    code: lines("import { Rational } from 'effect';", 'const total = Rational.sum(a, b);'),
+  },
   { rule: 'migrate-resources', mark: GUARD, code: lines(EFFECT, 'Effect.ensuring(x, cleanup);') },
   {
     rule: 'migrate-run',
@@ -141,7 +146,7 @@ function addedWildcards(input: string, output: string): readonly string[] {
 }
 
 describe('migrate output writes named imports only', () => {
-  it('[MN-01] [regression] every migrate rule has a fixture', () => {
+  it('[MN-01] every migrate rule has a fixture', () => {
     expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toStrictEqual(
       MIGRATE_RULES.toSorted(),
     );
@@ -183,6 +188,7 @@ describe('migrate output writes named imports only', () => {
 
   for (const { rule, mark, code } of FIXTURES) {
     it(`[MN-03]${mark} ${rule} output has no wildcard import or export that the input lacked`, () => {
+      expect(Object.keys(pluginRules)).toContain(rule);
       const output = fixed([rule], code);
 
       expect(output).not.toBe(code);

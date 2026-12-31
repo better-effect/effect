@@ -82,6 +82,7 @@ const RULE_IDS: ReadonlySet<RuleID> = new Set<RuleID>([
   'migrate-resources',
   'migrate-logging',
   'migrate-option',
+  'migrate-rational',
   'migrate-schema',
 ]);
 
@@ -123,7 +124,66 @@ const DUAL_ALLOW_LIST: ReadonlySet<string> = new Set([
   'Layer.merge',
 ]);
 
+const RATIONAL_REWRITTEN: readonly string[] = [
+  'Rational',
+  'makeUnsafe',
+  'fromBigInt',
+  'sum',
+  'subtract',
+  'multiply',
+  'divideUnsafe',
+  'negate',
+  'abs',
+  'sign',
+  'equals',
+  'isZero',
+  'isLessThan',
+  'isLessThanOrEqualTo',
+  'isGreaterThan',
+  'isGreaterThanOrEqualTo',
+  'powUnsafe',
+  'nthRootUnsafe',
+];
+
+const RATIONAL_MANUAL: readonly string[] = [
+  'make',
+  'fromNumber',
+  'fromString',
+  'divide',
+  'pow',
+  'nthRoot',
+  'fromStringUnsafe',
+  'fromNumberUnsafe',
+  'toNumberUnsafe',
+  'format',
+  'fromBigDecimal',
+  'toBigDecimal',
+  'between',
+  'clamp',
+  'min',
+  'max',
+  'isInteger',
+  'isNegative',
+  'isPositive',
+  'isRational',
+  'sumAll',
+  'multiplyAll',
+  'Order',
+  'Equivalence',
+];
+
 describe('mapping table', () => {
+  it('[RAT-19] the rewritten Rational members have an automatic row and the other members have none', () => {
+    const rows = MAPPING.filter((entry) => entry.module === 'Rational');
+    expect([RATIONAL_REWRITTEN.length, RATIONAL_MANUAL.length]).toStrictEqual([18, 24]);
+    expect(
+      rows.map((entry) => `${entry.member}:${entry.fix}:${entry.rule}`).toSorted(),
+    ).toStrictEqual(
+      RATIONAL_REWRITTEN.map((member) => `${member}:auto:migrate-rational`).toSorted(),
+    );
+    expect(rows.filter((entry) => RATIONAL_MANUAL.includes(entry.member))).toStrictEqual([]);
+  });
+
   it('[mapping] covers every PR #55 Effect API', () => {
     expect(PR55_APIS.length).toBeGreaterThan(50);
     for (const api of PR55_APIS) {
