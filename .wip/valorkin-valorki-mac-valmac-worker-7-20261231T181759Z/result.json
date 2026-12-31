@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261231T181759Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amended #307 for plan review. RED can isolate the Git probe in the existing agent file spec and refreeze it without changing assertions or timeouts. The helper passed 11/11 on PR #5590. The proposed implementation passed 67/67 across four specs and changed-lint had zero findings.",
+  "verification": "Read #307, the gap, PR #5590, the saved RED logs and ignoreCheckReport. inputs/plan-base-check.txt exited 0 at fa25d0f6. The guide changes are below the audit boundary. Only schema tests/support changed up to cd74185d, the measured Base. inputs/changed-lint.txt found one ambient-clock violation in 13 files. inputs/target-runs/r1-3-tools-changed-lint.log reports 0 in 20 with the planned conversion. inputs/test-report-r1.md reports 11/11 on head with the helper. inputs/test-report-r1-2.md reports 11/11, 15/15, 13/13 and 28/28 with planned source. Saved gate-2-red-proof-2/3 logs show 4/4 and 21/21 for generator and tools.\n1 Claude upgrade gets one section and skill, no AGENTS.md (IAF-01, DG-15).\n2 Existing rules survive two runs (IAF-02/03).\n3 No harness gives a note and only the report line (IAF-04).\n4 Maintainer needs all gates green. inputs/pr-checks.json shows only verdict-related failures on current head. New RED proof and full CI pending.\n5 File evidence wins over PATH, else readable program wins (IAF-05/11).\n6 Cursor stays Cursor on rerun, Codex and Gemini get their own skills (IAF-05/06).\n7 Unsafe text, user skills and outside links retain bytes (IAF-07–09).\n8 Failed probes/writes report causes, locked PATH skipped (IAF-10/11/14).\n9 Stale guide output names regeneration command (ASG-01–04).\n10 Unchanged callers retain behavior (prior init-stage 8/8 in issue, real Git suite needs CI).\n11 Private edits retain rights or leave file untouched (IAF-12–18).\n12 Undetected shared skill stays intact (IAF-19).\n13 Aborted writes preserve destination and cause, remove temp once or report failed cleanup (IAF-20/21, AW-03/07/09–11, UPAB-28).",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/gates/gates.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
