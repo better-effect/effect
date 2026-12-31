@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261231T145121Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on RED afaeee7ec. Three findings. The approved red-files block omits five paths rejected by CI, CFQ-14 masks hidden close instructions with owner mentions, and the label-race tests omit the retry. Return #5265 to plan for a complete RED list and fresh approval.",
+  "verification": "Read the approved round 14 plan, body history, RED READY rounds 4 and 5, earlier verdicts, both patches, changed tests and fixtures. inputs/test-report-r1.md shows all 97 close-finished cases throwing NotImplemented at afaeee7ec. At the earlier RED baseline 717504a0e, inputs/test-report-r1-2.md and inputs/test-report-r1-3.md show 84 job and 15 other NotImplemented failures plus four board AssertionErrors for seven jobs instead of eight. inputs/test-report.md shows the same 10 AssertionErrors in 144 cases on 2e15167d5 and its scratch merge with fd5a7edf8. CFB-42 observed only closeIssue, and CFB-43 recorded writes in 56 combinations. Existing consumers at 2e15167d5 passed all 110 cases in inputs/test-report-r1-4.md (31 stage-rebuild, 10 restore-batch, 43 tracker-contract, 26 tracker-modules). inputs/pr-checks.json and inputs/failed-logs/52908581305.log:317-333 identify tools:red-scope rejecting five paths against the prior RED-SHA. The round 5 handoff lists the same scaffold at the new RED commit. Compared PLAN READY rounds 10 and 14 with the gate's full-diff and newest-approved-list logic. The repaired plan and unpublished GREEN code were not run in this review.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
