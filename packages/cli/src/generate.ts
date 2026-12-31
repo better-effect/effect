@@ -19,6 +19,7 @@ import { unknownTemplate } from './templates/unknown.ts';
 import { hashRingTemplate } from './templates/hash-ring.ts';
 import { eventLogTemplate } from './templates/event-log.ts';
 import { bunSqliteTemplate } from './templates/bun-sqlite.ts';
+import { poolTemplate } from './templates/pool.ts';
 import { entityRegistryTemplate } from './templates/entity-registry.ts';
 import { withVersionLine } from './template-version.ts';
 import { ROOT_AIRLOCKS, airlockSpecifier, readAirlockPlacement } from './init/placement.ts';
@@ -49,6 +50,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/hash-ring.ts': hashRingTemplate,
   'src/migrated/event-log.ts': eventLogTemplate,
   'src/migrated/bun-sqlite.ts': bunSqliteTemplate,
+  'src/migrated/pool.ts': poolTemplate,
   'src/migrated/entity-registry.ts': entityRegistryTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,

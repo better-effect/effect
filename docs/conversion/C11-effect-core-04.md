@@ -501,12 +501,12 @@ Package fate: see package summary
 | `Class` | const | `not-needed` | `type UserKey = { id: string }` (a type alias, no class) | C-07: no class-expression patterns |
 | `TaggedClass` | const | `not-needed` | `type UserKey = { kind: "user"; id: string }` |  |
 | `complete` | const | `package` | Return the answer from the loader: `return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id }))))` | One `Result` per key (contract in Q-C11-02) |
-| `completeEffect` | const | `package` | Inside the loader: `return use(allSettled(ids.map(loadOne), { concurrency: 8 }))` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
+| `completeEffect` | const | `package` | Inside the loader: `return run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal })` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
 | `fail` | const | `package` | `err(new NotFound({ id }))` at that key's position in the returned array |  |
 | `failCause` | const | `not-needed` | `throw new Error("loader bug")` inside the loader: a defect for every waiter (DL-27) | No Cause |
 | `succeed` | const | `package` | `ok(row)` at that key's position in the returned array |  |
 | `Entry` | interface | `not-needed` | Nothing to write; the loader sees keys, not pending-entry records | Internal bookkeeping of `batch` |
-| `makeEntry` | const | `not-needed` | Nothing to write; tests call the loader directly: `await run(loadUsers(["a", "b"]), fakeDeps)` |  |
+| `makeEntry` | const | `not-needed` | Nothing to write; tests run the op of the loader directly: `await run(loadUsersOp(["a", "b"]), fakeDeps)` |  |
 
 ## You already have this
 
@@ -526,15 +526,15 @@ A class hierarchy for describing a function call you have not made yet. DataLoad
 - `Request.TaggedClass` → `type UserKey = { kind: "user"; id: string }`
 - `Request.failCause` → `throw new Error("loader bug")` inside the loader: a defect for every waiter (DL-27)
 - `Request.Entry` → Nothing to write; the loader sees keys, not pending-entry records
-- `Request.makeEntry` → Nothing to write; tests call the loader directly: `await run(loadUsers(["a", "b"]), fakeDeps)`
+- `Request.makeEntry` → Nothing to write; tests run the op of the loader directly: `await run(loadUsersOp(["a", "b"]), fakeDeps)`
 
 ## Notes and gaps
 
 - G1 parity row "Request batching → `batch(loader)` (DataLoader semantics)". There is no request object: `const getUser = batch(loadUsers)` gives a function, and `await use(getUser(id))` is the request. Calls made in the same window are collected and handed to the loader once.
-- Completion functions disappear because the loader returns its answers instead of imperatively completing entries. Proposed contract (to confirm, Q-C11-02): the loader receives `readonly K[]` and returns an `Op` of one `Result<A, E>` per key in key order; a failed loader op fails every waiter with that error; a throw is a defect for every waiter (DL-27).
+- Completion functions disappear because the loader returns its answers instead of imperatively completing entries. The loader receives `(keys: readonly K[], { signal })` and returns a promise of one `Result<A, E>` per key in key order, or of one `Result` that wraps that array; a failed wrapping `Result` fails every waiter with that error; a throw is a defect for every waiter (DL-27).
 - Loaders that serve several kinds of query use a discriminated-union key (`{ kind: "user"; id: string } | { kind: "team"; id: string }`) and a `key` option that turns it into a string for de-duplication.
 - Q-C11-02 (open, recorded on RequestResolver): option names of `batch` (`key`, `maxBatch`, `windowMs`) and the per-key result contract.
-- Sketch (example only): `const getUser = batch((ids: readonly string[]) => op<{ errors: DbError; deps: { db: Db } }>('getUser')(async ({ deps, signal }) => { const rows = await deps.db.usersByIds(ids, signal); return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id })))); }));`
+- Sketch (example only): `const loadUsersOp = (ids: readonly string[]) => op<{ errors: DbError; deps: { db: Db } }>('loadUsers')(async ({ deps, signal }) => { const rows = await deps.db.usersByIds(ids, { signal }); return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id })))); });` is the op, `const loadUsers: BatchLoader<string, User, NotFound | DbError> = (ids, { signal }) => run(loadUsersOp(ids), deps, { signal });` is the loader, then `const getUser = batch(loadUsers);`
 
 ---
 <!-- file: api/packages/effect/RequestResolver.md -->
@@ -551,24 +551,24 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `RequestResolver` | interface | `package` | The loader passed to `batch`: `(keys: readonly K[], signal: AbortSignal) => Promise<Result<A, E>[]>`; an op-shaped loader is wrapped inside `wire`: `(keys, signal) => run(load(keys), deps, { signal })` (S-cache-15, S-cache-17, ⚑ D-49) | A function type, no resolver object |
+| `RequestResolver` | interface | `package` | The loader passed to `batch`: `(keys: readonly K[], context: BatchLoaderContext) => PromiseLike<BatchLoaderResult<A, E>>`; an op-shaped loader is wrapped inside `wire`: `(keys, { signal }) => run(load(keys), deps, { signal })`, or `(keys, context) => run(load(keys), deps, context)` to hand on the clock and the random source of the first caller too (S-cache-15, S-cache-17, ⚑ D-49) | A function type, no resolver object |
 | `RequestResolver` | namespace | `not-needed` | Nothing to write; the loader's type is its signature |  |
 | `isRequestResolver` | const | `not-needed` | `typeof loader === "function"` |  |
-| `makeWith` | const | `package` | `batch(loader, { key: (k) => k.id, maxBatch: 100, windowMs: 5 })` | Option names: Q-C11-02 |
+| `makeWith` | const | `package` | `batch(loader, { key: (k) => k.id, maxBatch: 100, window: 5 })` | Option names: Q-C11-02 |
 | `make` | const | `package` | `batch(loader)` |  |
-| `makeGrouped` | const | `package` | `batch((keys, signal) => run(all(Object.entries(Object.groupBy(keys, (k) => k.tenant)).map(([t, ks]) => loadTenant(t, ks!))), deps, { signal }))`, then flatten back into key order | Grouping is `Object.groupBy` inside the loader |
+| `makeGrouped` | const | `package` | `batch<Key, User, NotFound \| DbError>(async (keys, { signal }) => { const groups = [...Map.groupBy(keys, (k) => k.tenant)]; const r = await run(all(groups.map(([tenant, group]) => loadTenant(tenant, group))), deps, { signal }); if (r.kind !== 'ok') return r; const rows = new Map(groups.map(([tenant], i) => [tenant, new Map(r.value[i]!.map((row) => [row.id, row]))])); return keys.map(({ tenant, id }) => { const row = rows.get(tenant)?.get(id); return row === undefined ? err(new NotFound({ id })) : ok(row); }); })` | Grouping is `Map.groupBy` inside the loader; the last line puts the rows back into key order |
 | `fromFunction` | const | `package` | `batch(async (ids: readonly string[]) => ids.map((id) => ok(lookup(id))))` |  |
 | `fromFunctionBatched` | const | `package` | `batch(async (ids: readonly string[]) => lookupMany(ids).map(ok))` |  |
-| `fromEffect` | const | `package` | `batch((ids: readonly string[], signal) => run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal }))` | One op per key; `allSettled` is the existing proposal |
+| `fromEffect` | const | `package` | `batch((ids: readonly string[], { signal }) => run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal }))` | One op per key; `allSettled` is the existing proposal |
 | `fromEffectTagged` | const | `package` | `batch((keys: readonly Key[]) => …)` with `Object.groupBy(keys, (k) => k.kind)` and a `switch (kind)` per group | Discriminated-union keys |
-| `setDelayEffect` | const | `open` | Q-C11-02: custom batch scheduling beyond `windowMs`? Today: `batch(loader, { windowMs: 5 })` | DataLoader has `batchScheduleFn` for this |
-| `setDelay` | const | `package` | `batch(loader, { windowMs: 10 })` |  |
-| `around` | const | `platform` | `batch((ids) => op()(async ({ use }) => { const t0 = performance.now(); try { return await use(load(ids)); } finally { record(performance.now() - t0); } }))` | `try` / `finally` or `await using` inside the loader |
+| `setDelayEffect` | const | `open` | Q-C11-02: custom batch scheduling beyond `window`? Today: `batch(loader, { window: 5 })` | DataLoader has `batchScheduleFn` for this |
+| `setDelay` | const | `package` | `batch(loader, { window: 10 })` |  |
+| `around` | const | `platform` | `batch<string, User, NotFound \| DbError>(async (ids, { signal }) => { const t0 = performance.now(); try { return await run(load(ids), deps, { signal }); } finally { record(performance.now() - t0); } })` | `try` / `finally` or `await using` inside the loader |
 | `never` | const | `not-needed` | Test-only: a loader that waits for abort: `airlock({ classify })((signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))))`; or `Promise.withResolvers()` |  |
 | `batchN` | const | `package` | `batch(loader, { maxBatch: 50 })` |  |
 | `grouped` | const | `package` | `Object.groupBy(keys, (k) => k.region)` inside the loader, one call per group |  |
-| `race` | const | `core` | `batch((ids, signal) => run(race([fromPrimary(ids), fromReplica(ids)]), deps, { signal }))` | Core `race`; the loser is aborted through its signal |
-| `withSpan` | const | `package` | `batch((ids, signal) => run(traced("users.batch", loadUsers(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
+| `race` | const | `core` | `batch<string, User, NotFound \| DbError>((ids, { signal }) => run(race([fromPrimary(ids), fromReplica(ids)]), deps, { signal }))` | Core `race`; the loser is aborted through its signal |
+| `withSpan` | const | `package` | `batch<string, User, NotFound \| DbError>((ids, { signal }) => run(traced("users.batch", loadUsersOp(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
 | `asCache` | const | `package` | `const getUser = memo(batch(loadUsers), { key: (id: string) => id, ttl: () => 60_000, capacity: 1_000 })` | `@better-effect/cache` `memo` around the batched function |
 | `withCache` | const | `package` | `memo(batch(loadUsers), { key: (id: string) => id, ttl: () => Infinity, capacity: 1_000 })` |  |
 | `persisted` | const | `open` | Q-C11-03: does `memo` take a `store` port for a persistent backing? Today: read-through by hand in the loader: `const hit = await deps.store.get(id); if (hit) return ok(JSON.parse(hit))` | Persistence layer undecided |
@@ -585,7 +585,7 @@ Twenty-one ways to build the function DataLoader takes as its one constructor ar
 
 **The platform already does it** (`platform`, 1)
 
-- `RequestResolver.around` → `batch((ids) => op()(async ({ use }) => { const t0 = performance.now(); try { return await use(load(ids)); } finally { record(performance.now() - t0); } }))`
+- `RequestResolver.around` → `batch<string, User, NotFound | DbError>(async (ids, { signal }) => { const t0 = performance.now(); try { return await run(load(ids), deps, { signal }); } finally { record(performance.now() - t0); } })`
 
 ## Notes and gaps
 

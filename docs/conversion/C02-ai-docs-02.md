@@ -657,14 +657,14 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 | `RepoNodes` | namespace | `not-needed` | `type RepoNodesVariables = z.input<>…variables schema…>; type RepoNodesResult = z.output<>…result schema…>;` | Two type aliases next to the const; no merged namespace (type aliases are the better-effect style; no merged namespaces) |
 | `RepoNodesGraphQLGroup` | const | `not-needed` | `export const ops = { repoNodes };` | A module or an object literal (`graphql/GraphQLGroup`) |
 | `GitHubGraphQLGroup` | const | `not-needed` | `const github = { ...ops };` with middleware on the transport: `withAuth(token)(transport)` | "Your code attaches the middleware" is a function application on the transport, not a group method |
-| `GitHub` | class | `package` | `const getRepo = batch(loadRepos, { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below) | `GraphQLResolver.ordered` + `RequestResolver.batchN(100)` + `request` are one `batch` call (see `graphql/GraphQLResolver`). A per-user `batchKey` is a separate `batch` instance per key (Q-C11-02, Q-C20-02: whose deps and signal a shared loader runs with) |
+| `GitHub` | class | `package` | `const getRepo = batch<string, Repository, GqlFailure \| RepoNotFound>((ids, { signal }) => run(loadRepos(ids), deps, { signal }), { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below) | `GraphQLResolver.ordered` + `RequestResolver.batchN(100)` + `request` are one `batch` call (see `graphql/GraphQLResolver`). A per-user `batchKey` is a separate `batch` instance per key (Q-C11-02, Q-C20-02: whose deps and signal a shared loader runs with) |
 | `repoNames` | const | `core` | `const repoNames = (ids: readonly string[]) => op<…>('repoNames')(async ({ use }) => (await use(all(ids.map(getRepo), { concurrency: 'unbounded' }))).map((r) => r.nameWithOwner));` | `Effect.forEach(…, { concurrency: 'unbounded' })` is `all(xs.map(f), …)` (R3 mapping); the span is `withSpan('repoNames', …)` |
 | `program` | const | `core` | `await run(repoNames(['R_1', 'R_2']), deps)` | The two lookups are one POST because both calls land in the same batch window |
 
 ## Recipe
 
 ```ts reference
-import { op, ok, err, all, NamedError } from '@better-effect/core';
+import { op, ok, err, all, run, NamedError } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
 import { withSpan } from '@better-effect/opentelemetry';
 
@@ -679,8 +679,8 @@ const loadRepos = (ids: readonly string[]) =>
     );
   });
 
-// GitHub accepts at most 100 ids per request
-export const getRepo = batch(loadRepos, { maxBatch: 100 });
+// GitHub accepts at most 100 ids per request; `deps` is closed over where the app is wired
+export const getRepo = batch<string, Repository, GqlFailure | RepoNotFound>((ids, { signal }) => run(loadRepos(ids), deps, { signal }), { maxBatch: 100 });
 
 export const repoNames = (ids: readonly string[]) =>
   withSpan(
@@ -703,7 +703,7 @@ await run(repoNames(['R_1', 'R_2']), deps);
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
 
-- `GitHub` → `const getRepo = batch(loadRepos, { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below)
+- `GitHub` → `const getRepo = batch<string, Repository, GqlFailure | RepoNotFound>((ids, { signal }) => run(loadRepos(ids), deps, { signal }), { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below)
 
 **Covered by an open standard or ecosystem contract** (`standard`, 4)
 
@@ -760,14 +760,14 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 | `PullRequest` | namespace | `not-needed` | `type PrVariables = z.input<typeof prVariables>; type PrResult = z.output<typeof prResult>;` | Two aliases; no merged namespace |
 | `PrGraphQLGroup` | const | `not-needed` | `export const ops = { pullRequest };` | A module or an object literal |
 | `GitHubGraphQLGroup` | const | `not-needed` | `const transport = withAuth(token)(httpTransport({ url }));` | Middleware is applied to the transport |
-| `GitHub` | class | `package` | `const getPullRequest = batch(loadPullRequests, { maxBatch: 10 });` (recipe below) | `GraphQLResolver.aliased` + `request` become `batch` plus a loader that writes the aliased document (the aliasing itself is app code and out-of-scope, C20 row `aliased`). The default of 10 slices is stated as `maxBatch: 10`, because GitHub's query cost grows with query size. Q-C11-02 / Q-C20-02 apply |
+| `GitHub` | class | `package` | `const getPullRequest = batch<PrKey, Repository, GqlFailure \| PrLookupFailed>((keys, { signal }) => run(loadPullRequests(keys), deps, { signal }), { maxBatch: 10 });` (recipe below) | `GraphQLResolver.aliased` + `request` become `batch` plus a loader that writes the aliased document (the aliasing itself is app code and out-of-scope, C20 row `aliased`). The default of 10 slices is stated as `maxBatch: 10`, because GitHub's query cost grows with query size. Q-C11-02 / Q-C20-02 apply |
 | `pullRequestTitles` | const | `core` | `const titles = (numbers: readonly number[]) => withSpan('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));` | `all` with `concurrency: 'unbounded'`; `?? null` is `Option.getOrElse`; a missing pull request is `null` and fails nobody |
 | `program` | const | `core` | `await run(titles([1, 2, 3]), deps)` | One POST for three lookups, one aliased root field each |
 
 ## Recipe
 
 ```ts reference
-import { op, ok, err, all, NamedError } from '@better-effect/core';
+import { op, ok, err, all, run, NamedError } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
 
 type PrKey = { owner: string; name: string; number: number };
@@ -796,8 +796,8 @@ const loadPullRequests = (keys: readonly PrKey[]) =>
     });
   });
 
-// GitHub's query cost and timeouts grow with query size: keep batches small
-export const getPullRequest = batch(loadPullRequests, { maxBatch: 10 });
+// GitHub's query cost and timeouts grow with query size: keep batches small; `deps` is closed over where the app is wired
+export const getPullRequest = batch<PrKey, Repository, GqlFailure | PrLookupFailed>((keys, { signal }) => run(loadPullRequests(keys), deps, { signal }), { maxBatch: 10 });
 ```
 Two properties to check in your own copy: that `GqlTransport.execute` hands back partial `data` together with `errors` (the recipe's `GqlAnswer` does), and that the loader's `signal` is the first caller's or a shared one (Q-C20-02).
 
@@ -810,7 +810,7 @@ Two properties to check in your own copy: that `GqlTransport.execute` hands back
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
 
-- `GitHub` → `const getPullRequest = batch(loadPullRequests, { maxBatch: 10 });` (recipe below)
+- `GitHub` → `const getPullRequest = batch<PrKey, Repository, GqlFailure | PrLookupFailed>((keys, { signal }) => run(loadPullRequests(keys), deps, { signal }), { maxBatch: 10 });` (recipe below)
 
 **Covered by an open standard or ecosystem contract** (`standard`, 4)
 
