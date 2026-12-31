@@ -1,6 +1,6 @@
 import { getEventListeners } from 'node:events';
 import { promiseHooks } from 'node:v8';
-import { panic, settleSync } from '@better-effect/kernel';
+import { causeOf, op, panic, run, settleSync } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { flush } from '../../kernel/test/support/ops.ts';
@@ -92,12 +92,12 @@ async function cancelAndDeliver(
   const queue = channel<number>(0);
   const controller = abortController();
   const into: number[] = [];
-  const consumed = Promise.allSettled([consume(queue, controller.signal, into)]);
+  const consumed = run(op('consume')(async () => consume(queue, controller.signal, into)));
   if (order === 'abort first') controller.abort(reason);
   const sent = queue.send(1);
   if (order === 'delivery first') controller.abort(reason);
-  const [outcome] = await consumed;
-  const ended: unknown = outcome.status === 'fulfilled' ? 'returned' : outcome.reason;
+  const outcome = await consumed;
+  const ended: unknown = outcome.kind === 'ok' ? 'returned' : causeOf(outcome);
   const rest = queue.tryReceiveAll();
   await expect(sent).resolves.toBe(true);
   return { ended, all: [...into, ...rest] };
