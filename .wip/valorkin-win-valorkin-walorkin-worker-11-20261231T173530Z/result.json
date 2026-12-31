@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261231T173530Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Read both sides of all 68 G01 pairs and replaced its comment; table batch 67 marks all 37 groups done, G11 included (#5421 closed, states pnpm check). Next run: record the G01 comment, read the lint and dedup issues, then verify.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g01.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
