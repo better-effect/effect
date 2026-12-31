@@ -79,7 +79,7 @@ function priceStep(
   return priced;
 }
 
-function commandOf(
+export function commandOf(
   flags: Flags,
   env: Environment,
   host: SessionHostProfile,
