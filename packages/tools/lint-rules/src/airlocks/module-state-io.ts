@@ -1,18 +1,12 @@
 import { pathToFileURL } from 'node:url';
-import { inspect, parseArgs } from 'node:util';
-import { airlock, err, ok, run } from '@better-effect/core';
-import type { Err, Result } from '@better-effect/core';
+import { parseArgs } from 'node:util';
+import { airlock, run } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
-import {
-  errorMessage,
-  isArray,
-  isFunction,
-  isRecord,
-  isString,
-  propertyOf,
-} from '@better-effect/kernel/guards';
+import { errorMessage, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 
 export const NO_FILE_REASONS: readonly string[] = Object.freeze([
   'file-not-found',
@@ -25,57 +19,15 @@ export interface ModuleStateFlags {
   readonly plugin: string | undefined;
   readonly glob: string | undefined;
   readonly ignores: readonly string[];
-  readonly publicExports: string | undefined;
+  readonly publicExports?: string | undefined;
 }
 
 export type PublicExportNames = Readonly<Record<string, readonly string[]>>;
 
-export const PUBLIC_EXPORTS_READER = 'publicExportsOf';
-
-function snapshotOf(
-  loaded: unknown,
-  root: string,
-  failed: string,
-): Result<PublicExportNames, ScriptIoError> {
-  const refused = (reason: string): Err<ScriptIoError> =>
-    err(new ScriptIoError({ message: `${failed} ${reason}` }));
-  const reader = propertyOf(loaded, PUBLIC_EXPORTS_READER, isFunction);
-  if (reader === undefined) return refused(`it exports no function ${PUBLIC_EXPORTS_READER}`);
-  const given: unknown = Reflect.apply(reader, undefined, [root]);
-  const gave = `${PUBLIC_EXPORTS_READER} gave`;
-  const prototype: unknown = isRecord(given) ? Object.getPrototypeOf(given) : undefined;
-  if (!isRecord(given) || (prototype !== Object.prototype && prototype !== null)) {
-    return refused(`${gave} ${inspect(given)}, not a plain record`);
-  }
-  const entries: (readonly [string, readonly string[]])[] = [];
-  for (const key of Object.keys(given)) {
-    const list = given[key];
-    const copy: readonly unknown[] = isArray(list) ? [...list] : [undefined];
-    if (!copy.every(isString)) {
-      return refused(`${gave} ${inspect(list)}, not a list of names for ${key}`);
-    }
-    entries.push([key, copy]);
-  }
-  return ok(Object.fromEntries(entries));
-}
-
-export async function loadPublicExports(
+export const loadPublicExports: (
   file: string,
   root: string,
-): Promise<Result<PublicExportNames, ScriptIoError>> {
-  const failed = `could not read the public exports with ${file}:`;
-  const load = airlock({
-    classify: (thrown) => new ScriptIoError({ message: `${failed} ${errorMessage(thrown)}` }),
-    retryOnError: false,
-  });
-  const read = await run(
-    load(async () => {
-      const loaded: unknown = await import(pathToFileURL(file).href);
-      return snapshotOf(loaded, root, failed);
-    }),
-  );
-  return read.kind === 'ok' ? read.value : read;
-}
+) => Promise<Result<PublicExportNames, ScriptIoError>> = notImplemented;
 
 const SCRIPT_IO = Object.freeze(
   airlock({
@@ -149,7 +101,6 @@ export async function readFlags(
           plugin: { type: 'string' },
           glob: { type: 'string' },
           ignore: { type: 'string', multiple: true },
-          'public-exports': { type: 'string' },
         },
         allowPositionals: true,
       });
@@ -160,7 +111,6 @@ export async function readFlags(
         plugin: values.plugin,
         glob: values.glob,
         ignores: values.ignore ?? [],
-        publicExports: values['public-exports'],
       };
     }),
   );

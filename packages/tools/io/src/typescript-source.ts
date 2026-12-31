@@ -50,6 +50,18 @@ export function ambientTypeRoot(from: string): string {
   return path.dirname(path.dirname(createRequire(from).resolve('@types/node/package.json')));
 }
 
+export function unaliasedSymbol(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol {
+  return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol);
+}
+
+export function isObjectType(type: ts.Type): type is ts.ObjectType {
+  return (type.flags & ts.TypeFlags.Object) !== 0;
+}
+
+export function isTypeReference(type: ts.Type): type is ts.TypeReference {
+  return isObjectType(type) && (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+}
+
 export interface BuiltinImport {
   readonly specifier: string;
   readonly file: string;

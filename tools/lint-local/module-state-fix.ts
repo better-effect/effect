@@ -1,7 +1,5 @@
 import type { Context, ESTree, Fix, Fixer } from '@oxlint/plugins';
 import { FREEZE_CALLEE, TRANSPARENT_WRAPPERS, isNode, keyOf } from './module-state-syntax.ts';
-import { keepsType } from './module-state-names.ts';
-import { holdsMutableList } from './readonly-type.ts';
 
 export const WRITING_METHODS: readonly string[] = Object.freeze([
   'compile',
@@ -65,12 +63,12 @@ export const FUNCTION_FORMS: readonly string[] = Object.freeze([
   'FunctionDeclaration',
 ]);
 
-const OPERATOR_PARENTS: readonly string[] = Object.freeze(['BinaryExpression', 'UnaryExpression']);
+export const MUTABLE_LIST_ANNOTATIONS: readonly string[] = Object.freeze([
+  'TSArrayType',
+  'TSTupleType',
+]);
 
-export interface Repair {
-  readonly kind: 'freeze' | 'const';
-  readonly node: ESTree.Node;
-}
+export const MUTABLE_LIST_REFERENCE = 'Array';
 
 export const THIS_PATTERN: Readonly<RegExp> = Object.freeze(/\bthis\b/u);
 
@@ -322,15 +320,15 @@ function usesThis(value: ESTree.Node, context: Context): boolean {
   );
 }
 
-export function mayNarrow(declarator: ESTree.VariableDeclarator, context: Context): boolean {
-  const { id, init, parent } = declarator;
-  if (id.type !== 'Identifier' || init === null || usesThis(init, context)) return false;
-  if (parent.parent?.type === 'ExportNamedDeclaration') return false;
-  return context.sourceCode
-    .getDeclaredVariables(declarator)
-    .flatMap((variable) => variable.references)
-    .filter((reference) => !reference.init)
-    .every((reference) => keepsType(reference.identifier));
+function hasListAnnotation(id: ESTree.BindingIdentifier): boolean {
+  const type = id.typeAnnotation?.typeAnnotation;
+  if (type === undefined) return false;
+  if (MUTABLE_LIST_ANNOTATIONS.includes(type.type)) return true;
+  return (
+    type.type === 'TSTypeReference' &&
+    type.typeName.type === 'Identifier' &&
+    type.typeName.name === MUTABLE_LIST_REFERENCE
+  );
 }
 
 export function mayWrapDefault(value: ESTree.Node, context: Context): boolean {
@@ -339,29 +337,17 @@ export function mayWrapDefault(value: ESTree.Node, context: Context): boolean {
 
 export function mayWrap(declarator: ESTree.VariableDeclarator, context: Context): boolean {
   const { id, init } = declarator;
-  if (id.type !== 'Identifier' || init === null) return false;
-  const type = id.typeAnnotation?.typeAnnotation;
-  if (type !== undefined && holdsMutableList(type)) return false;
-  return !usesThis(init, context);
+  if (id.type !== 'Identifier' || init === null || hasListAnnotation(id)) return false;
+  if (usesThis(init, context)) return false;
+  return !carriedWrite({ declaring: declarator, deep: false }, { context, seen: new Set() });
 }
 
-export function isWritten(declarator: ESTree.VariableDeclarator, context: Context): boolean {
-  return carriedWrite({ declaring: declarator, deep: false }, { context, seen: new Set() });
-}
-
-function insertsOf(fixer: Fixer, { kind, node }: Repair): readonly Fix[] {
-  if (kind === 'freeze') {
-    return [fixer.insertTextBefore(node, `${FREEZE_CALLEE}(`), fixer.insertTextAfter(node, ')')];
-  }
-  if (node.parent !== null && OPERATOR_PARENTS.includes(node.parent.type)) {
-    return [fixer.insertTextBefore(node, '('), fixer.insertTextAfter(node, ' as const)')];
-  }
-  return [fixer.insertTextAfter(node, ' as const')];
-}
-
-export function repairing(fixer: Fixer, repairs: readonly Repair[]): Fix[] {
-  return repairs
-    .flatMap((repair) => insertsOf(fixer, repair))
+export function freezing(fixer: Fixer, wraps: readonly ESTree.Node[]): Fix[] {
+  return wraps
+    .flatMap((node) => [
+      fixer.insertTextBefore(node, `${FREEZE_CALLEE}(`),
+      fixer.insertTextAfter(node, ')'),
+    ])
     .toSorted((left, right) => {
       const start = left.range[0] - right.range[0];
       if (start !== 0 && !Number.isNaN(start)) return start;
