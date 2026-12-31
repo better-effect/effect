@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261231T181444Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "The round 2 review fixes are in place, including two new Fraction collision controls; the Rational rule, codemod and template cases remain RED against the stub and missing generator.",
+  "verification": "Evidence read: work-order-6.md names the required checks at 2a0ce432; inputs/pr.json lists the existing RED suite; the changed test files encode these scenarios. (1) Pricing migration rewrites the planned forms and imports used names: RAT-01–04, 11–12, 16, 22, 28. (2) A safe use beside any unsafe use keeps the file and reports each site: RAT-05–08, RAT-20 (shape before mixed-file), RAT-26-1–4, RAT-27. (3) Arithmetic is exact and reduced, including 1/2 ± 1/2, and comparisons distinguish adjacent integers above 2^53: FRG-03–07. (4) Upgrade emits the used functions and Fraction type, including type-only output: FRG-01, 08–09, 15–16. (5) A user-edited generated file stays byte-for-byte unchanged: FRG-02. (6) Reports identify the generated target and path: RAT-18–19. (7) Unrelated Fraction names and existing files remain untouched: RAT-13, 23, 29–30; FRG-10, 12. (8) TR-13 pins the recipe count at 21; a full green repository check is not established by this RED handoff and remains for later CI.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/review-response.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}

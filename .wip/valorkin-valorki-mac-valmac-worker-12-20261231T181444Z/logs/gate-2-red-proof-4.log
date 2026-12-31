@@ -1,0 +1,100 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-31T18:58:08.642Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-1258/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 14,
+    "failedTests": 1,
+    "passedTests": 13,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 98933,
+    "build": 396,
+    "tests": 98537
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] scripts/test/tested-reuse.spec.ts :: tested-reuse runner > [TR-13] the repository state of the cli and sync packages is reported as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/tested-reuse.spec.ts' --testNamePattern 'tested-reuse runner > \[TR-13\] the repository state of the cli and sync packages is reported as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/tested-reuse.spec.ts",
+  "project": "rstest",
+  "fullName": "tested-reuse runner > [TR-13] the repository state of the cli and sync packages is reported as it is",
+  "status": "fail",
+  "duration": 78412,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 20 to be 21 // Object.is equality",
+      "topFrame": {
+        "file": "scripts/test/tested-reuse.spec.ts",
+        "line": 351,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/tested-reuse.spec.ts",
+      "line": 351
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 21
++ 20
+```
+
+codeFrame (error 1):
+
+```text
+349 |       expect(report.failed).toEqual([]);
+350 |       expect(report.packages).toBe(2);
+351 |       expect(report.recipes).toBe(21);
+    |                              ^
+352 |       expect(report.problems).toEqual([]);
+353 |     },
+```
+
