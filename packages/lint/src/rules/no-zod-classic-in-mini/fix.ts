@@ -4,6 +4,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { keyName } from '../../kit/failure-provenance.ts';
 import { resolvesToImport, scopeOf } from '../../kit/imports.ts';
 import { unwrapped } from '../../kit/local-binding.ts';
+import { identifierMemberName } from '../../kit/scan.ts';
 import { isModuleRoot } from '../../kit/zod-imports.ts';
 import { miniSchemaKind } from '../../kit/zod-schema-calls.ts';
 import type { SchemaKind } from '../../kit/zod-schema-calls.ts';
@@ -105,9 +106,9 @@ function hasArity(call: NodeRecord, arity: number): boolean {
 
 function plainProperty(call: NodeRecord): NodeRecord | undefined {
   const callee = call['callee'];
-  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
+  if (identifierMemberName(callee) === undefined || !isRecord(callee)) return undefined;
   const property = callee['property'];
-  return callee['computed'] !== true && isRecord(property) ? property : undefined;
+  return isRecord(property) ? property : undefined;
 }
 
 function memberDot(context: Context, property: NodeRecord): number | undefined {
