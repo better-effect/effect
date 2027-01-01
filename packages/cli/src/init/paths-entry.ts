@@ -1,5 +1,5 @@
 import { join, posix } from 'node:path';
-import { causeOf, op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
 import {
@@ -17,7 +17,6 @@ import type {
   PropertyAssignment,
   SourceFile,
 } from 'typescript';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 
 const BASE_CONFIG = 'tsconfig.base.json';
@@ -233,18 +232,23 @@ function takesBasePaths(text: string): boolean {
 }
 
 const readConfig = (cwd: string, file: string, ports: Ports): Op<ConfigText> =>
-  op('readPathsConfigFile')(async (): Promise<ConfigText> => {
+  op('readPathsConfigFile')(async (ctx): Promise<ConfigText> => {
     const path = join(cwd, file);
     if (!(await ports.fs.exists(path))) return { kind: 'missing' };
-    const read = await attempt(async (): Promise<ConfigText> => {
-      if (
-        ports.fs.realpath !== undefined &&
-        (await ports.fs.realpath(path)) !== join(await ports.fs.realpath(cwd), file)
-      ) {
-        return { kind: 'refused', reason: 'it is a link to another file' };
-      }
-      return { kind: 'text', text: await ports.fs.readText(path) };
-    });
+    const read = await ctx.use(
+      settle(
+        op('readConfigFile')(async (): Promise<ConfigText> => {
+          if (
+            ports.fs.realpath !== undefined &&
+            (await ports.fs.realpath(path)) !== join(await ports.fs.realpath(cwd), file)
+          ) {
+            return { kind: 'refused', reason: 'it is a link to another file' };
+          }
+          return { kind: 'text', text: await ports.fs.readText(path) };
+        }),
+      ),
+    );
+    if (read.kind === 'aborted') return panic(read.reason);
     return read.kind === 'ok'
       ? read.value
       : { kind: 'refused', reason: `it cannot be read: ${errorMessage(causeOf(read))}` };

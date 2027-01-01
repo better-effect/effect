@@ -1,11 +1,11 @@
 import { resolve } from 'node:path';
-import { causeOf, op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
 import { missingOptionCounts } from './explicit-options.ts';
 import { addedIdempotentCalls, idempotentCalls } from './idempotent-marks.ts';
 import type { Ports } from './ports.ts';
+import { readOrEmpty, textReadOf } from './project.ts';
 import type { MissingOptionCounts } from './report-model.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
 import type { FormatOutcome } from './tidy.ts';
@@ -20,22 +20,23 @@ export const tidyChanged = (
   op('tidyChanged')(async (ctx): Promise<FormatOutcome> => {
     const tidied: string[] = [];
     for (const file of files) {
-      const merge = await attempt(async () => {
-        const current = await ports.fs.readText(resolve(cwd, file));
-        const merged = mergeImports(current);
-        if (merged !== current) await ctx.use(writeAtomic(ports, resolve(cwd, file), merged));
-      });
+      const merge = await ctx.use(
+        settle(
+          op('mergeFileImports')(async (inner) => {
+            const current = await ports.fs.readText(resolve(cwd, file));
+            const merged = mergeImports(current);
+            if (merged !== current) await inner.use(writeAtomic(ports, resolve(cwd, file), merged));
+          }),
+        ),
+      );
+      if (merge.kind === 'aborted') return panic(merge.reason);
       if (merge.kind === 'ok') tidied.push(file);
       else fail(file, causeOf(merge));
     }
     return ctx.use(formatFiles(cwd, tidied, ports));
   });
 
-export const textOrEmpty = (path: string, ports: Ports): Op<string> =>
-  op('textOrEmpty')(async (): Promise<string> => {
-    const read = await attempt(async () => ports.fs.readText(path));
-    return read.kind === 'ok' ? read.value : '';
-  });
+export const textOrEmpty = (path: string, ports: Ports): Op<string> => readOrEmpty(ports, path);
 
 interface SourceRun {
   readonly cwd: string;
@@ -49,11 +50,10 @@ interface ChangedRun extends SourceRun {
 type Fail = (file: string, cause: unknown) => void;
 
 const readOrFail = (run: SourceRun, file: string, fail: Fail): Op<string | undefined> =>
-  op('readOrFail')(async (): Promise<string | undefined> => {
-    const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
-    if (read.kind === 'ok') return read.value;
-    fail(file, causeOf(read));
-    return undefined;
+  op('readOrFail')(async (ctx): Promise<string | undefined> => {
+    const { text, cause } = await ctx.use(textReadOf(run.ports, resolve(run.cwd, file)));
+    if (text === undefined) fail(file, cause);
+    return text;
   });
 
 export const readSources = (

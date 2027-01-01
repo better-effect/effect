@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path';
-import { causeOf, op, settleSync } from '@better-effect/core';
+import { causeOf, op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import {
   errorMessage,
@@ -8,7 +8,6 @@ import {
   isString,
   propertyOf,
 } from '@better-effect/kernel/guards';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { executablePath } from '../process-info.ts';
 import { searchBenches } from './search-benches.ts';
@@ -179,17 +178,22 @@ function outcomeOf(stdout: string): ChildOutcome {
 const runOnce = (root: string, file: string, ports: Ports): Op<ChildOutcome> =>
   op('runOnce')(async (ctx): Promise<ChildOutcome> => {
     const path = join(root, file);
-    const ran = await attempt(async () => {
-      const result = await ports.exec.run(
-        executablePath(),
-        ['--input-type=module', '-e', CHILD_PROGRAM, path, root],
-        dirname(path),
-        { signal: ctx.signal },
-      );
-      return { code: result.code, stdout: result.stdout, stderr: result.stderr };
-    });
-    if (ran.kind !== 'ok') return { reason: errorText(causeOf(ran)) };
-    const { code, stdout, stderr } = ran.value;
+    const child = await ctx.use(
+      settle(
+        op('runBenchProcess')(async (inner) => {
+          const result = await ports.exec.run(
+            executablePath(),
+            ['--input-type=module', '-e', CHILD_PROGRAM, path, root],
+            dirname(path),
+            { signal: inner.signal },
+          );
+          return { code: result.code, stdout: result.stdout, stderr: result.stderr };
+        }),
+      ),
+    );
+    if (child.kind === 'aborted') return panic(child.reason);
+    if (child.kind !== 'ok') return { reason: errorText(causeOf(child)) };
+    const { code, stdout, stderr } = child.value;
     return code === 0 ? outcomeOf(stdout) : { reason: exitText(code, stderr) };
   });
 

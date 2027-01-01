@@ -1,8 +1,7 @@
-import { op } from '@better-effect/core';
+import { op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 
 interface Swap {
@@ -16,10 +15,10 @@ export interface BeforeRoots {
   readonly path: string;
 }
 
-export interface Portable {
+export interface PortablePaths {
   readonly root: string;
   readonly text: (value: string) => string;
-  readonly scrubJson: (json: string) => string;
+  readonly scrubJSON: (json: string) => string;
 }
 
 const posixOf = (path: string): string => path.split(sep).join('/');
@@ -39,8 +38,9 @@ function chain(start: string): string[] {
 }
 
 const realOf = (path: string, ports: Ports): Op<string> =>
-  op('realOf')(async (): Promise<string> => {
-    const real = await attempt(async () => ports.fs.realpath?.(path));
+  op('realOf')(async (ctx): Promise<string> => {
+    const real = await ctx.use(settle(op('realPathOf')(async () => ports.fs.realpath?.(path))));
+    if (real.kind === 'aborted') return panic(real.reason);
     return real.kind === 'ok' ? (real.value ?? path) : path;
   });
 
@@ -99,8 +99,12 @@ function filterOf(swaps: readonly Swap[], spelling: Spelling): (value: string) =
     });
 }
 
-export const portableOf = (cwd: string, ports: Ports, before?: BeforeRoots): Op<Portable> =>
-  op('portableOf')(async (ctx): Promise<Portable> => {
+export const portablePathsOf = (
+  cwd: string,
+  ports: Ports,
+  before?: BeforeRoots,
+): Op<PortablePaths> =>
+  op('portablePathsOf')(async (ctx): Promise<PortablePaths> => {
     const gitRoot = await gitRootOf(cwd, ports);
     const root = gitRoot === undefined ? '' : posixOf(relative(gitRoot, cwd));
     const swaps = swapsOf(
@@ -112,6 +116,6 @@ export const portableOf = (cwd: string, ports: Ports, before?: BeforeRoots): Op<
     return {
       root: root === '' ? '.' : root,
       text: filterOf(swaps, 'plain'),
-      scrubJson: filterOf(swaps, 'json'),
+      scrubJSON: filterOf(swaps, 'json'),
     };
   });
