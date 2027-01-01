@@ -7,7 +7,12 @@ import { finishBatch } from '../src/batch-finish.ts';
 import { HOLD, KIND } from '../src/batch-record.ts';
 
 const labels = ['scope:core', 'type:cleanup', 'priority:P2', 'from:code-review'];
-function rig(conflict = false) {
+function rig(
+  conflict = false,
+  baseBranch = 'main',
+  body = 'Closes #4',
+  state: 'merged' | 'open' = 'open',
+) {
   const kit = jobPortsKit({
     job: 'triage',
     options: { classifyFrom: '2026-12-01T00:00:00Z', batching: true },
@@ -26,7 +31,9 @@ function rig(conflict = false) {
       closedAt: { 4: '2027-01-01T10:00:00Z' },
       repository: SAMPLE_REPOSITORY,
       issues,
-      pulls: conflict ? [samplePull(3, { branch: 'issue-4', mergeable: 'CONFLICTING' })] : [],
+      pulls: conflict
+        ? [samplePull(3, { branch: 'issue-4', mergeable: 'false', baseBranch, body, state })]
+        : [],
       parents: { 1: 12 },
     },
     kit.clock,
@@ -150,5 +157,29 @@ describe('reconciling a batch', () => {
     await value(r.tracker.postComment(1, 'Batch member of #4'));
     await r.end([]);
     expect(r.tracker.labelsOf(1)).not.toContain(HOLD);
+  });
+  it('returns a linked member to individual intake when the first label never landed', async () => {
+    const r = rig();
+    r.tracker.failNext('addLabel', 'ambiguous-write', { applied: false });
+    await r.run();
+    await value(r.tracker.closeIssue(4, 'not planned'));
+    await r.run();
+    expect(await r.run()).toHaveLength(3);
+    expect(await r.run()).toHaveLength(3);
+    expect(r.tracker.calls.filter((c) => c.method === 'fileIssue')).toHaveLength(1);
+  });
+  it('leaves a different base or closing target alone on conflict and merge', async () => {
+    for (const r of [
+      rig(true, 'topic'),
+      rig(true, 'main', 'Closes #40'),
+      rig(true, 'topic', 'Closes #4', 'merged'),
+      rig(true, 'main', 'Closes #40', 'merged'),
+    ]) {
+      await r.run();
+      await r.run();
+      expect(r.tracker.calls.some((c) => c.method === 'closePull')).toBe(false);
+      expect(r.tracker.issueOf(4)?.state).toBe('open');
+      expect(r.tracker.labelsOf(1)).toContain(HOLD);
+    }
   });
 });

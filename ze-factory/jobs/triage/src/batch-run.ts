@@ -7,7 +7,7 @@ import type { BoardIssue, IssueSnapshot, TrackerError } from '@better-effect/zf-
 import { isoOf } from '@better-effect/zf-model';
 import { classifyFrom } from '@better-effect/zf-process-rules';
 import { batchIssue, entryOf, HOLD, KIND, membersOf } from './batch-record.ts';
-import { active, eligible, linkMember } from './batch-member.ts';
+import { active, eligible, linkMember, latestMember } from './batch-member.ts';
 import type { BatchContext } from './batch-member.ts';
 import { ending, finishBatch } from './batch-finish.ts';
 import { groupBatches, memberOf } from './batch-groups.ts';
@@ -48,6 +48,8 @@ function createBatch(context: BatchContext, members: readonly Member[]): Op<bool
     for (const { issue } of members) {
       const fresh = await ctx.use(eligible(context, entryOf(issue)));
       if (!fresh || fresh.labels.includes(HOLD)) return false;
+      if (latestMember(await ctx.use(ports.tracker.comments(issue.number))) !== undefined)
+        return false;
     }
     if (!pass.mayGoOn()) return false;
     const { number } = await ctx.use(ports.tracker.fileIssue(input));

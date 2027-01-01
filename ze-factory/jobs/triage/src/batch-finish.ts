@@ -49,13 +49,20 @@ function evidenceLines(lines: readonly string[]): ReadonlySet<number> {
   }
   return covered;
 }
-function retire(context: BatchContext, pr: PullSnapshot, batch: IssueSnapshot): boolean {
+function belongs(context: BatchContext, pr: PullSnapshot, n: number): boolean {
   return (
     pr.trusted &&
     pr.headRepository === context.ports.setup.repository &&
-    pr.branch === `issue-${String(batch.number)}` &&
+    pr.branch === `issue-${String(n)}` &&
+    pr.baseBranch === context.ports.state().baseRef.replace(/^origin\//u, '') &&
+    pr.body.split(/\r?\n/u)[0]?.trimEnd().toLowerCase() === `closes #${String(n)}`
+  );
+}
+function retire(context: BatchContext, pr: PullSnapshot, batch: IssueSnapshot): boolean {
+  return (
+    belongs(context, pr, batch.number) &&
     pr.state === 'open' &&
-    (batch.state === 'closed' || pr.mergeable.toUpperCase() === 'CONFLICTING')
+    (batch.state === 'closed' || pr.mergeable === 'false')
   );
 }
 export function ending(context: BatchContext, n: number): Op<BatchEnd | undefined, TrackerError> {
@@ -81,20 +88,20 @@ export function ending(context: BatchContext, n: number): Op<BatchEnd | undefine
       if ((await ctx.use(tracker.pull(open))).state !== 'closed') return undefined;
       return { reason: 'retired batch PR', covered: new Set<number>() };
     }
-    return ctx.use(ended(context, branch, batch.state === 'closed'));
+    return ctx.use(ended(context, batch));
   });
 }
 function ended(
   context: BatchContext,
-  branch: string,
-  closed: boolean,
+  batch: IssueSnapshot,
 ): Op<BatchEnd | undefined, TrackerError> {
   return op<{ errors: TrackerError }>('batch-ended')(async (ctx) => {
     const { tracker } = context.ports;
-    const end = await ctx.use(tracker.endedPullOf(branch));
-    if (end?.state === 'merged' && !end.crossRepository) {
+    const end = await ctx.use(tracker.endedPullOf(`issue-${String(batch.number)}`));
+    if (end !== undefined && !end.crossRepository) {
       const pr = await ctx.use(tracker.pull(end.number));
-      if (pr.state === 'merged' && pr.trusted && pr.branch === branch) {
+      if (!belongs(context, pr, batch.number) || pr.state !== end.state) return undefined;
+      if (pr.state === 'merged') {
         const comments = await ctx.use(tracker.pullComments(pr.number));
         return {
           reason: `merged #${String(pr.number)}`,
@@ -102,7 +109,7 @@ function ended(
         };
       }
     }
-    if (closed || end?.state === 'closed')
+    if (batch.state === 'closed' || (end?.state === 'closed' && !end.crossRepository))
       return { reason: 'cancelled', covered: new Set<number>() };
     return undefined;
   });
@@ -121,7 +128,8 @@ function release(
     const comments = await ctx.use(tracker.comments(n));
     if (latestMember(comments) !== `Batch member of #${String(batch)}`) return;
     const member = await ctx.use(tracker.issue(n));
-    if (!member.labels.includes(HOLD) || !pass.mayGoOn()) return;
+    if (!pass.mayGoOn()) return;
+    if (!member.labels.includes(HOLD)) return ctx.use(unhold(context, n, batch, end.reason));
     if (end.covered.has(n) && entryOf(member).digest === entry.digest) {
       const current = await ctx.use(eligible(context, entry));
       if (current?.labels.includes(HOLD) === true && pass.mayGoOn())
