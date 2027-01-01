@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T044204Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Revised #361 for both plan-review findings. Local reads and yielded operands compose through deferred edits. Shared reads veto the fix at every depth. Updated the backbone, callback guard, tests, guide, readers and proof. All 33 feature cases passed on the director’s trial.",
+  "verification": "Read #361, its verdict, previous proof, D1, DV-28, MG-03, the generator walker, renderer, yield shapes, scope helpers and import consumers. inputs/plan-base-check.txt exited 0 with no stale path. Base acae63cbb23ce4fe6dad8e74bccfbda2ac1e1380 per inputs/measurements.md. Backbone lint and typecheck exited 0 (inputs/target-runs/r1-1 and r1-2). inputs/test-report-r1-3.md recorded 25 lint and 2 CLI RED failures, 6 regression passes. inputs/test-report-r2-7.md shows 31/31 new lint, 2/2 new CLI, 51/51 yield, 4/4 module, 25/25 guide, 33/33 render and 21/21 semaphore cases. AC1 MREF-01/31 and CREFGEN-01 convert a local counter and nested increment into let and assignment. AC2 MREF-02/19/25 and CREFGEN-02 show one lock for repeated updates and assignment only after use and a signal check. AC3 inputs/target-runs/r2-1 through r2-6 show 6 files with zero findings after fixing one complexity issue, both typechecks passed, lint 18,423 passed, CLI 3,054 passed and repository checks 1,013 passed. Last two suites used 45532c87e816a3abd51ea22f72ab368cbe7fc2c0. Full pnpm check remains required. AC4 both CLI cases compile before repair and preserve bytes on rerun, MREF-18 preserves ordinary generators. AC5 MREF-05/13/20/23 reject unsafe writes, deeply nested shared reads, explicit generic forwarders and escapes without fixes. Saved the trial and fixture rows in the answer linked from the plan.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}

@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T044204Z outcome=handed-off off-path=0 tokens=3085131 tokens-in=104586 tokens-cached=2966482 tokens-out=14063 cost=2.5701 price=2026-12-24 usage=reported issue=361 stage=plan round=2 harness=codex stage-since=2027-01-01T03:52:11Z claimed=2027-01-01T04:42:20Z ended=2027-01-01T05:00:44Z agent-s=253 gates-s=0 heavy-wait-s=16 class=none gate=none
+read: common-knowledge/planning/plan-sections.md common-knowledge/review/round-number.md common-knowledge/places/decision-log.md repository/knowledge/planning.md repository/knowledge/scope.md
+steps: claim-an-item:79,in-plan:1025
+self-check: no worktree
+summary: Revised #361 for both plan-review findings. Local reads and yielded operands compose through deferred edits. Shared reads veto the fix at every depth. Updated the backbone, callback guard, tests, guide, readers and proof. All 33 feature cases passed on the director’s trial.
