@@ -342,3 +342,21 @@ it('does not let thirty markerless pulls starve an older issue', async () => {
   expect(JSON.stringify(await r.pass())).toContain('label-differs: 1 (#31)');
   expect(r.tracker.calls.some((c) => c.method === 'pull')).toBe(false);
 });
+
+it('reevaluates a plan mismatch when a decision blocker reopens', async () => {
+  const r = rig({ items: [{ ...item(), labels: ['stage:plan'] }] });
+  let open = false;
+  r.tracker.dependencies = () => async () => Promise.resolve(ok([{ ...closed, open }]));
+  expect(JSON.stringify(await r.pass())).not.toContain('label-differs: 1');
+  open = true;
+  expect(JSON.stringify(await r.pass())).toContain('label-differs: 1');
+});
+it('rotates failed reads behind issues never inspected and recovers after the outage', async () => {
+  const plans = list(30).map((i) => ({ ...i, labels: ['stage:plan'] }));
+  const r = rig({ items: [...plans, { ...item(31), updatedAt: hoursAgo(5) }] });
+  for (let i = 0; i < 60; i++) r.tracker.failNext('dependencies', 'ambiguous-write');
+  expect(JSON.stringify(await r.pass())).toContain('30 records not read');
+  expect(JSON.stringify(await r.pass())).toContain('label-differs: 1 (#31)');
+  await r.pass();
+  expect(JSON.stringify(await r.pass())).toContain('label-differs: 31');
+});
