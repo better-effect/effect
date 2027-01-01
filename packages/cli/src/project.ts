@@ -80,6 +80,18 @@ function isLintFile(name: string): boolean {
   return LINT_FILE.test(name) && !DECLARATION_FILE.test(name) && !name.endsWith(PROBE_SUFFIX);
 }
 
+interface ChildEntry {
+  readonly name: string;
+  readonly path: string;
+}
+
+export function childEntriesOf(relative: string, names: readonly string[]): readonly ChildEntry[] {
+  return [...names]
+    .toSorted()
+    .filter((name) => !name.startsWith('.') && !SKIPPED_DIRECTORIES.has(name))
+    .map((name) => ({ name, path: relative === '' ? name : posix.join(relative, name) }));
+}
+
 const walk = (
   dir: string,
   relative: string,
@@ -91,9 +103,7 @@ const walk = (
     const listed = await ctx.use(settle(op('listFolder')(async () => ports.fs.list(dir))));
     if (listed.kind === 'aborted') return panic(listed.reason);
     if (listed.kind !== 'ok') return;
-    for (const name of [...listed.value].toSorted()) {
-      if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
-      const path = relative === '' ? name : posix.join(relative, name);
+    for (const { name, path } of childEntriesOf(relative, listed.value)) {
       if (accepts(name)) {
         into.push(path);
       } else if (!name.includes('.')) {

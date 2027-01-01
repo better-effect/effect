@@ -269,15 +269,15 @@ export const runCheckCommand = (
     const parsed = parseCheckArgs(args);
     if (parsed.kind === 'failure') return { exitCode: 2, lines: [parsed.error] };
     if (parsed.kind !== 'ok') return panic(causeOf(parsed));
-    const checked = await ctx.use(
+    const verdict = await ctx.use(
       settle(
         op('runParsedCheck')(async (inner) =>
           inner.use(runParsed({ ...parsed.value, typecheck: true }, project, ports, hooks)),
         ),
       ),
     );
-    if (checked.kind === 'aborted') return panic(checked.reason);
-    if (checked.kind === 'ok') return checked.value;
-    const message = errorMessage(causeOf(checked));
+    if (verdict.kind === 'aborted') return panic(verdict.reason);
+    if (verdict.kind === 'ok') return verdict.value;
+    const message = errorMessage(causeOf(verdict));
     return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
   });

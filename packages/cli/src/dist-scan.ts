@@ -153,10 +153,10 @@ export function checkSideEffects(file: string, manifest: unknown): readonly Dist
 
 const orRefuse = <Value>(call: () => Promise<Value>, failure: string) =>
   op('orRefuse')(async (ctx): Promise<Value> => {
-    const outcome = await ctx.use(settle(op('scanCall')(call)));
-    if (outcome.kind === 'aborted') return panic(outcome.reason);
-    if (outcome.kind === 'ok') return outcome.value;
-    return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: causeOf(outcome) }));
+    const scanned = await ctx.use(settle(op('scanCall')(call)));
+    if (scanned.kind === 'aborted') return panic(scanned.reason);
+    if (scanned.kind === 'ok') return scanned.value;
+    return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: causeOf(scanned) }));
   });
 
 interface Place {

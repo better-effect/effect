@@ -4,7 +4,7 @@ import type { Op, Result } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
 import { isMissingPath, isNotDirectory } from '../node-support.ts';
 import type { Ports } from '../ports.ts';
-import { SKIPPED_DIRECTORIES, textReadOf } from '../project.ts';
+import { SKIPPED_DIRECTORIES, childEntriesOf, textReadOf } from '../project.ts';
 import { isInside } from '../upgrade/guarded-ports.ts';
 
 export interface UnreadPath {
@@ -72,10 +72,10 @@ const realPathIn = (
   isSilent: (cause: unknown) => boolean,
 ): Op<string | undefined> =>
   op('realPathIn')(async (ctx): Promise<string | undefined> => {
-    const resolved = await ctx.use(settledRealPath(walk.ports, join(walk.root, relative)));
-    if (resolved.kind === 'aborted') return panic(resolved.reason);
-    if (resolved.kind === 'ok') return resolved.value;
-    const cause = causeOf(resolved);
+    const located = await ctx.use(settledRealPath(walk.ports, join(walk.root, relative)));
+    if (located.kind === 'aborted') return panic(located.reason);
+    if (located.kind === 'ok') return located.value;
+    const cause = causeOf(located);
     if (!isSilent(cause)) walk.unread.push({ path: relative, problem: UNRESOLVED, cause });
     return undefined;
   });
@@ -134,9 +134,7 @@ const searchFolder = (walk: Walk, relative: string): Op<void> =>
       noteUnlisted(walk, relative, cause);
       return;
     }
-    for (const name of [...names].toSorted()) {
-      if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
-      const path = relative === '' ? name : posix.join(relative, name);
+    for (const { name, path } of childEntriesOf(relative, names)) {
       if (BENCH_FILE.test(name)) {
         await ctx.use(addBench(walk, path));
       } else if (!name.includes('.')) {
