@@ -48,7 +48,7 @@ describe('cache/memo keys', () => {
     const memoized = memo((id: number) => source.factory(id));
     const results = [await call(memoized(1)), await call(memoized(1)), await call(memoized(2))];
     expect(source.loads).toStrictEqual([1, 2]);
-    expect(results).toEqual([
+    expect(results).toStrictEqual([
       { kind: 'ok', value: 'v-1' },
       { kind: 'ok', value: 'v-1' },
       { kind: 'ok', value: 'v-2' },
@@ -67,7 +67,7 @@ describe('cache/memo keys', () => {
     });
     const results = [await call(memoized()), await call(memoized()), await call(memoized())];
     expect(source.loads).toHaveLength(1);
-    expect(results).toEqual(Array.from({ length: 3 }, () => ({ kind: 'ok', value: 'item' })));
+    expect(results).toStrictEqual(Array.from({ length: 3 }, () => ({ kind: 'ok', value: 'item' })));
     expect(keys).toStrictEqual([undefined]);
   });
 
@@ -77,12 +77,12 @@ describe('cache/memo keys', () => {
     const memoized = memo((key: MemoKey) => source.factory(key));
     for (const [index, value] of values.entries()) {
       const own = { kind: 'ok', value: index + 1 };
-      expect(await call(memoized(value))).toEqual(own);
-      expect(await call(memoized(value))).toEqual(own);
+      expect(await call(memoized(value))).toStrictEqual(own);
+      expect(await call(memoized(value))).toStrictEqual(own);
     }
-    expect(await call(memoized(-0))).toEqual({ kind: 'ok', value: 1 });
+    expect(await call(memoized(-0))).toStrictEqual({ kind: 'ok', value: 1 });
     for (const [index, value] of values.entries()) {
-      expect(await call(memoized(value))).toEqual({ kind: 'ok', value: index + 1 });
+      expect(await call(memoized(value))).toStrictEqual({ kind: 'ok', value: index + 1 });
     }
     expect(source.loads).toStrictEqual(values);
   });
@@ -114,7 +114,7 @@ describe('cache/memo keys', () => {
     options.key = () => 'same';
     const results = [await call(memoized('a')), await call(memoized('b'))];
     expect(source.loads).toStrictEqual(['a', 'b']);
-    expect(results).toEqual([
+    expect(results).toStrictEqual([
       { kind: 'ok', value: 'v-a' },
       { kind: 'ok', value: 'v-b' },
     ]);
@@ -132,7 +132,7 @@ describe('cache/memo keys', () => {
     });
     const results = [await call(memoized('a')), await call(memoized('b'))];
     expect(source.loads).toStrictEqual(['a']);
-    expect(results).toEqual([
+    expect(results).toStrictEqual([
       { kind: 'ok', value: 'v-a' },
       { kind: 'ok', value: 'v-a' },
     ]);
@@ -147,7 +147,7 @@ describe('cache/memo keys', () => {
         const untyped: unknown = memoized;
         const anyKey = takesAnyKey(untyped) ? untyped : unreachable();
         const primed = { kind: 'ok', value: 1 };
-        expect(await call(memoized('a'))).toEqual(primed);
+        expect(await call(memoized('a'))).toStrictEqual(primed);
 
         const rejected = await call(anyKey(invalid.value));
         expect(rejected.kind).toBe('defect');
@@ -156,7 +156,7 @@ describe('cache/memo keys', () => {
         expect(defect instanceof TypeError ? defect.message : undefined).toBe(invalid.message);
         expect(source.loads).toStrictEqual(['a']);
 
-        expect(await call(memoized('a'))).toEqual(primed);
+        expect(await call(memoized('a'))).toStrictEqual(primed);
         expect(source.loads).toStrictEqual(['a']);
       }
     }
@@ -171,7 +171,7 @@ describe('cache/memo keys', () => {
     const failed = await call(memoized('bad'));
     expect(failed.kind === 'defect' ? failed.defect : undefined).toBe(boom);
     expect(source.loads).toStrictEqual([]);
-    expect(await call(memoized('good'))).toEqual({ kind: 'ok', value: 'v-good' });
+    expect(await call(memoized('good'))).toStrictEqual({ kind: 'ok', value: 'v-good' });
     expect(source.loads).toStrictEqual(['good']);
   });
 

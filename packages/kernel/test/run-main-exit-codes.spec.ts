@@ -4,7 +4,7 @@ import { eventsNamed, runScenario } from './support/run-main-run.ts';
 describe('runMain exit codes and report', () => {
   it('[RMN-01] a program that ends ok returns before the op ends and exits with 0', () => {
     const run = runScenario('ok');
-    expect(run.names).toEqual(['returned', 'op-end', 'exit']);
+    expect(run.names).toStrictEqual(['returned', 'op-end', 'exit']);
     expect(run.status).toBe(0);
   });
 
@@ -17,7 +17,7 @@ describe('runMain exit codes and report', () => {
 
   it('[RMN-03] exitCode gets the failure and its result is the exit code', () => {
     const run = runScenario('fail-mapped');
-    expect(eventsNamed(run, 'exit-code-called')).toEqual([
+    expect(eventsNamed(run, 'exit-code-called')).toStrictEqual([
       { event: 'exit-code-called', name: 'ConfigInvalid' },
     ]);
     expect(run.status).toBe(78);
@@ -26,7 +26,7 @@ describe('runMain exit codes and report', () => {
   it('[RMN-04] a defect exits with 1, prints once and never calls exitCode', () => {
     const run = runScenario('defect');
     expect(run.status).toBe(1);
-    expect(eventsNamed(run, 'exit-code-called')).toEqual([]);
+    expect(eventsNamed(run, 'exit-code-called')).toStrictEqual([]);
     expect(run.printed).toHaveLength(1);
     expect(run.printed[0]).toContain('defect-marker');
   });
@@ -38,7 +38,7 @@ describe('runMain exit codes and report', () => {
       expect(run.printed, bad).toHaveLength(1);
       expect(run.printed[0], bad).toContain('RangeError');
       expect(run.printed[0], bad).toMatch(/0\D+255/);
-      expect(eventsNamed(run, 'report'), bad).toEqual([
+      expect(eventsNamed(run, 'report'), bad).toStrictEqual([
         { event: 'report', kind: 'failure', name: 'Boom' },
       ]);
     }
@@ -55,11 +55,11 @@ describe('runMain exit codes and report', () => {
   it('[RMN-07] report false prints nothing, and a report function gets the result once', () => {
     const silent = runScenario('report-false');
     expect(silent.status).toBe(1);
-    expect(silent.printed).toEqual([]);
+    expect(silent.printed).toStrictEqual([]);
     const custom = runScenario('report-fn');
     expect(custom.status).toBe(1);
-    expect(custom.printed).toEqual([]);
-    expect(eventsNamed(custom, 'report')).toEqual([
+    expect(custom.printed).toStrictEqual([]);
+    expect(eventsNamed(custom, 'report')).toStrictEqual([
       { event: 'report', kind: 'failure', name: 'Boom' },
     ]);
   });
@@ -75,14 +75,14 @@ describe('runMain exit codes and report', () => {
     for (const value of ['Infinity', '3000000000']) {
       const run = runScenario('timeout-ok', value);
       expect(run.status, value).toBe(0);
-      expect(eventsNamed(run, 'warning'), value).toEqual([]);
+      expect(eventsNamed(run, 'warning'), value).toStrictEqual([]);
     }
   });
 
   it('[RMN-16] a negative or NaN exitTimeout throws a RangeError at the call and starts nothing', () => {
     for (const value of ['-1', 'NaN']) {
       const run = runScenario('timeout-invalid', value);
-      expect(eventsNamed(run, 'threw'), value).toEqual([
+      expect(eventsNamed(run, 'threw'), value).toStrictEqual([
         { event: 'threw', name: 'RangeError', listeners: { SIGINT: 0, SIGTERM: 0, SIGHUP: 0 } },
       ]);
       expect(run.names, value).not.toContain('op-end');
@@ -92,14 +92,14 @@ describe('runMain exit codes and report', () => {
 
   it('[RMN-17] a runtime with no process object throws a TypeError at the call', () => {
     const run = runScenario('no-process');
-    expect(run.names).toEqual(['threw', 'exit']);
-    expect(eventsNamed(run, 'threw')).toEqual([{ event: 'threw', name: 'TypeError' }]);
+    expect(run.names).toStrictEqual(['threw', 'exit']);
+    expect(eventsNamed(run, 'threw')).toStrictEqual([{ event: 'threw', name: 'TypeError' }]);
   });
 
   it('[RMN-18] options from untyped code that break the start print once and exit with 1', () => {
     const run = runScenario('bad-options');
     expect(run.status).toBe(1);
     expect(run.printed).toHaveLength(1);
-    expect(eventsNamed(run, 'unhandled')).toEqual([]);
+    expect(eventsNamed(run, 'unhandled')).toStrictEqual([]);
   });
 });

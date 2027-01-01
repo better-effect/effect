@@ -56,9 +56,9 @@ const runPair = async (random: () => number): Promise<readonly number[]> =>
 describe('test/fake-random', () => {
   it('[B-Random-coreother04-01] two runs with one seed draw the same numbers, and another seed draws others', async () => {
     for (const seed of ['shuffle-seed', 12_345]) {
-      expect(await runFlips(seed)).toEqual(await runFlips(seed));
+      expect(await runFlips(seed)).toStrictEqual(await runFlips(seed));
     }
-    expect(await runFlips(12_345)).not.toEqual(await runFlips(67_890));
+    expect(await runFlips(12_345)).not.toStrictEqual(await runFlips(67_890));
   });
 
   it('[B-Random-coreother04-02] these 14 example seeds give 14 different sequences', () => {
@@ -68,22 +68,24 @@ describe('test/fake-random', () => {
 
   it('[B-Random-coreother04-03] a new generator starts again, and a shared one continues', async () => {
     const first = await runPair(fakeRandom({ seed: 'pair' }));
-    expect(await runPair(fakeRandom({ seed: 'pair' }))).toEqual(first);
+    expect(await runPair(fakeRandom({ seed: 'pair' }))).toStrictEqual(first);
     expect(new Set(first).size).toBe(2);
     const shared = fakeRandom({ seed: 'pair' });
-    expect(await runPair(shared)).toEqual(first);
-    expect(await runPair(shared)).toEqual(drawMany(fakeRandom({ seed: 'pair' }), 4).slice(2));
+    expect(await runPair(shared)).toStrictEqual(first);
+    expect(await runPair(shared)).toStrictEqual(drawMany(fakeRandom({ seed: 'pair' }), 4).slice(2));
   });
 
   it('[FR-01] each of 10 000 draws is a number in [0, 1)', () => {
     const draws = drawMany(fakeRandom({ seed: 'range' }), 10_000);
     expect(draws).toHaveLength(10_000);
-    expect(draws.filter((draw) => !isFraction(draw))).toEqual([]);
+    expect(draws.filter((draw) => !isFraction(draw))).toStrictEqual([]);
   });
 
   it('[FR-02] a number seed is read as its text', () => {
-    expect(drawMany(fakeRandom({ seed: 1 }), 5)).toEqual(drawMany(fakeRandom({ seed: '1' }), 5));
-    expect(drawMany(fakeRandom({ seed: -0.5 }), 5)).toEqual(
+    expect(drawMany(fakeRandom({ seed: 1 }), 5)).toStrictEqual(
+      drawMany(fakeRandom({ seed: '1' }), 5),
+    );
+    expect(drawMany(fakeRandom({ seed: -0.5 }), 5)).toStrictEqual(
       drawMany(fakeRandom({ seed: '-0.5' }), 5),
     );
   });
@@ -101,7 +103,7 @@ describe('test/fake-random', () => {
       () => Reflect.apply(fakeRandom, undefined, [{ seed: proxy }]),
       `${SEED_MESSAGE}object`,
     );
-    expect(traps).toEqual([]);
+    expect(traps).toStrictEqual([]);
   });
 
   it('[FR-04] the seed is read once, and an error of its getter leaves fakeRandom unchanged', async () => {
@@ -113,7 +115,7 @@ describe('test/fake-random', () => {
       },
     };
     const next = fakeRandom(options);
-    expect(drawMany(next, 5)).toEqual(drawMany(fakeRandom({ seed: 'once' }), 5));
+    expect(drawMany(next, 5)).toStrictEqual(drawMany(fakeRandom({ seed: 'once' }), 5));
     expect(reads).toBe(1);
     const broken = new Error('the seed getter broke');
     const hostile: FakeRandomOptions = {
@@ -126,12 +128,12 @@ describe('test/fake-random', () => {
 
   it('[FR-05] the draws repeat and do not use Math.random', async () => {
     const first = drawMany(fakeRandom({ seed: 'checkout' }), 1000);
-    expect(drawMany(fakeRandom({ seed: 'checkout' }), 1000)).toEqual(first);
+    expect(drawMany(fakeRandom({ seed: 'checkout' }), 1000)).toStrictEqual(first);
     const platformRandom = Math.random;
     Reflect.set(Math, 'random', () => throwNow(new Error('Math.random ran')));
     try {
-      expect(drawMany(fakeRandom({ seed: 'checkout' }), 1000)).toEqual(first);
-      expect(await runFlips('checkout')).toEqual(first.slice(0, 3));
+      expect(drawMany(fakeRandom({ seed: 'checkout' }), 1000)).toStrictEqual(first);
+      expect(await runFlips('checkout')).toStrictEqual(first.slice(0, 3));
     } finally {
       Reflect.set(Math, 'random', platformRandom);
     }

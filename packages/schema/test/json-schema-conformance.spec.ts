@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import {
   AJV_VERSION,
   JSON_SCHEMA_CASES,
@@ -58,10 +59,6 @@ function rowFor(rows: readonly ReportRow[], family: Family, id: string, target: 
   return found;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function bodyOf(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(bodyOf);
   if (!isRecord(value)) return value;
@@ -78,7 +75,7 @@ function assertSamples(
   for (const [index, sample] of row.samples.entries()) {
     const pinned = testCase.samples[index];
     ok(pinned !== undefined, `missing pinned sample ${String(index)} for ${testCase.id}`);
-    expect(sample.value).toEqual(pinned.value);
+    expect(sample.value).toStrictEqual(pinned.value);
     const accepted = testCase.sampleAcceptance?.[family]?.[index] ?? pinned.accepted;
     expect(sample.valid).toBe(accepted);
     expect(sample.matches).toBe(testCase.documentAcceptance?.[family]?.[index] ?? accepted);
@@ -89,7 +86,7 @@ function assertDocument(row: ReportRow, target: Target, expected: unknown): void
   expect(row.built).toBe(row.strict.kind !== 'build-error');
   if (!row.built) return;
   const documents: readonly unknown[] = Array.isArray(row.document) ? row.document : [row.document];
-  expect(bodyOf(row.document)).toEqual(expected);
+  expect(bodyOf(row.document)).toStrictEqual(expected);
   for (const document of documents) {
     expect(isRecord(document) && document['$schema']).toBe(TARGET_SCHEMAS[target]);
   }
@@ -111,7 +108,7 @@ function comparedRows(testCase: (typeof JSON_SCHEMA_CASES)[number]): readonly Re
       const expected =
         testCase.expected[family][target] ?? testCase.expected[family]['draft-2020-12'];
       const strict = testCase.strict[family];
-      expect(row.strict).toEqual(strict);
+      expect(row.strict).toStrictEqual(strict);
       const hasPattern = testCase.id === 'JS09' && family === 'zod';
       assertDocument(hasPattern ? withoutPattern(row) : row, target, expected);
       expect(row.compileErrors ?? []).toHaveLength(testCase.id === 'JS14' ? 2 : 0);
@@ -177,18 +174,21 @@ describe('JSON Schema conformance', () => {
             .filter((sample) => sample.valid && !sample.matches)
             .map(({ value }) => ({ family, id, value })),
         );
-      expect(stricter).toEqual(STRICTER_DOCUMENTS);
+      expect(stricter).toStrictEqual(STRICTER_DOCUMENTS);
     }
   });
 
   it('[JS17] [B-Schema-schema06-03] decode and jsonSchema accept each family wrapper on the same object', () => {
     const document = { $schema: TARGET_SCHEMAS['draft-2020-12'], type: 'string' };
-    expect(report().shared).toEqual([
+    expect(report().shared).toStrictEqual([
       { family: 'zod', works: true, document },
       { family: 'zod-mini', works: true, document },
       { family: 'valibot', works: true, document },
     ]);
-    expect(report().bareErrors.map((entry) => entry.name)).toEqual(['TypeError', 'TypeError']);
+    expect(report().bareErrors.map((entry) => entry.name)).toStrictEqual([
+      'TypeError',
+      'TypeError',
+    ]);
     expect(report().bareErrors[0]?.message).toBe(
       "jsonSchema: the 'zod' validator does not implement Standard JSON Schema",
     );
@@ -254,9 +254,9 @@ describe('JSON Schema conformance', () => {
       const row = cells.join(' ');
       return row.includes('Valibot') && row.includes('😀');
     });
-    expect(header?.slice(-2)).toEqual(['Validator', 'Document']);
+    expect(header?.slice(-2)).toStrictEqual(['Validator', 'Document']);
     expect(divergent).toHaveLength(1);
-    expect(divergent[0]?.slice(-2)).toEqual(['accepted', 'rejected']);
+    expect(divergent[0]?.slice(-2)).toStrictEqual(['accepted', 'rejected']);
   });
 });
 
