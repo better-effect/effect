@@ -1,3 +1,4 @@
+import type { CiJob } from '@better-effect/zf-ports';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -19,6 +20,22 @@ import {
 } from './support/main-care-rig.ts';
 import type { MainCareKit } from './support/main-care-rig.ts';
 
+const GATE = [
+  '##[group]❌ > nx run demo:lint',
+  'src/own.ts:4:2 local/example missing name',
+  '##[endgroup]',
+].join('\n');
+
+function job(run: number, id: number, name: string, conclusion = 'failure'): CiJob {
+  return {
+    id,
+    headSha: sha(run),
+    started: true,
+    done: true,
+    steps: [{ name, done: true, conclusion }],
+  };
+}
+
 const pass = async (rig: MainCareKit, mayGoOn = rig.pass.mayGoOn): Promise<string> => {
   const plan = await value(mainCareJob.prepare(rig.ports, { ...rig.pass, mayGoOn }));
   return plan.kind === 'done' ? plan.summary : plan.kind;
@@ -28,7 +45,7 @@ const methods = (rig: MainCareKit): readonly string[] => [
   ...new Set(rig.tracker.calls.map(({ method }) => method)),
 ];
 
-describe('a pass of the main-care job: unit tests generated from this BDD description: Given the merge group runs of the last 24 hours, When the job runs, Then it reads each log once, files one issue for a shared cause and starts no model', () => {
+describe('a pass of the main-care job', () => {
   it('[QFJ-01] no failed run is done with no write and no log read (valid)', async () => {
     const rig = mainCareKit({ runs: [groupRun(1, 11, { state: 'passed' })] });
     expect(await pass(rig)).toBe('no failed queue run');
@@ -239,5 +256,52 @@ describe('a pass of the main-care job: unit tests generated from this BDD descri
     for (const { id } of THREE) again.broken.delete(id);
     expect(await pass(again)).toContain('read 3 failed queue runs');
     expect(filedIn(again.tracker)).toHaveLength(1);
+  });
+
+  it('[QFJ-19] [regression] a passed job and the aggregate failure leave one shared test issue', async () => {
+    const rig = mainCareKit({
+      jobs: (run) => [
+        job(run, run + 10, 'Build', 'success'),
+        job(run, run, 'Unit tests'),
+        job(run, run + 20, 'Every job succeeded'),
+      ],
+    });
+    await pass(rig);
+    expect(filedIn(rig.tracker)).toHaveLength(1);
+    expect(rig.tracker.issueOf(14)?.title).toBe(
+      'fix(zf-heavy-queue): HVQ-206 fails the merge queue',
+    );
+    expect(rig.logReads.filter((id) => id >= 11 && id <= 13)).toStrictEqual([]);
+    expect(rig.logReads.filter((id) => id <= 3)).toStrictEqual([1, 2, 3]);
+  });
+
+  it('[QFJ-20] [regression] a second failed job touching the pull request excludes the entire run', async () => {
+    const rig = mainCareKit({
+      jobs: (run) => [job(run, run, 'Unit tests'), job(run, run + 10, 'Lint')],
+      logs: { 11: GATE, 12: GATE, 13: GATE },
+      files: { 11: ['src/own.ts'] },
+    });
+    expect(await pass(rig)).toBe(
+      'read 3 failed queue runs; 2 outside their pull request; no shared cause',
+    );
+    expect(filedIn(rig.tracker)).toStrictEqual([]);
+    expect(postedIn(rig.tracker)).toStrictEqual([]);
+  });
+
+  it('[QFJ-21] [regression] a shared gate failure files one issue with its task and error', async () => {
+    const rig = mainCareKit({ logs: { 1: GATE, 2: GATE, 3: GATE } });
+    await pass(rig);
+    expect(filedIn(rig.tracker)).toHaveLength(1);
+    const issue = rig.tracker.issueOf(14);
+    expect(issue?.title).toBe('fix(demo): demo:lint fails the merge queue');
+    expect(issue?.body.split('\n')).toContain(
+      'queue-cause: `gate demo:lint src/own.ts local/example missing name`',
+    );
+  });
+
+  it('[QFJ-22] [regression] the queue comparison asks git for names only on every pull request', async () => {
+    const rig = mainCareKit();
+    await pass(rig);
+    expect(rig.namesOnly).toStrictEqual([true, true, true]);
   });
 });

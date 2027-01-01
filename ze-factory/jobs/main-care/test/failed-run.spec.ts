@@ -14,7 +14,7 @@ const keys = (log: string, step = 'Unit tests (nx)'): readonly string[] =>
 const task = (lines: readonly string[]): string =>
   ['##[group]❌ > nx run lint:test', ...lines, '##[endgroup]'].join('\n');
 
-describe('failed keys of a log: unit tests generated from this BDD description: Given the log of a failed job, When the job reads its keys, Then each failed test or task gives one key with the files that the log names', () => {
+describe('failed keys of a log', () => {
   it('[QFK-01] the HVQ-206 log gives its test id and names the spec (valid)', () => {
     const found = failedKeysOf(HVQ_206_LOG, 'Unit tests (nx)');
     expect(found.map(({ key }) => key)).toStrictEqual(['test zf-heavy-queue:test HVQ-206']);
@@ -110,5 +110,16 @@ describe('failed keys of a log: unit tests generated from this BDD description: 
         `test lint:test test/a'b.spec.ts > ${'a'.repeat(79)}`,
       ]);
     }
+  });
+
+  it('[QFK-14] [regression] changed-lint uses the alphabetically first error without its location', () => {
+    const file = 'ze-factory/adapters/host-node/src/detached-jobs.ts';
+    const error =
+      '@typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.';
+    const found = failedKeysOf(CHANGED_LINT_LOG, 'Changed lint');
+    expect(found.map(({ key }) => key)).toStrictEqual([
+      `gate tools:changed-lint ${file} ${error.slice(0, 80)}`,
+    ]);
+    expect(found[0]?.paths).toStrictEqual([file]);
   });
 });
