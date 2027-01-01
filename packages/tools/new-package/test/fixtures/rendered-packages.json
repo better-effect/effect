@@ -10,7 +10,7 @@
     },
     {
       "path": "packages/core/tsconfig.json",
-      "content": "{\n  \"files\": [],\n  \"include\": [],\n  \"references\": [{ \"path\": \"./tsconfig.lib.json\" }, { \"path\": \"./tsconfig.spec.json\" }]\n}\n"
+      "content": "{\n  \"compilerOptions\": {\n    \"composite\": true\n  },\n  \"files\": [],\n  \"include\": [],\n  \"references\": [{ \"path\": \"./tsconfig.lib.json\" }, { \"path\": \"./tsconfig.spec.json\" }]\n}\n"
     },
     {
       "path": "packages/core/tsconfig.lib.json",
@@ -52,7 +52,7 @@
     },
     {
       "path": "packages/demo/tsconfig.json",
-      "content": "{\n  \"files\": [],\n  \"include\": [],\n  \"references\": [{ \"path\": \"./tsconfig.lib.json\" }, { \"path\": \"./tsconfig.spec.json\" }]\n}\n"
+      "content": "{\n  \"compilerOptions\": {\n    \"composite\": true\n  },\n  \"files\": [],\n  \"include\": [],\n  \"references\": [{ \"path\": \"./tsconfig.lib.json\" }, { \"path\": \"./tsconfig.spec.json\" }]\n}\n"
     },
     {
       "path": "packages/demo/tsconfig.lib.json",
@@ -94,7 +94,7 @@
     },
     {
       "path": "packages/sample-plugin/tsconfig.json",
-      "content": "{\n  \"files\": [],\n  \"include\": [],\n  \"references\": [{ \"path\": \"./tsconfig.lib.json\" }, { \"path\": \"./tsconfig.spec.json\" }]\n}\n"
+      "content": "{\n  \"compilerOptions\": {\n    \"composite\": true\n  },\n  \"files\": [],\n  \"include\": [],\n  \"references\": [{ \"path\": \"./tsconfig.lib.json\" }, { \"path\": \"./tsconfig.spec.json\" }]\n}\n"
     },
     {
       "path": "packages/sample-plugin/tsconfig.lib.json",
@@ -136,7 +136,7 @@
     },
     {
       "path": "packages/kit/tsconfig.json",
-      "content": "{\n  \"files\": [],\n  \"include\": [],\n  \"references\": [{ \"path\": \"./tsconfig.lib.json\" }, { \"path\": \"./tsconfig.spec.json\" }]\n}\n"
+      "content": "{\n  \"compilerOptions\": {\n    \"composite\": true\n  },\n  \"files\": [],\n  \"include\": [],\n  \"references\": [{ \"path\": \"./tsconfig.lib.json\" }, { \"path\": \"./tsconfig.spec.json\" }]\n}\n"
     },
     {
       "path": "packages/kit/tsconfig.lib.json",
