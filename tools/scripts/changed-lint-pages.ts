@@ -8,7 +8,7 @@ import {
   examplesOf,
   isPlaceholderExamples,
   namesOnPage,
-  pageUrlPath,
+  pageURLPath,
 } from './doc-pages-render.ts';
 
 const PACKAGES_FOLDER = 'packages';
@@ -31,7 +31,7 @@ function pageTextsOf(root: string): readonly PageText[] {
 
 export function pagePathsOf(root: string): readonly string[] {
   const paths = pageTextsOf(root).flatMap(({ folder, text }) =>
-    namesOnPage(text).map((name) => pageUrlPath(folder, name)),
+    namesOnPage(text).map((name) => pageURLPath(folder, name)),
   );
   return [...new Set(paths)].toSorted();
 }
@@ -50,8 +50,8 @@ function docPageOf({ file, folder, text }: PageText): DocPage {
 }
 
 function compareByPagePath(left: DocPage, right: DocPage): number {
-  const leftPath = pageUrlPath(left.folder, left.title);
-  const rightPath = pageUrlPath(right.folder, right.title);
+  const leftPath = pageURLPath(left.folder, left.title);
+  const rightPath = pageURLPath(right.folder, right.title);
   if (leftPath === rightPath) return 0;
   return leftPath < rightPath ? -1 : 1;
 }
@@ -63,7 +63,7 @@ export function docPagesOf(root: string): readonly DocPage[] {
 }
 
 function pageLine({ folder, title, placeholder }: DocPage): string {
-  const link = `- [${folder} ${title}](${DOCS_SITE_URL}${pageUrlPath(folder, title)}${PAGE_SUFFIX})`;
+  const link = `- [${folder} ${title}](${DOCS_SITE_URL}${pageURLPath(folder, title)}${PAGE_SUFFIX})`;
   return placeholder ? `${link}: ${PLACEHOLDER_NOTE}` : link;
 }
 
