@@ -39,6 +39,18 @@ h1{font-size:14px;letter-spacing:-.2px;font-weight:550;margin:0}
 article{max-width:calc(1550px + 2 * var(--pad));margin:auto;padding:16px var(--pad) 80px}
 h2,h3{letter-spacing:-.025em;font-weight:630;line-height:1.35;margin:24px 0 12px;font-size:17px}
 h2 a{font-size:13px;font-weight:500;float:right;letter-spacing:normal}
+.review-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.review-flow>div{border:1px solid currentColor;border-radius:8px;padding:14px;display:grid;gap:6px;align-content:start}
+.review-flow strong{font-size:30px;font-variant-numeric:tabular-nums}
+.review-flow small,.review-flow span{font-size:13px;opacity:.8}
+.review-chart{margin:18px 0}
+.review-chart>div{display:flex;gap:4px;height:110px;margin-top:12px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(0deg,var(--line),transparent 1px,transparent 25%)}
+.review-chart>div>div{display:flex;flex-direction:column;justify-content:end;flex:1}
+.review-chart b{color:var(--ok)}
+.review-chart em{color:var(--warn);font-style:normal}
+.review-chart div :is(b,em){background:currentColor}
+.review-analytics h2{margin-top:24px}
+.review-analytics td{white-space:normal;overflow-wrap:anywhere}
 #title h2{margin:0 0 10px;font-size:27px}
 h3{margin:5px 0 10px;font-size:16px}
 article>p{margin:5px 0 12px;color:var(--mute);font-size:13px}

@@ -139,8 +139,9 @@ export {
   workLabelProblems,
 } from './label-catalog.ts';
 export type { LabelChange, LabelDefinition, RemoteLabel } from './label-catalog.ts';
-export { findingsOf, visibleLines as visibleFindingLines } from './findings.ts';
+export { threadFindings, findingsOf, visibleLines as visibleFindingLines } from './findings.ts';
 export type { Finding, FindingEvent, FindingHistory } from './findings.ts';
 export { workLabelAdditions } from './work-labels.ts';
 export { windowOf as learningWindowOf, reported as learningReported } from './learning-window.ts';
 export type { Window as LearningWindow } from './learning-window.ts';
+export { targetsOf as filingTargets } from './filing-targets.ts';

@@ -49,14 +49,26 @@ async function restored(deps: PollDeps): Promise<ReaderMemory> {
   const stale = timeOf(comments.at(-1)?.updatedAt ?? '') < now - BOARD_CONFIG.storeWindowMs;
   const lastFullAt = stale ? undefined : pastTime(loaded.lastFullAt, now);
   const status = { ...EMPTY_MEMORY.status, lastOkAt: pastTime(loaded.lastOkAt, now) };
-  const memory = { ...EMPTY_MEMORY, comments, lastFullAt, status };
+  const memory = {
+    ...EMPTY_MEMORY,
+    comments,
+    lastFullAt,
+    status,
+    ...(loaded.truncated === true ? { truncated: true } : {}),
+  };
   deps.publish(memory);
   return memory;
 }
 
 function signatureOf(memory: ReaderMemory): string {
   const newest = memory.comments.at(-1);
-  const parts = [memory.comments.length, newest?.id, newest?.updatedAt, memory.lastFullAt];
+  const parts = [
+    memory.comments.length,
+    newest?.id,
+    newest?.updatedAt,
+    memory.lastFullAt,
+    memory.truncated,
+  ];
   return parts.map(String).join('|');
 }
 
@@ -72,7 +84,12 @@ export async function runPolling(deps: PollDeps): Promise<void> {
       const signature = signatureOf(memory);
       if (memory.status.failure === undefined && signature !== saved) {
         const { comments, lastFullAt, status } = memory;
-        await deps.store.save({ comments, lastFullAt, lastOkAt: status.lastOkAt });
+        await deps.store.save({
+          comments,
+          lastFullAt,
+          lastOkAt: status.lastOkAt,
+          ...(memory.truncated === true ? { truncated: true } : {}),
+        });
         saved = signature;
       }
       await deps.wait(delayAfter(memory, deps.now()));
