@@ -5,6 +5,7 @@ export type Project = (body: string) => string | undefined;
 
 const PATH: Readonly<RegExp> = Object.freeze(/^(?:\.[A-Za-z_]+)+$/u);
 const ROWS: Readonly<RegExp> = Object.freeze(/^(\.[A-Za-z_]+)?(?:\.\[\]|\[\])$/u);
+export const BLOCKER_ROWS = '.[] | {number, state, closedAt: .closed_at, labels: [.labels[].name]}';
 export const DEPENDENCY_ROWS = '.[] | {number, state, labels: [.labels[].name]}';
 
 export const COMMENT_ROW = '{id, url: .html_url}';

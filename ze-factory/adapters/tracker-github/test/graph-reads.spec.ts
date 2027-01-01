@@ -1,10 +1,11 @@
+import { heldItemsOf } from '../src/held-decode.ts';
 import { describe, expect, it } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { Exec, HeldItem, HeldItems } from '@better-effect/zf-ports';
 import { fullIDOf } from '../src/graph-ids.ts';
-import { heldItemsOf, heldQuery, heldReader } from '../src/held-items.ts';
+import { heldQuery, heldReader } from '../src/held-items.ts';
 import { runnerOf } from '../src/tracker-run.ts';
 
 const TRUST = { trustedLogins: [] };

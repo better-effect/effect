@@ -1,5 +1,5 @@
-import type { Blocker } from '@better-effect/tools-pick';
 import type {
+  DatedBlocker,
   GroupRun,
   IssueSnapshot,
   PullCheck,
@@ -22,7 +22,7 @@ export interface TrackerSeed extends ReviewSeed {
   readonly refs?: readonly string[];
   readonly sweepLog?: number;
   readonly comments?: Readonly<Record<number, readonly TrackerComment[]>>;
-  readonly blockers?: Readonly<Record<number, readonly Blocker[]>>;
+  readonly blockers?: Readonly<Record<number, readonly DatedBlocker[]>>;
   readonly queues?: Readonly<Record<number, QueueState>>;
   readonly groupRuns?: Readonly<Record<number, readonly GroupRun[]>>;
   readonly mergeGroupRuns?: readonly MergeGroupRun[];

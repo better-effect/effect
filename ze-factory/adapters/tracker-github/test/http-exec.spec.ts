@@ -271,3 +271,21 @@ describe('the GitHub client in the process: unit tests generated from this BDD d
     expect(rig.tokens.reads).toBe(2);
   });
 });
+
+it('[GHC-14] HTTP dependencies include closed times without invoking a process', async () => {
+  const at = '2026-12-29T04:05:06Z';
+  const rig = rigOf([answer(200, [{ number: 5, state: 'closed', labels: [], closed_at: at }])]);
+  const port = trackerPort({
+    repository: 'o/r',
+    command: ['gh'],
+    remoteRefs: () => async () => Promise.resolve(ok([])),
+    bodyFolder: '/nonexistent-body-folder',
+    exec: rig.exec,
+    trustedLogins: [],
+    budget: { cacheEntries: 10, reservePercent: 15 },
+  });
+  expect(await run(port.dependencies(1))).toEqual(
+    ok([{ number: 5, open: false, labels: [], closedAt: at }]),
+  );
+  expect(rig.spawned).toHaveLength(0);
+});
