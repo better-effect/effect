@@ -34,7 +34,8 @@ export declare function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A,
 - An ok result exits with 0.
 - A failure exits with the value of `exitCode`, or with 1 when there is no `exitCode`.
 - A defect exits with 1. `exitCode` is not called.
-- A signal exits with 128 plus the number of the signal. SIGINT gives 130 and SIGTERM gives 143.
+- When the final result is `aborted` after a signal and reporting succeeds, `runMain` sets the exit code to 128 plus the number of the first signal received. SIGINT gives 130 and SIGTERM gives 143.
+- If `report` throws, the exit code is 1.
 - An `exitCode` that throws or returns a value outside 0 to 255 prints the problem once and exits with 1.
 
 ### Shutdown order
