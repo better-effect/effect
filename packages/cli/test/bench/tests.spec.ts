@@ -153,29 +153,34 @@ describe('bench tests', () => {
     ]);
   });
 
-  it('[bench-tests] an unknown runner is a usage error', async () => {
+  it('[bench-tests] an unknown runner is runner/unknown', async () => {
     const { ports, cwds } = scripted('echo no tests', [GOOD]);
     const error = await rejectionOf(valueOfOp(runTests(SIDE, 3, ports)));
     expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.exitCode).toBe(2);
-    expect(error instanceof Error && error.message).toContain('echo no tests');
+    expect(error instanceof BenchError && error.code).toBe('runner/unknown');
+    expect(error instanceof Error && error.message).toBe(
+      'the test script `echo no tests` does not name a known runner (rstest, vitest, jest, node --test, mocha)',
+    );
     expect(cwds).toStrictEqual([]);
   });
 
-  it('[bench-tests] a missing package.json or test script is a usage error', async () => {
+  it('[bench-tests] a missing package.json or test script is script/missing', async () => {
     const error = await rejectionOf(
       valueOfOp(runTests(SIDE, 1, scripted(undefined, [GOOD]).ports)),
     );
     expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.exitCode).toBe(2);
+    expect(error instanceof BenchError && error.code).toBe('script/missing');
+    expect(error instanceof Error && error.message).toBe(
+      '/work/before/package.json has no `test` script',
+    );
   });
 
-  it('[bench-tests] output that cannot be read is an internal error', async () => {
+  it('[bench-tests] output that cannot be read is output/unreadable', async () => {
     const error = await rejectionOf(
       valueOfOp(runTests(SIDE, 1, scripted('vitest run', ['this is not json']).ports)),
     );
     expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.exitCode).toBe(7);
+    expect(error instanceof BenchError && error.code).toBe('output/unreadable');
   });
 
   it('[bench-tests] identical assertions are unchanged', () => {
