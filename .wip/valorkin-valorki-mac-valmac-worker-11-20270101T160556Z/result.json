@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20270101T160556Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "open-the-pr-without-tests",
+  "summary": "The planned polish-label guard is committed and pushed; the PR body now starts with its required closing line.",
+  "verification": "Read the approved plan in inputs/issue.md, the source responsibility and label definition, and the preflight reports. The typecheck and lint reports exited 0; lint showed 2 warnings and 0 errors. changed-lint exited 0 with 0 files and 0 findings. The plan review comment recorded the exact-patch check at base: 1,055 tests passed in 142 files, 0 failed, 0 skipped. The worktree change is the single planned line substitution. No gate result is claimed here.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": false, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
