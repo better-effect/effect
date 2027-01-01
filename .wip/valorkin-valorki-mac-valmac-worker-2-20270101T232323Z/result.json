@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T232323Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The amended plan decides the capture of `use` by binding, so inline programs with their own `use` are wired as today and only an outer `use` withholds the fix. It adds layer-maps.ts so that an entry behind a spread gets the marker, renames the test prefix to FMD, names all readers and sets the new Base.",
+  "verification": "Read: the issue body, the round 1 verdict, the plan proof, provide-calls.ts and layer-maps.ts on de9f4a9aa4. inputs/plan-base-check.txt: exit 0, no listed file changed since the old base. Reproduction: the round 1 plan records that both CLI programs printed 37 before and failed with TS2345 and a TypeError after the codemod; expected is the same call text and 37. I did not run that again with tests alone. New this round, inputs/test-report-r3.md on main with the new cases only: 16 of 48 lint cases (FMD-129..132, 229..232, both hosts) and 4 of 40 composition-root cases fail on assertions; the regression cases and FMD-43 pass. inputs/test-report-r3-2.md with the amended sources: 8 specs, 109 cases, 0 failed. inputs/test-report-r5.md with the whole patch: 10 specs, 746 cases, 0 failed, including FMD-40..43. Target logs r4-1, r4-2, r4-3: lint:typecheck exit 0, changed-lint 2 files 0 findings, tools-repo-checks 1,112 passed. Not run on the amended patch: full lint:test and cli:test, cli:typecheck with the CLI source change, typecheck and changed-lint of the two amended new specs. The plan says so.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "work-order.md",
+        "missing": "The order does not say that the patch field takes only the text of a diff or the one name inputs/plan-proof.patch. The answer was in ze-factory/domain/work-order/src/plan-proof.ts (namedPatch)."
+      }
+    ]
+  }
+}

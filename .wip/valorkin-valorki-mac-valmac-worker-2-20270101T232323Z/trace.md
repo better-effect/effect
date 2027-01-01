@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-2 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-2@20270101T232323Z outcome=handed-off off-path=1 tokens=10821997 tokens-in=536143 tokens-cached=10071413 tokens-out=214441 cost=8.9815 price=2026-12-24 usage=reported issue=5351 stage=plan round=2 harness=claude stage-since=2027-01-01T23:19:54Z claimed=2027-01-01T23:23:28Z ended=2027-01-01T23:58:01Z agent-s=1409 gates-s=0 heavy-wait-s=127 class=none gate=none
+read: common-knowledge/planning/plan-sections.md repository/knowledge/planning.md repository/knowledge/scope.md repository/knowledge/checks.md common-knowledge/team-tools/work-order.md
+steps: claim-an-item:101,in-plan:1972
+search in work-order.md: The order does not say that the patch field takes only the text of a diff or the one name inputs/plan-proof.patch. The answer was in ze-factory/domain/work-order/src/plan-proof.ts (namedPatch).
+self-check: no worktree
+summary: The amended plan decides the capture of `use` by binding, so inline programs with their own `use` are wired as today and only an outer `use` withholds the fix. It adds layer-maps.ts so that an entry behind a spread gets the marker, renames the test prefix to FMD, names all readers and sets the new Base.
