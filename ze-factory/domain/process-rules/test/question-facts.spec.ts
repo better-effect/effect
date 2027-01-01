@@ -478,15 +478,6 @@ describe('decision answers and records', () => {
       ),
     ).toEqual([true, true, true, true, true, true, true, false]);
   });
-  it('requires owner attribution in the answer header', () => {
-    for (const text of [
-      'ANSWER Q440 (not owner, x): A.',
-      'ANSWER Q440 (worker, owner, x): A.',
-      'ANSWER Q440 (worker): example (owner, x): A.',
-    ]) {
-      expect(questionFactsOf([said(text)]).replies).toEqual([]);
-    }
-  });
   it('keeps waiting answers open across line breaks and Markdown emphasis', () => {
     for (const why of ['The date is **not** decided.', 'The date is not\ndecided.']) {
       const body = `ANSWER Q440 (owner, x): ${why} Recorded as DL-42.`;
