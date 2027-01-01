@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T034636Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested with 2 critical findings and 4 notes. 1: local cells are refused when a read or an operand stands inside another yield, for example the get-then-set increment (AC 1, DL-24). 2: a shared cell read two yields deep skips the refusal and gets the general rewrite (AC 5). One planner change can fix both.",
+  "verification": "Read: the issue body, plan-proof.patch, and on origin/main body-renderer.ts, body.ts, body-walk.ts, scan.ts, plan.ts, emitted-names.ts, effect-bindings.ts, semaphore.ts and migrate-gen-yield-shapes.spec.ts. Also DL-24, DL-34, DL-159, DL-172, DL-285, DL-575 and DV-28. Reports: plan-base-check.txt exit 0, no listed file changed since the base. changed-lint.txt exit 0, 3 files, 0 findings. plan-proof.md: 30/30 lint and 2/2 CLI cases pass at the plan base; SSE-03 times out. I requested no run. AC 1: a local counter set to 7 becomes let count = 0; count = 7; return count (MREF-01, CREFGEN-01). The nested set is refused: MREF-05 pins it, finding 1. The two other nested forms are read from safeSite and nestedSite, not run. AC 2: two updates share one lock with two permit blocks (MREF-02, MREF-19, MREF-25, CREFGEN-02). AC 3: full pnpm check not run, stays a merge requirement. AC 4: the second pass changes no bytes (CREFGEN-01, CREFGEN-02). AC 5: escaped or shared cells are reported (MREF-04, MREF-13, MREF-20, MREF-23). The read two yields deep is missed: finding 2, read from nestedSite and planRefEdits, not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}

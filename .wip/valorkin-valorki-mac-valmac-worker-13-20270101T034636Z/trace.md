@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-13 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-13@20270101T034636Z outcome=handed-off off-path=0 tokens=1206616 tokens-in=174503 tokens-cached=1006787 tokens-out=25326 cost=1.5803 price=2026-12-24 usage=reported issue=361 stage=plan-review round=1 harness=claude stage-since=2027-01-01T03:36:05Z claimed=2027-01-01T03:46:46Z ended=2027-01-01T03:52:49Z agent-s=216 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/planning/plan-sections.md common-knowledge/review/critical-and-non-critical-findings.md common-knowledge/review/findings.md repository/knowledge/planning.md common-knowledge/worktree.md common-knowledge/review/reviews-and-verdicts.md
+steps: claim-an-item:101,in-plan-review-by-conclusion:262
+self-check: no worktree
+summary: Changes requested with 2 critical findings and 4 notes. 1: local cells are refused when a read or an operand stands inside another yield, for example the get-then-set increment (AC 1, DL-24). 2: a shared cell read two yields deep skips the refusal and gets the general rewrite (AC 5). One planner change can fix both.
