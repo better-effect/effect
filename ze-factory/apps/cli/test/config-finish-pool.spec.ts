@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
-import { finishPoolIn, MAX_POOL_SIZE } from '../src/cli-config-finish.ts';
+import { finishPoolIn } from '../src/cli-config-finish.ts';
 
 function poolOf(patch: Record<string, unknown>): unknown {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
@@ -37,7 +37,7 @@ describe('config key finish: unit tests generated from this BDD description: Giv
     expect(poolOf({ finish: { holdSlot: 'no' } })).toBe(
       'the config file has no valid finish.holdSlot',
     );
-    for (const poolSize of [-1, 1.5, '4', 'Auto', null, MAX_POOL_SIZE + 1]) {
+    for (const poolSize of [-1, 1.5, '4', 'Auto', null, 65]) {
       expect(poolOf({ finish: { poolSize } })).toBe('the config file has no valid finish.poolSize');
     }
     expect(poolOf({ finish: { carryFacts: 'yes' } })).toBe(

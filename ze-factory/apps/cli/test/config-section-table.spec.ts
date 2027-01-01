@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { AUTO_SIZE } from '@better-effect/zf-model';
@@ -5,14 +7,20 @@ import { decodeConfig } from '../src/cli-config.ts';
 import {
   flag,
   fractionIn,
+  harnesses,
+  list,
   optional,
+  pattern,
+  poolSize,
   poolSizeIn,
+  ratio,
   section,
   sectionOf,
   whole,
   wholeIn,
 } from '../src/cli-config-section.ts';
-import { readSection } from '../src/cli-config-sections.ts';
+import { readSection, ROOT_SECTIONS } from '../src/cli-config-sections.ts';
+import { knownKeys } from '../src/cli-config-known-table.ts';
 
 describe('the shared section reader and the section tables of the config', () => {
   it('[CSTBL-01] a whole number at its minimum is taken, one below is refused, and a missing key gives the fallback (valid, invalid)', () => {
@@ -240,5 +248,336 @@ describe('the shared section reader and the section tables of the config', () =>
       Object.hasOwn(value.heavyQueue, 'prepareWidth'),
       Object.hasOwn(value.heavyQueue, 'backgroundAgeSeconds'),
     ]).toStrictEqual([false, false, false, false, false, false, false, false, false, false, false]);
+  });
+
+  it('[CSTBL-12] root tables, nested keys and start flags keep their declared order (valid)', () => {
+    const expected = {
+      heavyQueue: [
+        'width',
+        'shortWidth',
+        'longGates',
+        'slowWaitMinutes',
+        'loadLimit',
+        'staggerSeconds',
+        'followWindowSeconds',
+        'prepareWidth',
+        'shortByCores',
+        'machineLoadPerCore',
+        'cpuTarget',
+        'backgroundAgeSeconds',
+        'sharedLook',
+        'upkeepLane',
+        'prepareStepsApart',
+        'keepPlacesMinutes',
+      ],
+      roomPool: [
+        'size',
+        'everySeconds',
+        'maxAgeMinutes',
+        'minFreeGb',
+        'parallel',
+        'maxSize',
+        'loadPerCore',
+        'minFreeMemoryPercent',
+        'mendFirst',
+        'clone',
+        'cloneOnAsk',
+      ],
+      finish: ['holdSlot', 'poolSize', 'carryFacts'],
+      warmStart: ['enabled', 'harnesses', 'reviewTrees'],
+      profiles: ['harnesses'],
+      orderSpeed: [
+        'nextQuestionCacheMs',
+        'upfrontScratch',
+        'nextQuestionWaitMs',
+        'lazyRoomHarnesses',
+        'prepareSteps',
+        'parallelRuns',
+        'requestSteps',
+        'keepUntouchedBuild',
+      ],
+      cloneCare: ['everyHours', 'mergedBranches', 'mergedBranchDays'],
+      lintParts: ['beside', 'alone'],
+    };
+    const roots = ROOT_SECTIONS as unknown as Record<string, { readonly keys: object }>;
+    expect(Object.keys(roots).filter((key) => key in expected)).toStrictEqual(
+      Object.keys(expected),
+    );
+    for (const [name, keys] of Object.entries(expected)) {
+      expect(Object.keys(roots[name]?.keys ?? {}), name).toStrictEqual(keys);
+    }
+    const queueKeys = (knownKeys() as unknown as Record<string, { readonly keys: object }>)
+      .heavyQueue.keys;
+    const nested = queueKeys as Record<string, { readonly keys: object }>;
+    expect(Object.keys(queueKeys)).toStrictEqual(expected.heavyQueue);
+    expect(Object.keys(nested.shortByCores.keys)).toStrictEqual([
+      'loadPerCore',
+      'minFreeMemoryPercent',
+      'ownJobLanes',
+      'widthEverySeconds',
+    ]);
+    expect(Object.keys(nested.cpuTarget.keys)).toStrictEqual([
+      'busyShare',
+      'band',
+      'everySeconds',
+      'maxLanes',
+      'minFreeMemoryPercent',
+      'eventEverySeconds',
+    ]);
+    const startKeys = ['leanPnpm', 'dropEmptyHooks', 'skipMatchedInstall'];
+    expect(Object.keys(knownKeys()).filter((key) => startKeys.includes(key))).toStrictEqual(
+      startKeys,
+    );
+    expect(readSection({ cleanup: { removeMerged: false } }, 'cleanup', [])).toStrictEqual({
+      cleanup: { removeMerged: false },
+    });
+  });
+
+  it('[CSTBL-13] bounded ratios keep inclusive values and refuse excluded, missing and nonfinite values (valid, invalid)', () => {
+    const inclusive = ratio(0.25, { min: 0, max: 0.5 });
+    const required = ratio(0.25, {
+      min: 0,
+      max: 0.5,
+      excludeMin: true,
+      excludeMax: true,
+      required: true,
+    });
+    const problems: string[] = [];
+    const at = sectionOf(
+      {
+        zero: 0,
+        half: 0.5,
+        over: 0.51,
+        negative: -1,
+        nan: NaN,
+        infinite: Infinity,
+        lower: 0,
+        upper: 0.5,
+      },
+      'q',
+      problems,
+    );
+    expect([
+      inclusive(at, 'zero'),
+      inclusive(at, 'half'),
+      inclusive(at, 'over'),
+      inclusive(at, 'negative'),
+      inclusive(at, 'nan'),
+      inclusive(at, 'infinite'),
+    ]).toStrictEqual([0, 0.5, 0.25, 0.25, 0.25, 0.25]);
+    expect([required(at, 'lower'), required(at, 'upper'), required(at, 'missing')]).toStrictEqual([
+      0.25, 0.25, 0.25,
+    ]);
+    expect(problems).toStrictEqual([
+      'q.over',
+      'q.negative',
+      'q.nan',
+      'q.infinite',
+      'q.lower',
+      'q.upper',
+      'q.missing',
+    ]);
+  });
+
+  it('[CSTBL-14] bounded pools and pattern and harness lists keep exact values and refuse bad entries (valid, invalid)', () => {
+    const fields = section({
+      pool: poolSize(12, 64),
+      names: harnesses([]),
+      patterns: list([], pattern),
+    });
+    const problems: string[] = [];
+    expect(
+      fields.read(
+        { pool: 0, names: ['claude', 'grok'], patterns: ['^apps/', 'x$'] },
+        'q',
+        problems,
+      ),
+    ).toStrictEqual({ pool: 0, names: ['claude', 'grok'], patterns: ['^apps/', 'x$'] });
+    expect(fields.read({ pool: 64, names: [], patterns: [] }, 'q', problems)).toStrictEqual({
+      pool: 64,
+      names: [],
+      patterns: [],
+    });
+    expect(fields.read({ pool: AUTO_SIZE }, 'q', problems)).toStrictEqual({
+      pool: AUTO_SIZE,
+      names: [],
+      patterns: [],
+    });
+    expect(
+      fields.read({ pool: 65, names: ['claude', 'claude'], patterns: ['('] }, 'q', problems),
+    ).toStrictEqual({ pool: 12, names: [], patterns: [] });
+    expect(fields.read({ pool: 1.5, patterns: [''] }, 'q', problems)).toStrictEqual({
+      pool: 12,
+      names: [],
+      patterns: [],
+    });
+    expect(problems).toStrictEqual(['q.pool', 'q.names', 'q.patterns', 'q.pool', 'q.patterns']);
+  });
+
+  it('[CSTBL-15] [regression] empty short bounds and CPU and order speed errors stay exact and ordered (invalid)', () => {
+    const sample = sampleConfig();
+    const found = decodeConfig(
+      JSON.stringify({
+        ...sample,
+        heavyQueue: {
+          ...sample.heavyQueue,
+          shortByCores: {},
+          cpuTarget: {
+            busyShare: 0,
+            band: 0.6,
+            everySeconds: 0,
+            minFreeMemoryPercent: 100,
+            eventEverySeconds: 0,
+            maxLanes: 257,
+            zzCpu: 1,
+          },
+        },
+        orderSpeed: { ...sample.orderSpeed, prepareSteps: { green: [] }, parallelRuns: 'yes' },
+      }),
+    );
+    expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
+      'the config file has no valid heavyQueue.shortByCores.loadPerCore, heavyQueue.shortByCores.minFreeMemoryPercent, heavyQueue.cpuTarget.maxLanes, heavyQueue.cpuTarget.busyShare, heavyQueue.cpuTarget.band, heavyQueue.cpuTarget.everySeconds, heavyQueue.cpuTarget.minFreeMemoryPercent, heavyQueue.cpuTarget.eventEverySeconds, orderSpeed.prepareSteps.green (an unknown key), orderSpeed.parallelRuns, heavyQueue.cpuTarget.zzCpu (an unknown key)',
+    );
+  });
+
+  it('[CSTBL-16] [regression] lane output order, distinct memory limits, both pools and false values stay intact (valid, invalid)', () => {
+    const sample = sampleConfig();
+    const found = decodeConfig(
+      JSON.stringify({
+        ...sample,
+        heavyQueue: {
+          ...sample.heavyQueue,
+          sharedLook: false,
+          prepareStepsApart: false,
+          cpuTarget: { ...sample.heavyQueue.cpuTarget, maxLanes: 256, minFreeMemoryPercent: 99 },
+          shortByCores: { loadPerCore: 1, minFreeMemoryPercent: 99.5 },
+        },
+        roomPool: { ...sample.roomPool, minFreeMemoryPercent: 100, maxSize: 0 },
+        finish: { ...sample.finish, poolSize: 64, carryFacts: false },
+        orderSpeed: {
+          nextQuestionCacheMs: 0,
+          upfrontScratch: false,
+          nextQuestionWaitMs: 0,
+          parallelRuns: false,
+          keepUntouchedBuild: false,
+        },
+      }),
+    );
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    expect(Object.keys(found.value.heavyQueue.cpuTarget)).toStrictEqual([
+      'busyShare',
+      'band',
+      'everySeconds',
+      'minFreeMemoryPercent',
+      'eventEverySeconds',
+      'maxLanes',
+    ]);
+    expect([
+      found.value.heavyQueue.cpuTarget.maxLanes,
+      found.value.heavyQueue.cpuTarget.minFreeMemoryPercent,
+      found.value.heavyQueue.shortByCores?.minFreeMemoryPercent,
+      found.value.roomPool?.minFreeMemoryPercent,
+      found.value.roomPool?.maxSize,
+      found.value.finish?.poolSize,
+      found.value.finish?.carryFacts,
+      found.value.heavyQueue.sharedLook,
+      found.value.heavyQueue.prepareStepsApart,
+      found.value.orderSpeed?.nextQuestionWaitMs,
+      found.value.orderSpeed?.upfrontScratch,
+      found.value.orderSpeed?.parallelRuns,
+      found.value.orderSpeed?.keepUntouchedBuild,
+    ]).toStrictEqual([256, 99, 99.5, 100, 0, 64, false, false, false, 0, false, false, false]);
+    for (const minFreeMemoryPercent of [99.5, 100]) {
+      const bad = decodeConfig(
+        JSON.stringify({
+          ...sample,
+          heavyQueue: {
+            ...sample.heavyQueue,
+            cpuTarget: { ...sample.heavyQueue.cpuTarget, minFreeMemoryPercent },
+          },
+        }),
+      );
+      expect(bad.kind === 'failure' ? bad.error.message : 'ok').toBe(
+        'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent',
+      );
+    }
+  });
+
+  it('[CSTBL-17] [regression] the committed config decodes every converted section and root start flag (valid)', () => {
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    expect({
+      heavyQueue: found.value.heavyQueue,
+      roomPool: found.value.roomPool,
+      finish: found.value.finish,
+      warmStart: found.value.warmStart,
+      profiles: found.value.profiles,
+      orderSpeed: found.value.orderSpeed,
+      cloneCare: found.value.cloneCare,
+      lintParts: found.value.lintParts,
+      starts: [found.value.leanPnpm, found.value.dropEmptyHooks, found.value.skipMatchedInstall],
+    }).toStrictEqual({
+      heavyQueue: {
+        width: 3,
+        shortWidth: 5,
+        longGates: ['preflight', 'red-lint-types', 'lint-types'],
+        slowWaitMinutes: 10,
+        loadLimit: 0,
+        staggerSeconds: 15,
+        prepareWidth: 5,
+        shortByCores: {
+          loadPerCore: 1.5,
+          minFreeMemoryPercent: 10,
+          ownJobLanes: 12,
+          widthEverySeconds: 15,
+        },
+        machineLoadPerCore: 0,
+        cpuTarget: {
+          busyShare: 0.9,
+          band: 0.05,
+          everySeconds: 3,
+          minFreeMemoryPercent: 10,
+          eventEverySeconds: 60,
+          maxLanes: 24,
+        },
+        backgroundAgeSeconds: 600,
+        sharedLook: true,
+        upkeepLane: 'prepare',
+        prepareStepsApart: true,
+        keepPlacesMinutes: 30,
+      },
+      roomPool: {
+        size: 'auto',
+        everySeconds: 20,
+        maxAgeMinutes: 1440,
+        minFreeGb: 40,
+        parallel: 4,
+        maxSize: 24,
+        loadPerCore: 2,
+        minFreeMemoryPercent: 10,
+        mendFirst: true,
+        clone: true,
+        cloneOnAsk: true,
+      },
+      finish: { holdSlot: false, poolSize: 'auto', carryFacts: true },
+      warmStart: { enabled: true, harnesses: ['claude', 'grok'], reviewTrees: true },
+      profiles: { harnesses: [] },
+      orderSpeed: {
+        nextQuestionCacheMs: 0,
+        upfrontScratch: true,
+        nextQuestionWaitMs: 3000,
+        lazyRoomHarnesses: ['claude', 'grok'],
+        prepareSteps: { 'code-review': [], 'red-review': ['install', 'build-lint'] },
+        parallelRuns: true,
+        requestSteps: ['install', 'build-lint'],
+        keepUntouchedBuild: true,
+      },
+      cloneCare: { everyHours: 6, mergedBranches: [], mergedBranchDays: 7 },
+      lintParts: { beside: true, alone: ['^apps/'] },
+      starts: [true, true, true],
+    });
   });
 });
