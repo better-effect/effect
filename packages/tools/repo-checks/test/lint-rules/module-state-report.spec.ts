@@ -72,10 +72,35 @@ function linesOf(output: string): readonly string[] {
   return output.split('\n').filter((line) => line !== '');
 }
 
-function temporaryTree(files: Readonly<Record<string, string>>): string {
+function manifestOf(entries: readonly string[]): string {
+  const exported = entries.map(
+    (entry, index) => [`./entry-${String(index)}`, `./${entry}`] as const,
+  );
+  return JSON.stringify({ exports: Object.fromEntries(exported) });
+}
+
+function manifestsOf(files: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
+  const sources = Object.keys(files).filter(
+    (file) => /^packages\/[^/]+\/src\/.+\.ts$/u.test(file) && !file.endsWith('.spec.ts'),
+  );
+  const folders = new Set(sources.map((file) => file.split('/').slice(0, 2).join('/')));
+  return Object.fromEntries(
+    [...folders].map((folder) => [
+      `${folder}/package.json`,
+      manifestOf(
+        sources
+          .filter((file) => file.startsWith(`${folder}/`))
+          .map((file) => file.slice(folder.length + 1)),
+      ),
+    ]),
+  );
+}
+
+function temporaryTree(files: Readonly<Record<string, string>>, published = true): string {
   const root = mkdtempSync(path.join(tmpdir(), 'module-state-'));
   tempDirs.push(root);
-  for (const [file, content] of Object.entries(files)) {
+  const manifests = published ? manifestsOf(files) : {};
+  for (const [file, content] of Object.entries({ ...manifests, ...files })) {
     const target = path.join(root, file);
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, content);
@@ -151,7 +176,7 @@ describe('module-state-report', () => {
       dependsOn: ['^build'],
       options: {
         command:
-          "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
+          "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --public-exports tools/scripts/changed-lint-public.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
       },
     });
   });
@@ -369,5 +394,23 @@ describe('module-state-report', () => {
     expect(linesOf(fixed.stdout).at(-1)).toBe('total: 1');
     expect(fixed.stdout).not.toContain('fixed:');
     expect(bytesOf(root, files)).toStrictEqual(files);
+  });
+
+  it('[MR-4590-1] --fix on a tree that publishes nothing writes as const on a joined list and leaves an exported constant', () => {
+    const exported =
+      "export function joined(): string {\n  return NAMES.join('-');\n}\nexport const LIMITS = { max: 3 };\nexport const WORDS: readonly string[] = ['a'];\n";
+    const files = { [FIRST]: `const NAMES = ['a', 'b'];\n${exported}` };
+    const root = temporaryTree(files, false);
+    const result = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(result.status, result.stderr).toBe(0);
+    expect(linesOf(result.stdout)).toStrictEqual([
+      `fixed: ${FIRST}`,
+      `${FIRST}:5:23 unfrozenLiteral Any caller can change this module-level object or array. Fix: give it a type that is \`readonly\` at every level. No mechanical fix applies here`,
+      'alpha: 1',
+      'total: 1',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual({
+      [FIRST]: `const NAMES = ['a', 'b'] as const;\n${exported}`,
+    });
   });
 });

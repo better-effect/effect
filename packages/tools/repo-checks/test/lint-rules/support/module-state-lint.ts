@@ -14,7 +14,12 @@ function isEslintPlugin(value: unknown): value is ESLint.Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
 
-export function lint(code: string, filename: string = SAMPLE_FILE): readonly Linter.LintMessage[] {
+export function lint(
+  code: string,
+  filename: string = SAMPLE_FILE,
+  published: readonly string[] = [],
+  listed: string = filename,
+): readonly Linter.LintMessage[] {
   expect(Object.keys(plugin.rules), `the plugin has the rule ${RULE_NAME}`).toContain(RULE_NAME);
   const registered: unknown = plugin;
   assert(isEslintPlugin(registered), 'the local plugin has no rules');
@@ -22,13 +27,18 @@ export function lint(code: string, filename: string = SAMPLE_FILE): readonly Lin
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
     plugins: { local: registered },
-    rules: { [RULE_ID]: 'error' },
+    rules: { [RULE_ID]: ['error', { publicExports: { [listed]: [...published] } }] },
   };
   return new Linter({ configType: 'flat' }).verify(code, [config], { filename });
 }
 
-export function reportsOf(code: string, filename: string = SAMPLE_FILE): readonly Report[] {
-  return lint(code, filename).map((message): Report => {
+export function reportsOf(
+  code: string,
+  filename: string = SAMPLE_FILE,
+  published: readonly string[] = [],
+  listed: string = filename,
+): readonly Report[] {
+  return lint(code, filename, published, listed).map((message): Report => {
     const id = message.ruleId === RULE_ID ? message.messageId : undefined;
     return [id ?? message.message, message.line, message.column];
   });

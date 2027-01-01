@@ -1,19 +1,35 @@
 import type { Context, CreateOnceRule, ESTree } from '@oxlint/plugins';
 import {
-  declaresErrorFactory,
-  ERROR_FACTORY,
-  importsErrorFactory,
-  isErrorBaseCall,
-} from './module-state-error-base.ts';
-import { freezing, mayWrap, mayWrapDefault } from './module-state-fix.ts';
+  coverOf,
+  declaredCover,
+  holdsValue,
+  operandCover,
+  partsCover,
+} from './module-state-cover.ts';
+import type { Cover } from './module-state-cover.ts';
+import { isErrorBaseCall } from './module-state-error-base.ts';
+import { isWritten, mayWrap, mayWrapDefault } from './module-state-fix.ts';
+import { demandOf, MESSAGES, reporterOf } from './module-state-messages.ts';
+import type { Demand, Reporter } from './module-state-messages.ts';
+import {
+  approvesErrorFactory,
+  declarationOf,
+  hidesBuiltIn,
+  namesOf,
+  reportRebindable,
+} from './module-state-names.ts';
+import { mayNarrow } from './module-state-narrow.ts';
+import type { Repair } from './module-state-narrow.ts';
+import { DEFAULT_EXPORT_NAME, publicationOf } from './module-state-published.ts';
 import {
   builtInCallee,
   builtInReference,
   FREEZE_CALLEE,
-  isNode,
   keyOf,
   unwrap,
 } from './module-state-syntax.ts';
+import { noConstantRestatement } from './no-constant-restatement.ts';
+import type { Hides } from './readonly-type.ts';
 
 export const MUTATING_REGEX_FLAGS: readonly string[] = Object.freeze(['g', 'y']);
 
@@ -31,68 +47,29 @@ export const COLLECTION_NAMES: readonly string[] = Object.freeze([
 
 export const ANNOTATABLE_COLLECTION_NAMES: readonly string[] = Object.freeze(['Map', 'Set']);
 
-export const FIX_COMMAND =
-  '. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
-
-export const HAND_REPAIR =
-  '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';
-
 export const PLATFORM_OBJECT = 'Object';
 
 export const SYMBOL_CALLEES: readonly string[] = Object.freeze(['Symbol', 'Symbol.for']);
 
-export const VAR_CONTAINERS: readonly string[] = Object.freeze([
-  'BlockStatement',
-  'IfStatement',
-  'ForStatement',
-  'ForInStatement',
-  'ForOfStatement',
-  'WhileStatement',
-  'DoWhileStatement',
-  'LabeledStatement',
-  'SwitchStatement',
-  'SwitchCase',
-  'TryStatement',
-  'CatchClause',
-  'ExportNamedDeclaration',
-]);
-
-export const VAR_CONTAINER_KEYS: readonly string[] = Object.freeze([
-  'body',
-  'consequent',
-  'alternate',
-  'init',
-  'left',
-  'cases',
-  'block',
-  'handler',
-  'finalizer',
-  'declaration',
-]);
-
-export type ModuleStateMessageId =
-  | 'moduleLet'
-  | 'unfrozenLiteral'
-  | 'mutableCollection'
-  | 'statefulRegex'
-  | 'unfrozenRegex'
-  | 'unfrozenErrorBase'
-  | 'opaqueValue';
-
-type Reporter = (
-  node: ESTree.Node,
-  messageId: ModuleStateMessageId,
-  wraps?: readonly ESTree.Node[],
-) => void;
-
 interface Walk {
   readonly context: Context;
-  readonly fixable: boolean;
   readonly bound: ReadonlySet<string>;
   readonly errorFactory: boolean;
+  readonly hides: Hides;
+  readonly isPublished: (names: readonly string[]) => boolean;
+  readonly sink: (demand: Demand) => Reporter;
   readonly report: Reporter;
   readonly emit: Reporter;
+  readonly fixable: boolean;
+  readonly published: boolean;
+  readonly exempt: boolean;
+  readonly cover: Cover;
+  readonly declared: boolean;
+  readonly typed: boolean;
+  readonly narrowable: boolean;
 }
+
+type Literal = ESTree.ObjectExpression | ESTree.ArrayExpression;
 
 function isCollectionNamed(node: ESTree.Node): node is ESTree.NewExpression {
   if (node.type !== 'NewExpression') return false;
@@ -103,12 +80,16 @@ function isCollectionNamed(node: ESTree.Node): node is ESTree.NewExpression {
   return name !== undefined && COLLECTION_NAMES.includes(name);
 }
 
-function hasReadOnlyType(annotation: ESTree.TSTypeAnnotation | null | undefined): boolean {
+function hasReadOnlyType(
+  annotation: ESTree.TSTypeAnnotation | null | undefined,
+  hides: Hides,
+): boolean {
   const type = annotation?.typeAnnotation;
   return (
     type?.type === 'TSTypeReference' &&
     type.typeName.type === 'Identifier' &&
-    READONLY_COLLECTION_TYPES.includes(type.typeName.name)
+    READONLY_COLLECTION_TYPES.includes(type.typeName.name) &&
+    !hides(type.typeName)
   );
 }
 
@@ -124,7 +105,10 @@ function judgeRegex(
 ): void {
   const { flags } = node.regex;
   if (MUTATING_REGEX_FLAGS.some((flag) => flags.includes(flag))) walk.report(node, 'statefulRegex');
-  else if (!frozen) walk.report(node, 'unfrozenRegex', walk.fixable ? [written] : undefined);
+  else if (!frozen) {
+    const repairs: readonly Repair[] = [{ kind: 'freeze', node: written }];
+    walk.report(node, 'unfrozenRegex', walk.fixable ? repairs : undefined);
+  }
 }
 
 function judgeNew(node: ESTree.NewExpression, walk: Walk, annotated: boolean): void {
@@ -135,9 +119,7 @@ function judgeNew(node: ESTree.NewExpression, walk: Walk, annotated: boolean): v
   }
 }
 
-function partsOf(
-  literal: ESTree.ObjectExpression | ESTree.ArrayExpression,
-): readonly ESTree.Node[] {
+function partsOf(literal: Literal): readonly ESTree.Node[] {
   const parts: readonly (ESTree.Node | null)[] =
     literal.type === 'ArrayExpression'
       ? literal.elements
@@ -149,39 +131,83 @@ function partsOf(
     .map((part) => (part.type === 'SpreadElement' ? part.argument : part));
 }
 
-function judgeParts(literal: ESTree.ObjectExpression | ESTree.ArrayExpression, walk: Walk): void {
+function judgeParts(literal: Literal, walk: Walk): void {
+  const inside: Walk = { ...walk, cover: partsCover(walk.cover), declared: false };
   for (const part of partsOf(literal)) {
     const value = unwrap(part);
-    if (isRegex(value)) judgeRegex(value, walk, true);
-    else judge(part, walk, false);
+    if (isRegex(value)) judgeRegex(value, inside, !inside.published, part);
+    else judge(part, inside, false);
   }
 }
 
-function judgeUnfrozen(
-  literal: ESTree.ObjectExpression | ESTree.ArrayExpression,
+function isNarrowedWhole(literal: Literal, walk: Walk): boolean {
+  let reported = false;
+  const silent: Reporter = () => undefined;
+  const note: Reporter = (_node, messageId) => {
+    if (messageId === 'unfrozenLiteral') reported = true;
+  };
+  judgeParts(literal, {
+    ...walk,
+    report: note,
+    emit: silent,
+    sink: () => silent,
+    fixable: false,
+    cover: 'asserted',
+  });
+  return !reported;
+}
+
+function localRepairs(
+  literal: Literal,
   walk: Walk,
   written: ESTree.Node,
-): void {
-  const nested: ESTree.Node[] = [];
+  below: number,
+): readonly Repair[] | undefined {
+  if (walk.typed || written !== literal) {
+    return below === 0 ? [{ kind: 'freeze', node: written }] : undefined;
+  }
+  const narrows = walk.narrowable && isNarrowedWhole(literal, walk);
+  return narrows ? [{ kind: 'const', node: written }] : undefined;
+}
+
+function judgeUnfrozen(literal: Literal, walk: Walk, written: ESTree.Node): void {
+  const nested: Repair[] = [];
+  let below = 0;
   const covered: Walk = {
     ...walk,
-    report: (node, messageId, wraps) => {
+    cover: partsCover(walk.cover),
+    declared: false,
+    report: (node, messageId, repairs) => {
       if (messageId === 'statefulRegex' || isCollectionNamed(node)) walk.emit(node, messageId);
-      else if (messageId === 'unfrozenLiteral') nested.push(...(wraps ?? []));
+      else if (messageId === 'unfrozenLiteral' || messageId === 'unfrozenRegex') {
+        below += 1;
+        nested.push(...(repairs ?? []));
+      }
     },
   };
   for (const part of partsOf(literal)) judge(part, covered, false);
-  walk.report(literal, 'unfrozenLiteral', walk.fixable ? [written, ...nested] : undefined);
+  let repairs: readonly Repair[] | undefined;
+  if (walk.fixable) {
+    repairs = walk.exempt
+      ? localRepairs(literal, walk, written, below)
+      : [{ kind: 'freeze', node: written }, ...nested];
+  }
+  walk.report(literal, 'unfrozenLiteral', repairs);
 }
 
 function judgeFrozen(argument: ESTree.Node, walk: Walk, annotated: boolean): void {
   const node = unwrap(argument);
-  if (isCollectionNamed(node)) judgeNew(node, walk, annotated);
-  else if (isRegex(node)) judgeRegex(node, walk, true);
+  const inside: Walk = {
+    ...walk,
+    cover: coverOf(argument, walk.cover, walk.hides),
+    declared: false,
+  };
+  if (isCollectionNamed(node)) judgeNew(node, inside, annotated);
+  else if (isRegex(node)) judgeRegex(node, inside, true);
   else if (node.type === 'ObjectExpression' || node.type === 'ArrayExpression') {
-    judgeParts(node, walk);
+    judgeParts(node, inside);
   } else if (!['CallExpression', 'NewExpression', 'TaggedTemplateExpression'].includes(node.type)) {
-    judge(node, walk, false);
+    judge(node, inside, false);
   }
 }
 
@@ -189,7 +215,7 @@ function judgeCall(node: ESTree.CallExpression, walk: Walk, annotated: boolean):
   const callee = builtInCallee(node.callee, walk.bound) ?? '';
   if (SYMBOL_CALLEES.includes(callee)) return;
   if (walk.fixable && walk.errorFactory && isErrorBaseCall(node)) {
-    walk.report(node, 'unfrozenErrorBase', [node]);
+    walk.report(node, 'unfrozenErrorBase', [{ kind: 'freeze', node }]);
     return;
   }
   const [argument, ...rest] = node.arguments;
@@ -205,13 +231,29 @@ function judgeStaticMember(member: ESTree.ClassElement, walk: Walk): void {
   if (member.type !== 'PropertyDefinition' && member.type !== 'AccessorProperty') return;
   if (!member.static || member.value === null) return;
   const fixed = member.type === 'PropertyDefinition' && member.readonly === true;
-  judge(member.value, walk, fixed && hasReadOnlyType(member.typeAnnotation));
+  const exempt = fixed && !walk.published;
+  const report = walk.sink(exempt ? 'local' : 'published');
+  const declared = declaredCover(member.typeAnnotation, walk.hides);
+  judge(
+    member.value,
+    {
+      ...walk,
+      report,
+      emit: report,
+      exempt,
+      cover: declared ?? 'none',
+      declared: declared !== undefined,
+      typed: declared !== undefined,
+      narrowable: false,
+    },
+    fixed && hasReadOnlyType(member.typeAnnotation, walk.hides),
+  );
 }
 
 function judgeClass(node: ESTree.Class, walk: Walk): void {
   const own = node.type === 'ClassExpression' ? node.id?.name : undefined;
   const bound = own === undefined ? walk.bound : new Set([...walk.bound, own]);
-  const inside: Walk = { ...walk, bound, report: walk.emit, fixable: false };
+  const inside: Walk = { ...walk, bound, fixable: false };
   for (const member of node.body.body) judgeStaticMember(member, inside);
 }
 
@@ -242,104 +284,58 @@ function judgeOperation(node: ESTree.Node, walk: Walk): void {
   else if (!PLAIN_FORMS.includes(node.type)) walk.report(node, 'opaqueValue');
 }
 
+function judgeLiteral(literal: Literal, walk: Walk, written: ESTree.Node): void {
+  if (walk.exempt && holdsValue(walk.cover)) judgeParts(literal, walk);
+  else judgeUnfrozen(literal, walk, written);
+}
+
 function judge(value: ESTree.Node, walk: Walk, annotated: boolean): void {
   const node = unwrap(value);
-  if (isRegex(node)) judgeRegex(node, walk, false, value);
+  const cover = walk.declared ? walk.cover : coverOf(value, walk.cover, walk.hides);
+  const here: Walk = { ...walk, cover, declared: false };
+  const passed: Walk = { ...here, cover: operandCover(cover) };
+  if (isRegex(node)) judgeRegex(node, here, here.exempt, value);
   else if (node.type === 'ObjectExpression' || node.type === 'ArrayExpression') {
-    judgeUnfrozen(node, walk, value);
-  } else if (node.type === 'NewExpression') judgeNew(node, walk, annotated);
-  else if (node.type === 'CallExpression') judgeCall(node, walk, annotated);
-  else if (node.type === 'ClassExpression') judgeClass(node, walk);
-  else if (node.type === 'ChainExpression') judge(node.expression, walk, annotated);
-  else judgeOperation(node, walk);
+    judgeLiteral(node, here, value);
+  } else if (node.type === 'NewExpression') judgeNew(node, here, annotated);
+  else if (node.type === 'CallExpression') judgeCall(node, passed, annotated);
+  else if (node.type === 'ClassExpression') judgeClass(node, here);
+  else if (node.type === 'ChainExpression') judge(node.expression, here, annotated);
+  else judgeOperation(node, passed);
 }
 
-function moduleVarsOf(node: ESTree.Node): readonly ESTree.VariableDeclaration[] {
-  if (node.type === 'VariableDeclaration') return node.kind === 'var' ? [node] : [];
-  if (!VAR_CONTAINERS.includes(node.type)) return [];
-  return VAR_CONTAINER_KEYS.flatMap((key) => {
-    const value: unknown = Reflect.get(node, key);
-    return [value].flat();
-  })
-    .filter(isNode)
-    .flatMap(moduleVarsOf);
-}
-
-function namesOf(pattern: unknown): readonly string[] {
-  if (!isNode(pattern)) return [];
-  if (pattern.type === 'Identifier') return [pattern.name];
-  if (pattern.type === 'ObjectPattern') {
-    return pattern.properties.flatMap((property) =>
-      namesOf(property.type === 'RestElement' ? property.argument : property.value),
-    );
-  }
-  if (pattern.type === 'ArrayPattern') return pattern.elements.flatMap(namesOf);
-  if (pattern.type === 'RestElement') return namesOf(pattern.argument);
-  return pattern.type === 'AssignmentPattern' ? namesOf(pattern.left) : [];
-}
-
-function declaratorNames(declaration: ESTree.VariableDeclaration): readonly string[] {
-  return declaration.declarations.flatMap((declarator) => namesOf(declarator.id));
-}
-
-function declarationOf(statement: ESTree.Node): ESTree.Node {
-  const exported =
-    statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration'
-      ? statement.declaration
-      : null;
-  return exported ?? statement;
-}
-
-const NAMED_DECLARATIONS: readonly string[] = Object.freeze([
-  'FunctionDeclaration',
-  'TSDeclareFunction',
-  'ClassDeclaration',
-  'TSEnumDeclaration',
-  'TSModuleDeclaration',
-  'TSImportEqualsDeclaration',
-]);
-
-function boundNamesOf(statement: ESTree.Node): readonly string[] {
-  const node = declarationOf(statement);
-  if (node.type === 'ImportDeclaration') {
-    return node.specifiers.map((specifier) => specifier.local.name);
-  }
-  if (node.type === 'VariableDeclaration') return declaratorNames(node);
-  return NAMED_DECLARATIONS.includes(node.type) ? namesOf(Reflect.get(node, 'id')) : [];
-}
-
-function reportRebindable(program: ESTree.Program, context: Context): ReadonlySet<string> {
-  const vars = program.body.flatMap(moduleVarsOf);
-  const lets = program.body
-    .map(declarationOf)
-    .filter((node) => node.type === 'VariableDeclaration')
-    .filter((node) => node.kind === 'let');
-  for (const declaration of [...lets, ...vars]) {
-    for (const node of declaration.declarations) context.report({ node, messageId: 'moduleLet' });
-  }
-  return new Set([...program.body.flatMap(boundNamesOf), ...vars.flatMap(declaratorNames)]);
+function judgeConstant(declarator: ESTree.VariableDeclarator, walk: Walk, fixed: boolean): void {
+  const { id, init } = declarator;
+  if (init === null) return;
+  const { context, hides } = walk;
+  const published = walk.isPublished(namesOf(id));
+  const exempt = fixed && !published;
+  const written = isWritten(declarator, context);
+  const report = walk.sink(demandOf(exempt, written));
+  const declared = declaredCover(id.typeAnnotation, hides);
+  const fixable = !walk.bound.has(PLATFORM_OBJECT) && !written && mayWrap(declarator, context);
+  judge(
+    init,
+    {
+      ...walk,
+      report,
+      emit: report,
+      fixable,
+      published,
+      exempt,
+      cover: declared ?? 'none',
+      declared: declared !== undefined,
+      typed: declared !== undefined,
+      narrowable: exempt && mayNarrow(declarator, context),
+    },
+    id.type === 'Identifier' && hasReadOnlyType(id.typeAnnotation, hides),
+  );
 }
 
 function judgeConstants(declaration: ESTree.VariableDeclaration, walk: Walk): void {
   if (declaration.kind === 'let' || declaration.kind === 'var') return;
-  for (const declarator of declaration.declarations) {
-    const { id, init } = declarator;
-    if (init === null) continue;
-    const fixable = !walk.bound.has(PLATFORM_OBJECT) && mayWrap(declarator, walk.context);
-    judge(
-      init,
-      { ...walk, fixable },
-      id.type === 'Identifier' && hasReadOnlyType(id.typeAnnotation),
-    );
-  }
-}
-
-function approvesErrorFactory(program: ESTree.Program, context: Context): boolean {
-  const binding = program.body.find((statement) => boundNamesOf(statement).includes(ERROR_FACTORY));
-  return (
-    binding !== undefined &&
-    (importsErrorFactory(binding) || declaresErrorFactory(declarationOf(binding), context.filename))
-  );
+  const fixed = declaration.kind === 'const';
+  for (const declarator of declaration.declarations) judgeConstant(declarator, walk, fixed);
 }
 
 const VALUELESS_DEFAULTS: readonly string[] = Object.freeze([
@@ -351,56 +347,50 @@ const VALUELESS_DEFAULTS: readonly string[] = Object.freeze([
 function judgeStatement(statement: ESTree.Node, walk: Walk): void {
   const node = declarationOf(statement);
   if (node.type === 'VariableDeclaration') judgeConstants(node, walk);
-  else if (node.type === 'ClassDeclaration') judgeClass(node, walk);
-  else if (
+  else if (node.type === 'ClassDeclaration') {
+    const names = namesOf(node.id);
+    const anonymous = statement.type === 'ExportDefaultDeclaration' && names.length === 0;
+    const published = walk.isPublished(anonymous ? [DEFAULT_EXPORT_NAME] : names);
+    judgeClass(node, { ...walk, published });
+  } else if (
     statement.type === 'ExportDefaultDeclaration' &&
     !VALUELESS_DEFAULTS.includes(node.type)
   ) {
     const fixable = !walk.bound.has(PLATFORM_OBJECT) && mayWrapDefault(node, walk.context);
-    judge(node, { ...walk, fixable }, false);
+    const published = walk.isPublished([DEFAULT_EXPORT_NAME]);
+    judge(node, { ...walk, fixable, published }, false);
   }
 }
 
-const MESSAGES: Readonly<Record<ModuleStateMessageId, string>> = Object.freeze({
-  moduleLet:
-    'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope',
-  unfrozenLiteral:
-    'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too{{ next }}',
-  mutableCollection:
-    'Any caller can change this module-level collection, and `Object.freeze` does not stop that. Fix: type a `Map` or `Set` as `ReadonlyMap` or `ReadonlySet` on a `const` or a `static readonly` field, or move the collection into a function, an op or a scope',
-  statefulRegex:
-    'A regular expression with the `g` or `y` flag keeps `lastIndex` between calls, and a frozen one throws. Fix: create it inside the function that uses it',
-  unfrozenRegex:
-    'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`{{ next }}',
-  unfrozenErrorBase:
-    'A module-level error base class can change. Fix: wrap the call in `Object.freeze`, keep the `NamedErrorConstructor` type on the const, and extend the const{{ next }}',
-  opaqueValue:
-    'Nothing shows that this module-level value is immutable. Fix: freeze the result with the built-in `Object.freeze`, keep the platform names unshadowed, or create the value inside a function, an op or a scope',
-});
-
 export const noModuleState: CreateOnceRule = {
-  meta: Object.freeze({
+  meta: {
     type: 'problem',
     fixable: 'code',
     docs: Object.freeze({ description: 'Require every module-level value to be immutable' }),
-    schema: Object.freeze([]),
+    schema: noConstantRestatement.meta?.schema ?? [],
     messages: MESSAGES,
-  }),
+  },
   createOnce(context) {
     return {
       Program(program): void {
-        const emit: Reporter = (node, messageId, wraps) => {
-          const data = { next: wraps === undefined ? HAND_REPAIR : FIX_COMMAND };
-          if (wraps === undefined) context.report({ node, messageId, data });
-          else context.report({ node, messageId, data, fix: (fixer) => freezing(fixer, wraps) });
-        };
+        const sink = (demand: Demand): Reporter => reporterOf(context, demand);
+        const emit = sink('published');
         const walk: Walk = {
           context,
-          fixable: false,
           bound: reportRebindable(program, context),
           errorFactory: approvesErrorFactory(program, context),
+          hides: (name) => hidesBuiltIn(name, context),
+          isPublished: publicationOf(program, context),
+          sink,
           report: emit,
           emit,
+          fixable: false,
+          published: false,
+          exempt: false,
+          cover: 'none',
+          declared: false,
+          typed: false,
+          narrowable: false,
         };
         for (const statement of program.body) judgeStatement(statement, walk);
       },

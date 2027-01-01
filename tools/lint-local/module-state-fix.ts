@@ -1,4 +1,4 @@
-import type { Context, ESTree, Fix, Fixer } from '@oxlint/plugins';
+import type { Context, ESTree } from '@oxlint/plugins';
 import { FREEZE_CALLEE, TRANSPARENT_WRAPPERS, isNode, keyOf } from './module-state-syntax.ts';
 
 export const WRITING_METHODS: readonly string[] = Object.freeze([
@@ -69,6 +69,8 @@ export const MUTABLE_LIST_ANNOTATIONS: readonly string[] = Object.freeze([
 ]);
 
 export const MUTABLE_LIST_REFERENCE = 'Array';
+
+export const READONLY_LIST_WRAPPER = 'Readonly';
 
 export const THIS_PATTERN: Readonly<RegExp> = Object.freeze(/\bthis\b/u);
 
@@ -320,15 +322,29 @@ function usesThis(value: ESTree.Node, context: Context): boolean {
   );
 }
 
-function hasListAnnotation(id: ESTree.BindingIdentifier): boolean {
-  const type = id.typeAnnotation?.typeAnnotation;
-  if (type === undefined) return false;
-  if (MUTABLE_LIST_ANNOTATIONS.includes(type.type)) return true;
+function isReferenceNamed(node: ESTree.Node, name: string): boolean {
   return (
-    type.type === 'TSTypeReference' &&
-    type.typeName.type === 'Identifier' &&
-    type.typeName.name === MUTABLE_LIST_REFERENCE
+    node.type === 'TSTypeReference' &&
+    node.typeName.type === 'Identifier' &&
+    node.typeName.name === name
   );
+}
+
+function isReadonlyHolder(node: ESTree.Node | null): boolean {
+  if (node === null) return false;
+  if (node.type === 'TSTypeOperator') return node.operator === 'readonly';
+  if (node.type !== 'TSTypeParameterInstantiation') return false;
+  return isReferenceNamed(node.parent, READONLY_LIST_WRAPPER);
+}
+
+function isMutableList(node: ESTree.Node): boolean {
+  if (MUTABLE_LIST_ANNOTATIONS.includes(node.type)) return !isReadonlyHolder(node.parent);
+  return isReferenceNamed(node, MUTABLE_LIST_REFERENCE);
+}
+
+function holdsMutableList(id: ESTree.BindingIdentifier): boolean {
+  const type = id.typeAnnotation?.typeAnnotation;
+  return type !== undefined && [type, ...descendantsOf(type)].some(isMutableList);
 }
 
 export function mayWrapDefault(value: ESTree.Node, context: Context): boolean {
@@ -337,20 +353,10 @@ export function mayWrapDefault(value: ESTree.Node, context: Context): boolean {
 
 export function mayWrap(declarator: ESTree.VariableDeclarator, context: Context): boolean {
   const { id, init } = declarator;
-  if (id.type !== 'Identifier' || init === null || hasListAnnotation(id)) return false;
-  if (usesThis(init, context)) return false;
-  return !carriedWrite({ declaring: declarator, deep: false }, { context, seen: new Set() });
+  if (id.type !== 'Identifier' || init === null || holdsMutableList(id)) return false;
+  return !usesThis(init, context);
 }
 
-export function freezing(fixer: Fixer, wraps: readonly ESTree.Node[]): Fix[] {
-  return wraps
-    .flatMap((node) => [
-      fixer.insertTextBefore(node, `${FREEZE_CALLEE}(`),
-      fixer.insertTextAfter(node, ')'),
-    ])
-    .toSorted((left, right) => {
-      const start = left.range[0] - right.range[0];
-      if (start !== 0 && !Number.isNaN(start)) return start;
-      return left.range[1] - right.range[1];
-    });
+export function isWritten(declarator: ESTree.VariableDeclarator, context: Context): boolean {
+  return carriedWrite({ declaring: declarator, deep: false }, { context, seen: new Set() });
 }
