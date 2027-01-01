@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T014201Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 6 requests changes on #376 for two confirmed issues. Standalone sync, config and sql-pg imports lose their style. Registry dependency planning throws for config and sql-pg. Amend the plan and RED coverage before implementation. The only new clone in the GREEN log is the lint predicate.",
+  "verification": "Read the original request, issue plan, prior reviews, Q483/Q524, DL-575/588, frozen PR 68e223fc, the kit export map, both selectors, deps.ts, deps.spec.ts and GREEN log. inputs/plan-base-check.txt exited 0 at 59c16190. inputs/changed-lint.txt exited 1 with one forwarding export in 40 files. inputs/plan-proof.md had no patch. Rebuilt the four remaining GREEN edits for the director. On merge c6992386, inputs/test-report-r1.md and inputs/test-runs/r1-{1,2}-kit-import-sources.spec.ts.log show lint 43/46 and CLI 25/30. Only the added probes failed. AC1 default migration emits kit subpaths (KI-376-2, parity 15/15). AC2 packages option emits schedule (KI-02). AC3 PR must pass all gates, still open. inputs/target-runs/r1-2-tools-changed-lint.log exited 0, 50 files and zero findings. No post-edit jscpd or full check. AC4 existing style must survive additions. Six selectors failed on standalone sync/config/sql-pg. AC5 generated paths must resolve (KI-05, IK-01 passed). AC6 kit fixes should insert NamedError from kit/core and preserve diagnostics (IK-08 passed, wire 13/13, unreachable 20/20). AC7 mixed upgrades must add both dependencies. Pipeline 3/3 passed but config and sql-pg caused UnknownPackageError. AC8 explicit package callers keep output (IK-02, KI-02 passed). BYO specs passed 7/7, 3/3 and 5/5. Proposed fixes for AC4 and AC7 have not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
