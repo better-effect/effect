@@ -1,6 +1,5 @@
-import { causeOf, op, panic, run as runOp } from '@better-effect/core';
-import type { Op, RunContext, ValueOf } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
+import { causeOf, op, panic, run as runOp, settle, settleSync } from '@better-effect/core';
+import type { Op, Result, RunContext, ValueOf } from '@better-effect/core';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
 import { compose } from './compose.ts';
@@ -22,6 +21,7 @@ import type { ImportStyle } from './types.ts';
 import { abortableRun, recordAbort } from './upgrade/abort.ts';
 import { failRun, runPipeline } from './upgrade/pipeline.ts';
 import { checkSignal, newRun } from './upgrade/run.ts';
+import type { Run } from './upgrade/run.ts';
 import { removeDetached } from './worktree.ts';
 
 export type AirlockTransientSemantics = 'preserve' | 'enable';
@@ -123,6 +123,19 @@ export interface UpgradeRecord {
 
 export { MAPPINGS_HASH_UNAVAILABLE };
 
+const pipedOrFailed = (run: Run, signal: AbortSignal | undefined): Op<ExitCode> =>
+  op('pipedOrFailed')(async (ctx): Promise<ExitCode> => {
+    const piped = await ctx.use(settle(runPipeline(run)));
+    if (piped.kind === 'aborted') return panic(piped.reason);
+    if (piped.kind === 'ok') return piped.value;
+    const cause = causeOf(piped);
+    return signal?.aborted === true ? panic(cause) : ctx.use(failRun(run, cause));
+  });
+
+async function recordedAbort(run: Run, reason: unknown): Promise<Result<void, never>> {
+  return runOp(op('recordedAbort')(async () => promised(recordAbort)(run, reason)));
+}
+
 export const upgrade = (
   options: UpgradeOptions,
   ports: Ports,
@@ -133,19 +146,14 @@ export const upgrade = (
     checkSignal(signal);
     const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
     const run = signal === undefined ? started : abortableRun(started, signal);
-    const finished = await attempt(async () => {
-      const piped = await attempt(async () => ctx.use(runPipeline(run)));
-      if (piped.kind === 'ok') return piped.value;
-      const cause = causeOf(piped);
-      return signal?.aborted === true ? panic(cause) : ctx.use(failRun(run, cause));
-    });
+    const finished = await ctx.use(settle(pipedOrFailed(run, signal)));
     if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
-    const live = await attempt(() => {
+    const live = settleSync(() => {
       checkSignal(signal);
     });
     if (live.kind !== 'ok') {
       const reason = causeOf(live);
-      await attempt(async () => promised(recordAbort)(run, reason));
+      await recordedAbort(run, reason);
       return panic(reason);
     }
     return finished.kind === 'ok' ? finished.value : panic(causeOf(finished));

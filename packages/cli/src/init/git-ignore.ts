@@ -1,7 +1,6 @@
-import { causeOf, op, panic } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import { CHECK_REPORT_FILE } from '../check/output.ts';
 import { isMissingPath } from '../node-support.ts';
@@ -50,13 +49,16 @@ function withReportLine(text: string): string {
 }
 
 const isLink = (cwd: string, ports: Ports): Op<boolean> =>
-  op('isLink')(async (): Promise<boolean> => {
+  op('isLink')(async (ctx): Promise<boolean> => {
     const { fs } = ports;
     const { realpath, entryExists } = fs;
     if (realpath === undefined) return false;
     const path = join(cwd, GIT_IGNORE_FILE);
     const root = await realpath.call(fs, cwd);
-    const real = await attempt(async () => realpath.call(fs, path));
+    const real = await ctx.use(
+      settle(op('realPathOfIgnoreFile')(async () => realpath.call(fs, path))),
+    );
+    if (real.kind === 'aborted') return panic(real.reason);
     if (real.kind === 'ok') return real.value !== join(root, GIT_IGNORE_FILE);
     if (!isMissingPath(causeOf(real))) return panic(causeOf(real));
     return entryExists === undefined ? false : entryExists.call(fs, path);
@@ -80,10 +82,16 @@ const addReportLine = (cwd: string, ports: Ports): Op<IgnoreResult> =>
 
 export const ignoreCheckReport = (cwd: string, ports: Ports): Op<IgnoreResult> =>
   op('ignoreCheckReport')(async (ctx): Promise<IgnoreResult> => {
-    const asked = await attempt(async () =>
-      ports.exec.run('git', CHECK_IGNORE_ARGS, cwd, { signal: ctx.signal }),
+    const asked = await ctx.use(
+      settle(
+        op('gitCheckIgnore')(async (inner) =>
+          ports.exec.run('git', CHECK_IGNORE_ARGS, cwd, { signal: inner.signal }),
+        ),
+      ),
     );
+    if (asked.kind === 'aborted') return panic(asked.reason);
     if (asked.kind === 'ok' && asked.value.code === 0) return IGNORE_UNCHANGED;
-    const added = await attempt(async () => ctx.use(addReportLine(cwd, ports)));
+    const added = await ctx.use(settle(addReportLine(cwd, ports)));
+    if (added.kind === 'aborted') return panic(added.reason);
     return added.kind === 'ok' ? added.value : unchangedFor(errorMessage(causeOf(added)));
   });

@@ -1,7 +1,6 @@
-import { causeOf, op } from '@better-effect/core';
+import { causeOf, op, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { linkAirlockLibrary } from '../airlock-library.ts';
-import { attempt } from '../airlocks/attempt.ts';
 import { writeTemplates } from '../generate.ts';
 import type { Ports } from '../ports.ts';
 import type { GeneratedFile, GeneratedModuleId, ProjectInfo } from '../types.ts';
@@ -63,11 +62,15 @@ export const writeRecipes = (
     const airlocks: GeneratedFile[] = [];
     const manifests: string[] = [];
     const wanted = new Set(matches.map((match) => match.module));
-    const outcome = await attempt(async () => {
-      await writeTemplates(project, wanted, placement, ports, airlocks);
-      const files = { generated: airlocks, changedFiles: [] };
-      await ctx.use(linkAirlockLibrary(project, placement, files, ports, manifests));
-    });
+    const outcome = await ctx.use(
+      settle(
+        op('writeRecipeFiles')(async (inner) => {
+          await writeTemplates(project, wanted, placement, ports, airlocks);
+          const files = { generated: airlocks, changedFiles: [] };
+          await inner.use(linkAirlockLibrary(project, placement, files, ports, manifests));
+        }),
+      ),
+    );
     const written = airlocks.filter((file) => file.status === 'written');
     const changedFiles = [...written.map((file) => file.path), ...manifests.toSorted()];
     const lines = airlocks.map((file) => airlockLine(file, matches));

@@ -1,8 +1,7 @@
 import { join, matchesGlob, posix } from 'node:path';
-import { causeOf, op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { isString } from '@better-effect/kernel/guards';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Fs, Ports } from '../ports.ts';
 import { configText, depsText } from '../templates/app-layout.ts';
 import type { ImportStyle } from '../types.ts';
@@ -98,8 +97,11 @@ const entriesFor = (
 const shapeOf = (text: string): string => text.replaceAll(/[\s"';,()]/gu, '');
 
 const holdsOwnText = ({ path, ownTexts }: ModulePlace, { cwd, fs }: Progress): Op<boolean> =>
-  op('holdsOwnText')(async (): Promise<boolean> => {
-    const read = await attempt(async () => fs.readText(join(cwd, path)));
+  op('holdsOwnText')(async (ctx): Promise<boolean> => {
+    const read = await ctx.use(
+      settle(op('readModuleText')(async () => fs.readText(join(cwd, path)))),
+    );
+    if (read.kind === 'aborted') return panic(read.reason);
     const held: unknown = read.kind === 'ok' ? read.value : undefined;
     return isString(held) && ownTexts.some((text) => shapeOf(text) === shapeOf(held));
   });
@@ -190,7 +192,7 @@ export const generateAppLayout = (options: AppLayoutOptions, ports: Ports): Op<A
     const ownDeps: string[] = [];
     const lines: string[] = [];
     const progress: Progress = { cwd, fs, creator, written, ownDeps, lines };
-    const outcome = await attempt(async () => ctx.use(fillApps(given, progress)));
+    const outcome = await ctx.use(settle(fillApps(given, progress)));
     if (outcome.kind === 'ok') return { written, ownDeps, lines };
     if (written.length > 0) lines.push(STOPPED_LINE);
     return { written, ownDeps, lines, stopped: { cause: causeOf(outcome) } };

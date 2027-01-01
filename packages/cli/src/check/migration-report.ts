@@ -1,7 +1,6 @@
-import { op } from '@better-effect/core';
+import { op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report-model.ts';
 import type { MissingOptionCounts } from '../report-model.ts';
@@ -105,12 +104,17 @@ function optionFileOf(record: unknown): readonly OptionFile[] {
 }
 
 export function readReport(cwd: string, ports: Ports): Op<ReportFacts | undefined> {
-  return op('read-report')(async () => {
-    const read = await attempt(async () => {
-      const text = await ports.fs.readText(join(cwd, REPORT_DIR, REPORT_FILE));
-      const parsed: unknown = JSON.parse(text);
-      return isRecord(parsed) ? parsed : undefined;
-    });
+  return op('read-report')(async (ctx) => {
+    const read = await ctx.use(
+      settle(
+        op('parseReport')(async () => {
+          const text = await ports.fs.readText(join(cwd, REPORT_DIR, REPORT_FILE));
+          const parsed: unknown = JSON.parse(text);
+          return isRecord(parsed) ? parsed : undefined;
+        }),
+      ),
+    );
+    if (read.kind === 'aborted') return panic(read.reason);
     if (read.kind !== 'ok' || read.value === undefined) return undefined;
     const files = listOf(read.value['files']);
     const marks = allUsableMarksOf(read.value['idempotentMarks']);

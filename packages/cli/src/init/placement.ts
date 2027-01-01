@@ -1,7 +1,6 @@
 import { posix } from 'node:path';
-import { causeOf, op, panic } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath } from '../node-support.ts';
 import type { Ports } from '../ports.ts';
 import type { ImportExtension, ProjectInfo } from '../types.ts';
@@ -200,7 +199,10 @@ export const readAirlockPlacement = (
 ): Op<AirlockPlacement> =>
   op('readAirlockPlacement')(async (ctx): Promise<AirlockPlacement> => {
     const base = await ctx.use(snapshotOf(cwd, manifest, ports));
-    const airlocks = await attempt(async () => await ports.fs.list(`${cwd}/airlocks`));
+    const airlocks = await ctx.use(
+      settle(op('listAirlocks')(async () => await ports.fs.list(`${cwd}/airlocks`))),
+    );
+    if (airlocks.kind === 'aborted') return panic(airlocks.reason);
     if (airlocks.kind !== 'ok' && !isMissingPath(causeOf(airlocks)))
       return panic(causeOf(airlocks));
     const snapshot = {
@@ -235,10 +237,15 @@ export const readAirlockPlacement = (
 
 export const airlockPlacementOf = (project: ProjectInfo, ports: Ports): Op<AirlockPlacement> =>
   op('airlockPlacementOf')(async (ctx): Promise<AirlockPlacement> => {
-    const read = await attempt(async () =>
-      ctx.use(readAirlockPlacement(project.cwd, project.packageJSON, ports)),
+    const placed = await ctx.use(
+      settle(
+        op('readPlacementOfProject')(async (inner) =>
+          inner.use(readAirlockPlacement(project.cwd, project.packageJSON, ports)),
+        ),
+      ),
     );
-    return read.kind === 'ok' ? read.value : ROOT_AIRLOCKS;
+    if (placed.kind === 'aborted') return panic(placed.reason);
+    return placed.kind === 'ok' ? placed.value : ROOT_AIRLOCKS;
   });
 
 export function airlockSpecifier(

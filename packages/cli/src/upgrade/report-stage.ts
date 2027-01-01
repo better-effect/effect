@@ -1,7 +1,6 @@
 import { join, resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op, ValueOf } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps-types.ts';
@@ -9,6 +8,7 @@ import { ExitCode } from '../exit-codes.ts';
 import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
 import type { MappingTable } from '../mapping-table.ts';
+import { readOrEmpty } from '../project.ts';
 import type { CheckResult, ProjectInfo, SiteDraft } from '../types.ts';
 import { buildReport, renderMarkdown } from '../report.ts';
 import { REPORT_DIR } from '../report-model.ts';
@@ -169,10 +169,10 @@ function changedSources(inputs: ReportInputs): readonly string[] {
 }
 
 const spansNoteOf = (run: Run, inputs: ReportInputs): Op<string | undefined> =>
-  op('spansNoteOf')(async (): Promise<string | undefined> => {
+  op('spansNoteOf')(async (ctx): Promise<string | undefined> => {
     for (const file of changedSources(inputs)) {
-      const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
-      if (definesOp(read.kind === 'ok' ? read.value : '', file)) return OPS_SPANS_NOTE;
+      const text = await ctx.use(readOrEmpty(run.ports, resolve(run.cwd, file)));
+      if (definesOp(text, file)) return OPS_SPANS_NOTE;
     }
     return undefined;
   });
@@ -210,7 +210,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       startedAt: new Date(run.startedAt).toISOString(),
       finishedAt,
       mode: dependencies.byo === undefined ? 'default' : 'byo',
-      configHash: sha256(portable.scrubJson(JSON.stringify({ ...run.options, stages: undefined }))),
+      configHash: sha256(portable.scrubJSON(JSON.stringify({ ...run.options, stages: undefined }))),
       project: {
         root: portable.root,
         tsconfig: inputs.project.tsconfig,
@@ -244,7 +244,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
 const writeReports = (run: Run, built: Parameters<UpgradeStages['writeReport']>[1]): Op<void> =>
   op('writeReports')(async (ctx): Promise<void> => {
     const portable = await ctx.use(portableFor(run));
-    const scrub = { json: portable.scrubJson, markdown: portable.text };
+    const scrub = { json: portable.scrubJSON, markdown: portable.text };
     if (run.options.reportDir === REPORT_DIR) {
       await run.stages.writeReport(run.cwd, built, run.ports, scrub);
       return;
