@@ -29,7 +29,6 @@ rslint --max-warnings 0 .
 | `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
 | `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
 | `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
-| `no-comments`                  | warn for the repository; enforced on touched files                                                             |
 | `no-generic-airlock`           | warn for the repository; enforced on touched files                                                             |
 | `prefer-zod-mini`              | warn for the repository; enforced on touched files                                                             |
 | `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
