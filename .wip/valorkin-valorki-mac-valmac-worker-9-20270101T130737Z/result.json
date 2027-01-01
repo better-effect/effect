@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T130737Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Q538 on #4908 explicitly governs #3217. Request a comment and wait:owner on #3217 until the owner settles the question.",
+  "cause": "DL-216 removed BDD headers. The open owner question Q538 on #4908 says option A closes #3217 without a change and option B requires a separate answer. The issue still has wait:owner and no answer comment.",
+  "verification": "inputs/issue-4908.md identifies #3217 in the outcomes of Q538 and shows #4908 open with wait:owner. inputs/issue-4908-comments.json shows zero comments. The trailing Q538 A in the question body appears with the recommendation. There is no recorded ANSWER. At 3aead04f291c21bfaa40820c1a03c63bb58e13e9, docs/architecture/arc42/D1.md records DL-216 and packages/tools/repo-checks/test/lint-rules/exact-message-assertion.spec.ts has titled cases EMA-01 through EMA-12 without a header. No code change or test run was needed for this blocker.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "needs-a-person",
+      "bodyFile": "bodies/wait-owner.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 3217,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
