@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T195842Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Record the open cleanup dependency #255 and request a decision on how a caller protects a lazy value until its op ends. The choice determines the public type and the idle-disposal tests for #482.",
+  "cause": "DL-148 retires the Lease<T> mechanism in #482 and the wire spec. The op cleanup list required for protected use awaits #255. DL-241 settles the keyed case only. No tracker decision settles whether use(handle) itself protects the value or protection requires use(handle.acquire).",
+  "verification": "On e0de8c59f2a93af2f88efc4450921aa792e5cee2 packages/wire/src/index.ts lacks lazy, packages/core/src/resource.ts still returns a disposable wrapper, and docs/specs/api-sources/wire.d.ts uses that wrapper for Lease. S-wire-09 to S-wire-12 require concurrent requests to share a build and start a fresh idle interval after the final protected user leaves. DL-61 and DL-271 settle typed failure and retry. inputs/issue-255.md and its comments show the required cleanup change remains open in plan review. inputs/issue-483-comments.json confirms DL-241 addresses resourceMap. The seven search reports found no decision on the single-value API. inputs/plan-base-check.txt exited 1 for the missing Base line in the original template. inputs/changed-lint.txt reports no run. No tests or builds ran for this proposal.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "lazy-ownership",
+      "title": "Decision for #482: Which lazy call protects a shared value until the calling op ends?",
+      "bodyFile": "bodies/lazy-ownership.md",
+      "labels": ["kind:decision", "decided-by:models", "stage:decide"]
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": { "fromEffect": "lazy-ownership" }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 255
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
