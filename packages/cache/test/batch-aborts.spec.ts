@@ -44,7 +44,7 @@ interface ObjectKey {
 
 async function settledKey(get: (key: ObjectKey) => Op<string>): Promise<WeakRef<ObjectKey>> {
   const key = { id: 1 };
-  expect(await call(get(key))).toEqual({ kind: 'ok', value: 'v1' });
+  expect(await call(get(key))).toStrictEqual({ kind: 'ok', value: 'v1' });
   return new WeakRef(key);
 }
 
@@ -59,10 +59,10 @@ describe('cache/batch aborts', () => {
     const stayer = start(get(2), { clock });
     await flush();
     leaver.abort('left');
-    expect(await leaver.done).toEqual(LEFT);
+    expect(await leaver.done).toStrictEqual(LEFT);
     await clock.advance(WINDOW_MS);
-    expect(await stayer.done).toEqual(okFor(2));
-    expect(seen).toEqual([[2]]);
+    expect(await stayer.done).toStrictEqual(okFor(2));
+    expect(seen).toStrictEqual([[2]]);
   });
 
   it('[BCW-29] B-Request-coreother04-05 a key stays in the window while another caller waits for it', async () => {
@@ -73,10 +73,10 @@ describe('cache/batch aborts', () => {
     const stayer = start(get(1), { clock });
     await flush();
     leaver.abort('left');
-    expect(await leaver.done).toEqual(LEFT);
+    expect(await leaver.done).toStrictEqual(LEFT);
     await clock.advance(WINDOW_MS);
-    expect(await stayer.done).toEqual(okFor(1));
-    expect(seen).toEqual([[1]]);
+    expect(await stayer.done).toStrictEqual(okFor(1));
+    expect(seen).toStrictEqual([[1]]);
   });
 
   it('[BCW-30] B-Request-coreother04-05 an empty window calls no loader, holds no timer and leaves nothing behind', async () => {
@@ -85,18 +85,18 @@ describe('cache/batch aborts', () => {
     const get = batch(load, { window: WINDOW_MS });
     const leaver = start(get(1), { clock });
     await flush();
-    expect(clock.pending()).toEqual([WINDOW_MS]);
+    expect(clock.pending()).toStrictEqual([WINDOW_MS]);
     leaver.abort('left');
-    expect(await leaver.done).toEqual(LEFT);
+    expect(await leaver.done).toStrictEqual(LEFT);
     await flush();
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     await clock.advance(WINDOW_MS);
-    expect(seen).toEqual([]);
+    expect(seen).toStrictEqual([]);
     const later = call(get(1), { clock });
     await flush();
     await clock.advance(WINDOW_MS);
-    expect(await later).toEqual(okFor(1));
-    expect(seen).toEqual([[1]]);
+    expect(await later).toStrictEqual(okFor(1));
+    expect(seen).toStrictEqual([[1]]);
   });
 
   it('[BCW-01] the signal of a started loader aborts only with its last caller, and with that reason', async () => {
@@ -108,12 +108,12 @@ describe('cache/batch aborts', () => {
     const first = start(get(1));
     const second = start(get(2));
     const { keys, signal } = await started.promise;
-    expect(keys).toEqual([1, 2]);
+    expect(keys).toStrictEqual([1, 2]);
     first.abort('first');
-    expect(await first.done).toEqual({ kind: 'aborted', reason: 'first' });
+    expect(await first.done).toStrictEqual({ kind: 'aborted', reason: 'first' });
     expect(signal.aborted).toBe(false);
     second.abort('second');
-    expect(await second.done).toEqual({ kind: 'aborted', reason: 'second' });
+    expect(await second.done).toStrictEqual({ kind: 'aborted', reason: 'second' });
     expect(signal.aborted).toBe(true);
     expect(signal.reason).toBe('second');
   });
@@ -129,12 +129,12 @@ describe('cache/batch aborts', () => {
     const first = start(get(1));
     const second = start(get(1));
     const { keys, signal } = await started.promise;
-    expect(keys).toEqual([1]);
+    expect(keys).toStrictEqual([1]);
     first.abort('first');
-    expect(await first.done).toEqual({ kind: 'aborted', reason: 'first' });
+    expect(await first.done).toStrictEqual({ kind: 'aborted', reason: 'first' });
     expect(signal.aborted).toBe(false);
     second.abort('second');
-    expect(await second.done).toEqual({ kind: 'aborted', reason: 'second' });
+    expect(await second.done).toStrictEqual({ kind: 'aborted', reason: 'second' });
     expect(signal.aborted).toBe(true);
     expect(signal.reason).toBe('second');
     gate.resolve(undefined);
@@ -152,9 +152,9 @@ describe('cache/batch aborts', () => {
     const stayer = start(get(2));
     await started.promise;
     leaver.abort('left');
-    expect(await leaver.done).toEqual(LEFT);
+    expect(await leaver.done).toStrictEqual(LEFT);
     gate.resolve(undefined);
-    expect(await stayer.done).toEqual(okFor(2));
+    expect(await stayer.done).toStrictEqual(okFor(2));
   });
 
   it('[BCW-32] a caller whose signal is already aborted opens no window', async () => {
@@ -162,10 +162,10 @@ describe('cache/batch aborts', () => {
     const { seen, load } = recording();
     const get = batch(load, { window: WINDOW_MS });
     const outcome = await call(get(1), { clock, signal: AbortSignal.abort('left') });
-    expect(outcome).toEqual(LEFT);
+    expect(outcome).toStrictEqual(LEFT);
     await flush();
-    expect(clock.pending()).toEqual([]);
-    expect(seen).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
+    expect(seen).toStrictEqual([]);
   });
 
   async function afterLeaving(
@@ -177,20 +177,20 @@ describe('cache/batch aborts', () => {
     const leaver = start(get(1), { clock });
     await flush();
     leaver.abort('left');
-    expect(await leaver.done).toEqual(LEFT);
+    expect(await leaver.done).toStrictEqual(LEFT);
     const later = call(get(1), { clock });
     await flush();
     await clock.advance(WINDOW_MS);
-    expect(await later).toEqual(okFor(1));
+    expect(await later).toStrictEqual(okFor(1));
     return seen;
   }
 
   it('[B-Request-coreother04-07] batch loads once after a caller leaves', async () => {
-    expect(await afterLeaving((lookup) => lookup)).toEqual([[1]]);
+    expect(await afterLeaving((lookup) => lookup)).toStrictEqual([[1]]);
   });
 
   it('[BCW-33] B-Request-coreother04-07 memo over batch loads once after a caller leaves', async () => {
-    expect(await afterLeaving((lookup) => memo(lookup))).toEqual([[1]]);
+    expect(await afterLeaving((lookup) => memo(lookup))).toStrictEqual([[1]]);
   });
 
   it('[B-Request-coreother04-08] memo over batch drops the key of a caller that left and loads it when asked again', async () => {
@@ -201,14 +201,14 @@ describe('cache/batch aborts', () => {
     const stayer = start(get(2), { clock });
     await flush();
     leaver.abort('left');
-    expect(await leaver.done).toEqual(LEFT);
+    expect(await leaver.done).toStrictEqual(LEFT);
     await clock.advance(WINDOW_MS);
-    expect(await stayer.done).toEqual(okFor(2));
+    expect(await stayer.done).toStrictEqual(okFor(2));
     const again = call(get(1), { clock });
     await flush();
     await clock.advance(WINDOW_MS);
-    expect(await again).toEqual(okFor(1));
-    expect(seen).toEqual([[2], [1]]);
+    expect(await again).toStrictEqual(okFor(1));
+    expect(seen).toStrictEqual([[2], [1]]);
   });
 
   async function sharedLoad(
@@ -221,19 +221,19 @@ describe('cache/batch aborts', () => {
     const callers = [start(get(1), { clock }), start(get(1), { clock })];
     await flush();
     callers[leaving]?.abort('left');
-    expect(await callers[leaving]?.done).toEqual(LEFT);
+    expect(await callers[leaving]?.done).toStrictEqual(LEFT);
     await clock.advance(WINDOW_MS);
-    expect(await callers[staying]?.done).toEqual(okFor(1));
-    expect(await call(get(1), { clock })).toEqual(okFor(1));
+    expect(await callers[staying]?.done).toStrictEqual(okFor(1));
+    expect(await call(get(1), { clock })).toStrictEqual(okFor(1));
     return seen;
   }
 
   it('[BCW-34] B-Request-coreother04-08 memo shares when the first caller leaves', async () => {
-    expect(await sharedLoad(0, 1)).toEqual([[1]]);
+    expect(await sharedLoad(0, 1)).toStrictEqual([[1]]);
   });
 
   it('[BCW-35] B-Request-coreother04-08 memo shares when the second caller leaves', async () => {
-    expect(await sharedLoad(1, 0)).toEqual([[1]]);
+    expect(await sharedLoad(1, 0)).toStrictEqual([[1]]);
   });
 
   it('[B-Request-coreother04-10] memo over batch keeps a typed failure', async () => {
@@ -242,7 +242,7 @@ describe('cache/batch aborts', () => {
     for (const outcome of [await call(get(-1)), await call(get(-1))]) {
       expect(outcome.kind === 'failure' && outcome.error).toBe(MISSING);
     }
-    expect(seen).toEqual([[-1]]);
+    expect(seen).toStrictEqual([[-1]]);
   });
 
   it('[B-Request-coreother04-12] memo over batch never keeps an aborted load', async () => {
@@ -259,9 +259,9 @@ describe('cache/batch aborts', () => {
     const leaver = start(get(1));
     await started.promise;
     leaver.abort('left');
-    expect(await leaver.done).toEqual(LEFT);
-    expect(await call(get(1))).toEqual(okFor(1));
-    expect(seen).toEqual([[1], [1]]);
+    expect(await leaver.done).toStrictEqual(LEFT);
+    expect(await call(get(1))).toStrictEqual(okFor(1));
+    expect(seen).toStrictEqual([[1], [1]]);
   });
 
   async function fromListener(
@@ -282,19 +282,19 @@ describe('cache/batch aborts', () => {
     await flush();
     leaver.abort('left');
     leaver.abort('left again');
-    expect(await leaver.done).toEqual(LEFT);
+    expect(await leaver.done).toStrictEqual(LEFT);
     await flush();
     await clock.advance(WINDOW_MS);
-    expect(await Promise.all(retries)).toEqual([okFor(1)]);
+    expect(await Promise.all(retries)).toStrictEqual([okFor(1)]);
     return seen;
   }
 
   it('[B-Request-coreother04-14] batch serves the retry inside the abort listener', async () => {
-    expect(await fromListener((lookup) => lookup)).toEqual([[1]]);
+    expect(await fromListener((lookup) => lookup)).toStrictEqual([[1]]);
   });
 
   it('[BCW-36] B-Request-coreother04-14 memo over batch serves the retry inside the abort listener', async () => {
-    expect(await fromListener((lookup) => memo(lookup))).toEqual([[1]]);
+    expect(await fromListener((lookup) => memo(lookup))).toStrictEqual([[1]]);
   });
 
   it('[B-Request-coreother04-15] memo over batch keeps the winner of competing sources, not the abort of the loser', async () => {
@@ -326,8 +326,8 @@ describe('cache/batch aborts', () => {
     await started.promise;
     await flush();
     await clock.advance(WINDOW_MS);
-    expect(await first).toEqual(okFor(1));
-    expect(await call(get(1), { clock })).toEqual(okFor(1));
+    expect(await first).toStrictEqual(okFor(1));
+    expect(await call(get(1), { clock })).toStrictEqual(okFor(1));
     expect(fastRuns).toBe(1);
     expect(slowAborts).toBe(1);
   });
@@ -340,11 +340,11 @@ describe('cache/batch aborts', () => {
     await flush();
     caller.abort('left');
     await flush();
-    expect(clock.pending()).toEqual([WINDOW_MS]);
-    expect(seen).toEqual([]);
+    expect(clock.pending()).toStrictEqual([WINDOW_MS]);
+    expect(seen).toStrictEqual([]);
     await clock.advance(WINDOW_MS);
-    expect(await caller.done).toEqual(LEFT);
-    expect(seen).toEqual([[1]]);
+    expect(await caller.done).toStrictEqual(LEFT);
+    expect(seen).toStrictEqual([[1]]);
   });
 
   it('[B-Request-coreother04-23] a settled call keeps no reference to its key', async () => {
@@ -354,7 +354,7 @@ describe('cache/batch aborts', () => {
     const key = await settledKey(get);
     await collectGarbage();
     expect(key.deref()).toBeUndefined();
-    expect(await call(get({ id: 2 }))).toEqual({ kind: 'ok', value: 'v2' });
+    expect(await call(get({ id: 2 }))).toStrictEqual({ kind: 'ok', value: 'v2' });
   });
 
   it('[BCW-05] callers that all leave in the window cause no unhandled rejection', async () => {
@@ -365,7 +365,7 @@ describe('cache/batch aborts', () => {
     const callers = [1, 1, 2].map((key) => start(get(key), { clock }));
     await flush();
     for (const caller of callers) caller.abort('left');
-    expect(await Promise.all(callers.map(async ({ done }) => await done))).toEqual([
+    expect(await Promise.all(callers.map(async ({ done }) => await done))).toStrictEqual([
       LEFT,
       LEFT,
       LEFT,
@@ -374,7 +374,7 @@ describe('cache/batch aborts', () => {
     await clock.advance(WINDOW_MS);
     await flush();
     unhandled.stop();
-    expect(seen).toEqual([]);
-    expect(unhandled.seen).toEqual([]);
+    expect(seen).toStrictEqual([]);
+    expect(unhandled.seen).toStrictEqual([]);
   });
 });

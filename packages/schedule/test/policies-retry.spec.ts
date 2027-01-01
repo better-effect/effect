@@ -36,8 +36,8 @@ describe('schedule/policy retry integration', () => {
       {},
       { clock: first.clock },
     );
-    expect(first.sleeps).toEqual([100, 200, 400]);
-    expect(outcome).toEqual({ kind: 'failure', error: fail(4) });
+    expect(first.sleeps).toStrictEqual([100, 200, 400]);
+    expect(outcome).toStrictEqual({ kind: 'failure', error: fail(4) });
 
     runs = 0;
     const second = clock();
@@ -46,8 +46,8 @@ describe('schedule/policy retry integration', () => {
       {},
       { clock: second.clock, random: () => 0.5 },
     );
-    expect(second.sleeps).toEqual([50, 100, 200]);
-    expect(jittered).toEqual({ kind: 'failure', error: fail(4) });
+    expect(second.sleeps).toStrictEqual([50, 100, 200]);
+    expect(jittered).toStrictEqual({ kind: 'failure', error: fail(4) });
   });
 
   it('[SPOL-09] elapsed policy stops after its inclusive limit [B-Schedule-coreconc03-06]', async () => {
@@ -62,9 +62,9 @@ describe('schedule/policy retry integration', () => {
       {},
       { clock: first.clock },
     );
-    expect(first.sleeps).toEqual([500, 500, 500]);
+    expect(first.sleeps).toStrictEqual([500, 500, 500]);
     expect(runs).toBe(4);
-    expect(outcome).toEqual({ kind: 'failure', error: fail(4) });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: fail(4) });
 
     runs = 0;
     const limited = clock();
@@ -74,7 +74,7 @@ describe('schedule/policy retry integration', () => {
       { clock: limited.clock },
     );
     expect(runs).toBe(2);
-    expect(limitedOutcome).toEqual({ kind: 'failure', error: fail(2) });
+    expect(limitedOutcome).toStrictEqual({ kind: 'failure', error: fail(2) });
   });
 
   it('[SPOL-10] a throwing wrapped policy remains a defect with its thrown value', async () => {
@@ -89,7 +89,7 @@ describe('schedule/policy retry integration', () => {
       }, 100),
     ]) {
       const outcome = await run(retry(target, { times: 3, policy }));
-      expect(outcome).toEqual({ kind: 'defect', defect: boom });
+      expect(outcome).toStrictEqual({ kind: 'defect', defect: boom });
     }
   });
 
@@ -117,7 +117,7 @@ describe('schedule/policy retry integration', () => {
       { clock: first.clock, random: () => 0.5 },
     );
     expect(passing.runs()).toBe(4);
-    expect(retried).toEqual({ kind: 'failure', error: transient });
+    expect(retried).toStrictEqual({ kind: 'failure', error: transient });
 
     const lasting = scripted<never, ChargeError>(() => failWith(permanent));
     const second = await run(
@@ -126,7 +126,7 @@ describe('schedule/policy retry integration', () => {
       { clock: clock().clock },
     );
     expect(lasting.runs()).toBe(1);
-    expect(second).toEqual({ kind: 'failure', error: permanent });
+    expect(second).toStrictEqual({ kind: 'failure', error: permanent });
     expectType<Policy<ChargeError>>()(jitter(custom));
     expectType<Policy<ChargeError>>()(maxElapsed(custom, 1));
     const plain: Policy = maxElapsed(jitter(exponential({ base: 250, maxDelay: 10_000 })), 60_000);

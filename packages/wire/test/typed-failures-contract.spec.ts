@@ -62,10 +62,10 @@ describe('wire/typed-failures', () => {
     const failure = assertFailure(await run(app));
     expect(failure).toBeInstanceOf(ConfigInvalid);
     expect(failure.field).toBe('STRIPE_SECRET');
-    expect(started).toEqual([]);
+    expect(started).toStrictEqual([]);
     env['STRIPE_SECRET'] = 'sk_x';
     const second = assertOk(await run(app));
-    expect(started.toSorted((left, right) => left.localeCompare(right))).toEqual([
+    expect(started.toSorted((left, right) => left.localeCompare(right))).toStrictEqual([
       'secrets',
       'targets',
     ]);
@@ -106,7 +106,7 @@ describe('wire/typed-failures', () => {
       config: async (_deps: object, { use }: FactoryContext<ConfigInvalid>) => use(parsed),
     });
     expect(typeof refused).toBe('function');
-    expect(assertOk(await run(complete))).toEqual({ clock: 7, config: { url: 'https://x' } });
+    expect(assertOk(await run(complete))).toStrictEqual({ clock: 7, config: { url: 'https://x' } });
   });
 
   it('[DL-187] a returned two-parameter function is stored, never called', async () => {

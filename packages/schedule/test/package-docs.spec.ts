@@ -32,7 +32,7 @@ describe('schedule package docs', () => {
     '[SPOL-19] the package tarball includes every reference page',
     () => {
       const pages = readdirSync(join(PACKAGE_DIR, 'docs')).map((name) => `docs/${name}`);
-      expect(pages).toEqual(expect.arrayContaining([...BUILDER_PAGES]));
+      expect(pages).toStrictEqual(expect.arrayContaining([...BUILDER_PAGES]));
       const destination = mkdtempSync(join(tmpdir(), 'schedule-pack-'));
       try {
         const args = ['pack', '--pack-destination', destination, '--json'];
@@ -42,7 +42,7 @@ describe('schedule package docs', () => {
           timeout: PACK_TIMEOUT_MS,
         });
         const packed: unknown = JSON.parse(output);
-        expect(packedPaths(packed)).toEqual(expect.arrayContaining(pages));
+        expect(packedPaths(packed)).toStrictEqual(expect.arrayContaining(pages));
       } finally {
         rmSync(destination, { recursive: true, force: true });
       }

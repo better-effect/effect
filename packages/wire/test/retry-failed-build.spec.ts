@@ -29,7 +29,7 @@ describe('wire/retry-failed-build', () => {
     const { counter, config } = flaky();
     const app = wire({ config });
     expect(assertFailure(await run(app))).toBeInstanceOf(RetryConfigInvalid);
-    expect(assertOk(await run(app)).config).toEqual({ url: 'https://x' });
+    expect(assertOk(await run(app)).config).toStrictEqual({ url: 'https://x' });
     expect(counter.attempts).toBe(2);
   });
 
@@ -45,7 +45,7 @@ describe('wire/retry-failed-build', () => {
       },
       { onBuildFailure: 'retry' },
     );
-    expect(defectOf(await run(app))).toEqual(new Error('boom'));
+    expect(defectOf(await run(app))).toStrictEqual(new Error('boom'));
     assertOk(await run(app));
     expect(attempts).toBe(2);
   });
@@ -86,10 +86,10 @@ describe('wire/retry-failed-build', () => {
       },
       { onBuildFailure: 'keep' },
     );
-    expect(defectOf(await run(app))).toEqual(new Error('bad config'));
-    expect(defectOf(await run(app))).toEqual(new Error('bad config'));
+    expect(defectOf(await run(app))).toStrictEqual(new Error('bad config'));
+    expect(defectOf(await run(app))).toStrictEqual(new Error('bad config'));
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual(['acquire a', 'release a']);
+    expect(log).toStrictEqual(['acquire a', 'release a']);
   });
 
   it('[DL-61][DV-34] [regression] with keep a disposed wiring reports the disposal, not the kept failure', async () => {
@@ -171,8 +171,8 @@ describe('wire/retry-failed-build', () => {
         { onExit: 'abort' },
       ),
     );
-    expect(reasonOf(assertOk(abandoned))).toEqual(new Error('caller gave up'));
-    expect(assertOk(await run(app)).config).toEqual({ url: 'https://x' });
+    expect(reasonOf(assertOk(abandoned))).toStrictEqual(new Error('caller gave up'));
+    expect(assertOk(await run(app)).config).toStrictEqual({ url: 'https://x' });
     expect(attempts).toBe(2);
   });
 
