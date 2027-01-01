@@ -65,32 +65,32 @@ describe('runMain signals and shutdown', () => {
 
   it('[RMN-09] by default SIGINT and SIGTERM are handled and released after the end', () => {
     const term = runScenario('signal-default', 'SIGTERM');
-    expect(eventsNamed(term, 'op-started')[0]?.['listeners']).toEqual({
+    expect(eventsNamed(term, 'op-started')[0]?.['listeners']).toStrictEqual({
       SIGINT: 1,
       SIGTERM: 1,
       SIGHUP: 0,
     });
-    expect(eventsNamed(term, 'exit')[0]?.['listeners']).toEqual(NONE);
+    expect(eventsNamed(term, 'exit')[0]?.['listeners']).toStrictEqual(NONE);
     expect(term.status).toBe(143);
     expect(runScenario('signal-default', 'SIGINT').status).toBe(130);
   });
 
   it('[RMN-10] the signals option replaces the defaults, and an empty list adds no listener', () => {
     const hangup = runScenario('signal-hup');
-    expect(eventsNamed(hangup, 'op-started')[0]?.['listeners']).toEqual({
+    expect(eventsNamed(hangup, 'op-started')[0]?.['listeners']).toStrictEqual({
       SIGINT: 0,
       SIGTERM: 0,
       SIGHUP: 1,
     });
     expect(hangup.status).toBe(129);
     const none = runScenario('signal-none');
-    expect(eventsNamed(none, 'op-started')[0]?.['listeners']).toEqual(NONE);
+    expect(eventsNamed(none, 'op-started')[0]?.['listeners']).toStrictEqual(NONE);
     expect(none.status).toBeNull();
   });
 
   it('[RMN-11] shutdown runs in order: abort, end of run, onShutdown, disposal, report, exit', () => {
     const run = runScenario('shutdown-order');
-    expect(run.names).toEqual([
+    expect(run.names).toStrictEqual([
       'op-started',
       'abort',
       'run-end',
@@ -99,7 +99,7 @@ describe('runMain signals and shutdown', () => {
       'report',
       'exit',
     ]);
-    expect(eventsNamed(run, 'report')).toEqual([{ event: 'report', kind: 'aborted' }]);
+    expect(eventsNamed(run, 'report')).toStrictEqual([{ event: 'report', kind: 'aborted' }]);
     expect(run.status).toBe(143);
   });
 
@@ -120,7 +120,7 @@ describe('runMain signals and shutdown', () => {
     for (const argument of ['', 'report-throws']) {
       const run = runScenario('hung', argument, 15000);
       expect(run.status, argument).toBe(1);
-      expect(eventsNamed(run, 'report'), argument).toEqual([
+      expect(eventsNamed(run, 'report'), argument).toStrictEqual([
         { event: 'report', kind: 'defect', name: 'TimeoutLimitError', ms: 100 },
       ]);
     }

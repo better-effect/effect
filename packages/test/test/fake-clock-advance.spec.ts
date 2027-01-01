@@ -87,7 +87,7 @@ describe('test/fake-clock', () => {
       const clock = fakeClock();
       watch(clock.sleep(1000));
       await flushAll(10);
-      expect(written).toEqual([]);
+      expect(written).toStrictEqual([]);
     } finally {
       console.warn = original;
     }
@@ -107,10 +107,10 @@ describe('test/fake-clock', () => {
     const aborted = early(clock.sleep(10_000, { signal: controller.signal }));
     controller.abort(reason);
     await expect(aborted).rejects.toBe(reason);
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     await clock.advance(1000);
     expect(clock.now()).toBe(NOW + 1000);
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
   });
 
   it('[DL-25] an already aborted signal', async () => {
@@ -119,7 +119,7 @@ describe('test/fake-clock', () => {
     for (const mode of ['virtual', 'real'] as const) {
       const clock = fakeClock({ sleep: mode });
       await expect(clock.sleep(100, { signal })).rejects.toBe(reason);
-      expect(clock.pending()).toEqual([]);
+      expect(clock.pending()).toStrictEqual([]);
     }
   });
 
@@ -135,9 +135,9 @@ describe('test/fake-clock', () => {
     await flushAll();
     expect(watcher.isDone()).toBe(false);
     expect(Date.now() - began).toBeLessThan(2000);
-    expect(clock.pending()).toEqual([100_000]);
+    expect(clock.pending()).toStrictEqual([100_000]);
     await clock.advance(100_000);
-    expect(await pending).toEqual({ kind: 'ok', value: 'woke' });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'woke' });
   });
 
   it('[B-fakeClock-misc02-03] a new clock starts at epoch 0 and clocks do not share state', async () => {
@@ -156,7 +156,7 @@ describe('test/fake-clock', () => {
       await ctx.sleep(1, { signal: ctx.signal });
       return 'real';
     });
-    expect(await run(target, {})).toEqual({ kind: 'ok', value: 'real' });
+    expect(await run(target, {})).toStrictEqual({ kind: 'ok', value: 'real' });
     expect(untouched.now()).toBe(0);
   });
 
@@ -217,7 +217,7 @@ describe('test/fake-clock', () => {
     const sleeper = early(sleepThenRun());
     controller.abort(reason);
     await expect(sleeper).rejects.toBe(reason);
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     await clock.advance(60_000);
     expect(ran).toBe(false);
   });
@@ -232,7 +232,7 @@ describe('test/fake-clock', () => {
     }
     const chain = early(sleepTwice());
     await clock.advance(2000);
-    expect(record).toEqual([1500]);
+    expect(record).toStrictEqual([1500]);
     expect(clock.now()).toBe(2000);
     await chain;
   });
@@ -248,7 +248,7 @@ describe('test/fake-clock', () => {
     const ten = early(wakeAfter(10, 'ten'));
     await clock.advance(0);
     expect(woke).not.toContain('ten');
-    expect(clock.pending()).toEqual([10]);
+    expect(clock.pending()).toStrictEqual([10]);
     await zero;
     expect(woke).toContain('zero');
     await clock.advance(10);
@@ -262,18 +262,18 @@ describe('test/fake-clock', () => {
       [0, -5, Number.NaN].map((ms) => observe(clock.sleep(ms))),
     );
     await microtasks();
-    expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
+    expect(sleeps.map((sleeping) => sleeping.isDone())).toStrictEqual(
       Array.from({ length: 6 }, () => false),
     );
-    expect(clocks.map((clock) => clock.pending())).toEqual([[], []]);
+    expect(clocks.map((clock) => clock.pending())).toStrictEqual([[], []]);
     await hostTimerTurn();
     await flush();
-    expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
+    expect(sleeps.map((sleeping) => sleeping.isDone())).toStrictEqual(
       Array.from({ length: 6 }, () => true),
     );
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the callback returns each outcome promise unchanged for Promise.all
     const outcomes = await Promise.all(sleeps.map((sleeping) => sleeping.outcome));
-    expect(outcomes).toEqual(Array.from({ length: 6 }, () => RESOLVED));
+    expect(outcomes).toStrictEqual(Array.from({ length: 6 }, () => RESOLVED));
   });
 
   it('[CF-18] invalid advance values', () => {

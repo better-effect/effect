@@ -26,6 +26,17 @@ export const CLEAN_ROOM_FORMATS: readonly string[] = Object.freeze([
   'javascript',
 ]);
 
+const CLEAN_ROOM_EXTENSIONS: readonly string[] = Object.freeze([
+  'ts',
+  'tsx',
+  'mts',
+  'cts',
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+]);
+
 export const JSCPD_CONFIG = 'clean-room-jscpd.json';
 
 const jscpdConfigFile = (): string => path.resolve(import.meta.dirname, '..', JSCPD_CONFIG);
@@ -105,6 +116,7 @@ function crossClone(
 interface Scan {
   readonly dir: string;
   readonly size: Size;
+  readonly format: string;
   readonly cwd: string;
   readonly upstream: string;
   readonly roots: readonly string[];
@@ -140,7 +152,8 @@ const scanClones = (scan: Scan): Op<readonly CrossClone[], CleanRoomError> =>
       configFile,
       JSON.stringify({
         ...(isRecord(shared.value) ? shared.value : {}),
-        format: CLEAN_ROOM_FORMATS,
+        format: [scan.format],
+        formatsExts: { [scan.format]: CLEAN_ROOM_EXTENSIONS },
         minTokens: scan.size.minTokens,
         minLines: scan.size.minLines,
         output: scan.dir,
@@ -155,7 +168,7 @@ const scanClones = (scan: Scan): Op<readonly CrossClone[], CleanRoomError> =>
       return ctx.fail(failureOf(`jscpd failed: ${outcomeMessage(ran)}`));
     }
     const { status, stderr } = ran.value;
-    if ((status !== 0 && status !== 1) || isAbsent(pathExists(reportFile))) {
+    if (status !== 0 || isAbsent(pathExists(reportFile))) {
       return ctx.fail(failureOf(`jscpd failed: ${stderr}`));
     }
     const clones = parseReport(reportFile);
@@ -206,16 +219,21 @@ const scanInTemp = (
     const realUpstream = realPath(upstreamDir);
     if (realCwd.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(realCwd)));
     if (realUpstream.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(realUpstream)));
-    const clones = await ctx.use(
-      scanClones({
-        dir,
-        size,
-        cwd: realCwd.value,
-        upstream: realUpstream.value,
-        roots,
-        ignore: options.skips,
-      }),
-    );
+    const clones: CrossClone[] = [];
+    for (const format of CLEAN_ROOM_FORMATS) {
+      const found = await ctx.use(
+        scanClones({
+          dir,
+          size,
+          format,
+          cwd: realCwd.value,
+          upstream: realUpstream.value,
+          roots,
+          ignore: options.skips,
+        }),
+      );
+      clones.push(...found);
+    }
     return report(clones);
   });
 
