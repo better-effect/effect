@@ -173,18 +173,19 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
-  it('[BR-4605-1] local/no-raw-git-env is an oxlint-only row for the spec files: a root warning with its reason and a changed error', () => {
-    const found = rowOf('local/no-raw-git-env');
+  it('[BR-2678-1] local/no-guard-copy is an oxlint-only row that is an error on sources, tool scripts and test files', () => {
+    const found = rowOf('local/no-guard-copy');
+    const sources = [...SRC, ...TOOL_PACKAGE_SRC];
+    const scripts = ['tools/scripts/**/*.ts'];
+    const tests = ['**/test/**', '**/*.spec.ts'];
     expect(found?.host).toStrictEqual(['oxlint']);
-    expect(found?.internal).toStrictEqual([
-      {
-        gate: 'root',
-        level: 'warn',
-        files: [...SPEC_FILES],
-        reason: 'warn for the repository; enforced on touched files',
-      },
-      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: sources },
+      { gate: 'root', level: 'error', files: scripts },
+      { gate: 'root', level: 'error', files: tests },
+      { gate: 'changed', level: 'error', files: [...sources, ...scripts, ...tests] },
     ]);
+    expect(found?.internal).toHaveLength(4);
   });
 
   it('[BR-2] strict-boolean-expressions is a root error with the gate options', () => {
