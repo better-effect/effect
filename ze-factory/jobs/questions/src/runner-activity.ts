@@ -39,8 +39,8 @@ export function recentClaims(
   }
   return [...times.values()].toSorted((a, b) => a - b);
 }
-function profile(text = ''): ModelsSetup {
-  const topModels = topModelsOf(text);
+function profile(top: boolean, text = ''): ModelsSetup {
+  const topModels = top ? topModelsOf(text) : [];
   return {
     vendors: vendorRulesOf(text),
     reviewers: sameVendorReviewersOf(text),
@@ -87,6 +87,12 @@ function held(start: StartLineFields, scope: string): boolean {
 }
 function active(start: StartLineFields, slot: StartSlot): boolean {
   if (slot.suffix !== '' || held(start, 'runner') || held(start, `slot:${slot.slot}`)) return false;
+  const available = start.notes?.find((n) => n.startsWith('available='));
+  if (
+    available !== undefined &&
+    !available.slice('available='.length).split(',').includes(slot.slot)
+  )
+    return false;
   if (start.slotLines === undefined) return true;
   return start.slotLines.some((line) => line.slot === slot.slot && line.state === 'idle');
 }
@@ -149,7 +155,7 @@ export function activityNotice(
     const input = {
       board,
       pass,
-      rules: profile(models.value),
+      rules: profile(config.decide.quorum === 'top-models', models.value),
       excluded: config.decide.excludedModels,
     };
     for (const { name, start, claims } of slow) {
