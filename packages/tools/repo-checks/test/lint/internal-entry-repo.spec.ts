@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../../..');
@@ -9,9 +10,6 @@ const BLOCKS_SPECIFIER = './tools/config/lint/index.ts';
 const INTERNAL_SPECIFIER = '@better-effect/lint/internal';
 const GENERATOR_SCRIPT = 'gen:lint-config';
 const OLD_GENERATOR_SCRIPT = 'gen:repo-config';
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const readManifest = (file: string): Readonly<Record<string, unknown>> => {
   const parsed: unknown = JSON.parse(readFileSync(path.join(PACKAGE_ROOT, file), 'utf8'));

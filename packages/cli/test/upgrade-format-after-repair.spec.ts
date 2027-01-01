@@ -9,7 +9,7 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { ExecCall, FakeWorld } from './support/fake-ports.ts';
-import { hasFields, isStringList, readJson } from './support/json-read.ts';
+import { hasFields, isStringList, readJSON } from './support/json-read.ts';
 import type { Guarded } from './support/json-read.ts';
 import {
   OXFMT_WRAPPER,
@@ -144,7 +144,7 @@ const isNotes = hasFields({ notes: isStringList });
 function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isNotes> {
   const text = w.files.get(`${CWD}/${dir}/upgrade.json`);
   assert(text !== undefined, 'no upgrade.json written');
-  return readJson(text, isNotes, 'upgrade.json');
+  return readJSON(text, isNotes, 'upgrade.json');
 }
 
 function isPlainJSON(text: string | undefined): boolean {

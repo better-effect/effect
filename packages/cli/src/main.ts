@@ -24,6 +24,7 @@ import type { DetectEnv } from './polish/launchers.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs } from './upgrade/args.ts';
 import { upgrade } from './upgrade.ts';
+import { runPlan } from './upgrade/plan.ts';
 import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { projectBenchSummary } from './report-project-benches.ts';
 
@@ -35,7 +36,7 @@ export const USAGE = `Usage: better-effect <command> [options]
 
 Commands:
   upgrade   migrate Effect code to better-effect
-              [--only <glob>] [--no-bench] [--report-dir <dir>]
+              [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]
   check     verify a migrated tree
               [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]
 
@@ -75,6 +76,14 @@ const runUpgrade = (args: readonly string[], io: Io): Op<ExitCode> =>
       return ExitCode.USAGE;
     }
     const { polishHarness, ...options } = parsed.options;
+    if (options.plan !== undefined) {
+      const planned = await ctx.use(
+        runPlan({ ...options, cwd: io.cwd }, io, options.plan, { signal: ctx.signal }),
+      );
+      if (planned.exitCode === ExitCode.OK) io.out(planned.text);
+      else io.err(planned.text);
+      return planned.exitCode;
+    }
     const chosen =
       polishHarness === undefined
         ? undefined

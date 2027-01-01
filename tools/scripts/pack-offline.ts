@@ -164,8 +164,8 @@ export function packedDocsProblems(
   }
   const folder = path.basename(packageDir);
   const pages = pagesOfEntry(folder, packageDir);
-  if (!pages.ok) {
-    return pages.problems.map((problem) => problem.message);
+  if (pages.kind !== 'ok') {
+    return pages.error.map((problem) => problem.message);
   }
   return [...missingPages(folder, pages.value, packed), ...strayPages(pages.value, packed)];
 }

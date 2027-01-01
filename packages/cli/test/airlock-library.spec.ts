@@ -18,7 +18,7 @@ import type { UpgradeStages } from '../src/upgrade.ts';
 import { CLI_VERSION } from '../src/upgrade/run.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { hasFields, isStringList, readJson } from './support/json-read.ts';
+import { hasFields, isStringList, readJSON } from './support/json-read.ts';
 import { valueOfOp, valuedOp } from './support/op-value.ts';
 import {
   FIXTURE_TSCONFIG,
@@ -531,7 +531,7 @@ describe('airlock library', () => {
         inSrc('libs/airlocks/src/unknown.ts'),
       ]),
     );
-    const report = readJson(
+    const report = readJSON(
       world.files.get(inSrc('be-migration/report.json')) ?? 'null',
       isUpgradeReport,
       'report.json',

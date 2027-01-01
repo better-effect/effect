@@ -25,6 +25,7 @@ export const GUARD_COPY_FILES: readonly string[] = Object.freeze([
   ...STATIC_SCOPES.src,
   ...STATIC_SCOPES['tool-package-src'],
   ...STATIC_SCOPES['tool-scripts'],
+  ...STATIC_SCOPES.test,
 ]);
 
 export interface SharedHelper {
@@ -50,7 +51,8 @@ interface ModuleScopeParser {
 const HOME_PARSER: ModuleScopeParser = tseslint.parser;
 
 function globPattern(glob: string): RegExp {
-  const source = glob
+  const recursive = glob.endsWith('**') ? `${glob}/*` : glob;
+  const source = recursive
     .replaceAll('.', String.raw`\.`)
     .split('**/')
     .map((part) => part.replaceAll('*', '[^/]*'))
