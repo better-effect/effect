@@ -1,3 +1,4 @@
+import { ok as assert } from 'node:assert/strict';
 import { stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { causeOf, run } from '@better-effect/core';
@@ -394,9 +395,9 @@ describe('[init-recipes] the stage alone', () => {
       );
     }
     const guardPath = paths[1];
-    if (guardPath === undefined) throw new Error('the generated guard path is missing');
+    assert(guardPath !== undefined, 'the generated guard path is missing');
     const currentGuard = held(world, guardPath);
-    if (currentGuard === undefined) throw new Error('the generated guard is missing');
+    assert(currentGuard !== undefined, 'the generated guard is missing');
     const edited = `${currentGuard}// user edit\n`;
     world.files.set(at(ROOT, guardPath), edited);
     const written = [...world.writes];
