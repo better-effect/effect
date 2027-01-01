@@ -38,11 +38,7 @@ export interface PlanOutput {
     }[];
     readonly removed: readonly { readonly name: string; readonly version: string }[];
   };
-  readonly generated: {
-    readonly airlocks: readonly string[];
-    readonly helpers: readonly string[];
-    readonly policies?: string;
-  };
+  readonly generated: MigrationReport['generated'];
   readonly notes: readonly string[];
 }
 
@@ -93,13 +89,11 @@ function outcomeResult(outcome: UpgradeOutcome): PlanResult | undefined {
   };
 }
 
-function isLeftOut(name: string): boolean {
-  return name === '.git' || name.startsWith(PLAN_FOLDER_PREFIX) || SKIPPED_DIRECTORIES.has(name);
-}
-
 function enqueueChildren(pending: string[], parent: string, names: readonly string[]): void {
   for (const name of names) {
-    if (!isLeftOut(name)) pending.push(parent === '' ? name : `${parent}/${name}`);
+    const kept =
+      name !== '.git' && !name.startsWith(PLAN_FOLDER_PREFIX) && !SKIPPED_DIRECTORIES.has(name);
+    if (kept) pending.push(parent === '' ? name : `${parent}/${name}`);
   }
 }
 
@@ -318,6 +312,22 @@ function copyOptions(
   };
 }
 
+const readTree = (
+  root: string,
+  fs: Fs,
+  signal: AbortSignal | undefined,
+): Op<ReadonlyMap<string, string> | PlanResult> =>
+  op('readPlanTree')(async (ctx): Promise<ReadonlyMap<string, string> | PlanResult> => {
+    const read = await attempt(async () => ctx.use(scanTree(root, fs, signal)));
+    return read.kind === 'ok' ? read.value : copyFailure(signal, causeOf(read));
+  });
+
+function isTree(
+  value: ReadonlyMap<string, string> | PlanResult,
+): value is ReadonlyMap<string, string> {
+  return value instanceof Map;
+}
+
 const previewOf = (
   workspace: PlanWorkspace,
   before: ReadonlyMap<string, string>,
@@ -326,13 +336,11 @@ const previewOf = (
   signal: AbortSignal | undefined,
 ): Op<PlanResult> =>
   op('previewOf')(async (ctx): Promise<PlanResult> => {
-    const after = await attempt(async () =>
-      ctx.use(scanTree(workspace.root, workspace.ports.fs, signal)),
-    );
-    if (after.kind !== 'ok') return copyFailure(signal, causeOf(after));
+    const after = await ctx.use(readTree(workspace.root, workspace.ports.fs, signal));
+    if (!isTree(after)) return after;
     const hasConfig = await ctx.use(hasBundlerConfig(workspace.root, workspace.ports));
     checkSignal(signal);
-    const files = changedRows(before, after.value, siteCounts(report));
+    const files = changedRows(before, after, siteCounts(report));
     const notes = planNotes(workspace.notes, files, hasConfig);
     return { exitCode: ExitCode.OK, text: renderPlan(format, outputOf(files, report, notes)) };
   });
@@ -352,10 +360,8 @@ const planInWorkspace = (
     const signal = context?.signal;
     await Promise.resolve();
     checkSignal(signal);
-    const before = await attempt(async () =>
-      ctx.use(scanTree(workspace.root, workspace.ports.fs, signal)),
-    );
-    if (before.kind !== 'ok') return copyFailure(signal, causeOf(before));
+    const before = await ctx.use(readTree(workspace.root, workspace.ports.fs, signal));
+    if (!isTree(before)) return before;
     const captured: CapturedReport = {};
     const finished = await attempt(async () =>
       ctx.use(
@@ -372,7 +378,7 @@ const planInWorkspace = (
     if (failed !== undefined) return failed;
     const { report } = captured;
     if (report === undefined) return missingReport();
-    return ctx.use(previewOf(workspace, before.value, report, format, signal));
+    return ctx.use(previewOf(workspace, before, report, format, signal));
   });
 
 export const runPlan = (
