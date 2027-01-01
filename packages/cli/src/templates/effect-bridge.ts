@@ -112,7 +112,7 @@ const SHARED_BODY: readonly string[] = Object.freeze([
   "    case 'defect':",
   '      return die(result.defect);',
   "    case 'aborted':",
-  '      return interrupt();',
+  '      return interrupt;',
   '  }',
   '}',
   '',
