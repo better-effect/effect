@@ -18,7 +18,10 @@ rs.mock('@better-effect/core', () => {
   const actual = rs.requireActual<object>('@better-effect/core');
   return {
     ...actual,
-    run: () => Promise.resolve(queued.shift() ?? failure('test queue empty')),
+    run: async () => {
+      const result = await Promise.resolve(queued.shift() ?? failure('test queue empty'));
+      return result;
+    },
   };
 });
 
@@ -52,10 +55,16 @@ function stopped(kind: 'defect' | 'aborted', value: unknown): GitResult {
 }
 
 function tools(overrides: Partial<Tools> = {}): Tools {
-  const done = () => Promise.resolve({ kind: 'done' as const, status: 0 });
+  const done = async () => {
+    const result = await Promise.resolve({ kind: 'done' as const, status: 0 });
+    return result;
+  };
   return {
     format: done,
-    formatText: (_file, text) => Promise.resolve({ kind: 'text', text }),
+    formatText: async (_file, text) => {
+      const result = await Promise.resolve({ kind: 'text' as const, text });
+      return result;
+    },
     oxlint: done,
     eslint: done,
     ...overrides,
