@@ -64,7 +64,7 @@ describe('kernel/abort-wait', () => {
     await flushAll();
     process.off('unhandledRejection', note);
 
-    expect(unhandled).toEqual([]);
+    expect(unhandled).toStrictEqual([]);
   });
 
   it('[KAW-06] an abort wins over work that fails right after it in the same turn', async () => {

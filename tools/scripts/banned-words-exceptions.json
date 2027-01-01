@@ -40,5 +40,23 @@
     "name": "causeOf",
     "word": "Cause",
     "reason": "cause here is the ES2022 Error cause value, not the FP Cause type"
+  },
+  {
+    "package": "kit",
+    "name": "DEFAULT_EXIT_TIMEOUT",
+    "word": "Exit",
+    "reason": "Exit refers to process exit. The kit re-exports the default shutdown timeout in milliseconds for runMain."
+  },
+  {
+    "package": "kit",
+    "name": "DEFAULT_ON_EXIT",
+    "word": "Exit",
+    "reason": "The kit re-exports the core scope exit mode setting for onExit."
+  },
+  {
+    "package": "kit",
+    "name": "causeOf",
+    "word": "Cause",
+    "reason": "The kit re-exports causeOf from core with the same ES2022 error cause meaning."
   }
 ]

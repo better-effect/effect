@@ -5,6 +5,7 @@ import { checkApiReport, main } from '../api-report.ts';
 import { messageOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import {
+  ADDED,
   CHECK_TIMEOUT_MS,
   DECLARATIONS,
   MANIFEST,
@@ -16,6 +17,7 @@ import {
   reportOf,
   reported,
   staleByAnExport,
+  tempDir,
   useApiReportSandbox,
 } from './support/api-report-fixtures.ts';
 import { writeTree } from '@better-effect/tools-test-support/isolated-git';
@@ -55,6 +57,71 @@ const rootlessCli = (): string => {
   });
   return root;
 };
+
+const KIT_MANIFEST = 'packages/kit/package.json';
+
+const KIT_REPORT = 'packages/kit/etc/kit.api.md';
+
+const SECOND = '/** The second value. */\nexport declare const second: string;\n';
+
+const BROKEN_SECOND = '/** The second value. */\nexport declare const second: Missing;\n';
+
+const SENTINEL = '## API Report File for "@better-effect/kit"\n';
+
+const FENCE_OPEN = '\n```ts\n';
+
+const FENCE_CLOSE = '\n```\n';
+
+const kitEntry = (stem: string): { readonly types: string; readonly import: string } => ({
+  types: `./dist/${stem}.d.ts`,
+  import: `./dist/${stem}.js`,
+});
+
+const KIT_EXPORTS = {
+  './sql-pg': kitEntry('sql-pg'),
+  './package.json': './package.json',
+  './core': kitEntry('core'),
+};
+
+const kitManifest = (published?: unknown, extra: object = {}): string =>
+  JSON.stringify({
+    name: '@better-effect/kit',
+    ...(published === undefined ? {} : { publishConfig: { exports: published } }),
+    ...extra,
+  });
+
+const kitFixture = (files: Readonly<Record<string, string>> = {}): string => {
+  const root = tempDir('kit');
+  writeTree(root, {
+    [KIT_MANIFEST]: kitManifest(KIT_EXPORTS),
+    'packages/kit/dist/core.d.ts': ONE,
+    'packages/kit/dist/sql-pg.d.ts': SECOND,
+    ...files,
+  });
+  return root;
+};
+
+const kitStatus = async (root: string, mode: 'check' | 'write'): Promise<string> => {
+  const result = await checkApiReport(root, 'kit', mode);
+  return result.kind === 'ok' ? result.value.status : messageOf(result);
+};
+
+const blockOf = (report: string): string =>
+  report.slice(report.indexOf(FENCE_OPEN) + FENCE_OPEN.length, report.lastIndexOf(FENCE_CLOSE));
+
+const headerOf = (report: string): string => report.slice(0, report.indexOf(FENCE_OPEN));
+
+const sectionsOf = (report: string): readonly (readonly [string, string])[] =>
+  blockOf(report)
+    .split(/^(?=\/\/ @better-effect\/kit\/)/m)
+    .filter((section) => section.trim() !== '')
+    .map((section) => {
+      const [label = '', ...body] = section.split('\n');
+      return [label, body.join('\n').trim()] as const;
+    });
+
+const rootReport = async (declarations: string): Promise<string> =>
+  read(await reported(declarations), REPORT);
 
 useApiReportSandbox();
 const capture = useConsoleCapture();
@@ -275,4 +342,141 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
       expect(run.status).toBe(2);
     },
   );
+
+  it('[AR-2142-5] a rootless kit has one stable report with a section for each code subpath (valid)', async () => {
+    const root = kitFixture();
+    expect(await kitStatus(root, 'check')).toBe('missing');
+    expect(existsSync(path.join(root, KIT_REPORT))).toBe(false);
+    expect(await kitStatus(root, 'write')).toBe('written');
+    const report = read(root, KIT_REPORT);
+    expect(await kitStatus(root, 'write')).toBe('unchanged');
+    expect(await kitStatus(root, 'check')).toBe('unchanged');
+    expect(read(root, KIT_REPORT)).toBe(report);
+
+    const core = await rootReport(ONE);
+    const sqlPg = await rootReport(SECOND);
+    expect(sectionsOf(report)).toStrictEqual([
+      ['// @better-effect/kit/core', blockOf(core).trim()],
+      ['// @better-effect/kit/sql-pg', blockOf(sqlPg).trim()],
+    ]);
+    expect(headerOf(report)).toBe(
+      headerOf(core).replaceAll('@better-effect/demo', '@better-effect/kit'),
+    );
+    expect(report.split('```')).toHaveLength(3);
+    expect(report.endsWith(FENCE_CLOSE)).toBe(true);
+    expect(report).not.toContain('\r');
+    expect(report).not.toContain(root);
+    expect(report).not.toContain(realpathSync(root));
+  });
+
+  it('[AR-2142-6] a renamed subpath of the kit shows in the diff and leaves the report (invalid)', async () => {
+    const root = kitFixture();
+    expect(await main(['kit', '--write'], root)).toBe(0);
+    const report = read(root, KIT_REPORT);
+    writeTree(root, {
+      [KIT_MANIFEST]: kitManifest({ './sql': kitEntry('sql-pg'), './core': kitEntry('core') }),
+    });
+    const result = await checkApiReport(root, 'kit', 'check');
+    expect(
+      result.kind === 'ok'
+        ? [result.value.status, result.value.diff.filter((line) => /^[-+]\/\//.test(line))]
+        : messageOf(result),
+    ).toStrictEqual(['changed', ['-// @better-effect/kit/sql-pg', '+// @better-effect/kit/sql']]);
+    expect(read(root, KIT_REPORT)).toBe(report);
+  });
+
+  const withSecond = (key: string, target: unknown): string =>
+    kitManifest({ './core': kitEntry('core'), [key]: target });
+
+  const noSubpaths = ['published code subpaths'];
+
+  const badRow = [KIT_MANIFEST, './sql-pg'];
+
+  const badEntries: readonly (readonly [string, string, readonly string[]])[] = [
+    ['an empty published map', kitManifest({}), noSubpaths],
+    ['a metadata-only map', kitManifest({ './package.json': './package.json' }), noSubpaths],
+    [
+      'only a workspace map',
+      kitManifest(undefined, { exports: { './core': kitEntry('core') } }),
+      noSubpaths,
+    ],
+    ['a null target', withSecond('./sql-pg', null), badRow],
+    ['a target without types', withSecond('./sql-pg', {}), badRow],
+    ['empty types', withSecond('./sql-pg', { types: '' }), badRow],
+    ['types that are no string', withSecond('./sql-pg', { types: 1 }), badRow],
+    ['types that escape dist', withSecond('./sql-pg', { types: './dist/../sql-pg.d.ts' }), badRow],
+    [
+      'types in a nested folder',
+      withSecond('./sql-pg', { types: './dist/nested/sql-pg.d.ts' }),
+      badRow,
+    ],
+    [
+      'a key with a second slash',
+      withSecond('./sql/pg', kitEntry('sql-pg')),
+      [KIT_MANIFEST, './sql/pg'],
+    ],
+    ['an uppercase key', withSecond('./Sql', kitEntry('sql-pg')), [KIT_MANIFEST, './Sql']],
+    ['a key with a quote', withSecond('./sql"pg', kitEntry('sql-pg')), [KIT_MANIFEST, './sql']],
+    ['a key with a newline', withSecond('./sql\npg', kitEntry('sql-pg')), [KIT_MANIFEST, './sql']],
+    [
+      'an absent declaration',
+      withSecond('./sql-pg', kitEntry('absent')),
+      ['packages/kit/dist/absent.d.ts', 'run the build first'],
+    ],
+  ];
+
+  it.each(badEntries)(
+    '[AR-2142-7] the kit report refuses %s and keeps the report (invalid)',
+    async (_what, manifest, fragments) => {
+      const root = kitFixture({ [KIT_MANIFEST]: manifest, [KIT_REPORT]: SENTINEL });
+      const result = await checkApiReport(root, 'kit', 'write');
+      expect(result.kind === 'failure' ? result.error.name : result.kind).toBe(
+        'ApiReportUsageError',
+      );
+      for (const fragment of fragments) {
+        expect(messageOf(result)).toContain(fragment);
+      }
+      expect(read(root, KIT_REPORT)).toBe(SENTINEL);
+    },
+  );
+
+  it('[AR-2142-8] a later kit entry that fails extraction keeps the report (exceptional)', async () => {
+    const root = kitFixture({
+      'packages/kit/dist/sql-pg.d.ts': BROKEN_SECOND,
+      [KIT_REPORT]: SENTINEL,
+    });
+    const result = await checkApiReport(root, 'kit', 'write');
+    expect(result.kind === 'ok' ? result.value.status : messageOf(result)).toBe('failed');
+    expect(read(root, KIT_REPORT)).toBe(SENTINEL);
+  });
+
+  it('[AR-2142-9] [regression] only the rootless kit of this repository is read by subpath (invalid)', async () => {
+    const needsTypes = (project: string): string =>
+      `packages/${project}/package.json needs a name and a "types" entry in publishConfig.exports["."] or exports["."]`;
+
+    const elsewhere = fixture(ONE, {
+      'packages/demo/package.json': kitManifest(KIT_EXPORTS),
+      'packages/demo/dist/core.d.ts': ONE,
+      'packages/demo/dist/sql-pg.d.ts': SECOND,
+    });
+    expect(messageOf(await checkApiReport(elsewhere, 'demo', 'write'))).toBe(needsTypes('demo'));
+    expect(existsSync(path.join(elsewhere, 'packages/demo/etc'))).toBe(false);
+
+    const scoped = kitFixture({
+      [KIT_MANIFEST]: kitManifest(KIT_EXPORTS).replace('@better-effect/kit', '@other/kit'),
+    });
+    expect(messageOf(await checkApiReport(scoped, 'kit', 'write'))).toBe(needsTypes('kit'));
+    expect(existsSync(path.join(scoped, KIT_REPORT))).toBe(false);
+
+    const rooted = kitFixture({
+      [KIT_MANIFEST]: kitManifest(KIT_EXPORTS, {
+        exports: { '.': { types: './dist/index.d.ts' } },
+      }),
+      'packages/kit/dist/index.d.ts': ADDED,
+    });
+    expect(await kitStatus(rooted, 'write')).toBe('written');
+    expect(read(rooted, KIT_REPORT)).toBe(
+      (await rootReport(ADDED)).replaceAll('@better-effect/demo', '@better-effect/kit'),
+    );
+  });
 });

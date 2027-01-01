@@ -150,7 +150,7 @@ describe('context guards', () => {
       received.push(record);
     });
     reportEnding(ctx, RECORD);
-    expect(received).toEqual([RECORD]);
+    expect(received).toStrictEqual([RECORD]);
   });
 
   it('[CXG-09] [regression] reportEnding does nothing without a context or without the key', () => {

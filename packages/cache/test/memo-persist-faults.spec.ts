@@ -57,13 +57,13 @@ async function expectReplacedOnMiss(value: StandardSchemaLike<User>): Promise<vo
   const source = graceLoader();
   const persist = { store: recorded.store, namespace: 'users', value };
   const first = memo(source.factory, { persist });
-  expect(await call(first('1'), { clock })).toEqual(OK_GRACE);
-  expect(source.loads).toEqual(['1']);
-  expect(recorded.map.get(USER_KEY)).toEqual(ENTRY_GRACE);
+  expect(await call(first('1'), { clock })).toStrictEqual(OK_GRACE);
+  expect(source.loads).toStrictEqual(['1']);
+  expect(recorded.map.get(USER_KEY)).toStrictEqual(ENTRY_GRACE);
   const later = mustNotLoad();
   const second = memo(later.factory, { persist });
-  expect(await call(second('1'), { clock })).toEqual(OK_GRACE);
-  expect(later.loads).toEqual([]);
+  expect(await call(second('1'), { clock })).toStrictEqual(OK_GRACE);
+  expect(later.loads).toStrictEqual([]);
 }
 
 describe('cache/memo-persist-faults', () => {
@@ -86,9 +86,9 @@ describe('cache/memo-persist-faults', () => {
     const memoized = memo(source.factory, {
       persist: { store: recorded.store, namespace: 'users', value },
     });
-    expect(await call(memoized('1'), { clock: fakeClock() })).toEqual(OK_GRACE);
-    expect(source.loads).toEqual(['1']);
-    expect(recorded.map.get(USER_KEY)).toEqual(ENTRY_GRACE);
+    expect(await call(memoized('1'), { clock: fakeClock() })).toStrictEqual(OK_GRACE);
+    expect(source.loads).toStrictEqual(['1']);
+    expect(recorded.map.get(USER_KEY)).toStrictEqual(ENTRY_GRACE);
   });
 
   it('[MPR-10] a hit returns the output of the validator, not the stored value', async () => {
@@ -98,11 +98,11 @@ describe('cache/memo-persist-faults', () => {
     const memoized = memo(source.factory, {
       persist: { store: recorded.store, namespace: 'users', value: dateSchema },
     });
-    expect(await call(memoized('1'), { clock: fakeClock() })).toEqual({
+    expect(await call(memoized('1'), { clock: fakeClock() })).toStrictEqual({
       kind: 'ok',
       value: new Date(ISO),
     });
-    expect(source.loads).toEqual([]);
+    expect(source.loads).toStrictEqual([]);
   });
 
   it.each([
@@ -115,9 +115,9 @@ describe('cache/memo-persist-faults', () => {
     seedRaw(recorded.map, USER_KEY, raw);
     const source = graceLoader();
     const memoized = memo(source.factory, { persist: persistIn(recorded) });
-    expect(await call(memoized('1'), { clock: fakeClock() })).toEqual(OK_GRACE);
-    expect(source.loads).toEqual(['1']);
-    expect(recorded.map.get(USER_KEY)).toEqual(ENTRY_GRACE);
+    expect(await call(memoized('1'), { clock: fakeClock() })).toStrictEqual(OK_GRACE);
+    expect(source.loads).toStrictEqual(['1']);
+    expect(recorded.map.get(USER_KEY)).toStrictEqual(ENTRY_GRACE);
   });
 
   it('[MPR-12] a typed failure is stored in its wire form and read back through the failure validator', async () => {
@@ -139,7 +139,7 @@ describe('cache/memo-persist-faults', () => {
     const error = outcome.kind === 'failure' ? outcome.error : undefined;
     expect(error).toBeInstanceOf(NotFound);
     expect(error?.id).toBe('1');
-    expect(later.loads).toEqual([]);
+    expect(later.loads).toStrictEqual([]);
   });
 
   it('[MPR-13] without a failure validator a failure is not stored, and a stored one is a miss', async () => {
@@ -149,7 +149,7 @@ describe('cache/memo-persist-faults', () => {
     const failing = loader<string, User, NotFound>(always(failWith(new NotFound({ id: '1' }))));
     const first = memo(failing.factory, { persist });
     expect((await call(first('1'), { clock })).kind).toBe('failure');
-    expect(recorded.sets).toEqual([]);
+    expect(recorded.sets).toStrictEqual([]);
     seedRaw(recorded.map, USER_KEY, {
       kind: 'failure',
       error: { name: 'NotFound', id: '1' },
@@ -157,9 +157,9 @@ describe('cache/memo-persist-faults', () => {
     });
     const source = graceLoader();
     const second = memo(source.factory, { persist });
-    expect(await call(second('1'), { clock })).toEqual(OK_GRACE);
-    expect(source.loads).toEqual(['1']);
-    expect(recorded.map.get(USER_KEY)).toEqual(ENTRY_GRACE);
+    expect(await call(second('1'), { clock })).toStrictEqual(OK_GRACE);
+    expect(source.loads).toStrictEqual(['1']);
+    expect(recorded.map.get(USER_KEY)).toStrictEqual(ENTRY_GRACE);
   });
 
   it.each([
@@ -192,10 +192,12 @@ describe('cache/memo-persist-faults', () => {
       await flush();
       if (ending === 'an abort') caller.abort('left');
       expect((await caller.done).kind).toBe(kind);
-      expect(recorded.sets).toEqual([]);
+      expect(recorded.sets).toStrictEqual([]);
       const expiresAt = clock.now() + TTL_MS;
-      expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
-      expect(recorded.sets).toEqual([[USER_KEY, { kind: 'ok', value: ADA, expiresAt }, TTL_MS]]);
+      expect(await call(memoized('1'), { clock })).toStrictEqual({ kind: 'ok', value: ADA });
+      expect(recorded.sets).toStrictEqual([
+        [USER_KEY, { kind: 'ok', value: ADA, expiresAt }, TTL_MS],
+      ]);
     },
   );
 
@@ -206,12 +208,12 @@ describe('cache/memo-persist-faults', () => {
       const recorded = failingStore(mode);
       const source = graceLoader();
       const memoized = memo(source.factory, { persist: persistIn(recorded) });
-      expect(await call(memoized('1'), { clock: fakeClock() })).toEqual(OK_GRACE);
+      expect(await call(memoized('1'), { clock: fakeClock() })).toStrictEqual(OK_GRACE);
       await flush();
       unhandled.stop();
-      expect(source.loads).toEqual(['1']);
+      expect(source.loads).toStrictEqual(['1']);
       expect(recorded.sets).toHaveLength(1);
-      expect(unhandled.seen).toEqual([]);
+      expect(unhandled.seen).toStrictEqual([]);
     },
   );
 
@@ -223,13 +225,13 @@ describe('cache/memo-persist-faults', () => {
       const recorded = failingStore(mode);
       const source = graceLoader();
       const memoized = memo(source.factory, { persist: persistIn(recorded) });
-      expect(await call(memoized('1'), { clock })).toEqual(OK_GRACE);
-      expect(await call(memoized('1'), { clock })).toEqual(OK_GRACE);
+      expect(await call(memoized('1'), { clock })).toStrictEqual(OK_GRACE);
+      expect(await call(memoized('1'), { clock })).toStrictEqual(OK_GRACE);
       await flush();
       unhandled.stop();
-      expect(source.loads).toEqual(['1']);
+      expect(source.loads).toStrictEqual(['1']);
       expect(recorded.sets).toHaveLength(1);
-      expect(unhandled.seen).toEqual([]);
+      expect(unhandled.seen).toStrictEqual([]);
     },
   );
 });

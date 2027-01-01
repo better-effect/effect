@@ -11,14 +11,14 @@ describe('wire/build', () => {
   it('[B-LayerRef-coreconc02-04] a handle replaces the old lazy recipe for a warm container', async () => {
     const log: string[] = [];
     const app = wire({ r: () => acquire(log, '1') });
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
     const callerA = op('callerA')(async (ctx) => (await ctx.use(app)).r.name);
     const callerB = op('callerB')(async (ctx) => (await ctx.use(app)).r.name);
     expect(assertOk(await run(callerA, {}))).toBe('1');
     expect(assertOk(await run(callerB, {}))).toBe('1');
-    expect(log).toEqual(['acquire 1']);
+    expect(log).toStrictEqual(['acquire 1']);
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual(['acquire 1', 'release 1']);
+    expect(log).toStrictEqual(['acquire 1', 'release 1']);
   });
 
   it('[B-Context-coreother02-04] a deferred default dependency inside deps', async () => {
@@ -57,11 +57,11 @@ describe('wire/build', () => {
     });
     const app = wire({ log: () => recorder });
     assertOk(await run(target, assertOk(await run(app))));
-    expect(recorded).toEqual(['x']);
-    expect(original).toEqual([]);
+    expect(recorded).toStrictEqual(['x']);
+    expect(original).toStrictEqual([]);
     assertOk(await run(target, { log: originalLog }));
-    expect(original).toEqual(['x']);
-    expect(recorded).toEqual(['x']);
+    expect(original).toStrictEqual(['x']);
+    expect(recorded).toStrictEqual(['x']);
   });
 
   it('[B-DateTime-coreother02-03] a time zone dep gives the same answer wired or provided', async () => {
@@ -122,7 +122,7 @@ describe('wire/build', () => {
     const first = assertOk(await run(handler, {}));
     first.lookup('k');
     const second = assertOk(await run(handler, {}));
-    expect(started).toEqual(['config', 'secrets', 'targets']);
+    expect(started).toStrictEqual(['config', 'secrets', 'targets']);
     expect(second).toBe(first);
     expect(second.cache.size).toBe(1);
 
@@ -130,7 +130,7 @@ describe('wire/build', () => {
     const fake: Secrets = { get: (name) => `fake:${name}` };
     const overridden = wire({ ...routerFactories('real'), secrets: () => fake });
     const deps = assertOk(await run(overridden));
-    expect(started).toEqual(['config', 'targets']);
+    expect(started).toStrictEqual(['config', 'targets']);
     expect(deps.targets.lookup('k')).toBe('fake:k');
   });
 
@@ -141,7 +141,7 @@ describe('wire/build', () => {
       },
     });
     const outcome = await run(app);
-    expect(defectOf(outcome)).toEqual(new Error('bad env'));
+    expect(defectOf(outcome)).toStrictEqual(new Error('bad env'));
   });
 
   it('[DL-32] invalid input', () => {
