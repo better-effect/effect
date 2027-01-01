@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20270101T142209Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "The round 10 plan requires kernel and schema RED backbone files that its red-files block omits. The planned tests depend on those types and stubs, so I stopped before editing and reported the gap. No PR is open.",
+  "verification": "Read inputs/issue.md (Base 60da31dd; approved plan's Backbone and file instructions), inputs/issue-comments.json (round 10 red-files block and approval), and inputs/branch.md (issue-261 is local and unpushed). The seven preflight reports in inputs/target-runs/r1-1 through r1-7 show typecheck and lint exit 0 for kernel, core and schema, and changed-lint exit 0 with 0 files and 0 findings for tools. The mismatch is that the plan requires packages/kernel/src/types.ts, packages/kernel/src/trace-id.ts, packages/kernel/src/index.ts and schema stubs/exports, but the approved red-files block omits them.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "plan",
+      "row": "red-to-plan"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
