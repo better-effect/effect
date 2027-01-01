@@ -155,7 +155,7 @@ describe('setup system failures', () => {
     expect(Object.hasOwn(system, 'attempt')).toBe(false);
   });
 
-  it('[OSF-02] missing probes stay empty while reads, hashes, resolves and copies report their exact failure (regression)', () => {
+  it('[OSF-02] [regression] missing probes stay empty while reads, hashes, resolves and copies report their exact failure', () => {
     const base = home();
     const missing = path.join(base, 'missing.txt');
     const canonicalMissing = path.join(realpathSync(base), 'missing.txt');
@@ -174,7 +174,7 @@ describe('setup system failures', () => {
     expect(existsSync(copied)).toBe(false);
   });
 
-  it('[OSF-03] invalid path probes and mutations return failures with the same stat diagnostic (regression)', () => {
+  it('[OSF-03] [regression] invalid path probes and mutations return failures with the same stat diagnostic', () => {
     const invalid = `${home()}\0bad`;
     const stat = fileState(invalid);
     expect(stat.kind).toBe('failure');
@@ -189,7 +189,7 @@ describe('setup system failures', () => {
     checkSetupFailure(SETUP_SYSTEM.writeText(invalid, 'x'), invalidPath(invalid));
   });
 
-  it('[OSF-04] replacing a path that is a nonempty directory fails and leaves its contents intact (regression)', () => {
+  it('[OSF-04] [regression] replacing a path that is a nonempty directory fails and leaves its contents intact', () => {
     const base = home();
     const folder = path.join(base, 'target');
     mkdirSync(folder);
@@ -202,7 +202,7 @@ describe('setup system failures', () => {
     expect(readFileSync(kept, 'utf8')).toBe('keep this');
   });
 
-  it('[OSF-05] invalid spawn arguments fail while a missing executable returns an ok spawn result (regression)', () => {
+  it('[OSF-05] [regression] invalid spawn arguments fail while a missing executable returns an ok spawn result', () => {
     const invalid = spawnCommand('node', ['\0bad']);
     checkSetupFailure(
       invalid,
@@ -213,7 +213,7 @@ describe('setup system failures', () => {
     if (missing.kind === 'ok') expect(missing.value.error).toBeInstanceOf(Error);
   });
 
-  it('[OSF-06] thrown and returned process errors both map to status 127 with distinct stderr (regression)', () => {
+  it('[OSF-06] [regression] thrown and returned process errors both map to status 127 with distinct stderr', () => {
     const thrown = spawnCommand('node', ['\0bad']);
     const missing = spawnCommand(path.join(home(), 'no-command'), []);
     expect(thrown.kind).toBe('failure');
@@ -228,7 +228,7 @@ describe('setup system failures', () => {
     }
   });
 
-  it('[OSF-07] a failing UID probe is called once and its failure is retained (regression)', () => {
+  it('[OSF-07] [regression] a failing UID probe is called once and its failure is retained', () => {
     const original = process.getuid;
     const missing = path.join(home(), 'uid-missing');
     let calls = 0;
@@ -247,7 +247,7 @@ describe('setup system failures', () => {
     }
   });
 
-  it('[OSF-08] profile probes distinguish missing folders, invalid folders, failed creation and dangling login links (regression)', () => {
+  it('[OSF-08] [regression] profile probes distinguish missing folders, invalid folders, failed creation and dangling login links', () => {
     const base = home();
     const missing = path.join(base, 'missing');
     expect(folderState(missing)).toStrictEqual({ kind: 'ok', value: 'missing' });
@@ -264,7 +264,7 @@ describe('setup system failures', () => {
     expect(linkLook(login)).toStrictEqual({ kind: 'ok', value: 'foreign' });
   });
 
-  it('[OSF-09] failed record removal preserves the login and leaves the link absent (regression)', () => {
+  it('[OSF-09] [regression] failed record removal preserves the login and leaves the link absent', () => {
     const base = home();
     const login = path.join(base, 'login.json');
     const link = path.join(base, 'auth.json');
@@ -285,7 +285,7 @@ describe('setup system failures', () => {
     }
   });
 
-  it('[OSF-10] telemetry entries can be absent, while invalid names and failed removals keep exact failures (regression)', () => {
+  it('[OSF-10] [regression] telemetry entries can be absent, while invalid names and failed removals keep exact failures', () => {
     const base = home();
     expect(FOLDER_SYSTEM.names(path.join(base, 'missing'))).toStrictEqual({
       kind: 'ok',
