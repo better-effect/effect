@@ -4,12 +4,11 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isArray as isList } from '@better-effect/kernel/guards';
 import type { ESLint } from 'eslint';
 import { eslintCompatPlugin } from '@oxlint/plugins';
-import { NamedError, panic } from '@better-effect/core';
-import { isArray as isList } from '@better-effect/kernel/guards';
+import { NamedError, op, panic, run } from '@better-effect/core';
 import { expect } from '@rstest/core';
-import { attempt } from '../../src/airlocks/attempt.ts';
 import { nodeExec, nodeFs, nodeGit } from '../../src/node-host.ts';
 import type { PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Fs, Ports } from '../../src/ports.ts';
@@ -227,8 +226,10 @@ export async function projectInfo(
   dir: string,
   overrides: Partial<ProjectInfo> = {},
 ): Promise<ProjectInfo> {
-  const read = await attempt(async (): Promise<unknown> =>
-    JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')),
+  const read = await run(
+    op('readManifest')(async (): Promise<unknown> =>
+      JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')),
+    ),
   );
   const manifest: Readonly<Record<string, unknown>> =
     read.kind === 'ok' && isRecord(read.value) ? read.value : {};
