@@ -129,6 +129,16 @@ The runner reads the team state before it writes a job order, and it writes it t
   - `pass-full` and `pass-stopped`: the pass was at its limit, or a tracker error ended it.
 - A taken root is not stopped by `flow.maxOpenPrs`, because it blocks another issue.
 
+### Migrate labels on existing issues
+
+Use `pnpm contribute --migrate-labels` to preview the open issue inventory. This command only reads GitHub and prints the proposed additions, removals and issues left for triage. The runner leaves claims, assignments, owner and batch holds, tracking records, decisions, dependencies and parent links alone. It leaves work beyond planning alone. Unknown flags are preserved.
+
+A matching title prefix, a folder scope and an established origin are required. The runner also recognizes explicit test coverage, title maintenance and dead-code removal requests. For historical review follow-ups it checks the trusted author, the review stage and the filing reference on the linked source. Non-defect follow-ups move from P2 to P3. Higher priorities and existing origins stay in place. Resolve ambiguous items through triage.
+
+Only after separate owner authorization, sync the catalog and run `pnpm contribute --apply-label-migration` as a configured maintainer. The first apply reads the inventory again and freezes the eligible changes in `label-migration/<owner>/<repository>/changes.ndjson` under the director home. Keep this journal and `progress.json` together. The catalog names the labels the migration can replace. Each edit checks the current issue and claims, saves the intended step atomically, modifies one label and verifies the result. A conflicting change stops the migration.
+
+Repeat the apply command from the same home to resume after an interruption or rate limit. A completed apply does nothing on a second invocation. To reverse the changes with owner authorization, keep the old labels available and run `pnpm contribute --undo-label-migration` from that home. Undo reconciles the last interrupted write and steps backward through the applied changes. Repeat undo if interrupted. An undone migration cannot be applied again from that journal.
+
 ## The main-care job
 
 The main-care job counts the failed runs of the merge queue of the last 24 hours. It has no model (see "A job with no session"). It turns no test off. It runs every 10 minutes and only with its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`, or with `--jobs main-care`. The code is in `ze-factory/jobs/main-care`.

@@ -1,0 +1,118 @@
+import { readFileSync } from 'node:fs';
+import { ok, err, run } from '@better-effect/kernel';
+import { describe, expect, it, rs } from '@rstest/core';
+import { fakeFiles } from '@better-effect/zf-testkit';
+import { labelCatalog } from '@better-effect/zf-process-rules';
+import { request } from '../src/label-sync.ts';
+import { migrationFailure, preview } from '../src/migration-github.ts';
+import { replayMigration } from '../src/migration-journal.ts';
+
+rs.mock('../src/label-sync.ts', () => ({ request: rs.fn() }));
+
+const policy = {
+  repository: 'better-effect/effect',
+  maintainers: ['maintainer'],
+  bots: ['bot'],
+  replacements: ['scope:tools', 'priority:P2'],
+  catalog: labelCatalog(
+    readFileSync(new URL('../../../config/labels.md', import.meta.url), 'utf8'),
+  ),
+};
+const original = ['scope:tools', 'priority:P2', 'extra:keep'];
+const issue = {
+  number: 77,
+  author: 'bot',
+  title: 'docs(ze-factory): explain the queue',
+  body: 'Follow-up from code review of #70.',
+  available: true,
+};
+
+function fixture() {
+  const local = fakeFiles();
+  const labels = new Set(original);
+  const writes: string[] = [];
+  const flags = { lost: false, claimed: false, confirmed: true };
+  const text = () => JSON.stringify({ ...issue, labels: [...labels] });
+  const journal = {
+    dir: '/home',
+    files: local.runs,
+    policy,
+    live: new Set(original),
+    out: () => undefined,
+  };
+  const read = (target: string) => {
+    if (target.includes('/comments?'))
+      return flags.confirmed ? 'Follow-up filed: #77' : 'Follow-up filed: #777';
+    if (target.includes('/git/matching-refs/'))
+      return flags.claimed ? 'refs/heads/claim/plan-77' : 'refs/heads/claim/job-triage';
+    return text();
+  };
+  rs.mocked(request).mockImplementation((args) => async () => {
+    const target = args.find((arg) => arg.startsWith('repos/')) ?? '';
+    if (!args.includes('-X')) return Promise.resolve(ok(read(target)));
+    expect(local.runFiles()['/home/changes.ndjson']).toContain('scope:tools');
+    expect(local.runFiles()['/home/progress.json']).toContain('"pending":true');
+    const label = args.at(-1) ?? '';
+    writes.push(label);
+    if (args.includes('POST')) labels.add(label.slice('labels[]='.length));
+    else labels.delete(decodeURIComponent(target.split('/').at(-1) ?? ''));
+    if (flags.lost) return Promise.resolve(err(migrationFailure('Interrupted')));
+    return Promise.resolve(ok(''));
+  });
+  return { journal, labels, writes, flags, local };
+}
+
+describe('one-time issue migration', () => {
+  it('only previews confirmed sources without local or remote writes', async () => {
+    const { journal, flags, writes, local } = fixture();
+    const dry = async () => run(preview(policy, journal.out));
+    expect(await dry()).toMatchObject({ kind: 'ok', value: [{ number: 77 }] });
+    flags.confirmed = false;
+    expect(await dry()).toMatchObject({ kind: 'ok', value: [] });
+    expect(writes).toEqual([]);
+    expect(local.runFiles()).toEqual({});
+  });
+  it('recovers a write after losing the response, respects claims, and reverses only journaled changes after catalog drift', async () => {
+    const { journal, labels, writes, flags } = fixture();
+    const apply = async () => run(replayMigration(journal, false));
+    flags.lost = true;
+    expect((await apply()).kind).toBe('failure');
+    expect(labels.has('from:code-review')).toBe(true);
+    flags.lost = false;
+    flags.claimed = true;
+    expect((await apply()).kind).toBe('failure');
+    expect(writes).toHaveLength(1);
+    flags.claimed = false;
+    expect((await apply()).kind).toBe('ok');
+    expect((await apply()).kind).toBe('ok');
+    expect(writes).toHaveLength(6);
+    expect(labels).toEqual(
+      new Set(['extra:keep', 'type:docs', 'scope:factory', 'from:code-review', 'priority:P3']),
+    );
+    const undo = async () =>
+      run(
+        replayMigration({ ...journal, policy: { ...policy, catalog: [], replacements: [] } }, true),
+      );
+    journal.live.delete('scope:tools');
+    const missing = await undo();
+    expect(missing.kind).toBe('failure');
+    if (missing.kind === 'failure') expect(missing.error.line).toContain('scope:tools');
+    journal.live.add('scope:tools');
+    expect((await undo()).kind).toBe('ok');
+    expect((await undo()).kind).toBe('ok');
+    expect(writes).toHaveLength(12);
+    expect(labels).toEqual(new Set(original));
+  });
+  it('never overwrites a concurrent change, even after an interrupted apply', async () => {
+    const { journal, labels, writes, flags } = fixture();
+    flags.lost = true;
+    await run(replayMigration(journal, false));
+    flags.lost = false;
+    labels.add('wait:owner');
+    expect((await run(replayMigration(journal, true))).kind).toBe('failure');
+    expect(writes).toHaveLength(1);
+    labels.delete('wait:owner');
+    expect((await run(replayMigration(journal, true))).kind).toBe('ok');
+    expect(labels).toEqual(new Set(original));
+  });
+});

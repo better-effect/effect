@@ -9,7 +9,7 @@ import { TOOLS } from './tool-names.ts';
 import type { Tool } from './tool-names.ts';
 
 interface Command {
-  readonly mode: 'labels' | 'sync-labels' | 'start' | 'doctor' | 'install' | 'update';
+  readonly mode: (typeof MODES)[keyof typeof MODES] | 'start';
   readonly targets: readonly Tool[];
   readonly flags: Flags;
 }
@@ -19,14 +19,7 @@ function refuse(message: string): OpResult<never, UsageError> {
 }
 
 export function parseCommand(args: readonly string[]): OpResult<Command, UsageError> {
-  const commands = args.filter(
-    (word) =>
-      word === '--labels' ||
-      word === '--sync-labels' ||
-      word === '--doctor' ||
-      word === '--install' ||
-      word === '--update',
-  );
+  const commands = args.filter((word): word is keyof typeof MODES => Object.hasOwn(MODES, word));
   const mode = commands[0];
   if (mode === undefined) {
     const run = parseFlags(args);
@@ -37,6 +30,9 @@ export function parseCommand(args: readonly string[]): OpResult<Command, UsageEr
 }
 
 const MODES = Object.freeze({
+  '--migrate-labels': 'migrate-labels',
+  '--apply-label-migration': 'apply-label-migration',
+  '--undo-label-migration': 'undo-label-migration',
   '--labels': 'labels',
   '--sync-labels': 'sync-labels',
   '--install': 'install',
@@ -55,6 +51,9 @@ function maintenance(
       strict: true,
       options: {
         config: { type: 'string' },
+        'migrate-labels': { type: 'boolean' },
+        'apply-label-migration': { type: 'boolean' },
+        'undo-label-migration': { type: 'boolean' },
         labels: { type: 'boolean' },
         'sync-labels': { type: 'boolean' },
         doctor: { type: 'boolean' },
