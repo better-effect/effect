@@ -30,6 +30,9 @@
       "path": "../../jobs/main-care/tsconfig.lib.json"
     },
     {
+      "path": "../../jobs/review-learning/tsconfig.lib.json"
+    },
+    {
       "path": "../../jobs/polish/tsconfig.lib.json"
     },
     {

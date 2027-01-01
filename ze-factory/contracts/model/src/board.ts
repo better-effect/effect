@@ -63,13 +63,16 @@ export interface Details extends BlockerReads {
     fresh?: boolean,
   ) => Op<readonly BoardComment[]>;
   readonly checksDone: (sha: string) => Op<boolean>;
-  readonly knownBlockers?: (issue: number) => readonly Blocker[] | undefined;
   readonly conflicted?: (pull: BoardPull) => Op<boolean>;
 }
 
+type IssueRead<T> = (issue: number) => Op<T>;
+
 interface BlockerReads {
-  readonly blockers: (issue: number) => Op<readonly Blocker[]>;
-  readonly confirmBlockers?: (issue: number) => Op<readonly Blocker[] | undefined>;
+  readonly knownBlockers?: (issue: number) => readonly Blocker[] | undefined;
+  readonly blocksOpen?: IssueRead<boolean>;
+  readonly blockers: IssueRead<readonly Blocker[]>;
+  readonly confirmBlockers?: IssueRead<readonly Blocker[] | undefined>;
 }
 
 export type BoardFailure =

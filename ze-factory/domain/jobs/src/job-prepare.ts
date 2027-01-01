@@ -17,6 +17,7 @@ import type { StateError } from '@better-effect/zf-model';
 import type { JobPorts, PassCause } from './job-kit.ts';
 import type { LeaseSelf } from './job-lease.ts';
 import { INPUTS_FOLDER, TEAM_STATE_FILE } from './job-order-text.ts';
+import { initialOrdersIn } from './initial-orders.ts';
 import { completedIn, passPortsOf } from './pass-ports.ts';
 
 export const PREPARE_WORK_MS = LEASE_MS / 3;
@@ -149,6 +150,7 @@ export function preparePass(ports: JobPorts, input: PrepareInput): Op<Prepared> 
     const passPorts = passPortsOf(ports, {
       self: input.self,
       completed: completedIn(ports, input),
+      initialOrders: initialOrdersIn(ports, input),
     });
     const pass: JobPass = {
       runId: input.runId,

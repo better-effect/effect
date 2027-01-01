@@ -28,9 +28,14 @@ function command(runtime: MainRuntime): Op<number, ContributeExit> {
       );
     }
     const { flags, mode } = parsed.value;
+    if (mode === 'labels' || mode === 'sync-labels') {
+      const { syncLabels } = await import('./label-sync.ts');
+      return ctx.use(syncLabels(flags, runtime, mode === 'sync-labels'));
+    }
+    const request = { ...parsed.value, mode };
     if (mode !== 'start') {
       const { machineSetup } = await import('./machine-setup.ts');
-      return ctx.use(machineSetup(parsed.value, runtime));
+      return ctx.use(machineSetup(request, runtime));
     }
     if (flags.help) {
       runtime.terminal.out(USAGE);
@@ -43,7 +48,7 @@ function command(runtime: MainRuntime): Op<number, ContributeExit> {
     }
     if (process.stdin.isTTY && process.stdout.isTTY) {
       const { machineSetup } = await import('./machine-setup.ts');
-      await ctx.use(machineSetup(parsed.value, runtime));
+      await ctx.use(machineSetup(request, runtime));
     }
     return ctx.use(bootstrapOf(runtime));
   });

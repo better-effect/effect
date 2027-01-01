@@ -130,6 +130,12 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     issue: (n) => inv('issue', [n], () => withIssue(n, false, (issue) => issue)),
     labelTimes: (n, label) =>
       inv('labelTimes', [n, label], () => withIssue(n, false, () => labelsBook.read(n, label))),
+    changedComments: (since) =>
+      inv('changedComments', [since], () =>
+        ok(
+          [...comments.values()].flat().filter((c) => Date.parse(c.updatedAt) >= Date.parse(since)),
+        ),
+      ),
     comments: (n, since) =>
       inv('comments', since === undefined ? [n] : [n, since], () =>
         ok((comments.get(n) ?? []).filter((c) => since === undefined || c.updatedAt >= since)),
@@ -170,6 +176,14 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     groupRuns: (pr, removedAt) =>
       inv('groupRuns', [pr, removedAt], () =>
         withPull(pr, false, (): readonly GroupRun[] => seed.groupRuns?.[pr] ?? []),
+      ),
+    dependents: (n) =>
+      inv('dependents', [n], () =>
+        ok(
+          [...issues.values()]
+            .filter((issue) => blockers.get(issue.number)?.some((link) => link.number === n))
+            .map(({ number, state, labels }) => ({ number, open: state === 'open', labels })),
+        ),
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok(refs.claims())),

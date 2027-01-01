@@ -38,7 +38,9 @@ function red(number: number, labels: readonly string[], patch: Partial<Issue> = 
 }
 
 function reds(count: number, priority: string): readonly Issue[] {
-  return Array.from({ length: count }, (_, index) => red(index + 1, [priority]));
+  return Array.from({ length: count }, (_, index) =>
+    red(index + 1, [priority], { blocking: priority === 'priority:P3' ? 1 : 0 }),
+  );
 }
 
 function boardOf(issues: readonly Issue[], refs: readonly string[] = []): Board {
@@ -71,6 +73,12 @@ function eventsOf(r: CandidateRig, name: string): readonly unknown[] {
 }
 
 describe('ready plans: unit tests generated from this BDD description: Given the approved plans of each priority level that a worker can take to red, When a slot reads its lines, Then a level with 5 such plans gives no line in plan, also for an urgent level and a plan that blocks another issue; a plan that came back and a plan with an open PR are work in progress and go on; a claimed plan, a blocked plan and a plan that waits for the owner do not count; another level and each other stage go on; the value 0 turns the cap off; and an idle slot names the full level', () => {
+  it('excludes parked plans from the ready count', () => {
+    const load = flowLoadOf(boardOf([red(1, ['priority:P3'])]));
+    expect(load.readyPlans.size).toBe(0);
+    expect(load.approvedPlans).toBe(0);
+  });
+
   it.each([...PRIORITY_ORDER])(
     '[RPC-01] with 5 ready plans of %s no plan line of the level is free, and with 4 it is (valid, invalid)',
     (priority) => {

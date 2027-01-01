@@ -17,6 +17,7 @@ export interface OrderTuning {
   readonly prepare?: PrepareTimes;
   readonly roomPrepareStages?: readonly WorkState[];
   readonly frozenPaths?: readonly string[];
+  readonly labelsFile?: string | undefined;
   readonly planBase?: Command;
   readonly publicEntries?: string;
   readonly mergeInRun?: boolean;

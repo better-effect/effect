@@ -12,7 +12,6 @@ import type { Group, Team } from './support/board-replay.ts';
 const P0 = 'priority:P0';
 const P1 = 'priority:P1';
 const P2 = 'priority:P2';
-const P3 = 'priority:P3';
 const AUTHOR = 'octo/mbp/mbp-worker-99';
 const READY = `PLAN READY round=1 planner=${AUTHOR} model=${OPUS}`;
 const STOPPED = `RELEASED stage=plan worker=${AUTHOR} lease-until=none reason=stopped`;
@@ -21,7 +20,7 @@ const ON: FlowConfig = { ...DEFAULT_FLOW, latestFirst: true, startedFirst: true 
 const OFF: FlowConfig = { ...DEFAULT_FLOW, latestFirst: true };
 
 const FRESH: Group = { stage: 'plan', from: 700, count: 90, priority: P1, pull: false, said: 'x' };
-const BACK: Group = { stage: 'plan', from: 600, count: 1, priority: P3, pull: false, said: READY };
+const BACK: Group = { stage: 'plan', from: 600, count: 1, priority: P2, pull: false, said: READY };
 const TRIED: Group = { ...BACK, from: 650, said: STOPPED };
 const MERGE: Group = { stage: 'merge', from: 100, count: 1, priority: P2, pull: true };
 const PLANNERS = ['plan', 'plan-review', 'red', 'merge'];
@@ -54,14 +53,14 @@ function lineOf(number: number, state: string, more: Partial<Pick> = {}): Pick {
   return { number, state, priority: P1, pull: undefined, title: 't', hint: '', ...more };
 }
 
-describe('started work first: unit tests generated from this BDD description: Given a board with 90 fresh P1 plans, a P3 plan that came back from its review and a P3 plan whose run was stopped, When free slots pick with flow.startedFirst, Then the open PR comes first, then the plan that came back, then the stopped one, then the fresh plans, a new P0 passes the started plans and no open PR, a slot with no started line takes new work, and the event of new work tells what was left; and with the key off the priority decides as before', () => {
+describe('started work first: unit tests generated from this BDD description: Given a board with 90 fresh P1 plans, a P2 plan that came back from its review and a P2 plan whose run was stopped, When free slots pick with flow.startedFirst, Then the open PR comes first, then the plan that came back, then the stopped one, then the fresh plans, a new P0 passes the started plans and no open PR, a slot with no started line takes new work, and the event of new work tells what was left; and with the key off the priority decides as before', () => {
   it('[SFT-01] PR, came back, stopped, fresh, and no slot stays idle (valid)', async () => {
     const groups = [FRESH, BACK, TRIED, MERGE];
     const made = await issuesOf(rig(groups, 5, ON));
     expect(made).toStrictEqual([100, 600, 650, 700, 701]);
   });
 
-  it('[SFT-02] with the key off or absent the fresh P1 plans come before the started P3 plans (valid)', async () => {
+  it('[SFT-02] with the key off or absent the fresh P1 plans come before the started P2 plans (valid)', async () => {
     const groups = [FRESH, BACK, TRIED, MERGE];
     for (const flow of [OFF, { ...OFF, startedFirst: false }]) {
       const r = rig(groups, 3, flow);

@@ -3,6 +3,7 @@ import type { IssueRef, IssueSnapshot } from '@better-effect/zf-model';
 export const SEARCH_LIMIT = 20;
 
 interface Query {
+  readonly state: 'closed' | 'open';
   readonly text: string;
   readonly fields: readonly string[];
   readonly labels: readonly string[];
@@ -19,6 +20,7 @@ function parse(query: string): Query {
   const plain = rest.filter((word) => !word.includes(':'));
   const fields = qualifiersOf(rest, 'in:').flatMap((value) => value.split(','));
   return {
+    state: rest.includes('is:closed') || rest.includes('state:closed') ? 'closed' : 'open',
     text: [...phrases, plain.join(' ')]
       .filter((part) => part !== '')
       .join(' ')
@@ -32,7 +34,7 @@ function matches(issue: IssueSnapshot, query: Query): boolean {
   const inTitle = query.fields.includes('title') && issue.title.toLowerCase().includes(query.text);
   const inBody = query.fields.includes('body') && issue.body.toLowerCase().includes(query.text);
   return (
-    issue.state === 'open' &&
+    issue.state === query.state &&
     (inTitle || inBody) &&
     query.labels.every((label) => issue.labels.includes(label))
   );

@@ -19,6 +19,7 @@ import {
   trimmed,
 } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
+import { toComment } from './author-decode.ts';
 import { labelledIssuesOf } from './github-labelled-issues.ts';
 import { newestQuestionOf } from './newest-question.ts';
 import { searchArgsOf } from './search-args.ts';
@@ -284,6 +285,14 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         ],
         toBodyHistory,
       ),
+    dependents: (n) =>
+      pagedRows(
+        'dependents',
+        `${api}/issues/${String(n)}/dependencies/blocking?per_page=${String(COMMENT_PAGE)}`,
+        (lines) => decodeAll(lines, toBlocker),
+        '.[] | {number, state, labels: [.labels[].name]}',
+        COMMENT_PAGE,
+      ),
     dependencies: (n) =>
       pagedRows(
         'dependencies',
@@ -294,6 +303,12 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       ),
     issuesWithLabel: labelledIssuesOf(context),
     labelTimes: labelTimesOf(ghTools(context)),
+    changedComments: (since) =>
+      pagedRows(
+        'changed-comments',
+        `${api}/issues/comments?sort=updated&direction=desc&since=${encodeURIComponent(since)}&per_page=${String(COMMENT_PAGE)}`,
+        (lines) => decodeAll(lines, (row) => toComment(row, context.trust)),
+      ),
     issuesCreatedBy: (login, since) =>
       op<{ errors: TrackerError }>('issues-created-by')(async (ctx) => {
         const found: CreatedIssue[] = [];

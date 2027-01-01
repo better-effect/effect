@@ -10,7 +10,6 @@
 - `lease`: A claim lease is 30 minutes. It starts again at each beat.
 - `beat`: Beat at least every 5 minutes.
 - `silence`: A session is silent after 15 minutes without activity.
-- `findings`: Stop after ten findings in one review.
 - `dispute-round`: From round 2, a finding that the author disputes, or that repeats, becomes a question for two models.
 - `sweep`: The sweep runs every 5 minutes.
 - `watch`: The watch runs every 15 minutes. The sweep note must be younger than 20 minutes. The watch note must be younger than 45 minutes.

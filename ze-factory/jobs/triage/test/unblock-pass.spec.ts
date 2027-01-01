@@ -8,6 +8,8 @@ import {
   fakeTracker,
   sampleIssue,
 } from '@better-effect/zf-testkit';
+import { labelCatalog } from '@better-effect/zf-process-rules';
+import type { IntakePolicy } from '../src/classify-issues.ts';
 import { LEFT_MAX, unblockPass } from '../src/unblock-pass.ts';
 import { boardIssue, boardKit, boardPull, kitBoard, value } from '@better-effect/zf-jobs/testkit';
 
@@ -73,8 +75,10 @@ function world(
     kit,
     tracker,
     told,
-    pass: async (perPass = 5) =>
-      value(unblockPass({ tracker, log, board: kitBoard(kit) }, { now: SAMPLE_TIME, perPass })),
+    pass: async (perPass = 5, policy?: IntakePolicy) =>
+      value(
+        unblockPass({ tracker, log, board: kitBoard(kit) }, { now: SAMPLE_TIME, perPass, policy }),
+      ),
     writes: () =>
       tracker.calls
         .filter(({ method }) => method === 'addLabel')
@@ -106,6 +110,35 @@ function waitingFor(root: number, from: number, count: number): Seeds {
 const PLAN = 'stage:plan';
 
 describe('unblock pass: unit tests generated from this BDD description: Given a board on which issues with an open PR wait for other issues, When the director runs one unblock pass, Then it gives only the label stage:plan to the root blockers with no stage, the root that holds back the most issues with a PR first and ahead of a higher priority, over all links of a chain and at most perPass in one pass, it leaves each root that needs a model or a person and says why, it writes nothing when a fresh read does not agree, and a tracker error stops the pass', () => {
+  it('requires catalog-valid labels on every new root before staging during a stall', async () => {
+    const valid = ['priority:P2', 'type:fix', 'from:person', 'scope:one'];
+    const catalog = labelCatalog(
+      [...valid, 'type:feat', 'from:audit', 'priority:P3']
+        .map(
+          (name) =>
+            `| ${name} | triage | 123abc | Test | ${name.startsWith('scope:') ? 'one/' : '-'} |`,
+        )
+        .join('\n'),
+    );
+    const seeds = Object.fromEntries(
+      ['type:feat', 'from:audit', 'priority:P3', 'scope:unknown'].map((extra, i) => [
+        100 + i,
+        { labels: [...valid, extra] },
+      ]),
+    );
+    const w = world({
+      ...seeds,
+      104: { labels: valid, title: 'fix(one): example' },
+      ...waitingFor(100, 1, 1),
+      ...waitingFor(101, 2, 1),
+      ...waitingFor(102, 3, 1),
+      ...waitingFor(103, 4, 1),
+      ...waitingFor(104, 5, 1),
+    });
+    await w.pass(5, { start: 0, catalog });
+    expect(w.writes()).toEqual([[104, PLAN]]);
+    expect(w.told('unblock-pass')).toMatchObject([{ reasons: { classification: 4 } }]);
+  });
   it('[UBP-01] a replay of the watched stall: the root behind a chain of 17 goes first, a P2 root that holds back more goes before a P1 root, and roots of a model or a person stay (valid)', async () => {
     const w = world({
       100: { labels: GREEN, by: [200], pull: true },

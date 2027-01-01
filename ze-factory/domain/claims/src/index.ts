@@ -1,6 +1,7 @@
 export { beatInputOf, startBeat } from './beat.ts';
 export type { BeatPorts } from './beat.ts';
-export { PICK_LIMIT, holdOf, orderLines, slotReady, wipOf } from './candidate-order.ts';
+export { PICK_LIMIT } from '@better-effect/tools-pick';
+export { holdOf, orderLines, slotReady, wipOf } from './candidate-order.ts';
 export { readFlowState } from './plans-in-work.ts';
 export { flowWalk, latestFirst, startsPr } from './flow-cap.ts';
 export type { FlowState } from './flow-cap.ts';
@@ -26,6 +27,7 @@ export {
   stageKeysOf,
 } from './stage-rebuild.ts';
 export type { StageDrift } from './stage-rebuild.ts';
+export { staysParked } from './parking.ts';
 export { PERSON_BUILT, UNSTAGED_EXCLUDED_LABELS } from './restore-stage.ts';
 export { STAGE_EVENT_KEYS } from './stage-history.ts';
 export { refIsIn, repairDependencyGap } from './claim-io.ts';

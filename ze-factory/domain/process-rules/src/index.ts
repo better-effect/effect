@@ -142,3 +142,15 @@ export {
   gateNamedIn,
 } from './question-facts.ts';
 export type { AskFacts, ReplyFacts, NamedQuestion, QuestionFacts } from './question-facts.ts';
+export {
+  classifyFrom,
+  labelCatalog,
+  labelDrift,
+  scopesOf,
+  scopeProblems,
+  workLabelProblems,
+} from './label-catalog.ts';
+export type { LabelChange, LabelDefinition, RemoteLabel } from './label-catalog.ts';
+export { findingsOf, visibleLines as visibleFindingLines } from './findings.ts';
+export type { Finding, FindingEvent, FindingHistory } from './findings.ts';
+export { workLabelAdditions } from './work-labels.ts';

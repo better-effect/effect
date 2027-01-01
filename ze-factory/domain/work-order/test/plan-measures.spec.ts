@@ -57,6 +57,8 @@ const PREPARE = [
 ];
 
 interface Seed {
+  readonly catalog?: string;
+  readonly scopes?: readonly string[];
   readonly state?: WorkState;
   readonly body?: string;
   readonly codes?: Readonly<Record<string, readonly number[]>>;
@@ -86,7 +88,15 @@ function failRestores(git: FakeGit, seed: Pick<Seed, 'restoreFails' | 'restoreFa
   }
 }
 
+function scopeConfig(seed: Seed) {
+  return {
+    files: { 'origin/main:labels.md': seed.catalog ?? '' },
+    scopes: seed.scopes ?? [],
+    options: seed.catalog === undefined ? {} : { labelsFile: 'labels.md' },
+  };
+}
 function bed(seed: Seed = {}): Bed {
+  const scope = scopeConfig(seed);
   const state = seed.state ?? 'plan';
   const present = seed.present ?? ['packages/a/src/x.ts', 'packages/a/test/x.spec.ts'];
   const files = memoryFolder();
@@ -110,13 +120,23 @@ function bed(seed: Seed = {}): Bed {
       if (key === seed.abortAt) controller.abort();
     },
   });
-  const git = fakeGit({ head: HEAD, remote: { 'origin/main': HEAD } });
+  const git = fakeGit({
+    head: HEAD,
+    remote: { 'origin/main': HEAD },
+    files: scope.files,
+  });
   failRestores(git, seed);
   const tracker = fakeTracker(
     {
       repository: SAMPLE_REPOSITORY,
       login: 'octo',
-      issues: [sampleIssue({ number: ISSUE, labels: [`stage:${state}`], body: seed.body ?? BODY })],
+      issues: [
+        sampleIssue({
+          number: ISSUE,
+          labels: [`stage:${state}`, ...scope.scopes],
+          body: seed.body ?? BODY,
+        }),
+      ],
       pulls: [],
       comments: {
         [ISSUE]: state === 'plan' ? [] : [comment(1, 'PLAN READY round=1 planner=a', 1)],
@@ -129,6 +149,7 @@ function bed(seed: Seed = {}): Bed {
     git,
     exec,
     files,
+    ...scope.options,
     layout: { folder: 'ai-sdlc', entry: 'AGENTS.md' },
     repository: SAMPLE_REPOSITORY,
     mainClone: '/main',
@@ -453,5 +474,31 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     expect(report).toContain('made ahead');
     expect(report).toContain(`${runDir}/inputs/issue.md`);
     expect(report).toContain(`cwd: ${slotRoomPathOf('/main', '.worktrees', slot)}`);
+  });
+});
+
+describe('file scope report in plan orders', () => {
+  const catalog = [
+    '| scope:one | triage | 123abc | One | one/ |',
+    '| scope:two | triage | 123abc | Two | two/ |',
+  ].join('\n');
+  const body = '## How\n### one/a.ts\n### two/b.md (new)\n## Why\n### elsewhere/ref.ts';
+  it('includes new non-lintable files and ignores references outside How', async () => {
+    const { b } = await prepare({
+      state: 'plan-review',
+      body,
+      catalog,
+      scopes: ['scope:one', 'scope:old'],
+    });
+    const report = text(b, 'measurements.md');
+    expect(report).toContain('missing scope:two');
+    expect(report).toContain('unexpected scope:old');
+    expect(report).not.toContain('elsewhere');
+  });
+  it('shows a matching plan and distinguishes an unavailable catalog', async () => {
+    const { b } = await prepare({ body, catalog, scopes: ['scope:one', 'scope:two'] });
+    expect(text(b, 'measurements.md')).toContain('Scope labels match the planned files');
+    const unavailable = await prepare({ body, catalog: '' });
+    expect(text(unavailable.b, 'measurements.md')).toContain('Scope check unavailable');
   });
 });

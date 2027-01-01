@@ -20,7 +20,7 @@
 - `verdict-approved`: `VERDICT: APPROVED`, then the line `ROUND: <n>`.
 - `verdict-changes-requested`: `VERDICT: CHANGES_REQUESTED`, then the line `ROUND: <n>`.
 - `review-grant`: `REVIEW GRANT stage=<plan-review|red-review|code-review> head=<head sha, or plan-r<r> for a plan> reviewer=<worker id> model=<model id> by=<person or worker id>`, then the body: why no reviewer of a better level can take the review.
-- `finding-fix`: `[fix]`. A tag at the start of a critical finding. From round 3 it holds the class, for example `[fix:bug]`.
+- `finding-fix`: `[fix]`. A tag at the start of a critical finding. Older verdicts can include a class such as `[fix:bug]`.
 - `finding-decision`: `[decision]`. A tag at the start of a finding.
 - `finding-follow-up`: `[follow-up #<n>]`. A tag at the start of a non-critical finding that a follow-up issue holds. A non-critical finding with no such issue starts with `[note]`.
 - `criterion-reworded`: `AC REWORD`.

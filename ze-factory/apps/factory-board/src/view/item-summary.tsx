@@ -1,11 +1,12 @@
-import { workflowOf } from '@better-effect/tools-pick/workflows';
+import { workflowOf, KINDS, workflow } from '@better-effect/tools-pick/workflows';
 import { LEASE_MS } from '@better-effect/zf-model';
 import { holderOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import type { ReactNode } from 'react';
 import type { History, Moment, RecordItem } from '../model/history.ts';
-import { KINDS, matchesKind, stageOf, workflow } from '../model/workflow.ts';
-import type { Catalog, Flow, WorkItem, Workspace } from '../model/workflow.ts';
+import { matchesKind, stageOf } from '../model/workflow.ts';
+import type { Flow } from '@better-effect/tools-pick/workflows';
+import type { Catalog, WorkItem, Workspace } from '../model/workflow.ts';
 import { nextStep } from './item-next.ts';
 import { intake } from './item-outcomes.tsx';
 import { relatedLink, stageName } from './item-parts.tsx';
@@ -94,6 +95,7 @@ function issueFacts(standing: Standing): readonly string[] {
     [skip !== '' && !tracking, `Picker · ${skip}`],
     [tracksChildren(standing) && left > 0, `${String(left)} unfinished child issues`],
     [issue?.labels.includes('wait:owner') === true, 'Waiting for an answer'],
+    [issue?.labels.includes('wait:batch') === true, 'Waiting for batch'],
     [waits > 0, waits === 1 ? '1 open dependency' : `${String(waits)} open dependencies`],
     [stage === 'conflicting stages', stageName(stage)],
   ]);
