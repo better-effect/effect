@@ -1,4 +1,4 @@
-import { notImplemented } from '@better-effect/kernel';
+import { NamedError } from '@better-effect/core';
 
 export interface Worktree {
   readonly path: string;
@@ -14,23 +14,15 @@ type BenchErrorCode =
   | 'output/unreadable'
   | 'typecheck/no-diagnostics';
 
-export class BenchError {
-  declare readonly name: 'BenchError';
-  declare readonly code: BenchErrorCode;
-  declare readonly exitCode: 2 | 4 | 7;
-  declare readonly message: string;
-  declare readonly toJSON: () => {
-    readonly name: 'BenchError';
-    readonly [key: string]: unknown;
-  };
-
-  constructor(code: BenchErrorCode, message: string);
-  constructor(code: string, exitCode: 2 | 4 | 7, message: string);
-  constructor() {
-    return notImplemented();
+export class BenchError extends NamedError('BenchError')<{
+  readonly code: BenchErrorCode;
+  readonly message: string;
+}> {
+  constructor(code: BenchErrorCode, message: string) {
+    super({ code, message });
   }
 
-  toString(): string {
+  override toString(): string {
     return `${this.name}: ${this.message}`;
   }
 }
