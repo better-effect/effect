@@ -1,4 +1,4 @@
-import { asNode, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, enclosing, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -145,12 +145,10 @@ function opBodyFor(env: GateEnv, call: NodeRecord, names: ReturnType<typeof core
 }
 
 function generatedOpBodyAt(env: GateEnv, node: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(node);
-  while (current !== undefined) {
-    if (isFunctionNode(current) && isGeneratedOpBody(env, current)) return current;
-    current = parentOf(current);
-  }
-  return undefined;
+  return enclosing(
+    node,
+    (ancestor) => isFunctionNode(ancestor) && isGeneratedOpBody(env, ancestor),
+  );
 }
 
 function isGeneratedOpBody(env: GateEnv, body: NodeRecord): boolean {
@@ -377,10 +375,11 @@ function referenceReason(
 ): string | undefined {
   const use = referenceUse(reference);
   if (use === undefined) return 'it is used as a value';
-  const { identifier, owner } = use;
-  if (owner?.['type'] === 'MemberExpression' && sameNode(owner['object'], identifier)) {
-    return memberReferenceReason(env, owner);
+  const member = memberReferenceOf(use);
+  if (member !== undefined) {
+    return memberReferenceReason(env, member);
   }
+  const { owner } = use;
   return owner?.['type'] === 'CallExpression'
     ? callReferenceReason(env, owner)
     : 'it is used as a value';
@@ -516,10 +515,11 @@ function referenceEdit(
 ): readonly GateEdit[] | undefined {
   const use = referenceUse(reference);
   if (reference.isWrite() || use === undefined) return undefined;
-  const { identifier, owner } = use;
-  if (owner?.['type'] === 'MemberExpression' && sameNode(owner['object'], identifier)) {
-    return memberReferenceEdit(env, owner, variableName);
+  const member = memberReferenceOf(use);
+  if (member !== undefined) {
+    return memberReferenceEdit(env, member, variableName);
   }
+  const { owner } = use;
   return owner?.['type'] === 'CallExpression'
     ? callReferenceEdit(env, owner, variableName)
     : undefined;
@@ -531,6 +531,15 @@ function referenceUse(reference: {
 }): { readonly identifier: NodeRecord; readonly owner: NodeRecord | undefined } | undefined {
   if (!isRecord(reference.identifier)) return undefined;
   return { identifier: reference.identifier, owner: parentOf(reference.identifier) };
+}
+
+function memberReferenceOf(
+  use: NonNullable<ReturnType<typeof referenceUse>>,
+): NodeRecord | undefined {
+  const { identifier, owner } = use;
+  return owner?.['type'] === 'MemberExpression' && sameNode(owner['object'], identifier)
+    ? owner
+    : undefined;
 }
 
 function memberReferenceEdit(
