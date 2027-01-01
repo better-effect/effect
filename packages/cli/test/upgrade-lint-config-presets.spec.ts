@@ -295,16 +295,13 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       const dir = await seed({}, { tools: BOTH_TOOLS, tsconfig: isolatedDeclarations() });
       const { notes } = await runUpgrade(dir);
       const first = await sourceTree(dir);
+      const eslint = first.get(ESLINT_FILE) ?? '';
       const written = readJson(first.get(OXLINT_FILE) ?? '{}', isOxlintConfig, OXLINT_FILE);
       expect(written.rules).toStrictEqual({ [OFF_RULE]: 'off' });
-      expect(first.get(ESLINT_FILE)).toContain(`'${OFF_RULE}': 'off'`);
-      expect(occurrences(first.get(ESLINT_FILE) ?? '', `'${OFF_RULE}': 'off'`)).toBe(1);
-      expect(first.get(ESLINT_FILE)?.indexOf(STRICT_SPREAD)).toBeLessThan(
-        first.get(ESLINT_FILE)?.indexOf(`'${OFF_RULE}': 'off'`),
-      );
-      expect(first.get(ESLINT_FILE)?.indexOf(TS_ENTRY)).toBeLessThan(
-        first.get(ESLINT_FILE)?.indexOf(`'${OFF_RULE}': 'off'`),
-      );
+      expect(eslint).toContain(`'${OFF_RULE}': 'off'`);
+      expect(occurrences(eslint, `'${OFF_RULE}': 'off'`)).toBe(1);
+      expect(eslint.indexOf(STRICT_SPREAD)).toBeLessThan(eslint.indexOf(`'${OFF_RULE}': 'off'`));
+      expect(eslint.indexOf(TS_ENTRY)).toBeLessThan(eslint.indexOf(`'${OFF_RULE}': 'off'`));
       expect(notes.some((note) => note.includes(leftOutLine()))).toBe(true);
       const retried = await runUpgrade(dir);
       expect(await sourceTree(dir)).toStrictEqual(first);
@@ -444,8 +441,8 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       });
       expect(calls).toStrictEqual([true]);
       expect(originalPackage).toBeDefined();
-      expect(originalPackage?.dependencies).not.toHaveProperty('@better-effect/lint');
-      expect(observedPackage?.dependencies).toHaveProperty('@better-effect/lint', '1.0.0');
+      expect(originalPackage?.['dependencies']).not.toHaveProperty('@better-effect/lint');
+      expect(observedPackage?.['dependencies']).toHaveProperty('@better-effect/lint', '1.0.0');
       expect(observedPackage).not.toBe(originalPackage);
       expect(
         stages.filter((name) => ['deps', 'lintConfig', 'repair'].includes(name)),
@@ -639,8 +636,8 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
         MANAGER_ROWS.map((row) => ({
           label: row.label,
           actions: (row.tools ?? ['eslint'])
-            .map((tool) => [tool, 'print'])
-            .toSorted(([a], [b]) => a.localeCompare(b)),
+            .map((tool): readonly [string, string] => [tool, 'print'])
+            .toSorted(([left], [right]) => left.localeCompare(right)),
           written: false,
           commands: [row.command],
           imported: true,
