@@ -36,3 +36,4 @@ export {
   promptRevision as learningPromptRevision,
 } from './learning.ts';
 export type { Settings as LearningSettings } from './learning.ts';
+export type { ComparisonPort, WordingChange } from './comparison.ts';

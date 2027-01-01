@@ -75,16 +75,28 @@ function remember(targets: Map<number, string>, begin: Started | undefined): voi
     if (Number.isSafeInteger(n) && n > 0) targets.set(n, row);
   }
 }
+function keepDiscoveries(body: string, earliest: Map<number, number>): void {
+  for (const line of body.split(/\r?\n/u)) {
+    if (!line.startsWith('Discoveries ')) continue;
+    for (const pair of line.slice(12).split(' ')) {
+      const [n = 0, time = 0] = pair.split('=').map(Number);
+      if (Number.isSafeInteger(n) && n > 0 && Number.isFinite(new Date(time).getTime()))
+        earliest.set(n, Math.min(time, earliest.get(n) ?? time));
+    }
+  }
+}
 export function windowOf(
   comments: readonly TrackerComment[],
   revision: string,
   start: string,
   now: number,
 ): Window & {
+  readonly earliest: ReadonlyMap<number, number>;
   readonly frozen: readonly string[] | undefined;
   readonly targets: ReadonlyMap<number, string>;
   readonly reports: ReadonlyMap<string, number>;
 } {
+  const earliest = new Map<number, number>();
   const targets = new Map<number, string>();
   const reports = new Map<string, number>();
   let since = start;
@@ -94,6 +106,7 @@ export function windowOf(
     const fields = marker(c, revision, since);
     if (!fields) continue;
     if (fields.kind === 'WINDOW') {
+      keepDiscoveries(c.body, earliest);
       pending.set(fields.key, fields);
       for (const n of fields.threads) threads.add(n);
     } else if (confirmed(comments, pending.get(fields.key), fields)) {
@@ -108,6 +121,7 @@ export function windowOf(
     since,
     until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
     threads,
+    earliest,
     targets,
     frozen: [...pending.values()].at(-1)?.stamps,
     reports,

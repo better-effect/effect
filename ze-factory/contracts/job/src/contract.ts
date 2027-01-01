@@ -1,3 +1,4 @@
+import type { ComparisonPort } from './comparison.ts';
 import type { Clock, Op } from '@better-effect/kernel';
 import type {
   BoardFailure,
@@ -90,6 +91,7 @@ export interface InitialOrder {
   readonly fingerprint: string | undefined;
 }
 export interface JobPassPorts {
+  readonly comparison?: ComparisonPort | undefined;
   readonly initialOrders?:
     | ((
         threads: ReadonlySet<number>,

@@ -13,16 +13,24 @@ describe('polish learning handoff', () => {
   const key = 'b'.repeat(64);
   const span = `${revision} ${since} ${until} ${key}`;
   const start = comment(`LEARNING WINDOW ${span}\nThreads 3 4`, { id: 100 });
+  const proof = comment('LEARNING COMPARISON case\nOutcome: improved\nSource: example', { id: 99 });
+  const hash = createHash('sha256').update(JSON.stringify(proof.body)).digest('hex');
   const report = comment(
-    `LEARNING REPORT ${key}\nEvidence: independent comparisons\nRecommend: clarify the question`,
+    `LEARNING REPORT ${key}\nEvidence: independent comparisons\nComparison: ${proof.url}\nRecommend: clarify the question`,
     { id: 101 },
   );
-  const end = comment(`LEARNING COVERAGE ${span} report=101`, { id: 102 });
+  const published = createHash('sha256').update(JSON.stringify(report.body)).digest('hex');
+  const end = comment(
+    `LEARNING COVERAGE ${span} report=101\nReport: ${published}\nComparison: ${proof.url} ${hash}`,
+    {
+      id: 102,
+    },
+  );
   const receipt = comment(`POLISH LEARNING ${key} report=101 pr=#44`, { id: 103 });
   const now = Date.parse('2026-12-21T00:00:00Z');
   const read = (...notes: (typeof report)[]) => recommendations(notes, revision, since, now);
   it('retries an interrupted handoff until the exact trusted receipt appears', () => {
-    const notes = [end, report, start];
+    const notes = [end, report, start, proof];
     expect(read(...notes)).toHaveLength(1);
     expect(read(...notes)[0]).toHaveProperty('kind', 'note');
     expect(JSON.stringify(read(...notes))).toContain(report.url);
@@ -35,14 +43,25 @@ describe('polish learning handoff', () => {
     ).toEqual([]);
   });
   it('ignores stale wording, incomplete coverage, untrusted reports and quoted examples', () => {
-    expect(recommendations([start, report, end], key, since, now)).toEqual([]);
-    expect(read(start, report)).toEqual([]);
-    expect(read(start, { ...report, trusted: false }, end)).toEqual([]);
+    expect(recommendations([start, report, end, proof], key, since, now)).toEqual([]);
     expect(
-      read(start, { ...report, body: report.body.replace('Recommend:', '~~~\nRecommend:') }, end),
+      read(start, { ...report, body: report.body.replace('clarify', 'replace') }, end, proof),
+    ).toEqual([]);
+    expect(read(start, report, end)).toEqual([]);
+    expect(read(start, report, end, { ...proof, trusted: false })).toEqual([]);
+    expect(read(start, report, end, { ...proof, body: `${proof.body} edited` })).toEqual([]);
+    expect(read(start, report, proof)).toEqual([]);
+    expect(read(start, { ...report, trusted: false }, end, proof)).toEqual([]);
+    expect(
+      read(
+        start,
+        { ...report, body: report.body.replace('Recommend:', '~~~\nRecommend:') },
+        end,
+        proof,
+      ),
     ).toEqual([]);
     expect(
-      read(start, { ...report, body: report.body.replace('Evidence:', 'Excluded:') }, end),
+      read(start, { ...report, body: report.body.replace('Evidence:', 'Excluded:') }, end, proof),
     ).toEqual([]);
   });
 
@@ -51,7 +70,7 @@ describe('polish learning handoff', () => {
     const actual = createHash('sha256')
       .update(JSON.stringify([since, options.prompts, ['words']]))
       .digest('hex');
-    const notes = [start, report, end].map((c) => ({
+    const notes = [start, report, end, proof].map((c) => ({
       ...c,
       body: c.body.replace(revision, actual),
     }));
