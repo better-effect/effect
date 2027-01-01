@@ -188,10 +188,7 @@ async function runRace(
   return outcome.kind === 'ok' ? outcome.value : outcome;
 }
 
-/**
- * The `startLazily` option (default: `false`) of `race`.
- * @see https://better-effect.dev/api/core/RaceOptions
- */
+/** The `startLazily` option (default: `false`). @see https://better-effect.dev/api/core/RaceOptions */
 export interface RaceOptions {
   readonly startLazily?: boolean;
 }

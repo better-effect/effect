@@ -366,10 +366,14 @@ function defaultsFor(member: Member): readonly string[] {
 function isOptionalBoolean(member: Member, checker: ts.TypeChecker): boolean {
   if ((member.symbol.flags & ts.SymbolFlags.Optional) === 0) return false;
   const type = checker.getTypeOfSymbol(member.symbol);
-  const parts = type.isUnion()
-    ? type.types.filter((part) => (part.flags & ts.TypeFlags.Undefined) === 0)
-    : [type];
-  return parts.length > 0 && parts.every((part) => (part.flags & ts.TypeFlags.BooleanLike) !== 0);
+  const parts = type.isUnion() ? type.types : [type];
+  let count = 0;
+  for (const part of parts) {
+    if ((part.flags & ts.TypeFlags.Undefined) !== 0) continue;
+    if ((part.flags & ts.TypeFlags.BooleanLike) === 0) return false;
+    count += 1;
+  }
+  return count > 0;
 }
 
 function checkDefaults(api: PublicApi): readonly ApiFinding[] {
