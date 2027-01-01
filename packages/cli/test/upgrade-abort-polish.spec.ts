@@ -11,7 +11,7 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradePolish } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { hasFields, isBoolean, isNumber, isStringList, readJson } from './support/json-read.ts';
+import { hasFields, isBoolean, isNumber, isStringList, readJSON } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import type { SignalExec, SignalRequest } from './support/signal-ports.ts';
 import {
@@ -128,7 +128,7 @@ const isStored = hasFields({
 });
 
 function expectAbortRecord(w: FakeWorld, filesRewritten: boolean): void {
-  const written = readJson(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
+  const written = readJSON(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
   expect(written.exitCode).toBe(ExitCode.INTERNAL);
   expect(written.notes).toContain(STOP_NOTE);
   expect(written.filesRewritten).toBe(filesRewritten);

@@ -1,5 +1,6 @@
 import { unreachable } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { isFunction } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
 import type { MemoKey, Memoized } from '../src/index.ts';
@@ -31,7 +32,7 @@ const INVALID_KEYS: readonly InvalidKey[] = [
 
 type AnyKeyCall = (key: unknown) => Op<number, never, object>;
 
-const takesAnyKey = (value: unknown): value is AnyKeyCall => typeof value === 'function';
+const takesAnyKey = (value: unknown): value is AnyKeyCall => isFunction(value);
 
 type KeyPath = (
   source: Loader<MemoKey, number, never>,

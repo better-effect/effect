@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { run } from '../src/run.ts';
 import { classifyingAirlock } from './support/classifying-airlock.ts';
 import {
-  parseJsonObject,
+  parseJSONObject,
   pathExists,
-  readJson,
+  readJSON,
   readText,
   typescriptFilesUnder,
 } from './support/files.ts';
@@ -131,7 +131,7 @@ describe('kernel/support-entry-helpers', () => {
   it('[new] readText and readJson read a file of the repository', () => {
     const manifest = join(KERNEL_DIR, 'package.json');
     expect(readText(manifest)).toContain('"@better-effect/kernel"');
-    expect(readJson(manifest)['name']).toBe('@better-effect/kernel');
+    expect(readJSON(manifest)['name']).toBe('@better-effect/kernel');
   });
 
   it('[new] readText rejects a file that does not exist', async () => {
@@ -140,10 +140,10 @@ describe('kernel/support-entry-helpers', () => {
   });
 
   it('[new] parseJsonObject rejects text that is not JSON and JSON that is not an object', async () => {
-    expect(parseJsonObject('{"a":1}')).toEqual({ a: 1 });
-    expect(await thrownBy(() => parseJsonObject('{'))).toBeInstanceOf(SyntaxError);
-    expect(await thrownBy(() => parseJsonObject('[1]'))).toBeInstanceOf(TypeError);
-    expect(await thrownBy(() => parseJsonObject('null'))).toBeInstanceOf(TypeError);
+    expect(parseJSONObject('{"a":1}')).toEqual({ a: 1 });
+    expect(await thrownBy(() => parseJSONObject('{'))).toBeInstanceOf(SyntaxError);
+    expect(await thrownBy(() => parseJSONObject('[1]'))).toBeInstanceOf(TypeError);
+    expect(await thrownBy(() => parseJSONObject('null'))).toBeInstanceOf(TypeError);
   });
 
   it('[new] pathExists tells a present path from a missing one', () => {

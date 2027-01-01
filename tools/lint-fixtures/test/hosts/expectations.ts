@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { expect } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { hostRunProblems, runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
@@ -55,8 +56,7 @@ export const HOSTS: readonly HostName[] = ['oxlint', 'eslint'];
 export const TYPED_HOSTS: readonly HostName[] = ['eslint'];
 export const FOLDERS: readonly Folder[] = ['violations', 'clean'];
 
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+export { isRecord };
 
 const readString = (record: Record<string, unknown>, key: string): string | undefined => {
   const value = record[key];

@@ -1,4 +1,5 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
+import { isRecordOrArray as isObject } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import {
   RULE_NAME_MISSING,
@@ -55,8 +56,6 @@ const ESLINT_READY_RULES = Object.freeze({
   noWireDepsRule,
   suggestExtractRule,
 });
-
-const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
 function frozenTargets(rule: YagniRule): readonly object[] {
   const targets = [rule, rule.meta, rule.meta?.docs].filter(isObject);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isArray as isList, isRecord as isJSONObject } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import {
   REPO_ROOT,
@@ -26,11 +27,6 @@ const SLICE_PAIRS: readonly ClonePair[] = [
 ];
 
 type JSONObject = Readonly<Record<string, unknown>>;
-
-const isJSONObject = (value: unknown): value is JSONObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
 function jsonAt(value: unknown, field: string): JSONObject {
   assert(isJSONObject(value), `${field} is no object`);

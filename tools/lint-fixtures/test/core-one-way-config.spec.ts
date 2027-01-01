@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
@@ -30,9 +31,6 @@ const CORE_RULES: readonly string[] = [
 const SHORTHAND_FIXED = 'export const toRecord = (name: string): { name: string } => ({ name });\n';
 const SHORTHAND_FIXTURE = 'tools/lint-fixtures/violations/object-shorthand.ts';
 const CLEAN_FIXTURE = 'tools/lint-fixtures/clean/one-way-core.ts';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const asList = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {

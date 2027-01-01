@@ -2,6 +2,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { any, ok, op, shield } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+import { isFunction } from '@better-effect/kernel/guards';
 import { onAborted } from '@better-effect/kernel/internal';
 import { fakeClock } from '@better-effect/test';
 import { afterEach, describe, expect, it } from '@rstest/core';
@@ -27,7 +28,7 @@ type Collector = (options: {
   readonly execution: 'async';
 }) => Promise<void>;
 
-const isCollector = (value: unknown): value is Collector => typeof value === 'function';
+const isCollector = (value: unknown): value is Collector => isFunction(value);
 
 async function collectGarbage(): Promise<void> {
   setFlagsFromString('--expose-gc');

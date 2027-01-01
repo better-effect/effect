@@ -3,7 +3,7 @@ import { applyDependencies, planDependencies } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps-types.ts';
 import { usedImports } from '../src/upgrade/files.ts';
 import { ZOD_RANGE } from '../src/deps-types.ts';
-import { isManifest, readJson } from './support/json-read.ts';
+import { isManifest, readJSON } from './support/json-read.ts';
 import { containing } from './support/matchers.ts';
 import {
   cleanupProjects,
@@ -115,7 +115,7 @@ describe('upgrade-deps-optional-peer', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, SCHEMA_AND_ZOD, REGISTRY, { install: false });
     const outcome = await valueOfOp(applyDependencies(project, plan, realPorts));
-    const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
+    const written = readJSON(await readFileText(dir, 'package.json'), isManifest, 'package.json');
     const spec = written.dependencies?.['zod'] ?? '';
     expect(satisfiesPeer(spec)).toBe(true);
     expect(outcome.changes).toContainEqual({

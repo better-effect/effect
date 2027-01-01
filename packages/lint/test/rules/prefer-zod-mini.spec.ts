@@ -1,3 +1,4 @@
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
@@ -138,7 +139,7 @@ runRuleCases(
 );
 
 function isRuleTable(value: unknown): value is Record<string, Rule.RuleModule> {
-  return typeof value === 'object' && value !== null;
+  return isRecordOrArray(value);
 }
 
 describe('prefer-zod-mini options and overlap', () => {
