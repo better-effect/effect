@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T112433Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved with no critical finding and two notes for GREEN. COL-09 is the only failing case at the RED commit, for the missing explicit-false line, and it passes with the pinned line applied. The CI log of the red Unit tests check was not available, and two tools shards were still pending: the verdict says so.",
+  "verification": "Read: the spec, the diff, follow-up-text.ts, the plan, its proof patch and the gate logs. inputs/test-report.md: code-order-lines.spec.ts at 7c143ed5 and merged with main, 9 tests, 1 failed, COL-09 with AssertionError `expected [] to strictly equal [ Array(1) ]`. inputs/test-report-r1.md: merged with main at ee2dddb5 with the pinned line applied in scratch, 9, 7 and 15 tests, 0 failed. Not verified: the cause of the red CI check Unit tests, because run 53131110738 was still in progress and gave no log; Tools tests shards 1 and 2 were pending. The branch changes only this spec file. Risks: a worker sets false too early (the gate refuses a failing spec, GRO-11), or uses false for a case that should have failed (the review of that item must check the evidence). Recovery: revert the renderer, the documentation and the spec together, set the right flag and run the gates again; no state to migrate. Human responsible for merge: the repository owner, @valorkin.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/responsibilities/red/write-failing-tests.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}
