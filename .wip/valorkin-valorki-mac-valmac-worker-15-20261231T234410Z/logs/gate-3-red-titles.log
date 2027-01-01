@@ -1,7 +1,0 @@
-HEAD:packages/cli/test/upgrade-abort.spec.ts
-HEAD:packages/cli/test/upgrade-lint-config-eslint.spec.ts
-HEAD:packages/cli/test/upgrade-lint-config-oxlint.spec.ts
-HEAD:packages/cli/test/upgrade-lint-config-presets.spec.ts
-HEAD:packages/lint/test/preset-tiers.spec.ts
-HEAD:packages/lint/test/presets.spec.ts
-origin/main:packages/lint/test/preset-tiers.spec.ts

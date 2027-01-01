@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/core';
 import { posix } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
 import type { HarnessName, PolishHarness } from '../polish.ts';
-import { resolveHarness } from '../polish/launchers.ts';
+import { launcherFor, resolveHarness } from '../polish/launchers.ts';
 import type { DetectEnv } from '../polish/launchers.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckPreset, CheckResult, ProjectInfo } from '../types.ts';
@@ -71,11 +71,11 @@ export const AGENT_STEP_FLAGS: Readonly<Record<FixAgentName, string>> = Object.f
   codex: '--sandbox workspace-write',
 });
 
-const CODEX_POLISH_FLAG = '--full-auto';
-
-const CODEX_STEP_FLAGS: readonly string[] = Object.freeze(['--sandbox', 'workspace-write']);
-
-const CODEX_PROGRAM = 'codex';
+const AGENT_STEP_ARGS: Readonly<Record<FixAgentName, (prompt: string) => readonly string[]>> =
+  Object.freeze({
+    claude: (prompt) => ['-p', '--permission-mode', 'acceptEdits', prompt],
+    codex: (prompt) => ['exec', '--sandbox', 'workspace-write', prompt],
+  });
 
 const NO_ENV: DetectEnv = Object.freeze({});
 
@@ -99,30 +99,14 @@ const notFoundLine = (name: FixAgentName): string =>
 const questionOf = (installed: readonly FixAgentName[]): string =>
   `Hand what step 1 leaves to an AI agent? [${[...installed, 'none'].join('/')}] `;
 
-function stepPorts(ports: Ports): Ports {
-  return {
-    ...ports,
-    exec: {
-      run: async (command, args, cwd) =>
-        ports.exec.run(
-          command,
-          command === CODEX_PROGRAM
-            ? args.flatMap((arg, at) =>
-                at === 1 && arg === CODEX_POLISH_FLAG ? CODEX_STEP_FLAGS : [arg],
-              )
-            : args,
-          cwd,
-        ),
-    },
-  };
-}
-
 const harnessOf = (name: FixAgentName, ports: Ports, hooks: CheckAgentHooks | undefined) =>
   op('harnessOf')(async (ctx): Promise<PolishHarness | undefined> => {
     const found = await ctx.use(
-      resolveHarness(FIX_AGENTS[name], stepPorts(ports), hooks?.env ?? ports.env ?? NO_ENV),
+      resolveHarness(FIX_AGENTS[name], ports, hooks?.env ?? ports.env ?? NO_ENV),
     );
-    return found.harness === undefined ? undefined : (hooks?.harness ?? found.harness);
+    return found.harness === undefined
+      ? undefined
+      : (hooks?.harness ?? launcherFor(FIX_AGENTS[name], ports, AGENT_STEP_ARGS[name]));
   });
 
 const answerOf = (ports: Ports, hooks: CheckAgentHooks | undefined) =>

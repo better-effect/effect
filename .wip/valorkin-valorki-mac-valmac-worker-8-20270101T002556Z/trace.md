@@ -1,5 +1,0 @@
-TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T002556Z outcome=handed-off off-path=0 tokens=3272954 tokens-in=152233 tokens-cached=3111933 tokens-out=8788 cost=2.7991 price=2026-12-24 usage=reported issue=2066 stage=red-review round=1 harness=codex stage-since=2027-01-01T00:19:32Z claimed=2027-01-01T00:26:12Z ended=2027-01-01T00:36:30Z agent-s=192 gates-s=0 heavy-wait-s=43 class=none gate=none
-read: common-knowledge/commands/test-a-project.md common-knowledge/review/findings.md common-knowledge/review/critical-and-non-critical-findings.md common-knowledge/pipeline/5w1h.md common-knowledge/review/reviews-and-verdicts.md common-knowledge/pipeline/one-line-additions.md repository/knowledge/code.md common-knowledge/review/reviews.md
-steps: claim-an-item:245,review-tests:373
-self-check: clean
-summary: Request changes on #5863 at 6d5e4f461e. Ten coverage findings and one naming note. The tests can miss lost concurrent edits, stale package data, incomplete manual setup and skipped writes. All fixes fit the approved RED paths. No freeze.
