@@ -212,6 +212,20 @@ async function repairStage(
   return repaired;
 }
 
+const BENCH_ERROR_EXIT = Object.freeze({
+  'entry/missing': ExitCode.USAGE,
+  'package/unreadable': ExitCode.USAGE,
+  'script/missing': ExitCode.USAGE,
+  'runner/unknown': ExitCode.USAGE,
+  'build/failed': ExitCode.INTERNAL,
+  'output/unreadable': ExitCode.INTERNAL,
+  'typecheck/no-diagnostics': ExitCode.INTERNAL,
+} satisfies Record<BenchError['code'], ExitCode>);
+
+function isBenchErrorCode(code: unknown): code is BenchError['code'] {
+  return typeof code === 'string' && Object.hasOwn(BENCH_ERROR_EXIT, code);
+}
+
 const harnessStage = (run: Run): Op<void> =>
   op('harnessStage')(async (ctx): Promise<void> => {
     const { before } = run;
@@ -239,9 +253,10 @@ const harnessStage = (run: Run): Op<void> =>
       return;
     }
     const cause = causeOf(outcome);
-    run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
+    const code: unknown = cause instanceof BenchError ? cause.code : undefined;
+    run.results.push(isBenchErrorCode(code) ? BENCH_ERROR_EXIT[code] : ExitCode.INTERNAL);
     const message = errorMessage(cause);
-    if (cause instanceof BenchError && cause.code === 'entry/missing') {
+    if (code === 'entry/missing') {
       recordEntryError(run, message);
     }
     run.notes.push(`harness: ${message}`);

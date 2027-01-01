@@ -180,14 +180,13 @@ export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
     return panic(
       new BenchError(
         'entry/missing',
-        2,
         `no entry found to bundle (tried the rslib config, package.json exports/module/main, ${sources.join(', ')})`,
       ),
     );
   });
 
 function failure(message: string): BenchError {
-  return new BenchError('build/failed', 7, message);
+  return new BenchError('build/failed', message);
 }
 
 export interface BundleOptions {
