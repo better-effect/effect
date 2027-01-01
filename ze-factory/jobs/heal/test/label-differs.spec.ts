@@ -299,3 +299,34 @@ describe('the record cache and the label-differs mark', () => {
     expect((await r.completedPass()).kind).toBe('done');
   });
 });
+
+it('leaves a fresh claim out when refreshing an otherwise unchanged plan', async () => {
+  const r = rig({ items: [{ ...item(), labels: ['stage:plan'] }] });
+  expect(JSON.stringify(await r.pass())).toContain('label-differs: 1');
+  r.tracker.addComment(7, claim());
+  expect(JSON.stringify(await r.pass())).not.toContain('label-differs: 1');
+});
+it('does not infer hotfix intake for a markerless issue with a pull', async () => {
+  const r = rig({ items: [{ ...item(7, []), labels: ['stage:green', 'priority:hotfix'] }] });
+  r.board.pulls = [boardPull(12, 7)];
+  expect(JSON.stringify(await r.pass())).not.toContain('label-differs: 1');
+  expect(r.tracker.calls.some((c) => c.method === 'pull')).toBe(false);
+});
+it('ages approval and subsequent answers independently', () => {
+  const pull = approved(26);
+  expect(
+    check('code-review', [said(GREEN, 28), said('ANSWER (owner): stage=merge', 2)], { pull }),
+  ).toBe(true);
+  expect(
+    check('code-review', [said(GREEN, 28), said('ANSWER (owner): stage=merge', 0.5)], { pull }),
+  ).toBe(false);
+});
+it('processes a changed record before refreshing unchanged hotfixes', async () => {
+  const hot = list(30).map((i) => ({ ...i, labels: ['stage:green', 'priority:hotfix'] }));
+  const r = rig({ items: [...hot, { ...item(31), updatedAt: hoursAgo(5) }] });
+  await r.pass();
+  await r.pass();
+  r.set([...hot, { ...item(31), updatedAt: hoursAgo(3) }]);
+  await r.pass();
+  expect(recordsOf(storeOf(r.stored.value).records)['31']?.updatedAt).toBe(hoursAgo(3));
+});
