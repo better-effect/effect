@@ -305,7 +305,8 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
   op('inCheckout')(async (opCtx): Promise<BatchResult> => {
     const unlinked = await opCtx.use(linkDependencies(run.repository, run.tools.linkDir, ctx.dir));
     if (unlinked !== undefined) return stopped(stoppedLine(ctx.batch, unlinked));
-    const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
+    const text = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
+    const batch = run.checkNotice === undefined ? text : `${run.checkNotice}\n${text}`;
     const fixed = await opCtx.use(
       settle(
         op('agentFix')(async (inner) =>
