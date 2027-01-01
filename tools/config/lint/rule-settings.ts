@@ -53,6 +53,7 @@ const BAN_EVERYWHERE: readonly InternalSetting[] = Object.freeze([on(TS), CHANGE
 const REPO_PATHS_OPTIONS = Object.freeze([
   Object.freeze({ folders: ref('top-level-folders'), files: ref('root-files') }),
 ]);
+const ZOD_MINI_OPTIONS = Object.freeze({ validator: 'zod/mini' });
 const LINE_LIMIT_OPTIONS = Object.freeze([
   Object.freeze({ max: 600, skipBlankLines: true, skipComments: true }),
 ]);
@@ -73,11 +74,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
     { gate: 'changed', level: 'error', options: GENERIC_ERROR_OPTIONS },
   ],
-  'no-comments': [
-    { ...ROOT_WARN_ALL, options: PUBLIC_EXPORTS_OPTIONS },
-    on(SRC, PUBLIC_EXPORTS_OPTIONS),
-    CHANGED_ON,
-  ],
+  'no-comments': [{ ...ROOT_ERROR, options: PUBLIC_EXPORTS_OPTIONS }, CHANGED_ON],
   'see-link-resolves': [ROOT_ERROR],
   'suggest-extract': [ROOT_WARN_ALL, CHANGED_ON],
   'no-effect-import': [ROOT_ERROR],
@@ -93,7 +90,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'changed', level: 'off', files: KERNEL },
   ],
   'no-raw-throw': [on(TS)],
-  'no-settled-as-catch': [ROOT_WARN_ALL, CHANGED_ON],
+  'no-settled-as-catch': [ROOT_ERROR, CHANGED_ON],
   'no-unwrap-as-throw': [on(TS)],
   'no-weakmap-side-table': bothGates(SOURCES_ONLY),
   'airlock-at-edges': bothGates([
@@ -118,6 +115,10 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
   ],
   'no-wire-deps': [ROOT_ERROR],
+  'prefer-zod-mini': [
+    { ...ROOT_WARN_ALL, options: [ZOD_MINI_OPTIONS] },
+    changedError(ZOD_MINI_OPTIONS),
+  ],
   'race-semantics': [ROOT_WARN, CHANGED_ON],
   'no-race-with-sleep': [ROOT_WARN, CHANGED_ON],
   'unwrap-at-edges': [

@@ -114,7 +114,29 @@ function windowOf(
     .toSorted((first, second) => second.from - first.from)[0];
 }
 
-function keyOf(input: CostInput, usage: UsageEvent): readonly [string, CostRowKind, number?] {
+type CountedUsage = Omit<UsageEvent, 'cost'>;
+
+function countedOf(event: UsageEvent): CountedUsage {
+  const { harness, sessionID, time, model, tokensIn, tokensCached, tokensOut } = event;
+  const { tokensCacheWrite, requests } = event;
+  return {
+    harness,
+    sessionID,
+    time,
+    model,
+    tokensIn,
+    tokensCacheWrite,
+    tokensCached,
+    tokensOut,
+    requests,
+  };
+}
+
+function hasTokens(usage: CountedUsage): boolean {
+  return [usage.tokensIn, usage.tokensCached, usage.tokensOut].some((count) => count > 0);
+}
+
+function keyOf(input: CostInput, usage: CountedUsage): readonly [string, CostRowKind, number?] {
   const slot = input.slots.get(usage.sessionID);
   if (slot !== undefined && TEAM_SLOT.test(slot)) return [TEAM_LABEL, 'team'];
   const window = slot === undefined ? undefined : windowOf(input.windows, slot, usage.time);
@@ -122,7 +144,7 @@ function keyOf(input: CostInput, usage: UsageEvent): readonly [string, CostRowKi
   return [`#${String(window.issue)}`, 'issue', window.issue];
 }
 
-function addUsage(bucket: Bucket, input: CostInput, usage: UsageEvent): void {
+function addUsage(bucket: Bucket, input: CostInput, usage: CountedUsage): void {
   const cost = usageCost(input.prices, usage);
   bucket.sessions.add(usage.sessionID);
   const sessions = bucket.harnesses.get(usage.harness) ?? new Set<string>();
@@ -180,30 +202,20 @@ function totalOf(rows: readonly CostRow[]): CostTotal {
   };
 }
 
-function silentHarnesses(
-  harnesses: readonly string[],
-  usage: readonly UsageEvent[],
-): readonly string[] {
-  return harnesses.filter(
-    (harness) =>
-      !usage.some(
-        (event) =>
-          event.harness === harness &&
-          event.tokensIn + event.tokensCached + event.tokensOut + event.cost > 0,
-      ),
-  );
-}
-
 export function costView(input: CostInput): CostView {
   const buckets = new Map<string, Bucket>();
-  for (const usage of input.usage) {
+  const heard = new Set<string>();
+  for (const event of input.usage) {
+    const usage = countedOf(event);
     const [label, kind, issue] = keyOf(input, usage);
     const bucket = buckets.get(label) ?? bucketOf(kind, issue);
     buckets.set(label, bucket);
     addUsage(bucket, input, usage);
+    if (hasTokens(usage)) heard.add(usage.harness);
   }
   const rows = sortedRows([...buckets].map(([label, bucket]) => rowOfBucket(label, bucket, input)));
-  return { rows, total: totalOf(rows), noTokens: silentHarnesses(input.harnesses, input.usage) };
+  const noTokens = input.harnesses.filter((harness) => !heard.has(harness));
+  return { rows, total: totalOf(rows), noTokens };
 }
 
 function harnessText(row: CostRow): string {

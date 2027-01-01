@@ -1,6 +1,9 @@
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import ts from 'typescript';
 import type { Ports } from '../ports.ts';
+import { textReadOf } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
 
 export const REMOVED_EXPORTS: ReadonlyMap<string, string> = new Map([
@@ -96,22 +99,16 @@ function findingsIn(file: string, text: string): readonly CheckFinding[] {
   });
 }
 
-async function textOf(ports: Ports, path: string): Promise<string> {
-  try {
-    return await ports.fs.readText(path);
-  } catch {
-    return '';
-  }
-}
-
-export async function removedExportFindings(
+export const removedExportFindings = (
   cwd: string,
   files: readonly string[],
   ports: Ports,
-): Promise<readonly CheckFinding[]> {
-  const found: CheckFinding[] = [];
-  for (const file of files) {
-    found.push(...findingsIn(file, await textOf(ports, join(cwd, file))));
-  }
-  return found;
-}
+): Op<readonly CheckFinding[]> =>
+  op('removedExportFindings')(async (ctx): Promise<readonly CheckFinding[]> => {
+    const found: CheckFinding[] = [];
+    for (const file of files) {
+      const { text } = await ctx.use(textReadOf(ports, join(cwd, file)));
+      if (typeof text === 'string') found.push(...findingsIn(file, text));
+    }
+    return found;
+  });

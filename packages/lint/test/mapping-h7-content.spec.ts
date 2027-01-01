@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { MAPPING, MODULE_FATES } from '../src/mapping.ts';
+import { EFFECT_ROWS } from '../src/mapping/entries-effect.ts';
 import { entryOf } from './support/mapping-fixtures.ts';
 
 const STALE_TOKENS: readonly RegExp[] = [
@@ -111,6 +112,18 @@ describe('mapping H7 content', () => {
     for (const member of ['tryPromise', 'try', 'promise', 'callback']) {
       expect(entryOf('Effect', member).replacement, member).toContain('retryOnError: false');
     }
+  });
+
+  it('[T-4321] the two request rows show a loader that returns one Result for each key', () => {
+    const rows = EFFECT_ROWS.filter(
+      ({ member }) => member === 'request' || member === 'requestUnsafe',
+    ).map(({ member, replacement }) => [member, replacement]);
+    const loader =
+      '`const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache`';
+    expect(rows).toStrictEqual([
+      ['request', loader],
+      ['requestUnsafe', loader],
+    ]);
   });
 
   it('[V-16] memo texts name inFlight, not shareInFlight', () => {

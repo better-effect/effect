@@ -21,7 +21,7 @@ describe('wire/wire-inputs', () => {
       users: (deps) => deps.db.query('x'),
     } satisfies Factories<AppDeps>);
     const outcome = await run(typed);
-    expect(outcome).toEqual({ kind: 'ok', value: { db, users: 1 } });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: { db, users: 1 } });
     expect(assertOk(outcome).db).toBe(db);
   });
 });

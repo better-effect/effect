@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { parseJsonObject, pathExists, readText } from '../../../kernel/test/support/files.ts';
-import type { JsonObject } from '../../../kernel/test/support/files.ts';
+import { parseJSONObject, pathExists, readText } from '../../../kernel/test/support/files.ts';
+import type { JSONObject } from '../../../kernel/test/support/files.ts';
 import { runNode } from '../../../kernel/test/support/node-child.ts';
 import type { NodeChild } from '../../../kernel/test/support/node-child.ts';
 import {
@@ -36,6 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
 const TYPE_PROBE = `
 import { op as probeOp } from '@better-effect/core';
 import type { Deps, ErrorOf, ValueOf } from '@better-effect/core';
+import type { Equal as ProbeSame } from '../../../kernel/test/support/expect-type.ts';
 
 type ProbeAttribute = string | number | boolean | (string | null | undefined)[];
 interface ProbeAttributes {
@@ -47,8 +48,6 @@ interface ProbeCounter {
 interface ProbeHistogram {
   record(value: number, attributes?: ProbeAttributes, context?: object): void;
 }
-type ProbeSame<X, Y> =
-  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 type ProbeExpected = [{ id: string }, 'missing', { readonly db: string }];
 
 const probeFind = probeOp<{ errors: 'missing'; deps: { readonly db: string } }>('probeFind')(
@@ -124,10 +123,10 @@ function runSample(source: string): NodeChild {
   }
 }
 
-function observe(probe: string): JsonObject {
+function observe(probe: string): JSONObject {
   const child = runSample([sampleOfPage(), PROBE_SETUP, probe].join('\n'));
   expect(child.status, child.stderr).toBe(0);
-  return parseJsonObject(child.stdout.trim().split('\n').at(-1) ?? '');
+  return parseJSONObject(child.stdout.trim().split('\n').at(-1) ?? '');
 }
 
 function exportedNames(source: string): readonly string[] {

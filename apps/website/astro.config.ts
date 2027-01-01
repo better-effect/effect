@@ -1,5 +1,6 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
+import guide from '../../docs/site/nav/guide.json' with { type: 'json' };
 
 export const SITE_URL = 'https://better-effect.website';
 export const SITE_TITLE = 'better-effect';
@@ -20,6 +21,11 @@ export default defineConfig({
       ],
       sidebar: [
         { label: 'Start here', items: [{ slug: 'docs' }] },
+        ...guide.root.map(({ slug, title }) => ({ label: title, slug: `docs/${slug}` })),
+        ...guide.sections.map((section) => ({
+          label: section.title,
+          items: section.pages.map(({ slug, title }) => ({ label: title, slug: `docs/${slug}` })),
+        })),
         { label: 'Reference', items: [LINT_RULES_ENTRY] },
       ],
       expressiveCode: { shiki: { langAlias: SIGNATURE_LANGUAGE } },

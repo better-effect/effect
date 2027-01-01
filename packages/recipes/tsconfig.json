@@ -1,4 +1,5 @@
 {
+  "compilerOptions": { "composite": true },
   "files": [],
   "include": [],
   "references": [{ "path": "./tsconfig.spec.json" }]

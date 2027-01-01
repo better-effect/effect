@@ -1,56 +1,44 @@
-import { existsSync, realpathSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
-import { NamedError, op } from '@better-effect/core';
+import { realpathSync } from 'node:fs';
+import { dirname, relative, sep } from 'node:path';
+import { op } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
-import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
-import { nodeExec, nodeFs } from '../src/node-host.ts';
-import type { PolishRequest } from '../src/polish.ts';
-import type { ExecResult, Ports } from '../src/ports.ts';
+import { nodeExec } from '../src/node-host.ts';
+import type { Ports } from '../src/ports.ts';
 import type { CheckResult } from '../src/types.ts';
 import {
-  AGENT_ARGS,
   AGENT_TEST_TIMEOUT_MS,
   FIXED_SOURCE,
   IGNORED_OUTPUT,
   LATE_SOURCE,
   OTHER_SOURCE,
-  agentHooks,
   batchSubject,
   checkAfter,
-  commitAll,
   committedFiles,
   expectBytes,
   expectNoCheckout,
   fixBatch,
-  git,
   head,
   idle,
-  interceptingPorts,
   isCheckout,
   lateName,
   quickPorts,
-  runAgent,
-  scriptedHarness,
   status,
   subjects,
 } from './support/fix-agent-fixtures.ts';
+import { FIXTURE_TSCONFIG, cleanupProjects, writeTree } from './support/project.ts';
 import {
-  FIXTURE_TSCONFIG,
-  cleanupProjects,
-  makeProject,
-  readFileText,
-  writeTree,
-} from './support/project.ts';
+  APP,
+  MEMBER_PACKAGE,
+  ROOT_PACKAGE,
+  packageIn,
+  driveIn,
+  stoppedLines,
+} from './support/fix-agent-workspace-fixtures.ts';
 
 afterAll(cleanupProjects);
 
-class PortError extends NamedError('PortError')<{ readonly message: string }> {}
-
-const APP = 'packages/app';
-const APP_DEPENDENCIES = join('packages', 'app', 'node_modules');
 const ORPHAN_RULE = '@better-effect/no-orphan-promise';
-const MEBIBYTE = 1_048_576;
 
 const compilingPorts: Ports = {
   ...quickPorts,
@@ -62,23 +50,8 @@ const compilingPorts: Ports = {
   },
 };
 
-const ROOT_PACKAGE = JSON.stringify({
-  name: 'fixture',
-  dependencies: { '@better-effect/core': '1.0.0' },
-});
-
-const MEMBER_PACKAGE = JSON.stringify({ name: 'member' });
-
 const OUTPUT_FILE_LINE =
   'check --fix: be-check.jsonl is untracked; add it to .gitignore or remove it, because step 2 rolls back with git and needs a clean tree; nothing was written';
-
-const NAP_SOURCE = [
-  "import { op } from '@better-effect/core';",
-  "export const nap = op<{ errors: never }>('nap')(async ({ sleep }) => {",
-  "  await sleep('5 seconds');",
-  '});',
-  '',
-].join('\n');
 
 const TYPED_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -97,90 +70,6 @@ const OWN_LIBRARY = Object.freeze({
   }),
   [`${APP}/node_modules/own-lib/index.d.ts`]: 'export declare function store(): Promise<void>;\n',
 });
-
-const APP_MARKER = `${APP}/node_modules/own-marker/index.js`;
-const ROOT_MARKER = 'node_modules/marker/index.js';
-const MARKER_SOURCE = 'export const marker = 1;\n';
-
-const ROOT_WITH_MEMBER = Object.freeze({
-  'package.json': ROOT_PACKAGE,
-  [lateName(1)]: LATE_SOURCE,
-  [`${APP}/package.json`]: MEMBER_PACKAGE,
-});
-
-const packageIn = (folder: string): Record<string, string> => ({
-  [`${folder}/package.json`]: ROOT_PACKAGE,
-  [`${folder}/tsconfig.json`]: FIXTURE_TSCONFIG,
-  [`${folder}/${lateName(1)}`]: LATE_SOURCE,
-});
-
-interface Workspace {
-  readonly files: Readonly<Record<string, string>>;
-  readonly ignored?: string;
-  readonly forced?: readonly string[];
-  readonly untracked?: Readonly<Record<string, string>>;
-  readonly from?: string;
-  readonly scope?: readonly string[];
-  readonly act?: (request: PolishRequest) => Promise<void>;
-  readonly hooks?: CheckAgentHooks;
-  readonly ports?: Ports;
-}
-
-async function driveIn(workspace: Workspace) {
-  const root = await makeProject({
-    '.gitignore': workspace.ignored ?? IGNORED_OUTPUT,
-    ...workspace.files,
-  });
-  commitAll(root);
-  if (workspace.forced !== undefined) {
-    git(root, 'add', '-f', '--', ...workspace.forced);
-    git(root, 'commit', '-q', '-m', 'forced');
-  }
-  await writeTree(root, workspace.untracked ?? {});
-  const base = head(root);
-  const { harness, requests } = scriptedHarness(workspace.act ?? fixBatch);
-  const outcome = await runAgent(
-    join(root, workspace.from ?? ''),
-    [...AGENT_ARGS, ...(workspace.scope ?? [])],
-    await agentHooks(harness, workspace.hooks),
-    workspace.ports,
-  );
-  return { root, base, requests, outcome };
-}
-
-type Driven = Awaited<ReturnType<typeof driveIn>>;
-
-const stoppedLines = (driven: Driven): readonly string[] =>
-  driven.outcome.lines.filter((line) => line.includes(' stopped: '));
-
-function expectUntouched(driven: Driven): void {
-  expect([driven.requests, head(driven.root), status(driven.root)]).toStrictEqual([
-    [],
-    driven.base,
-    '',
-  ]);
-  expectNoCheckout(driven.root);
-}
-
-function failingLink(shouldFail: (target: string, call: number) => boolean) {
-  const targets: string[] = [];
-  const link = async (target: string, path: string): Promise<void> => {
-    targets.push(target);
-    if (shouldFail(target, targets.length)) {
-      return Promise.reject(new PortError({ message: `cannot link ${target}` }));
-    }
-    return nodeFs.link?.(target, path);
-  };
-  const ports: Ports = { ...quickPorts, fs: { ...quickPorts.fs, link } };
-  return { targets, ports };
-}
-
-const failingGit = (command: string): Ports => {
-  const refused: ExecResult = { code: 128, stdout: '', stderr: 'fatal: boom\n' };
-  return interceptingPorts(async (call) =>
-    Promise.resolve(call.command === 'git' && call.args[0] === command ? refused : undefined),
-  );
-};
 
 function countingOrphans(seen: (readonly [boolean, number])[]): typeof check {
   return (project, options, ports, plugin) =>
@@ -299,89 +188,6 @@ describe('check --fix: the agent step in a workspace', { timeout: AGENT_TEST_TIM
     expect([head(driven.root), status(driven.root)]).toStrictEqual([driven.base, '']);
   });
 
-  it('[AGW-06] both `node_modules` are seen and neither is committed', async () => {
-    const linked: (readonly [boolean, boolean])[] = [];
-    const driven = await driveIn({
-      files: packageIn(APP),
-      untracked: { [ROOT_MARKER]: MARKER_SOURCE, [APP_MARKER]: MARKER_SOURCE },
-      from: APP,
-      act: async (request) => {
-        linked.push([
-          existsSync(join(request.repo, '..', '..', ROOT_MARKER)),
-          existsSync(join(request.repo, 'node_modules', 'own-marker', 'index.js')),
-        ]);
-        await fixBatch(request);
-        git(request.repo, 'add', '-A');
-        git(request.repo, 'commit', '-q', '-m', 'harness commit');
-      },
-    });
-    const { root, requests, outcome } = driven;
-
-    expect([outcome.exitCode, linked, status(root)]).toStrictEqual([0, [[true, true]], '']);
-    expect(committedFiles(root)).toStrictEqual([`${APP}/${lateName(1)}`]);
-    await expectBytes(root, { [ROOT_MARKER]: MARKER_SOURCE, [APP_MARKER]: MARKER_SOURCE });
-    expectNoCheckout(root, requests);
-  });
-
-  it('[AGW-07] a folder that cannot be linked stops the run before step 1', async () => {
-    const { ports } = failingLink((target) => target.endsWith(APP_DEPENDENCIES));
-    const driven = await driveIn({
-      files: { ...ROOT_WITH_MEMBER, 'src/nap.ts': NAP_SOURCE },
-      untracked: { [APP_MARKER]: MARKER_SOURCE },
-      ports,
-    });
-
-    expect([driven.outcome.exitCode, driven.outcome.lines.length]).toStrictEqual([2, 1]);
-    expect(driven.outcome.lines[0]).toContain(`${APP}/node_modules`);
-    expect(await readFileText(driven.root, 'src/nap.ts')).toBe(NAP_SOURCE);
-    expectUntouched(driven);
-  });
-
-  it('[AGW-08] a link that fails in a later checkout stops that batch', async () => {
-    const { targets, ports } = failingLink((_target, call) => call > 1);
-    const driven = await driveIn({
-      files: ROOT_WITH_MEMBER,
-      untracked: { [APP_MARKER]: MARKER_SOURCE },
-      ports,
-    });
-
-    expect([driven.outcome.exitCode, targets.length, stoppedLines(driven).length]).toStrictEqual([
-      1, 2, 1,
-    ]);
-    expect(stoppedLines(driven)[0]).toMatch(
-      /^check --fix: batch 1 stopped: .*packages\/app\/node_modules/,
-    );
-    expectUntouched(driven);
-  });
-
-  it('[AGW-09] [regression] a committed `node_modules` is not linked', async () => {
-    const { targets, ports } = failingLink(() => false);
-    const inner = 'fixtures/x/node_modules/dep/package.json';
-    const driven = await driveIn({
-      files: {
-        ...ROOT_WITH_MEMBER,
-        'fixtures/x/package.json': MEMBER_PACKAGE,
-        [inner]: MEMBER_PACKAGE,
-      },
-      forced: [inner],
-      untracked: { 'fixtures/x/node_modules/dep/node_modules/y/index.js': MARKER_SOURCE },
-      ports,
-    });
-
-    expect([driven.outcome.exitCode, targets]).toStrictEqual([0, []]);
-    expectNoCheckout(driven.root, driven.requests);
-  });
-
-  it('[AGW-10] packages that cannot be listed are refused with the cause', async () => {
-    const driven = await driveIn({ files: ROOT_WITH_MEMBER, ports: failingGit('ls-files') });
-
-    expect([driven.outcome.exitCode, driven.outcome.lines.length]).toStrictEqual([2, 1]);
-    expect(driven.outcome.lines[0]).toMatch(
-      /the packages of the repository cannot be listed: fatal: boom(?:;|$)/,
-    );
-    expectUntouched(driven);
-  });
-
   it('[AGW-11] an untracked `be-check.jsonl` in a package folder gets its own line', async () => {
     const folder = 'packages/my app';
     const driven = await driveIn({
@@ -393,54 +199,6 @@ describe('check --fix: the agent step in a workspace', { timeout: AGENT_TEST_TIM
 
     expect([driven.outcome.exitCode, driven.outcome.lines]).toStrictEqual([2, [OUTPUT_FILE_LINE]]);
     expect([driven.requests, head(driven.root)]).toStrictEqual([[], driven.base]);
-  });
-
-  it('[AGW-12] a dependency folder that cannot be read is named', async () => {
-    const exists = async (path: string): Promise<boolean> =>
-      path.endsWith(APP_DEPENDENCIES)
-        ? Promise.reject(new PortError({ message: `cannot read ${path}` }))
-        : nodeFs.exists(path);
-    const driven = await driveIn({
-      files: ROOT_WITH_MEMBER,
-      untracked: { [APP_MARKER]: MARKER_SOURCE },
-      ports: { ...quickPorts, fs: { ...quickPorts.fs, exists } },
-    });
-
-    expect([driven.outcome.exitCode, driven.outcome.lines.length]).toStrictEqual([2, 1]);
-    expect(driven.outcome.lines[0]).toContain(`${APP}/node_modules`);
-    expectUntouched(driven);
-  });
-
-  it('[AGW-13] [regression] a large committed `node_modules` does not stop the run', async () => {
-    const { targets, ports } = failingLink(() => false);
-    const deep = ['a', 'b', 'c'].map((letter) => letter.repeat(200)).join('/');
-    const paths = Array.from(
-      { length: 1800 },
-      (_, index) => `fixtures/x/node_modules/${deep}/${String(index).padStart(4, '0')}.js`,
-    );
-    expect(paths.join('').length).toBeGreaterThan(MEBIBYTE);
-    const driven = await driveIn({
-      files: {
-        ...ROOT_WITH_MEMBER,
-        'fixtures/x/package.json': MEMBER_PACKAGE,
-        ...Object.fromEntries(paths.map((path) => [path, ''])),
-      },
-      forced: ['fixtures/x/node_modules'],
-      ports,
-    });
-
-    expect([driven.outcome.exitCode, targets]).toStrictEqual([0, []]);
-    expectNoCheckout(driven.root, driven.requests);
-  });
-
-  it('[AGW-14] committed folders that cannot be listed are refused with the cause', async () => {
-    const driven = await driveIn({ files: ROOT_WITH_MEMBER, ports: failingGit('ls-tree') });
-
-    expect([driven.outcome.exitCode, driven.outcome.lines.length]).toStrictEqual([2, 1]);
-    expect(driven.outcome.lines[0]).toMatch(
-      /the packages of the repository cannot be listed: fatal: boom(?:;|$)/,
-    );
-    expectUntouched(driven);
   });
 
   it('[AGW-15] the check of a batch sees the ignored build output of a sibling package', async () => {

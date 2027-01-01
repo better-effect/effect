@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { panic, run } from '@better-effect/core';
+import { ok, panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate, untilAborted } from './support/async.ts';
@@ -20,7 +20,7 @@ describe('wire/build', () => {
     });
     assertOk(await run(app));
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual([
+    expect(log).toStrictEqual([
       'acquire 1',
       'acquire 2',
       'acquire 3',
@@ -40,7 +40,7 @@ describe('wire/build', () => {
     });
     assertOk(await run(second));
     await second[Symbol.asyncDispose]();
-    expect(syncLog).toEqual(['sync released']);
+    expect(syncLog).toStrictEqual(['sync released']);
   });
 
   it('[B-ManagedRuntime-coreconc02-02] scoped block ownership', async () => {
@@ -98,7 +98,7 @@ describe('wire/build', () => {
     });
     const outcome = await run(app);
     expect(defectOf(outcome)).toBe(failure);
-    expect(log).toEqual(['acquire 1', 'acquire 2', 'release 2', 'release 1']);
+    expect(log).toStrictEqual(['acquire 1', 'acquire 2', 'release 2', 'release 1']);
   });
 
   it('[B-Layer-coreconc02-07] cleanup errors are kept SuppressedError-style', async () => {
@@ -124,11 +124,14 @@ describe('wire/build', () => {
     });
     assertOk(await run(chained));
     order.length = 0;
-    const [disposal] = await Promise.allSettled([chained[Symbol.asyncDispose]()]);
-    const rejection: unknown = disposal.status === 'rejected' ? disposal.reason : undefined;
-    expect(order).toEqual(['release d3', 'release d2', 'release d1']);
+    const disposing = run(async () => {
+      await chained[Symbol.asyncDispose]();
+      return ok(undefined);
+    });
+    const rejection = defectOf(await disposing);
+    expect(order).toStrictEqual(['release d3', 'release d2', 'release d1']);
     expect(rejection).toBeInstanceOf(SuppressedError);
-    expect(chainOf(rejection).map(String).toSorted()).toEqual(['d1', 'd2', 'd3']);
+    expect(chainOf(rejection).map(String).toSorted()).toStrictEqual(['d1', 'd2', 'd3']);
   });
 
   it('[B-Layer-coreconc02-09] launch pattern', async () => {
@@ -141,10 +144,10 @@ describe('wire/build', () => {
     const controller = abortController();
     const running = early(main(controller.signal));
     await flushAll();
-    expect(log).toEqual(['acquire 1']);
+    expect(log).toStrictEqual(['acquire 1']);
     controller.abort(new Error('shutdown'));
     await expect(running).rejects.toThrow('shutdown');
-    expect(log).toEqual(['acquire 1', 'release 1']);
+    expect(log).toStrictEqual(['acquire 1', 'release 1']);
   });
 
   it('[B-ManagedRuntime-coreconc02-05] concurrent disposals wait for the first', async () => {
@@ -168,11 +171,11 @@ describe('wire/build', () => {
     };
     const second = early(disposeAgain());
     await flushAll();
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
     release.resolve();
     await Promise.all([first, second]);
     expect(runs).toBe(1);
-    expect(log).toEqual(['resource released', 'second dispose done']);
+    expect(log).toStrictEqual(['resource released', 'second dispose done']);
   });
 
   it('[B-ManagedRuntime-coreconc02-06] disposal cannot be cancelled by the caller', async () => {
@@ -200,9 +203,9 @@ describe('wire/build', () => {
     await expect(caller).rejects.toThrow('caller gave up');
     slow.resolve();
     await disposing;
-    expect(log).toEqual(['flush logs', 'close database']);
+    expect(log).toStrictEqual(['flush logs', 'close database']);
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual(['flush logs', 'close database']);
+    expect(log).toStrictEqual(['flush logs', 'close database']);
   });
 
   it('[B-wire-misc02-02] test resource released before the deps entries', async () => {
@@ -215,7 +218,7 @@ describe('wire/build', () => {
     const testResource = acquire(log, 'test');
     await testResource[Symbol.asyncDispose]();
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual([
+    expect(log).toStrictEqual([
       'acquire x',
       'acquire y',
       'acquire test',

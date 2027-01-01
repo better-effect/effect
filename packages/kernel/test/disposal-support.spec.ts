@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { disposalPolyfillsOf } from './support/disposal-polyfills.ts';
 import type { DisposalPolyfill } from './support/disposal-polyfills.ts';
-import { readJson } from './support/files.ts';
+import { readJSON } from './support/files.ts';
 import { kernelSources } from './support/raw-sites.ts';
 
 const PACKAGE_PATH = fileURLToPath(new URL('../package.json', import.meta.url));
@@ -218,7 +218,7 @@ function reportedLabels(samples: readonly (readonly [string, string])[]): readon
 
 describe('kernel/disposal-support', () => {
   it('[KN-01] [regression] the manifest declares engines.node >=24 @D-13 @DL-36', () => {
-    expect(readJson(PACKAGE_PATH)).toHaveProperty('engines.node', '>=24');
+    expect(readJSON(PACKAGE_PATH)).toHaveProperty('engines.node', '>=24');
   });
 
   it('[KN-02] [regression] no kernel source file defines Symbol.asyncDispose or Symbol.dispose @DL-154', () => {

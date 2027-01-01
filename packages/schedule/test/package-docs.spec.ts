@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { isArray as isUnknownArray } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 
 const PACKAGE_DIR = resolve(import.meta.dirname, '..');
@@ -15,10 +16,6 @@ const BUILDER_PAGES: readonly string[] = [
   'docs/jitter.md',
   'docs/max-elapsed.md',
 ];
-
-function isUnknownArray(value: unknown): value is unknown[] {
-  return Array.isArray(value);
-}
 
 function packedPaths(value: unknown): string[] {
   if (typeof value !== 'object' || value === null || !('files' in value)) return [];
@@ -35,7 +32,7 @@ describe('schedule package docs', () => {
     '[SPOL-19] the package tarball includes every reference page',
     () => {
       const pages = readdirSync(join(PACKAGE_DIR, 'docs')).map((name) => `docs/${name}`);
-      expect(pages).toEqual(expect.arrayContaining([...BUILDER_PAGES]));
+      expect(pages).toStrictEqual(expect.arrayContaining([...BUILDER_PAGES]));
       const destination = mkdtempSync(join(tmpdir(), 'schedule-pack-'));
       try {
         const args = ['pack', '--pack-destination', destination, '--json'];
@@ -45,7 +42,7 @@ describe('schedule package docs', () => {
           timeout: PACK_TIMEOUT_MS,
         });
         const packed: unknown = JSON.parse(output);
-        expect(packedPaths(packed)).toEqual(expect.arrayContaining(pages));
+        expect(packedPaths(packed)).toStrictEqual(expect.arrayContaining(pages));
       } finally {
         rmSync(destination, { recursive: true, force: true });
       }

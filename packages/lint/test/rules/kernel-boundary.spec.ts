@@ -1,3 +1,4 @@
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
@@ -323,7 +324,7 @@ function boundaryMessages(code: string, filename: string): readonly Linter.LintM
 }
 
 function isRuleTable(value: unknown): value is Record<string, Rule.RuleModule> {
-  return typeof value === 'object' && value !== null;
+  return isRecordOrArray(value);
 }
 
 function messagesUnderKernelOverride(filename: string): readonly Linter.LintMessage[] {

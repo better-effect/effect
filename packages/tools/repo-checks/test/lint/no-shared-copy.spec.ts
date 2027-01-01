@@ -30,7 +30,8 @@ const DOMAIN_SPEC = 'ze-factory/domain/sample/test/sample.spec.ts';
 const KIT_SPEC = 'packages/lint/test/sample.spec.ts';
 const TOOL_SPEC = 'tools/hooks/test/sample.spec.ts';
 const CLI_SOURCE = 'packages/cli/src/sample.ts';
-const PACKAGE_SPEC = 'packages/cli/test/sample.spec.ts';
+const DOMAIN_FIXTURE = 'ze-factory/domain/sample/fixtures/sample.ts';
+const PACKAGE_FIXTURE = 'packages/cli/fixtures/sample.ts';
 const OXLINT_TIMEOUT_MS = 60_000;
 const UNREACHABLE = "import { unreachable } from '@better-effect/core';\n";
 const RECORD_BODY = "typeof input === 'object' && input !== null && !Array.isArray(input)";
@@ -170,13 +171,13 @@ const FIRST_ENTRIES = [
 ];
 
 describe('local/no-shared-copy', () => {
-  it('[NSC-01] a renamed declaration and a renamed arrow of two helpers are each reported with the import', () => {
-    expect(reportsOf(`${UNREACHABLE}${READ_VALUE}${IS_JSON}`, DOMAIN_SPEC)).toStrictEqual(
+  it('[NSC-01][regression] a renamed declaration and a renamed arrow of two helpers are each reported with the import', () => {
+    expect(reportsOf(`${UNREACHABLE}${READ_VALUE}${IS_JSON}`, DOMAIN_FIXTURE)).toStrictEqual(
       DOMAIN_REPORTS,
     );
   });
 
-  it('[NSC-02] another body, a narrower guard, the home file and a folder that may not import the home give no report', () => {
+  it('[NSC-02][regression] another body, a narrower guard, the home file and a folder that may not import the home give no report', () => {
     const other = 'function valueOf(form: HTMLFormElement): string { return form.value; }';
     const narrower = `function isObjectValue(value: DataValue): value is DataRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -185,10 +186,10 @@ describe('local/no-shared-copy', () => {
     const untyped = `const isAge = (value) => ${finite};`;
     const typed = `const isAge = (value: Age): value is number => ${finite};`;
     const report = guardCopy('isAge', 'isNonNegativeFinite');
-    expect(reportsOf(other, DOMAIN_SPEC)).toStrictEqual([]);
-    expect(reportsOf(narrower, DOMAIN_SPEC)).toStrictEqual([]);
-    expect(reportsOf(typed, DOMAIN_SPEC)).toStrictEqual([]);
-    expect(reportsOf(untyped, DOMAIN_SPEC)).toStrictEqual([report]);
+    expect(reportsOf(other, DOMAIN_FIXTURE)).toStrictEqual([]);
+    expect(reportsOf(narrower, DOMAIN_FIXTURE)).toStrictEqual([]);
+    expect(reportsOf(typed, DOMAIN_FIXTURE)).toStrictEqual([]);
+    expect(reportsOf(untyped, DOMAIN_FIXTURE)).toStrictEqual([report]);
     expect(reportsOf(untyped, 'packages/kernel/src/guards.ts')).toStrictEqual([]);
     expect(reportsOf(untyped, 'packages/kernel/src/other.ts')).toStrictEqual([report]);
     expect(reportsOf(`${UNREACHABLE}${READ_VALUE}`, 'packages/core/test/a.spec.ts')).toStrictEqual(
@@ -269,7 +270,7 @@ describe('local/no-shared-copy', () => {
     expect(withHome(blockHome('a + n'), arrowOf(block('a + n')))).toStrictEqual([HOME_COPY]);
   });
 
-  it('[NSC-07] a copy that no-guard-copy reports gets one report', () => {
+  it('[NSC-07][regression] a copy that no-guard-copy reports gets one report', () => {
     const both = [GUARD_RULE, RULE];
     const named = `function isRecord(input: unknown) { return ${RECORD_BODY}; }`;
     const message =
@@ -290,7 +291,7 @@ describe('local/no-shared-copy', () => {
           `${GUARD_RULE} ${guardReport}`,
         ]);
       }
-      expect(reportsOf(code, PACKAGE_SPEC)).toStrictEqual([guardCopy(name, helper)]);
+      expect(reportsOf(code, PACKAGE_FIXTURE)).toStrictEqual([guardCopy(name, helper)]);
     }
     expect(reportsOf(readKey, CLI_SOURCE, both)).toStrictEqual([
       guardCopy('readKey', 'propertyOf'),
@@ -300,6 +301,22 @@ describe('local/no-shared-copy', () => {
     const globs: Readonly<Record<string, readonly string[]>> = STATIC_SCOPES;
     expect([...scopes].flatMap((scope) => globs[scope] ?? [scope])).toStrictEqual([
       ...GUARD_COPY_FILES,
+    ]);
+  });
+
+  it('[NSC-2678-1] a guard copy in a test helper or a spec gets only the no-guard-copy report', () => {
+    const both = [GUARD_RULE, RULE];
+    const report = `${GUARD_RULE} This function copies isRecord: import it from @better-effect/kernel/guards`;
+    for (const file of [
+      'packages/cli/test/sample.ts',
+      'packages/cli/test/support/sample.ts',
+      'packages/cli/sample.spec.ts',
+      DOMAIN_SPEC,
+    ]) {
+      expect(reportsOf(IS_JSON, file, both), file).toStrictEqual([report]);
+    }
+    expect(reportsOf(IS_JSON, 'packages/cli/testing/sample.ts')).toStrictEqual([
+      guardCopy('isJson', 'isRecord'),
     ]);
   });
 
@@ -483,7 +500,7 @@ function write(base: string, files: Files): void {
   });
 
   it(
-    '[NSC-15] ESLint and oxlint resolve the runtime import in either order with a type alias or interface',
+    '[NSC-15][regression] ESLint and oxlint resolve the runtime import in either order with a type alias or interface',
     () => {
       const sources: string[] = [];
       const expected: string[] = [];
@@ -502,33 +519,97 @@ function write(base: string, files: Files): void {
       add("import {type unreachable} from '@better-effect/core';", false);
       add('namespace unreachable { export const x = 1 }', false);
       add('if (true) {var unreachable = () => 1}', false);
-      const eslint = sources.flatMap((source) => reportsOf(source, DOMAIN_SPEC)).toSorted();
+      const eslint = sources.flatMap((source) => reportsOf(source, DOMAIN_FIXTURE)).toSorted();
       const oxlint = oxlintReports(sources);
       const wanted = expected.toSorted();
       expect({ eslint, oxlint }).toStrictEqual({ eslint: wanted, oxlint: wanted });
       const body = `(input: unknown) => ${RECORD_BODY}`;
       const pair = `const first = ${body}, second = ${body};`;
-      expect(reportsOf(pair, DOMAIN_SPEC)).toStrictEqual([
+      expect(reportsOf(pair, DOMAIN_FIXTURE)).toStrictEqual([
         guardCopy('first', 'isRecord'),
         guardCopy('second', 'isRecord'),
       ]);
-      expect(reportsOf(`type Array = string;${IS_JSON}`, DOMAIN_SPEC)).toStrictEqual([
+      expect(reportsOf(`type Array = string;${IS_JSON}`, DOMAIN_FIXTURE)).toStrictEqual([
         DOMAIN_REPORTS[1],
       ]);
-      expect(reportsOf(`const Array = {};${IS_JSON}`, DOMAIN_SPEC)).toStrictEqual([]);
+      expect(reportsOf(`const Array = {};${IS_JSON}`, DOMAIN_FIXTURE)).toStrictEqual([]);
     },
     OXLINT_TIMEOUT_MS,
   );
+});
+
+describe('the TypeScript API helpers of local/no-shared-copy', () => {
+  const home = 'packages/tools/io/src/typescript-source.ts';
+  const importPath = '@better-effect/tools-io/typescript-source';
+  const source = 'tools/scripts/lint-api/sample.ts';
+  const ts = "import ts from 'typescript';";
+  const guard = `${ts}import { isObjectType } from '${importPath}';`;
+  const aliasBody =
+    '(symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)';
+  const objectBody = '(type.flags & ts.TypeFlags.Object) !== 0';
+  const flagBody = '(type.objectFlags & ts.ObjectFlags.Reference) !== 0';
+  const referenceBody = `isObjectType(type) && ${flagBody}`;
+  const resolver = (body: string): string =>
+    `${ts}function resolved(checker: ts.TypeChecker, symbol: ts.Symbol) { ${body}; }`;
+  const typeGuard = (name: string, body: string): string =>
+    `const ${name} = (type: ts.Type): type is ts.ObjectType => ${body};`;
+  const alias = resolver(`return ${aliasBody}`);
+  const localObject = `${ts}${typeGuard('isObjectType', objectBody)}`;
+  const aliasReport = copyOf('resolved', 'unaliasedSymbol', importPath);
+  const objectReport = copyOf('isObjectType', 'isObjectType', importPath);
+
+  it('[NSC-5421-1] a copy of each TypeScript API helper in a script and in a tool package is reported with the import', () => {
+    const reference = `${guard}${typeGuard('isReference', referenceBody)}`;
+    for (const file of [source, 'packages/tools/sample/src/sample.ts']) {
+      expect(reportsOf(alias, file), file).toStrictEqual([aliasReport]);
+      expect(reportsOf(localObject, file), file).toStrictEqual([objectReport]);
+      expect(reportsOf(reference, file), file).toStrictEqual([
+        copyOf('isReference', 'isTypeReference', importPath),
+      ]);
+    }
+  });
+
+  it('[NSC-5421-2] an alias reader that stops at a type-only export, takes one step or uses a namespace import is no copy', () => {
+    const typeOnly = 'symbol.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration)';
+    const immediate = aliasBody.replace('getAliasedSymbol', 'getImmediateAliasedSymbol');
+    expect(reportsOf(alias, source)).toStrictEqual([aliasReport]);
+    for (const code of [
+      resolver(`if (${typeOnly}) return symbol; return ${aliasBody}`),
+      resolver(`return ${immediate}`),
+      alias.replace('import ts', 'import * as ts'),
+    ]) {
+      expect(reportsOf(code, source), code).toStrictEqual([]);
+    }
+  });
+
+  it('[NSC-5421-3] a reference guard is a copy only when it calls the shared object guard', () => {
+    const targetBody = `${objectBody} && 'target' in type`;
+    const local = `${localObject}${typeGuard('isReference', referenceBody)}`;
+    expect(reportsOf(local, source)).toStrictEqual([objectReport]);
+    for (const body of [flagBody, targetBody]) {
+      const code = `${ts}${typeGuard('isReference', body)}`;
+      expect(reportsOf(code, source), code).toStrictEqual([]);
+    }
+  });
+
+  it('[NSC-5421-4] the registry names the three helpers for the tooling folders, and the home and another package are silent', () => {
+    const rows = SHARED_HELPERS.filter((entry) => entry.home === home);
+    const names = ['unaliasedSymbol', 'isObjectType', 'isTypeReference'];
+    expect(rows).toStrictEqual(rowsOf(home, importPath, TOOLING, names));
+    for (const file of [home, CLI_SOURCE]) {
+      expect(reportsOf(alias, file), file).toStrictEqual([]);
+    }
+  });
 });
 
 function oxlintReports(sources: readonly string[]): readonly string[] {
   const folder = mkdtempSync(path.join(tmpdir(), 'shared-copy-'));
   try {
     const config = path.join(folder, 'oxlintrc.json');
-    const sample = path.join(folder, DOMAIN_SPEC);
+    const sample = path.join(folder, DOMAIN_FIXTURE);
     mkdirSync(path.dirname(sample), { recursive: true });
     for (const [index, code] of sources.entries()) {
-      writeFileSync(path.join(path.dirname(sample), `case${String(index)}.spec.ts`), code);
+      writeFileSync(path.join(path.dirname(sample), `case${String(index)}.ts`), code);
     }
     writeFileSync(
       config,

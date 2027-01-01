@@ -2,11 +2,9 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   AUTHOR_STATES,
-  baseState,
   BLOCKED_REASON,
   candidates,
   exclusion,
-  repairRank,
   claimRef,
   DECIDE_STATE,
   DECISION_LABEL,
@@ -22,58 +20,63 @@ import {
 import { decideFirst } from './choose-decide.ts';
 import { startedOrder } from './choose-started.ts';
 import type { StartedOrder } from './choose-started.ts';
-import { vendorOf } from './vendors.ts';
-import type {
-  Blocker,
-  Board,
-  Candidate,
-  Details,
-  HeldLimits,
-  Pick,
-  PickTrace,
-  Worker,
-} from './model.ts';
-import { lateRound, verdictsOfStage } from './verdicts.ts';
-import {
-  AUTHOR_MARKERS,
-  approvedHint,
-  approvedOpen,
-  verdictAfter,
-  withdrawnAfter,
-} from './approved-open.ts';
+import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
+import { approvedHint, approvedOpen, withdrawnAfter } from './approved-open.ts';
 import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
-import { conflictedAmong, warmDetails } from './choose-warm.ts';
-import { leaseEndOf } from './lease.ts';
+import { warmDetails } from './choose-warm.ts';
+import { leaseEndOf, releaseMatchesClaim } from './lease.ts';
 import { markersOf, newest, pickMarkersOf } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
-
-const VERDICT_STATES: readonly string[] = Object.freeze([
-  'plan-review',
-  'red-review',
-  'code-review',
-]);
+import {
+  sameWorker,
+  countedVerdicts,
+  stagesOf,
+  reviewReason,
+  reviewDone,
+  testsRefused,
+  conflictFirst,
+  blockReason,
+  confirmedPicks,
+  pullReady,
+} from './choose-eligibility.ts';
 
 interface Read {
   readonly markers: readonly Marker[];
   readonly claim: string;
 }
 
-function sameWorker(id: string | undefined, worker: Worker): boolean {
-  return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
-}
-
-function isLive(
-  claim: Marker,
-  released: Marker | undefined,
-  now: number,
-  worker: Worker | undefined,
-): boolean {
+function isLive(claim: Marker, now: number, worker: Worker | undefined): boolean {
   const end = leaseEndOf({
     leaseUntil: claim.fields.get('lease-until') ?? '',
     editedAt: claim.editedAt,
     leaseMs: worker?.leaseMs ?? DEFAULT_LEASE_MS,
   });
-  return (released === undefined || claim.createdAt > released.createdAt) && end > now;
+  return end > now;
+}
+
+function pairFieldsOf(marker: Marker): {
+  readonly run: string | undefined;
+  readonly worker: string | undefined;
+} {
+  return { run: marker.fields.get('run'), worker: marker.fields.get('worker') };
+}
+
+function newestClaimOrRelease(markers: readonly Marker[], state?: string): Marker | undefined {
+  let claim: Marker | undefined;
+  let last: Marker | undefined;
+  for (const marker of markers) {
+    if (state !== undefined && marker.stage !== state) continue;
+    if (marker.word === 'CLAIM') {
+      claim = marker;
+      last = marker;
+    } else if (
+      marker.word === 'RELEASED' &&
+      (claim === undefined || releaseMatchesClaim(pairFieldsOf(claim), pairFieldsOf(marker)))
+    ) {
+      last = marker;
+    }
+  }
+  return last;
 }
 
 function claimState(
@@ -84,93 +87,15 @@ function claimState(
 ): string {
   const ref = claimRef(candidate.state, candidate.issue.number);
   const hasRef = board.claimRefs.has(ref);
-  const claim = newest(markers, 'CLAIM', candidate.state);
-  const released = newest(markers, 'RELEASED', candidate.state);
-  if (claim === undefined || !isLive(claim, released, board.now, worker)) {
+  const last = newestClaimOrRelease(markers, candidate.state);
+  if (last?.word !== 'CLAIM' || !isLive(last, board.now, worker)) {
     return hasRef ? 'stale' : 'free';
   }
-  return worker && sameWorker(claim.fields.get('worker'), worker) ? 'mine' : 'live';
-}
-
-function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
-  const stages = new Set([candidate.state, baseState(candidate.state)]);
-  const verdicts = [...stages].flatMap((stage) => verdictsOfStage(markers, stage));
-  return (
-    lateRound(verdicts.length) && verdicts.some((verdict) => sameWorker(verdict.reviewer, worker))
-  );
+  return worker && sameWorker(last.fields.get('worker'), worker) ? 'mine' : 'live';
 }
 
 function claimIsNewest(candidate: Candidate, markers: readonly Marker[]): boolean {
-  const claim = newest(markers, 'CLAIM', candidate.state);
-  const released = newest(markers, 'RELEASED', candidate.state);
-  return claim !== undefined && (released === undefined || claim.createdAt > released.createdAt);
-}
-
-function vendorReason(
-  model: string | undefined,
-  worker: Worker,
-  waived: boolean,
-): string | undefined {
-  const shared =
-    !waived && model !== undefined && vendorOf(model, worker.vendorRules ?? []) === worker.vendor;
-  return shared ? 'Author and reviewer share a vendor' : undefined;
-}
-
-function reviewReason(
-  candidate: Candidate,
-  markers: readonly Marker[],
-  worker: Worker,
-): string | undefined {
-  const state = baseState(candidate.state);
-  const author = AUTHOR_MARKERS.get(state);
-  if (author === undefined) return undefined;
-  const ready = newest(markers, author[0]);
-  if (sameWorker(ready?.fields.get(author[1]), worker)) return 'Worker authored this change';
-  const waived =
-    worker.sameVendorReviewer === true ||
-    (worker.sameVendorAllowed === true && VERDICT_STATES.includes(state));
-  return (
-    vendorReason(ready?.fields.get('model'), worker, waived) ??
-    (reviewedBefore(candidate, markers, worker) ? 'Repeat reviewer in a late round' : undefined)
-  );
-}
-
-function reviewDone(
-  candidate: Candidate,
-  markers: readonly Marker[],
-  worker: Worker | undefined,
-): boolean {
-  if (REVIEW_CATEGORIES.has(candidate.state)) return false;
-  if (!VERDICT_STATES.includes(candidate.state) || approvedOpen(candidate, markers)) return false;
-  const author = AUTHOR_MARKERS.get(candidate.state);
-  const verdict = author === undefined ? undefined : verdictAfter(markers, author[0]);
-  if (verdict === undefined) return false;
-  if (verdict.fields.get('independence') === 'waived' && worker?.sameVendorAllowed !== true) {
-    return false;
-  }
-  return !withdrawnAfter(markers, verdict);
-}
-
-function testsRefused(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
-  return (
-    candidate.state === 'green' &&
-    sameWorker(newest(markers, 'RED READY')?.fields.get('worker'), worker)
-  );
-}
-
-function conflictFirst(
-  listed: readonly Candidate[],
-  details: Details,
-  trace?: PickTrace,
-): Op<readonly Candidate[]> {
-  return op('conflict-first')(async (ctx) => {
-    const conflicted = await ctx.use(conflictedAmong(listed, details));
-    const first = listed.filter((candidate) => conflicted.has(candidate));
-    for (const candidate of first) trace?.conflict(candidate.issue.number);
-    return [...first, ...listed.filter((candidate) => !conflicted.has(candidate))].toSorted(
-      (a, b) => repairRank(a) - repairRank(b),
-    );
-  });
+  return newestClaimOrRelease(markers, candidate.state)?.word === 'CLAIM';
 }
 
 export function blockedFor(candidate: Candidate, details: Details): Op<string | undefined> {
@@ -180,47 +105,6 @@ export function blockedFor(candidate: Candidate, details: Details): Op<string | 
     if (found.length === 0) return 'Dependency details unavailable';
     return blockReason(candidate, found);
   });
-}
-
-function blockReason(candidate: Candidate, found: readonly Blocker[]): string | undefined {
-  const open = found.filter((blocker) => blocker.open && !isModelDecision(blocker));
-  if (!AUTHOR_STATES.includes(candidate.state)) {
-    return open.length > 0 ? 'Open dependencies prevent review or decision' : undefined;
-  }
-  return open.some((blocker) => !blocker.labels.includes(DECISION_LABEL))
-    ? 'Open dependency other than a decision'
-    : undefined;
-}
-
-function blockedNow(candidate: Candidate, details: Details): Op<string | undefined> {
-  return op('blocked-now')(async (ctx) => {
-    if (details.confirmBlockers === undefined) return undefined;
-    const found = await ctx.use(details.confirmBlockers(candidate.issue.number));
-    return found === undefined ? undefined : blockReason(candidate, found);
-  });
-}
-
-function confirmedPicks(
-  candidate: Candidate,
-  picks: readonly Pick[],
-  details: Details,
-  trace?: PickTrace,
-): Op<readonly Pick[]> {
-  return op('confirmed-picks')(async (ctx) => {
-    const own = picks.filter((pick) => pick.hint === OWN_HINT);
-    if (own.length === picks.length) return picks;
-    const blocked = await ctx.use(blockedNow(candidate, details));
-    if (blocked === undefined) return picks;
-    if (own.length === 0) trace?.skip(candidate.issue.number, blocked);
-    return own;
-  });
-}
-
-function newestClaimOrRelease(markers: readonly Marker[]): Marker | undefined {
-  const claim = newest(markers, 'CLAIM');
-  const released = newest(markers, 'RELEASED');
-  if (claim === undefined) return released;
-  return released !== undefined && released.createdAt >= claim.createdAt ? released : claim;
 }
 
 function waitsForDecision(
@@ -237,16 +121,6 @@ function waitsForDecision(
       (blocker) =>
         blocker.open && blocker.labels.includes(DECISION_LABEL) && !isModelDecision(blocker),
     );
-  });
-}
-
-function pullReady(candidate: Candidate, details: Details): Op<boolean> {
-  return op('pull-ready')(async (ctx) => {
-    if (candidate.state !== 'code-review' && candidate.state !== 'merge') return true;
-    const pull = candidate.pull;
-    if (pull === undefined || pull.draft || pull.signals?.running === true) return false;
-    if (await ctx.use(details.checksDone(pull.headSha))) return true;
-    return details.conflicted === undefined ? false : ctx.use(details.conflicted(pull));
   });
 }
 
@@ -329,18 +203,7 @@ function readinessReason(candidate: Candidate): string {
 }
 const DONE_REASON = 'Verdict already recorded after the latest handoff';
 const HELD_REASON = 'Another worker holds the claim';
-const LATE_REASON = 'Repeat reviewer in a late round';
 const PROFILE_REASON = 'Stage outside worker profile';
-
-function countedVerdicts(
-  markers: readonly Marker[],
-  worker: Worker | undefined,
-): readonly Marker[] {
-  if (worker?.sameVendorAllowed === true) return markers;
-  return markers.filter(
-    (marker) => marker.word !== 'VERDICT' || marker.fields.get('independence') !== 'waived',
-  );
-}
 
 function categoryPick(
   part: Candidate,
@@ -348,7 +211,6 @@ function categoryPick(
   board: Board,
   worker: Worker | undefined,
 ): Pick | string {
-  if (worker !== undefined && reviewedBefore(part, markers, worker)) return LATE_REASON;
   const held = claimState(part, markers, board, worker);
   if (held === 'live') return HELD_REASON;
   if (held === 'mine') return pickFrom(part, OWN_HINT);
@@ -431,11 +293,6 @@ function picksOf(
     if (typeof found === 'string') return skip(found);
     return more.whole ? wholePicks(found) : found;
   });
-}
-
-function stagesOf(state: string): readonly string[] {
-  const categories = REVIEW_CATEGORIES.get(state) ?? [];
-  return [state, ...categories.map((category) => stageOf(state, category))];
 }
 
 interface ChooseInput {

@@ -56,11 +56,11 @@ describe('bench typecheck', () => {
     });
   });
 
-  it('[bench-typecheck] text without the block is an internal error', async () => {
+  it('[bench-typecheck] text without the block is typecheck/no-diagnostics', async () => {
     const caught = await thrownBy(() => parseExtendedDiagnostics('error TS2322: nothing to see\n'));
     expect(caught).toBeInstanceOf(BenchError);
     expect(caught instanceof BenchError && caught.code).toBe('typecheck/no-diagnostics');
-    expect(caught instanceof BenchError && caught.exitCode).toBe(7);
+    expect(caught instanceof BenchError && 'exitCode' in caught).toBe(false);
   });
 
   it('[bench-typecheck] series statistics on fixed inputs', () => {

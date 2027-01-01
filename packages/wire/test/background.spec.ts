@@ -7,6 +7,7 @@ import { deferred, early, gate, untilAborted, watch } from './support/async.ts';
 import { detachOn, endWith, setup, tick } from './support/background.ts';
 import { reasonOf } from './support/outcomes.ts';
 import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 
 beforeEach(() => {
@@ -46,14 +47,18 @@ describe('wire/background: the order of disposal', () => {
       const disposal = early(dispose());
       const done = watch(disposal);
       await tick(29_999);
-      expect([app.shutdown.aborted, done.isDone(), log]).toEqual([false, false, ['acquire db']]);
+      expect([app.shutdown.aborted, done.isDone(), log]).toStrictEqual([
+        false,
+        false,
+        ['acquire db'],
+      ]);
       await tick(1);
       await disposal;
       expect(app.shutdown.reason).toHaveProperty('name', 'WireDisposedError');
       expect(app.shutdown.reason).toHaveProperty('message', 'wire: disposed');
       expect(reported).toHaveLength(1);
       expect(reported[0]).toBe(app.shutdown.reason);
-      expect(log).toEqual(['acquire db', 'release db']);
+      expect(log).toStrictEqual(['acquire db', 'release db']);
     },
   );
 
@@ -62,16 +67,16 @@ describe('wire/background: the order of disposal', () => {
     assertOk(await run(app));
     const cleanup = deferred<undefined>();
     await detach(async ({ signal }) => {
-      await Promise.allSettled([untilAborted(signal)]);
+      await rejectionOf(untilAborted(signal));
       await cleanup.promise;
       log.push('cleaned');
     });
     const disposal = early(dispose());
     await tick(1000);
-    expect(log).toEqual(['acquire db']);
+    expect(log).toStrictEqual(['acquire db']);
     cleanup.resolve(undefined);
     await disposal;
-    expect(log).toEqual(['acquire db', 'cleaned', 'release db']);
+    expect(log).toStrictEqual(['acquire db', 'cleaned', 'release db']);
   });
 
   it('[WBG-03] a task that ends exactly at the deadline is not aborted', async () => {
@@ -80,8 +85,8 @@ describe('wire/background: the order of disposal', () => {
     const disposal = early(dispose());
     await tick(100);
     await disposal;
-    expect(reported).toEqual([]);
-    expect(log).toEqual([]);
+    expect(reported).toStrictEqual([]);
+    expect(log).toStrictEqual([]);
   });
 
   it('[WBG-05] work that a task detaches during the drain shares the deadline', async () => {
@@ -95,7 +100,7 @@ describe('wire/background: the order of disposal', () => {
     expect(app.shutdown.aborted).toBe(false);
     await tick(1);
     await disposal;
-    expect(reported).toEqual([app.shutdown.reason]);
+    expect(reported).toStrictEqual([app.shutdown.reason]);
   });
 
   it('[WBG-06] work that arrives after disposal gets an aborted signal and its body does not run', async () => {
@@ -107,7 +112,7 @@ describe('wire/background: the order of disposal', () => {
       return Promise.resolve();
     });
     await tick();
-    expect([ran, reported]).toEqual([false, [app.shutdown.reason]]);
+    expect([ran, reported]).toStrictEqual([false, [app.shutdown.reason]]);
   });
 
   it('[WBG-07] a second disposal shares the first and does not start the deadline again', async () => {
@@ -119,7 +124,7 @@ describe('wire/background: the order of disposal', () => {
     const second = early(dispose());
     const secondDone = watch(second);
     await tick(39);
-    expect([firstDone.isDone(), secondDone.isDone(), app.shutdown.aborted]).toEqual([
+    expect([firstDone.isDone(), secondDone.isDone(), app.shutdown.aborted]).toStrictEqual([
       false,
       false,
       false,
@@ -149,10 +154,14 @@ describe('wire/background: the order of disposal', () => {
         order.push('task ends');
       });
       await tick(held);
-      expect([disposal instanceof Promise, order, app.shutdown.aborted]).toEqual([true, [], false]);
+      expect([disposal instanceof Promise, order, app.shutdown.aborted]).toStrictEqual([
+        true,
+        [],
+        false,
+      ]);
       finish.resolve();
       await disposal;
-      expect([order, app.shutdown.aborted, reported, rs.getTimerCount()]).toEqual([
+      expect([order, app.shutdown.aborted, reported, rs.getTimerCount()]).toStrictEqual([
         ['task ends', 'disposed'],
         true,
         [],
@@ -190,14 +199,14 @@ describe('wire/background: the order of disposal', () => {
       await tick();
       const disposal = early(Promise.resolve(app[Symbol.asyncDispose]()));
       const done = watch(disposal);
-      expect(seen.map((signal) => signal.aborted)).toEqual([true]);
+      expect(seen.map((signal) => signal.aborted)).toStrictEqual([true]);
       await tick(1000);
-      expect([done.isDone(), log]).toEqual([false, ['acquire db']]);
-      expect(app.shutdown.reason).toEqual(shutdownReason);
+      expect([done.isDone(), log]).toStrictEqual([false, ['acquire db']]);
+      expect(app.shutdown.reason).toStrictEqual(shutdownReason);
       expect(reasonOf(await building)).toHaveProperty('message', 'wire: disposed');
       work.resolve({ kind: 'ok', value: 1 });
       await disposal;
-      expect(log).toEqual(['acquire db', 'release db']);
+      expect(log).toStrictEqual(['acquire db', 'release db']);
     },
   );
 
@@ -222,7 +231,7 @@ describe('wire/background: the order of disposal', () => {
     expect(done.isDone()).toBe(false);
     await tick(1);
     await disposal;
-    expect(log).toEqual(['acquire db', 'release db']);
+    expect(log).toStrictEqual(['acquire db', 'release db']);
   });
 
   it('[WBG-16] a task that waits for the build of its wiring does not block the disposal', async () => {
@@ -236,7 +245,7 @@ describe('wire/background: the order of disposal', () => {
     const disposal = early(Promise.resolve(app[Symbol.asyncDispose]()));
     const done = watch(disposal);
     await tick(1000);
-    expect([done.isDone(), log, rs.getTimerCount()]).toEqual([
+    expect([done.isDone(), log, rs.getTimerCount()]).toStrictEqual([
       true,
       ['acquire db', 'release db'],
       0,
@@ -261,10 +270,10 @@ describe('wire/background: the order of disposal', () => {
     await tick();
     const disposal = early(Promise.resolve(app[Symbol.asyncDispose]()));
     await tick();
-    expect([(await building).kind, reported]).toEqual(['aborted', []]);
+    expect([(await building).kind, reported]).toStrictEqual(['aborted', []]);
     work.resolve({ kind: 'ok', value: 1 });
     await disposal;
-    expect([log, reported]).toEqual([['acquire db', 'release db'], ['cleanup bad']]);
+    expect([log, reported]).toStrictEqual([['acquire db', 'release db'], ['cleanup bad']]);
   });
 
   it('[WBG-18] without disposal, a build that fails or is left releases its values while work runs', async () => {
@@ -287,7 +296,7 @@ describe('wire/background: the order of disposal', () => {
     await tick();
     await caller[Symbol.asyncDispose]();
     expect(reasonOf(await leaving)).toBe(caller.shutdown.reason);
-    expect(log).toEqual(['acquire a', 'release a', 'acquire b', 'release b']);
+    expect(log).toStrictEqual(['acquire a', 'release a', 'acquire b', 'release b']);
     const stop = wire({ a: () => 1 });
     const stopped = wire({ db: () => acquire(log, 'c'), slow: blocked }, { signal: stop.shutdown });
     stopped.waitUntil(work.promise);
@@ -295,7 +304,7 @@ describe('wire/background: the order of disposal', () => {
     await tick();
     await stop[Symbol.asyncDispose]();
     expect(reasonOf(await waiting)).toBe(stop.shutdown.reason);
-    expect(log.slice(4)).toEqual(['acquire c', 'release c']);
+    expect(log.slice(4)).toStrictEqual(['acquire c', 'release c']);
     work.resolve({ kind: 'ok', value: 1 });
     await Promise.all(
       [failing, left, stopped].map(async (wiring) => wiring[Symbol.asyncDispose]()),
@@ -314,7 +323,7 @@ describe('wire/background: the order of disposal', () => {
       const failures = works.map((_work, index) => new Error(`task ${index}`));
       const sink: (work: Work) => unknown = app.waitUntil;
       const returned = new Set(works.map((work) => sink(work.promise)));
-      expect([...returned]).toEqual([undefined]);
+      expect([...returned]).toStrictEqual([undefined]);
       expect(Reflect.has(app, 'size')).toBe(false);
       const disposal = early(dispose());
       const done = watch(disposal);
@@ -327,8 +336,8 @@ describe('wire/background: the order of disposal', () => {
       await disposal;
       endWith(app, { kind: 'ok', value: 1 });
       const seen = new Set(reported);
-      expect([reported.length, seen.size]).toEqual([2000, 2000]);
-      expect(failures.filter((failure) => !seen.has(failure))).toEqual([]);
+      expect([reported.length, seen.size]).toStrictEqual([2000, 2000]);
+      expect(failures.filter((failure) => !seen.has(failure))).toStrictEqual([]);
     },
   );
 
@@ -342,14 +351,14 @@ describe('wire/background: the order of disposal', () => {
       const disposal = early(dispose());
       const done = watch(disposal);
       await tick(60_000);
-      expect([done.isDone(), log, app.shutdown.aborted]).toEqual([
+      expect([done.isDone(), log, app.shutdown.aborted]).toStrictEqual([
         false,
         ['acquire db'],
         deadline === 100,
       ]);
       rescue.resolve(undefined);
       await disposal;
-      expect(log).toEqual(['acquire db', 'release db']);
+      expect(log).toStrictEqual(['acquire db', 'release db']);
     },
   );
 });

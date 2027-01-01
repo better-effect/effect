@@ -39,7 +39,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/settle-sync.ts`           | `settleSync`                      | a, e       |
 | `src/run.ts`                   | `run`                             | a          |
 | `src/run-main.ts`              | `runMain`                         | a, b, c, e |
-| `src/airlock.ts`               | `airlock`                         | a, e       |
+| `src/airlock.ts`               | `airlock`                         | a, b, e    |
 | `src/airlock-sync.ts`          | `airlockSync`                     | e          |
 | `src/scope.ts`                 | `scope`                           | a, b, c, f |
 | `src/panic.ts`                 | `panic`                           | a          |
@@ -54,6 +54,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | File                           | Declaration        | Primitive               | Count | Reason | Why                                                                                                       |
 | ------------------------------ | ------------------ | ----------------------- | ----- | ------ | --------------------------------------------------------------------------------------------------------- |
 | `src/airlock.ts`               | `airlock`          | `try`                   | 1     | e      | catches whatever the foreign call throws and classifies it into a typed failure or a defect               |
+| `src/airlock.ts`               | `airlock`          | `Promise.resolve`       | 1     | e      | makes one promise of the foreign value or thenable before the abort wait races it                         |
 | `src/defaults.ts`              | `DEFAULT_SIGNAL`   | `new AbortController`   | 1     | b      | the shared signal that never aborts, used when no caller signal exists                                    |
 | `src/clock.ts`                 | `DEFAULT_CLOCK`    | `Date.now`              | 1     | c      | the real clock reads the host wall time                                                                   |
 | `src/clock.ts`                 | `sleepOnce`        | `.addEventListener`     | 1     | b      | one host timer listens to the abort signal so an abort stops the wait                                     |

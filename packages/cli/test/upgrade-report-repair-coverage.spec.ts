@@ -122,6 +122,7 @@ describe('rule 2: the Generated section follows what this run generated', () => 
     });
     expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
     expect(out.report.generated.helpers).toStrictEqual(['src/migrated/flip.ts']);
+    expect(out.report.generated.policies).toBe('src/policies.ts');
     expect(await exists(out.dir, 'src/migrated/log.ts')).toBe(false);
     const byKey = new Map(sitesOf(out).map((s) => [s.from.module, s.to]));
     expect(byKey.get('Effect.tryPromise')).toMatchObject({

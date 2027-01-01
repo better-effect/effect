@@ -34,8 +34,10 @@ export type GeneratedModuleId =
   | 'src/migrated/duration.ts'
   | 'src/migrated/log.ts'
   | 'src/migrated/hash-ring.ts'
+  | 'src/migrated/sse.ts'
   | 'src/migrated/event-log.ts'
   | 'src/migrated/bun-sqlite.ts'
+  | 'src/migrated/pool.ts'
   | 'src/migrated/entity-registry.ts'
   | 'airlocks/lambda.ts'
   | 'airlocks/main.ts'
@@ -45,9 +47,11 @@ export type GeneratedModuleId =
   | 'airlocks/mysql.ts'
   | 'airlocks/sqlite.ts'
   | 'airlocks/mssql.ts'
+  | 'airlocks/transaction-guard.ts'
   | 'airlocks/kysely.ts'
   | 'airlocks/drizzle.ts'
-  | 'airlocks/fs.ts';
+  | 'airlocks/fs.ts'
+  | 'airlocks/policies.ts';
 
 export interface GeneratedFile {
   readonly module: GeneratedModuleId;

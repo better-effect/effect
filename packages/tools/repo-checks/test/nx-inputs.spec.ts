@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { expandInputs, redundantInputs, watches } from './support/nx-input-coverage.ts';
@@ -9,6 +9,12 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const ROOT = '{workspaceRoot}';
 const WORKFLOW_DIRECTORY = '.github/workflows';
 const ACTION_FILE = '.github/actions/setup/action.yml';
+const ROOT_FILES: readonly string[] = [
+  '.gitattributes',
+  '.jscpd.json',
+  '.oxfmtrc.json',
+  '.tool-versions',
+];
 const GROUP_PREFIX = 'test-';
 const NO_PACKAGES_GROUPS: readonly string[] = ['test-pr-process'];
 const EVERY_GROUP: readonly string[] = [
@@ -100,6 +106,15 @@ describe('[nx-inputs] tools test group cache inputs', () => {
     expect(lacking).toStrictEqual([]);
   });
 
+  it('[NXI-3423-1] [regression] the process group watches the pick sources at both depths', () => {
+    const inputs = effective('test-pr-process');
+    const sources = [
+      'ze-factory/support/pick/src/choose.ts',
+      'ze-factory/support/pick/src/airlocks/gh.ts',
+    ];
+    expect(sources.filter((file) => !watches(inputs, file))).toStrictEqual([]);
+  });
+
   it('[nx-inputs] every name a group input uses is a named input that exists', () => {
     const raw = groupNames.flatMap((name) => unknownNames(inputsOf(targets[name]) ?? []));
     expect(raw.filter((entry) => !Object.hasOwn(named, entry))).toStrictEqual([]);
@@ -123,6 +138,7 @@ describe('[nx-inputs] tools test group cache inputs', () => {
   });
 
   it('[nx-inputs] every group inputs list is well formed', () => {
+    expect(groupNames).not.toHaveLength(0);
     for (const name of groupNames) {
       const inputs = inputsOf(targets[name]) ?? [];
       expect(field(targets[name], 'cache')).not.toBe(false);
@@ -173,6 +189,14 @@ describe('[nx-inputs] tools test group cache inputs', () => {
 
   it('[nx-inputs] [regression] every group watches the setup action of the CI workflow', () => {
     const unwatched = groupNames.filter((name) => !watches(effective(name), ACTION_FILE));
+    expect(unwatched).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] [regression] every group watches the root config files that specs read', () => {
+    expect(ROOT_FILES.filter((file) => !existsSync(path.join(REPO_ROOT, file)))).toStrictEqual([]);
+    const unwatched = ROOT_FILES.filter(
+      (file) => !groupNames.every((name) => watches(effective(name), file)),
+    );
     expect(unwatched).toStrictEqual([]);
   });
 

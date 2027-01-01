@@ -1,8 +1,17 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
-import { causeOf, DEFAULT_SIGNALS, NamedError, op, panic, runMain } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
+import {
+  causeOf,
+  DEFAULT_SIGNALS,
+  NamedError,
+  op,
+  panic,
+  run,
+  runMain,
+  settle,
+  settleSync,
+} from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 import { nodeIo } from './node-host.ts';
 import { workingDirectory, writeStderr } from './airlocks/process.ts';
 import { commandLineArgs, entryPath } from './process-info.ts';
@@ -15,6 +24,7 @@ import type { DetectEnv } from './polish/launchers.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs } from './upgrade/args.ts';
 import { upgrade } from './upgrade.ts';
+import { runPlan } from './upgrade/plan.ts';
 import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { projectBenchSummary } from './report-project-benches.ts';
 
@@ -26,7 +36,7 @@ export const USAGE = `Usage: better-effect <command> [options]
 
 Commands:
   upgrade   migrate Effect code to better-effect
-              [--only <glob>] [--no-bench] [--report-dir <dir>]
+              [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]
   check     verify a migrated tree
               [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]
 
@@ -46,6 +56,9 @@ const runCheck = (args: readonly string[], io: Io): Op<ExitCode> =>
     const ask = io.ask;
     const hooks = {
       check: childCheck,
+      warn: (line: string) => {
+        io.err(`${line}\n`);
+      },
       ...(ask === undefined ? {} : { interaction: { interactive: io.interactive === true, ask } }),
     };
     const outcome = await ctx.use(runCheckCommand(args, project, io, hooks));
@@ -63,6 +76,14 @@ const runUpgrade = (args: readonly string[], io: Io): Op<ExitCode> =>
       return ExitCode.USAGE;
     }
     const { polishHarness, ...options } = parsed.options;
+    if (options.plan !== undefined) {
+      const planned = await ctx.use(
+        runPlan({ ...options, cwd: io.cwd }, io, options.plan, { signal: ctx.signal }),
+      );
+      if (planned.exitCode === ExitCode.OK) io.out(planned.text);
+      else io.err(planned.text);
+      return planned.exitCode;
+    }
     const chosen =
       polishHarness === undefined
         ? undefined
@@ -98,10 +119,15 @@ export function reportLines(report: string): readonly string[] {
 }
 
 const summaryOf = (code: ExitCode, reportDir: string, io: Io): Op<string> =>
-  op('summaryOf')(async (): Promise<string> => {
-    const read = await attempt(async () =>
-      reportLines(await io.fs.readText(join(io.cwd, reportDir, 'report.json'))),
+  op('summaryOf')(async (ctx): Promise<string> => {
+    const read = await ctx.use(
+      settle(
+        op('readReportLines')(async () =>
+          reportLines(await io.fs.readText(join(io.cwd, reportDir, 'report.json'))),
+        ),
+      ),
     );
+    if (read.kind === 'aborted') return panic(read.reason);
     const lines = [
       `better-effect upgrade: exit code ${String(code)}`,
       ...(read.kind === 'ok' ? read.value : [NO_REPORT_LINE]),
@@ -136,21 +162,28 @@ const UNSHOWABLE_REJECTION = 'the rejection value cannot be turned into text';
 
 class CommandFailed extends NamedError('CommandFailed')<{ readonly code: number }> {}
 
+async function awaited(pending: Promise<number>): Promise<Result<number, never>> {
+  return run(op('awaitExitCode')(async () => await pending));
+}
+
+function reportSafely(report: (text: string) => void, text: string): Result<void, never> {
+  return settleSync(() => {
+    report(`${INTERNAL_ERROR_PREFIX}${text}\n`);
+  });
+}
+
 export const exitCodeOf = (pending: Promise<number>, report: (text: string) => void): Op<number> =>
   op('exitCodeOf')(async (ctx): Promise<number> => {
-    const settled = await attempt(async () => await pending);
+    const settled = await awaited(pending);
     if (settled.kind === 'ok') {
       return settled.value;
     }
     const error = causeOf(settled);
     if (ctx.signal.aborted && error === ctx.signal.reason) return panic(error);
-    const detail = await attempt(() =>
+    const detail = settleSync(() =>
       error instanceof Error ? (error.stack ?? error.message) : String(error),
     );
-    await attempt(() => {
-      const text = detail.kind === 'ok' ? detail.value : UNSHOWABLE_REJECTION;
-      report(`${INTERNAL_ERROR_PREFIX}${text}\n`);
-    });
+    reportSafely(report, detail.kind === 'ok' ? detail.value : UNSHOWABLE_REJECTION);
     return ExitCode.INTERNAL;
   });
 

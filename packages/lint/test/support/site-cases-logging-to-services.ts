@@ -138,6 +138,18 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-run',
+    messageId: 'autoPluginImport',
+    code: "import { it } from '@effect/vitest';\nit('adds', () => {});",
+    filename: 'src/sample.test.ts',
+  },
+  {
+    rule: 'migrate-run',
+    messageId: 'autoPluginTest',
+    code: "import { it } from '@effect/vitest';\nit.effect('adds', () => program);",
+    filename: 'src/sample.test.ts',
+  },
+  {
+    rule: 'migrate-run',
     messageId: 'autoRun',
     code: "import { Cause, Effect, Exit } from 'effect';\nexpect(await Effect.runPromise(p)).toBe(1);",
     filename: 'src/sample.test.ts',

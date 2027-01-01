@@ -1397,6 +1397,9 @@ importers:
       '@better-effect/zf-job-contract':
         specifier: workspace:*
         version: link:../../contracts/job
+      '@better-effect/zf-job-heal':
+        specifier: workspace:*
+        version: link:../../jobs/heal
       '@better-effect/zf-job-main-care':
         specifier: workspace:*
         version: link:../../jobs/main-care
@@ -2113,6 +2116,31 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/jobs/heal:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
   ze-factory/jobs/main-care:
     dependencies:
       '@better-effect/kernel':
@@ -2168,6 +2196,9 @@ importers:
       '@better-effect/tools-process-docs':
         specifier: workspace:*
         version: link:../../support/process-docs
+      '@better-effect/zf-claims':
+        specifier: workspace:*
+        version: link:../../domain/claims
       '@better-effect/zf-job-contract':
         specifier: workspace:*
         version: link:../../contracts/job
@@ -2221,6 +2252,24 @@ importers:
       '@better-effect/zf-testkit':
         specifier: workspace:*
         version: link:../../support/testkit
+
+  ze-factory/support/dependency-audit:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../../../packages/tools/entry
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
 
   ze-factory/support/pick:
     dependencies:

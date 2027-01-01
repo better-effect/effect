@@ -24,6 +24,7 @@
     "@better-effect/zf-harness-opencode": "workspace:*",
     "@better-effect/zf-job-close-finished": "workspace:*",
     "@better-effect/zf-job-contract": "workspace:*",
+    "@better-effect/zf-job-heal": "workspace:*",
     "@better-effect/zf-job-main-care": "workspace:*",
     "@better-effect/zf-job-polish": "workspace:*",
     "@better-effect/zf-job-pr-care": "workspace:*",

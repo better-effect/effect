@@ -139,20 +139,60 @@ describe('[upgrade]', () => {
     expect(record(w).notes.join('\n')).toContain('boom in repair');
   });
 
-  it('[upgrade] a BenchError from the harness keeps its own exit code', async () => {
-    const f = fakes({ harnessError: new BenchError('runner/unknown', 2, 'unknown runner') });
+  it('[BEX-02] each bench code maps to its exit status and only a missing entry is recorded', async () => {
+    const edge = 'the bench failure text shared by every code';
+    const exits = [
+      ['entry/missing', 2],
+      ['package/unreadable', 2],
+      ['script/missing', 2],
+      ['runner/unknown', 2],
+      ['build/failed', 7],
+      ['output/unreadable', 7],
+      ['typecheck/no-diagnostics', 7],
+    ] as const;
+    const entryErrorOf = (report: unknown): unknown =>
+      fieldOf(fieldOf(report, 'harness'), 'entryError');
+    for (const [code, exitCode] of exits) {
+      const w = world();
+      const failure: Error = new BenchError(code, edge);
+      const f = fakes({ harnessError: failure });
+      const result = await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports));
+      expect(result).toBe(exitCode);
+      expect(record(w).exitCode).toBe(exitCode);
+      expect(record(w).notes.filter((note) => note.startsWith('harness: '))).toStrictEqual([
+        `harness: ${edge}`,
+      ]);
+      expect(entryErrorOf(worldJSON(w, 'be-migration/report.json'))).toBe(
+        code === 'entry/missing' ? edge : undefined,
+      );
+    }
+  });
+
+  it('[BEX-03] [regression] a plain error that carries a bench code and an exit code returns 7', async () => {
+    const foreign = new Error('foreign bench lookalike');
+    Object.assign(foreign, { code: 'entry/missing', exitCode: 2 });
+    const w = world();
+    const f = fakes({ harnessError: foreign });
+    expect(await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports))).toBe(7);
+    expect(record(w).exitCode).toBe(7);
     expect(
-      await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)),
-    ).toBe(2);
-    const g = fakes({ harnessError: new BenchError('build/failed', 7, 'build failed') });
-    expect(
-      await valueOfOp(upgrade({ ...BASE, bench: true, stages: g.stages }, world().ports)),
-    ).toBe(7);
+      fieldOf(fieldOf(worldJSON(w, 'be-migration/report.json'), 'harness'), 'entryError'),
+    ).toBeUndefined();
+  });
+
+  it('[BEX-04] a malformed bench error with the inherited key toString returns 7', async () => {
+    const malformed = Object.assign(new Error('inherited object key'), { code: 'toString' });
+    Object.setPrototypeOf(malformed, BenchError.prototype);
+    const w = world();
+    const f = fakes({ harnessError: malformed });
+    expect(await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports))).toBe(7);
+    expect(record(w).exitCode).toBe(7);
   });
 
   it('[upgrade] the worktree is removed even when the harness fails', async () => {
     const w = world();
-    const f = fakes({ harnessError: new BenchError('build/failed', 7, 'build failed') });
+    const failure: Error = new BenchError('build/failed', 'build failed');
+    const f = fakes({ harnessError: failure });
     await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports));
     expect(w.execCalls.some((c) => c.args.includes('worktree') && c.args.includes('remove'))).toBe(
       true,

@@ -614,7 +614,7 @@
       }
     },
     "docs-ci": {
-      "dependsOn": ["doc-samples", { "projects": ["recipes"], "target": "test" }],
+      "dependsOn": ["doc-samples", { "projects": ["recipes", "sql-pg"], "target": "test" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {

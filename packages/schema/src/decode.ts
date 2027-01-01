@@ -1,6 +1,6 @@
 import { map, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { guarded } from './airlocks/guard.ts';
+import { validatedBySchema } from './airlocks/guard.ts';
 import { assertStandard, parseError } from './internal.ts';
 import type { ParseError } from './parse-error.ts';
 import type { InferOutput, StandardSchema } from './types.ts';
@@ -19,7 +19,7 @@ export function decode<S extends StandardSchema>(schema: S): Decoder<InferOutput
   assertStandard(schema, 'decode');
   return (input) => {
     const validated = op<{ errors: ParseError }>('decode')(async (ctx) => {
-      const result = await ctx.use(guarded(async () => schema['~standard'].validate(input)));
+      const result = await ctx.use(validatedBySchema(schema, input));
       if (result.issues !== undefined) {
         return ctx.fail(parseError(result.issues));
       }

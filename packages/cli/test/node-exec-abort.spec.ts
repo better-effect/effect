@@ -2,17 +2,16 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { causeOf, op, panic, unreachable } from '@better-effect/core';
+import { causeOf, op, panic, run, unreachable } from '@better-effect/core';
 import { cancellation } from '@better-effect/kernel/internal';
 import type { Cancellation } from '@better-effect/kernel/internal';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { nodeExec, nodeFs, nodeGit } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
-import { hasFields, isBoolean, isNumber, isStringList, readJson } from './support/json-read.ts';
+import { hasFields, isBoolean, isNumber, isStringList, readJSON } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import { cleanupProjects, makeProject, readFileText } from './support/project.ts';
 import type { SignalExec, SignalGit, SignalOptions } from './support/signal-ports.ts';
@@ -82,7 +81,7 @@ async function appears(path: string): Promise<void> {
 }
 
 async function endingOf(call: () => Promise<unknown>): Promise<unknown> {
-  const result = await attempt(call);
+  const result = await run(op('endingOf')(call));
   return result.kind === 'ok' ? { resolved: result.value } : causeOf(result);
 }
 
@@ -243,6 +242,7 @@ async function abortedCodemod(
     'package.json': JSON.stringify({ name: 'sample' }),
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
     'src/index.ts': SOURCE,
+    'src/policies.ts': 'export const network = {} as const;\n',
   });
   const controller = cancellation();
   const ports: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit };
@@ -266,13 +266,13 @@ async function abortedCodemod(
   return {
     ending,
     source: await readFileText(project, 'src/index.ts'),
-    written: readJson(text, isStored, 'upgrade.json'),
+    written: readJSON(text, isStored, 'upgrade.json'),
   };
 }
 
 describe('upgrade abort with the Node ports', () => {
   it(
-    '[NEA-12] a git status that fails after the abort counts as rewritten files',
+    '[NEA-12] [regression] a git status that fails after the abort counts as rewritten files',
     async () => {
       const { ending, source, written } = await abortedCodemod(
         (project, flag, stop) => async (_options, ports) => {
@@ -293,7 +293,7 @@ describe('upgrade abort with the Node ports', () => {
   );
 
   it(
-    '[NEA-13] a git status that succeeds with no output after the abort records no rewritten files',
+    '[NEA-13] [regression] a git status that succeeds with no output after the abort records no rewritten files',
     async () => {
       const { ending, source, written } = await abortedCodemod(
         (_project, _flag, stop) => async () => {

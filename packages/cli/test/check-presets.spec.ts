@@ -232,6 +232,19 @@ describe('check: presets by Effect in scope', () => {
   );
 
   it(
+    '[CP-2780-1] [regression] an Effect import that stands only inside a string leaves the project on strict',
+    async () => {
+      const result = await inProject({
+        'src/doc.ts': `export const doc = "import { Schedule } from 'effect/Schedule';";\n`,
+      });
+      expect(result.presets).toStrictEqual(STRICT_ONLY);
+      expect(result.progress.filesWithEffect).toBe(0);
+      expect(ruleNames(result)).not.toContain('@better-effect/no-effect-import');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
     '[CP-03] effect in package.json dependencies without an import runs strict only',
     async () => {
       const result = await inProject({ 'src/race.ts': RACE_SOURCE }, NO_FLAGS, EFFECT_PACKAGE);
@@ -400,7 +413,7 @@ describe('check: presets by Effect in scope', () => {
     expect(mergedLevels({ configs: 'none' }, BOTH).size).toBe(0);
   });
 
-  it('[CP-05] mergedLevels reads the real plugin: 61 shared plugin rules, none with different levels, eleven strict-only rules', async () => {
+  it('[CP-05] mergedLevels reads the real plugin: 62 shared plugin rules, none with different levels, twelve strict-only rules', async () => {
     const plugin = await loadDefaultPlugin();
     const known = Object.keys(plugin.rules ?? {});
     const asRuns = (levels: ReadonlyMap<string, PresetLevel>): readonly string[] =>
@@ -417,7 +430,7 @@ describe('check: presets by Effect in scope', () => {
     const migrateRuns = asRuns(migrate);
     const strictRuns = asRuns(strict);
     const shared = migrateRuns.filter((name) => strictRuns.includes(name));
-    expect(shared).toHaveLength(61);
+    expect(shared).toHaveLength(62);
     expect(shared.filter((name) => migrate.get(name) !== strict.get(name))).toStrictEqual([]);
     expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual([
       'no-effect-import',
@@ -435,9 +448,10 @@ describe('check: presets by Effect in scope', () => {
       'no-unbounded-capacity',
       'no-unlisted-secret',
       'no-untyped-failure',
+      'prefer-zod-mini',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(75);
+    expect(asRuns(both)).toHaveLength(77);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]

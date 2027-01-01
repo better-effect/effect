@@ -9,7 +9,7 @@ Usage: better-effect <command> [options]
 
 Commands:
   upgrade   migrate Effect code to better-effect
-              [--only <glob>] [--no-bench] [--report-dir <dir>]
+              [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]
   check     verify a migrated tree
               [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]
 
@@ -19,7 +19,7 @@ Options:
 
 The upgrade command migrates Effect code and writes a migration report.
 
-Ctrl+C (SIGINT) or SIGTERM stops `upgrade` cleanly: it removes the temporary worktree and writes the abort record to `be-migration/upgrade.json`, or to `upgrade.json` in the folder of `--report-dir`. The process then exits with 130 for SIGINT and 143 for SIGTERM. A second SIGINT or SIGTERM ends the process at once, so the cleanup can stay incomplete.
+Ctrl+C (SIGINT) or SIGTERM stops a normal `upgrade` cleanly: it removes the temporary worktree and writes the abort record to `be-migration/upgrade.json`, or to `upgrade.json` in the folder of `--report-dir`. The process then exits with 130 for SIGINT and 143 for SIGTERM. A second SIGINT or SIGTERM ends the process at once, so the cleanup can stay incomplete. A `--plan` preview removes its temporary copy and writes nothing in the project.
 
 The check command verifies a migrated tree.
 
@@ -31,7 +31,9 @@ Run it in the root folder of the project. It rewrites the Effect code, installs 
 pnpm exec better-effect upgrade
 ```
 
-It starts only with a clean git tree, a `package.json`, a lockfile and a Node version that `engines.node` allows. Otherwise it stops with exit code 6 and changes no file.
+It starts only with a clean git tree, a `package.json`, a lockfile and a Node version that `engines.node` allows. Otherwise it stops with exit code 6 and changes no file. The clean-tree check does not apply to `--plan`, which includes uncommitted and untracked files.
+
+A project can bring its own package without a flag. When the migrated code imports `zod/mini` and the project already declares `zod`, for example at `^3.25.0`, `upgrade` keeps that range and adds no second copy. The report then has the mode `byo`, and its dependencies section has the line `Bring your own: validator zod ^3.25.0`.
 
 ### `--only <glob>`
 
@@ -69,6 +71,22 @@ Writes the report to this folder of the project. The default is `be-migration`. 
 
 ```sh
 pnpm exec better-effect upgrade --report-dir reports/migration
+```
+
+### `--plan`
+
+Prints the files, sites, groups, packages, generated paths and notes of an upgrade, and leaves the project unchanged. The preview runs the same stages on a temporary copy. It skips install, the benchmark, repair, check, format, polish and harness. It does not start a formatter, and it does not import an rslib config. A dirty tree, including untracked files, is included. Reports written on the copy stay out of the preview. When the copy would change `.gitignore`, a note says that upgrade leaves that file unchanged if a pattern already ignores `be-check.jsonl`.
+
+```sh
+pnpm exec better-effect upgrade --plan
+```
+
+### `--json`
+
+Prints that same preview as one JSON object. Use it only with `--plan`. The keys, in order, are `files`, `sites`, `groups`, `packages`, `generated` and `notes`.
+
+```sh
+pnpm exec better-effect upgrade --plan --json
 ```
 
 ## upgrade: the lines of the migration report
@@ -110,6 +128,10 @@ Applies the mechanical fixes, then checks the project. Add file names to limit t
 pnpm exec better-effect check --fix src/orders/load.ts
 ```
 
+In a pnpm workspace, the agent cannot reliably run lint and tests in its isolated checkout. When the project folder or a folder above it, up to the root of the Git repository, has a `pnpm-workspace.yaml`, the command says so on stderr before it starts the agent, and the agent gets the same text with its findings. After the run, review the changes and run lint and tests for the changed files in your installed project.
+
+When the command drops a batch because it changed a file outside the scope, the DOGFOOD line has a `dropped=` field before `presets=`. The value is a quoted text with the batch number, the reason and the path, such as `dropped="batch 1: outside the scope: tools/project.json"`. Each dropped batch adds one field.
+
 ### `--yes`
 
 Applies the mechanical fixes without the question. The flag needs `--fix`.
@@ -136,20 +158,45 @@ The `N of M files still use Effect` count is the number of files that import Eff
 
 The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, no `.d.ts`, no `node_modules`, `dist`, `build`, `out`, `coverage`, `be-migration`, `out-tsc` or `*.be-probe.ts`). It reads `from 'effect'`, `import('effect')`, `require('effect')` and the `effect/*` and `@effect/*` forms. Registry forms such as `npm:effect@4/Schedule` and `jsr:@effect/platform@^4/Http` are also recognized. Limits:
 
+- An Effect import written as text inside a comment or a string literal does not count.
 - A file in a skipped folder is not scanned, although the lint run may still read it.
 - An import that the pattern cannot see, such as a computed `require`, does not count.
+
+## check: which rules did not run
+
+`check` runs the rules of its presets only. A clean summary does not say that the rules of your own lint configs pass. In the `text` format, `check` and `check --fix` name the rules that your configs turn on and that the presets do not hold:
+
+```text
+rules of eslint.config.mjs that check did not run (2): no-var, radix
+```
+
+The line names each config file, the count and the sorted rule ids. It is left out when no such rule remains. With the agent step, it stands right before the `DOGFOOD` line. These rules add nothing to the findings, are not fixed and do not change the exit code. The `json` and `agent` formats skip rule discovery and ESLint config execution. They omit this line. The CK-04 check still reads root config files as text in every format.
+
+When the list can be incomplete, a warning comes first:
+
+```text
+warning: check does not expand extends or categories in .oxlintrc.json. The list of rules it did not run may be incomplete.
+```
+
+A config that cannot be read gives one warning with the cause, for example `warning: check could not read the ESLint config: config is broken`. The rules of the other config are still named.
+
+Which rules are read:
+
+- ESLint: for each file in scope, ESLint finds its config, also in a parent folder, and calculates the rules of the file. Loading a config runs its code, so run `check` in the `text` format only in a workspace that you trust.
+- oxlint: only `.oxlintrc.json` in the root folder of the project, as strict JSON. A comment in the file gives a warning. The rules of the top level and of every override are counted together, so a listed rule can apply to other files than the ones in scope.
+- `extends` is not expanded, and neither are categories, including the default categories. The warning is left out only when the config has no `extends`, sets `correctness` off and turns on no other category.
+- A rule that only a separate check turns on, and that no config of the project declares, is not named.
 
 ## check: airlocks and their templates
 
 The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the id of the template, such as `airlocks/http.ts`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
 
-`better-effect check` compares the code of each airlock that has this line with the latest template. A difference is one warning, `be/airlock-differs-from-template`. It names the file, the version it came from, the latest version, and a command that prints the difference. The warning does not change the exit code. The file is yours: check never overwrites it with the template.
+`better-effect check` compares the code of each airlock that has this line with the latest template. A difference is one warning, `be/airlock-differs-from-template`. It names the file, the version it came from and the latest version. The warning does not change the exit code. The file is yours: check never overwrites it with the template.
 
 - The compare ignores the version line, white space between tokens, semicolons (not those in the head of a `for`), commas between items, the kind of quote of a string, a leading `|` of a union, redundant parentheses, the import style and the import extension.
 - The compare ignores comments too, also a directive such as `@ts-expect-error`. An edit of a comment alone is not reported.
 - A file with no version line is not compared. Delete the line to stop the compare. This also allows `check --fix` to edit the file.
 - `check --fix` applies no mechanical fix to an airlock that has the line. The agent step can edit the file.
-- The command in the warning needs `@better-effect/cli` in the project.
 - `--format=json` and `--format=agent` print no warnings. The file `be-check.jsonl` holds them for every format.
 
 ## check --fix: mechanical fixes

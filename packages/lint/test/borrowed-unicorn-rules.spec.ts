@@ -3,8 +3,9 @@ import { Linter } from 'eslint';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, configs } from '../src/presets.ts';
-import type { BorrowedRule } from '../src/presets.ts';
+import { configs } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
+import type { BorrowedRule } from '../src/presets/borrowed.ts';
 import { PRESET_NAMES } from './support/preset-rows.ts';
 import { CLEAN_CODE, UNICORN_SAMPLES } from './support/unicorn-samples.ts';
 

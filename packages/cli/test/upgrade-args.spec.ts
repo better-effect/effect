@@ -20,8 +20,21 @@ describe('[upgrade args]', () => {
     });
   });
 
-  it('[upgrade args] only the three public flags are read', () => {
+  it('[upgrade args] only the public flags are read', () => {
     const parsed = parseUpgradeArgs(['--only', 'src/**', '--no-bench', '--report-dir', 'out']);
+    expect(parseUpgradeArgs(['--plan', '--json'])).toStrictEqual({
+      kind: 'ok',
+      options: {
+        plan: 'json',
+        install: true,
+        bench: true,
+        reportDir: 'be-migration',
+        timeout: 'wait-for-cleanup',
+        airlockTransient: 'preserve',
+        importStyle: 'packages',
+        allowNodeMismatch: false,
+      },
+    });
     expect(parsed).toStrictEqual({
       kind: 'ok',
       options: {
@@ -52,7 +65,7 @@ describe('[upgrade args]', () => {
     it(`[AC3] the removed flags ${JSON.stringify(args)} are an unknown option that lists the valid ones`, () => {
       expect(parseUpgradeArgs(args)).toStrictEqual({
         kind: 'invalid',
-        message: `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]`,
+        message: `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]`,
       });
     });
   }
@@ -61,7 +74,7 @@ describe('[upgrade args]', () => {
     expect(parseUpgradeArgs(['--frobnicate'])).toStrictEqual({
       kind: 'invalid',
       message:
-        'Unknown option: --frobnicate. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]',
+        'Unknown option: --frobnicate. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]',
     });
   });
 

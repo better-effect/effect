@@ -95,7 +95,7 @@ describe('wire/provisional-release', () => {
     expect(shared.live).toBe(true);
     expect(count(log, 'release shared')).toBe(0);
     await app[Symbol.asyncDispose]();
-    expect(log.filter((line) => line.startsWith('release '))).toEqual([
+    expect(log.filter((line) => line.startsWith('release '))).toStrictEqual([
       'release middle',
       'release shared',
     ]);
@@ -179,7 +179,7 @@ describe('wire/provisional-release', () => {
     throwGate.resolve();
     await flushAll(FLUSHES);
     expect(log).toContain('release start');
-    expect(seen).toEqual({ aborted: true, reason: boom });
+    expect(seen).toStrictEqual({ aborted: true, reason: boom });
     expect(defectOf(await pending)).toBe(boom);
     const disposing = watch(Promise.resolve(app[Symbol.asyncDispose]()));
     await flushAll(FLUSHES);
