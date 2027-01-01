@@ -3,8 +3,23 @@ import { waitOrAbort } from '../src/internal/abort-wait.ts';
 import { abortController } from './support/abort-controller.ts';
 import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
-import { early, flushAll } from './support/ops.ts';
+import { early, flushAll, throwNow } from './support/ops.ts';
 import { observe } from './support/probes.ts';
+import { collectUnhandled } from './support/unhandled.ts';
+
+async function watchLateRejection(wait: typeof waitOrAbort): Promise<unknown[]> {
+  const controller = abortController();
+  const work = deferred<string>();
+
+  return collectUnhandled(async () => {
+    const waiting = early(wait(work.promise, controller.signal));
+    controller.abort('stop');
+    await expect(waiting).rejects.toBe('stop');
+
+    work.reject(new Error('too late'));
+    await flushAll();
+  });
+}
 
 describe('kernel/abort-wait', () => {
   it('[KAW-01] the work answers with no signal and with a signal that stays quiet', async () => {
@@ -49,22 +64,27 @@ describe('kernel/abort-wait', () => {
   });
 
   it('[KAW-05] work that fails after the abort is no unhandled rejection', async () => {
-    const unhandled: unknown[] = [];
-    const note = (reason: unknown): void => {
-      unhandled.push(reason);
-    };
-    const controller = abortController();
-    const work = deferred<string>();
-    process.on('unhandledRejection', note);
-    const waiting = early(waitOrAbort(work.promise, controller.signal));
-    controller.abort('stop');
-    await expect(waiting).rejects.toBe('stop');
+    const before = process.listeners('unhandledRejection');
 
-    work.reject(new Error('too late'));
-    await flushAll();
-    process.off('unhandledRejection', note);
+    expect(await watchLateRejection(waitOrAbort)).toStrictEqual([]);
+    expect(process.listeners('unhandledRejection')).toStrictEqual(before);
+  });
 
-    expect(unhandled).toStrictEqual([]);
+  it('[KAW-08] a wait that throws at once keeps its error and leaves no rejection listener', async () => {
+    const failure = new Error('wait threw');
+    const before = process.listeners('unhandledRejection');
+
+    await expect(watchLateRejection(() => throwNow(failure))).rejects.toBe(failure);
+    expect(process.listeners('unhandledRejection')).toStrictEqual(before);
+  });
+
+  it('[KAW-09] a failed assertion on the abort reason is seen and leaves no rejection listener', async () => {
+    const before = process.listeners('unhandledRejection');
+
+    await expect(
+      watchLateRejection(async () => Promise.reject(new Error('wrong reason'))),
+    ).rejects.toThrow('wrong reason');
+    expect(process.listeners('unhandledRejection')).toStrictEqual(before);
   });
 
   it('[KAW-06] an abort wins over work that fails right after it in the same turn', async () => {
