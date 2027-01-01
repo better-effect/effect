@@ -4,14 +4,13 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { BORDER_FOLDER } from '../kit/edges.ts';
 import { importedNames } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { childOf, listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_NETWORK_CALLS: readonly string[] = Object.freeze(['fetch', 'send', 'request']);
-
-export const AIRLOCK_DIR = 'airlocks';
 
 export const noInstantNetworkRetryRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -83,7 +82,7 @@ export const noInstantNetworkRetryRule: YagniRule = Object.freeze(
         if (core.isLocalAirlock(callee)) return true;
         if (callee['type'] !== 'Identifier') return false;
         const entry = imports.get(String(callee['name']));
-        return entry?.source.split('/').includes(AIRLOCK_DIR) === true;
+        return entry?.source.split('/').includes(BORDER_FOLDER) === true;
       };
 
       const isNetworkCall = (target: NodeRecord): boolean => {

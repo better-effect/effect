@@ -1,8 +1,8 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue/row-types.ts';
-import { BORDER_FOLDER } from './kit/airlock-border.ts';
 import type { YagniRule } from './kit/create-rule.ts';
+import { DEFAULT_EDGE_DIRS } from './kit/edges.ts';
 import { hostSafe } from './kit/host-safe.ts';
 import { tierOf } from './limits.ts';
 import { borrowed } from './presets/borrowed.ts';
@@ -42,7 +42,7 @@ export const PLUGIN_PREFIX = '@better-effect';
 
 const PLUGIN_VERSION = '0.1.0-alpha.0';
 const AIRLOCK_RULE = `${PLUGIN_PREFIX}/airlock-at-edges`;
-const RECIPE_FOLDER_OPTIONS = Object.freeze({ airlockDirs: Object.freeze([BORDER_FOLDER]) });
+const RECIPE_FOLDER_OPTIONS = Object.freeze({ airlockDirs: DEFAULT_EDGE_DIRS });
 const PRESET_RULE_OPTIONS: Readonly<Record<string, object>> = Object.freeze({
   [AIRLOCK_RULE]: RECIPE_FOLDER_OPTIONS,
   [`${PLUGIN_PREFIX}/prefer-zod-mini`]: Object.freeze({ validator: 'zod/mini' }),
