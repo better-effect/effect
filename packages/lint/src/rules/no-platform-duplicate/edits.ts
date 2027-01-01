@@ -1,6 +1,6 @@
 import { notImplemented } from '@better-effect/kernel';
 import type { Fix, Fixer, SourceCode } from '@oxlint/plugins';
-import { nodesOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 export function importRemoval(
@@ -24,9 +24,62 @@ export function importRemoval(
   return previous === undefined ? [start, end] : [rangeOf(previous)[1], end];
 }
 
-export const importRemovalFix: (
+interface ListCut {
+  readonly start: number;
+  readonly end: number;
+}
+
+function listCutOf(
+  declaration: NodeRecord,
+  specifier: NodeRecord,
+  sourceCode: SourceCode,
+): ListCut | undefined {
+  const all = nodesOf(declaration['specifiers']);
+  if (all[0]?.['type'] === 'ImportDefaultSpecifier' && all[1]?.['type'] === 'ImportSpecifier') {
+    const defaultSpecifier = all[0];
+    const namedSpecifier = all[1];
+    if (specifier === defaultSpecifier) {
+      const brace = sourceCode.getTokenBefore(asNode(namedSpecifier));
+      return brace?.value === '{'
+        ? { start: rangeOf(defaultSpecifier)[0], end: brace.range[0] }
+        : undefined;
+    }
+    if (specifier === namedSpecifier && all.length === 2) {
+      const source = childOf(declaration, 'source');
+      if (source === undefined) return undefined;
+      const from = sourceCode.getTokenBefore(asNode(source));
+      return from?.value === 'from'
+        ? { start: rangeOf(defaultSpecifier)[1], end: from.range[0] }
+        : undefined;
+    }
+  }
+  return undefined;
+}
+
+function importGap(sourceCode: SourceCode, declaration: NodeRecord, cut: ListCut): string {
+  let gap = ' ';
+  const comments = sourceCode
+    .getCommentsInside(asNode(declaration))
+    .filter((comment) => cut.start <= comment.range[0] && comment.range[1] <= cut.end);
+  const source = sourceCode.text.slice(cut.start, cut.end);
+  const lineEnding = source.includes('\r\n') ? '\r\n' : '\n';
+  for (const comment of comments) {
+    gap += sourceCode.text.slice(comment.range[0], comment.range[1]);
+    gap += comment.type === 'Line' ? lineEnding : ' ';
+  }
+  return gap;
+}
+
+export function importRemovalFix(
   declaration: NodeRecord,
   specifier: NodeRecord,
   sourceCode: SourceCode,
   fixer: Fixer,
-) => Fix | undefined = notImplemented;
+): Fix | undefined {
+  const cut = listCutOf(declaration, specifier, sourceCode);
+  if (cut !== undefined) {
+    return fixer.replaceTextRange([cut.start, cut.end], importGap(sourceCode, declaration, cut));
+  }
+  const range = importRemoval(declaration, specifier, sourceCode.text);
+  return fixer.removeRange([range[0], range[1]]);
+}
