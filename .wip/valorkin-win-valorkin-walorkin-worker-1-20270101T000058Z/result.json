@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20270101T000058Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan closes the finding of plan review round 7. A named child now takes the weakest protection of its own type and of each index signature that can reach its key. RED adds MSP-4590-16 to 20 to the saved spec. GREEN changes the same five lint modules.",
+  "verification": "Read: the issue body, the verdict of plan review round 7, the earlier answers with their scratch repairs, and inputs/diff.patch. inputs/plan-base-check.txt: exit 0 on the earlier body, no listed file changed on main. Base is f74500d5, as inputs/measurements.md names it. inputs/test-report-r1.md, on f9754fc9 with the scratch repair: eight specs exit 0, 117 tests pass (newest cases 3, protection 17, readonly 17, rule 14, fix 11, report 17, root 4, borrowed rows 34). inputs/test-report-r1-2.md, without the repair: MSP-4590-18 and 19 fail, 20 passes and has the regression tag. inputs/target-runs/r2-1-tools-changed-lint.log: exit 0, 12 files, 0 findings. inputs/target-runs/r2-2-tools-repo-checks-typecheck.log: exit 0. Criteria, each with its user scenario and expected result in the table of the plan: AC1 MS-4590-1, 3, 7, 16 and MSP-4590-1, 2, 6, 13, 19. AC2 MS-4590-2, 13, 17 and MSP-4590-11. AC3 MS-4590-8 to 10, 15 and MSP-4590-7 to 9, 14 to 17, 20. AC4 MS-4590-12 and MS-01 to 06. AC5 MS-4590-4, 9 and MSP-4590-3 to 5, 8, 12, 18. AC6 MS-4590-11 and MSP-4590-5, 13, 19. AC8 BR-1 and the four root tests. All of these passed with the repair. AC7 is not shown: pnpm check and CI did not run on the repair. Also not run: red-scope with the repeated block, tools:lint, the formatter, and lint and typecheck of MSP-4590-16 and 17.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
