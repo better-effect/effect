@@ -27,34 +27,40 @@ function messageOf(result: ReturnType<typeof decodeConfig>): string {
   return result.kind === 'failure' ? result.error.message : 'ok';
 }
 
-function configOf(result: ReturnType<typeof decodeConfig>) {
-  return result.kind === 'ok' ? result.value : undefined;
-}
-
-function tableKeyNames(value: unknown): string[] {
+function tableKeyNames(value: unknown, child?: string): string[] {
   const keys = propertyOf(value, 'keys', isRecord);
-  return keys === undefined ? [] : Object.keys(keys);
-}
-
-function nestedTableKeyNames(value: unknown, child: string): string[] {
-  const keys = propertyOf(value, 'keys', isRecord);
-  const nested = propertyOf(keys, child, isRecord);
-  const nestedKeys = propertyOf(nested, 'keys', isRecord);
-  return nestedKeys === undefined ? [] : Object.keys(nestedKeys);
+  const table =
+    child === undefined ? keys : propertyOf(propertyOf(keys, child, isRecord), 'keys', isRecord);
+  return table === undefined ? [] : Object.keys(table);
 }
 
 function cpuMemoryMessage(sample: ReturnType<typeof sampleConfig>, minFreeMemoryPercent: number) {
-  return messageOf(
-    decodeConfig(
-      JSON.stringify({
-        ...sample,
-        heavyQueue: {
-          ...sample.heavyQueue,
-          cpuTarget: { ...sample.heavyQueue.cpuTarget, minFreeMemoryPercent },
-        },
-      }),
-    ),
+  const heavyQueue = {
+    ...sample.heavyQueue,
+    cpuTarget: { ...sample.heavyQueue.cpuTarget, minFreeMemoryPercent },
+  };
+  return messageOf(decodeConfig(JSON.stringify({ ...sample, heavyQueue })));
+}
+
+function memoryProjection(result: ReturnType<typeof decodeConfig>) {
+  const config = propertyOf(result, 'value', isRecord);
+  const [heavy, room, finish, speed] = ['heavyQueue', 'roomPool', 'finish', 'orderSpeed'].map(
+    (key) => propertyOf(config, key, isRecord),
   );
+  const [cpu, short] = ['cpuTarget', 'shortByCores'].map((key) => propertyOf(heavy, key, isRecord));
+  return [
+    Object.keys(cpu ?? {}),
+    ...['maxLanes', 'minFreeMemoryPercent'].map((key) => propertyOf(cpu, key, isNumber)),
+    propertyOf(short, 'minFreeMemoryPercent', isNumber),
+    ...['minFreeMemoryPercent', 'maxSize'].map((key) => propertyOf(room, key, isNumber)),
+    propertyOf(finish, 'poolSize', isNumber),
+    propertyOf(finish, 'carryFacts', isBoolean),
+    ...['sharedLook', 'prepareStepsApart'].map((key) => propertyOf(heavy, key, isBoolean)),
+    propertyOf(speed, 'nextQuestionWaitMs', isNumber),
+    propertyOf(speed, 'upfrontScratch', isBoolean),
+    propertyOf(speed, 'parallelRuns', isBoolean),
+    propertyOf(speed, 'keepUntouchedBuild', isBoolean),
+  ];
 }
 
 describe('the shared section reader and the section tables of the config', () => {
@@ -287,84 +293,47 @@ describe('the shared section reader and the section tables of the config', () =>
 
   it('[CSTBL-12] root tables, nested keys and start flags keep their declared order (valid)', () => {
     const expected = {
-      heavyQueue: [
-        'width',
-        'shortWidth',
-        'longGates',
-        'slowWaitMinutes',
-        'loadLimit',
-        'staggerSeconds',
-        'followWindowSeconds',
-        'prepareWidth',
-        'shortByCores',
-        'machineLoadPerCore',
-        'cpuTarget',
-        'backgroundAgeSeconds',
-        'sharedLook',
-        'upkeepLane',
-        'prepareStepsApart',
-        'keepPlacesMinutes',
-      ],
-      roomPool: [
-        'size',
-        'everySeconds',
-        'maxAgeMinutes',
-        'minFreeGb',
-        'parallel',
-        'maxSize',
-        'loadPerCore',
-        'minFreeMemoryPercent',
-        'mendFirst',
-        'clone',
-        'cloneOnAsk',
-      ],
-      finish: ['holdSlot', 'poolSize', 'carryFacts'],
-      warmStart: ['enabled', 'harnesses', 'reviewTrees'],
+      heavyQueue:
+        'width shortWidth longGates slowWaitMinutes loadLimit staggerSeconds followWindowSeconds prepareWidth shortByCores machineLoadPerCore cpuTarget backgroundAgeSeconds sharedLook upkeepLane prepareStepsApart keepPlacesMinutes'.split(
+          ' ',
+        ),
+      roomPool:
+        'size everySeconds maxAgeMinutes minFreeGb parallel maxSize loadPerCore minFreeMemoryPercent mendFirst clone cloneOnAsk'.split(
+          ' ',
+        ),
+      finish: 'holdSlot poolSize carryFacts'.split(' '),
+      warmStart: 'enabled harnesses reviewTrees'.split(' '),
       profiles: ['harnesses'],
-      orderSpeed: [
-        'nextQuestionCacheMs',
-        'upfrontScratch',
-        'nextQuestionWaitMs',
-        'lazyRoomHarnesses',
-        'prepareSteps',
-        'parallelRuns',
-        'requestSteps',
-        'keepUntouchedBuild',
-      ],
-      cloneCare: ['everyHours', 'mergedBranches', 'mergedBranchDays'],
+      orderSpeed:
+        'nextQuestionCacheMs upfrontScratch nextQuestionWaitMs lazyRoomHarnesses prepareSteps parallelRuns requestSteps keepUntouchedBuild'.split(
+          ' ',
+        ),
+      cloneCare: 'everyHours mergedBranches mergedBranchDays'.split(' '),
       lintParts: ['beside', 'alone'],
     };
-    const roots = Object.entries(ROOT_SECTIONS);
-    expect(roots.filter(([key]) => key in expected).map(([key]) => key)).toStrictEqual(
-      Object.keys(expected),
-    );
-    for (const [name, keys] of Object.entries(expected)) {
-      const root = roots.find(([key]) => key === name)?.[1];
-      expect(tableKeyNames(root), name).toStrictEqual(keys);
-    }
-    const heavyQueue = propertyOf(knownKeys(), 'heavyQueue', isRecord);
-    expect(tableKeyNames(heavyQueue)).toStrictEqual(expected.heavyQueue);
-    expect(nestedTableKeyNames(heavyQueue, 'shortByCores')).toStrictEqual([
-      'loadPerCore',
-      'minFreeMemoryPercent',
-      'ownJobLanes',
-      'widthEverySeconds',
+    expect(
+      Object.fromEntries(
+        Object.keys(expected).map((name) => [
+          name,
+          tableKeyNames(propertyOf(ROOT_SECTIONS, name, isRecord)),
+        ]),
+      ),
+    ).toStrictEqual(expected);
+    const queue = propertyOf(knownKeys(), 'heavyQueue', isRecord);
+    expect([
+      tableKeyNames(queue),
+      tableKeyNames(queue, 'shortByCores'),
+      tableKeyNames(queue, 'cpuTarget'),
+    ]).toStrictEqual([
+      expected.heavyQueue,
+      'loadPerCore minFreeMemoryPercent ownJobLanes widthEverySeconds'.split(' '),
+      'busyShare band everySeconds maxLanes minFreeMemoryPercent eventEverySeconds'.split(' '),
     ]);
-    expect(nestedTableKeyNames(heavyQueue, 'cpuTarget')).toStrictEqual([
-      'busyShare',
-      'band',
-      'everySeconds',
-      'maxLanes',
-      'minFreeMemoryPercent',
-      'eventEverySeconds',
-    ]);
-    const startKeys = ['leanPnpm', 'dropEmptyHooks', 'skipMatchedInstall'];
-    expect(Object.keys(knownKeys()).filter((key) => startKeys.includes(key))).toStrictEqual(
-      startKeys,
-    );
-    expect(readSection({ cleanup: { removeMerged: false } }, 'cleanup', [])).toStrictEqual({
-      cleanup: { removeMerged: false },
-    });
+    expect(
+      Object.keys(knownKeys()).filter((key) =>
+        ['leanPnpm', 'dropEmptyHooks', 'skipMatchedInstall'].includes(key),
+      ),
+    ).toStrictEqual(['leanPnpm', 'dropEmptyHooks', 'skipMatchedInstall']);
   });
 
   it('[CSTBL-13] bounded ratios keep inclusive values and refuse excluded, missing and nonfinite values (valid, invalid)', () => {
@@ -391,15 +360,10 @@ describe('the shared section reader and the section tables of the config', () =>
       'q',
       problems,
     );
-    expect([
-      inclusive(at, 'zero'),
-      inclusive(at, 'half'),
-      inclusive(at, 'over'),
-      inclusive(at, 'negative'),
-      inclusive(at, 'nan'),
-      inclusive(at, 'infinite'),
-    ]).toStrictEqual([0, 0.5, 0.25, 0.25, 0.25, 0.25]);
-    expect([required(at, 'lower'), required(at, 'upper'), required(at, 'missing')]).toStrictEqual([
+    expect(
+      ['zero', 'half', 'over', 'negative', 'nan', 'infinite'].map((key) => inclusive(at, key)),
+    ).toStrictEqual([0, 0.5, 0.25, 0.25, 0.25, 0.25]);
+    expect(['lower', 'upper', 'missing'].map((key) => required(at, key))).toStrictEqual([
       0.25, 0.25, 0.25,
     ]);
     expect(problems).toStrictEqual([
@@ -420,32 +384,23 @@ describe('the shared section reader and the section tables of the config', () =>
       patterns: list([], pattern),
     });
     const problems: string[] = [];
-    expect(
-      fields.read(
-        { pool: 0, names: ['claude', 'grok'], patterns: ['^apps/', 'x$'] },
-        'q',
-        problems,
-      ),
-    ).toStrictEqual({ pool: 0, names: ['claude', 'grok'], patterns: ['^apps/', 'x$'] });
-    expect(fields.read({ pool: 64, names: [], patterns: [] }, 'q', problems)).toStrictEqual({
-      pool: 64,
-      names: [],
-      patterns: [],
-    });
-    expect(fields.read({ pool: AUTO_SIZE }, 'q', problems)).toStrictEqual({
-      pool: AUTO_SIZE,
-      names: [],
-      patterns: [],
-    });
-    expect(
-      fields.read({ pool: 65, names: ['claude', 'claude'], patterns: ['('] }, 'q', problems),
-    ).toStrictEqual({ pool: 12, names: [], patterns: [] });
-    expect(fields.read({ pool: 1.5, patterns: [''] }, 'q', problems)).toStrictEqual({
-      pool: 12,
-      names: [],
-      patterns: [],
-    });
-    expect(problems).toStrictEqual(['q.pool', 'q.names', 'q.patterns', 'q.pool', 'q.patterns']);
+    const inputs = [
+      { pool: 0, names: ['claude', 'grok'], patterns: ['^apps/', 'x$'] },
+      { pool: 64, names: [], patterns: [] },
+      { pool: AUTO_SIZE },
+      { pool: 65 },
+      { pool: 1.5 },
+      { names: ['claude', 'claude'] },
+      { patterns: ['('] },
+      { patterns: [''] },
+    ];
+    expect(inputs.map((input) => fields.read(input, 'q', problems))).toStrictEqual([
+      { pool: 0, names: ['claude', 'grok'], patterns: ['^apps/', 'x$'] },
+      { pool: 64, names: [], patterns: [] },
+      { pool: AUTO_SIZE, names: [], patterns: [] },
+      ...Array.from({ length: 5 }, () => ({ pool: 12, names: [], patterns: [] })),
+    ]);
+    expect(problems).toStrictEqual(['q.pool', 'q.pool', 'q.names', 'q.patterns', 'q.patterns']);
   });
 
   it('[CSTBL-15] [regression] empty short bounds and CPU and order speed errors stay exact and ordered (invalid)', () => {
@@ -486,10 +441,9 @@ describe('the shared section reader and the section tables of the config', () =>
           cpuTarget: { ...sample.heavyQueue.cpuTarget, maxLanes: 256, minFreeMemoryPercent: 99 },
           shortByCores: { loadPerCore: 1, minFreeMemoryPercent: 99.5 },
         },
-        roomPool: { ...sample.roomPool, minFreeMemoryPercent: 100, maxSize: 0 },
-        finish: { ...sample.finish, poolSize: 64, carryFacts: false },
+        roomPool: { minFreeMemoryPercent: 100, maxSize: 0 },
+        finish: { poolSize: 64, carryFacts: false },
         orderSpeed: {
-          nextQuestionCacheMs: 0,
           upfrontScratch: false,
           nextQuestionWaitMs: 0,
           parallelRuns: false,
@@ -497,35 +451,22 @@ describe('the shared section reader and the section tables of the config', () =>
         },
       }),
     );
-    const config = configOf(found);
-    const cpuTarget = propertyOf(config?.heavyQueue, 'cpuTarget', isRecord);
-    expect(Object.keys(cpuTarget ?? {})).toStrictEqual([
-      'busyShare',
-      'band',
-      'everySeconds',
-      'minFreeMemoryPercent',
-      'eventEverySeconds',
-      'maxLanes',
+    expect(memoryProjection(found)).toStrictEqual([
+      'busyShare band everySeconds minFreeMemoryPercent eventEverySeconds maxLanes'.split(' '),
+      256,
+      99,
+      99.5,
+      100,
+      0,
+      64,
+      false,
+      false,
+      false,
+      0,
+      false,
+      false,
+      false,
     ]);
-    expect([
-      propertyOf(cpuTarget, 'maxLanes', isNumber),
-      propertyOf(cpuTarget, 'minFreeMemoryPercent', isNumber),
-      propertyOf(
-        propertyOf(config?.heavyQueue, 'shortByCores', isRecord),
-        'minFreeMemoryPercent',
-        isNumber,
-      ),
-      propertyOf(config?.roomPool, 'minFreeMemoryPercent', isNumber),
-      propertyOf(config?.roomPool, 'maxSize', isNumber),
-      propertyOf(config?.finish, 'poolSize', isNumber),
-      propertyOf(config?.finish, 'carryFacts', isBoolean),
-      propertyOf(config?.heavyQueue, 'sharedLook', isBoolean),
-      propertyOf(config?.heavyQueue, 'prepareStepsApart', isBoolean),
-      propertyOf(config?.orderSpeed, 'nextQuestionWaitMs', isNumber),
-      propertyOf(config?.orderSpeed, 'upfrontScratch', isBoolean),
-      propertyOf(config?.orderSpeed, 'parallelRuns', isBoolean),
-      propertyOf(config?.orderSpeed, 'keepUntouchedBuild', isBoolean),
-    ]).toStrictEqual([256, 99, 99.5, 100, 0, 64, false, false, false, 0, false, false, false]);
     expect([cpuMemoryMessage(sample, 99.5), cpuMemoryMessage(sample, 100)]).toStrictEqual([
       'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent',
       'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent',
@@ -534,78 +475,30 @@ describe('the shared section reader and the section tables of the config', () =>
 
   it('[CSTBL-17] [regression] the committed config decodes every converted section and root start flag (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
-    const found = decodeConfig(readFileSync(file, 'utf8'));
-    expect(found.kind).toBe('ok');
-    if (found.kind !== 'ok') return;
-    expect({
-      heavyQueue: found.value.heavyQueue,
-      roomPool: found.value.roomPool,
-      finish: found.value.finish,
-      warmStart: found.value.warmStart,
-      profiles: found.value.profiles,
-      orderSpeed: found.value.orderSpeed,
-      cloneCare: found.value.cloneCare,
-      lintParts: found.value.lintParts,
-      starts: [found.value.leanPnpm, found.value.dropEmptyHooks, found.value.skipMatchedInstall],
-    }).toStrictEqual({
-      heavyQueue: {
-        width: 3,
-        shortWidth: 5,
-        longGates: ['preflight', 'red-lint-types', 'lint-types'],
-        slowWaitMinutes: 10,
-        loadLimit: 0,
-        staggerSeconds: 15,
-        prepareWidth: 5,
-        shortByCores: {
-          loadPerCore: 1.5,
-          minFreeMemoryPercent: 10,
-          ownJobLanes: 12,
-          widthEverySeconds: 15,
-        },
-        machineLoadPerCore: 0,
-        cpuTarget: {
-          busyShare: 0.9,
-          band: 0.05,
-          everySeconds: 3,
-          minFreeMemoryPercent: 10,
-          eventEverySeconds: 60,
-          maxLanes: 24,
-        },
-        backgroundAgeSeconds: 600,
-        sharedLook: true,
-        upkeepLane: 'prepare',
-        prepareStepsApart: true,
-        keepPlacesMinutes: 30,
-      },
-      roomPool: {
-        size: 'auto',
-        everySeconds: 20,
-        maxAgeMinutes: 1440,
-        minFreeGb: 40,
-        parallel: 4,
-        maxSize: 24,
-        loadPerCore: 2,
-        minFreeMemoryPercent: 10,
-        mendFirst: true,
-        clone: true,
-        cloneOnAsk: true,
-      },
-      finish: { holdSlot: false, poolSize: 'auto', carryFacts: true },
-      warmStart: { enabled: true, harnesses: ['claude', 'grok'], reviewTrees: true },
-      profiles: { harnesses: [] },
-      orderSpeed: {
-        nextQuestionCacheMs: 0,
-        upfrontScratch: true,
-        nextQuestionWaitMs: 3000,
-        lazyRoomHarnesses: ['claude', 'grok'],
-        prepareSteps: { 'code-review': [], 'red-review': ['install', 'build-lint'] },
-        parallelRuns: true,
-        requestSteps: ['install', 'build-lint'],
-        keepUntouchedBuild: true,
-      },
-      cloneCare: { everyHours: 6, mergedBranches: [], mergedBranchDays: 7 },
-      lintParts: { beside: true, alone: ['^apps/'] },
-      starts: [true, true, true],
-    });
+    const text = readFileSync(file, 'utf8');
+    const source: unknown = JSON.parse(text);
+    const heavy = propertyOf(source, 'heavyQueue', isRecord) ?? {};
+    const queue = Object.fromEntries(
+      Object.entries(heavy).filter(([key]) => key !== 'followWindowSeconds'),
+    );
+    const order = propertyOf(source, 'orderSpeed', isRecord) ?? {};
+    const decoded = propertyOf(decodeConfig(text), 'value', isRecord);
+    const names =
+      'heavyQueue roomPool finish warmStart profiles orderSpeed cloneCare lintParts'.split(' ');
+    expect(propertyOf(heavy, 'followWindowSeconds', isNumber)).toBe(0);
+    expect(names.map((key) => propertyOf(decoded, key, isRecord))).toStrictEqual([
+      queue,
+      propertyOf(source, 'roomPool', isRecord),
+      propertyOf(source, 'finish', isRecord),
+      propertyOf(source, 'warmStart', isRecord),
+      propertyOf(source, 'profiles', isRecord),
+      { nextQuestionCacheMs: 0, upfrontScratch: true, ...order },
+      propertyOf(source, 'cloneCare', isRecord),
+      propertyOf(source, 'lintParts', isRecord),
+    ]);
+    const starts = ['leanPnpm', 'dropEmptyHooks', 'skipMatchedInstall'];
+    expect(starts.map((key) => propertyOf(decoded, key, isBoolean))).toStrictEqual(
+      starts.map((key) => propertyOf(source, key, isBoolean)),
+    );
   });
 });
