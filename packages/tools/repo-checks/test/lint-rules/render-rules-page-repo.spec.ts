@@ -195,6 +195,13 @@ describe('render-rules-page command', () => {
     ]);
   });
 
+  it('[RP-4605-1] the committed page lists local/no-raw-git-env once as a warning at the root for the spec files', () => {
+    const lines = tableLinesOf(committedPage()).map((line) => line.replaceAll(/ +/g, ' '));
+    expect(lines.filter((line) => line.includes('no-raw-git-env'))).toStrictEqual([
+      `| \`local/no-raw-git-env\` | ${ENFORCED}; in \`spec-files\` |`,
+    ]);
+  });
+
   it('[RP-20] the page has a table row for a repository rule that warns at the root, with its scopes', async () => {
     const folder = temporaryFolder();
     const target = path.join(folder, 'page.md');
