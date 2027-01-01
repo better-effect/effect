@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20270101T045901Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "answer-review-findings",
+  "summary": "Split the oversized presets spec describe callback to clear the red-repository changed-lint finding. The RED cases and their IDs are unchanged.",
+  "verification": "Read logs/gate-1-red-repository.log, which reports only the tools:changed-lint max-lines-per-function finding at packages/cli/test/upgrade-lint-config-presets.spec.ts:265. Split the enclosing describe before OXP-27 so its callback is shorter than 600 lines; no cases changed. No tests or gates were run.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "1c8fb7cb98ce54bcca892dc6a202ad992e597f1d",
+    "message": "test(cli): split lint preset specs for changed-lint"
+  },
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/review-answer.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md"
+    ],
+    "offPath": []
+  }
+}

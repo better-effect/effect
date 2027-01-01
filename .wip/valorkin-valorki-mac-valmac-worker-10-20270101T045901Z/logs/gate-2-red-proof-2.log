@@ -1,0 +1,167 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-01T05:06:46.762Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2066-2/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 2,
+    "tests": 45,
+    "failedTests": 2,
+    "passedTests": 43,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 8343,
+    "build": 153,
+    "tests": 8190
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/preset-tiers.spec.ts :: user preset tiers > [TN-10] the oxlint files and OXLINT_PRESET_FILES hold recommended, strict and migrate-from-effect (exceptional: adopt and the type-checked tiers have no oxlint file)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/preset-tiers.spec.ts' --testNamePattern 'user preset tiers > \[TN-10\] the oxlint files and OXLINT_PRESET_FILES hold recommended, strict and migrate-from-effect \(exceptional: adopt and the type-checked tiers have no oxlint file\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/preset-tiers.spec.ts",
+  "project": "rstest",
+  "fullName": "user preset tiers > [TN-10] the oxlint files and OXLINT_PRESET_FILES hold recommended, strict and migrate-from-effect (exceptional: adopt and the type-checked tiers have no oxlint file)",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(2) ] to strictly equal [ 'recommended', 'strict', …(1) ]",
+      "topFrame": {
+        "file": "test/preset-tiers.spec.ts",
+        "line": 185,
+        "column": 33,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/preset-tiers.spec.ts",
+      "line": 185
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "recommended",
+-   "strict",
+    "migrate-from-effect",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+183 | 
+184 |   it('[TN-10] the oxlint files and OXLINT_PRESET_FILES hold recommended, strict and migrate-from-effect (exceptional: adopt and the type-checked tiers have no oxlint file)', () => {
+185 |     expect(OXLINT_PRESET_FILES).toStrictEqual(['recommended', 'strict', 'migrate-from-effect']);
+    |                                 ^
+186 |     for (const name of OXLINT_PRESET_FILES) {
+187 |       const shipped = readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8');
+```
+
+### [F02] test/presets.spec.ts :: [presets] generated presets > [OXP-01] OXLINT_PRESET_FILES lists strict and every shipped oxlint file equals its render
+
+repro:
+
+```bash
+pnpm exec rstest 'test/presets.spec.ts' --testNamePattern '\[presets\] generated presets > \[OXP-01\] OXLINT_PRESET_FILES lists strict and every shipped oxlint file equals its render'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[presets] generated presets > [OXP-01] OXLINT_PRESET_FILES lists strict and every shipped oxlint file equals its render",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(2) ] to strictly equal [ 'recommended', 'strict', …(1) ]",
+      "topFrame": {
+        "file": "test/presets.spec.ts",
+        "line": 291,
+        "column": 33,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/presets.spec.ts",
+      "line": 291
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "recommended",
+-   "strict",
+    "migrate-from-effect",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+289 | 
+290 |   it('[OXP-01] OXLINT_PRESET_FILES lists strict and every shipped oxlint file equals its render', () => {
+291 |     expect(OXLINT_PRESET_FILES).toStrictEqual(['recommended', 'strict', 'migrate-from-effect']);
+    |                                 ^
+292 |     const folder = path.join(PACKAGE_ROOT, 'presets/oxlint');
+293 |     expect(readdirSync(folder).toSorted()).toStrictEqual([
+```
+
