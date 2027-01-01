@@ -1,34 +1,24 @@
 import path from 'node:path';
 import ts from 'typescript';
 
-/** The callees whose first argument is a test title. */
 export const TITLE_CALLEES: readonly string[] = ['it', 'test', 'describe'];
 
-/** The title callee that registers a suite and not a single test. */
 export const SUITE_CALLEE = 'describe';
 
-/** The module the title callees must be imported from. */
 export const RUNNER_MODULE = '@rstest/core';
 
-/** The rule harness: it registers the tests of one rule from its case arrays. */
 export const HARNESS_CALLEE = 'runRuleCases';
 
-/** The only module the harness callee is accepted from, relative to the repository root. */
 export const HARNESS_PATH = 'packages/lint/test/harness.ts';
 
-/** The modifiers a registration may carry and still prove. */
 export const REGISTER_MODIFIERS: readonly string[] = ['only', 'concurrent'];
 
-/** The modifier that focuses a registration, so that the runner skips its unfocused siblings. */
 export const FOCUS_MODIFIER = 'only';
 
-/** What a rule id looks like. */
 export const RULE_ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
-/** The value of a property that the syntax of the file does not settle. */
 export const UNKNOWN = 'unknown';
 
-/** The last value of one property: an expression, `UNKNOWN`, or undefined when nothing sets it. */
 export type PropertyValue = ts.Expression | typeof UNKNOWN | undefined;
 
 export interface Callee {
@@ -36,19 +26,14 @@ export interface Callee {
   readonly modifiers: readonly string[];
 }
 
-/** The top-level names of one file that a call may refer to; no other declaration can hide one. */
 export interface Names {
   readonly constants: ReadonlyMap<string, ts.Expression>;
   readonly functions: ReadonlySet<string>;
 }
 
-/** What the registration passes know about one file. */
 export interface Facts extends Names {
-  /** The recognized callees that are value imports of the right module and declared nowhere else. */
   readonly bound: ReadonlySet<string>;
-  /** Per suite call of focus discovery: some registration below it is focused. */
   readonly focusBelow: Map<ts.CallExpression, boolean>;
-  /** The focused calls that focus discovery has seen. */
   readonly focused: Set<ts.CallExpression>;
   readonly proving: Set<ts.CallExpression>;
 }
@@ -87,7 +72,6 @@ export function unwrap(node: ts.Expression): ts.Expression {
   return inner;
 }
 
-/** The initializer of a top-level constant that the node names, else the node itself, without casts. */
 export function resolveLocal(node: ts.Expression, names: Names): ts.Expression {
   const inner = unwrap(node);
   return ts.isIdentifier(inner) ? (names.constants.get(inner.text) ?? inner) : inner;
@@ -118,7 +102,6 @@ export interface NamedImport {
   readonly elements: readonly ts.ImportSpecifier[];
 }
 
-/** The named specifiers of an import declaration; undefined for every other statement. */
 export function namedImportOf(statement: ts.Statement): NamedImport | undefined {
   if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
     return undefined;
@@ -133,7 +116,6 @@ export function namedImportOf(statement: ts.Statement): NamedImport | undefined 
   };
 }
 
-/** The recognized names one statement imports as values, without an alias. */
 export function importedCallees(statement: ts.Statement, file: string): readonly string[] {
   const found = namedImportOf(statement);
   if (found === undefined || found.typeOnly) return [];
@@ -167,10 +149,6 @@ export function declaredName(node: ts.Node): string | undefined {
   return name !== undefined && ts.isIdentifier(name) ? name.text : undefined;
 }
 
-/**
- * The names the file declares more than once, at any depth. A function declaration without a body is
- * erased, so it does not count.
- */
 export function repeatedNames(nodes: readonly ts.Node[]): ReadonlySet<string> {
   const names = nodes
     .filter((node) => !ts.isFunctionDeclaration(node) || node.body !== undefined)
@@ -178,7 +156,6 @@ export function repeatedNames(nodes: readonly ts.Node[]): ReadonlySet<string> {
   return new Set(names.filter((name, index) => names.indexOf(name) !== index));
 }
 
-/** Stricter than scope resolution too: a name declared twice may be hidden, so it resolves to nothing. */
 export function namesOf(sourceFile: ts.SourceFile, nodes: readonly ts.Node[]): Names {
   const repeated = repeatedNames(nodes);
   const constants = sourceFile.statements.flatMap(constantsOf);
@@ -193,7 +170,6 @@ export function namesOf(sourceFile: ts.SourceFile, nodes: readonly ts.Node[]): N
   };
 }
 
-/** A stricter check than scope resolution: the name is imported once and declared nowhere else. */
 export function boundCallees(
   sourceFile: ts.SourceFile,
   file: string,
@@ -206,7 +182,6 @@ export function boundCallees(
   );
 }
 
-/** The calls that stand as statements of their own: only these can register. */
 export function statementCalls(statements: readonly ts.Statement[]): readonly ts.CallExpression[] {
   return statements.flatMap((statement) =>
     ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)
@@ -215,7 +190,6 @@ export function statementCalls(statements: readonly ts.Statement[]): readonly ts
   );
 }
 
-/** The registration statements of the inline callback of a suite. */
 export function suiteCalls(call: ts.CallExpression): readonly ts.CallExpression[] {
   const callback = call.arguments[1];
   if (callback === undefined) return [];
@@ -224,7 +198,6 @@ export function suiteCalls(call: ts.CallExpression): readonly ts.CallExpression[
   return ts.isCallExpression(callback.body) ? [callback.body] : [];
 }
 
-/** The object and the name of a member access whose name the source spells out. */
 export function staticMember(
   node: ts.Node,
 ): { readonly object: ts.Expression; readonly name: string } | undefined {
@@ -236,7 +209,6 @@ export function staticMember(
   return ts.isStringLiteralLike(key) ? { object: node.expression, name: key.text } : undefined;
 }
 
-/** The identifier that a chain of static member accesses starts at. */
 export function rootOf(node: ts.Expression): ts.Identifier | undefined {
   const inner = unwrap(node);
   if (ts.isIdentifier(inner)) return inner;

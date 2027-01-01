@@ -1,27 +1,8 @@
 import { fieldsOf, firstLineOf, oldestFirst, wordsOf } from '@better-effect/zf-model';
 import type { MarkerReleaseReason } from '@better-effect/zf-model';
-import { leaseEndOf } from '@better-effect/tools-pick/lease';
+import { leaseEndOf, releaseMatchesClaim } from '@better-effect/tools-pick/lease';
 import { traceOf } from './trace-marker.ts';
 import type { TraceMarker } from './trace-marker.ts';
-
-export { traceText } from './trace-marker.ts';
-export type { TraceFields, TraceMarker } from './trace-marker.ts';
-
-export {
-  endLine,
-  jobLeaseLine,
-  parseEndLine,
-  parseJobLease,
-  parseStartLine,
-  startLine,
-} from './marker-lines.ts';
-export type {
-  EndLineFields,
-  JobLeaseFields,
-  SlotSuffix,
-  StartLineFields,
-  StartSlot,
-} from './marker-lines.ts';
 
 export interface ClaimMarker {
   readonly kind: 'claim';
@@ -174,11 +155,6 @@ export function parseMarker(comment: MarkerComment): ParsedMarker | undefined {
   }
 }
 
-function matches(claim: ClaimMarker, released: ReleasedMarker): boolean {
-  if (claim.run !== undefined && released.run !== undefined) return claim.run === released.run;
-  return claim.run === undefined && released.run === undefined && claim.worker === released.worker;
-}
-
 function chainOf(markers: readonly ParsedMarker[]): Chain {
   let chain: Chain = { claim: undefined, closed: false, newest: undefined };
   for (const marker of markers.toSorted(oldestFirst)) {
@@ -187,7 +163,7 @@ function chainOf(markers: readonly ParsedMarker[]): Chain {
     } else if (
       marker.kind === 'released' &&
       chain.claim !== undefined &&
-      matches(chain.claim, marker)
+      releaseMatchesClaim(chain.claim, marker)
     ) {
       chain = { claim: chain.claim, closed: true, newest: marker };
     }

@@ -43,7 +43,7 @@ import {
 } from './approved-open.ts';
 import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
 import { conflictedAmong, warmDetails } from './choose-warm.ts';
-import { leaseEndOf } from './lease.ts';
+import { leaseEndOf, releaseMatchesClaim } from './lease.ts';
 import { markersOf, newest, pickMarkersOf } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
@@ -62,18 +62,38 @@ function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
 }
 
-function isLive(
-  claim: Marker,
-  released: Marker | undefined,
-  now: number,
-  worker: Worker | undefined,
-): boolean {
+function isLive(claim: Marker, now: number, worker: Worker | undefined): boolean {
   const end = leaseEndOf({
     leaseUntil: claim.fields.get('lease-until') ?? '',
     editedAt: claim.editedAt,
     leaseMs: worker?.leaseMs ?? DEFAULT_LEASE_MS,
   });
-  return (released === undefined || claim.createdAt > released.createdAt) && end > now;
+  return end > now;
+}
+
+function pairFieldsOf(marker: Marker): {
+  readonly run: string | undefined;
+  readonly worker: string | undefined;
+} {
+  return { run: marker.fields.get('run'), worker: marker.fields.get('worker') };
+}
+
+function newestClaimOrRelease(markers: readonly Marker[], state?: string): Marker | undefined {
+  let claim: Marker | undefined;
+  let last: Marker | undefined;
+  for (const marker of markers) {
+    if (state !== undefined && marker.stage !== state) continue;
+    if (marker.word === 'CLAIM') {
+      claim = marker;
+      last = marker;
+    } else if (
+      marker.word === 'RELEASED' &&
+      (claim === undefined || releaseMatchesClaim(pairFieldsOf(claim), pairFieldsOf(marker)))
+    ) {
+      last = marker;
+    }
+  }
+  return last;
 }
 
 function claimState(
@@ -84,12 +104,11 @@ function claimState(
 ): string {
   const ref = claimRef(candidate.state, candidate.issue.number);
   const hasRef = board.claimRefs.has(ref);
-  const claim = newest(markers, 'CLAIM', candidate.state);
-  const released = newest(markers, 'RELEASED', candidate.state);
-  if (claim === undefined || !isLive(claim, released, board.now, worker)) {
+  const last = newestClaimOrRelease(markers, candidate.state);
+  if (last?.word !== 'CLAIM' || !isLive(last, board.now, worker)) {
     return hasRef ? 'stale' : 'free';
   }
-  return worker && sameWorker(claim.fields.get('worker'), worker) ? 'mine' : 'live';
+  return worker && sameWorker(last.fields.get('worker'), worker) ? 'mine' : 'live';
 }
 
 function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
@@ -101,9 +120,7 @@ function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker
 }
 
 function claimIsNewest(candidate: Candidate, markers: readonly Marker[]): boolean {
-  const claim = newest(markers, 'CLAIM', candidate.state);
-  const released = newest(markers, 'RELEASED', candidate.state);
-  return claim !== undefined && (released === undefined || claim.createdAt > released.createdAt);
+  return newestClaimOrRelease(markers, candidate.state)?.word === 'CLAIM';
 }
 
 function vendorReason(
@@ -214,13 +231,6 @@ function confirmedPicks(
     if (own.length === 0) trace?.skip(candidate.issue.number, blocked);
     return own;
   });
-}
-
-function newestClaimOrRelease(markers: readonly Marker[]): Marker | undefined {
-  const claim = newest(markers, 'CLAIM');
-  const released = newest(markers, 'RELEASED');
-  if (claim === undefined) return released;
-  return released !== undefined && released.createdAt >= claim.createdAt ? released : claim;
 }
 
 function waitsForDecision(

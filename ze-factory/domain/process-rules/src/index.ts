@@ -69,15 +69,10 @@ export {
   releasedLine,
   sortRef,
   stopOrderOf,
-  traceText,
 } from './markers.ts';
-export type {
-  ClaimMarker,
-  MarkerComment,
-  ParsedMarker,
-  ReleasedMarker,
-  TraceMarker,
-} from './markers.ts';
+export type { ClaimMarker, MarkerComment, ParsedMarker, ReleasedMarker } from './markers.ts';
+export { traceText } from './trace-marker.ts';
+export type { TraceMarker } from './trace-marker.ts';
 export { codeText, docCodesOf, markerLookup, resolveCodes, spanOf } from './doc-codes.ts';
 export type { CodeLookup, CodeTag, DocCode } from './doc-codes.ts';
 export { docLookup, readPackDocs } from './pack-docs.ts';
