@@ -222,6 +222,9 @@ const mapLines = <A>(
   f: (line: string, index: number) => readonly A[],
 ): readonly A[] => text.split('\n').flatMap((line, index) => f(line, index));
 
+const lineMessage = (file: string, index: number, verb: string, value: string): string =>
+  `${file}:${String(index + 1)} ${verb} ${value}`;
+
 export function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
   return [...docs.keys()]
     .filter((file) => !file.startsWith(`${p.inbox}/`))
@@ -229,7 +232,7 @@ export function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly strin
       mapLines(textOf(docs, file), (line, index) =>
         linksIn(line, p)
           .filter((named) => !docs.has(named) && !isPlaceholder(named))
-          .map((named) => `${file}:${String(index + 1)} names ${named}`),
+          .map((named) => lineMessage(file, index, 'names', named)),
       ),
     );
 }
@@ -341,7 +344,7 @@ export function productNames(docs: ProcessDocs, p: ProcessPlaces): readonly stri
     .filter((file) => isCore(file, p) || file.startsWith(`${p.setup}/`))
     .flatMap((file) =>
       mapLines(textOf(docs, file), (line, index) =>
-        line.includes(owner) ? [`${file}:${String(index + 1)} holds ${owner}`] : [],
+        line.includes(owner) ? [lineMessage(file, index, 'holds', owner)] : [],
       ),
     );
 }
@@ -363,7 +366,7 @@ export function repositoryValues(docs: ProcessDocs, p: ProcessPlaces): readonly 
         ? [anyValue()]
         : [anyValue(), coreValue()];
       return mapLines(textOf(docs, file), (line, index) =>
-        valuesIn(line, patterns).map((value) => `${file}:${String(index + 1)} holds ${value}`),
+        valuesIn(line, patterns).map((value) => lineMessage(file, index, 'holds', value)),
       );
     });
 }
