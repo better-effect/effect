@@ -58,8 +58,12 @@ function pull(
   };
 }
 
-function board(issues: readonly Issue[], pulls: readonly PullRequest[] = []): Board {
-  return { issues, pulls, claimRefs: new Set(), now: NOW };
+function board(
+  issues: readonly Issue[],
+  pulls: readonly PullRequest[] = [],
+  refs: readonly string[] = [],
+): Board {
+  return { issues, pulls, claimRefs: new Set(refs), now: NOW };
 }
 
 function resolved<A>(value: A): Op<A> {
@@ -74,10 +78,17 @@ function detailsOf(comments: readonly Comment[]): Details {
   };
 }
 
-async function numbersOf(comments: readonly Comment[]): Promise<readonly number[]> {
-  const picks = valueOf(
-    await runOp(choose(board([issue(1, ['stage:red'])]), WORKER, detailsOf(comments), 5)),
-  );
+async function numbersOf(
+  comments: readonly Comment[],
+  blocked = false,
+): Promise<readonly number[]> {
+  const found = issue(1, ['stage:red']);
+  const candidate = blocked ? { ...found, blockedBy: 1 } : found;
+  const details: Details = {
+    ...detailsOf(comments),
+    blockers: () => resolved([{ number: 9, open: true, labels: ['kind:decision'] }]),
+  };
+  const picks = valueOf(await runOp(choose(board([candidate]), WORKER, details, 5)));
   return picks.map((each) => each.number);
 }
 
@@ -195,7 +206,7 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     ]).toStrictEqual([[], [1], [], [1], [1]]);
   });
 
-  it('[PK-157][regression] a newer RELEASED of another run frees the claim in the pick, and an older one does not (valid, invalid)', async () => {
+  it('[PK-157][regression] a RELEASED from another run leaves the live claim held, before or after it (valid)', async () => {
     const held = claim(true, {
       body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
     });
@@ -205,9 +216,91 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
       trusted: true,
     });
     expect([
-      await numbersOf([held, releasedAt(iso(-20 * MIN))]),
+      await numbersOf([releasedAt(iso(-20 * MIN)), held]),
+      await numbersOf([held]),
       await numbersOf([held, releasedAt(iso(-5 * MIN))]),
-    ]).toStrictEqual([[], [1]]);
+    ]).toStrictEqual([[], [], []]);
+  });
+
+  it('[PK-490][regression] a matching run ends the claim across workers and both legacy release forms match (valid)', async () => {
+    const runClaim = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
+    });
+    const matchingRun = claim(true, {
+      body: 'RELEASED stage=red worker=worker-3 lease-until=none reason=done run=run-a',
+    });
+    const legacyClaim = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)}`,
+    });
+    const legacyRelease = claim(true, {
+      body: 'RELEASED stage=red worker=worker-2 lease-until=none reason=done run=none',
+    });
+    expect([
+      await numbersOf([runClaim, matchingRun]),
+      await numbersOf([
+        legacyClaim,
+        { ...legacyRelease, body: legacyRelease.body.replace(' run=none', '') },
+      ]),
+      await numbersOf([legacyClaim, legacyRelease]),
+    ]).toStrictEqual([[1], [1], [1]]);
+  });
+
+  it('[PK-491] a legacy worker mismatch or an id present on only one side leaves the claim held (invalid)', async () => {
+    const legacyClaim = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)}`,
+    });
+    const differentWorkerLegacy = claim(true, {
+      body: 'RELEASED stage=red worker=worker-3 lease-until=none reason=done',
+    });
+    const idRelease = claim(true, {
+      body: 'RELEASED stage=red worker=worker-2 lease-until=none reason=done run=run-a',
+    });
+    const idClaim = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
+    });
+    const noneRelease = claim(true, {
+      body: 'RELEASED stage=red worker=worker-2 lease-until=none reason=done run=none',
+    });
+    expect([
+      await numbersOf([legacyClaim, differentWorkerLegacy]),
+      await numbersOf([legacyClaim, idRelease]),
+      await numbersOf([idClaim, noneRelease]),
+    ]).toStrictEqual([[], [], []]);
+  });
+
+  it('[PK-492] a fresh live claim after an expired cached claim remains unavailable (valid)', async () => {
+    const expired = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(-MIN)}`,
+    });
+    const renewed = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)}`,
+    });
+    const details: Details = {
+      ...detailsOf([expired]),
+      comments: (_number, _pull, fresh) => resolved(fresh === true ? [renewed] : [expired]),
+    };
+    const picks = valueOf(
+      await runOp(
+        choose(board([issue(1, ['stage:red'])], [], ['claim/red-1']), WORKER, details, 5),
+      ),
+    );
+    expect(picks.map((each) => each.number)).toStrictEqual([]);
+  });
+
+  it('[PK-493] a stray blocked release does not hide an expired claim from a decision blocker (valid)', async () => {
+    const expiredA = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(-MIN)} run=run-a`,
+    });
+    const strayBlockedB = claim(true, {
+      body: 'RELEASED stage=red worker=worker-3 lease-until=none reason=blocked run=run-b',
+    });
+    const liveB = claim(true, {
+      body: `CLAIM stage=red worker=worker-3 model=m lease-until=${iso(20 * MIN)} run=run-b`,
+    });
+    expect([
+      await numbersOf([expiredA, strayBlockedB], true),
+      await numbersOf([expiredA, strayBlockedB, liveB], true),
+    ]).toStrictEqual([[1], []]);
   });
 
   it('[PK-85] a claim edited more than 2 leases ago is not live in the pick, and an edit moves the cap (exceptional)', async () => {

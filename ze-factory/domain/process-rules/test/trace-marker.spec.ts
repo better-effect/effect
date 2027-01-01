@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { gapUsage, noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 import type { Usage } from '@better-effect/zf-model';
-import { parseMarker, traceText } from '../src/markers.ts';
+import { parseMarker } from '../src/markers.ts';
+import { traceText } from '../src/trace-marker.ts';
 import { tracePassesOf, traceStepsOf } from '../src/trace-record.ts';
 import { SAMPLE_RECORD, sampleTraceFields } from '../src/testkit/trace-fixtures.ts';
 

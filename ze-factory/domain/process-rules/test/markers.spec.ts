@@ -6,29 +6,31 @@ import { choose } from '@better-effect/tools-pick';
 import type { Comment } from '@better-effect/tools-pick';
 import { SKIP_CODES } from '@better-effect/zf-model';
 import { describe, expect, it } from '@rstest/core';
-import { startComment } from '../src/marker-lines.ts';
+import {
+  endLine,
+  jobLeaseLine,
+  parseEndLine,
+  parseJobLease,
+  parseStartLine,
+  startComment,
+  startLine,
+} from '../src/marker-lines.ts';
 import type { StartLineFields } from '../src/marker-lines.ts';
 import { SLOT_STATES, parseSlotLines, slotLine } from '../src/start-slots.ts';
 import type { SlotLine } from '../src/start-slots.ts';
 import {
   claimLine,
-  endLine,
   holderOf,
-  jobLeaseLine,
   liveUntilOf,
   markerTextsOf,
   newestOf,
-  parseEndLine,
-  parseJobLease,
   parseMarker,
   pausedRoundsOf,
-  parseStartLine,
   releasedLine,
   sortRef,
-  startLine,
   stopOrderOf,
-  traceText,
 } from '../src/markers.ts';
+import { traceText } from '../src/trace-marker.ts';
 import type { ParsedMarker } from '../src/markers.ts';
 import { noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
@@ -57,7 +59,7 @@ const claim = (stage: string, run: string, leaseUntil: string): string =>
 const released = (
   stage: string,
   run: string | undefined,
-  reason: 'done' | 'lease-expired' = 'done',
+  reason: 'blocked' | 'done' | 'lease-expired' = 'done',
 ): string => releasedLine({ stage, worker: AGENT, leaseUntil: 'none', reason, run });
 
 function parsed(rows: readonly (readonly [number, string, string])[]): readonly ParsedMarker[] {
@@ -75,14 +77,17 @@ function resolved<A>(value: A): Op<A> {
   return op('resolved')(async () => Promise.resolve(value));
 }
 
-async function pickedWith(comments: readonly Comment[]): Promise<readonly number[]> {
+async function pickedWith(
+  comments: readonly Comment[],
+  blocked = false,
+): Promise<readonly number[]> {
   const issue = {
     number: 1,
     title: 'issue 1',
     labels: ['stage:red'],
     createdAt: '2026-12-01',
     body: '',
-    blockedBy: 0,
+    blockedBy: blocked ? 1 : 0,
     blocking: 0,
   };
   const picks = valueOf(
@@ -93,7 +98,7 @@ async function pickedWith(comments: readonly Comment[]): Promise<readonly number
         {
           comments: () => resolved(comments),
           checksDone: () => resolved(true),
-          blockers: () => resolved([]),
+          blockers: () => resolved([{ number: 9, open: true, labels: ['kind:decision'] }]),
         },
         5,
       ),
@@ -428,7 +433,7 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     ]).toStrictEqual([RUN_A, undefined]);
   });
 
-  it('[ADMK-70][regression] for a newer RELEASED of another run the two rules differ: holderOf keeps the claim, and the pick frees the item (valid)', async () => {
+  it('[ADMK-70][regression] a newer RELEASED of another run leaves the claim live in both readers (valid)', async () => {
     const comments: readonly Comment[] = [
       { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
       { createdAt: LATER, body: released('red', RUN_B), trusted: true },
@@ -436,7 +441,75 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     const markers = parsed(comments.map((each, index) => [index + 1, each.createdAt, each.body]));
     expect(await pickedWith(comments.slice(0, 1))).toStrictEqual([]);
     expect(holderOf(markers, NOW, LEASE)?.run).toBe(RUN_A);
-    expect(await pickedWith(comments)).toStrictEqual([1]);
+    expect(await pickedWith(comments)).toStrictEqual([]);
+  });
+
+  it('[ADMK-490][regression] matching run ids and both legacy release spellings end a claim in both readers (valid)', async () => {
+    const sameRun: readonly Comment[] = [
+      { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
+      { createdAt: LATER, body: released('red', RUN_A), trusted: true },
+    ];
+    const legacy = (releaseRun: string | undefined): readonly Comment[] => [
+      {
+        createdAt: AT,
+        body: `CLAIM stage=red worker=${AGENT} model=claude-sonnet-5-5 lease-until=${LIVE}`,
+        trusted: true,
+      },
+      { createdAt: LATER, body: released('red', releaseRun), trusted: true },
+    ];
+    const histories = [sameRun, legacy(undefined), legacy('none')];
+    const answers = await Promise.all(
+      histories.map(async (comments) => {
+        const markers = parsed(
+          comments.map((each, index) => [index + 1, each.createdAt, each.body]),
+        );
+        return [holderOf(markers, NOW, LEASE)?.run, await pickedWith(comments)];
+      }),
+    );
+    expect(answers).toStrictEqual([
+      [undefined, [1]],
+      [undefined, [1]],
+      [undefined, [1]],
+    ]);
+  });
+
+  it('[ADMK-491] a stray between two claims is skipped in the prefix and full history (valid)', async () => {
+    const comments: readonly Comment[] = [
+      { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
+      { createdAt: LATER, body: released('red', RUN_B), trusted: true },
+      {
+        createdAt: '2026-12-18T09:55:00Z',
+        body: claim('red', `${AGENT}@20261218T095500Z`, LIVE),
+        trusted: true,
+      },
+    ];
+    const prefixes = [comments.slice(0, 2), comments];
+    const observed = await Promise.all(
+      prefixes.map(async (prefix) => {
+        const markers = parsed(prefix.map((each, index) => [index + 1, each.createdAt, each.body]));
+        const newest = newestOf(markers);
+        const holder = holderOf(markers, NOW, LEASE);
+        return [newest?.id, holder?.id, await pickedWith(prefix)];
+      }),
+    );
+    expect(observed).toStrictEqual([
+      [1, 1, []],
+      [3, 3, []],
+    ]);
+  });
+
+  it('[ADMK-492] a stray done release does not replace the matching blocked release (valid)', async () => {
+    const comments: readonly Comment[] = [
+      { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
+      { createdAt: LATER, body: released('red', RUN_A, 'blocked'), trusted: true },
+      {
+        createdAt: '2026-12-18T09:55:00Z',
+        body: released('red', RUN_B, 'done'),
+        trusted: true,
+      },
+    ];
+    const markers = parsed(comments.map((each, index) => [index + 1, each.createdAt, each.body]));
+    expect([newestOf(markers)?.id, await pickedWith(comments, true)]).toStrictEqual([2, []]);
   });
 
   it('[ADMK-64] itemMarkersOf skips an untrusted VERDICT, RED READY and PLAN READY (invalid)', () => {
