@@ -1,3 +1,4 @@
+import type { ByoKept } from './deps-types.ts';
 import type { PolishResult, TestRewrite } from './polish.ts';
 import type { CheckResult, IdempotentMark, ToolingChange } from './types.ts';
 
@@ -17,6 +18,9 @@ export type TargetKind =
 export const UNKNOWN_GROUP = 'unknown';
 
 export const REPORT_DIR = 'be-migration';
+
+export type OptionCallName = 'all' | 'wire' | 'airlock';
+export type MissingOptionCounts = Readonly<Record<OptionCallName, number>>;
 
 export interface MappingRow {
   readonly group: string;
@@ -66,6 +70,7 @@ export interface FileRecord {
   readonly sha256Before: string;
   readonly sha256After: string;
   readonly idempotentCallsBefore?: number;
+  readonly missingOptionsBefore?: MissingOptionCounts;
   readonly sites: readonly SiteRecord[];
 }
 
@@ -121,6 +126,7 @@ export interface MigrationReport {
       readonly to: string;
     }[];
     readonly kept?: readonly string[];
+    readonly byo?: readonly ByoKept[];
     readonly tooling?: readonly ToolingChange[];
   };
   readonly generated: {
@@ -152,6 +158,7 @@ export interface ReportParts {
     readonly sha256Before: string;
     readonly sha256After: string;
     readonly idempotentCallsBefore?: number;
+    readonly missingOptionsBefore?: MissingOptionCounts;
   }[];
   readonly sites: readonly SiteInput[];
   readonly mapping: Readonly<Record<string, MappingRow>>;

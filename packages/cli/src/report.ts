@@ -77,7 +77,11 @@ function siteProblems(
 
 function callsBeforeOf(entry: ReportParts['files'][number] | undefined): Partial<FileRecord> {
   const count = entry?.idempotentCallsBefore;
-  return count === undefined ? {} : { idempotentCallsBefore: count };
+  const missing = entry?.missingOptionsBefore;
+  return {
+    ...(count === undefined ? {} : { idempotentCallsBefore: count }),
+    ...(missing === undefined ? {} : { missingOptionsBefore: missing }),
+  };
 }
 
 function fileRecords(
@@ -255,12 +259,16 @@ function toolingLines(tooling: readonly ToolingChange[]): string[] {
 function dependencyLines({ dependencies }: MigrationReport): string[] {
   const kept = dependencies.kept ?? [];
   const moved = dependencies.moved ?? [];
+  const byo = (dependencies.byo ?? []).map(
+    ({ area, name, version }) => `${area} ${name} ${version}`,
+  );
   return [
     '## Dependencies',
     `Added: ${listOrDash(dependencies.added.map((dep) => `${dep.name} ${dep.version}`))}`,
     `Removed: ${listOrDash(dependencies.removed.map((dep) => `${dep.name} ${dep.version}`))}`,
     ...moved.map((dep) => `Moved: ${dep.name} ${dep.from} → ${dep.to}`),
     ...(kept.length === 0 ? [] : [`Kept (still imported): ${kept.join(', ')}`]),
+    ...(byo.length === 0 ? [] : [`Bring your own: ${byo.join(', ')}`]),
     ...toolingLines(dependencies.tooling ?? []),
     '',
   ];

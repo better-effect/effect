@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report-model.ts';
+import type { MissingOptionCounts } from '../report-model.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export interface FallbackSite {
@@ -24,9 +25,16 @@ export interface MarkedFile {
   readonly marks: readonly MarkedCall[];
 }
 
+export interface OptionFile {
+  readonly file: string;
+  readonly sha256After: string;
+  readonly before: MissingOptionCounts;
+}
+
 export interface ReportFacts {
   readonly fallbacks: readonly FallbackSite[];
   readonly markedFiles: readonly MarkedFile[];
+  readonly optionFiles: readonly OptionFile[];
 }
 
 interface FileMark extends MarkedCall {
@@ -80,6 +88,22 @@ function markedFileOf(record: unknown, marks: readonly FileMark[]): readonly Mar
   return [{ file, sha256After, callsBefore, marks: marks.filter((mark) => mark.file === file) }];
 }
 
+function countsOf(value: unknown): MissingOptionCounts | undefined {
+  if (!isRecord(value)) return undefined;
+  const { all, wire, airlock } = value;
+  return typeof all === 'number' && typeof wire === 'number' && typeof airlock === 'number'
+    ? { all, wire, airlock }
+    : undefined;
+}
+
+function optionFileOf(record: unknown): readonly OptionFile[] {
+  if (!isRecord(record)) return [];
+  const { file, sha256After, missingOptionsBefore } = record;
+  if (typeof file !== 'string' || typeof sha256After !== 'string') return [];
+  const before = countsOf(missingOptionsBefore);
+  return before === undefined ? [] : [{ file, sha256After, before }];
+}
+
 export function readReport(cwd: string, ports: Ports): Op<ReportFacts | undefined> {
   return op('read-report')(async () => {
     const read = await attempt(async () => {
@@ -94,6 +118,7 @@ export function readReport(cwd: string, ports: Ports): Op<ReportFacts | undefine
       fallbacks: files.flatMap(fallbacksOf),
       markedFiles:
         marks === undefined ? [] : files.flatMap((record) => markedFileOf(record, marks)),
+      optionFiles: files.flatMap(optionFileOf),
     };
   });
 }

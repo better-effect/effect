@@ -127,6 +127,7 @@ function dependenciesOf(
   plan: Plan,
   added: DependencyRecord[],
 ): ReportOf['dependencies'] {
+  const { byo } = plan;
   return {
     added,
     removed: split.rest
@@ -134,6 +135,7 @@ function dependenciesOf(
       .map((change) => ({ name: change.name, version: change.spec })),
     ...(split.moved.length === 0 ? {} : { moved: split.moved }),
     ...(plan.kept === undefined ? {} : { kept: plan.kept }),
+    ...(byo === undefined || byo.length === 0 ? {} : { byo }),
     ...((outcome.tooling ?? []).length === 0 ? {} : { tooling: outcome.tooling }),
   };
 }
@@ -143,6 +145,21 @@ type CallsBefore = Pick<ReportOf['files'][number], 'idempotentCallsBefore'>;
 function callsBeforeOf(codemod: CodemodResult, file: string): CallsBefore {
   const count = codemod.idempotentCallsBefore?.get(file);
   return count === undefined ? {} : { idempotentCallsBefore: count };
+}
+
+const NONE_MISSING = Object.freeze({ all: 0, wire: 0, airlock: 0 });
+
+type OptionsBefore = Pick<ReportOf['files'][number], 'missingOptionsBefore'>;
+
+function optionsBeforeOf(inputs: ReportInputs, file: string): OptionsBefore {
+  const counted = inputs.codemod.missingOptionsBefore?.get(file);
+  if (counted !== undefined) return { missingOptionsBefore: counted };
+  const newAirlock =
+    !inputs.hashBefore.has(file) &&
+    inputs.generated.some(
+      (generated) => generated.path === file && generated.module.startsWith('airlocks/'),
+    );
+  return newAirlock ? { missingOptionsBefore: NONE_MISSING } : {};
 }
 
 function changedSources(inputs: ReportInputs): readonly string[] {
@@ -183,15 +200,16 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
     const { sites, rows } = sitesOf(codemod, table, emittedNames);
     const split = splitMoves(inputs.outcome.changes);
     const added = addedDependencies(split.rest, inputs.used, finishedAt);
-    const { polished, harness } = run;
+    const { polished, harness, entryError } = run;
     const repairNote = run.notes.find((note) => note.startsWith('repair:'));
     const spansNote = await ctx.use(spansNoteOf(run, inputs));
     const portable = await ctx.use(portableFor(run));
+    const dependencies = dependenciesOf(inputs.outcome, split, inputs.plan, added);
     return buildReport({
       tool: { version: CLI_VERSION, mappingsHash: table.hash },
       startedAt: new Date(run.startedAt).toISOString(),
       finishedAt,
-      mode: 'default',
+      mode: dependencies.byo === undefined ? 'default' : 'byo',
       configHash: sha256(portable.scrubJson(JSON.stringify({ ...run.options, stages: undefined }))),
       project: {
         root: portable.root,
@@ -204,10 +222,11 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
         sha256Before: inputs.hashBefore.get(file) ?? '',
         sha256After: inputs.hashAfter.get(file) ?? '',
         ...callsBeforeOf(inputs.codemod, file),
+        ...optionsBeforeOf(inputs, file),
       })),
       sites,
       mapping: rows,
-      dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
+      dependencies,
       generated: generatedPaths(inputs.generated),
       repairRounds: inputs.repaired.rounds,
       ...(repairNote === undefined ? {} : { repairNote }),
@@ -217,6 +236,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       ...(polished === undefined
         ? {}
         : { polish: polished.result, testsRewritten: polished.testsRewritten }),
+      ...(entryError === undefined ? {} : { harness: { entryError } }),
       ...(harness === undefined ? {} : { harness: { ...harness } }),
     });
   });

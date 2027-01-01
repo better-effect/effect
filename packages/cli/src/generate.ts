@@ -17,6 +17,7 @@ import { sqlTemplate } from './templates/sql.ts';
 import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
 import { hashRingTemplate } from './templates/hash-ring.ts';
+import { sseTemplate } from './templates/sse.ts';
 import { eventLogTemplate } from './templates/event-log.ts';
 import { bunSqliteTemplate } from './templates/bun-sqlite.ts';
 import { poolTemplate } from './templates/pool.ts';
@@ -48,6 +49,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/duration.ts': durationTemplate,
   'src/migrated/log.ts': logTemplate,
   'src/migrated/hash-ring.ts': hashRingTemplate,
+  'src/migrated/sse.ts': sseTemplate,
   'src/migrated/event-log.ts': eventLogTemplate,
   'src/migrated/bun-sqlite.ts': bunSqliteTemplate,
   'src/migrated/pool.ts': poolTemplate,

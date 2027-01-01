@@ -15,7 +15,7 @@ export function processTargets(): ProcessTargets {
   const prefix = [process.execPath, ...process.execArgv] as const;
   return {
     director: [...prefix, path.join(import.meta.dirname, 'director-main.ts')],
-    supervisor: [...prefix, path.join(import.meta.dirname, 'main.ts')],
+    supervisor: [...prefix, path.join(import.meta.dirname, 'supervisor-main.ts')],
   };
 }
 
