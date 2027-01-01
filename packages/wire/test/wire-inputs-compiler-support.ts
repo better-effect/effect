@@ -325,8 +325,8 @@ export const errors = (): CompiledResult => compileOnce(ERRORS_NAME, ERRORS_SOUR
 export const mixed = (): CompiledResult => compileOnce(MIXED_NAME, MIXED_SOURCE);
 
 export function expectClean(compiled: Compiled): void {
-  expect(compiled.diagnostics).toEqual([]);
-  expect(compiled.unlocated).toEqual([]);
+  expect(compiled.diagnostics).toStrictEqual([]);
+  expect(compiled.unlocated).toStrictEqual([]);
   expect(compiled.stderr).toBe('');
   expect(compiled.status).toBe(0);
 }
@@ -352,15 +352,15 @@ function namedKeys(message: string): readonly string[] {
 
 export function expectRefusedUse(id: string, ...keys: readonly string[]): void {
   const found = refusedAt(markedLine(REFUSED_SOURCE, id));
-  expect(found.map((diagnostic) => diagnostic.code)).toEqual(['TS2339']);
+  expect(found.map((diagnostic) => diagnostic.code)).toStrictEqual(['TS2339']);
   const expected = keys
     .map((key) => `"${key}"`)
     .toSorted((left, right) => left.localeCompare(right));
-  expect(namedKeys(found[0]?.message ?? '')).toEqual(expected);
+  expect(namedKeys(found[0]?.message ?? '')).toStrictEqual(expected);
 }
 
 export function expectCleanCall(id: string): void {
-  expect(refusedAt(markedLine(REFUSED_SOURCE, id) - 1)).toEqual([]);
+  expect(refusedAt(markedLine(REFUSED_SOURCE, id) - 1)).toStrictEqual([]);
 }
 
 export function expectRetired(id: string, name: string): void {

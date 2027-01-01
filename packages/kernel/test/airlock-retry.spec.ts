@@ -63,7 +63,7 @@ describe('core/airlock-retry: default retry', () => {
     const { at, call } = flaky(clock, always);
     const outcome = await finish(airlock({ classify })(call), clock);
     await clock.advance(ALL_WAITS);
-    expect(at).toEqual([0, 50, 150, 350]);
+    expect(at).toStrictEqual([0, 50, 150, 350]);
     expect(made).toHaveLength(4);
     expect(assertFailure(outcome)).toBe(made[3]);
   });
@@ -73,7 +73,7 @@ describe('core/airlock-retry: default retry', () => {
     const { classify, made } = classifier();
     const { at, call } = flaky(clock, 2, 9);
     const outcome = await finish(airlock({ classify })(call), clock);
-    expect(outcome).toEqual({ kind: 'ok', value: 9 });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 9 });
     expect(at).toHaveLength(3);
     expect(made).toHaveLength(2);
   });
@@ -97,7 +97,9 @@ describe('core/airlock-retry: default retry', () => {
       'AIRLOCK_RETRY_FACTOR',
       'AIRLOCK_RETRY_MAX_DELAY',
     ];
-    expect(names.map((name): unknown => Reflect.get(module, name))).toEqual([3, 100, 2, 2000]);
+    expect(names.map((name): unknown => Reflect.get(module, name))).toStrictEqual([
+      3, 100, 2, 2000,
+    ]);
     expect(Object.keys(module)).not.toContain('AIRLOCK_RETRY_BASE_MS');
     expect(Object.keys(module)).not.toContain('AIRLOCK_RETRY_MAX_DELAY_MS');
   });
@@ -125,7 +127,7 @@ describe('core/airlock-retry: retryOnError', () => {
     const { at, call } = flaky(clock, 1, 4, 'bad');
     const predicate = spy((failure: Failure) => failure.name === 'QueryFailed');
     const outcome = await finish(airlock({ classify, retryOnError: predicate.fn })(call), clock);
-    expect(outcome).toEqual({ kind: 'ok', value: 4 });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 4 });
     expect(at).toHaveLength(2);
     expect(predicate.calls).toHaveLength(1);
     expect(predicate.calls[0]?.[0]).toBe(made[0]);
@@ -159,7 +161,7 @@ describe('core/airlock-retry: retryOnError', () => {
       const { classify } = classifier();
       const target = airlock({ classify, retryOnError });
       const picked = flaky(clock, 1, 1, 'bad');
-      expect(await finish(target(picked.call), clock)).toEqual({ kind: 'ok', value: 1 });
+      expect(await finish(target(picked.call), clock)).toStrictEqual({ kind: 'ok', value: 1 });
       expect(picked.at).toHaveLength(2);
       const flagged = flaky(clock, always);
       expect((await finish(target(flagged.call), clock)).kind).toBe('failure');
@@ -193,7 +195,7 @@ describe('core/airlock-retry: policy fields', () => {
     const { at, call } = flaky(clock, always);
     const random = spy(half);
     await finish(airlock({ classify, delay: 30 })(call), clock, random.fn);
-    expect(at).toEqual([0, 30, 60, 90]);
+    expect(at).toStrictEqual([0, 30, 60, 90]);
     expect(random.calls).toHaveLength(0);
   });
 
@@ -221,11 +223,11 @@ describe('core/airlock-retry: policy fields', () => {
     clock.setWall(100);
     await clock.advance(ALL_WAITS);
     expect(assertFailure(await pending)).toBe(made[2]);
-    expect(at).toEqual([0, 10, 30]);
-    expect(records.map((record) => record.attempt)).toEqual([1, 2, 3]);
-    expect(records.map((record) => record.startedAt)).toEqual([500, 500, 500]);
-    expect(records.map((record) => record.elapsed)).toEqual([0, 10, 30]);
-    expect(records.map((record) => record.random)).toEqual([0.5, 0.5, 0.5]);
+    expect(at).toStrictEqual([0, 10, 30]);
+    expect(records.map((record) => record.attempt)).toStrictEqual([1, 2, 3]);
+    expect(records.map((record) => record.startedAt)).toStrictEqual([500, 500, 500]);
+    expect(records.map((record) => record.elapsed)).toStrictEqual([0, 10, 30]);
+    expect(records.map((record) => record.random)).toStrictEqual([0.5, 0.5, 0.5]);
     for (const [index, record] of records.entries()) {
       expect(record.error).toBe(made[index]);
     }
@@ -239,7 +241,7 @@ describe('core/airlock-retry: policy fields', () => {
       const options = { classify, policy: () => 5, ...(times === undefined ? {} : { times }) };
       const outcome = await finish(airlock(options)(call), clock);
       expect(at).toHaveLength(calls);
-      expect(outcome).toEqual(
+      expect(outcome).toStrictEqual(
         ok ? { kind: 'ok', value: 7 } : { kind: 'failure', error: made.at(-1) },
       );
     });
@@ -251,8 +253,8 @@ describe('core/airlock-retry: policy fields', () => {
       const { at, call } = flaky(clock, 1, 1);
       const classify = throttled(retryAfter);
       const options = { classify, ...(delay === undefined ? {} : { delay }) };
-      expect(await finish(airlock(options)(call), clock)).toEqual({ kind: 'ok', value: 1 });
-      expect(at).toEqual([0, second]);
+      expect(await finish(airlock(options)(call), clock)).toStrictEqual({ kind: 'ok', value: 1 });
+      expect(at).toStrictEqual([0, second]);
     });
   }
 
@@ -261,8 +263,8 @@ describe('core/airlock-retry: policy fields', () => {
     const { classify } = classifier();
     const { at, call } = flaky(clock, 2, 1);
     const target = airlock({ classify, policy: (info) => (info.attempt === 1 ? 2.1 : 0) });
-    expect(await finish(target(call), clock)).toEqual({ kind: 'ok', value: 1 });
-    expect(at).toEqual([0, 3, 3]);
+    expect(await finish(target(call), clock)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(at).toStrictEqual([0, 3, 3]);
   });
 
   for (const result of [-5, Number.NaN, Number.POSITIVE_INFINITY]) {

@@ -30,10 +30,10 @@ describe('schema/decodeJSON', () => {
     for (const text of ['{', '', '{"a":1']) {
       const failure = assertFailure(await run(decodeJSON(counting.schema)(text)));
       expect(failure).toBeInstanceOf(ParseError);
-      expect(failure.issues).toEqual([{ message: INVALID_JSON_MESSAGE, path: [] }]);
+      expect(failure.issues).toStrictEqual([{ message: INVALID_JSON_MESSAGE, path: [] }]);
       expect(failure.message).toBe(INVALID_JSON_MESSAGE);
     }
-    expect(counting.seen).toEqual([]);
+    expect(counting.seen).toStrictEqual([]);
   });
 
   it('[DJ-03] a text that is not a string fails like invalid JSON and is not parsed @DL-455', async () => {
@@ -43,9 +43,9 @@ describe('schema/decodeJSON', () => {
       // @ts-expect-error -- not a string, on purpose
       const failure = assertFailure(await run(decodeJSON(counting.schema)(text)));
       expect(failure).toBeInstanceOf(ParseError);
-      expect(failure.issues).toEqual([{ message: INVALID_JSON_MESSAGE, path: [] }]);
+      expect(failure.issues).toStrictEqual([{ message: INVALID_JSON_MESSAGE, path: [] }]);
     }
-    expect(counting.seen).toEqual([]);
+    expect(counting.seen).toStrictEqual([]);
   });
 
   it('[DJ-04] JSON of the wrong shape fails with the issues and paths that decode reports @DL-455', async () => {
@@ -54,8 +54,8 @@ describe('schema/decodeJSON', () => {
     const expected = assertFailure(await run(decode(Event)(value)));
     const failure = assertFailure(await run(decodeJSON(Event)(text)));
     expect(failure).toBeInstanceOf(ParseError);
-    expect(failure.issues).toEqual(expected.issues);
-    expect(failure.issues.map((issue) => issue.path)).toEqual([['tags', 0]]);
+    expect(failure.issues).toStrictEqual(expected.issues);
+    expect(failure.issues.map((issue) => issue.path)).toStrictEqual([['tags', 0]]);
   });
 
   it('[DJ-05] a validator that throws is a defect holding the thrown value @DL-455', async () => {
@@ -91,6 +91,6 @@ describe('schema/decodeJSON', () => {
     const counting = countingValidator<unknown>((value) => ({ value }));
     const outcome = await run(decode(counting.schema)('{"a":1}'));
     expect(assertOk(outcome)).toBe('{"a":1}');
-    expect(counting.seen).toEqual(['{"a":1}']);
+    expect(counting.seen).toStrictEqual(['{"a":1}']);
   });
 });

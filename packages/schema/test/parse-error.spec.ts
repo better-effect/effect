@@ -31,7 +31,7 @@ describe('schema/parse-error', () => {
       { message: 'b', path: [{ key: 'user' }, { key: 1 }, 'x'] },
       { message: 'c', path: [symbol] },
     ]);
-    expect(failure.issues.map((issue) => issue.path)).toEqual([
+    expect(failure.issues.map((issue) => issue.path)).toStrictEqual([
       ['user', 0, 'tags'],
       ['user', 1, 'x'],
       [symbol],
@@ -45,7 +45,7 @@ describe('schema/parse-error', () => {
 
   it('[D-32] a missing or empty path is the root', async () => {
     const failure = await parseFailure([{ message: 'no path' }, { message: 'empty', path: [] }]);
-    expect(failure.issues.map((issue) => issue.path)).toEqual([[], []]);
+    expect(failure.issues.map((issue) => issue.path)).toStrictEqual([[], []]);
   });
 
   it('[D-32] only message and path are copied from the validator issues', async () => {
@@ -59,7 +59,7 @@ describe('schema/parse-error', () => {
     };
     const failure = await parseFailure([vendorIssue]);
     const [issue] = failure.issues;
-    expect(Object.keys(issue ?? {}).toSorted()).toEqual(['message', 'path']);
+    expect(Object.keys(issue ?? {}).toSorted()).toStrictEqual(['message', 'path']);
     expect(JSON.stringify(failure)).not.toContain('secret-token');
   });
 
@@ -68,7 +68,7 @@ describe('schema/parse-error', () => {
     const source = { message: 'm', path };
     const failure = await parseFailure([source]);
     path.push('z');
-    expect(failure.issues[0]?.path).toEqual(['a']);
+    expect(failure.issues[0]?.path).toStrictEqual(['a']);
     expect(failure.issues[0]).not.toBe(source);
   });
 
@@ -145,7 +145,7 @@ describe('schema/parse-error', () => {
   it('[D-32] the wire form of a ParseError', async () => {
     const failure = await parseFailure([{ message: 'm', path: ['a'] }]);
     // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
-    expect(JSON.parse(JSON.stringify(failure))).toEqual({
+    expect(JSON.parse(JSON.stringify(failure))).toStrictEqual({
       name: 'ParseError',
       issues: [{ message: 'm', path: ['a'] }],
       message: 'a: m',
