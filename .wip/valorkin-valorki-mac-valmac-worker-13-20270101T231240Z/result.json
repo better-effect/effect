@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T231240Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 1: one critical finding and three notes. The planned check for the name use withholds the wire fix from every operand that declares its own use, so an inline Effect.gen program with a provided layer is no longer built (AC4, DL-24). Probe runs with the planned code and on plain main show the difference.",
+  "verification": "Bug and reproduction: the plan states the input, the expected output 37 and the actual TS2345 and TypeError; its table reports 118 lint and 3 CLI failures with tests only, and inputs/plan-proof.md shows 460 passing cases with the full patch on 6e87c68553. I read the plan, the whole proof patch, and factory-deps.ts, provide-calls.ts, run-env.ts, wrapper-spec.ts, migrate-services.ts, layers.ts, layer-maps.ts, emitted-names.ts, importers-runtime.ts and importers-modules.ts. inputs/plan-base-check.txt: exit 0, no listed file changed. inputs/changed-lint.txt: exit 0, 31 files, 0 findings. Probe with the planned code of three lint source files, inputs/test-report-r1.md: lint 6 tests, 1 failed (PRB-5, marker missing after a pipe); PRB-1 to PRB-4 pass, which means that the fix is withheld; CLI 2 tests, 1 failed (the inline program has no wire call). Control on plain main de9f4a9aa4, inputs/test-report-r1-2.md: lint 6 tests, 5 failed (PRB-1 to PRB-4 are fixed with wire today; PRB-5 expects the new marker); CLI 2 tests, 0 failed. The proposed fix was not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
