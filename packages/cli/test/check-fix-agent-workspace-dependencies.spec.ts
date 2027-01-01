@@ -11,7 +11,6 @@ import {
   ROOT_PACKAGE,
   driveIn,
   expectUntouched,
-  failingGit,
   failingLink,
   packageIn,
   stoppedLines,

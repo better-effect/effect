@@ -49,7 +49,7 @@ export const libFiles = (outDir: string): Record<string, string> => ({
 });
 
 export const writing =
-  (files: Readonly<Record<string, string>>) =>
+  (files: Readonly<Record<string, string>>): ((request: PolishRequest) => Promise<void>) =>
   async (request: PolishRequest): Promise<void> =>
     writeTree(request.repo, files);
 
