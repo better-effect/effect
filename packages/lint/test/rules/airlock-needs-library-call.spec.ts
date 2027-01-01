@@ -9,6 +9,7 @@ import {
 import { eslintRuleOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { makeProjects, removeProjects } from '../support/airlock-projects.ts';
+import { INDEXED_DB_CALLS } from '../support/airlock-indexed-db-calls.ts';
 import { textsOf } from '../support/catalogue-constants.ts';
 
 const MESSAGE_ID = 'noLibraryCall';
@@ -108,7 +109,6 @@ const INVALID: readonly string[] = [
   '// only a comment',
 ];
 
-import { INDEXED_DB_CALLS } from '../support/airlock-indexed-db-calls.ts';
 const INDEXED_DB_NEAR_MISSES: readonly (readonly [string, string])[] = [
   [
     '[NLC-5758-12] [regression] reports reading the factory (invalid)',

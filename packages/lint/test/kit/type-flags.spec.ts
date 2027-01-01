@@ -1,7 +1,7 @@
 import { ok } from 'node:assert';
 import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import {
   createCompilerHost,
   createProgram,
@@ -277,7 +277,7 @@ function isType(value: unknown): value is Type {
 }
 
 function isChecker(value: unknown): value is TypeChecker {
-  return isRecord(value);
+  return isRecordOrArray(value);
 }
 
 function stubsFor(table: FlagTable, hidden: readonly string[] = []): Stubs {

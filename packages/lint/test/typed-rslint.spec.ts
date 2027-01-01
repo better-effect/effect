@@ -6,6 +6,12 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { messagesOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
+import { CASES, lines } from './support/typed-rslint-fixtures.ts';
+import type {
+  Observation,
+  ObservationSpec,
+  TypedRuleCase,
+} from './support/typed-rslint-fixtures.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -23,13 +29,6 @@ const RULE_PREFIX = '@better-effect/';
 const PROBE_RULE = 'probe/program';
 const CONTROL_RULE = `${RULE_PREFIX}no-comments`;
 const CHILD_TIMEOUT_MS = 120_000;
-
-import { CASES, lines } from './support/typed-rslint-fixtures.ts';
-import type {
-  Observation,
-  ObservationSpec,
-  TypedRuleCase,
-} from './support/typed-rslint-fixtures.ts';
 
 interface ChildRun {
   readonly error: Error | undefined;
