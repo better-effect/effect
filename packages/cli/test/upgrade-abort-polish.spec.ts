@@ -1,8 +1,7 @@
-import { causeOf, op, panic } from '@better-effect/core';
+import { causeOf, op, panic, run } from '@better-effect/core';
 import { cancellation } from '@better-effect/kernel/internal';
 import type { Cancellation } from '@better-effect/kernel/internal';
 import { describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import type { FileChange, PolishGit, PolishHarness } from '../src/polish.ts';
 import { launcherFor } from '../src/polish/launchers.ts';
@@ -95,7 +94,7 @@ function rig(script: Script): Rig {
 }
 
 async function endingOf(call: () => Promise<unknown>): Promise<unknown> {
-  const result = await attempt(call);
+  const result = await run(op('endingOf')(call));
   return result.kind === 'ok' ? { resolved: result.value } : causeOf(result);
 }
 
@@ -466,5 +465,49 @@ describe('launcher signal', () => {
 
     expect(ending).toBe(thrown);
     expect(received).toStrictEqual([]);
+  });
+});
+
+describe('upgrade when the version probe of the harness ends early', () => {
+  it('[UAP-4454-1] [regression] a probe that fails leaves a note and keeps the exit code of the check', async () => {
+    const w = formatterWorld([], []);
+    const r = rig({
+      during: (name) => {
+        if (name === 'version') panic(new Error('not logged in'));
+      },
+    });
+
+    const ending = await polishRun(r, {
+      ports: w.ports,
+      polish: { harness: r.harness, git: r.git },
+      signal: cancellation().signal,
+    });
+
+    const written = readJson(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
+    expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
+    expect(r.calls).toStrictEqual(['check', 'changes', 'head', 'version']);
+    expect(written.exitCode).toBe(ExitCode.FINDINGS);
+    expect(written.notes).toContain('Polish could not start codex: not logged in');
+  });
+
+  it('[UAP-4454-2] [regression] a probe that is aborted ends the run with the reason', async () => {
+    const w = formatterWorld([], []);
+    w.files.set(`${FAKE_BASE.cwd}/src/policies.ts`, 'export const network = {} as const;\n');
+    const controller = cancellation();
+    const r = rig({
+      during: (name) => {
+        if (name === 'version') controller.abort(STOP);
+      },
+    });
+
+    const ending = await polishRun(r, {
+      ports: w.ports,
+      polish: { harness: r.harness, git: r.git },
+      signal: controller.signal,
+    });
+
+    expect(ending).toBe(STOP);
+    expect(r.calls).toStrictEqual(['check', 'changes', 'head', 'version']);
+    expectAbortRecord(w, false);
   });
 });

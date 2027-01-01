@@ -2,13 +2,16 @@ import { causeOf, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { cancellation } from '@better-effect/kernel/internal';
 import { describe, expect, it } from '@rstest/core';
+import { copyIgnored } from '../src/airlocks/checkout.ts';
 import { CHILD_CHECK_OUTPUT_LIMIT, childCheck } from '../src/check/child-check.ts';
 import { runAgentStep } from '../src/check/fix-agent-loop.ts';
 import type { AgentRun, ScopedCheck } from '../src/check/fix-agent-loop.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
 import { applyDependencies } from '../src/deps.ts';
+import { runInit } from '../src/init/stage.ts';
 import { runPolish } from '../src/polish.ts';
 import type { PolishHarness } from '../src/polish.ts';
+import type { Ports } from '../src/ports.ts';
 import { preflight } from '../src/preflight.ts';
 import { formatFiles } from '../src/tidy.ts';
 import type { CheckFinding, ProjectInfo } from '../src/types.ts';
@@ -85,12 +88,19 @@ const polishIn = (inside: Inside) => {
   return runPolish(ON, { ...deps, harness: harnessIn(deps.harness, inside) });
 };
 
-function agentStep(git: SignalGit, harness: PolishHarness): Op<readonly string[]> {
+const reportingPorts = (): Ports =>
+  fakeWorld({ exec: () => ({ code: 0, stdout: REPORT, stderr: '' }) }).ports;
+
+function agentStep(
+  git: SignalGit,
+  harness: PolishHarness,
+  ports: Ports = reportingPorts(),
+): Op<readonly string[]> {
   const agentRun: AgentRun = {
     project: PROJECT,
     repository: { root: CWD, prefix: '', dependencies: [] },
     options: { strict: false, json: false },
-    ports: { ...fakeWorld({ exec: () => ({ code: 0, stdout: REPORT, stderr: '' }) }).ports, git },
+    ports: { ...ports, git },
     harness,
     agent: 'claude',
     flags: '',
@@ -217,5 +227,113 @@ describe('each op passes the signal of its run to its port calls', () => {
     );
 
     expect([clean, head, fix]).toStrictEqual([true, true, true]);
+  });
+});
+
+function gitAnswer(args: readonly string[]): string {
+  if (args.includes('--ignored')) return 'package.json\0';
+  return args[0] === 'diff' ? ':100644 100644 a b M\0src/a.ts\0' : 'tree';
+}
+
+async function copyStoppedBy(reason: Error): Promise<readonly unknown[]> {
+  const root = process.cwd();
+  const controller = cancellation();
+  const copying = copyIgnored(root, root, ['package.json'], controller.signal);
+  controller.abort(reason);
+  const copied = await copying;
+  return copied.kind === 'ok' ? [copied.kind] : [copied.kind, causeOf(copied) === reason];
+}
+
+describe('an op keeps its ending when the run stops or the file system port breaks', () => {
+  it('[FRS-4454-1] [regression] checkDuplicates removes its output folder after an abort', async () => {
+    const controller = cancellation();
+    const world = fakeWorld({
+      files: { [`${CWD}/src/a.ts`]: '' },
+      exec: () => {
+        controller.abort(STOP);
+        return panic(STOP);
+      },
+    });
+    const removed: string[] = [];
+    const remove = async (path: string): Promise<void> => {
+      removed.push(path);
+      return Promise.resolve();
+    };
+    const ports: Ports = { ...world.ports, fs: { ...world.ports.fs, remove } };
+
+    const ended = await run(checkDuplicates(PROJECT, ports), {}, { signal: controller.signal });
+
+    const ending = ended.kind === 'ok' ? [ended.kind] : [ended.kind, causeOf(ended)];
+    expect([...ending, ...removed]).toStrictEqual(['aborted', STOP, `${CWD}/.be-jscpd`]);
+  });
+
+  it('[FRS-4454-2] runInit names an abort of the git call as the cause of its stop', async () => {
+    const controller = cancellation();
+    const world = fakeWorld({
+      files: { [`${CWD}/package.json`]: '{"name":"app"}' },
+      exec: ({ args }) => {
+        if (!args.includes('check-ignore')) return { code: 0, stdout: '', stderr: '' };
+        controller.abort(STOP);
+        return panic(STOP);
+      },
+    });
+    const style = { importStyle: 'packages', extension: '.ts' } as const;
+
+    const ended = await run(runInit(CWD, world.ports, style), {}, { signal: controller.signal });
+
+    const ending = ended.kind === 'ok' ? [ended.kind, ended.value.stopped] : [ended.kind];
+    expect(ending).toStrictEqual(['ok', { cause: STOP }]);
+  });
+
+  it('[FRS-4454-3] [regression] checkDuplicates keeps its answer when the port throws at the removal', async () => {
+    const world = fakeWorld({ files: { [`${CWD}/src/a.ts`]: '' } });
+    let gone = false;
+    const ports: Ports = {
+      ...world.ports,
+      get fs() {
+        return gone ? panic(new Error('the port is gone')) : world.ports.fs;
+      },
+      exec: {
+        run: async () => {
+          gone = true;
+          return Promise.resolve({ code: 127, stdout: '', stderr: '' });
+        },
+      },
+    };
+
+    const ended = await run(checkDuplicates(PROJECT, ports));
+
+    const rules = ended.kind === 'ok' ? ended.value.unavailable.map((entry) => entry.rule) : [];
+    expect([ended.kind, ...rules]).toStrictEqual(['ok', 'jscpd/unavailable']);
+  });
+
+  it('[FRS-4454-4] copyIgnored names an abort with an ordinary error as aborted', async () => {
+    expect(await copyStoppedBy(new Error('stop now'))).toStrictEqual(['aborted', true]);
+  });
+
+  it('[FRS-4454-5] copyIgnored names an abort with the code ENOENT as aborted', async () => {
+    const reason = Object.assign(new Error('stop now'), { code: 'ENOENT' });
+
+    expect(await copyStoppedBy(reason)).toStrictEqual(['aborted', true]);
+  });
+
+  it('[FRS-4454-6] runAgentStep passes an abort before the copy on and removes both checkouts', async () => {
+    const controller = cancellation();
+    const world = fakeWorld({
+      exec: ({ args }) => {
+        if (args.includes('--ignored')) controller.abort(STOP);
+        return { code: 0, stdout: gitAnswer(args), stderr: '' };
+      },
+    });
+    const readText = async (): Promise<string> => Promise.resolve('{}');
+    const ports = { ...world.ports, fs: { ...world.ports.fs, readText } };
+    const harness = harnessIn(scriptedHarness(), () => undefined);
+    const step = agentStep(world.ports.git, harness, ports);
+
+    const ended = await run(step, {}, { signal: controller.signal });
+
+    const removed = world.execCalls.filter(({ args }) => args[1] === 'remove');
+    const ending = ended.kind === 'ok' ? [ended.kind, ended.value] : [ended.kind, causeOf(ended)];
+    expect([...ending, removed.length]).toStrictEqual(['aborted', STOP, 2]);
   });
 });

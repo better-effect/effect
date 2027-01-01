@@ -1,7 +1,6 @@
-import { causeOf } from '@better-effect/core';
+import { causeOf, op, run } from '@better-effect/core';
 import { access } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { measureBundles, ownRslibScript } from '../src/bench/bundle.ts';
 import { BenchError } from '../src/bench/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
@@ -11,8 +10,8 @@ const ROOT = '/p';
 const SIDE = { path: ROOT, gitSha: 'aaa111' };
 const OUTPUT = 'const value = computeSomething(argumentNumberOne);\n'.repeat(10);
 
-async function failureOf(run: Promise<unknown>): Promise<BenchError | undefined> {
-  const caught = await attempt(async () => run);
+async function failureOf(pending: Promise<unknown>): Promise<BenchError | undefined> {
+  const caught = await run(op('failureOf')(async () => pending));
   if (caught.kind === 'ok') return undefined;
   const cause = causeOf(caught);
   return cause instanceof BenchError ? cause : undefined;

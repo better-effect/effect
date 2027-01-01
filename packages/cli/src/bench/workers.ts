@@ -1,8 +1,8 @@
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
-import { causeOf, cryptoIds, op, panic } from '@better-effect/core';
+import { causeOf, cryptoIds, op, panic, settle } from '@better-effect/core';
 import type { IdSource, Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
+import { removePath } from '../path-removal.ts';
 import type { Ports } from '../ports.ts';
 import { compare } from '../report-model.ts';
 import { gzipSize } from './bundle.ts';
@@ -34,10 +34,12 @@ const skipped = (reason: string): WorkersBundle => ({
 });
 
 const fileBytes = (path: string, ports: Ports): Op<Uint8Array | undefined> =>
-  op('fileBytes')(async (): Promise<Uint8Array | undefined> => {
-    const read = await attempt(async () => ports.fs.readText(path));
+  op('fileBytes')(async (ctx): Promise<Uint8Array | undefined> => {
+    const read = await ctx.use(settle(op('readModule')(async () => ports.fs.readText(path))));
+    if (read.kind === 'aborted') return panic(read.reason);
     if (read.kind === 'ok') return new TextEncoder().encode(read.value);
-    const listed = await attempt(async () => ports.fs.list(path));
+    const listed = await ctx.use(settle(op('listModule')(async () => ports.fs.list(path))));
+    if (listed.kind === 'aborted') return panic(listed.reason);
     return listed.kind === 'ok' ? undefined : panic(causeOf(read));
   });
 
@@ -144,6 +146,6 @@ export const measureWorkersBundle = (
     try {
       return await ctx.use(dryRunIn(side, folder, ports));
     } finally {
-      await attempt(async () => ports.fs.remove(folder));
+      await removePath(ports, folder);
     }
   });
