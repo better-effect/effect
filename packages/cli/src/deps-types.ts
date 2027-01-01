@@ -3,6 +3,8 @@ import type { DependencyChange, ToolingChange } from './types.ts';
 
 export const ZOD_RANGE = '^4.6.7';
 
+export const VITEST_RANGE = '^5.0.0';
+
 export function isZodSpecifier(specifier: string): boolean {
   return specifier === 'zod' || specifier.startsWith('zod/');
 }
