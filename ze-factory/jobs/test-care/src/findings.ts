@@ -11,7 +11,7 @@ export function finding(identity: readonly string[], title: string, proof: strin
   return { key, group: key, title, proof };
 }
 const DECLARATION = Object.freeze(
-  /^(?:export )?(?:declare )?(?:async )?(?:const|let|class|type|function|enum|interface) ([$A-Z_a-z][$\w]*)/u,
+  /^(?:export )?(?:declare )?(?:async |abstract )?(?:const|let|class|type|function|enum|interface) ([$A-Z_a-z][$\w]*)/u,
 );
 const TEST_CASE = Object.freeze(
   /^\s*(?:describe|it|test)(?:\.(?:skip|todo))?\(\s*['"`]([^'"`]+)['"`]/u,
@@ -19,6 +19,9 @@ const TEST_CASE = Object.freeze(
 interface Removal {
   readonly path: string;
   readonly sha: string;
+}
+function production(path: string, sha: string): boolean {
+  return path !== '' && !/\.(?:spec|test)\.ts$/u.test(path) && /^[a-f0-9]{40}$/u.test(sha);
 }
 function removalsOf(patch: string): Map<string, Removal> {
   const removed = new Map<string, Removal>();
@@ -30,7 +33,7 @@ function removalsOf(patch: string): Map<string, Removal> {
       path = '';
     }
     if (line.startsWith('--- a/')) path = line.slice(6);
-    if (!line.startsWith('-export ') || path === '' || !/^[a-f0-9]{40}$/u.test(sha)) continue;
+    if (!line.startsWith('-export ') || !production(path, sha)) continue;
     const name = DECLARATION.exec(line.slice(1))?.[1];
     if (name !== undefined && !removed.has(name)) removed.set(name, { path, sha });
   }
@@ -49,8 +52,10 @@ function casesOf(
   for (const text of lines.split('\n')) {
     const [, path, line, source] = /^(.+?\.ts):(\d+):(.*)$/u.exec(text) ?? [];
     if (path === undefined || line === undefined || source === undefined) continue;
-    removed.delete(declarationOf(source));
-    if (!/\.(?:test|spec)\.ts$/u.test(path)) continue;
+    if (!/\.(?:test|spec)\.ts$/u.test(path)) {
+      removed.delete(declarationOf(source));
+      continue;
+    }
     const title = TEST_CASE.exec(source)?.[1];
     if (title !== undefined) cases.push({ path, line, title });
   }

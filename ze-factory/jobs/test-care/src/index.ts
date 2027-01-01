@@ -71,6 +71,15 @@ interface Evidence {
   readonly notes: readonly string[];
   readonly weekly: readonly string[];
 }
+function episodes(stored: unknown): Map<string, string> {
+  const keys = new Map<string, string>();
+  if (!isRecord(stored) || !Array.isArray(stored['active'])) return keys;
+  for (const entry of stored['active']) {
+    if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string')
+      keys.set(entry[0], entry[1]);
+  }
+  return keys;
+}
 function evidenceOf(
   ports: JobPassPorts,
   pass: JobPass,
@@ -81,10 +90,14 @@ function evidenceOf(
     const now = pass.startedAt;
     const end = weekEnd(now);
     const log = await ctx.use(timesOf(ports, end));
-    const samples = combined(log, await ctx.use(ports.store.read()), now);
-    await ctx.use(ports.store.write({ samples }));
+    const stored = await ctx.use(ports.store.read());
+    const samples = combined(log, stored, now);
     const weekly = compare(samples, end, slowPercent);
     const current = compare(samples, now, slowPercent);
+    const previous = episodes(stored);
+    const active = current.hits.map((hit) => ({ ...hit, key: previous.get(hit.group) ?? hit.key }));
+    const keys = log.unread ? previous : new Map(active.map((hit) => [hit.group, hit.key]));
+    await ctx.use(ports.store.write({ samples, active: [...keys] }));
     const report = setup.may('report-test-care');
     if (report && weekly.lines.length > 0 && pass.mayGoOn())
       await ctx.use(
@@ -101,7 +114,7 @@ function evidenceOf(
     const notes = [
       log.unread || current.partial ? 'Some runner times were not read.' : 'Runner times read.',
     ];
-    const hits = log.unread ? [] : [...current.hits];
+    const hits = log.unread ? [] : active;
     if (pass.mayGoOn()) {
       await ctx.use(git.fetch());
       const main = await ctx.use(git.revParse('origin/main'));
@@ -154,6 +167,40 @@ function file(
     );
   });
 }
+interface Existing {
+  readonly known: Set<string | undefined>;
+  readonly comments: readonly TrackerComment[];
+  readonly count: number;
+}
+function existing(
+  ports: JobPassPorts,
+  tracking: number,
+  startedAt: number,
+): Op<Existing, JobFault> {
+  return op<{ errors: JobFault }>('test-care-existing')(async (ctx) => {
+    const { tracker } = ports;
+    const matches = await ctx.use(
+      tracker.issuesWithLabel('scope:test', isoOf(startedAt - 14 * DAY_MS)),
+    );
+    const marked = matches.filter(
+      (row) =>
+        row.trusted &&
+        /^TEST CARE FINDING (?:[a-f0-9]{32}|slow-[a-zA-Z0-9._:/-]+)\r?$/u.test(
+          row.body.split('\n')[0] ?? '',
+        ),
+    );
+    const comments = await ctx.use(tracker.comments(tracking));
+    const known = new Set([
+      ...marked.map((row) => row.body.split('\n')[0]?.trim()),
+      ...comments.filter((note) => note.trusted).map((note) => note.body.split('\n')[0]?.trim()),
+    ]);
+    return {
+      known,
+      comments,
+      count: new Set(marked.filter((row) => row.open).map((row) => row.number)).size,
+    };
+  });
+}
 function pendingOf(
   ports: JobPassPorts,
   pass: JobPass,
@@ -161,18 +208,10 @@ function pendingOf(
   hits: readonly Finding[],
 ): Op<readonly Finding[], JobFault> {
   return op<{ errors: JobFault }>('test-care-pending')(async (ctx) => {
-    const { tracker, setup } = ports;
-    const { issues } = (await ctx.use(ports.board(ports.clock.now()))).board;
-    const open = issues.flatMap(({ body }) =>
-      body.split(/\r?\n/u).filter((line) => line.startsWith(MARKER)),
-    );
-    const comments = await ctx.use(tracker.comments(tracking));
-    const known = new Set([
-      ...open.map((line) => line.trim()),
-      ...comments.filter((note) => note.trusted).map((note) => note.body.split('\n')[0]?.trim()),
-    ]);
+    const { setup } = ports;
+    const { known, comments, count } = await ctx.use(existing(ports, tracking, pass.startedAt));
     const decisions = decisionsOf(comments);
-    let room = openLimit - open.length;
+    let room = openLimit - count;
     const pending: Finding[] = [];
     for (const hit of hits) {
       if (!pass.mayGoOn() || room <= 0) break;
@@ -187,6 +226,7 @@ function pendingOf(
       if (review === '' || !setup.may('file-test-care')) continue;
 
       await ctx.use(file(ports, tracking, hit, review));
+      known.add(marker);
       room -= 1;
     }
 

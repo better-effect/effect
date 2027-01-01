@@ -70,7 +70,7 @@ export function careMethods(
             '-I',
             '-E',
             '-e',
-            '^(export )?(declare )?(async )?(const|let|class|type|function|enum|interface) |^[[:space:]]*(describe|it|test)([.](skip|todo))?[(]',
+            '^(export )?(declare )?(async |abstract )?(const|let|class|type|function|enum|interface) |^[[:space:]]*(describe|it|test)([.](skip|todo))?[(]',
             sha,
             '--',
             '*/src/*.ts',

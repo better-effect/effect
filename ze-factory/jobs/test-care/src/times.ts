@@ -69,7 +69,11 @@ export function compare(
   const rows: { line: string; ms: number }[] = [];
   let partial = groups.size === 0;
   for (const [gate, { recent, before }] of groups) {
-    if (recent.length === 0) continue;
+    if (recent.length === 0) {
+      partial = true;
+      rows.push({ line: `${gate}: not read vs ${String(median(before))} ms`, ms: -1 });
+      continue;
+    }
     const ms = median(recent);
     const was = median(before);
     const prefix = `${gate}: ${String(ms)} ms vs `;
@@ -83,7 +87,7 @@ export function compare(
     if (ms > was && (ms - was) * 100 >= was * slowPercent) {
       hits.push({
         ...finding(
-          ['slow', gate, isoOf(weekEnd(end))],
+          ['slow', gate, isoOf(end)],
           `Investigate the slower ${gate} check`,
           `${line}. Median successful runner time over the seven days ending ${isoOf(end)} compared with the preceding seven days.`,
         ),

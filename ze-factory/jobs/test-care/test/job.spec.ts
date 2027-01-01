@@ -24,10 +24,17 @@ function timing(days: number, ms: number, gate = 'build') {
   return { at: SAMPLE_TIME - days * DAY_MS, gate, ms, run: String(days) };
 }
 
-function rig(lines = '', rights = ['report-test-care', 'file-test-care']) {
+function rig(
+  lines = '',
+  rights = ['report-test-care', 'file-test-care'],
+  extra: readonly string[] = [],
+) {
   const kit = jobPortsKit({
     job: 'test-care',
-    issues: [sampleIssue({ number: 7 })],
+    issues: [
+      sampleIssue({ number: 7 }),
+      ...extra.map((body, i) => sampleIssue({ number: 20 + i, labels: ['scope:test'], body })),
+    ],
     options: { tracking: 7, slowPercent: 25, openLimit: 2 },
     rights,
   });
@@ -41,14 +48,14 @@ function rig(lines = '', rights = ['report-test-care', 'file-test-care']) {
       testHistory: () => async () => Promise.resolve(ok({ patch: PATCH, lines })),
     },
   };
-  const review = (trusted: boolean) => {
+  const review = (trusted: boolean, key = KEY) => {
     kit.tracker.addComment(7, {
       id: 5,
       url: 'url',
       author: 'octo',
       createdAt: SAMPLE_ISO,
       updatedAt: SAMPLE_ISO,
-      body: `TEST CARE REVIEW\nFile ${KEY} | The test still names the deleted function`,
+      body: `TEST CARE REVIEW\nFile ${key} | The test still names the deleted function`,
       trusted,
     });
   };
@@ -119,12 +126,8 @@ describe('test and run maintenance', () => {
     expect(r.files()).toHaveLength(1);
   });
   it('[TC-05] no rights allow no publication, and a full allowance prevents new filings (invalid)', async () => {
-    for (const r of [rig(TEST, []), rig(TEST)]) {
-      if (r.ports.setup.may('file-test-care'))
-        r.kit.board.issues = [
-          boardIssue(2, [], { body: 'TEST CARE FINDING a' }),
-          boardIssue(3, [], { body: 'TEST CARE FINDING b' }),
-        ];
+    const open = ['a', 'b'].map((letter) => `TEST CARE FINDING ${letter.repeat(32)}`);
+    for (const r of [rig(TEST, []), rig(TEST, undefined, open)]) {
       r.review(true);
       expect(await r.pass()).toMatchObject({ kind: 'ok', value: { kind: 'done' } });
       expect(r.files()).toHaveLength(0);
@@ -149,5 +152,76 @@ describe('test and run maintenance', () => {
     const result = await r.pass();
     expect(JSON.stringify(result)).toContain('build: 200 ms vs 100 ms');
     expect(JSON.stringify(result)).toContain('n=2/1');
+  });
+
+  it('[TC-09] only production declarations keep a removed name alive', async () => {
+    const local = rig(`${TEST}\nlib/test/widget.spec.ts:1:const oldWidget = 1`);
+    expect(await local.pass()).toMatchObject({ kind: 'ok', value: { kind: 'ask-model' } });
+    const moved = rig(`${TEST}\nlib/src/widget.ts:1:export abstract class oldWidget {}`);
+    expect(await moved.pass()).toMatchObject({ kind: 'ok', value: { kind: 'done' } });
+  });
+  it('[TC-10] a lost receipt and stale board cannot duplicate a filing', async () => {
+    const r = rig(TEST);
+    await r.pass();
+    r.review(true);
+    r.kit.tracker.failNext('postComment', 'outage');
+    expect((await r.pass()).kind).not.toBe('ok');
+    expect(r.files()).toHaveLength(1);
+    expect(await r.pass()).toMatchObject({ kind: 'ok', value: { kind: 'done' } });
+    expect(r.files()).toHaveLength(1);
+  });
+  it('[TC-11] a gate missing from a newer week is still reported', async () => {
+    const r = rig();
+    r.samples.push(timing(13, 305, 'lint'), timing(17, 290, 'types'));
+    const result = await r.pass();
+    expect(JSON.stringify(result)).toContain('Some runner times were not read');
+    expect(JSON.stringify(result)).toContain('types: not read vs 290 ms');
+    expect(JSON.stringify(r.kit.tracker.calls)).toContain('types: not read vs 290 ms');
+  });
+
+  it('[TC-12] examples in issue bodies cannot consume the allowance', async () => {
+    const example = [
+      'Example',
+      '~~~',
+      `TEST CARE FINDING ${KEY}`,
+      'TEST CARE FINDING slow-gate',
+      '~~~',
+    ].join('\n');
+    const r = rig(TEST, undefined, [example]);
+    r.kit.board.issues = [boardIssue(20, ['scope:test'], { body: example })];
+    r.review(true);
+    await r.pass();
+    expect(r.files()).toHaveLength(1);
+  });
+  it('[TC-13] a slowdown reviewed on Sunday still files on Monday if it persists', async () => {
+    const r = rig();
+    r.samples.splice(0, 2, timing(8, 100), timing(1, 175));
+    const passAt = async (days: number) =>
+      run(prepare(r.ports, { ...r.kit.pass, startedAt: SAMPLE_TIME + days * DAY_MS }));
+    const sunday = await passAt(2);
+    expect(sunday).toMatchObject({ kind: 'ok', value: { kind: 'ask-model' } });
+    const key = /"key":"([a-f0-9]{32})"/u.exec(JSON.stringify(sunday))?.[1];
+    expect(key).toBeDefined();
+    r.review(true, key);
+    expect(await passAt(3)).toMatchObject({ kind: 'ok', value: { kind: 'done' } });
+    expect(r.files()).toHaveLength(1);
+  });
+
+  it('[TC-14] a later slowdown after recovery needs its own review in the same week', async () => {
+    const r = rig();
+    r.samples.splice(0, 2, timing(8, 100), timing(0, 175));
+    const passAt = async (days: number) =>
+      run(prepare(r.ports, { ...r.kit.pass, startedAt: SAMPLE_TIME + days * DAY_MS }));
+    const first = await passAt(3);
+    const key = /"key":"([a-f0-9]{32})"/u.exec(JSON.stringify(first))?.[1];
+    expect(key).toBeDefined();
+    r.review(true, key);
+    r.samples.push(timing(-3.1, 100), timing(-3.2, 100));
+    expect(await passAt(4)).toMatchObject({ kind: 'ok', value: { kind: 'done' } });
+    r.samples.push(...[4.1, 4.2, 4.3, 4.4].map((d) => timing(-d, 250)));
+    const later = await passAt(5);
+    expect(later).toMatchObject({ kind: 'ok', value: { kind: 'ask-model' } });
+    expect(JSON.stringify(later)).not.toContain(String(key));
+    expect(r.files()).toHaveLength(0);
   });
 });
