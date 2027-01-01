@@ -315,7 +315,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     kind: 'enforce',
     severity: 'error',
     needs: 'syntax',
-    fix: 'none',
+    fix: 'fix',
     engine: 'L1',
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
