@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { TrackerComment } from '@better-effect/zf-model';
 import { ANSWER_START, markerKeyOfLine } from './marker-keys.ts';
 import { touchedAt } from './run-line.ts';
@@ -261,3 +262,23 @@ export function gateNamedIn(title: string, gates: readonly string[]): string | u
 
     .find((gate) => title.split(/[^\w-]+/u).includes(gate));
 }
+
+export interface IssueText {
+  readonly title: string;
+  readonly body: string;
+}
+export const numbersIn: (text: string) => readonly string[] = () => notImplemented();
+export const recordIn: (body: string) => string | undefined = () => notImplemented();
+export const asksInBody: (issue: IssueText) => boolean = () => notImplemented();
+export const plainLinesOf: (body: string) => readonly string[] = () => notImplemented();
+export const openNumbersOf: (
+  issue: IssueText,
+  comments: readonly TrackerComment[],
+  recorded?: string,
+) => readonly string[] = () => notImplemented();
+export const openActsOf: (
+  issue: IssueText,
+  comments: readonly TrackerComment[],
+) => readonly string[] = () => notImplemented();
+export const needsAct: (issue: IssueText, comments: readonly TrackerComment[]) => boolean = () =>
+  notImplemented();

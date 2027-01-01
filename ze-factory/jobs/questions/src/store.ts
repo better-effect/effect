@@ -1,3 +1,4 @@
+import type { MissingPart } from './decisions.ts';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import type { NamedQuestion } from '@better-effect/zf-process-rules';
 import { QUEUE_PARTS } from './queue-body.ts';
@@ -15,7 +16,14 @@ export interface KeptWait {
   readonly u: string;
   readonly facts: KeptFacts;
 }
+export interface KeptDecision {
+  readonly u: string;
+  readonly missing: MissingPart;
+}
 export interface QuestionsStore {
+  readonly decisions?: Readonly<Record<string, KeptDecision>>;
+  readonly closing?: readonly number[];
+  readonly closed?: readonly number[];
   readonly version: 1;
   readonly waits: Readonly<Record<string, KeptWait>>;
 }

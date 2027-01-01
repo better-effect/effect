@@ -133,6 +133,13 @@ export {
 } from './transition-rows.ts';
 export type { Events, RowRule, Stage, Target, TransitionTable } from './transition-rows.ts';
 export {
+  numbersIn,
+  recordIn,
+  openNumbersOf,
+  openActsOf,
+  asksInBody,
+  plainLinesOf,
+  needsAct,
   questionFactsOf,
   questionProse,
   endedQuestionOf,
@@ -141,4 +148,10 @@ export {
   newestEndOf,
   gateNamedIn,
 } from './question-facts.ts';
-export type { AskFacts, ReplyFacts, NamedQuestion, QuestionFacts } from './question-facts.ts';
+export type {
+  IssueText,
+  AskFacts,
+  ReplyFacts,
+  NamedQuestion,
+  QuestionFacts,
+} from './question-facts.ts';
