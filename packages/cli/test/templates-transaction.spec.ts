@@ -277,7 +277,7 @@ for (const library of LIBRARIES) {
 
 describe('cli/templates-transaction: the page', () => {
   it(
-    '[TX-17] [regression] the page shows both recipes and the shared guard, explains an unknown commit with a running example, and the guide links to it',
+    '[TX-17] the page shows both recipes and the shared guard, explains an unknown commit with a running example, and the guide links to it',
     TIMEOUT,
     async () => {
       const page = await repositoryText(PAGE);
