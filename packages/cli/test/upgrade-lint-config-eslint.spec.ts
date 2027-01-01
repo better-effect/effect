@@ -260,7 +260,7 @@ const UNSAFE: readonly Unsafe[] = [
     label: 'a shadowed helper binding',
     text: moduleOf(
       BOTH_IMPORTS,
-      `function defineConfig(value: unknown) { return value; }\n\nexport default defineConfig([\n  { rules: {} },\n]);\n`,
+      `function defineConfig(value) { return value; }\n\nexport default defineConfig([\n  { rules: {} },\n]);\n`,
     ),
   },
   {
@@ -465,11 +465,14 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
         const { code, notes } = await runUpgrade(dir);
         expect(code).toBe(0);
         expect(await readFileText(dir, file)).toBe(text);
-        expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
+        const presets = effectRemains ? 'strict+migrate-from-effect' : 'strict';
+        expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, presets, 'print')]);
         const guidance = notes.filter((note) => !note.startsWith('lint-config: ')).join('\n');
         expect(guidance).toContain(file);
         expect(guidance).toContain(cause);
-        expect(guidance).toMatch(/line \d+/iu);
+        const causeLine = text.split('\n').findIndex((line) => line.includes(cause)) + 1;
+        expect(causeLine).toBeGreaterThan(0);
+        expect(guidance).toContain(`line ${causeLine}`);
         expect(guidance).toContain(ESLINT_IMPORT);
         expect(guidance).toContain(TS_IMPORT);
         expect(guidance).toContain(STRICT_SPREAD);
@@ -535,6 +538,24 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
         expect(result.guidance).toContain(PARSER);
         expect(result.guidance).toContain(PLUGINS);
       }
+      const computed = printed.find((row) => row.label === 'a computed preset key');
+      if (computed === undefined) panic(new Error('computed preset fixture is missing'));
+      expect(computed.guidance).toContain('betterEffect.configs[tier]');
+      expect(computed.guidance).toMatch(/computed|dynamic|cannot determine/iu);
+      const foreignBinding = printed.find((row) => row.label === 'a foreign tseslint binding');
+      if (foreignBinding === undefined) panic(new Error('foreign binding fixture is missing'));
+      expect(foreignBinding.guidance).toContain("import tseslint from './local-tseslint.ts'");
+      expect(foreignBinding.guidance).toMatch(/typescript-eslint|foreign|unsupported/iu);
+      const partialSetups = printed.filter((row) =>
+        ['a parser with no plugin', 'a correctly bound plugin with no parser'].includes(row.label),
+      );
+      expect(partialSetups).toHaveLength(2);
+      for (const result of partialSetups) {
+        expect(result.guidance).toMatch(/existing|partial|missing/iu);
+        expect(result.guidance).toMatch(
+          /(?:without|do not|don't) (?:add(?:ing)?|defin(?:e|ing)|register(?:ing)?).*(?:twice|second|another)/iu,
+        );
+      }
       const conflicting = UNSAFE.find(
         (row) => row.label === 'a user rule that conflicts with the off entry',
       );
@@ -590,6 +611,9 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       expect(notes.some((note) => note.includes(TS_IMPORT))).toBe(true);
       expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
       expect(notes.some((note) => note.includes(TS_ENTRY))).toBe(true);
+      const foreignImportLine =
+        FOREIGN.split('\n').findIndex((line) => line.includes('other-ts-plugin.ts')) + 1;
+      expect(notes.some((note) => note.includes(`line ${foreignImportLine}`))).toBe(true);
       expect(
         notes.some((note) => note.includes('reconcile') && note.includes('@typescript-eslint')),
       ).toBe(true);
