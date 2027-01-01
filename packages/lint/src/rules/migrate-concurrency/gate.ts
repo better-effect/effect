@@ -659,7 +659,8 @@ function makerReason(env: GateEnv, call: NodeRecord): string | undefined {
 function makerName(call: NodeRecord): string {
   const value = outwardValue(call);
   const parent = parentOf(value);
-  if (parent !== undefined && isMatchingDeclarator(parent, value)) {
+  if (parent === undefined) return 'latch';
+  if (isMatchingDeclarator(parent, value)) {
     return bindingName(parent['id']) ?? 'latch';
   }
   return assignedName(parent, value);
@@ -688,9 +689,8 @@ function assignmentBindingName(parent: NodeRecord, value: NodeRecord): string | 
   return bindingName(parent['left']);
 }
 
-function assignedName(parent: NodeRecord | undefined, value: NodeRecord): string {
+function assignedName(parent: NodeRecord, value: NodeRecord): string {
   if (
-    parent === undefined ||
     parent['type'] !== 'AssignmentExpression' ||
     !sameNode(parent['right'], value) ||
     !isRecord(parent['left'])
