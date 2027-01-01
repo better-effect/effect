@@ -4,7 +4,7 @@ import { isRecord } from '@better-effect/kernel/guards';
 import type { PassPlan } from '@better-effect/zf-job-contract';
 import { StateError } from '@better-effect/zf-model';
 import { polishJob } from '../src/job.ts';
-import { HEAD, comment } from './support/notes.ts';
+import { HEAD, comment, traceBody } from './support/notes.ts';
 import {
   BASE,
   POLISH_ISSUE,
@@ -61,21 +61,7 @@ const pagesOf = async (at: World, runId?: string): Promise<readonly string[]> =>
 
 const A = 'tasks/a.md';
 const PATH_A = `ai-sdlc/${A}`;
-const WRITES = Object.freeze([
-  'assign',
-  'postComment',
-  'editComment',
-  'deleteComment',
-  'addLabel',
-  'removeLabel',
-  'swapLabel',
-  'editIssueBody',
-  'fileIssue',
-  'addSubIssue',
-  'addDependency',
-  'removeDependency',
-  'closeIssue',
-]);
+const TRACKER_READS = Object.freeze(['comments', 'heldItems']);
 const GIT_READS = Object.freeze([
   'fetch',
   'revParse',
@@ -244,7 +230,7 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
     expect(textOf(await plan(there, 'again'))).not.toMatch(/file one/iu);
   });
 
-  it('[PJP-11] no write method of the tracker is called, and git is only read (invalid)', async () => {
+  it('[PJP-11] [regression] no write method of the tracker is called, and git is only read (invalid)', async () => {
     const at = world({
       notes: threeNotes(A),
       files: [PATH_A],
@@ -256,7 +242,9 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
       BASE,
       ['AGENTS.md', 'ai-sdlc', 'ze-factory/jobs'],
     ]);
-    expect(at.kit.tracker.calls.filter((call) => WRITES.includes(call.method))).toStrictEqual([]);
+    expect(
+      at.kit.tracker.calls.filter((call) => !TRACKER_READS.includes(call.method)),
+    ).toStrictEqual([]);
     expect(at.git.calls.filter((call) => !GIT_READS.includes(call.method))).toStrictEqual([]);
   });
 
@@ -506,6 +494,7 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
     await plan(at);
     expect(at.kit.stored.value).toStrictEqual({ version: 1, sent: undefined, read: [recent] });
   });
+
   it('[PJP-32] a single waiting fix gets a singular summary at the configured threshold (valid)', async () => {
     const at = world({
       notes: threeNotes(A),
@@ -518,6 +507,95 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
       kind: 'done',
       summary:
         '1 fix waits for a person to merge it, so no session starts; the oldest is the fix of tasks/w.md; 1 page waits behind it',
+    });
+  });
+
+  it('[PJP-33] [regression] the oldest matching polish issue wins even when listed last (valid)', async () => {
+    const at = world({
+      notes: threeNotes(A),
+      files: [PATH_A],
+      extra: [
+        {
+          number: 7,
+          title: POLISH_TITLE,
+          labels: ['kind:process-polish'],
+          createdAt: ago(500),
+          updatedAt: ago(1),
+          body: '',
+          blockedBy: 0,
+          blocking: 0,
+        },
+      ],
+    });
+    at.kit.board.issues = at.kit.board.issues.toReversed();
+    expect(fileOf(await plan(at)).issue).toBe(POLISH_ISSUE);
+  });
+
+  it('[PJP-34] [regression] the third day of changes is read before counting entries aged 60 hours (invalid)', async () => {
+    const seed = { notes: threeNotes(A, 1, 60), files: [PATH_A] };
+    expect(await pagesOf(world(seed))).toStrictEqual([A]);
+    const changed = world({ ...seed, commits: [{ hours: 50, files: [PATH_A] }] });
+    expect(await pagesOf(changed)).toStrictEqual([]);
+  });
+
+  it('[PJP-35] [regression] a name outside the process tree counts in the summary (invalid)', async () => {
+    const at = world({ notes: [{ issue: 1, pages: ['../x'] }] });
+    expect(textOf(await plan(at))).toBe('no page to polish; 1 name is no page');
+  });
+
+  it('[PJP-36] [regression] pages.json carries the kind counts and samples with their sources (valid)', async () => {
+    const at = world({ notes: threeNotes(A), files: [PATH_A] });
+    const recent = comment(
+      traceBody([`search in ${A}: newer sample`, `stop in ${A}: second entry`]),
+      { createdAt: ago(0), updatedAt: ago(0) },
+    );
+    at.kit.tracker.addComment(1, recent);
+    const others = [2, 3].map((issue) => ({
+      issue,
+      comment: at.kit.tracker.commentsOf(issue)[0]?.id,
+      at: ago(1),
+      kind: 'guess',
+      missing: 'which one',
+    }));
+    expect(fileOf(await plan(at)).pages).toMatchObject([
+      {
+        page: A,
+        kinds: { guess: 3, search: 1, stop: 1 },
+        samples: [
+          { issue: 1, comment: recent.id, at: ago(0), kind: 'search', missing: 'newer sample' },
+          ...others,
+        ],
+      },
+    ]);
+  });
+
+  it('[PJP-37] [regression] a 30-day hold reads a marker from 20 days ago (valid)', async () => {
+    const at = world({
+      notes: threeNotes(A),
+      files: [PATH_A],
+      markers: [`watch ${A}: wait`],
+      markerHours: 20 * 24,
+      options: { holdDays: 30 },
+    });
+    expect(await pagesOf(at)).toStrictEqual([]);
+    const reads = at.kit.tracker.calls.filter((call) => call.method === 'comments');
+    expect(reads.map((call) => call.args)).toStrictEqual([[POLISH_ISSUE, ago(30 * 24)]]);
+  });
+
+  it('[PJP-38] [regression] an early stop preserves an unread note from the completed batch (exceptional)', async () => {
+    const notes = Array.from({ length: 11 }, (_, i) => ({
+      issue: i + 1,
+      pages: [A],
+      updated: i + 1,
+      wip: 'gone' as const,
+    }));
+    const at = world({ notes, polishIssue: false });
+    const pass = { ...at.kit.pass, mayGoOn: () => at.batches.length === 0 };
+    const done = await polishJob.prepare(at.kit.ports, pass)({});
+    expect(at.batches).toHaveLength(1);
+    expect(done).toMatchObject({
+      kind: 'ok',
+      value: { kind: 'done', summary: 'no page to polish; 1 issue not read; 10 notes not read' },
     });
   });
 });
