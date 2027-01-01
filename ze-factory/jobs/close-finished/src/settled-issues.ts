@@ -17,7 +17,7 @@ import type { Board } from './close-events.ts';
 import { closeWithEvidence } from './close-issue.ts';
 import type { CloseEnd } from './close-issue.ts';
 import { looksOf, storedLooks } from './look-notes.ts';
-import { visibleLinesOf } from './event-checks.ts';
+import { clearLinesOf } from './event-checks.ts';
 import { holdOf, saysKeepOpen } from './person-text.ts';
 import type { Hold } from './person-text.ts';
 
@@ -62,7 +62,7 @@ const concludes = (text: string, form: Readonly<RegExp>): boolean =>
   concludesNotNeeded(text) && form.test(text);
 
 function isNotNeeded(body: string): boolean {
-  const text = visibleLinesOf(body).join('\n');
+  const text = clearLinesOf(body).join('\n');
   return concludes(text, SHORT_FORM) || concludes(text, LONG_FORM);
 }
 
@@ -79,13 +79,13 @@ function closeOf(
 ): SettledClose | undefined {
   if (author?.key === 'verified') return { word: 'Verified', reason: 'completed', url, createdAt };
   if (author?.key !== 'plan-ready' || WORK.test(body)) return undefined;
-  return isNotNeeded(body) || concludes(author.body, LONG_FORM)
+  return isNotNeeded(body) || concludes(clearLinesOf(author.body).join('\n'), LONG_FORM)
     ? { word: 'Not needed', reason: 'not planned', url, createdAt }
     : undefined;
 }
 
 function heldBy({ body, comments }: SettledItem, verdict: ItemMarker): Hold | undefined {
-  const said = saysKeepOpen(visibleLinesOf(body).join('\n')) ? 'sentence' : undefined;
+  const said = saysKeepOpen(body) ? 'sentence' : undefined;
   return holdOf(comments, verdict) ?? said;
 }
 

@@ -6,7 +6,7 @@ import type { BoardIssue, PullSnapshot } from '@better-effect/zf-model';
 import { isEventTitle } from '@better-effect/zf-process-rules';
 import { closeWithEvidence } from './close-issue.ts';
 import type { CloseEnd } from './close-issue.ts';
-import { eventCheckOf, judgeEvent, visibleLinesOf } from './event-checks.ts';
+import { eventCheckOf, judgeEvent } from './event-checks.ts';
 import type { EventCheck, EventFacts, Happened } from './event-checks.ts';
 import { leavesCloseToSweep } from './person-text.ts';
 
@@ -38,7 +38,7 @@ export const isBlocked = ({
   labels,
   blockedBy,
 }: Pick<BoardIssue, 'labels' | 'blockedBy'>): boolean =>
-  blockedBy > 0 || labels.includes(BLOCKED_LABEL);
+  blockedBy > 0 || labels.includes(BLOCKED_LABEL) || labels.includes('wait:batch');
 
 export const isClaimed = ({ claimRefs }: Board, issue: number): boolean =>
   [...claimRefs].some((ref) => ref.endsWith(`-${String(issue)}`));
@@ -89,7 +89,7 @@ function eventEnd(ports: JobPassPorts, reads: Reads, issue: BoardIssue): Op<Even
     if (happened === undefined) return 'not-happened';
     const { trusted } = await ctx.use(ports.tracker.issueStanding(issue.number));
     if (!trusted) return 'untrusted';
-    if (!leavesCloseToSweep(visibleLinesOf(issue.body).join('\n'))) return 'sentence';
+    if (!leavesCloseToSweep(issue.body)) return 'sentence';
     if (issue.labels.includes(OWNER_LABEL) && !ports.setup.may(OWNER_RIGHT)) return 'owner';
     const { number, title, body, labels } = issue;
     const { said, lines } = happened;

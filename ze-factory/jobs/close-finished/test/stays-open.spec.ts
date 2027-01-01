@@ -99,6 +99,31 @@ describe('the close-finished job: unit tests generated from this BDD description
     }
   });
 
+  it('retries both changed label sets at the original board timestamp', async () => {
+    const rig = rigOf([{ number: 1 }, SETTLED], { ...settledBy(), ...RIGHT });
+    const board = rig.kit.board;
+    const original = board.issues;
+    board.issues = original.map((i) => ({ ...i, labels: [...i.labels, 'scope:core'] }));
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual([]);
+    board.issues = original;
+    await rig.pass();
+    expect(closedNumbers(rig)).toStrictEqual([
+      [1, 'completed'],
+      [9, 'completed'],
+    ]);
+    expect(writes(rig).filter((name) => name === 'postComment')).toHaveLength(2);
+  });
+
+  it('respects a new hold between publishing evidence and closing', async () => {
+    const rig = rigOf(one);
+    rig.tracker.before('postComment', () => {
+      rig.tracker.setLabels(1, ['wait:owner']);
+    });
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual(['postComment']);
+  });
+
   it('[CFB-23] an issue that was opened again stays open also when the job never closed it (valid)', async () => {
     const rig = rigOf([{ number: 1 }, SETTLED], { ...settledBy(), reopened: [1, 9] });
     expect(await rig.pass()).toContain('left open again: 1');
@@ -227,7 +252,7 @@ describe('the close-finished job: unit tests generated from this BDD description
   });
 
   it('[CFB-40] a blocker or the label blocked holds an event and a settled issue, and the summary counts the event (invalid)', async () => {
-    for (const block of [{ blockedBy: 1 }, { labels: ['blocked'] }]) {
+    for (const block of [{ blockedBy: 1 }, { labels: ['blocked'] }, { labels: ['wait:batch'] }]) {
       const rig = rigOf(
         [
           { number: 1, ...block },

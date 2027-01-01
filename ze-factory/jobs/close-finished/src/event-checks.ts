@@ -38,7 +38,7 @@ const MAIN_LINE: Readonly<RegExp> = Object.freeze(
   /^Event-check: main-holds file=(\S+) line=(\S.*)$/u,
 );
 const BAD_PATH: Readonly<RegExp> = Object.freeze(/^[-/]|\.\.|:/u);
-const FENCE: Readonly<RegExp> = Object.freeze(/^ {0,3}(`{3,}|~{3,})/u);
+const SAMPLE = Object.freeze(/\x60{3}|~{3}|^(?: {4}| {0,3}[\t>])|<[a-zA-Z!/?]/u);
 const ENDS: readonly string[] = Object.freeze(['success', 'failure', 'timed_out']);
 const CI = 'CI';
 const SHORT = 9;
@@ -53,30 +53,11 @@ function titleCheckOf(title: string): EventCheck | undefined {
   return { kind: 'ci-job-passed', pr: Number(pr), head, job: name };
 }
 
-type Ends = (line: string) => boolean;
-
-function hiddenFrom(line: string): Ends | undefined {
-  const mark = FENCE.exec(line)?.[1];
-  if (mark !== undefined) {
-    return (next) => {
-      const text = next.trim();
-      return text.startsWith(mark) && text === mark.charAt(0).repeat(text.length);
-    };
-  }
-  const opened = line.lastIndexOf('<!--');
-  return opened === -1 || line.includes('-->', opened) ? undefined : (next) => next.includes('-->');
-}
-
-export function visibleLinesOf(body: string): readonly string[] {
+export function clearLinesOf(body: string): readonly string[] {
   const found: string[] = [];
-  let ends: Ends | undefined;
-  for (const line of body.split('\n').map((raw) => raw.trimEnd())) {
-    if (ends !== undefined) {
-      if (ends(line)) ends = undefined;
-      continue;
-    }
-    found.push(line);
-    ends = hiddenFrom(line);
+  for (const line of body.split(/\r\n?|\n/u)) {
+    if (SAMPLE.test(line) || line.split('\x60').length % 2 === 0) break;
+    found.push(line.trimEnd());
   }
   return found;
 }
@@ -107,10 +88,14 @@ export function eventCheckOf(issue: {
   readonly body: string;
 }): EventCheck | 'none' | 'unclear' {
   const titled = titleCheckOf(issue.title);
-  const lines = visibleLinesOf(issue.body).filter((line) => line.startsWith(PREFIX));
+  const lines = issue.body
+    .split(/\r\n?|\n/u)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.startsWith(PREFIX));
   if (lines.length === 0) return titled ?? 'none';
   const [first = ''] = lines;
-  const named = lines.length === 1 ? lineCheckOf(first) : 'unclear';
+  const named =
+    lines.length === 1 && clearLinesOf(issue.body).includes(first) ? lineCheckOf(first) : 'unclear';
   if (named === undefined || named === 'unclear') return 'unclear';
   return titled === undefined || sameCheck(titled, named) ? named : 'unclear';
 }

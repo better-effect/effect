@@ -1,3 +1,4 @@
+import { clearLinesOf } from './event-checks.ts';
 import { firstLineOf } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 import {
@@ -22,11 +23,11 @@ const KEEP: Readonly<RegExp> = Object.freeze(
 );
 const CLOSE: Readonly<RegExp> = Object.freeze(/\bclos(?:e|es|ed|ing|ure)\b/iu);
 const NOT_NOW: Readonly<RegExp> = Object.freeze(
-  /\b(?:not|never|until|till|unless|before|hold|wait(?!:))\b|n['’]t\b/iu,
+  /\b(?:not|cannot|cant|dont|never|nobody|until|till|unless|before|hold|wait(?!:owner\b))\b|n['’]t\b/iu,
 );
 
 const PERSON: Readonly<RegExp> = Object.freeze(
-  /(?<![\w:])(?:only|owner|person|myself|by hand)\b/iu,
+  /(?<!wait:)(?<!\w)(?:only|owner|person|myself|by hand)\b/iu,
 );
 const WHO_CLOSES: Readonly<RegExp> = Object.freeze(
   /^[^\p{L}\n]*who closes (?:it|this issue|this event)\b[^\p{L}\n]*\s+/imu,
@@ -36,14 +37,14 @@ const PULL_CLOSE: Readonly<RegExp> = Object.freeze(
 );
 
 const SWEEP_CLOSES: Readonly<RegExp> = Object.freeze(
-  /^(?:Who closes it: )?(?:the sweep(?: closes (?:it|this issue))?,?|this issue closes by itself) when the (?:check|command|check command)(?: below)? (?:says|prints|gives the result) (["`])(?:happened|completed|finished|true)\1\.$/iu,
+  /^(?:(?:Who closes it: )?(?:the sweep closes (?:it|this issue)|this issue closes by itself)|Who closes it: the sweep,?) when the (?:check|command|check command)(?: below)? (?:says|prints|gives the result) (["`])(?:happened|completed|finished|true)\1\.$/iu,
 );
 const EVENT_CLOSES: readonly Readonly<RegExp>[] = Object.freeze([
   SWEEP_CLOSES,
-  /^A person can(?: also)? close it(?: too| after CI finished on the head)\.$/u,
+  /^A person can (?:close it too|also close it after CI finished on the head)\.$/u,
 ]);
 const EVENT_HOLDS: Readonly<RegExp> = Object.freeze(
-  /(?<![\w:])(?:owner|person|confirm\w*|wait(?!:))\b/iu,
+  /(?<!wait:)(?<!\w)(?:owner|person|confirm\w*|wait(?!:owner\b))\b/iu,
 );
 
 export type Hold = 'question' | 'text' | 'sentence' | 'touched';
@@ -58,11 +59,45 @@ function isExactForm({ body }: TrackerComment): boolean {
   return isRunLine(text) || JOB_FORMS.some((form) => form.test(text));
 }
 
-const sentencesOf = (text: string): readonly string[] =>
-  text
-    .replaceAll('\r', '')
-    .split(SENTENCES)
-    .map((sentence) => sentence.replace(REASONS, ''));
+function readings(text: string): string[] {
+  const raw = text.replaceAll(/\r\n?/gu, '\n');
+  const apostrophe = raw.replaceAll(/&(?:#(?:0*39|x0*27|8217|x2019)|apos|[lr]squo);/giu, "'");
+  const contraction = raw.replaceAll(/n(?:&[a-z0-9#]+;|(?:ʼ|[^\p{L}\s]){1,2})t\b/giu, "n't");
+  return [raw, apostrophe, contraction];
+}
+
+function unmarked(text: string): string {
+  return text
+    .replaceAll(/<br\s*\/?>/giu, ' ')
+    .replaceAll(/^ *(?:> *)+/gmu, '')
+    .replaceAll(/&(?:#(?:x[\da-f]+|\d+)|[a-z]+);/giu, '')
+    .replaceAll(/<[^<>\n]*>|[*_~\p{Cf}]/gu, '')
+    .replaceAll(/:\s*\n\s*/gu, ': ');
+}
+
+function sentencesOf(text: string): string[] {
+  const parts: string[] = [];
+  for (const raw of readings(text)) {
+    const plain = unmarked(raw).replaceAll(/\b(?:i\.e|e\.g|Mr|[A-Z])\.(?=\s)/gu, (word) =>
+      word.slice(0, -1),
+    );
+    for (const form of [raw, plain]) {
+      for (const said of form.split(SENTENCES)) parts.push(said.replace(REASONS, ''));
+    }
+    const lines = plain
+      .replaceAll('?', '?\n')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    for (const [index, line] of lines.entries()) {
+      if (CLOSE.test(line) && !/[.!;]$/u.test(line)) {
+        const answer = lines[index + 1] ?? '';
+        parts.push(`${line} ${answer}`.replace(REASONS, ''));
+      }
+    }
+  }
+  return parts;
+}
 
 const keepsOpen = (said: string): boolean => OPEN.test(said) && KEEP.test(said);
 
@@ -81,17 +116,18 @@ export function speaksOfClose(text: string, known: readonly Readonly<RegExp>[]):
   );
 }
 
+function eventText(body: string): string {
+  return body.split(PULL_CLOSE).join('').split(WHO_CLOSES).join('\n\nWho closes it: ');
+}
+
 export function leavesCloseToSweep(body: string): boolean {
-  const own = body
-    .replaceAll('\r', '')
-    .replaceAll(/<!--.*?(?:-->|$)/gmu, '')
-    .split(PULL_CLOSE)
-    .join('')
-    .split(WHO_CLOSES)
-    .join('\n\nWho closes it: ');
-  const said = sentencesOf(own);
-  const holds = said.some((one) => EVENT_HOLDS.test(one) && !isKnown(one, EVENT_CLOSES));
-  return said.some((one) => SWEEP_CLOSES.test(one)) && !holds && !speaksOfClose(own, EVENT_CLOSES);
+  const clear = eventText(clearLinesOf(body).join('\n'));
+  if (!clear.split(SENTENCES).some((one) => SWEEP_CLOSES.test(one))) return false;
+  const own = eventText(body);
+  const holds = sentencesOf(own).some(
+    (one) => EVENT_HOLDS.test(one) && !isKnown(one, EVENT_CLOSES),
+  );
+  return !holds && !speaksOfClose(own, EVENT_CLOSES);
 }
 
 export function holdOf(
@@ -107,6 +143,12 @@ export function holdOf(
     return !(Date.parse(touchedAt(comment)) < from) && !isExactForm(comment);
   };
   if (trusted.some(isLeft)) return 'text';
-  const verdictBody = trusted.find(({ url }) => url === verdict?.url)?.body ?? '';
-  return saysKeepOpen(verdictBody) ? 'sentence' : undefined;
+  if (verdict === undefined) return undefined;
+  const approval = trusted.find(({ url }) => url === verdict.url);
+  if (
+    approval?.createdAt !== verdict.createdAt ||
+    markerKeyOfLine(firstLineOf(approval.body)) !== 'verdict-approved'
+  )
+    return 'text';
+  return saysKeepOpen(approval.body) ? 'sentence' : undefined;
 }

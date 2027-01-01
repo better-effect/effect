@@ -36,24 +36,44 @@ function isHeld(comments: readonly TrackerComment[], now: number): boolean {
   return holderOf(markers, now, LEASE_MS) !== undefined;
 }
 
+function holdBeforeWrite(
+  ports: Pick<JobPassPorts, 'tracker' | 'clock'>,
+  input: CloseInput,
+): Op<CloseEnd | readonly TrackerComment[], TrackerError> {
+  return op<{ errors: TrackerError }>('close-finished-read')(
+    async (ctx): Promise<CloseEnd | readonly TrackerComment[]> => {
+      const { number, verdict } = input;
+      const read = await ctx.use(ports.tracker.issue(number));
+      if (read.state === 'closed' || !isSame(read, input)) return 'changed';
+      const standing = await ctx.use(ports.tracker.issueStanding(number));
+      if (!standing.open) return 'changed';
+      if (standing.reopened) return 'reopened';
+      const comments = await ctx.use(ports.tracker.comments(number));
+      if (isHeld(comments, ports.clock.now())) return 'claimed';
+      return holdOf(comments, verdict) ?? comments;
+    },
+  );
+}
+
 export function closeWithEvidence(
   ports: Pick<JobPassPorts, 'tracker' | 'clock'>,
   input: CloseInput,
 ): Op<CloseEnd, TrackerError> {
   return op<{ errors: TrackerError }>('close-finished-write')(async (ctx): Promise<CloseEnd> => {
-    const { number, word, said, lines, reason, verdict } = input;
-    const read = await ctx.use(ports.tracker.issue(number));
-    if (read.state === 'closed' || !isSame(read, input)) return 'changed';
-    const standing = await ctx.use(ports.tracker.issueStanding(number));
-    if (!standing.open) return 'changed';
-    if (standing.reopened) return 'reopened';
-    const comments = await ctx.use(ports.tracker.comments(number));
-    if (isHeld(comments, ports.clock.now())) return 'claimed';
-    const hold = holdOf(comments, verdict);
-    if (hold !== undefined) return hold;
-    const stands = comments.some((c) => c.trusted && c.body.startsWith(`${word}:`));
+    const { number, word, said, lines, reason } = input;
+    const comments = await ctx.use(holdBeforeWrite(ports, input));
+    if (typeof comments === 'string') return comments;
+    const stands = comments.some(
+      (c) =>
+        c.trusted &&
+        (word === 'Happened'
+          ? c.body.startsWith('Happened:')
+          : c.body.split(/\r?\n/u)[0] === `${word}: ${said}`),
+    );
     if (!stands) {
       await ctx.use(sayOnce(ports, { item: number, firstLine: `${word}: ${said}`, lines }));
+      const changed = await ctx.use(holdBeforeWrite(ports, input));
+      if (typeof changed === 'string') return changed;
     }
     await ctx.use(ports.tracker.closeIssue(number, reason));
     return 'closed';
