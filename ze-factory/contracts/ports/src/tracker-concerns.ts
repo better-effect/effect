@@ -28,6 +28,8 @@ export const ISSUE_TRACKER_METHODS: Readonly<Record<keyof IssueTrackerPort, true
   editIssueBody: true,
   fileIssue: true,
   addSubIssue: true,
+  finishedParents: true,
+  subIssues: true,
   addDependency: true,
   removeDependency: true,
   closeIssue: true,

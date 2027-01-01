@@ -109,6 +109,8 @@ export const PASS_KEYS: readonly string[] = Object.freeze([
   'mergeGroupRuns',
   'issuesWithLabel',
   'issueStanding',
+  'finishedParents',
+  'subIssues',
 ]);
 
 const COMMENT_KEYS: readonly string[] = Object.freeze(['editComment', 'deleteComment']);

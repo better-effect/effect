@@ -48,16 +48,17 @@ export interface Item {
   readonly title?: string;
   readonly body?: string;
   readonly labels?: readonly string[];
+  readonly state?: 'open' | 'closed';
   readonly blockedBy?: number;
   readonly updatedAt?: string;
 }
 
-const snapshotOf = ({ number, title: named, body, labels }: Item): IssueSnapshot => ({
+const snapshotOf = ({ number, title: named, body, labels, state }: Item): IssueSnapshot => ({
   number,
   restId: 100_000 + number,
   title: named ?? title(number),
   url: `https://github.com/${SAMPLE_REPOSITORY}/issues/${String(number)}`,
-  state: 'open',
+  state: state ?? 'open',
   body: body ?? (named === undefined ? NEW_EVENT_BODY : ''),
   labels: labels ?? [],
   createdAt: iso(SAMPLE_TIME - 60 * MINUTE),
@@ -129,9 +130,11 @@ export function rigOf(items: readonly Item[], over: Over = {}) {
     },
     kit.clock,
   );
-  kit.board.issues = issues.map((issue, at) =>
-    listedOf(issue, seed.comments?.[issue.number]?.length ?? 0, items[at] ?? issue),
-  );
+  kit.board.issues = issues
+    .map((issue, at) =>
+      listedOf(issue, seed.comments?.[issue.number]?.length ?? 0, items[at] ?? issue),
+    )
+    .filter((_, at) => issues[at]?.state === 'open');
   const ports = { ...kit.ports, tracker, git: fakeGit({ files, remote: { 'origin/main': HEAD } }) };
   const pass = async () => {
     const plan = await value(closeFinishedJob.prepare(ports, kit.pass));

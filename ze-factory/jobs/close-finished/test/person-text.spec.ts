@@ -239,3 +239,19 @@ describe('person text: unit tests generated from this BDD description: Given the
     expect(holdOf([undated, verdict], verdict)).toBe('text');
   });
 });
+
+it('[CFQ-13] only complete parent comments pass (valid, invalid)', () => {
+  const forms = [
+    'Finished: all 2 sub-issues of this epic are closed.\n- #5 (completed)\n- foreign/repo#6 (duplicate)',
+    'All 2 sub-issues of this issue are closed, and it still has a stage. The job close-finished leaves it open.',
+    'All 2 sub-issues of this epic are closed. The job close-finished leaves it open for a person.\nOpen: `check`',
+    'All 2 sub-issues of this epic are closed, and open issues stand below them. The job close-finished leaves it open for a person.\nBelow: #312 (3), #512 (5)',
+  ];
+  for (const body of forms) {
+    expect(holdOf([at(1, body)])).toBeUndefined();
+    expect(holdOf([at(1, `${body}\nbut wait`)])).toBe('text');
+  }
+  expect(holdOf([at(1, 'Finished: all 2 sub-issues of this epic are closed.\nbut wait')])).toBe(
+    'text',
+  );
+});

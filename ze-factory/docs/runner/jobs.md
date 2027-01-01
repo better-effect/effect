@@ -234,6 +234,22 @@ The job does not read what a text says. Only these exact forms are no text: a li
 
 Each close has one comment with its evidence. Right before it the job reads the issue again. Another title, body or label, or a live claim in the comments, leaves the issue for a later pass. An issue that a person opened again stays open, also when another one closed it.
 
+### Parents and epics
+
+At the end of each pass, the job reads open parents with at least one sub-issue and every sub-issue closed. If the list fails, the summary keeps the earlier results and reports the failed read. A failed check on one parent leaves the rest of the pass running.
+
+A parent without the exact label `epic` stays open. If a `stage:` label remains, the job leaves one comment for that count of sub-issues. The job counts parents without a stage separately.
+
+An epic stays open while a blocker, a claim, `blocked`, `wait:batch` or `wait:owner` holds it. Standing epics with an `epic:` label and epics at the tracker limit of 100 children stay open too. A trusted comment other than an exact run line or evidence comment sends the epic to a person. This includes a question even after an answer.
+
+The job checks that the current list has exactly the reported number of distinct children and every one is closed. It waits 48 hours after the latest child closes so a person can link outstanding work. Missing or invalid close times keep the epic waiting. The job lists each child with its close reason in a comment before closing the epic as completed. A reopened epic, a new claim, changed labels or changed text prevent closure.
+
+Write each outstanding task as a sub-issue or on its own checklist line. Each checklist box that names a local child follows the child, even if the line mentions another issue. Otherwise every local issue on the line must be closed. The same applies to every number in a line starting with `Depends on` or `Blocked by`. Instructions about closure still count on dependency lines. A range such as `#2–#5` keeps the epic open until the writer lists each issue separately. A box with no local issue needs a tick. The job reads boxes in quotes, examples and comments. An issue in a different repository cannot satisfy a local reference.
+
+The job sends unfamiliar sections, plain lists, tables and instructions about finishing to a person. The comment quotes the first outstanding line. The job recognizes descriptive sections such as What, Why, Goal, Children, Sub-issues and Tasks. Under Links, Related and Out of scope it checks only instructions about closure. The text checks have limits. A sentence without a recognized instruction word, a plain label like “Exit criteria” without bold formatting, or a request after a child reference such as `- [ ] #2, then the owner signs` may go unnoticed.
+
+The job also looks one level below each closed child. If a child has open sub-issues, the job lists the child and its open count once and leaves the epic for a person. It does not walk deeper descendants. Move unfinished work under the epic or finish it before closing manually. A later pass may close the epic once every condition is met. After writing or reusing its evidence, the job rechecks the roster, reasons, closure times, open descendants, checklist references and current blockers. A failed read leaves the epic open. A different roster under the same evidence count requires a person to reconcile the old comment. The tracker cannot lock the family during a close. If a new child arrives after the read, reopen the epic to keep it open.
+
 ## The questions job
 
 The `questions` job rebuilds the issue named by `questionQueue` from open issues with `wait:owner`. It checks the queue every 15 minutes when selected with `--jobs questions` or the following entry in `answer.json`. It is off by default.

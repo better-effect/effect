@@ -20,7 +20,7 @@ import {
   waiting,
   writes,
 } from './fixtures/close-rig.ts';
-import type { Item, Over } from './fixtures/close-rig.ts';
+import type { Item, Over, Rig } from './fixtures/close-rig.ts';
 import { HIDING_FORMS, ONLY_THE_OWNER } from './fixtures/hiding-forms.ts';
 import {
   BODY_5117,
@@ -32,6 +32,7 @@ import {
   TRACE_486,
 } from './fixtures/event-issues.ts';
 
+const methodsOf = (rig: Rig) => rig.tracker.calls.map((call) => call.method);
 describe('the close-finished job: unit tests generated from this BDD description: Given an issue that a person, a claim or a label still holds, When a pass runs, Then the job writes nothing on it and the summary shows it', () => {
   it('[CFB-11] a reopened issue with the comment stays open, also with another head and a day later (valid)', async () => {
     const stands = comment(
@@ -243,7 +244,7 @@ describe('the close-finished job: unit tests generated from this BDD description
     const rig = rigOf([{ number: 1 }, SETTLED], settledBy());
     rig.kit.board.claimRefs = ['claim/issue-1', 'claim/issue-9'];
     await rig.pass();
-    expect(rig.tracker.calls).toStrictEqual([]);
+    expect(methodsOf(rig)).toStrictEqual(['finishedParents']);
     rig.kit.board.claimRefs = ['claim/issue-11', 'claim/issue-90'];
     await rig.pass();
     expect(closedNumbers(rig)).toHaveLength(2);
@@ -267,7 +268,7 @@ describe('the close-finished job: unit tests generated from this BDD description
         settledBy(),
       );
       expect(await rig.pass()).toContain('blocked: 1');
-      expect(rig.tracker.calls).toStrictEqual([]);
+      expect(methodsOf(rig)).toStrictEqual(['finishedParents']);
     }
   });
 

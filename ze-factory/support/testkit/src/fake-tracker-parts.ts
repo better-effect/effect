@@ -35,6 +35,8 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'mergeGroupRuns',
     'issuesWithLabel',
     'issueStanding',
+    'finishedParents',
+    'subIssues',
     'unresolvedThreads',
     'reviewThreads',
     'bodyHistory',
@@ -223,4 +225,21 @@ export function labelBook(seed: TrackerSeed, now: () => string): LabelBook {
     }
   };
   return { read, patch };
+}
+
+export function parentReads({
+  seed,
+  invoke,
+  issues,
+}: ListSource): Pick<TrackerPort, 'finishedParents' | 'subIssues'> {
+  return {
+    finishedParents: () =>
+      invoke('finishedParents', [], () =>
+        ok((seed.finishedParents ?? []).filter((row) => issues.get(row.number)?.state === 'open')),
+      ),
+    subIssues: (n) =>
+      invoke('subIssues', [n], () =>
+        issues.has(n) ? ok(seed.subIssues?.[n] ?? []) : err(notFound(`issue #${String(n)}`, false)),
+      ),
+  };
 }

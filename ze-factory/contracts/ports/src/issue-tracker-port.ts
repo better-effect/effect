@@ -37,7 +37,22 @@ export interface LabelTimes {
   readonly on: string | undefined;
   readonly off: string | undefined;
 }
+export interface ParentIssue extends NewIssue {
+  readonly number: number;
+  readonly subIssues: number;
+}
+export interface SubIssue {
+  readonly number: number;
+  readonly open: boolean;
+  readonly reason: 'completed' | 'not planned' | 'duplicate' | undefined;
+  readonly closedAt?: string;
+  readonly openBelow?: number;
+  readonly repository?: string;
+}
+
 export interface IssueTrackerPort {
+  finishedParents: () => Op<readonly ParentIssue[], TrackerError>;
+  subIssues: (n: number) => Op<readonly SubIssue[], TrackerError>;
   labelTimes: (n: number, label: string) => Op<LabelTimes, TrackerError>;
   issueStanding: (n: number) => Op<IssueStanding, TrackerError>;
   login: () => Op<string, TrackerError>;

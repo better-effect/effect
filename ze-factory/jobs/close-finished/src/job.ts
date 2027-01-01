@@ -1,3 +1,5 @@
+import { closeParents } from './finished-parents.ts';
+import type { ParentResult, ParentEnd } from './finished-parents.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { JobFault, JobPass, JobPassPorts, JobPlugin } from '@better-effect/zf-job-contract';
@@ -55,7 +57,35 @@ function leftOf(settled: readonly SettledResult[]): readonly string[] {
   return parts.length === 0 ? [] : [`left settled issues open: ${parts.join(', ')}`];
 }
 
-function summaryOf(events: readonly EventResult[], settled: readonly SettledResult[]): string {
+function parentSummary(results: readonly ParentResult[] | undefined): readonly string[] {
+  if (!results) return ['the finished parents were not read'];
+  if (results.length === 0) return [];
+  const named = (end: ParentEnd, title: string) => {
+    const rows = results.filter((entry) => entry.end === end);
+    const left = rows.length - LISTED_MAX;
+    return rows.length === 0
+      ? []
+      : [`${title}: ${namedOf(rows)}${left > 0 ? ` and ${String(left)} more` : ''}`];
+  };
+  const count = (...ends: readonly ParentEnd[]) =>
+    String(results.filter((row) => ends.includes(row.end)).length);
+  return [
+    `closed ${count('closed')} epics`,
+    ...named('person', 'epics for a person'),
+    ...named('below', 'epics with open issues below a closed one'),
+    `${count('resting')} epics rest`,
+    `left ${count('held', 'changed', 'claimed', 'reopened', 'question', 'sentence', 'text', 'touched')} epics open`,
+    `${count('stage')} parents still have a stage`,
+    `${count('ordinary')} parents without a stage`,
+    ...named('failed', 'epics failed'),
+  ];
+}
+
+function summaryOf(
+  events: readonly EventResult[],
+  settled: readonly SettledResult[],
+  parents: readonly ParentResult[] | undefined,
+): string {
   return [
     `closed ${String(countOf(events, 'closed'))} events`,
     `${String(countOf(events, 'not-happened'))} not happened`,
@@ -68,6 +98,7 @@ function summaryOf(events: readonly EventResult[], settled: readonly SettledResu
     ...extraOf(events),
     `closed ${String(settled.filter(({ end }) => end === 'closed').length)} settled issues`,
     ...leftOf(settled),
+    ...parentSummary(parents),
   ].join('; ');
 }
 
@@ -79,7 +110,8 @@ function closeFinishedPass(
     const { board } = await ctx.use(ports.board(ports.clock.now()));
     const events = await ctx.use(closeEvents(ports, pass, board));
     const settled = await ctx.use(closeSettled(ports, pass, board));
-    return { kind: 'done', summary: summaryOf(events, settled) } as const;
+    const parents = await ctx.use(closeParents(ports, pass, board));
+    return { kind: 'done', summary: summaryOf(events, settled, parents) } as const;
   });
 }
 
