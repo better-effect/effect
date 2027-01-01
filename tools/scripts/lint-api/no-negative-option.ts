@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import ts from 'typescript';
 import { isHidden, relativeFile } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
@@ -231,6 +232,11 @@ function findingsOf(api: PublicApi, binding: Binding): readonly ApiFinding[] {
       message: MESSAGE,
     }));
 }
+
+export const booleanDefaultFalse: ApiRule = {
+  id: 'boolean-default-false',
+  check: notImplemented,
+};
 
 export const noNegativeOption: ApiRule = {
   id: NO_NEGATIVE_OPTION_RULE,
