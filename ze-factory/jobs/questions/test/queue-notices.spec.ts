@@ -212,6 +212,13 @@ describe('runner and work notices', () => {
     expect(await listed('red-review', decision.labels, 'stopped')).toBe(false);
     expect(await listed('red', decision.labels, 'blocked')).toBe(false);
     expect(await listed('red', decision.labels, 'stopped')).toBe(true);
+    const stale = when(9, 5, 'RELEASED stage=red worker=a lease-until=none reason=waiting run=B');
+    const w = queueWorld({
+      board: [blocked('red')],
+      blockers: { 1: [decision] },
+      comments: { 1: [...pair(1, 'blocked', 'a', 6), stale] },
+    });
+    expect(await w.run()).not.toContain(idle);
   });
   it('[QJN-20] the latest decision label releases a wait and must be known', async () => {
     for (const age of [1, 5]) {
@@ -362,6 +369,10 @@ describe('runner and work notices', () => {
     for (const world of [
       queueWorld({ comments: { 1: [claim] } }),
       queueWorld({ board: [red(1, ['stage:green'])] }),
+      ...['stage:plan', 'stage:unknown'].flatMap((stage) => [
+        queueWorld({ board: [red(1, [stage])] }),
+        queueWorld({ board: [boardIssue(1, [stage, 'stage:red'])] }),
+      ]),
     ]) {
       const body = await world.run();
       expect(body.toLowerCase()).toContain(`${unread}: #1`);
