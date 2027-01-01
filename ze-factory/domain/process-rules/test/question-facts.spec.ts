@@ -125,6 +125,7 @@ describe('trusted questions and their replies', () => {
       '## Q46: which?',
       'QUESTION: which?',
       'QUESTION: Q<n>: which?',
+      '## Q<n>: which?',
       'QUESTION Q#513\nwhich?',
       'QUESTION\n## which?',
       'QUESTION stage=green\n**which?**',

@@ -68,7 +68,7 @@ function headingOf(text: string): string | undefined {
     /^(?:Options|What blocks|In plain words|Recommendation|[\w ]+:)$/u.test(heading)
   )
     return undefined;
-  return heading;
+  return heading.replace(/^Q<n>:\s*/u, '');
 }
 function titleOf(body: string): string {
   const [first = '', ...lines] = linesOf(body).map((line) => line.trim());

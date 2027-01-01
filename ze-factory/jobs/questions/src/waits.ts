@@ -30,7 +30,7 @@ import type {
   ReplyFacts,
 } from '@better-effect/zf-process-rules';
 import { OWNER_LABEL, REST_MS, freeVerdictOf } from './free-verdict.ts';
-import type { FreeVerdict, StayReason } from './free-verdict.ts';
+import type { FreeInput, FreeVerdict, StayReason } from './free-verdict.ts';
 import { plainText } from './queue-body.ts';
 import type { QueuePart } from './queue-body.ts';
 export interface WaitFacts {
@@ -234,7 +234,7 @@ export function inputOf(
   comments: readonly TrackerComment[],
   times: LabelTimes,
   ports: JobPassPorts,
-) {
+): FreeInput {
   return {
     labels: issue.labels,
     body: issue.body,

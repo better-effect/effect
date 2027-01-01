@@ -204,7 +204,12 @@ export function conversationOf(
   return [...seeded, ...(posted ?? []).filter((comment) => !known.has(comment.id))];
 }
 
-export function labelBook(seed: TrackerSeed, now: () => string) {
+interface LabelBook {
+  readonly read: (n: number, label: string) => LabelTimes;
+  readonly patch: (n: number, before: readonly string[], after: readonly string[]) => void;
+}
+
+export function labelBook(seed: TrackerSeed, now: () => string): LabelBook {
   const changed = new Map<string, LabelTimes>();
   const keyOf = (n: number, label: string) => `${String(n)}:${label}`;
   const read = (n: number, label: string): LabelTimes =>
