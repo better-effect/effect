@@ -12,7 +12,8 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@better-effect/core": "workspace:*",
