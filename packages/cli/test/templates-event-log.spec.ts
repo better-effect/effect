@@ -33,6 +33,7 @@ const IMPORT =
 const IMPORT_WITH_AIRLOCKS = `${IMPORT}export { transaction } from '../airlocks/kysely.ts';
 export { pg } from '../airlocks/pg.ts';
 export { sqlite } from '../airlocks/sqlite.ts';
+import '../airlocks/transaction-guard.ts';
 `;
 const CLOCK_TIME = 1_750_000_000_000;
 
@@ -94,6 +95,7 @@ async function shared(): Promise<Shared> {
     written(FAILURES_ID),
     written('airlocks/pg.ts'),
     written('airlocks/sqlite.ts'),
+    written('airlocks/transaction-guard.ts'),
     written('airlocks/kysely.ts'),
   ]);
   return found;

@@ -24,6 +24,7 @@ import {
 
 const TIMEOUT = Object.freeze({ timeout: PIPELINE_TEST_TIMEOUT_MS });
 const FAILURES_ID = 'airlocks/sql-failures.ts';
+const GUARD_ID = 'airlocks/transaction-guard.ts';
 const KEPT = '// mine\n';
 const COMMITTED = ['begin', 'body', 'commit'];
 const ROLLED_BACK = ['begin', 'body', 'rollback'];
@@ -51,9 +52,16 @@ async function expectWritten(library: 'kysely' | 'drizzle'): Promise<void> {
   const id = `airlocks/${library}.ts`;
   const { dir, result } = await generated({ 'src/a.ts': importOf(library) });
 
-  expect(statuses(result)).toStrictEqual({ [FAILURES_ID]: 'written', [id]: 'written' });
+  expect(statuses(result)).toStrictEqual({
+    [FAILURES_ID]: 'written',
+    [GUARD_ID]: 'written',
+    [id]: 'written',
+  });
   expect(await readFileText(dir, id)).toBe(
     `// better-effect template ${id} ${CLI_VERSION}\n${textOf(library)}`,
+  );
+  expect(await readFileText(dir, GUARD_ID)).toBe(
+    `// better-effect template ${GUARD_ID} ${CLI_VERSION}\n${TEMPLATES[GUARD_ID].text(STYLE)}`,
   );
   const failures = await readFileText(dir, FAILURES_ID);
   expect(failures.split('\n')[0]).toBe(`// better-effect template ${FAILURES_ID} ${CLI_VERSION}`);
@@ -66,12 +74,16 @@ const fences = (text: string): readonly string[] =>
 afterAll(cleanupProjects);
 
 describe('cli/templates-transaction: what is written', () => {
-  it('[TX-01] an import of airlocks/kysely.ts writes it and sql-failures.ts', TIMEOUT, async () => {
-    await expectWritten('kysely');
-  });
+  it(
+    '[TX-01] an import of airlocks/kysely.ts writes it and airlocks/transaction-guard.ts',
+    TIMEOUT,
+    async () => {
+      await expectWritten('kysely');
+    },
+  );
 
   it(
-    '[TX-02] an import of airlocks/drizzle.ts writes it and sql-failures.ts',
+    '[TX-02] an import of airlocks/drizzle.ts writes it and airlocks/transaction-guard.ts',
     TIMEOUT,
     async () => {
       await expectWritten('drizzle');
@@ -90,6 +102,7 @@ describe('cli/templates-transaction: what is written', () => {
 
       expect(statuses(result)).toStrictEqual({
         [FAILURES_ID]: 'written',
+        [GUARD_ID]: 'written',
         'airlocks/kysely.ts': 'present',
         'airlocks/drizzle.ts': 'written',
       });
@@ -271,7 +284,9 @@ describe('cli/templates-transaction: the page', () => {
       const prose = section.replaceAll(/```[\s\S]*?```/gu, '').replaceAll(/\s+/gu, ' ');
       const example = await runExample(fences(section)[0] ?? '');
 
-      expect(fences(page).slice(0, 2)).toStrictEqual(await Promise.all(LIBRARIES.map(pageTextOf)));
+      expect(fences(page).slice(0, 3)).toStrictEqual(
+        await Promise.all([...LIBRARIES, GUARD_ID].map(pageTextOf)),
+      );
       for (const term of ['landed', 'idempotency key', 'back', 'retr']) {
         expect(prose).toContain(term);
       }
