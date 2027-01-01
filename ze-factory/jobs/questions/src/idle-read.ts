@@ -17,7 +17,9 @@ import type {
   BoardPull,
   DatedBlocker,
   TrackerError,
+  TrackerComment,
 } from '@better-effect/zf-model';
+import { parseMarker } from '@better-effect/zf-process-rules';
 import { idleCandidates, idleFactsOf } from './idle-items.ts';
 import type { IdleFacts } from './idle-items.ts';
 import type { KeptIdle, IdleStore } from './idle-store.ts';
@@ -77,31 +79,43 @@ function freeTime(
     return freed;
   });
 }
+function missingBlocker(
+  issue: BoardIssue,
+  open: readonly number[],
+  blockers: readonly DatedBlocker[],
+): boolean {
+  return (
+    open.length < issue.blockedBy ||
+    blockers.some((b) => !b.open && !Number.isFinite(Date.parse(b.closedAt ?? '')))
+  );
+}
+function unreadClaim(c: TrackerComment): boolean {
+  return c.trusted && /^CLAIM(?:\s|$)/u.test(c.body) && parseMarker(c) === undefined;
+}
 function readOne(ports: JobPassPorts, item: Item): Op<KeptIdle | undefined, TrackerError> {
   return op<{ errors: TrackerError }>('idle-read-one')(async (ctx) => {
     const { tracker } = ports;
     const { issue, pull } = item;
+    if (issue.labels.filter((l) => l.startsWith('stage:')).length !== 1) return undefined;
     const stage = stateOf(issue) ?? '';
     const { on } = await ctx.use(tracker.labelTimes(issue.number, `stage:${stage}`));
     const labelled = Date.parse(on ?? '');
     if (!Number.isFinite(labelled)) return undefined;
     const blockers = await ctx.use(tracker.dependencies(issue.number));
     const open = blockers.filter((b) => b.open).map((b) => b.number);
-    if (
-      open.length < issue.blockedBy ||
-      blockers.some((b) => !b.open && !Number.isFinite(Date.parse(b.closedAt ?? '')))
-    )
-      return undefined;
+    if (missingBlocker(issue, open, blockers)) return undefined;
     const freed = await ctx.use(freeTime(ports, issue, blockers));
     if (!Number.isFinite(freed)) return undefined;
     const own = await ctx.use(tracker.comments(issue.number));
     const onPull = pull === undefined ? [] : await ctx.use(tracker.comments(pull.number));
+    const comments = [...own, ...onPull];
+    if (comments.some(unreadClaim)) return undefined;
     const facts = idleFactsOf({
       issue,
       stage,
       labelled,
       freed,
-      comments: [...own, ...onPull],
+      comments,
       blockers,
     });
     return { key: keyOf(item, open), blockers: open, facts: facts ?? null };
