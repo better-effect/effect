@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T230708Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amended #5968 for plan review round 2. RED updates both suite lists for TG-11 alongside the six new paths. The 33-file plan preserves 317 factory cases, records the discovery trial and refreshes the reader list and Base.",
+  "verification": "Read #5968 and its two plan verdicts, the suite lists and TG-11 in packages/tools/repo-checks/test/tools-test-groups.spec.ts, project configurations, reader references and DL-218/228/275/295/296. inputs/plan-base-check.txt exited 0 with no listed change since c79c7b4d. The plan retains the previous measurements at their original commits and identifies the probe as temporary. inputs/changed-lint.txt exited 1 on ten originals with one 685-line callback in pick.spec.ts, covered by the split. At de9f4a9aa4461f17d3d26b0021db0251ddb92abd, inputs/target-runs/r1-1-tools-changed-lint.log exited 0 for the amended repository spec, one file and zero findings. inputs/test-report-r1-2.md and inputs/test-runs/r1-2-1-tools-test-groups.spec.ts.log show exit 0 with 13 passing, zero failed or skipped, including TG-11, with the six discovery fixtures and amended arrays. RED still verifies the actual 33-file split, 400-line scan, 317-case comparison and full preflight.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}

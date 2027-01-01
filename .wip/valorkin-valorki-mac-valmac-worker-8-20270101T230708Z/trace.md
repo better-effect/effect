@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T230708Z outcome=handed-off off-path=0 tokens=1806876 tokens-in=70557 tokens-cached=1727989 tokens-out=8330 cost=1.5740 price=2026-12-24 usage=reported issue=5968 stage=plan round=3 harness=codex stage-since=2027-01-01T23:05:11Z claimed=2027-01-01T23:07:22Z ended=2027-01-01T23:15:41Z agent-s=197 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/review/round-number.md common-knowledge/planning/plan-sections.md common-knowledge/places/decision-log.md repository/knowledge/scope.md repository/knowledge/planning.md common-knowledge/review/acceptance-criterion-rewording.md
+steps: claim-an-item:159,in-plan:341
+self-check: no worktree
+summary: Amended #5968 for plan review round 2. RED updates both suite lists for TG-11 alongside the six new paths. The 33-file plan preserves 317 factory cases, records the discovery trial and refreshes the reader list and Base.

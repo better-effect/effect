@@ -1,0 +1,5 @@
+plan-base-check: no listed file changed on main since the plan base de9f4a9a.
+plan-measures: 1 point to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path tools/lint-fixtures/test/ea04-scan.spec.ts is not on main
+plan-readers: 33 changed files have 1 reader that the plan does not list.
+  packages/tools/repo-checks/test/declaration-build.spec.ts (holds the folder packages/tools/repo-checks/test as text)
