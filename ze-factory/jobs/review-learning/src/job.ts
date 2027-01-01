@@ -10,7 +10,8 @@ import type {
 import { sayOnce } from '@better-effect/zf-job-contract';
 import { windowOf, reported } from './windows.ts';
 import { isoOf } from '@better-effect/zf-model';
-import { coverage, digest, evidenceOf } from './history.ts';
+import { inWindow, earlierOrders } from './selection.ts';
+import { coverage, digest } from './history.ts';
 import { settings, optionProblems } from './options.ts';
 import type { Settings } from './options.ts';
 
@@ -41,26 +42,15 @@ function learn(
     const { tracker, setup } = ports;
     const { tracking } = options;
     const notes = await ctx.use(tracker.comments(tracking));
-    const { since, until, threads, pending } = windowOf(
-      notes,
-      revision,
-      options.since,
-      pass.startedAt,
-    );
+    const window = windowOf(notes, revision, options.since, pass.startedAt);
+    const { since, until, pending } = window;
     const changed = await ctx.use(tracker.changedComments(isoOf(Date.parse(since) - 1000)));
-    const rows = evidenceOf(
-      changed.filter(
-        (c) =>
-          Date.parse(c.updatedAt) >= Date.parse(since) &&
-          Date.parse(c.updatedAt) < Date.parse(until),
-      ),
-      setup.repository,
-      threads,
-    ).filter((row) => row.source !== tracking);
+    const rows = inWindow(changed, setup.repository, window, tracking);
     if (rows.length === 0 && !pending) return quiet(coverage(rows));
-    const orders = ports.initialOrders
+    const archive = ports.initialOrders
       ? await ctx.use(ports.initialOrders(new Set(rows.map((r) => r.source)), pass.mayGoOn))
       : [];
+    const orders = earlierOrders(archive, rows);
     const key = digest([revision, since, until, rows, orders]);
     const header = `LEARNING WINDOW ${revision} ${since} ${until} ${key}`;
     const touched = [...new Set(rows.flatMap((r) => [r.source, ...r.targets]))];

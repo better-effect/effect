@@ -150,7 +150,7 @@ describe('review history feed', () => {
     const rows = await value(githubIssues(context).changedComments('2026-12-18T08:00:00Z'));
     expect(rows.map((row) => row.id)).toEqual([7, 8]);
     expect(pathsOf(sent)).toEqual([
-      'repos/o/r/issues/comments?sort=updated&direction=asc&since=2026-12-18T08%3A00%3A00Z&per_page=100',
+      'repos/o/r/issues/comments?sort=updated&direction=desc&since=2026-12-18T08%3A00%3A00Z&per_page=100',
     ]);
     expect(sent[0]?.args).toContain('--paginate');
   });

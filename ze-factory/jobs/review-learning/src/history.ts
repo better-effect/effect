@@ -84,7 +84,7 @@ export function coverage(rows: readonly Evidence[]): string {
   return `${String(filings.length)} filing comments, ${String(targets.size)} distinct targets, ${String(sources.size)} source threads, ${String(rows.filter((r) => r.kind === 'finding').length)} finding records`;
 }
 
-function latestOf(comments: readonly TrackerComment[]): Map<number, TrackerComment> {
+export function latestOf(comments: readonly TrackerComment[]): Map<number, TrackerComment> {
   const latest = new Map<number, TrackerComment>();
   for (const c of comments) {
     const prior = latest.get(c.id);

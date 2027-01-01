@@ -1,3 +1,4 @@
+import { inWindow, earlierOrders } from '../src/selection.ts';
 import { windowOf } from '../src/windows.ts';
 import { describe, it, expect } from '@rstest/core';
 import type { TrackerComment } from '@better-effect/zf-model';
@@ -171,5 +172,38 @@ describe('durable coverage', () => {
     expect(evidenceOf([correction], SAMPLE_REPOSITORY, new Set([3]))).toMatchObject([
       { id: 34, source: 3 },
     ]);
+  });
+});
+
+describe('selecting historical evidence', () => {
+  it('includes the start second and keeps edits at the end for the next window', () => {
+    const window = {
+      since: before,
+      until: isoOf(SAMPLE_TIME),
+      threads: new Set<number>(),
+      pending: false,
+    };
+    const edited = { ...first, updatedAt: window.until };
+    expect(inWindow([first], SAMPLE_REPOSITORY, window, 5)).toHaveLength(1);
+    expect(inWindow([edited, first], SAMPLE_REPOSITORY, window, 5)).toEqual([]);
+  });
+  it('does not disclose later rounds or a different issue in the collection', () => {
+    const order = {
+      started: Date.parse(before) - 1,
+      stage: 'plan',
+      issue: 3,
+      pull: undefined,
+      model: 'fixture',
+      vendor: 'fixture',
+      runId: 'fixture',
+      revision: 'a'.repeat(40),
+      fingerprint: undefined,
+    };
+    expect(
+      earlierOrders(
+        [order, { ...order, started: SAMPLE_TIME }, { ...order, issue: 98 }],
+        evidenceOf([first], SAMPLE_REPOSITORY),
+      ),
+    ).toEqual([order]);
   });
 });
