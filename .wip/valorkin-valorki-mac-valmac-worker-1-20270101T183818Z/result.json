@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T183818Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 2: approved with no critical finding. The amendment covers the plan gap, all seven failed CI cases and the one conflicting file. Three notes for RED and red review. Two older findings stay in #5956. The plan lists RED files, so the issue goes to red.",
+  "verification": "The result meets the request: the plan removes a review line for a contributor of any round and shows the current stage label. I read the plan in inputs/issue.md, the earlier verdicts, and on origin/main choose.ts, choose-eligibility.ts, pick-markers.ts, choose-warm.ts, approved-open.ts, candidate-check.ts, candidate-skip.ts, contributors.ts, any-reviewer.spec.ts and paused-eligibility.spec.ts. inputs/plan-base-check.txt: exit code 0, no listed file changed since the base. inputs/plan-proof.md: the six specs passed with 10, 13, 57, 4, 14 and 13 cases, 0 failed; inputs/plan-proof.patch matches the steps of the plan. inputs/failed-logs/53172739666.log: 2 failed cases in tools-pick and 5 in zf-claims, all covered by the plan. inputs/changed-lint.txt: 3 findings in tracker.ts on main, already removed on the branch in inputs/diff.patch. Not verified by a report: the RED trial, the typechecks and the full project runs that the plan states. I asked for no new run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/commands/red-scope-check.md",
+      "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+      "ai-sdlc/common-knowledge/claiming/what-you-may-work.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": []
+  }
+}
