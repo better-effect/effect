@@ -316,7 +316,7 @@ describe('the shared section reader and the section tables of the config', () =>
     const empty = { pool: 12, open: 0, names: [], patterns: [] };
     const inputs = [
       good,
-      { pool: 64 },
+      { pool: 64, names: [], patterns: [] },
       { pool: AUTO_SIZE, open: AUTO_SIZE },
       { pool: 65, open: 65 },
       { pool: 1.5, open: 1.5 },
