@@ -91,6 +91,11 @@ function savedContextOf(fields: ContextFields): RunContext {
   return saved;
 }
 
+function clockContextOf(context: RunContext | undefined): RunContext | undefined {
+  const clock = context?.clock;
+  return clock === undefined ? undefined : { clock };
+}
+
 function snapshotPlanInputs(options: UpgradeOptions, context?: RunContext): PlanInputsSnapshot {
   const fields: ContextFields = {
     signal: context?.signal,
@@ -495,7 +500,11 @@ export const runPlan = (
       settle(
         op('settlePlanWorkspace')(async (inner): Promise<PlanResult> => {
           checkSignal(signal);
-          const workspace = await acquirePlanWorkspace(saved.cwd, ports, savedContext);
+          const workspace = await acquirePlanWorkspace(
+            saved.cwd,
+            ports,
+            clockContextOf(savedContext),
+          );
           await using ownedWorkspace = workspace;
           checkSignal(signal);
           return await inner.use(planInWorkspace(ownedWorkspace, saved, format, savedContext));
