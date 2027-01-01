@@ -157,6 +157,31 @@ The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `
 - A file in a skipped folder is not scanned, although the lint run may still read it.
 - An import that the pattern cannot see, such as a computed `require`, does not count.
 
+## check: which rules did not run
+
+`check` runs the rules of its presets only. A clean summary does not say that the rules of your own lint configs pass. In the `text` format, `check` and `check --fix` name the rules that your configs turn on and that the presets do not hold:
+
+```text
+rules of eslint.config.mjs that check did not run (2): no-var, radix
+```
+
+The line names each config file, the count and the sorted rule ids. It is left out when no such rule remains. With the agent step, it stands right before the `DOGFOOD` line. These rules add nothing to the findings, are not fixed and do not change the exit code. The `json` and `agent` formats skip rule discovery and ESLint config execution. They omit this line. The CK-04 check still reads root config files as text in every format.
+
+When the list can be incomplete, a warning comes first:
+
+```text
+warning: check does not expand extends or categories in .oxlintrc.json. The list of rules it did not run may be incomplete.
+```
+
+A config that cannot be read gives one warning with the cause, for example `warning: check could not read the ESLint config: config is broken`. The rules of the other config are still named.
+
+Which rules are read:
+
+- ESLint: for each file in scope, ESLint finds its config, also in a parent folder, and calculates the rules of the file. Loading a config runs its code, so run `check` in the `text` format only in a workspace that you trust.
+- oxlint: only `.oxlintrc.json` in the root folder of the project, as strict JSON. A comment in the file gives a warning. The rules of the top level and of every override are counted together, so a listed rule can apply to other files than the ones in scope.
+- `extends` is not expanded, and neither are categories, including the default categories. The warning is left out only when the config has no `extends`, sets `correctness` off and turns on no other category.
+- A rule that only a separate check turns on, and that no config of the project declares, is not named.
+
 ## check: airlocks and their templates
 
 The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the id of the template, such as `airlocks/http.ts`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
