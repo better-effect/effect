@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T152308Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #3403 applies Q435 and DL-520 to both RED hand-offs. It requires checks of all frozen changes on the merged branch, same-round repairs and evidence of the main and pushed SHAs. It retains GREEN's frozen-path restriction and specifies how to assess the next ten disputes.",
+  "verification": "inputs/markers.txt and inputs/issue-comments.json show Q435 followed by the owner's answer, with no earlier plan marker or verdict. I checked the four disputes in inputs/issue.md, DL-520 and DL-543 in docs/architecture/arc42/D1.md, and both RED responsibilities. The dispute path focuses on the disputed spec and the general hand-off accepts a behind branch. ze-factory/domain/work-order/src/run-tree.ts and run-requests.ts confirm how to obtain reports on the order head. ze-factory/domain/gates/src/gate-remote.ts checks mergeability and gate-ci.ts separates frozen lint failures. The plan requires head-specific evidence beyond a clean merge check. inputs/measurements.md supplies Base 66df68c5e13075b6a1de3969f677d64c02b071cc. inputs/plan-base-check.txt exited 1 because the original issue had no Base line. The replacement includes it. inputs/changed-lint.txt reports no run. The two Markdown paths are outside tools/config/changed-lint/scope.ts. No tests or builds were run by the worker. inputs/transitions.md lists plan-handoff.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/common-knowledge/healing/signs.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/steps/plan.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/repository/responsibilities/plan/plan-the-migration.md",
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/routes/in-red-after-a-dispute.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md",
+      "ai-sdlc/responsibilities/red/open-the-draft-pr.md",
+      "ai-sdlc/responsibilities/red/commit-the-tests.md",
+      "ai-sdlc/responsibilities/red/repair-a-test.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/responsibilities/red-review/review-tests.md",
+      "ai-sdlc/responsibilities/red-review/check-the-failure.md",
+      "ai-sdlc/repository/steps/red.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/gates/gates.md",
+      "ai-sdlc/responsibilities/red/write-failing-tests.md",
+      "ai-sdlc/responsibilities/red/clean-up-tests.md",
+      "ai-sdlc/responsibilities/red/write-the-backbone.md",
+      "ai-sdlc/routes/in-red-by-kind-of-plan.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/setup/build.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
