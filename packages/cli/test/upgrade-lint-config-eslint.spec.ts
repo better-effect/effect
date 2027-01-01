@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import {
   ESLINT_FILE,
@@ -333,7 +334,7 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
         !written.includes(MIGRATE_SPREAD),
     rootConfigs: [...tree.keys()]
       .filter((path) => path === ESLINT_FILE || path === OXLINT_FILE)
-      .sort(),
+      .toSorted(),
     retried: lintNotes(notes).includes(noteOf('eslint', ESLINT_FILE, presets, 'unchanged')),
     stable: (await sourceTree(dir)).get(ESLINT_FILE) === written,
   };
@@ -479,7 +480,7 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       const conflicting = UNSAFE.find(
         (row) => row.label === 'a user rule that conflicts with the off entry',
       );
-      if (conflicting === undefined) throw new Error('conflicting rule fixture is missing');
+      if (conflicting === undefined) panic(new Error('conflicting rule fixture is missing'));
       const conflictDir = await seed(
         { [ESLINT_FILE]: conflicting.text },
         { ...SETUP, tsconfig: isolatedDeclarations() },
