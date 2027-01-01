@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20270101T164552Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Hand off the completed picker contributor-history fix for code review.",
+  "verification": "Read inputs/issue.md: its approved-plan measurements record the four focused specs passing 14, 57, 4 and 13 cases, tools-pick passing 283 cases across 31 files, and tools-repo-checks passing 1,038 cases across 141 files. Read logs/gate-2-lint-types.log and logs/gate-2-lint-types-repository.log: changed-lint reported 9 files and 0 findings, and format-check reported all matched files formatted. Read logs/gate-2-clean-room.log (0 shared lines), inputs/pr.json (draft PR #5960), and ai-sdlc/common-knowledge/tracker/pr-body-lines.md. The director named head ceb5d623a80104ba7f00dba1d48d2fa2bcf84c2e for this handoff.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/tracker/pr-body-lines.md"],
+    "offPath": []
+  }
+}

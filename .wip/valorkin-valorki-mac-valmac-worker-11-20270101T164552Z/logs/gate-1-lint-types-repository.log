@@ -1,0 +1,38 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 184ms on 7509 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+ze-factory/support/pick/src/choose.ts:69:8 @typescript-eslint/prefer-optional-chain Prefer using an optional chain expression instead, as it's more concise and easier to read.
+ze-factory/support/pick/src/choose.ts:303:23 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+ze-factory/support/pick/src/tracker.ts:47:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./tracker-rows.ts"
+ze-factory/support/pick/src/tracker.ts:272:47 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+changed-lint: 9 files, 4 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      16.3s
+  Cache:             0/1 hit (0%)
+  Critical path:     16.3s (1 task)
+  Recoverable time:  <1ms

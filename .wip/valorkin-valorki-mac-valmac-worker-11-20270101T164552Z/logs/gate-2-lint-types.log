@@ -1,0 +1,1252 @@
+
+ NX   Running targets lint, typecheck for 46 projects and 36 tasks they depend on:
+
+- tools-behaviour-coverage
+- tools-dependencies-migration
+- tools-dependency-audit
+- tools-otel-report
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-process-docs
+- tools-repo-checks
+- tools-worker-report
+- tools
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-job-contract
+- zf-job-heal
+- zf-job-main-care
+- zf-job-polish
+- zf-job-pr-care
+- zf-job-triage
+- zf-jobs
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-team-log
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run core:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run tools-entry:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/entry --emitDeclarationOnly
+
+
+> nx run lint:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/lint --emitDeclarationOnly
+
+
+> nx run zf-pricing:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/support/pricing --emitDeclarationOnly
+
+
+> nx run sync:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/sync --emitDeclarationOnly
+
+
+> nx run tools-global-changes:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/global-changes --emitDeclarationOnly
+
+
+> nx run tools-lint-parity:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/lint-parity --emitDeclarationOnly
+
+
+> nx run tools-test-support:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/test-support --emitDeclarationOnly
+
+
+> nx run test:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/test --emitDeclarationOnly
+
+
+> nx run schema:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/schema --emitDeclarationOnly
+
+
+> nx run sql-pg:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/sql-pg --emitDeclarationOnly
+
+
+> nx run tools-io:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/io --emitDeclarationOnly
+
+
+> nx run schedule:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/schedule --emitDeclarationOnly
+
+
+> nx run cache:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/cache --emitDeclarationOnly
+
+
+> nx run cli:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/cli --emitDeclarationOnly
+
+
+> nx run zf-model:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/contracts/model --emitDeclarationOnly
+
+
+> nx run tools-changed-files:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/changed-files --emitDeclarationOnly
+
+
+> nx run tools-lint-config:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/lint-config --emitDeclarationOnly
+
+
+> nx run tools-check-boundaries:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/check-boundaries --emitDeclarationOnly
+
+
+> nx run tools-new-package:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/new-package --emitDeclarationOnly
+
+
+> nx run tools-preflight:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/preflight --emitDeclarationOnly
+
+
+> nx run tools-package-check:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/package-check --emitDeclarationOnly
+
+
+> nx run tools-queue-verdict:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/queue-verdict --emitDeclarationOnly
+
+
+> nx run tools-banned-words:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/banned-words --emitDeclarationOnly
+
+
+> nx run tools-release-version:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/release-version --emitDeclarationOnly
+
+
+> nx run tools-clean-room:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/clean-room --emitDeclarationOnly
+
+
+> nx run zf-ports:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/contracts/ports --emitDeclarationOnly
+
+
+> nx run tools-lint-rules:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/lint-rules --emitDeclarationOnly
+
+
+> nx run tools-pr-size:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/pr-size --emitDeclarationOnly
+
+
+> nx run tools-hooks:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/hooks --emitDeclarationOnly
+
+
+> nx run tools-doc-samples:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/doc-samples --emitDeclarationOnly
+
+
+> nx run zf-harness-contract:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/contracts/harness --emitDeclarationOnly
+
+
+> nx run zf-session-host-contract:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/contracts/session-host --emitDeclarationOnly
+
+
+> nx run zf-git:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/adapters/git --emitDeclarationOnly
+
+
+> nx run zf-otel-setup:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/adapters/otel-setup --emitDeclarationOnly
+
+
+> nx run tools-pick:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/support/pick --emitDeclarationOnly
+
+
+> nx run zf-testkit:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/support/testkit --emitDeclarationOnly
+
+
+> nx run zf-process-rules:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/process-rules --emitDeclarationOnly
+
+
+> nx run zf-state:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/state --emitDeclarationOnly
+
+
+> nx run zf-testkit:lint
+
+> oxlint ze-factory/support/testkit
+
+ze-factory/support/testkit/src/fake-runtime.ts:66:7: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/support/testkit/src/model-double.ts:12:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/src/model-double.ts:14:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/src/model-double.ts:15:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/src/model-double.ts:16:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/src/model-double.ts:19:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+> eslint ze-factory/support/testkit
+
+
+> nx run zf-process-rules:lint
+
+> oxlint ze-factory/domain/process-rules
+
+ze-factory/domain/process-rules/src/stage-copy.ts:10:14: warning local(no-constant-copy): "STAGE_PREFIX" copies STAGE_PREFIX: delete it and write import { STAGE_PREFIX } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/domain/process-rules
+
+
+> nx run tools-pick:lint
+
+> oxlint ze-factory/support/pick
+
+> eslint ze-factory/support/pick
+
+
+> nx run zf-job-contract:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/contracts/job --emitDeclarationOnly
+
+
+> nx run tools-process-docs:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/support/process-docs --emitDeclarationOnly
+
+
+> nx run zf-eligibility:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/eligibility --emitDeclarationOnly
+
+
+> nx run zf-sessions:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/sessions --emitDeclarationOnly
+
+
+> nx run zf-gates:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/gates --emitDeclarationOnly
+
+
+> nx run zf-worktrees:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/worktrees --emitDeclarationOnly
+
+
+> nx run zf-claims:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/claims --emitDeclarationOnly
+
+
+> nx run zf-harness-claude:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/harnesses/claude --emitDeclarationOnly
+
+
+> nx run zf-harness-codex:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/harnesses/codex --emitDeclarationOnly
+
+
+> nx run zf-host-node:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/adapters/host-node --emitDeclarationOnly
+
+
+> nx run zf-harness-grok:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/harnesses/grok --emitDeclarationOnly
+
+
+> nx run zf-work-order:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/work-order --emitDeclarationOnly
+
+
+> nx run zf-harness-opencode:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/harnesses/opencode --emitDeclarationOnly
+
+
+> nx run zf-session-host-herdr:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/adapters/session-host-herdr --emitDeclarationOnly
+
+
+> nx run zf-tracker-github:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/adapters/tracker-github --emitDeclarationOnly
+
+
+> nx run zf-jobs:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/jobs --emitDeclarationOnly
+
+
+> nx run tools-repo-checks:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/repo-checks --emitDeclarationOnly
+
+
+> nx run zf-effects:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/effects --emitDeclarationOnly
+
+
+> nx run zf-heavy-queue:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/heavy-queue --emitDeclarationOnly
+
+
+> nx run zf-team-log:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/team-log --emitDeclarationOnly
+
+
+> nx run tools-otel-report:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/adapters/telemetry --emitDeclarationOnly
+
+
+> nx run zf-job-heal:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/jobs/heal --emitDeclarationOnly
+
+
+> nx run zf-job-triage:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/jobs/triage --emitDeclarationOnly
+
+
+> nx run zf-job-pr-care:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/jobs/pr-care --emitDeclarationOnly
+
+
+> nx run zf-job-main-care:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/jobs/main-care --emitDeclarationOnly
+
+
+> nx run zf-job-polish:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/jobs/polish --emitDeclarationOnly
+
+
+> nx run tools-plan-readers:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/plan-readers --emitDeclarationOnly
+
+
+> nx run zf-director:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/director --emitDeclarationOnly
+
+
+> nx run zf-registry:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/apps/registry --emitDeclarationOnly
+
+
+> nx run zf-tracing:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/adapters/tracing --emitDeclarationOnly
+
+
+> nx run tools-plan-base-check:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/plan-base-check --emitDeclarationOnly
+
+
+> nx run tools-behaviour-coverage:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/behaviour-coverage --emitDeclarationOnly
+
+
+> nx run zf-run-report:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/run-report --emitDeclarationOnly
+
+
+> nx run tools-worker-report:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/apps/worker-report --emitDeclarationOnly
+
+
+> nx run tools-dependencies-migration:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/dependencies-migration --emitDeclarationOnly
+
+
+> nx run zf-state:lint
+
+> oxlint ze-factory/domain/state
+
+ze-factory/domain/state/src/state-cell.ts:43:16: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+> eslint ze-factory/domain/state
+
+
+> nx run zf-eligibility:lint
+
+> oxlint ze-factory/domain/eligibility
+
+ze-factory/domain/eligibility/src/eligibility.ts:10:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-model"
+ze-factory/domain/eligibility/src/eligibility.ts:11:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./eligibility-types.ts"
+ze-factory/domain/eligibility/src/eligibility.ts:37:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./decide-eligibility.ts"
+ze-factory/domain/eligibility/src/eligibility.ts:46:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./contributors.ts"
+ze-factory/domain/eligibility/src/models-policy.ts:30:13: warning @better-effect(no-ok-flag-union): The type `Choice` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+> eslint ze-factory/domain/eligibility
+
+
+> nx run zf-worktrees:lint
+
+> oxlint ze-factory/domain/worktrees
+
+ze-factory/domain/worktrees/src/leftover.ts:26:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./leftover-text.ts"
+ze-factory/domain/worktrees/src/leftover.ts:27:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./leftover-work.ts"
+ze-factory/domain/worktrees/src/leftover.ts:28:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./leftover-owner.ts"
+ze-factory/domain/worktrees/src/leftover.ts:29:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./leftover-candidate.ts"
+ze-factory/domain/worktrees/src/leftover.ts:30:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./leftover-remove.ts"
+ze-factory/domain/worktrees/src/leftover.ts:31:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./leftover-candidate.ts"
+ze-factory/domain/worktrees/src/leftover.ts:32:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./leftover-work.ts"
+ze-factory/domain/worktrees/src/leftover-work.ts:32:6: warning @better-effect(no-ok-flag-union): The type `Counted` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/worktrees/src/worktree.ts:32:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./base-stand.ts"
+ze-factory/domain/worktrees/src/worktree.ts:33:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./base-stand.ts"
+ze-factory/domain/worktrees/src/git-retry.ts:11:13: warning @better-effect(no-ok-flag-union): The type `Tried` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/worktrees/src/facts-read.ts:6:13: warning @better-effect(no-ok-flag-union): The type `FactsRead` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/worktrees/src/worktree-plan.ts:20:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./scratch-base.ts"
+ze-factory/domain/worktrees/src/unpushed.ts:7:13: warning @better-effect(no-ok-flag-union): The type `Unpushed` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/worktrees/src/room.ts:32:13: warning @better-effect(no-ok-flag-union): The type `RoomVerdict` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/worktrees/src/main-clone-heal.ts:30:6: warning @better-effect(no-ok-flag-union): The type `Tried` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/worktrees/src/standing.ts:8:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-model"
+ze-factory/domain/worktrees/test/room-retire.spec.ts:262:26: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/worktrees/test/sync-repair.spec.ts:72:3: warning local(no-constant-restatement): This test only repeats the value of SYNC_ARGS, SYNC_STEP_MS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/domain/worktrees
+
+
+<clone>/.worktrees/green-3199/ze-factory/domain/worktrees/test/worktree.spec.ts
+  63:443  warning  Arrow function has too many lines (852). Maximum allowed is 600  max-lines-per-function
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+> nx run zf-claims:lint
+
+> oxlint ze-factory/domain/claims
+
+ze-factory/domain/claims/src/decide-gap.ts:17:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/claim.ts:28:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./claim-io.ts"
+ze-factory/domain/claims/src/claim.ts:35:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./claim-io.ts"
+ze-factory/domain/claims/src/claim.ts:43:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./claim-io.ts"
+ze-factory/domain/claims/src/flow-chain.ts:41:7: warning local(no-constant-copy): "STAGE" copies STAGE_PREFIX: delete it and write import { STAGE_PREFIX } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/claim-io.ts:47:13: warning @better-effect(no-ok-flag-union): The type `Got` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/claims/src/beat.ts:334:21: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/claims/src/escalation.ts:21:14: warning local(no-constant-copy): "ESCALATION_LABEL" copies WAIT_LABEL: delete it and write import { WAIT_LABEL } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/escalation.ts:25:14: warning local(no-constant-copy): "DAY_MS" copies DAY_MS: delete it and write import { DAY_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/candidates.ts:35:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./candidate-snapshot.ts"
+ze-factory/domain/claims/src/candidates.ts:36:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./candidate-snapshot.ts"
+ze-factory/domain/claims/src/candidates.ts:37:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./candidate-ports.ts"
+ze-factory/domain/claims/src/candidates.ts:38:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./candidate-ports.ts"
+ze-factory/domain/claims/src/candidates.ts:39:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./free-slot.ts"
+ze-factory/domain/claims/src/candidates.ts:40:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./pick-states.ts"
+ze-factory/domain/claims/src/candidate-check.ts:43:14: warning local(no-constant-copy): "STAGE_PREFIX" copies STAGE_PREFIX: delete it and write import { STAGE_PREFIX } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/candidate-check.ts:44:14: warning local(no-constant-copy): "WAIT_LABEL" copies WAIT_LABEL: delete it and write import { WAIT_LABEL } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/candidate-ports.ts:24:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-ports"
+ze-factory/domain/claims/src/owner-waits.ts:11:7: warning local(no-constant-copy): "HOUR_MS" copies HOUR_MS: delete it and write import { HOUR_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/flow-stall.ts:13:7: warning local(no-constant-copy): "MS_PER_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/pr-lines.ts:20:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/claims/src/candidate-order.ts:11:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/tools-pick"
+> eslint ze-factory/domain/claims
+
+
+<clone>/.worktrees/green-3199/ze-factory/domain/claims/test/candidates.spec.ts
+  90:484  warning  Arrow function has too many lines (1027). Maximum allowed is 600  max-lines-per-function
+
+<clone>/.worktrees/green-3199/ze-factory/domain/claims/test/claim.spec.ts
+  103:386  warning  Arrow function has too many lines (718). Maximum allowed is 600  max-lines-per-function
+
+✖ 2 problems (0 errors, 2 warnings)
+
+
+> nx run tools-process-docs:lint
+
+> oxlint ze-factory/support/process-docs
+
+> eslint ze-factory/support/process-docs
+
+
+> nx run zf-gates:lint
+
+> oxlint ze-factory/domain/gates
+
+ze-factory/domain/gates/src/gate-run.ts:26:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/gates/src/overflow-executor.ts:4:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/gates/src/gates.ts:48:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./gate-types.ts"
+ze-factory/domain/gates/src/ci-requests.ts:20:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/gates/src/ci-requests.ts:21:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/gates/src/ci-back-off.ts:4:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/gates/src/ci-executor.ts:31:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/gates/src/ci-executor.ts:32:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/domain/gates
+
+
+<clone>/.worktrees/green-3199/ze-factory/domain/gates/test/gates.spec.ts
+  64:448  warning  Arrow function has too many lines (850). Maximum allowed is 600  max-lines-per-function
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+> nx run zf-job-contract:lint
+
+> oxlint ze-factory/contracts/job
+
+> eslint ze-factory/contracts/job
+
+
+> nx run zf-work-order:lint
+
+> oxlint ze-factory/domain/work-order
+
+ze-factory/domain/work-order/src/branch-inputs.ts:92:13: warning @better-effect(no-ok-flag-union): The type `RemoteHead` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/work-order/src/route.ts:81:14: warning local(no-constant-copy): "WAIT_LABEL" copies WAIT_LABEL: delete it and write import { WAIT_LABEL } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/work-order/src/route.ts:82:14: warning local(no-constant-copy): "STAGE_PREFIX" copies STAGE_PREFIX: delete it and write import { STAGE_PREFIX } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/work-order/src/work-order.ts:48:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./order-build.ts"
+ze-factory/domain/work-order/src/work-order.ts:49:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./order-write.ts"
+ze-factory/domain/work-order/src/work-order.ts:50:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./order-build.ts"
+ze-factory/domain/work-order/src/work-order.ts:51:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./prepared.ts"
+ze-factory/domain/work-order/src/work-order.ts:93:6: warning @better-effect(no-ok-flag-union): The type `Written` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/work-order/test/order-reports.spec.ts:161:3: warning local(no-constant-restatement): This test only repeats the value of SPEC_REPORT_STATES, GATE_LOG_STATES, REPORT_STATES. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/work-order/src/question-to-quorum.ts:18:7: warning local(no-constant-copy): "OWNER_WAIT" copies WAIT_LABEL: delete it and write import { WAIT_LABEL } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/work-order/test/upfront-scratch.spec.ts:160:3: warning local(no-constant-restatement): This test only repeats the value of UPFRONT_STATES. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/domain/work-order
+
+
+<clone>/.worktrees/green-3199/ze-factory/domain/work-order/test/inputs.spec.ts
+  90:500  warning  Arrow function has too many lines (694). Maximum allowed is 600  max-lines-per-function
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+> nx run zf-job-pr-care:lint
+
+> oxlint ze-factory/jobs/pr-care
+
+> eslint ze-factory/jobs/pr-care
+
+
+> nx run zf-sessions:lint
+
+> oxlint ze-factory/domain/sessions
+
+ze-factory/domain/sessions/src/session-boot.ts:33:13: warning @better-effect(no-ok-flag-union): The type `EnvProof` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/sessions/src/session-occupant.ts:9:13: warning @better-effect(no-ok-flag-union): The type `Occupant` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/domain/sessions/src/session-occupant.ts:12:13: warning @better-effect(no-ok-flag-union): The type `Proof` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+> eslint ze-factory/domain/sessions
+
+
+> nx run zf-jobs:lint
+
+> oxlint ze-factory/domain/jobs
+
+ze-factory/domain/jobs/src/job-trace.ts:13:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./job-kit.ts"
+> eslint ze-factory/domain/jobs
+
+
+> nx run zf-job-main-care:lint
+
+> oxlint ze-factory/jobs/main-care
+
+> eslint ze-factory/jobs/main-care
+
+
+> nx run zf-job-polish:lint
+
+> oxlint ze-factory/jobs/polish
+
+> eslint ze-factory/jobs/polish
+
+
+> nx run zf-job-triage:lint
+
+> oxlint ze-factory/jobs/triage
+
+> eslint ze-factory/jobs/triage
+
+
+> nx run zf-job-heal:lint
+
+> oxlint ze-factory/jobs/heal
+
+> eslint ze-factory/jobs/heal
+
+
+> nx run zf-harness-grok:lint
+
+> oxlint ze-factory/harnesses/grok
+
+ze-factory/harnesses/grok/src/otel/session-events.ts:7:14: warning local(no-constant-copy): "MILLIS_IN_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/harnesses/grok
+
+
+> nx run zf-harness-codex:lint
+
+> oxlint ze-factory/harnesses/codex
+
+ze-factory/harnesses/codex/src/bare-discovery.ts:25:6: warning @better-effect(no-ok-flag-union): The type `Ran` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+ze-factory/harnesses/codex/src/bare-discovery.ts:61:13: warning @better-effect(no-ok-flag-union): The type `SkillsRead` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+> eslint ze-factory/harnesses/codex
+
+
+> nx run zf-session-host-herdr:lint
+
+> oxlint ze-factory/adapters/session-host-herdr
+
+ze-factory/adapters/session-host-herdr/src/airlocks/core.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/session-host-herdr/src/airlocks/core.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/session-host-herdr/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/session-host-herdr/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/session-host-herdr/src/airlocks/core-decode.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/session-host-herdr/src/airlocks/core-decode.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/session-host-herdr/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/session-host-herdr/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/session-host-herdr/test/host-kit.spec.ts:37:3: warning local(no-constant-restatement): This test only repeats the value of HERDR_WORKER_RULES. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/adapters/session-host-herdr
+
+
+> nx run zf-harness-claude:lint
+
+> oxlint ze-factory/harnesses/claude
+
+> eslint ze-factory/harnesses/claude
+
+
+<clone>/.worktrees/green-3199/ze-factory/harnesses/claude/test/claude-screens.spec.ts
+  95:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+> nx run zf-harness-opencode:lint
+
+> oxlint ze-factory/harnesses/opencode
+
+> eslint ze-factory/harnesses/opencode
+
+
+> nx run tools-plan-readers:lint
+
+> oxlint packages/tools/plan-readers
+
+> eslint packages/tools/plan-readers
+
+
+> nx run zf-registry:lint
+
+> oxlint ze-factory/apps/registry
+
+> eslint ze-factory/apps/registry
+
+
+<clone>/.worktrees/green-3199/ze-factory/apps/registry/test/session-hosts.spec.ts
+  39:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+> nx run zf-host-node:lint
+
+> oxlint ze-factory/adapters/host-node
+
+ze-factory/adapters/host-node/src/airlocks/signals.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/host-node/src/airlocks/signals.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/host-node/src/detached-host.ts:48:21: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/host-node/src/airlocks/attempts.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/host-node/src/airlocks/attempts.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/host-node/src/airlocks/exec.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/host-node/src/airlocks/exec.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/host-node/src/detached-jobs.ts:133:10: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/host-node/src/detached-jobs.ts:163:10: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/adapters/host-node/test/support/fake-jobs-host.ts:106:5: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/host-node/src/airlocks/terminal.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/host-node/src/airlocks/terminal.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/host-node/src/airlocks/terminal-menu.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/host-node/src/airlocks/worker-call.ts:7:17: warning @better-effect(no-generic-airlock): The exported function `workerCall` runs its parameter `call` through an airlock, so the library call stays in the caller and the border checks nothing. Fix: wrap the library call itself in the airlock; use `settleSync` / `settle` in a caller that must run any callback
+ze-factory/adapters/host-node/src/airlocks/worker-call.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/host-node/test/heavy-lanes.spec.ts:28:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+ze-factory/adapters/host-node/src/airlocks/crash-guard.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/host-node/src/airlocks/crash-guard.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/host-node/src/exec-run.ts:204:10: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/host-node/src/exec-run.ts:363:10: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/adapters/host-node/src/tool-worker.ts:25:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/adapters/host-node/test/load-gate.spec.ts:17:3: warning local(no-constant-restatement): This test only repeats the value of LOAD_FACTOR, LOAD_MAX_WAIT_MS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/adapters/host-node/src/airlocks/console.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/host-node/src/airlocks/console.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/host-node/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/host-node/test/heavy-lanes-load.spec.ts:19:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+> eslint ze-factory/adapters/host-node
+
+
+> nx run tools-repo-checks:lint
+
+> oxlint packages/tools/repo-checks
+
+packages/tools/repo-checks/src/nx-run-args.ts:14:28: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/repo-checks/src/nx-run-args.ts:15:28: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/repo-checks/src/nx-run-args.ts:15:47: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/repo-checks/src/nx-run-args.ts:16:28: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+> eslint packages/tools/repo-checks
+
+
+> nx run zf-heavy-queue:lint
+
+> oxlint ze-factory/domain/heavy-queue
+
+ze-factory/domain/heavy-queue/src/cpu-control.ts:4:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/heavy-queue/src/queue-state.ts:4:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-ports"
+ze-factory/domain/heavy-queue/src/queue-state.ts:51:7: warning local(no-constant-copy): "MS_PER_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/heavy-queue/src/queue-width-note.ts:4:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/domain/heavy-queue
+
+
+> nx run zf-tracker-github:lint
+
+> oxlint ze-factory/adapters/tracker-github
+
+ze-factory/adapters/tracker-github/src/held-items.ts:16:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./held-decode.ts"
+ze-factory/adapters/tracker-github/test/edit-batch.spec.ts:86:17: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/tracker-github/src/airlocks/tracker-writes.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/tracker-github/src/airlocks/tracker-writes.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/tracker-github/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/tracker-github/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/tracker-github/src/write-lane.ts:5:14: warning local(no-constant-copy): "HOUR_MS" copies HOUR_MS: delete it and write import { HOUR_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/adapters/tracker-github/src/held-batch.ts:54:19: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/tracker-github/src/held-batch.ts:60:10: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/adapters/tracker-github/src/airlocks/tracker.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/tracker-github/src/airlocks/tracker.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/tracker-github/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/tracker-github/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/tracker-github/src/airlocks/http-call.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/tracker-github/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/tracker-github/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+> eslint ze-factory/adapters/tracker-github
+
+
+> nx run zf-effects:lint
+
+> oxlint ze-factory/domain/effects
+
+ze-factory/domain/effects/src/effect-labels.ts:4:7: warning local(no-constant-copy): "OWNER_WAIT" copies WAIT_LABEL: delete it and write import { WAIT_LABEL } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/effects/src/effect-checks.ts:20:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-process-rules"
+ze-factory/domain/effects/src/effect-checks.ts:26:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-process-rules"
+ze-factory/domain/effects/src/effect-kinds.ts:63:14: warning local(no-constant-copy): "STAGE" copies STAGE_PREFIX: delete it and write import { STAGE_PREFIX } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/domain/effects
+
+
+<clone>/.worktrees/green-3199/ze-factory/domain/effects/test/rerun-verdict.spec.ts
+  586:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  594:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  603:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  685:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  699:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  759:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  848:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/green-3199/ze-factory/domain/effects/test/rows.spec.ts
+  105:7  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/green-3199/ze-factory/domain/effects/test/transitions.spec.ts
+  295:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+✖ 9 problems (0 errors, 9 warnings)
+
+
+> nx run zf-team-log:lint
+
+> oxlint ze-factory/domain/team-log
+
+> eslint ze-factory/domain/team-log
+
+
+> nx run tools-otel-report:lint
+
+> oxlint ze-factory/adapters/telemetry
+
+ze-factory/adapters/telemetry/src/airlocks/scan-worker.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/telemetry/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/telemetry/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/telemetry/src/server.ts:10:14: warning local(no-constant-copy): "MILLIS_IN_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/adapters/telemetry/test/otlp-send.spec.ts:15:9: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/telemetry/test/otlp-send.spec.ts:47:22: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/telemetry/src/errors.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+ze-factory/adapters/telemetry/src/render.ts:5:14: warning local(no-constant-copy): "MILLIS_IN_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/adapters/telemetry/src/otlp.ts:6:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-harness-contract/otel"
+ze-factory/adapters/telemetry/src/otlp.ts:7:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-harness-contract/otel"
+ze-factory/adapters/telemetry/src/model.ts:4:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/zf-harness-contract/otel"
+ze-factory/adapters/telemetry/src/scan-pool.ts:27:16: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/adapters/telemetry/src/airlocks/usage-files.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/telemetry/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/telemetry/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/telemetry/src/airlocks/scan-file.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/adapters/telemetry/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/adapters/telemetry/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/adapters/telemetry/src/airlocks/loopback-post.ts:21:13: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+> eslint ze-factory/adapters/telemetry
+
+
+> nx run tools-plan-base-check:lint
+
+> oxlint packages/tools/plan-base-check
+
+> eslint packages/tools/plan-base-check
+
+
+> nx run zf-tracing:lint
+
+> oxlint ze-factory/adapters/tracing
+
+ze-factory/adapters/tracing/src/span-budget.ts:2:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/adapters/tracing/src/otel-sdk.ts:15:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/adapters/tracing
+
+
+> nx run tools-worker-report:lint
+
+> oxlint ze-factory/apps/worker-report
+
+ze-factory/apps/worker-report/src/airlocks/tracker.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/apps/worker-report/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/apps/worker-report/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/apps/worker-report/src/options.ts:11:14: warning local(no-constant-copy): "MILLIS_IN_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/worker-report/src/airlocks/git-run.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/apps/worker-report/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/apps/worker-report/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/apps/worker-report/src/worker-report.ts:46:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./model.ts"
+ze-factory/apps/worker-report/src/worker-report.ts:47:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./options.ts"
+ze-factory/apps/worker-report/src/worker-report.ts:59:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./options.ts"
+ze-factory/apps/worker-report/src/diagnose.ts:48:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./next-steps.ts"
+ze-factory/apps/worker-report/src/airlocks/exec.ts:16:10: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/worker-report/test/director-state.spec.ts:30:17: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+> eslint ze-factory/apps/worker-report
+
+
+> nx run zf-run-report:lint
+
+> oxlint ze-factory/domain/run-report
+
+ze-factory/domain/run-report/src/runs.ts:85:7: warning local(no-constant-copy): "STAMP" copies RUN_ID_TIME_PATTERN: delete it and write import { RUN_ID_TIME_PATTERN } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/loop-health.ts:9:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/why-idle.ts:7:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/anomalies.ts:12:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/sections.ts:23:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/sections.ts:24:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/pr-flow.ts:7:7: warning local(no-constant-copy): "HOUR_MS" copies HOUR_MS: delete it and write import { HOUR_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/activity-render.ts:17:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/activity-render.ts:18:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/activity.ts:32:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/src/render.ts:19:7: warning local(no-constant-copy): "HOUR_MS" copies HOUR_MS: delete it and write import { HOUR_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/run-report/test/gather.spec.ts:45:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+> eslint ze-factory/domain/run-report
+
+
+> nx run tools-behaviour-coverage:lint
+
+> oxlint packages/tools/behaviour-coverage
+
+packages/tools/behaviour-coverage/src/ledger.ts:6:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+> eslint packages/tools/behaviour-coverage
+
+
+> nx run tools-dependencies-migration:lint
+
+> oxlint packages/tools/dependencies-migration
+
+> eslint packages/tools/dependencies-migration
+
+
+> nx run zf-director:lint
+
+> oxlint ze-factory/domain/director
+
+ze-factory/domain/director/src/clone-care.ts:7:7: warning local(no-constant-copy): "HOUR_MS" copies HOUR_MS: delete it and write import { HOUR_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/housekeeping.ts:5:14: warning local(no-constant-copy): "DAY_MS" copies DAY_MS: delete it and write import { DAY_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/loop-self-drain.ts:8:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/loop-work.ts:32:7: warning local(no-constant-copy): "MS_PER_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/finish-ended.ts:21:7: warning local(no-constant-copy): "START_STAMP" copies RUN_ID_TIME_PATTERN: delete it and write import { RUN_ID_TIME_PATTERN } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/steady-git.ts:7:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/gauges.ts:7:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/test/loop-ahead.spec.ts:154:21: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/src/change-feed.ts:16:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/base-follow.ts:6:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./base-readers.ts"
+ze-factory/domain/director/src/stop.ts:36:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./stop-ports.ts"
+ze-factory/domain/director/src/stop.ts:37:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./stop-ports.ts"
+ze-factory/domain/director/src/stop.ts:38:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./stop-now.ts"
+ze-factory/domain/director/src/stop.ts:39:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./stop-jobs.ts"
+ze-factory/domain/director/src/stop.ts:40:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./stop-jobs.ts"
+ze-factory/domain/director/src/stop.ts:41:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./stop-policy.ts"
+ze-factory/domain/director/test/wiring-stand.spec.ts:39:18: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/src/hold-probes.ts:17:7: warning local(no-constant-copy): "HOUR_MS" copies HOUR_MS: delete it and write import { HOUR_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/resume-file.ts:25:10: warning local(no-shared-copy): `isTime` has the same body as the shared `isNonNegativeFinite`. Delete it and import `isNonNegativeFinite` from `@better-effect/kernel/guards`
+ze-factory/domain/director/src/resume-file.ts:22:56: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/domain/director/src/loop-ahead.ts:7:7: warning local(no-constant-copy): "MS_PER_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/test/ahead-pass.spec.ts:316:18: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/test/ahead-pass.spec.ts:351:18: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/src/loop-pool.ts:8:7: warning local(no-constant-copy): "MS_PER_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/base-step.ts:19:7: warning local(no-constant-copy): "HOUR_MS" copies HOUR_MS: delete it and write import { HOUR_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/wip-push.ts:13:7: warning local(no-constant-copy): "LANDED_WORD" copies PUSH_TRACKING_FAILED: delete it and write import { PUSH_TRACKING_FAILED } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/reload-rules.ts:14:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/loop-ready.ts:7:7: warning local(no-constant-copy): "MS_PER_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/test/stop-seams.spec.ts:30:13: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/test/stop-seams.spec.ts:31:21: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/domain/director/src/finish-infra.ts:17:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/start-retry.ts:51:9: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/src/start-retry.ts:53:23: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/domain/director/test/loop-results.spec.ts:241:19: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/src/breakers.ts:26:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/test/change-feed.spec.ts:18:11: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/domain/director/src/self-update.ts:21:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/test/tracker-share-items.spec.ts:122:21: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/src/loop-heavy.ts:9:14: warning local(no-constant-copy): "MS_PER_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/loop-heavy.ts:10:7: warning local(no-constant-copy): "MS_PER_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/ready-pass.ts:18:7: warning local(no-constant-copy): "MS_PER_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/test/finish-gating.spec.ts:170:16: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/test/tracker-held.spec.ts:179:21: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/test/wiring-telemetry.spec.ts:75:10: warning local(no-shared-copy): `doneOf` has the same body as the shared `valueOp`. Delete it and import `valueOp` from `@better-effect/zf-model`
+ze-factory/domain/director/src/wiring-tuning.ts:22:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/finish.ts:20:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./finish-state.ts"
+ze-factory/domain/director/src/finish.ts:21:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./finish-release.ts"
+ze-factory/domain/director/src/finish.ts:22:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./finish-worktree.ts"
+ze-factory/domain/director/src/finish.ts:23:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./finish-trace.ts"
+ze-factory/domain/director/src/finish.ts:24:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./finish-types.ts"
+ze-factory/domain/director/test/resume-requeue.spec.ts:113:19: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/domain/director/test/resume-requeue.spec.ts:114:26: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/domain/director/src/tracker-share.ts:21:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./tracker-share-read.ts"
+ze-factory/domain/director/src/ahead-pass.ts:23:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./ahead-state.ts"
+ze-factory/domain/director/src/ahead-pass.ts:24:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./ahead-state.ts"
+ze-factory/domain/director/src/ahead-pass.ts:26:7: warning local(no-constant-copy): "MS_PER_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/watch.ts:11:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/hold-report.ts:13:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/hold-report.ts:14:7: warning local(no-constant-copy): "DAY_MS" copies DAY_MS: delete it and write import { DAY_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/loop-cap-drain.ts:8:7: warning local(no-constant-copy): "MINUTE_MS" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/pool-pass.ts:23:7: warning local(no-constant-copy): "MS_PER_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/domain/director/src/pool-pass.ts:24:7: warning local(no-constant-copy): "MS_PER_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+> eslint ze-factory/domain/director
+
+
+<clone>/.worktrees/green-3199/ze-factory/domain/director/test/order-example.spec.ts
+  87:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  99:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/green-3199/ze-factory/domain/director/test/wiring-order-config.spec.ts
+  80:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+✖ 3 problems (0 errors, 3 warnings)
+
+
+> nx run zf-tap-bridge:lint
+
+> oxlint ze-factory/apps/tap-bridge
+
+ze-factory/apps/tap-bridge/src/config.ts:1:14: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/tap-bridge/src/airlocks/files.ts:80:27: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/tap-bridge/src/model/feeds.ts:69:7: warning local(no-constant-copy): "STAGE_PREFIX" copies STAGE_PREFIX: delete it and write import { STAGE_PREFIX } from '@better-effect/tools-pick/model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/tap-bridge/src/airlocks/http.ts:65:24: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/tap-bridge/src/airlocks/http.ts:78:18: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/tap-bridge/src/airlocks/http.ts:80:20: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/apps/tap-bridge/test/spool-files.spec.ts:38:29: warning @better-effect(kernel-boundary): `.then(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191). Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+ze-factory/apps/tap-bridge/test/bridge.spec.ts:268:18: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/tap-bridge/test/http.spec.ts:13:22: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+> eslint ze-factory/apps/tap-bridge
+
+
+<clone>/.worktrees/green-3199/ze-factory/apps/tap-bridge/test/channels.spec.ts
+  41:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+> nx run tools-plan-shape:lint
+
+> oxlint packages/tools/plan-shape
+
+> eslint packages/tools/plan-shape
+
+
+> nx run zf-session-check:lint
+
+> oxlint ze-factory/apps/session-check
+
+> eslint ze-factory/apps/session-check
+
+
+> nx run tools-dependency-audit:lint
+
+> oxlint ze-factory/support/dependency-audit
+
+> eslint ze-factory/support/dependency-audit
+
+
+> nx run tools-plan-shape:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/plan-shape --emitDeclarationOnly
+
+
+> nx run zf-factory-board:lint
+
+> oxlint ze-factory/apps/factory-board
+
+ze-factory/apps/factory-board/src/config.ts:20:14: warning local(no-constant-copy): "DAY_MS" copies DAY_MS: delete it and write import { DAY_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/factory-board/test/dom.spec.ts:660:20: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/factory-board/test/dom.spec.ts:1211:20: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/factory-board/test/snapshot-cache.spec.ts:85:18: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/factory-board/src/airlocks/serve.ts:63:7: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/factory-board/src/airlocks/serve.ts:123:19: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/factory-board/src/airlocks/board-error.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/apps/factory-board/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/apps/factory-board/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/apps/factory-board/test/upstream.spec.ts:28:10: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/factory-board/test/upstream.spec.ts:29:12: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+ze-factory/apps/factory-board/test/upstream.spec.ts:98:3: warning local(no-constant-restatement): This test only repeats the value of UPSTREAM_TIMEOUT_MS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/factory-board/src/airlocks/upstream.ts:1:1: warning @better-effect(airlock-needs-library-call): This file is in a border folder (`ze-factory/apps/factory-board/src/airlocks, tools/scripts/airlocks`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder. Fix: move the code out of `ze-factory/apps/factory-board/src/airlocks, tools/scripts/airlocks` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
+ze-factory/apps/factory-board/src/airlocks/dom.ts:216:15: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/apps/factory-board/src/reader/answers.ts:39:53: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/apps/factory-board/src/model/texts.ts:3:7: warning local(no-constant-copy): "SECOND_MS" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/factory-board/src/model/workflow.ts:59:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/tools-pick/workflows"
+ze-factory/apps/factory-board/src/model/workflow.ts:66:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/tools-pick/workflows"
+> eslint ze-factory/apps/factory-board
+
+
+<clone>/.worktrees/green-3199/ze-factory/apps/factory-board/test/model-runners.spec.ts
+  175:2108  warning  Arrow function has too many lines (743). Maximum allowed is 600  max-lines-per-function
+
+<clone>/.worktrees/green-3199/ze-factory/apps/factory-board/test/reader.spec.ts
+  52:2325  warning  Arrow function has too many lines (910). Maximum allowed is 600  max-lines-per-function
+
+✖ 2 problems (0 errors, 2 warnings)
+
+
+> nx run zf-cli:lint
+
+> oxlint ze-factory/apps/cli
+
+ze-factory/apps/cli/test/tracker.spec.ts:44:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+ze-factory/apps/cli/test/run-files.spec.ts:43:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+ze-factory/apps/cli/src/check-line.ts:87:7: warning local(no-constant-copy): "MS_A_SECOND" copies SECOND_MS: delete it and write import { SECOND_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/cli/src/check-line.ts:88:7: warning local(no-constant-copy): "MS_A_MINUTE" copies MINUTE_MS: delete it and write import { MINUTE_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/cli/test/git-ignored-in.spec.ts:20:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+ze-factory/apps/cli/test/git.spec.ts:65:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+ze-factory/apps/cli/src/report-run.ts:19:14: warning local(no-constant-copy): "HOUR_MS" copies HOUR_MS: delete it and write import { HOUR_MS } from '@better-effect/zf-model' Guide: ai-sdlc/repository/knowledge/code.md
+ze-factory/apps/cli/src/checks.ts:30:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./check-line.ts"
+ze-factory/apps/cli/src/checks.ts:31:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./harness-checks.ts"
+ze-factory/apps/cli/src/checks.ts:32:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./check-core-gh.ts"
+ze-factory/apps/cli/src/checks.ts:33:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./check-env-lines.ts"
+ze-factory/apps/cli/test/tracker-review.spec.ts:17:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+ze-factory/apps/cli/test/runner-files-real.spec.ts:28:10: warning local(no-shared-copy): `valueOf` has the same body as the shared `valueOf`. Delete it and import `valueOf` from `@better-effect/zf-testkit`
+> eslint ze-factory/apps/cli
+
+
+<clone>/.worktrees/green-3199/ze-factory/apps/cli/test/harness.spec.ts
+  125:1025  warning  Arrow function has too many lines (696). Maximum allowed is 600                                                                                                                    max-lines-per-function
+  686:5     warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+✖ 2 problems (0 errors, 2 warnings)
+
+
+> nx run tools-dependency-audit:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/support/dependency-audit --emitDeclarationOnly
+
+
+> nx run zf-session-check:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/apps/session-check --emitDeclarationOnly
+
+
+> nx run zf-factory-board:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/apps/factory-board --emitDeclarationOnly
+
+
+> nx run tools:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build tools --emitDeclarationOnly
+
+
+> nx run zf-tap-bridge:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/apps/tap-bridge --emitDeclarationOnly
+
+
+> nx run zf-cli:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/apps/cli --emitDeclarationOnly
+
+
+> nx run tools:lint
+
+> oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+tools/lint-fixtures/clean/single-resolution.ts:2:3: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/scripts/vocabulary-model.ts:2:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+tools/scripts/test/changed-lint-names.spec.ts:93:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:93:45: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:98:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:140:32: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/doc-pages-exports.ts:260:29: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/doc-pages-exports.ts:279:19: warning @better-effect(suggest-extract): The library call `ts.createProgram` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/doc-pages-exports.ts:98:10: warning local(no-shared-copy): `resolve` has the same body as the shared `unaliasedSymbol`. Delete it and import `unaliasedSymbol` from `@better-effect/tools-io/typescript-source`
+tools/lint-fixtures/clean/global-this-and-listeners.ts:4:10: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+tools/scripts/lint-api-signals.ts:234:10: warning local(no-shared-copy): `resolved` has the same body as the shared `unaliasedSymbol`. Delete it and import `unaliasedSymbol` from `@better-effect/tools-io/typescript-source`
+tools/scripts/lint-api-signals.ts:25:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+tools/scripts/lint-api-signals.ts:26:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+tools/scripts/test/conformance/support/libraries.ts:11:55: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/render-export-migration.ts:25:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-export-parse.ts"
+tools/scripts/render-export-migration.ts:26:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-export-parse.ts"
+tools/scripts/test-id-map.ts:22:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./test-id-syntax.ts"
+tools/scripts/test-id-map.ts:32:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./test-id-harness.ts"
+tools/scripts/changed-lint.ts:46:6: warning @better-effect(no-ok-flag-union): The type `Configured` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/changed-lint.ts:142:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/deviations-lint-rules.ts:195:16: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 4 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test/export-drift.spec.ts:35:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test/lint-api-sync-twin-shared.spec.ts:19:3: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 5 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/red-scope-stubs.ts:321:10: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 6 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/api-report-docs.ts:49:18: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 7 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test/changed-lint-baseline.spec.ts:48:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:68:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:83:35: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:105:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/changed-lint-sweep.ts:36:13: warning @better-effect(no-ok-flag-union): The type `Outcome` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/changed-lint-sweep.ts:266:7: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/package-check-module.ts:31:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/package-check-module.ts:32:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/package-check-module.ts:33:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/export-drift-refusals.spec.ts:44:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test/export-drift-refusals.spec.ts:139:17: warning local(no-raw-git-env): A raw environment spread keeps `GIT_*` variables that can point Git at the caller’s repository. Replace the spread with `...isolatedGitEnvironment(home)` using a test-owned home. The runner equivalent is `GIT_ENVIRONMENT` from `./support/git-fixture.ts`.
+tools/scripts/test/export-drift-stars.spec.ts:41:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/check-test-ids.ts:62:6: warning @better-effect(no-ok-flag-union): The type `Attempt` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/check-test-ids.ts:66:6: warning @better-effect(no-ok-flag-union): The type `Parsed` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/test/support/red-scope-plan.ts:144:9: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/scripts/test/support/red-scope-plan.ts:179:9: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/scripts/render-migration-guide.ts:16:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-guide-input.ts"
+tools/scripts/render-migration-guide.ts:17:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-guide-input.ts"
+tools/scripts/test/support/runtime-smoke-fixtures.ts:32:7: warning local(no-shared-copy): `writeTree` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test-id-focus.ts:55:10: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test-id-focus.ts:62:17: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 4 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/changed-lint-public.ts:76:25: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 8 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/changed-lint-public.ts:91:6: warning @better-effect(suggest-extract): The library call `ts.getModifiers` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/lint-api-casing-names.ts:142:18: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 5 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/lint-api-casing-names.ts:187:19: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 6 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/generated-paths.ts:55:6: warning @better-effect(no-ok-flag-union): The type `Loaded` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/behaviour-owners.ts:31:13: warning @better-effect(no-ok-flag-union): The type `OwnerResult` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/lint-api-no-enum.ts:34:7: warning local(no-shared-copy): `isObjectType` has the same body as the shared `isObjectType`. Delete it and import `isObjectType` from `@better-effect/tools-io/typescript-source`
+tools/scripts/lint-api/no-duplicate-concept.ts:120:25: warning @better-effect(suggest-extract): The library call `ts.getCombinedNodeFlags` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test/support/full-set-findings.ts:57:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/full-set-findings.ts:60:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/vocabulary-name-of.spec.ts:9:56: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+> eslint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+
+<clone>/.worktrees/green-3199/tools/scripts/doc-pages-render.ts
+  234:17  warning  Function name `pageUrlPath` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/green-3199/tools/scripts/runtime-entries.ts
+  49:16  warning  Function name `readJson` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+✖ 2 problems (0 errors, 2 warnings)
+
+
+
+
+ NX   Successfully ran targets lint, typecheck for 46 projects and 36 tasks they depend on
+
+Nx read the output from the cache instead of running the command for 36 out of 128 tasks.
+
+  Run duration:      5m 13s
+  Cache:             36/128 hit (28%)
+  Critical path:     1m 13s (14 tasks)
+  Recoverable time:  3m 59s (77% of the run)
+
+  Recommendation: Increase parallelism to recover up to 3m 55s → https://nx.dev/docs/concepts/ci-concepts/parallelization-distribution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=parallelization.
