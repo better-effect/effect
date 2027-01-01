@@ -3,7 +3,7 @@ import type { SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { unreachable } from '@better-effect/core';
+import { settleSync, unreachable } from '@better-effect/core';
 import { isNonNegativeInteger, isRecord } from '@better-effect/kernel/guards';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { SLICE_SCAN, STRICT_ONLY_FIELDS } from '../support/clone-pairs.ts';
@@ -54,7 +54,10 @@ function failure(cause: string, run: SpawnSyncReturns<string>): never {
 
 function parsedReport(file: string, run: SpawnSyncReturns<string>): unknown {
   if (!existsSync(file)) return failure('jscpd wrote no report', run);
-  return JSON.parse(readFileSync(file, 'utf8'));
+  const text = readFileSync(file, 'utf8');
+  const parsed = settleSync((): unknown => JSON.parse(text));
+  if (parsed.kind !== 'ok') return failure('jscpd wrote a malformed report', run);
+  return parsed.value;
 }
 
 function side(value: unknown): string {

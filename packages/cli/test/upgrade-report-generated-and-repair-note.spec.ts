@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
 import type { CodemodResult } from '../src/codemod.ts';
 import type { Ports } from '../src/ports.ts';
 import type { RepairResult } from '../src/repair.ts';
@@ -158,11 +159,14 @@ function field(value: unknown, key: string): unknown {
 }
 
 function listOf(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
+  if (!Array.isArray(value)) return unreachable('expected an array');
+  return value;
 }
 
 function stringsOf(value: unknown): string[] {
-  return listOf(value).filter((item): item is string => typeof item === 'string');
+  return listOf(value).map((item) =>
+    typeof item === 'string' ? item : unreachable('expected a string'),
+  );
 }
 
 function notesOf(record: unknown): string[] {
