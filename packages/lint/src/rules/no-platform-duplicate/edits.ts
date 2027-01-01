@@ -1,3 +1,5 @@
+import { notImplemented } from '@better-effect/kernel';
+import type { Fix, Fixer, SourceCode } from '@oxlint/plugins';
 import { nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
@@ -21,3 +23,10 @@ export function importRemoval(
   const previous = all[index - 1];
   return previous === undefined ? [start, end] : [rangeOf(previous)[1], end];
 }
+
+export const importRemovalFix: (
+  declaration: NodeRecord,
+  specifier: NodeRecord,
+  sourceCode: SourceCode,
+  fixer: Fixer,
+) => Fix | undefined = notImplemented;
