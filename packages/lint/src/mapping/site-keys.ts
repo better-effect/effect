@@ -19,6 +19,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-run/autoRunSyncUnwrap': 'Effect.runSync',
   'migrate-run/fallbackRunSync': 'Effect.runSync',
   'migrate-run/fallbackRunFork': 'Effect.runFork',
+  'migrate-run/autoPluginTest': 'Effect.runPromise',
+  'migrate-run/autoPluginImport': 'Imports.add',
   'migrate-services/autoServiceInterface': 'Context.Service',
   'migrate-services/autoServiceDeps': 'Context.Service',
   'migrate-services/autoServiceImport': 'Context.Service',
