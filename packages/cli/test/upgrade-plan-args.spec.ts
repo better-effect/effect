@@ -103,6 +103,10 @@ describe('upgrade --plan arguments', () => {
       kind: 'ok',
       options: { ...DEFAULTS, plan: 'text', only: 'src/**', bench: false },
     });
+    expect(parseUpgradeArgs(['--plan', '--json', '--only', 'src/**', '--no-bench'])).toStrictEqual({
+      kind: 'ok',
+      options: { ...DEFAULTS, plan: 'json', only: 'src/**', bench: false },
+    });
   });
 
   it('[UPA-04][regression] UP-13 without --plan the options hold no plan member', () => {

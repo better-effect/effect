@@ -297,6 +297,7 @@ describe('upgrade --plan', () => {
 
       const text = c.out.join('');
       expect(code).toBe(0);
+      expect(text.trimStart().startsWith('{')).toBe(false);
       const parts = [
         ...CHANGES.map((entry) => entry.file),
         'MG-01',
@@ -357,9 +358,21 @@ describe('upgrade --plan', () => {
         helpers: [],
         policies: 'src/policies.ts',
       });
+      expect(field(plan, 'notes')).toContain(IGNORE_NOTE);
       expect(listOf(field(plan, 'notes')).filter((note) => typeof note !== 'string')).toStrictEqual(
         [],
       );
+
+      const existingPolicies = await project({
+        ...FILES,
+        'src/policies.ts': 'export const policies = [] as const;\n',
+      });
+      const existingPlan = await planOf(await optionsFor(existingPolicies.dir));
+      expect(existingPlan.exitCode).toBe(0);
+      expect(field(existingPlan.plan, 'generated')).toStrictEqual({
+        airlocks: ['airlocks/unknown.ts'],
+        helpers: [],
+      });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -617,11 +630,25 @@ describe('upgrade --plan when the run on the copy fails', () => {
       const plain = await project(files);
       const refused = await valueOfOp(upgrade(await realOptions(plain.dir), PORTS));
       const result = await failedPlan(sample, {});
+      const before = await snapshot(sample);
+      const out: string[] = [];
+      const err: string[] = [];
+      const io: Io = {
+        ...PORTS,
+        cwd: sample.dir,
+        out: (text) => out.push(text),
+        err: (text) => err.push(text),
+      };
+      const code = await valueOfOp(main(['upgrade', '--plan'], io));
 
       expect(result).toStrictEqual({
         exitCode: refused,
         text: failureText('package.json was not found in the project root.'),
       });
+      expect(code).toBe(refused);
+      expect(out).toStrictEqual([]);
+      expect(err).toStrictEqual([failureText('package.json was not found in the project root.')]);
+      expect(await snapshot(sample)).toStrictEqual(before);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -714,6 +741,39 @@ describe('upgrade --plan when the run on the copy fails', () => {
         expect(outcome, point).toBe(reason);
         expect(after, point).toStrictEqual(before);
       }
+
+      const sample = await project();
+      const before = await snapshot(sample);
+      const controller = cancellation();
+      const reason = new Error('stopped during compose');
+      const stages: string[] = [];
+      const copies: string[] = [];
+      const ports = withFs({
+        createDir: async (path) => {
+          copies.push(path);
+          return nodeFs.createDir?.(path) ?? Promise.resolve(false);
+        },
+      });
+      const options = await optionsFor(sample.dir, {
+        compose: async () => {
+          stages.push('compose');
+          controller.abort(reason);
+          return Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] });
+        },
+        generate: async () => {
+          stages.push('generate');
+          return Promise.resolve([]);
+        },
+      });
+      const outcome = await run(runPlan(options, ports, 'json', { signal: controller.signal }));
+
+      expect(outcome.kind === 'ok' ? outcome.value : causeOf(outcome)).toBe(reason);
+      expect(stages).toStrictEqual(['compose']);
+      expect(copies.some(inCopy)).toBe(true);
+      expect(await Promise.all(copies.map((path) => nodeFs.exists(path)))).toStrictEqual(
+        copies.map(() => false),
+      );
+      expect(await snapshot(sample)).toStrictEqual(before);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -755,13 +815,24 @@ describe('upgrade --plan when the run on the copy fails', () => {
       const sample = await project();
       const before = await snapshot(sample);
 
-      const one = await optionsFor(sample.dir);
+      const plugin = await loadRealPlugin();
+      const one = await optionsFor(sample.dir, {
+        codemod: async (input, ports) => {
+          const result = await valueOfOp(runCodemod({ ...input, plugin }, ports));
+          await ports.fs.remove(join(input.cwd, 'src', 'other.ts'));
+          return result;
+        },
+      });
       const other = await optionsFor(sample.dir);
 
       const [first, second] = await Promise.all([planOf(one), planOf(other)]);
 
-      expect(field(first.plan, 'files')).toStrictEqual(CHANGES);
-      expect(second).toStrictEqual(first);
+      expect(first.exitCode).toBe(0);
+      expect(second.exitCode).toBe(0);
+      expect(field(first.plan, 'files')).toStrictEqual(
+        byFile([...CHANGES, row('src/other.ts', 'removed')]),
+      );
+      expect(field(second.plan, 'files')).toStrictEqual(CHANGES);
       expect(await snapshot(sample)).toStrictEqual(before);
     },
     PIPELINE_TEST_TIMEOUT_MS,
