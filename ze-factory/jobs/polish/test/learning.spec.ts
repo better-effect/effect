@@ -95,4 +95,30 @@ describe('polish learning handoff', () => {
       });
     }
   });
+
+  it('retains the trace plan when the learning tracker is unreachable', async () => {
+    const at = world({ notes: threeNotes('tasks/a.md'), files: ['ai-sdlc/tasks/a.md'] });
+    at.unreadable.add(91);
+    const { ports, pass } = at.kit;
+    const setup = {
+      ...ports.setup,
+      config: {
+        ...ports.setup.config,
+        jobOptions: { 'review-learning': { since, tracking: 91, prompts: ['plan.md'] } },
+      },
+    };
+    const git = {
+      ...ports.git,
+      showFile: (ref: string, path: string) =>
+        path.endsWith('/plan.md')
+          ? async () => Promise.resolve(ok('words'))
+          : ports.git.showFile(ref, path),
+    };
+    const result = await polishJob.prepare({ ...ports, setup, git }, pass)({});
+    expect(result).toMatchObject({
+      kind: 'ok',
+      value: { kind: 'ask-model', inputs: [{ kind: 'file', name: 'pages.json' }] },
+    });
+    expect(at.kit.stored.value).toMatchObject({ sent: { pages: ['tasks/a.md'] } });
+  });
 });
