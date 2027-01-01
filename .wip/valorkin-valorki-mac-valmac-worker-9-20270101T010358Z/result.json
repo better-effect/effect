@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T010358Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Approved the plan for #3838 with zero critical findings and three notes. Recorded agreement on the criteria. No RED work is needed. GREEN must still have a person’s request before editing the process document.",
+  "verification": "I compared the original request in inputs/body-history.json with inputs/issue.md, DL-268, #1538 and PR #2966. At d72f6fa6, packages/cli/package.json exports only ./package.json in both maps, packages/cli/etc/cli.api.md is absent, and ai-sdlc/repository/knowledge/planning.md:21 contains the exact phrase once. Removing it keeps the changeset and every other row. I read .changeset/airlock-recipe-id.md, tools/scripts/api-changeset.ts and the reader cases ADDOC-3908-1 and PCMD-05. Neither case pins the phrase. inputs/plan-base-check.txt reports exit 0, no listed changes, 0 measurement points and all readers listed for 1 file. The planned file and both reader specs have no diff between the measured base 46613439 and d72f6fa6. inputs/changed-lint.txt excludes the Markdown file. inputs/plan-proof.md reports no patch. No tests or full check ran on the edit. inputs/dependencies.json shows #1538 closed. inputs/issue-comments.json contains only PLAN READY. The plan preserves the separate requirement for a person’s request and merge.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/criteria.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "green",
+      "row": "plan-approve-no-red"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/responsibilities/merge/queue-a-merge.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/responsibilities/plan/answer-plan-findings.md",
+      "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
