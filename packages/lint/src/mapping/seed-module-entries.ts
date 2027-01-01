@@ -1,14 +1,18 @@
-import type { MappingEntry } from './entry-types.ts';
+import type { GuideAnchor, MappingEntry, RuleID, TargetPackage } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
 
-const BATCH_ROW = moduleRow('@better-effect/cache', 'batch', 'migrate-cache', 'cache-memo');
-const GATE_ROW = moduleRow('@better-effect/sync', 'gate', 'migrate-concurrency', 'concurrency');
+const BATCH_ROW = Object.freeze(
+  moduleRow('@better-effect/cache', 'batch', 'migrate-cache', 'cache-memo'),
+);
+const GATE_ROW = Object.freeze(
+  moduleRow('@better-effect/sync', 'gate', 'migrate-concurrency', 'concurrency'),
+);
 
 function moduleRow(
-  target: string,
+  target: TargetPackage,
   introduced: string,
-  rule: string,
-  anchor: string,
+  rule: RuleID,
+  anchor: GuideAnchor,
 ): Pick<Parameters<typeof build>[2], 'target' | 'introduces' | 'fix' | 'rule' | 'anchor'> {
   return Object.freeze({
     target,
