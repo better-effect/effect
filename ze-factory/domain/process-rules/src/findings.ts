@@ -147,7 +147,15 @@ function record(
         status: initialStatus(ledger, action),
         events: [event],
       });
-    else if (previous.events[0]?.line !== line) ledger.gaps.push(url);
+    else if (previous.events[0]?.line !== line) {
+      ledger.gaps.push(url);
+      ledger.records.set(id, {
+        ...previous,
+        severity: action === 'critical' ? action : previous.severity,
+        status: 'reopened',
+        events: [...previous.events, event],
+      });
+    }
     return;
   }
   if (previous === undefined || !allowed(previous, who, event, action)) {
