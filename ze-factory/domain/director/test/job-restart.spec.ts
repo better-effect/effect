@@ -44,6 +44,7 @@ import {
 } from '@better-effect/zf-testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { LoopContext } from '../src/loop-context.ts';
+import { ownProbe } from '../src/hold-inspections.ts';
 import { launchWork } from '../src/loop-work.ts';
 import type { Steps, StopSignal } from '../src/steps.ts';
 import { tickJobsOf } from '../src/wiring-jobs.ts';
@@ -207,7 +208,7 @@ function scheduled(
     await value(step);
     memory.tasks.delete(slot.slot);
   };
-  return { base, memory, queued, tried, launch, runLast };
+  return { base, context, memory, queued, tried, launch, runLast };
 }
 
 describe('job recovery after a lifted hold', () => {
@@ -471,6 +472,40 @@ describe('job recovery after a lifted hold', () => {
     await value(patchSlot(moved.base.cell, SLOT, (record) => ({ ...record, phase: 'running' })));
     await moved.runLast();
     expect(moved.base.cell.get().slots).toStrictEqual([{ ...code, phase: 'running' }]);
+  });
+
+  it('[ADJRS-14] a retained lease does not keep a free job on the removed model', async () => {
+    const job = 'sweep';
+    const leaseUntil = inMinutes(30);
+    const run = sampleRun({
+      state: 'job',
+      issue: SAMPLE_SWEEP_LOG,
+      claimRef: LEASE_REF(job),
+      claimCommentId: 5000,
+      leaseUntil,
+    });
+    const slot = jobIn('needs-person', { run, terminal: null });
+    const answer = sampleAnswer({
+      jobs: [{ job, harness: 'code', model: 'none', everyMinutes: 7 }],
+    });
+    const hold = parkOf('blocked-dialog');
+    const { context, memory } = scheduled(slot, [hold]);
+    const active: LoopContext = {
+      ...context,
+      core: testDeps({
+        terminals: [{ name: SLOT, slot: SLOT, kind: 'claude', status: 'idle', screen: '$ ' }],
+      }).core,
+      plan: { ...context.plan, answer, jobs: [job] },
+    };
+    expect(await value(ownProbe(active, memory, hold, SAMPLE_TIME))).toMatchObject({
+      kind: 'passed',
+    });
+    expect(context.cell.get().slots[0]).toMatchObject({
+      harness: 'code',
+      terminal: null,
+      session: { state: 'cleared' },
+      run,
+    });
   });
 
   it('[ADJRS-13] a parked job that lost its model takes its next pass on code after the probe', async () => {

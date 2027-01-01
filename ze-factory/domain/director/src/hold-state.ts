@@ -29,7 +29,7 @@ export function resumedSlot(context: LoopContext, slot: SlotRecord): SlotRecord 
   if (
     slot.role === 'worker' ||
     slot.phase !== 'free' ||
-    slot.run !== null ||
+    (slot.run !== null && slot.run.state !== 'job') ||
     isCodeHarness(slot.harness)
   )
     return slot;
