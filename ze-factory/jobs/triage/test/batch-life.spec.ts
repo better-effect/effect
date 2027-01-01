@@ -180,6 +180,11 @@ describe('reconciling a batch', () => {
       expect(r.tracker.calls.some((c) => c.method === 'closePull')).toBe(false);
       expect(r.tracker.issueOf(4)?.state).toBe('open');
       expect(r.tracker.labelsOf(1)).toContain(HOLD);
+      await value(r.tracker.closeIssue(4, 'not planned'));
+      await r.run();
+      expect(r.tracker.calls.some((c) => c.method === 'closePull')).toBe(false);
+      expect(r.tracker.labelsOf(1)).not.toContain(HOLD);
+      expect(r.tracker.issueOf(1)?.state).toBe('open');
     }
   });
 });

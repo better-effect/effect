@@ -58,6 +58,9 @@ function belongs(context: BatchContext, pr: PullSnapshot, n: number): boolean {
     pr.body.split(/\r?\n/u)[0]?.trimEnd().toLowerCase() === `closes #${String(n)}`
   );
 }
+function cancellation(batch: IssueSnapshot): BatchEnd | undefined {
+  return batch.state === 'closed' ? { reason: 'cancelled', covered: new Set<number>() } : undefined;
+}
 function retire(context: BatchContext, pr: PullSnapshot, batch: IssueSnapshot): boolean {
   return (
     belongs(context, pr, batch.number) &&
@@ -73,7 +76,7 @@ export function ending(context: BatchContext, n: number): Op<BatchEnd | undefine
     const open = await ctx.use(tracker.openPullOf(branch));
     if (open !== undefined) {
       const pr = await ctx.use(tracker.pull(open));
-      if (!retire(context, pr, batch)) return undefined;
+      if (!retire(context, pr, batch)) return cancellation(batch);
       const current = await ctx.use(tracker.issue(n));
       if (current.body !== batch.body || !(await ctx.use(available(context, current))))
         return undefined;
@@ -100,7 +103,7 @@ function ended(
     const end = await ctx.use(tracker.endedPullOf(`issue-${String(batch.number)}`));
     if (end !== undefined && !end.crossRepository) {
       const pr = await ctx.use(tracker.pull(end.number));
-      if (!belongs(context, pr, batch.number) || pr.state !== end.state) return undefined;
+      if (!belongs(context, pr, batch.number) || pr.state !== end.state) return cancellation(batch);
       if (pr.state === 'merged') {
         const comments = await ctx.use(tracker.pullComments(pr.number));
         return {
