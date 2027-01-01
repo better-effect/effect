@@ -6,29 +6,31 @@ import { choose } from '@better-effect/tools-pick';
 import type { Comment } from '@better-effect/tools-pick';
 import { SKIP_CODES } from '@better-effect/zf-model';
 import { describe, expect, it } from '@rstest/core';
-import { startComment } from '../src/marker-lines.ts';
+import {
+  endLine,
+  jobLeaseLine,
+  parseEndLine,
+  parseJobLease,
+  parseStartLine,
+  startComment,
+  startLine,
+} from '../src/marker-lines.ts';
 import type { StartLineFields } from '../src/marker-lines.ts';
 import { SLOT_STATES, parseSlotLines, slotLine } from '../src/start-slots.ts';
 import type { SlotLine } from '../src/start-slots.ts';
 import {
   claimLine,
-  endLine,
   holderOf,
-  jobLeaseLine,
   liveUntilOf,
   markerTextsOf,
   newestOf,
-  parseEndLine,
-  parseJobLease,
   parseMarker,
   pausedRoundsOf,
-  parseStartLine,
   releasedLine,
   sortRef,
-  startLine,
   stopOrderOf,
-  traceText,
 } from '../src/markers.ts';
+import { traceText } from '../src/trace-marker.ts';
 import type { ParsedMarker } from '../src/markers.ts';
 import { noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
@@ -57,7 +59,7 @@ const claim = (stage: string, run: string, leaseUntil: string): string =>
 const released = (
   stage: string,
   run: string | undefined,
-  reason: 'done' | 'lease-expired' = 'done',
+  reason: 'blocked' | 'done' | 'lease-expired' = 'done',
 ): string => releasedLine({ stage, worker: AGENT, leaseUntil: 'none', reason, run });
 
 function parsed(rows: readonly (readonly [number, string, string])[]): readonly ParsedMarker[] {
@@ -75,14 +77,17 @@ function resolved<A>(value: A): Op<A> {
   return op('resolved')(async () => Promise.resolve(value));
 }
 
-async function pickedWith(comments: readonly Comment[]): Promise<readonly number[]> {
+async function pickedWith(
+  comments: readonly Comment[],
+  blocked = false,
+): Promise<readonly number[]> {
   const issue = {
     number: 1,
     title: 'issue 1',
     labels: ['stage:red'],
     createdAt: '2026-12-01',
     body: '',
-    blockedBy: 0,
+    blockedBy: blocked ? 1 : 0,
     blocking: 0,
   };
   const picks = valueOf(
@@ -93,7 +98,7 @@ async function pickedWith(comments: readonly Comment[]): Promise<readonly number
         {
           comments: () => resolved(comments),
           checksDone: () => resolved(true),
-          blockers: () => resolved([]),
+          blockers: () => resolved([{ number: 9, open: true, labels: ['kind:decision'] }]),
         },
         5,
       ),
@@ -102,7 +107,7 @@ async function pickedWith(comments: readonly Comment[]): Promise<readonly number
   return picks.map((each) => each.number);
 }
 
-describe('markers: unit tests generated from this BDD description: Given marker comments, When the holder, the newest marker or the ref sort is read, Then the rules of the claim holder file hold; Given fields, When a line is printed and parsed, Then the round trip is equal', () => {
+describe('markers', () => {
   it('[ADMK-01] a claim line has the word CLAIM and seven named fields', () => {
     const line = claim('red', RUN_A, LIVE);
     expect(line.split(' ')).toHaveLength(8);
@@ -428,7 +433,7 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     ]).toStrictEqual([RUN_A, undefined]);
   });
 
-  it('[ADMK-70][regression] for a newer RELEASED of another run the two rules differ: holderOf keeps the claim, and the pick frees the item (valid)', async () => {
+  it('[ADMK-70] a newer RELEASED of another run leaves the claim live in both readers (valid)', async () => {
     const comments: readonly Comment[] = [
       { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
       { createdAt: LATER, body: released('red', RUN_B), trusted: true },
@@ -436,7 +441,77 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     const markers = parsed(comments.map((each, index) => [index + 1, each.createdAt, each.body]));
     expect(await pickedWith(comments.slice(0, 1))).toStrictEqual([]);
     expect(holderOf(markers, NOW, LEASE)?.run).toBe(RUN_A);
-    expect(await pickedWith(comments)).toStrictEqual([1]);
+    expect(await pickedWith(comments)).toStrictEqual([]);
+  });
+
+  it('[ADMK-490][regression] matching run ids and both legacy release spellings end a claim in both readers (valid)', async () => {
+    const sameRun: readonly Comment[] = [
+      { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
+      { createdAt: LATER, body: released('red', RUN_A), trusted: true },
+    ];
+    const legacy = (release: string): readonly Comment[] => [
+      {
+        createdAt: AT,
+        body: `CLAIM stage=red worker=${AGENT} model=claude-sonnet-5-5 lease-until=${LIVE}`,
+        trusted: true,
+      },
+      { createdAt: LATER, body: release, trusted: true },
+    ];
+    const noneRelease = released('red', undefined);
+    const histories = [sameRun, legacy(noneRelease.replace(' run=none', '')), legacy(noneRelease)];
+    const answers = await Promise.all(
+      histories.map(async (comments) => {
+        const markers = parsed(
+          comments.map((each, index) => [index + 1, each.createdAt, each.body]),
+        );
+        return [holderOf(markers, NOW, LEASE), newestOf(markers)?.id, await pickedWith(comments)];
+      }),
+    );
+    expect(answers).toStrictEqual([
+      [undefined, 2, [1]],
+      [undefined, 2, [1]],
+      [undefined, 2, [1]],
+    ]);
+  });
+
+  it('[ADMK-491] a stray between two claims is skipped in the prefix and full history (valid)', async () => {
+    const comments: readonly Comment[] = [
+      { createdAt: AT, body: claim('red', RUN_A, PAST), trusted: true },
+      { createdAt: LATER, body: released('red', RUN_B, 'blocked'), trusted: true },
+      { createdAt: '2026-12-18T09:55:00Z', body: claim('red', RUN_B, LIVE), trusted: true },
+    ];
+    const prefixes = [comments.slice(0, 2), comments];
+    const observed = await Promise.all(
+      prefixes.map(async (prefix) => {
+        const markers = parsed(prefix.map((each, index) => [index + 1, each.createdAt, each.body]));
+        const newest = newestOf(markers);
+        const holder = holderOf(markers, NOW, LEASE);
+        return [newest?.id, holder?.id, await pickedWith(prefix, true)];
+      }),
+    );
+    expect(observed).toStrictEqual([
+      [1, undefined, [1]],
+      [3, 3, []],
+    ]);
+  });
+
+  it('[ADMK-492] a stray done release does not replace the matching blocked release (valid)', async () => {
+    const comments: readonly Comment[] = [
+      { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
+      { createdAt: LATER, body: released('red', RUN_A, 'blocked'), trusted: true },
+      {
+        createdAt: '2026-12-18T09:55:00Z',
+        body: released('red', RUN_B, 'done'),
+        trusted: true,
+      },
+    ];
+    const markers = parsed(comments.map((each, index) => [index + 1, each.createdAt, each.body]));
+    expect([
+      holderOf(markers, NOW, LEASE),
+      newestOf(markers)?.id,
+      await pickedWith(comments),
+      await pickedWith(comments, true),
+    ]).toStrictEqual([undefined, 2, [1], []]);
   });
 
   it('[ADMK-64] itemMarkersOf skips an untrusted VERDICT, RED READY and PLAN READY (invalid)', () => {
@@ -670,7 +745,7 @@ const SAMPLE_TEXT = [
   'SLOT mbp-sweep state=job since=2026-12-21T09:52:30Z item=none runs=3 skips=none',
 ].join('\n');
 
-describe('start comment: unit tests generated from this BDD description: Given a start line with a beat time and one slot line for each slot, When the comment is printed and read, Then the text is exact, a comment of today with no beat parses with the new fields absent, and a bad new field is skipped and never makes the parse refuse the comment', () => {
+describe('start comment', () => {
   it('[ADMK-18] a start comment with a beat and four slot lines prints the exact text and parses back to the same fields (valid)', () => {
     const text = startComment({ ...SAMPLE_START, beat: '2026-12-21T10:04:00Z' }, SAMPLE_LINES);
     expect(text).toBe(SAMPLE_TEXT);
@@ -790,7 +865,7 @@ describe('start comment: unit tests generated from this BDD description: Given a
   });
 });
 
-describe('pausedRoundsOf: unit tests generated from this BDD description: Given the markers of an item with paused TRACE markers of an agent, When the paused runs in a row are counted from the newest marker, Then the count stops at another outcome, another worker or a RELEASED marker, and passes the own claims', () => {
+describe('pausedRoundsOf', () => {
   const trace = (
     id: number,
     outcome: string,

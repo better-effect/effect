@@ -32,6 +32,7 @@ const NOT_MOVED: readonly string[] = [
 const TEST_FOLDER_RULE = '!{projectRoot}/test/**/*';
 const RULES_FILE_INPUT = '{workspaceRoot}/docs/rules/lint-rules.md';
 const API_PAGES_INPUT = '{workspaceRoot}/packages/*/docs/*.md';
+const GUIDE_INPUT = '{workspaceRoot}/docs/site/nav/guide.json';
 
 const textOf = (relative: string): string => readFileSync(path.join(ROOT, relative), 'utf8');
 
@@ -121,6 +122,7 @@ describe('website project', () => {
       '^production',
       RULES_FILE_INPUT,
       API_PAGES_INPUT,
+      GUIDE_INPUT,
     ]);
     const production = stringsOf(property(property(nx, 'namedInputs'), 'production'));
     expect(production).toContain(TEST_FOLDER_RULE);
@@ -162,7 +164,13 @@ describe('website project', () => {
       'inputs',
     );
     expect(stringsOf(own ?? defaults)).toEqual(
-      expect.arrayContaining(['default', '^production', RULES_FILE_INPUT, API_PAGES_INPUT]),
+      expect.arrayContaining([
+        'default',
+        '^production',
+        RULES_FILE_INPUT,
+        API_PAGES_INPUT,
+        GUIDE_INPUT,
+      ]),
     );
   });
 });
