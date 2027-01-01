@@ -37,6 +37,7 @@ function rig(lines = '', rights = ['report-test-care', 'file-test-care']) {
     gateTimes: () => async () => Promise.resolve(ok({ samples, unread: false })),
     git: {
       ...kit.ports.git,
+      revParse: () => async () => Promise.resolve(ok('d'.repeat(40))),
       testHistory: () => async () => Promise.resolve(ok({ patch: PATCH, lines })),
     },
   };
@@ -128,5 +129,25 @@ describe('test and run maintenance', () => {
       expect(await r.pass()).toMatchObject({ kind: 'ok', value: { kind: 'done' } });
       expect(r.files()).toHaveLength(0);
     }
+  });
+
+  it('[TC-06] an identifier left only inside the test ID is not a finding (valid)', async () => {
+    const r = rig(TEST.replace(TITLE, '[B-oldWidget-01] newWidget returns the first value'));
+    expect(await r.pass()).toMatchObject({ kind: 'ok', value: { kind: 'done' } });
+  });
+  it('[TC-07] a filed issue is remembered even while the board is stale (exceptional)', async () => {
+    const r = rig(TEST);
+    r.review(true);
+    await r.pass();
+    await r.pass();
+    expect(r.files()).toHaveLength(1);
+  });
+  it('[TC-08] overlapping rotations retain the baseline without duplicating samples (valid)', async () => {
+    const r = rig();
+    await r.pass();
+    r.samples.splice(0, 1, timing(2, 300));
+    const result = await r.pass();
+    expect(JSON.stringify(result)).toContain('build: 200 ms vs 100 ms');
+    expect(JSON.stringify(result)).toContain('n=2/1');
   });
 });
