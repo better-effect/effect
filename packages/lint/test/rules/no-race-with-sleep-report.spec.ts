@@ -8,12 +8,12 @@ const COMPUTED_RACE_MESSAGE =
 import { noRaceWithSleepRule } from '../../src/rules/no-race-with-sleep.ts';
 
 describe('no-race-with-sleep report', () => {
-  it('[NR-01] the message names the race, the `timeout` call and the error to declare', () => {
+  it('[NR-5318-09] [regression] the message names the race, the `timeout` call and the error to declare', () => {
     const found = lintWith(noRaceWithSleepRule, HELPER_RACE);
     expect(found.map((message) => message.message)).toStrictEqual([HELPER_RACE_MESSAGE]);
   });
 
-  it('[NR-20] the message of an unnamed delay asks for the same delay', () => {
+  it('[NR-5318-10] [regression] the message of an unnamed delay asks for the same delay', () => {
     const found = lintWith(noRaceWithSleepRule, COMPUTED_RACE);
     expect(found.map((message) => message.message)).toStrictEqual([COMPUTED_RACE_MESSAGE]);
   });
