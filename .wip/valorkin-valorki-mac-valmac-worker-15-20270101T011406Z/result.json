@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270101T011406Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "implement-a-change",
+  "summary": "No file changed. The one-line edit is in ai-sdlc/, a process path, and the issue holds no request of a person for it. Asked the question on the issue and added wait:owner.",
+  "cause": "The planned edit of ai-sdlc/repository/knowledge/planning.md is a process change. roles-and-permissions.md, section Process changes, permits it only when a person makes it or asks for it. The issue comments and markers hold no such request.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/tracker/markers.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/green/implement-a-change.md",
+        "missing": "what to do when a planned file is a process path and no person asked for the change"
+      },
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+        "missing": "the text of the markers approved-by-a-person and answer"
+      }
+    ]
+  }
+}
