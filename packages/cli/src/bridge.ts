@@ -82,6 +82,26 @@ function targetOf(cwd: string, file: string): string {
   return isInside(cwd, target) ? target : outsideTheProject(file);
 }
 
+interface NewFile {
+  readonly fs: Fs;
+  readonly createText: NonNullable<Fs['createText']>;
+  readonly path: string;
+  readonly text: string;
+}
+
+interface Refusal {
+  readonly cause: unknown;
+}
+
+export const refusalOfCreate = ({ fs, createText, path, text }: NewFile): Op<Refusal | undefined> =>
+  op('refusalOfCreate')(async (ctx): Promise<Refusal | undefined> => {
+    const created = await ctx.use(
+      settle(op('createNewFile')(async () => createText.call(fs, path, text))),
+    );
+    if (created.kind === 'aborted') return panic(created.reason);
+    return created.kind === 'ok' ? undefined : { cause: causeOf(created) };
+  });
+
 function lookupOf(fs: Fs): Lookup | undefined {
   const { realpath, entryExists } = fs;
   if (realpath === undefined) return undefined;
@@ -156,12 +176,9 @@ export const generateBridge: (
     if (await fs.exists(target)) return { major, path: file, status: 'present' };
     if (createText === undefined) return withoutExclusiveCreate(file);
     const text = bridgeText(major, { importStyle, extension });
-    const created = await ctx.use(
-      settle(op('createBridge')(async () => createText.call(fs, target, text))),
-    );
-    if (created.kind === 'aborted') return panic(created.reason);
-    if (created.kind === 'ok') return { major, path: file, status: 'written' };
-    const cause = causeOf(created);
+    const refusal = await ctx.use(refusalOfCreate({ fs, createText, path: target, text }));
+    if (refusal === undefined) return { major, path: file, status: 'written' };
+    const { cause } = refusal;
     if (errorCode(cause) !== 'EEXIST') return panic(cause);
     await ctx.use(requireInside(lookup, cwd, target, file));
     return (await fs.exists(target)) ? { major, path: file, status: 'present' } : panic(cause);

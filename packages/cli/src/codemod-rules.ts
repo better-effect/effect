@@ -2,7 +2,7 @@ import { relative, resolve, sep } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
-import { op, panic, settle } from '@better-effect/core';
+import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import {
   scanClockRuntimeFactories,
@@ -15,7 +15,7 @@ import {
   scanServiceImports,
 } from './compose/importers.ts';
 import type { Ports } from './ports.ts';
-import { readOrEmpty } from './project.ts';
+import { readOrEmpty, textReadOf } from './project.ts';
 import type { SiteDraft } from './types.ts';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
 
@@ -118,11 +118,8 @@ const readListedTexts = (cwd: string, files: readonly string[], ports: Ports) =>
     const texts = new Map<string, string>();
     for (const file of files) {
       const absolute = resolve(cwd, file);
-      const read = await ctx.use(
-        settle(op('readListedText')(async () => ports.fs.readText(absolute))),
-      );
-      if (read.kind === 'aborted') return panic(read.reason);
-      if (read.kind === 'ok') texts.set(absolute.split(sep).join('/'), read.value);
+      const { text } = await ctx.use(textReadOf(ports, absolute));
+      if (text !== undefined) texts.set(absolute.split(sep).join('/'), text);
     }
     return texts;
   });

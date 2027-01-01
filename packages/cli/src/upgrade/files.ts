@@ -39,8 +39,8 @@ export const usedImports = (
   op('usedImports')(async (ctx): Promise<readonly UsedImport[]> => {
     const production = new Map<string, boolean>();
     for (const file of files) {
-      const text = await ctx.use(readOrEmpty(ports, join(cwd, file)));
-      for (const specifier of specifiersOf(text, file)) {
+      const source = await ctx.use(readOrEmpty(ports, join(cwd, file)));
+      for (const specifier of specifiersOf(source, file)) {
         if (!TRACKED_SPECIFIER.test(specifier)) continue;
         production.set(specifier, (production.get(specifier) ?? false) || !TEST_FILE.test(file));
       }

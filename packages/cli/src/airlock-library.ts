@@ -11,6 +11,7 @@ import { pathsEntry } from './init/paths-entry.ts';
 import { airlockPlacementOf } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import type { Ports } from './ports.ts';
+import { readOrEmpty } from './project.ts';
 import type { GeneratedFile, ProjectInfo } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
@@ -138,15 +139,8 @@ const importerOwners = (
     const owners = new Set<string>();
     for (const file of changedFiles) {
       if (relativeFolder(file, placement.folder) || !/\.(?:[cm]?[jt]sx?)$/u.test(file)) continue;
-      const read = await ctx.use(
-        settle(op('readImporter')(async () => await ports.fs.readText(join(project.cwd, file)))),
-      );
-      if (read.kind === 'aborted') return panic(read.reason);
-      if (
-        read.kind === 'ok' &&
-        placement.name !== undefined &&
-        hasImport(file, read.value, placement.name)
-      ) {
+      const text = await ctx.use(readOrEmpty(ports, join(project.cwd, file)));
+      if (placement.name !== undefined && hasImport(file, text, placement.name)) {
         owners.add(ownerOf(file, placement.packages) ?? '');
       }
     }

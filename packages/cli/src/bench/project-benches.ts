@@ -178,7 +178,7 @@ function outcomeOf(stdout: string): ChildOutcome {
 const runOnce = (root: string, file: string, ports: Ports): Op<ChildOutcome> =>
   op('runOnce')(async (ctx): Promise<ChildOutcome> => {
     const path = join(root, file);
-    const ran = await ctx.use(
+    const child = await ctx.use(
       settle(
         op('runBenchProcess')(async (inner) => {
           const result = await ports.exec.run(
@@ -191,9 +191,9 @@ const runOnce = (root: string, file: string, ports: Ports): Op<ChildOutcome> =>
         }),
       ),
     );
-    if (ran.kind === 'aborted') return panic(ran.reason);
-    if (ran.kind !== 'ok') return { reason: errorText(causeOf(ran)) };
-    const { code, stdout, stderr } = ran.value;
+    if (child.kind === 'aborted') return panic(child.reason);
+    if (child.kind !== 'ok') return { reason: errorText(causeOf(child)) };
+    const { code, stdout, stderr } = child.value;
     return code === 0 ? outcomeOf(stdout) : { reason: exitText(code, stderr) };
   });
 

@@ -237,15 +237,15 @@ export const readAirlockPlacement = (
 
 export const airlockPlacementOf = (project: ProjectInfo, ports: Ports): Op<AirlockPlacement> =>
   op('airlockPlacementOf')(async (ctx): Promise<AirlockPlacement> => {
-    const read = await ctx.use(
+    const placed = await ctx.use(
       settle(
         op('readPlacementOfProject')(async (inner) =>
           inner.use(readAirlockPlacement(project.cwd, project.packageJSON, ports)),
         ),
       ),
     );
-    if (read.kind === 'aborted') return panic(read.reason);
-    return read.kind === 'ok' ? read.value : ROOT_AIRLOCKS;
+    if (placed.kind === 'aborted') return panic(placed.reason);
+    return placed.kind === 'ok' ? placed.value : ROOT_AIRLOCKS;
   });
 
 export function airlockSpecifier(

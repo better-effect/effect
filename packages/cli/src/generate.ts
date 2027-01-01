@@ -3,6 +3,7 @@ import { causeOf, NamedError, op, panic, run, settle } from '@better-effect/core
 import type { Op } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
 import { encodedSpecifier, importSites } from './airlock-imports.ts';
+import { refusalOfCreate } from './bridge.ts';
 import { isMissingPath } from './node-support.ts';
 import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
@@ -299,12 +300,9 @@ export const createGenerated = (
       await fs.writeText(path, text);
       return 'written';
     }
-    const created = await ctx.use(
-      settle(op('createGeneratedFile')(async () => createText.call(fs, path, text))),
-    );
-    if (created.kind === 'aborted') return panic(created.reason);
-    if (created.kind === 'ok') return 'written';
-    const cause = causeOf(created);
+    const refusal = await ctx.use(refusalOfCreate({ fs, createText, path, text }));
+    if (refusal === undefined) return 'written';
+    const { cause } = refusal;
     if (errorCode(cause) !== 'EEXIST' || !(await fs.exists(path))) return panic(cause);
     await ctx.use(assertDestination(cwd, file, ports));
     return 'collision';

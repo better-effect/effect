@@ -99,22 +99,21 @@ const answered = <Value, Answer>(
     return known === undefined ? ctx.fail(settled.error) : known.answer;
   });
 
+const PRESENCE = Object.freeze<Answers<unknown, boolean>>({
+  found: () => true,
+  expected: (failure) => (isMissingPath(failure.cause) ? { answer: false } : undefined),
+});
+
 export const existsOp = (path: string): Op<boolean, NodeFsError> =>
   answered(
     fsOp('exists', path, async () => access(path)),
-    {
-      found: () => true,
-      expected: (failure) => (isMissingPath(failure.cause) ? { answer: false } : undefined),
-    },
+    PRESENCE,
   );
 
 export const entryExistsOp = (path: string): Op<boolean, NodeFsError> =>
   answered(
     fsOp('entryExists', path, async () => lstat(path)),
-    {
-      found: () => true,
-      expected: (failure) => (isMissingPath(failure.cause) ? { answer: false } : undefined),
-    },
+    PRESENCE,
   );
 
 export interface ExclusiveWriteSteps {

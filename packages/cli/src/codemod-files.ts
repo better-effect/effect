@@ -5,7 +5,7 @@ import { writeAtomic } from './atomic-write.ts';
 import { missingOptionCounts } from './explicit-options.ts';
 import { addedIdempotentCalls, idempotentCalls } from './idempotent-marks.ts';
 import type { Ports } from './ports.ts';
-import { readOrEmpty } from './project.ts';
+import { readOrEmpty, textReadOf } from './project.ts';
 import type { MissingOptionCounts } from './report-model.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
 import type { FormatOutcome } from './tidy.ts';
@@ -51,13 +51,9 @@ type Fail = (file: string, cause: unknown) => void;
 
 const readOrFail = (run: SourceRun, file: string, fail: Fail): Op<string | undefined> =>
   op('readOrFail')(async (ctx): Promise<string | undefined> => {
-    const read = await ctx.use(
-      settle(op('readSource')(async () => run.ports.fs.readText(resolve(run.cwd, file)))),
-    );
-    if (read.kind === 'aborted') return panic(read.reason);
-    if (read.kind === 'ok') return read.value;
-    fail(file, causeOf(read));
-    return undefined;
+    const { text, cause } = await ctx.use(textReadOf(run.ports, resolve(run.cwd, file)));
+    if (text === undefined) fail(file, cause);
+    return text;
   });
 
 export const readSources = (

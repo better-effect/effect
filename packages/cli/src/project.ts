@@ -1,5 +1,5 @@
 import { join, posix } from 'node:path';
-import { op, panic, settle } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import {
   ScriptTarget,
@@ -123,11 +123,24 @@ export const listMarkdownFiles = (cwd: string, ports: Ports): Op<readonly string
     return found;
   });
 
-export const readOrEmpty = (ports: Ports, path: string): Op<string> =>
-  op('readOrEmpty')(async (ctx): Promise<string> => {
+interface TextRead {
+  readonly text: string | undefined;
+  readonly cause: unknown;
+}
+
+export const textReadOf = (ports: Ports, path: string): Op<TextRead> =>
+  op('textReadOf')(async (ctx): Promise<TextRead> => {
     const read = await ctx.use(settle(op('readProjectText')(async () => ports.fs.readText(path))));
     if (read.kind === 'aborted') return panic(read.reason);
-    return read.kind === 'ok' ? read.value : '';
+    return read.kind === 'ok'
+      ? { text: read.value, cause: undefined }
+      : { text: undefined, cause: causeOf(read) };
+  });
+
+export const readOrEmpty = (ports: Ports, path: string): Op<string> =>
+  op('readOrEmpty')(async (ctx): Promise<string> => {
+    const { text } = await ctx.use(textReadOf(ports, path));
+    return text ?? '';
   });
 
 function effectImports(): RegExp {
