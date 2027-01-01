@@ -153,7 +153,7 @@ export function makerOwnsCall(call: NodeRecord, env: GateEnv): boolean {
   return nodesOf(call['arguments']).some((argument) => makerOwnsArgument(argument, env));
 }
 
-function resolvedCallMember(
+export function resolvedCallMember(
   call: NodeRecord,
   bindings: GateBindings,
 ): ReturnType<typeof resolveEffectMember> {

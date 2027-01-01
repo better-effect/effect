@@ -3,13 +3,13 @@ import {
   asRecord,
   enclosing,
   isRecord,
+  keyTextOf,
   nodesOf,
   parentOf,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { isInsideEffectGenerator, resolveEffectMember } from '../../kit/effect-bindings.ts';
-import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import { contextAccessOf, isFunctionNode } from '../../kit/core-ops.ts';
 import { declaredVariablesAt, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import { isEmittedCallee } from '../../kit/emitted-names.ts';
@@ -23,6 +23,7 @@ import {
   isEffectfulMaker,
   isLatchMaker,
   makerOwnsCall,
+  resolvedCallMember,
 } from './gate-bindings.ts';
 import type { GateEnv } from './gate-bindings.ts';
 
@@ -36,8 +37,6 @@ export type GatePlan =
   | { readonly kind: 'pending'; readonly name: string }
   | { readonly kind: 'pending-import'; readonly name: string; readonly local: string }
   | { readonly kind: 'manual'; readonly name: string; readonly reason: string };
-
-type Bindings = ReadonlyMap<string, EffectBinding>;
 
 type Operation = { readonly edits: readonly GateEdit[] } | { readonly reason: string };
 
@@ -109,14 +108,6 @@ function nameOf(node: NodeRecord): string {
     }
   }
   return '';
-}
-
-function callMember(
-  call: NodeRecord,
-  bindings: Bindings,
-): { module: string; member: string } | undefined {
-  const callee = call['callee'];
-  return isRecord(callee) ? resolveEffectMember(asNode(callee), bindings) : undefined;
 }
 
 function variableOf(env: GateEnv, declaration: NodeRecord, name: string) {
@@ -274,13 +265,7 @@ function signalEdit(env: GateEnv, wrapped: AwaitedUse): SignalBinding {
 }
 
 function isSignalProperty(property: NodeRecord): boolean {
-  const key = property['key'];
-  return (
-    property['type'] === 'Property' &&
-    property['computed'] !== true &&
-    isRecord(key) &&
-    (key['name'] ?? key['value']) === 'signal'
-  );
+  return property['type'] === 'Property' && keyTextOf(property) === 'signal';
 }
 
 function existingSignal(env: GateEnv, property: NodeRecord, site: NodeRecord): SignalBinding {
@@ -536,7 +521,7 @@ function callOperation(
   identifier: NodeRecord,
   receiver: string,
 ): Operation {
-  const member = callMember(call, env.bindings);
+  const member = resolvedCallMember(call, env.bindings);
   if (member?.module !== 'Latch') return { reason: AS_VALUE };
   const name = member.member;
   if (name === 'isLatch' || name === 'whenOpen') return { reason: noRewrite(name) };
@@ -586,7 +571,7 @@ export function planGate(env: GateEnv, call: NodeRecord): GatePlan | undefined {
 }
 
 function otherLatchPlan(env: GateEnv, call: NodeRecord): GatePlan | undefined {
-  const member = callMember(call, env.bindings);
+  const member = resolvedCallMember(call, env.bindings);
   if (member?.module !== 'Latch' || !LATCH_READ_NAMES.has(member.member)) return undefined;
   if (makerOwnsCall(call, env)) return undefined;
   const argument = nodesOf(call['arguments'])[0];
@@ -625,7 +610,7 @@ function makerReason(env: GateEnv, call: NodeRecord): string | undefined {
   if (!isEffectfulMaker(call, env.bindings) || awaitedUseOf(env, call) !== undefined) {
     return undefined;
   }
-  return needsUse(callMember(call, env.bindings)?.member ?? 'make');
+  return needsUse(resolvedCallMember(call, env.bindings)?.member ?? 'make');
 }
 
 function makerName(call: NodeRecord): string {
