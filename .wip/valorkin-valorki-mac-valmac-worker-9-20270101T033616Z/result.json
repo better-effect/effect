@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T033616Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "CHANGES_REQUESTED for PR #5863 at 6254ceb5. Nine critical findings and one naming note. Round 1 finding 8 is fixed. Conflicting ESLint and retry expectations, strict JSON parsing of the BOM fixture, and snapshot counters prevent a correct implementation from passing. The failed CI log was unavailable after retry.",
+  "verification": "Read issue history, approved plan and proof, 21 changed paths, RED gates, nine specs and inputs/test-report.md sections 1–18. At 6254ceb521a37db6a1371e577d09559ec3142614 and merged with main 0c8ba775, each set has 180 tests, 70 failures (57 AssertionError, 12 NotImplemented, 1 SyntaxError), identical by case and message. CI 53082829784 shard-2 log unavailable on retry.\nAC1 no tool creates strict once, OXP-02/03 lack notes. AC2 patch preserves bytes, OXP-04–06 and 2066-3/-14 expose missing edits, wrong retry expectation and BOM parser error. AC3 unsafe oxlint prints edits, 07–09 lack notes. AC4 only ESLint created and typed namespace reported, 10 lacks file and 2066-8 wrongly demands oxlint. AC5 patch arrays or preserve unsafe registrations, 11/12 lack edits and 2066-4/-9/-12/-13 miss guidance or setup checks. AC6 incompatible forms print ESM, 13–17 lack notes. AC7 residue adds migration without deleting user lines, 18–21 miss changes or advice. AC8 isolated declarations disable once, 22–24 lack files or notes. AC9 declared packages permit writes, missing ones get commands, 25 lacks notes and 26/2066-10/-11 hit stubs. AC10 strict must match render, OXP-01/TN-10 see two tiers. AC11 reload then lint before repair, throw exits 7 and disk error prints, 27–29, UPAB and UF lack dispatch. AC12 flags and overrides retained, read cli-surface, upgrade flags pass but success trace lacks lint. AC13 generated gates must pass, GP-14 missing strict, full check pending. AC14 command-only CLI and both minors verified from export maps, bin, AR-1538-1–3 source and changeset. AC15 snapshot once or print on traps, 30 and 2066-1/-2 hit stubs and -2 counts fixture reads.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
