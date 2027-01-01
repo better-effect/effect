@@ -9,7 +9,7 @@ import type {
   TrackerComment,
   FailureClass,
 } from '@better-effect/zf-model';
-import type { MergeGroupRun, TrackerPort } from '@better-effect/zf-ports';
+import type { MergeGroupRun, TrackerPort, ParentIssue, SubIssue } from '@better-effect/zf-ports';
 import type { Call, Hook } from './fake-bench.ts';
 import type { ReviewSeed } from './fake-review-methods.ts';
 
@@ -27,6 +27,8 @@ export interface TrackerSeed extends ReviewSeed {
   readonly mergeGroupRuns?: readonly MergeGroupRun[];
   readonly closedAt?: Readonly<Record<number, string>>;
   readonly untrustedAuthors?: readonly string[];
+  readonly finishedParents?: readonly ParentIssue[];
+  readonly subIssues?: Readonly<Record<number, readonly SubIssue[]>>;
   readonly reopened?: readonly number[];
   readonly pullLabels?: Readonly<Record<number, readonly string[]>> | undefined;
   readonly commitStatuses?: Readonly<Record<number, readonly PullCheck[]>>;

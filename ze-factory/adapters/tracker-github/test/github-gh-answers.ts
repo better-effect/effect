@@ -145,6 +145,12 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: /^repos\/octo\/repo\/issues\/(\d+)\/sub_issues\?per_page=100$/u,
+    handle: (world, _args, found) =>
+      world.issues.some((row) => row.number === numberOf(found[1])) ? ok('') : notFound(),
+  },
+  {
+    method: 'GET',
     pattern: /^repos\/octo\/repo\/issues\?creator=([^&]+)&/u,
     handle: (world, _args, found) =>
       ok(

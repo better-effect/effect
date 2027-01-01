@@ -1,4 +1,4 @@
-import { err, ok } from '@better-effect/kernel';
+import { err, ok, notImplemented } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import type {
   FailureClass,
@@ -33,6 +33,8 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'mergeGroupRuns',
     'issuesWithLabel',
     'issueStanding',
+    'finishedParents',
+    'subIssues',
     'unresolvedThreads',
     'reviewThreads',
     'bodyHistory',
@@ -141,7 +143,10 @@ function standingOf(
 
 export function listReads(
   source: ListSource,
-): Pick<TrackerPort, 'mergeGroupRuns' | 'issuesWithLabel' | 'issueStanding'> {
+): Pick<
+  TrackerPort,
+  'mergeGroupRuns' | 'issuesWithLabel' | 'issueStanding' | 'finishedParents' | 'subIssues'
+> {
   return {
     mergeGroupRuns: (after) =>
       source.invoke('mergeGroupRuns', [after], () =>
@@ -153,6 +158,8 @@ export function listReads(
       source.invoke('issuesWithLabel', [label, closedSince], () =>
         since('the time of the close', closedSince, (at) => labelledOf(source, label, at)),
       ),
+    finishedParents: notImplemented,
+    subIssues: notImplemented,
     issueStanding: (n) =>
       source.invoke('issueStanding', [n], () => {
         const issue = source.issues.get(n);
