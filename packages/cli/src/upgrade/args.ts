@@ -74,7 +74,7 @@ export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     airlockTransient: 'preserve',
-    importStyle: 'packages',
+    importStyle: 'kit',
     allowNodeMismatch: false,
   };
   const { length } = args;

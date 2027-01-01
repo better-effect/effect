@@ -70,6 +70,7 @@ export const HELPER_NAME = 'classifyingAirlock';
 
 export const AIRLOCK_PACKAGES: readonly string[] = Object.freeze([
   '@better-effect/core',
+  '@better-effect/kit/core',
   '@better-effect/kernel',
 ]);
 

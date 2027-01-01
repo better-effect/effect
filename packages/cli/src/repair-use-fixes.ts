@@ -1,6 +1,7 @@
 import type { UndeclaredUse } from '@better-effect/lint/internal';
 import type { CallExpression, SourceFile } from 'typescript';
 import { isCallExpression, isTypeLiteralNode } from 'typescript';
+import { packageSpecifier, styleOfSource } from './import-style.ts';
 import { coreCalleeOfFile } from './repair-estree.ts';
 import type { FixContext } from './repair-fixes.ts';
 import { applyEdits, importEdit, specEdit } from './repair-spec-text.ts';
@@ -87,7 +88,7 @@ export function widenSpecsForUses(
   }
   if (edits.length === 0) return undefined;
   const have = moduleNames(file);
-  const from = context.importStyle === 'kit' ? '@better-effect/kit' : '@better-effect/core';
+  const from = packageSpecifier('core', styleOfSource(file, context.importStyle));
   const missing = [...wanted].filter((name) => !have.has(name)).toSorted();
   if (missing.length > 0)
     edits.push(importEdit(file, `import type { ${missing.join(', ')} } from '${from}';`));

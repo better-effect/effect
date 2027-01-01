@@ -1,4 +1,4 @@
-import { fakeClock } from '@better-effect/test';
+import { fakeClock } from '@better-effect/kit/test';
 
 declare const Greeter: unknown;
 declare const NOW_MS: number;

@@ -94,7 +94,7 @@ const importsValid: ValidCase[] = [
 
 const importsInvalid: InvalidCase[] = [
   {
-    name: '[T-1339] the alias of every package family is imported as the name it stands for',
+    name: '[T-1339] [regression] the alias of every package family is imported as the name it stands for',
     code: lines(
       'const map = 1;',
       'const retry = 2;',
@@ -107,43 +107,43 @@ const importsInvalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'map as mapOp',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
       report('autoAddImport', {
         name: 'all as allOp',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
       report('autoAddImport', {
         name: 'retry as retryOp',
-        source: '@better-effect/schedule',
+        source: '@better-effect/kit/schedule',
       }),
       report('autoAddImport', {
         name: 'memo as memoOp',
-        source: '@better-effect/cache',
+        source: '@better-effect/kit/cache',
       }),
       report('autoAddImport', {
         name: 'wire as wireOp',
-        source: '@better-effect/wire',
+        source: '@better-effect/kit/wire',
       }),
       report('autoAddImport', {
         name: 'fakeClock as fakeClockOp',
-        source: '@better-effect/test',
+        source: '@better-effect/kit/test',
       }),
       report('autoAddImport', {
         name: 'assertOk as assertOkOp',
-        source: '@better-effect/test',
+        source: '@better-effect/kit/test',
       }),
       report('autoAddImport', {
         name: 'NamedError as NamedErrorOp',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
     output: lines(
-      "import { NamedError as NamedErrorOp, all as allOp, map as mapOp } from '@better-effect/core';",
-      "import { retry as retryOp } from '@better-effect/schedule';",
-      "import { memo as memoOp } from '@better-effect/cache';",
-      "import { wire as wireOp } from '@better-effect/wire';",
-      "import { assertOk as assertOkOp, fakeClock as fakeClockOp } from '@better-effect/test';",
+      "import { NamedError as NamedErrorOp, all as allOp, map as mapOp } from '@better-effect/kit/core';",
+      "import { retry as retryOp } from '@better-effect/kit/schedule';",
+      "import { memo as memoOp } from '@better-effect/kit/cache';",
+      "import { wire as wireOp } from '@better-effect/kit/wire';",
+      "import { assertOk as assertOkOp, fakeClock as fakeClockOp } from '@better-effect/kit/test';",
       'const map = 1;',
       'const retry = 2;',
       'const memo = 3;',

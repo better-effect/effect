@@ -2,6 +2,7 @@ import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, declaratorsOf, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { listOf } from '../../kit/node-guards.ts';
+import { packageSource } from '../../kit/package-source.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
@@ -12,7 +13,7 @@ function arrayOf(value: unknown): readonly unknown[] {
 function valueSpecifierNames(statement: NodeRecord): readonly string[] {
   const source = statement['source'];
   if (statement['type'] !== 'ImportDeclaration') return [];
-  if (!isRecord(source) || source['value'] !== CORE_SOURCE) return [];
+  if (!isRecord(source) || packageSource(source['value']) !== CORE_SOURCE) return [];
   if (statement['importKind'] === 'type') return [];
   const found: string[] = [];
   for (const specifier of arrayOf(statement['specifiers'])) {

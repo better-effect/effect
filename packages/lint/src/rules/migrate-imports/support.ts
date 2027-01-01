@@ -31,16 +31,20 @@ export const ZOD_NAMESPACE: Readonly<{ local: 'z'; source: 'zod/mini' }> = Objec
 
 export type ImportStyle = 'packages' | 'kit';
 
-export const DEFAULT_IMPORT_STYLE: ImportStyle = 'packages';
+export const DEFAULT_IMPORT_STYLE: ImportStyle = 'kit';
 
 const PACKAGE_PREFIX = '@better-effect/';
-const KIT_SOURCE = '@better-effect/kit';
+const KIT_PREFIX = '@better-effect/kit/';
 
 export function sourceFor(pkg: string, style: ImportStyle): string {
-  if (style === 'packages' || pkg === '@better-effect/core') {
-    return style === 'packages' ? pkg : KIT_SOURCE;
-  }
-  return `${KIT_SOURCE}/${pkg.slice(PACKAGE_PREFIX.length)}`;
+  return style === 'packages' ? pkg : `${KIT_PREFIX}${pkg.slice(PACKAGE_PREFIX.length)}`;
+}
+
+export function styleOfFile(sources: readonly string[], configured: ImportStyle): ImportStyle {
+  const kit = sources.some((source) => source.startsWith(KIT_PREFIX));
+  const packages = sources.some((source) => PACKAGE_ORDER.includes(source));
+  if (kit === packages) return configured;
+  return kit ? 'kit' : 'packages';
 }
 
 export const GENERATED_BY_NAME: ReadonlyMap<string, GeneratedName> = new Map(

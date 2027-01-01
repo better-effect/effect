@@ -1,7 +1,7 @@
-import { op, provide, run } from '@better-effect/core';
-import type { ErrorOf } from '@better-effect/core';
-import type { WireErrors } from '@better-effect/wire';
-import { wire } from '@better-effect/wire';
+import { op, provide, run } from '@better-effect/kit/core';
+import type { ErrorOf } from '@better-effect/kit/core';
+import type { WireErrors } from '@better-effect/kit/wire';
+import { wire } from '@better-effect/kit/wire';
 declare const main: unknown;
 declare const impl: unknown;
 

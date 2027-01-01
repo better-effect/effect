@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { run, unwrap } from '@better-effect/core';
+import { run, unwrap } from '@better-effect/kit/core';
 
 declare const write: unknown;
 declare const requireKey: (key: string) => unknown;

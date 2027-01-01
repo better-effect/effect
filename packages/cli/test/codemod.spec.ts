@@ -22,8 +22,8 @@ const draftWith = (fields: Readonly<Record<string, unknown>>): unknown =>
   expect.objectContaining(fields);
 
 const AFTER_A = [
-  "import type { Deps, ErrorOf } from '@better-effect/core';",
-  "import { airlock, map, op, run, unwrap } from '@better-effect/core';",
+  "import type { Deps, ErrorOf } from '@better-effect/kit/core';",
+  "import { airlock, map, op, run, unwrap } from '@better-effect/kit/core';",
   'export const load = (id: string) =>',
   '  map(airlock({ classify: (e) => new Error(String(e)), retryOnError: false })(() => fetch(id)), (r) => r.status);',
   "export const main = op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>('main')(async ({ use }) => {",

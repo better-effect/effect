@@ -4,6 +4,7 @@ import type { NodeRecord } from './ast.ts';
 import { isHiddenInModule } from './effect-bindings.ts';
 import { isImportedCallee } from './imports.ts';
 import { listOf, scopeAt, visibleVariable } from './node-guards.ts';
+import { packageSource } from './package-source.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
@@ -23,7 +24,11 @@ function coreSpecifiers(program: Node): readonly NodeRecord[] {
 function isCoreValueImport(statement: unknown): statement is NodeRecord {
   if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') return false;
   const source = statement['source'];
-  return isRecord(source) && source['value'] === CORE_SOURCE && statement['importKind'] !== 'type';
+  return (
+    isRecord(source) &&
+    packageSource(source['value']) === CORE_SOURCE &&
+    statement['importKind'] !== 'type'
+  );
 }
 
 function namedImport(specifier: NodeRecord): readonly [string, string] | undefined {
