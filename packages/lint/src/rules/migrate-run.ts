@@ -57,15 +57,14 @@ export const migrateRunRule: YagniRule = Object.freeze(
 
       const checkCall = (node: Node): void => {
         const record = asRecord(node);
-        const callee = record['callee'];
-        if (!isRecord(callee)) return;
+        if (!isRecord(record['callee'])) return;
         if (isLayerListProvide(context, record, state.bindings)) {
           context.report({ node, messageId: 'fallbackLayerList' });
           return;
         }
-        const use = effectMemberOf(callee, state.bindings);
+        const use = effectMemberOf(record['callee'], state.bindings);
         if (
-          consumesOperand(callee, use) &&
+          consumesOperand(record['callee'], use) &&
           containsLayerListProvide(context, record, state.bindings)
         ) {
           return;

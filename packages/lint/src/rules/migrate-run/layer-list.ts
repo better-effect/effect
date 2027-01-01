@@ -57,13 +57,9 @@ export function containsLayerListProvide(
   bindings: Bindings,
 ): boolean {
   const stack: NodeRecord[] = [...childNodes(node)];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (current === undefined) break;
+  for (let current = stack.pop(); current !== undefined; current = stack.pop()) {
     if (FUNCTION_EXPRESSIONS.has(String(current['type']))) continue;
-    if (current['type'] === 'CallExpression' && isLayerListProvide(context, current, bindings)) {
-      return true;
-    }
+    if (isLayerListProvide(context, current, bindings)) return true;
     pushChildNodes(stack, current);
   }
   return false;
