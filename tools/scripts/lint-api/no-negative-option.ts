@@ -54,26 +54,39 @@ interface Walk {
 
 function bindingsOf(api: PublicApi, entry: ApiEntry): readonly Binding[] {
   const checker = api.program.getTypeChecker();
-  const source = api.program.getSourceFile(entry.file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (moduleSymbol === undefined) return [];
-  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
+  return symbolsOf(api, entry).map((exported) => ({
     entry,
     exportName: exported.name,
-    symbol:
-      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
+    symbol: aliasTarget(checker, exported),
   }));
 }
 
-function isOurs(program: ts.Program, node: ts.Node): boolean {
-  const source = node.getSourceFile();
-  return !program.isSourceFileDefaultLibrary(source) && !source.fileName.includes('/node_modules/');
+function symbolsOf(api: PublicApi, entry: ApiEntry): readonly ts.Symbol[] {
+  const program = api.program;
+  const checker = program.getTypeChecker();
+  const located = program.getSourceFile(entry.file);
+  if (located === undefined) return [];
+  const owner = checker.getSymbolAtLocation(located);
+  if (owner === undefined) return [];
+  return checker.getExportsOfModule(owner);
+}
+
+function aliasTarget(checker: ts.TypeChecker, exported: ts.Symbol): ts.Symbol {
+  if ((exported.flags & ts.SymbolFlags.Alias) === 0) return exported;
+  return checker.getAliasedSymbol(exported);
+}
+
+function fromThisProgram(program: ts.Program, node: ts.Node): boolean {
+  const file = node.getSourceFile();
+  const library = program.isSourceFileDefaultLibrary(file);
+  const installed = file.fileName.includes('/node_modules/');
+  return library === false && installed === false;
 }
 
 function ownName(program: ts.Program, type: ts.Type): string | undefined {
   const symbol = type.aliasSymbol ?? type.getSymbol();
   if (symbol === undefined || symbol.name.startsWith(INTERNAL_NAME_PREFIX)) return undefined;
-  const ours = (symbol.declarations ?? []).some((node) => isOurs(program, node));
+  const ours = (symbol.declarations ?? []).some((node) => fromThisProgram(program, node));
   return ours ? symbol.name : undefined;
 }
 
@@ -97,7 +110,9 @@ function parameterTypes(
 
 function isOpenMember(program: ts.Program, member: ts.Symbol): boolean {
   if (member.name.startsWith(INTERNAL_NAME_PREFIX)) return false;
-  return (member.declarations ?? []).some((node) => isOurs(program, node) && !isHidden(node));
+  return (member.declarations ?? []).some(
+    (node) => fromThisProgram(program, node) && !isHidden(node),
+  );
 }
 
 function methodTypes(walk: Walk, owner: ts.Type, ownerName: string): readonly OptionsType[] {
@@ -144,7 +159,8 @@ function partsOf(type: ts.Type): readonly ts.Type[] {
 
 function countedDeclaration(program: ts.Program, member: ts.Symbol): ts.Declaration | undefined {
   return member.declarations?.find(
-    (node) => PROPERTY_KINDS.includes(node.kind) && isOurs(program, node) && !isHidden(node),
+    (node) =>
+      PROPERTY_KINDS.includes(node.kind) && fromThisProgram(program, node) && !isHidden(node),
   );
 }
 

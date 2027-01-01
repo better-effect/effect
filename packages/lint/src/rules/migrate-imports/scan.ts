@@ -407,12 +407,19 @@ function directNamedLatchUse(
   return { module: 'Latch', node: moduleExpression(identifier) };
 }
 
-function isRepeatedByAssertion(identifier: NodeRecord): boolean {
-  const query = parentOf(identifier);
+function typeQueryExpression(node: NodeRecord): NodeRecord | undefined {
+  const query = parentOf(node);
   const assertion = query === undefined ? undefined : parentOf(query);
-  if (query?.['type'] !== 'TSTypeQuery' || assertion?.['typeAnnotation'] !== query) return false;
+  if (query?.['type'] !== 'TSTypeQuery' || assertion?.['typeAnnotation'] !== query) {
+    return undefined;
+  }
   const asserted = assertion['expression'];
-  if (!isRecord(asserted)) return false;
+  return isRecord(asserted) ? asserted : undefined;
+}
+
+function isRepeatedByAssertion(identifier: NodeRecord): boolean {
+  const asserted = typeQueryExpression(identifier);
+  if (asserted === undefined) return false;
   const value = unwrapGateValue(asserted);
   return value['type'] === 'Identifier' && value['name'] === identifier['name'];
 }
@@ -447,11 +454,8 @@ function isStaticLatchProperty(member: NodeRecord): boolean {
 }
 
 function repeatsNamespaceQuery(member: NodeRecord, namespace: string): boolean {
-  const query = parentOf(member);
-  const assertion = query === undefined ? undefined : parentOf(query);
-  if (query?.['type'] !== 'TSTypeQuery' || assertion?.['typeAnnotation'] !== query) return false;
-  const asserted = assertion['expression'];
-  if (!isRecord(asserted)) return false;
+  const asserted = typeQueryExpression(member);
+  if (asserted === undefined) return false;
   return sameNamespaceLatch(unwrapGateValue(asserted), namespace);
 }
 

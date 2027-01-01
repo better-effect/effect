@@ -325,9 +325,12 @@ function gateConstructorInside(
   });
   if (!definedInside) return undefined;
   const scope = scopeAt(env.sourceCode, wrapped.awaited);
-  return importedGateLocals(env.sourceCode).find((local) =>
-    visibleVariable(scope, local)?.defs.some((definition) => definition.type === 'ImportBinding'),
-  );
+  return importedGateLocals(env.sourceCode).find((local) => visibleGateImport(scope, local));
+}
+
+function visibleGateImport(scope: ReturnType<typeof scopeAt>, local: string): boolean {
+  const variable = visibleVariable(scope, local);
+  return variable?.defs.some((definition) => definition.type === 'ImportBinding') === true;
 }
 
 function isDeclaredWithin(env: GateEnv, wrapped: AwaitedUse, name: string): boolean {
@@ -620,10 +623,13 @@ function makerPlan(env: GateEnv, call: NodeRecord): GatePlan {
 }
 
 function generatorUse(env: GateEnv, variable: NonNullable<ReturnType<typeof variableOf>>): boolean {
-  return variable.references.some(
-    (reference) =>
-      isRecord(reference.identifier) &&
-      isInsideEffectGenerator(asNode(reference.identifier), env.bindings),
+  return variable.references.some((reference) => referenceInGenerator(env, reference));
+}
+
+function referenceInGenerator(env: GateEnv, reference: { readonly identifier: unknown }): boolean {
+  return (
+    isRecord(reference.identifier) &&
+    isInsideEffectGenerator(asNode(reference.identifier), env.bindings)
   );
 }
 
@@ -775,11 +781,7 @@ function rewriteHolder(env: GateEnv, call: NodeRecord, held: MakerHolder): GateP
   const references = variable.references.filter(
     (reference) => !sameRange(reference.identifier, id),
   );
-  const isPending = references.some(
-    (reference) =>
-      isRecord(reference.identifier) &&
-      isInsideEffectGenerator(asNode(reference.identifier), env.bindings),
-  );
+  const isPending = references.some((reference) => referenceInGenerator(env, reference));
   if (isPending) return { kind: 'pending', name };
   const edits: GateEdit[] = [];
   for (const reference of references) {
@@ -827,9 +829,7 @@ function gateImportPlan(env: GateEnv, call: NodeRecord, name: string): GateImpor
   const [first] = imported;
   if (first === undefined) return addedImportPlan(env, name);
   const scope = scopeAt(env.sourceCode, call);
-  const visible = imported.find((local) =>
-    visibleVariable(scope, local)?.defs.some((definition) => definition.type === 'ImportBinding'),
-  );
+  const visible = imported.find((local) => visibleGateImport(scope, local));
   return visible === undefined
     ? { kind: 'manual', name, reason: `the name \`${first}\` is hidden` }
     : { kind: 'ready', local: visible, edits: [] };
