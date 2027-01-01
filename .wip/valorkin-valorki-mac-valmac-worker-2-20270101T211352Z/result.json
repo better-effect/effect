@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T211352Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "Approved in round 1: no critical finding, one note. Before the PR is queued, someone must correct its title: it still claims the workerCall part, which moved to #6006. No effect of this state edits a title.",
+  "verification": "Reproduction: src/airlocks/store.ts with `export const attempt = (call) => door(function () { return call(...arguments); });`. Expected one genericAirlock {fn: attempt, callback: call}; actual before the fix: no report. Fails before: the red review verdict in inputs/pr-comments.json records 46 tests, 2 failed at 88ee5e9832 (GBD-90 on ESLint and oxlint, `Should have 1 error but had 0: []`). Passes after: Unit tests is success on f792647b41 in inputs/pr-checks.json, and GREEN READY in inputs/issue-comments.json reports 46 tests, 0 failed. I did not request a new run of the spec. Read: inputs/diff.patch, both changed files in full, the kit helpers that the new branch calls, inputs/issue.md, inputs/body-history.json (no edit after the plan approval), inputs/frozen-diff.md (no frozen path changed), inputs/pr-threads.json and inputs/pr-reviews.json (both empty). Gate logs: changed-lint 2 files, 0 findings; lint and typecheck passed for 90 projects; API reports unchanged; clean-room 0 shared lines; vocabulary 0 findings in touched files. The diff matches the two files and the steps of the approved plan.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "success",
+      "description": "APPROVED round 1 by claude-opus-5-6"
+    },
+    {
+      "kind": "rerun-verdict"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/responsibilities/merge/queue-a-merge.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/code-review/check-the-mechanics.md",
+        "missing": "who corrects a PR title that claims more than the PR does, and with which effect"
+      }
+    ]
+  }
+}
