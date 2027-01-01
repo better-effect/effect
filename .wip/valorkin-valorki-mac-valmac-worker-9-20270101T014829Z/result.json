@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T014829Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 11 moves BridgeMajor into a ninth leaf, refreshes the plan after #5864 and records how GREEN handles repeat failures. The full proposed patch passes typecheck, changed-lint and the cycle spec. SSE-03 times out on the change and on main.",
+  "verification": "Read #2219, the round 10 verdict in inputs/issue-comments.json, inputs/wip-branch.md and inputs/measurements.md. inputs/plan-base-check.txt exited 1 on the prior plan, listing only packages/cli/test/upgrade-report-generated-and-repair-note.spec.ts (#5864). Its single UpgradeOptions/UpgradeStages import still matches. Refreshed Base to 59c161903e89348b58924b9dca502c1bf75a6023. Compared the 119 planned files to inputs/plan-proof.patch plus the three bridge edits. Read the bridge generator, template, three specs, CLI manifest, barrel, cycle fixture and DL-268/350/438. Moving the 3 | 4 union removes the reverse type edge and keeps bridgeText, guarded selection, generated output, barrel names, executable and manifest exports unchanged. At this Base the old patch failed IC-12 on both bridge paths. inputs/test-report-r1-4.md now shows 12/12 cycles including IC-12 and IC-07, 18/18 upgrade, 14/14 generation, 18/18 hostile input and 42/42 semantics. inputs/target-runs/r1-1-cli-typecheck.log exited 0. inputs/changed-lint.txt exited 1 with 2 findings in the 59-file baseline sample. inputs/target-runs/r1-2-tools-changed-lint.log exited 0 with 0 in 118 files. inputs/target-runs/r1-3-cli-test.log exited 1 with 3,051/3,052 across 275 files, only SSE-03 timed out, matching the unpatched and prior patched runs reported by review. Those runs overlapped. A separate comparison and passing full check remain for GREEN.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
