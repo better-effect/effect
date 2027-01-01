@@ -5,6 +5,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { JobPassPorts, JobStore } from '@better-effect/zf-job-contract';
 import { RUN_FILES, ownValue, startedAtOf } from '@better-effect/zf-model';
 import type { JobName, StateError } from '@better-effect/zf-model';
+import { gateTimes } from './gate-times.ts';
 import { minutesOf } from './job-kit.ts';
 import type { JobPorts } from './job-kit.ts';
 import type { LeaseSelf } from './job-lease.ts';
@@ -67,6 +68,7 @@ export function passPortsOf(
   const { login, machine } = ports.state.get();
   const { jobRights = {}, jobOptions = {} } = ports.facts.config;
   return {
+    gateTimes: (since) => gateTimes(ports, since),
     tracker: ports.tracker,
     board: ports.board,
     git: ports.git,

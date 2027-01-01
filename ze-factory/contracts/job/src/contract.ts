@@ -41,6 +41,7 @@ export interface JobPass {
 
 export type JobGit = Pick<
   GitPort,
+  | 'testHistory'
   | 'fetch'
   | 'revParse'
   | 'mergeBase'
@@ -80,6 +81,16 @@ export interface JobSignals {
   readonly stalledAt: () => number | undefined;
 }
 
+export interface GateSample {
+  readonly gate: string;
+  readonly ms: number;
+  readonly at: number;
+  readonly run: string;
+}
+export interface GateLog {
+  readonly samples: readonly GateSample[];
+  readonly unread: boolean;
+}
 export interface InitialOrder {
   readonly issue: number;
   readonly pull: number | undefined;
@@ -99,6 +110,7 @@ export interface JobPassPorts {
         mayGoOn: () => boolean,
       ) => Op<readonly InitialOrder[], StateError>)
     | undefined;
+  readonly gateTimes?: (since: number) => Op<GateLog, StateError>;
   readonly tracker: TrackerPort;
   readonly board: BoardSource['board'];
   readonly git: JobGit;

@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { GitError } from '@better-effect/zf-model';
+import { GitError } from '@better-effect/zf-model';
 import type { GitPort, MergedBranches, RemovedBranch } from '@better-effect/zf-ports';
 import type { GitCall } from './git-call.ts';
 import { refsFault } from './git-merge-check.ts';
@@ -36,11 +36,52 @@ function freeIn(line: string, before: number, kept: readonly string[]): readonly
 
 export function careMethods(
   input: CareInput,
-): Pick<GitPort, 'archiveSnapshot' | 'maintain' | 'removeMergedBranches'> {
+): Pick<GitPort, 'archiveSnapshot' | 'testHistory' | 'maintain' | 'removeMergedBranches'> {
   const kept = [...PROTECTED, ...(input.defaultBranch === undefined ? [] : [input.defaultBranch])];
   return {
     archiveSnapshot: (revision, target) =>
       input.checked(['archive', '--format=tar', `--output=${target}`, revision]),
+    testHistory: (sha, since) =>
+      op<{ errors: GitError }>('git-test-history')(async (ctx) => {
+        if (!/^[a-f0-9]{40}$/u.test(sha) || !Number.isFinite(Date.parse(since)))
+          return ctx.fail(
+            new GitError({ message: 'Invalid history range', args: ['log'], stderr: '' }),
+          );
+        const patch = await ctx.use(
+          input.checked([
+            'log',
+            '--first-parent',
+            '--format=commit %H',
+            '--no-ext-diff',
+            '--no-textconv',
+            '--no-renames',
+            '--no-color',
+            `--since=${since}`,
+            '-p',
+            '-U0',
+            sha,
+            '--',
+            '*/src/*.ts',
+          ]),
+        );
+        const lines = await ctx.use(
+          input.checked([
+            'grep',
+            '--no-color',
+            '-n',
+            '-I',
+            '-E',
+            '-e',
+            '^(export )?(declare )?(async |abstract )?(const|let|class|type|function|enum|interface) |^[[:space:]]*(describe|it|test)([.](skip|todo))?[(]',
+            sha,
+            '--',
+            '*/src/*.ts',
+            '*.spec.ts',
+            '*.test.ts',
+          ]),
+        );
+        return { patch, lines: lines.replaceAll(`${sha}:`, '') };
+      }),
     maintain: () =>
       op<{ errors: GitError }>('git-maintain')(async (ctx) => {
         for (const tasks of MAINTAIN_ROUNDS) {

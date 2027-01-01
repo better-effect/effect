@@ -388,6 +388,8 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         ok(seed.mergedCommits?.[`${ours}|${theirs}`] ?? { sha: FAKE_SHA, conflicts: [] }),
       ),
     maintain: () => inv('maintain', [], () => done),
+    testHistory: (sha, since) =>
+      inv('testHistory', [sha, since], () => ok({ patch: '', lines: '' })),
     removeMergedBranches: (ask) =>
       inv('removeMergedBranches', [{ ...ask }], () => ok(seed.mergedBranches ?? [])),
     branchCount: (pattern, mergedInto) =>

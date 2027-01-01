@@ -1,5 +1,7 @@
 export type {
   BetweenPasses,
+  GateSample,
+  GateLog,
   JobFault,
   InitialOrder,
   JobFile,

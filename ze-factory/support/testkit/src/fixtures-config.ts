@@ -47,6 +47,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
       sweep: 'process/tasks/sweep.md',
       watch: 'process/tasks/watch.md',
       polish: 'process/tasks/polish.md',
+      'test-care': 'process/tasks/test-care.md',
       heal: 'process/tasks/heal.md',
       triage: 'process/tasks/triage.md',
       'review-learning': 'process/tasks/review-learning.md',
