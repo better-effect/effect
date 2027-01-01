@@ -338,7 +338,10 @@ function answerLines(body: string): readonly string[] {
   return result;
 }
 function waitingAnswer(body: string): boolean {
-  return waits(answerLines(body).join(' ').replaceAll(/[*_~]/gu, ''));
+  const prose = plainLinesOf(body)
+    .filter((line) => !/^\s*>/u.test(line))
+    .map(proseOf);
+  return waits(prose.join(' ').replaceAll(/[*_~]/gu, ''));
 }
 export function recordIn(body: string): string | undefined {
   const ids = new Set<string>();
