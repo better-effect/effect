@@ -3,14 +3,10 @@ import { chmod, mkdir, symlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { panic } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { nodeExec } from '../src/node-host.ts';
-import type { PolishRequest } from '../src/polish.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
   AGENT_TEST_TIMEOUT_MS,
-  FIXED_SOURCE,
   LATE_SOURCE,
-  OTHER_SOURCE,
   batchSubject,
   checkAfter,
   committedFiles,
@@ -19,105 +15,22 @@ import {
   head,
   interceptingPorts,
   isCheckout,
-  lateName,
-  noProgressLine,
   status,
   subjects,
 } from './support/fix-agent-fixtures.ts';
 import type { Driven, Setup } from './support/fix-agent-fixtures.ts';
+import { cleanupProjects, makeProject, readFileText, writeTree } from './support/project.ts';
+
 import {
-  FIXTURE_TSCONFIG,
-  cleanupProjects,
-  makeProject,
-  readFileText,
-  realPorts,
-  writeTree,
-} from './support/project.ts';
-
-const compilingPorts: Ports = {
-  ...realPorts,
-  exec: {
-    run: async (command, args, cwd, options) =>
-      args[0]?.endsWith('run-jscpd.js') === true
-        ? { code: 127, stdout: '', stderr: '' }
-        : nodeExec.run(command, args, cwd, options),
-  },
-};
-
-const compiled = (): Ports => compilingPorts;
-
-const LATE_FILE = lateName(1);
-const OTHER_FILE = 'src/other.ts';
-const PACKAGE_FILE = 'src/pkg/other.ts';
-const IGNORE = 'node_modules/\nbe-check.jsonl\n';
-
-const libTsconfig = (outDir: string): string =>
-  JSON.stringify({
-    compilerOptions: {
-      composite: true,
-      strict: true,
-      target: 'es2023',
-      types: [],
-      rootDir: 'src',
-      outDir,
-    },
-    include: ['src'],
-  });
-
-const ROOT_WITH_LIB = JSON.stringify({
-  ...JSON.parse(FIXTURE_TSCONFIG),
-  references: [{ path: './lib' }],
-});
-
-const libFiles = (outDir: string): Record<string, string> => ({
-  '.gitignore': `${IGNORE}lib/${outDir}/\n`,
-  'tsconfig.json': ROOT_WITH_LIB,
-  'lib/tsconfig.json': libTsconfig(outDir),
-  'lib/src/index.ts': 'export const built = 1;\n',
-  [`lib/${outDir}/index.d.ts`]: 'export declare const built: number;\n',
-  [LATE_FILE]: LATE_SOURCE,
-});
-
-const BUILT_OUTPUT: Readonly<Record<string, string>> = {
-  ...libFiles('dist'),
-  [OTHER_FILE]:
-    "import { built } from '../lib/dist/index.js';\nexport const other: number = built;\n",
-};
-
-const NESTED_MODULES: Readonly<Record<string, string>> = {
-  [LATE_FILE]: LATE_SOURCE,
-  'src/pkg/node_modules/dep/index.d.ts': 'export declare const dep: number;\n',
-  [PACKAGE_FILE]: "import { dep } from 'dep';\nexport const used: number = dep;\n",
-};
-
-const TYPE_ERRORS = [
-  "export const a: number = 'a';",
-  "export const b: number = 'b';",
-  "export const c: number = 'c';",
-  '',
-].join('\n');
-
-const writing =
-  (files: Readonly<Record<string, string>>) =>
-  async (request: PolishRequest): Promise<void> =>
-    writeTree(request.repo, files);
-
-function expectKept(run: Driven): void {
-  expect(run.outcome.exitCode, run.text).toBe(0);
-  expect(run.requests).toHaveLength(1);
-  expect(status(run.dir)).toBe('');
-  expect(subjects(run.dir)).toStrictEqual(['base', batchSubject(1, 2, 0)]);
-}
-
-function expectDropped(run: Driven, line: string): void {
-  expect(
-    run.outcome.lines.filter((entry) => entry.includes('no progress')),
-    run.text,
-  ).toStrictEqual([line]);
-  expect(run.outcome.exitCode).toBe(1);
-  expect(head(run.dir)).toBe(run.base);
-  expect(status(run.dir)).toBe('');
-}
+  IGNORE,
+  LATE_FILE,
+  OTHER_FILE,
+  PACKAGE_FILE,
+  LATE_FIX,
+  compiled,
+  libFiles,
+  writing,
+} from './support/fix-agent-checkout-fixtures.ts';
 
 const readers = (from: string): Record<string, string> =>
   Object.fromEntries(
@@ -158,7 +71,6 @@ const NESTED_DEP = {
 };
 const UNUSED_DEP = { ...NESTED_DEP, [PACKAGE_FILE]: "export const used: number = 'a';\n" };
 
-const LATE_FIX = writing({ [LATE_FILE]: FIXED_SOURCE });
 const DEP_FIX = writing({ [OTHER_FILE]: USED });
 const PACKAGE_FIX = writing({ [PACKAGE_FILE]: USED });
 
@@ -396,73 +308,4 @@ describe('check --fix --agent measures a batch against its own checkout', () => 
       AGENT_TEST_TIMEOUT_MS,
     );
   }
-
-  it(
-    '[AG-41] ignored build output of a referenced project does not stop a good batch',
-    async () => {
-      const run = await drive({ files: BUILT_OUTPUT, act: LATE_FIX, ports: compiled });
-
-      expectKept(run);
-    },
-    AGENT_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[AG-42] a nested node_modules does not stop a good batch',
-    async () => {
-      const run = await drive({ files: NESTED_MODULES, act: LATE_FIX, ports: compiled });
-
-      expectKept(run);
-    },
-    AGENT_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[AG-43] a batch that adds type errors is dropped',
-    async () => {
-      const run = await drive({
-        files: { [LATE_FILE]: LATE_SOURCE, [OTHER_FILE]: OTHER_SOURCE },
-        act: writing({ [LATE_FILE]: FIXED_SOURCE, [OTHER_FILE]: TYPE_ERRORS }),
-        ports: compiled,
-      });
-
-      expectDropped(run, noProgressLine(1, [2, 3], [LATE_FILE, OTHER_FILE]));
-    },
-    AGENT_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[AG-44] a batch that removes only an error of the checkout is rolled back',
-    async () => {
-      const run = await drive({
-        files: BUILT_OUTPUT,
-        act: writing({ [OTHER_FILE]: OTHER_SOURCE }),
-        ports: compiled,
-      });
-
-      expectDropped(run, noProgressLine(1, [2, 2], [OTHER_FILE]));
-    },
-    AGENT_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[AG-46] [regression] the report that a check writes in the checkout is not committed',
-    async () => {
-      const run = await drive({
-        files: {
-          '.gitignore': 'node_modules/\n',
-          'be-check.jsonl': '',
-          [LATE_FILE]: LATE_SOURCE,
-        },
-        hooks: () => ({
-          check: checkAfter(async (cwd) => {
-            if (isCheckout(cwd)) await writeTree(cwd, { 'be-check.jsonl': 'from the checkout\n' });
-          }),
-        }),
-      });
-
-      expect(committedFiles(run.dir)).toStrictEqual([LATE_FILE]);
-    },
-    AGENT_TEST_TIMEOUT_MS,
-  );
 });

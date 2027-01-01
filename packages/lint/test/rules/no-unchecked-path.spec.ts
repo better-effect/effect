@@ -309,6 +309,30 @@ const invalid: InvalidCase[] = [
   ...joinImportCases,
   ...passThroughCases,
   reported(
+    'NUP-5132-1',
+    '[regression] the body of the request member of a context is reported @DL-247',
+    lines(READ_FILE, 'export const load = (ctx) => readFile(ctx.request.body.file);'),
+    { call: 'readFile', source: 'ctx.request.body', argument: 'ctx.request.body.file' },
+  ),
+  reported(
+    'NUP-5132-2',
+    '[regression] an argument of argv imported from process without the prefix is reported @DL-247',
+    lines(READ_SYNC, "import { argv } from 'process';", 'readFileSync(argv[2]);'),
+    { call: 'readFileSync', source: 'argv', argument: 'argv[2]' },
+  ),
+  reported(
+    'NUP-5132-3',
+    '[regression] an argument of process imported from process without the prefix is reported @DL-247',
+    lines(READ_SYNC, "import process from 'process';", 'readFileSync(process.argv[2]);'),
+    { call: 'readFileSync', source: 'process.argv', argument: 'process.argv[2]' },
+  ),
+  reported(
+    'NUP-5132-7',
+    '[regression] a query pattern as the path of readFile is reported @DL-247',
+    lines(READ_FILE, 'export const load = (req) => readFile(req.query.pattern);'),
+    { call: 'readFile', source: 'req.query', argument: 'req.query.pattern' },
+  ),
+  reported(
     'NUP-01',
     'a request parameter as the path of a named import is reported on the argument',
     lines(READ_FILE, 'export const load = (req) => readFile(req.params.name);'),
@@ -625,6 +649,24 @@ const invalid: InvalidCase[] = [
 ];
 
 const valid: ValidCase[] = [
+  silent(
+    'NUP-5132-4',
+    '[regression] a field of a destructured params parameter is clean @DL-247',
+    lines(READ_FILE, 'export const load = ({ params }) => readFile(params.name);'),
+  ),
+  silent(
+    'NUP-5132-5',
+    '[regression] a request that the parameter pattern takes out is clean @DL-247',
+    lines(READ_FILE, 'export const load = ({ req }) => readFile(req.params.name);'),
+  ),
+  silent(
+    'NUP-5132-6',
+    '[regression] a query pattern of glob is clean @DL-247',
+    lines(
+      "import { glob } from 'node:fs/promises';",
+      'export const load = (req) => glob(req.query.pattern);',
+    ),
+  ),
   silent(
     'NUP-11',
     'the awaited result of resolveWithin is clean',
