@@ -417,7 +417,7 @@ describe('upgrade --plan loads no project module', () => {
 
 async function codemodRun(
   format: 'none' | undefined,
-  source = FILES['src/index.ts'],
+  source = FILES['src/index.ts'] ?? '',
 ): Promise<{ readonly result: CodemodResult; readonly calls: readonly string[]; dir: string }> {
   const sample = await project({ ...FILES, 'src/index.ts': source });
   await withBin(sample.dir, '#!/bin/sh\nexit 0\n');
