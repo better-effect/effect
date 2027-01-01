@@ -143,3 +143,15 @@ it('reads dependents using the reverse dependency endpoint, preserving open and 
     { number: 18, open: true, labels: [] },
   ]);
 });
+
+describe('review history feed', () => {
+  it('queries by edit time across pages and preserves the comment identity', async () => {
+    const { context, sent } = contextOf(() => linesOf(7, 2));
+    const rows = await value(githubIssues(context).changedComments('2026-12-18T08:00:00Z'));
+    expect(rows.map((row) => row.id)).toEqual([7, 8]);
+    expect(pathsOf(sent)).toEqual([
+      'repos/o/r/issues/comments?sort=updated&direction=asc&since=2026-12-18T08%3A00%3A00Z&per_page=100',
+    ]);
+    expect(sent[0]?.args).toContain('--paginate');
+  });
+});

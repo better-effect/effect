@@ -78,7 +78,24 @@ export interface JobSignals {
   readonly stalledAt: () => number | undefined;
 }
 
+export interface InitialOrder {
+  readonly issue: number;
+  readonly pull: number | undefined;
+  readonly revision: string;
+  readonly runId: string;
+  readonly started: number;
+  readonly stage: string;
+  readonly model: string;
+  readonly vendor: string;
+  readonly fingerprint: string | undefined;
+}
 export interface JobPassPorts {
+  readonly initialOrders?:
+    | ((
+        threads: ReadonlySet<number>,
+        mayGoOn: () => boolean,
+      ) => Op<readonly InitialOrder[], StateError>)
+    | undefined;
   readonly tracker: TrackerPort;
   readonly board: BoardSource['board'];
   readonly git: JobGit;

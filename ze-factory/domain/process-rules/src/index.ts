@@ -139,6 +139,6 @@ export {
   workLabelProblems,
 } from './label-catalog.ts';
 export type { LabelChange, LabelDefinition, RemoteLabel } from './label-catalog.ts';
-export { findingsOf } from './findings.ts';
+export { findingsOf, visibleLines as visibleFindingLines } from './findings.ts';
 export type { Finding, FindingEvent, FindingHistory } from './findings.ts';
 export { workLabelAdditions } from './work-labels.ts';

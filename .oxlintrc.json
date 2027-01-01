@@ -1212,6 +1212,7 @@
         "ze-factory/harnesses/opencode/src/**/*.ts",
         "ze-factory/jobs/heal/src/**/*.ts",
         "ze-factory/jobs/main-care/src/**/*.ts",
+        "ze-factory/jobs/review-learning/src/**/*.ts",
         "ze-factory/jobs/polish/src/**/*.ts",
         "ze-factory/jobs/pr-care/src/**/*.ts",
         "ze-factory/jobs/triage/src/**/*.ts",
