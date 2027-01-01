@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T160615Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 4 requests changes for two correctness bugs. Delegated array readers can leave a nested Option intact or delegate to a migrated generic kind union. All planned cases passed with the reconstructed edits, but 18 of 21 additional cases failed.",
+  "verification": "I compared the issue, previous verdicts and answers, DL-56 and SP-07 with migrate-option.ts, representation.ts, rewrites.ts, bridges.ts, both proposed modules and both specs. inputs/plan-base-check.txt exited 0 on 66df68c5 with no listed change. inputs/changed-lint.txt found zero issues in the two existing files. The saved patch exactly matches both planned specs. inputs/plan-proof.md confirms 87/127 lint and 16/16 CLI failures on main. For yield* Option.fromNullishOr(s) with s: string | null, OY-01 got autoBridge instead of fallbackShape and OY-30 lost the original call. I reconstructed all four source edits and the changeset. The director reports 127/127 and 16/16 passing in inputs/test-report-r1.md and 6 files, 0 findings in inputs/target-runs/r1-2-tools-changed-lint.log. The additional codemod spec had 6/21 failures on main and 18/21 with edits in inputs/test-report-r1-3.md and inputs/test-report-r1-4.md. The logs show TS2322 in 15 nested cases with edits and TS2488 in three generic alias cases on both runs. The three direct parameter controls pass on both. The proposed corrections have not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
