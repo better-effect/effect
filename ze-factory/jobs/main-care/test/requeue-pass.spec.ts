@@ -52,7 +52,9 @@ describe('the queue of a repaired pull request: unit tests generated from this B
     expect(postedIn(rig.tracker)).toHaveLength(3);
     expect(callsOf(rig.tracker, 'endedPullOf')).toStrictEqual([['issue-5']]);
     expect(rig.fetches).toStrictEqual(['origin']);
-    expect(callsOf(rig.tracker, 'issuesWithLabel')).toHaveLength(6);
+    const lookups = callsOf(rig.tracker, 'issuesWithLabel');
+    const countAndRetries = 1 + world.board.pulls.length;
+    expect(lookups).toHaveLength(2 * countAndRetries);
     expect(rig.ranges[0]).toBe(`origin/main...${sha(90)}`);
     expect(new Set(rig.clones)).toStrictEqual(new Set([SAMPLE_MAIN_CLONE]));
 

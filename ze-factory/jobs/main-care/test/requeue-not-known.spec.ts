@@ -225,6 +225,34 @@ describe('what the job does not know about a pull request: unit tests generated 
     }
   });
 
+  it('[RQS-32] a failed cause lookup after the diff, a lost issue or a lost second head stops just this attempt', async () => {
+    for (const read of ['labels', 'issue', 'head']) {
+      const rig = waitingKit(waitingSeed([ONE]));
+      const { tracker } = rig.ports;
+      let pulls = 0;
+      let losses = 0;
+      const lose = async () => {
+        losses += 1;
+        return Promise.resolve(err(outage()));
+      };
+      const lost: typeof tracker = {
+        ...tracker,
+        pull: (pr) => {
+          pulls += 1;
+          return read === 'head' && pulls === 2 ? lose : tracker.pull(pr);
+        },
+        issue: (number) => (read === 'issue' && number === 7 ? lose : tracker.issue(number)),
+        issuesWithLabel: (label, since) =>
+          read === 'labels' && pulls > 0 ? lose : tracker.issuesWithLabel(label, since),
+      };
+      const ports = { ...rig.ports, tracker: lost };
+      expect(await pass({ ...rig, ports })).toBe(`${QUIET}; 1 not read`);
+      expect([read, losses, writesIn(rig)]).toStrictEqual([read, 1, 0]);
+      expect(await pass(rig)).toBe(ONCE);
+      expect(queuedIn(rig)).toHaveLength(1);
+    }
+  });
+
   it('[RQS-26] an ejection that is older than the runs of 48 hours is not known (exceptional)', async () => {
     expect(await ran(waitingSeed([ONE]), { runs: [] })).toStrictEqual([`${NO_RUN}; 1 not read`, 0]);
   });
