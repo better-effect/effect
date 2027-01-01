@@ -13,7 +13,12 @@ import {
   removalFindings,
 } from './migrate-imports/edits.ts';
 import { planAdditions } from './migrate-imports/plan.ts';
-import { scanDeclarations, scanManualMembers, scanUnresolved } from './migrate-imports/scan.ts';
+import {
+  reserveGate,
+  scanDeclarations,
+  scanManualMembers,
+  scanUnresolved,
+} from './migrate-imports/scan.ts';
 import type { ReferenceIDs } from './migrate-imports/scan.ts';
 import {
   DEFAULT_IMPORT_STYLE,
@@ -41,6 +46,7 @@ function collectFindings(
 
   const deadDeclarations = scanDeclarations(sourceCode, body, findings, referenceIDs);
   const firstUse = scanUnresolved(sourceCode, bindings, findings, referenceIDs);
+  reserveGate(sourceCode, referenceIDs, bindings, firstUse);
   scanManualMembers(context, referenceIDs, bindings, findings);
   reexportFindings(program, findings);
 

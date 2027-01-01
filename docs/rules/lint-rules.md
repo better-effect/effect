@@ -264,6 +264,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Pass a number and, for a fallback, `{ orElse }`; see `#timeout`
 - A forked fiber is a child of a `scope`
   - Fix: Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`
+- A latch is a gate with plain methods, where only the wait is async
+  - Fix: Write `gate({ startOpen })`, call its methods directly, and wait with `await g.wait({ signal })`; see `#concurrency`
+- This file has no import that selects the source of `gate`
+  - Fix: Run `migrate-imports` with `migrate-concurrency` to add `gate` in the configured style before rewriting the latch
+- The latch `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}
+  - Fix: Rewrite each use of `{{name}}` by hand with `gate` from `@better-effect/sync`; see `#concurrency`
 - The `orElse` fallback is not a plain value
   - Fix: Rewrite it by hand as `() => value`; see `#timeout`
 - This timeout has a shape without an automatic rewrite
