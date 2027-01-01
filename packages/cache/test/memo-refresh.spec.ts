@@ -69,16 +69,18 @@ function after(how: (typeof WRITES)[number]) {
 }
 
 describe('cache/memo refresh', () => {
-  it('[B-Cache-coreconc01-08] a set value survives the end of an older load or refresh', async () => {
-    for (const older of ['call', 'refresh'] as const) {
+  it('[B-Cache-coreconc01-08][regression] a set value survives the end of an older load or refresh', async () => {
+    for (const older of OLDER_LOADS) {
       for (const ending of ENDINGS) {
         const source = held();
         const m = memo(source.factory, {
           key: id,
+          inFlight: older === 'separate call' ? 'separate' : 'share',
           ttl: (result) => (result.kind === 'ok' && result.value === 'zero' ? 0 : MINUTE),
         });
-        const pending = start(older === 'call' ? m('a') : m.refresh('a'));
+        const pending = start(older === 'refresh' ? m.refresh('a') : m('a'));
         await flush();
+        expect(source.loads).toStrictEqual(['a']);
         m.set('a', 'written');
         if (ending === 'aborted') pending.abort('gone');
         else {
