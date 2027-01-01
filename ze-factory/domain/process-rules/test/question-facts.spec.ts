@@ -66,6 +66,15 @@ describe('trusted questions and their replies', () => {
       1, 1, 1, 1, 0, 0, 0,
     ]);
   });
+  it('requires owner attribution in the answer header', () => {
+    for (const text of [
+      'ANSWER Q440 (not owner, x): A.',
+      'ANSWER Q440 (worker, owner, x): A.',
+      'ANSWER Q440 (worker): example (owner, x): A.',
+    ]) {
+      expect(questionFactsOf([said(text)]).replies).toEqual([]);
+    }
+  });
   it('[QLF-04] Never counts in prose and headings, outside fences', () => {
     for (const line of ['person-acts', '`weakens-a-check`', 'something-new']) {
       expect(askOf(`## Q1: x\r\n\r\nNever: ${line}\r\n`)?.never).toBe(line);
