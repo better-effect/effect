@@ -72,7 +72,12 @@ describe('label provenance when filing a follow-up', () => {
       body: c.body.replace(' minor |', ' critical |'),
     }));
     const target = sampleIssue({ number: 76, title: 'Changed', body: files['item.md'] });
-    for (const patch of [{ comments: [] }, { comments: critical }, { otherIssues: [target] }]) {
+    for (const patch of [
+      { comments: [] },
+      { comments: critical },
+      { otherIssues: [target] },
+      { otherIssues: [{ ...target, state: 'closed' as const }] },
+    ]) {
       const bench = seedBench({ ...seed, ...patch });
       const end = await runBench(bench, files);
       expect(end.kind).not.toBe('done');

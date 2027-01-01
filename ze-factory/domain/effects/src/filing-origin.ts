@@ -92,7 +92,11 @@ export function checkOtherClaims(tracker: IssueTrackerPort, body: string, issue:
   return op<{ errors: TrackerError }>('existing-finding')(async (ctx) => {
     const id = findingId(body, issue);
     if (id === undefined) return;
-    const refs = await ctx.use(tracker.search(`"Finding: ${id}" in:body`));
+    const query = `"Finding: ${id}" in:body`;
+    const refs = [
+      ...(await ctx.use(tracker.search(`${query} is:open`))),
+      ...(await ctx.use(tracker.search(`${query} is:closed`))),
+    ];
     const targets: number[] = [];
     for (const ref of refs) {
       if (ref.number === issue) continue;
