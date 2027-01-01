@@ -480,7 +480,13 @@ export const runPlan = (
 ): Op<PlanResult> =>
   op('runPlan')(async (ctx): Promise<PlanResult> => {
     const snapshot = await ctx.use(
-      settle(op('snapshotPlanInputs')(() => Promise.resolve(snapshotPlanInputs(options, context)))),
+      settle(
+        op('snapshotPlanInputs')(async () => {
+          const inputs = snapshotPlanInputs(options, context);
+          await Promise.resolve();
+          return inputs;
+        }),
+      ),
     );
     if (snapshot.kind !== 'ok') return copyFailure(undefined, causeOf(snapshot));
     const { signal, savedContext, saved } = snapshot.value;
