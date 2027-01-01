@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20270101T095352Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "answer-review-findings",
+  "summary": "The WP-11 fix preserves the approved first-seen result and rejects last-occurrence deduplication, but red-proof requires the changed regression case itself to fail. The gate conflict needs a process follow-up.",
+  "cause": "gate not mine: red-proof: the review requires WP-11 to pass for the correct first-seen selector and fail for last-occurrence deduplication, while red-proof reports the changed spec passes on stubs or fails only in old cases. The work order disallows another unchanged-source result.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "red-proof-followup",
+      "title": "Red proof handling for review-only regression refinements",
+      "bodyFile": "bodies/red-proof-regression-conflict.md",
+      "labels": ["system-change", "priority:P2"]
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": { "fromEffect": "red-proof-followup" }
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-red.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/questions/a-gate-failure.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": []
+  }
+}
