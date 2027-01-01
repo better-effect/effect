@@ -1,87 +1,34 @@
 import { basename, dirname, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { GitError, REQUEST_BRANCH_WORDS, WIP_BRANCH_WORDS } from '@better-effect/zf-model';
+import { GitError } from '@better-effect/zf-model';
 import type {
-  ChangedPath,
   CommitFacts,
-  CommitRange,
-  ConfigFinding,
   GitPort,
-  BranchCount,
-  LocalBranch,
-  MergeCheck,
   MergeMode,
-  MergedCommit,
-  TreeCommit,
-  RemovedBranch,
-  ProcessEntry,
   ShaPush,
-  WorktreeAdd,
   WorktreeEntry,
 } from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
 import type { Call } from './fake-bench.ts';
+import {
+  FAKE_SHA,
+  FAKE_TREE,
+  FAKE_KEPT,
+  FAKE_SNAPSHOT,
+  branchOfRef,
+  REF_PATTERN,
+  listKey,
+  SHA_FORM,
+  refused,
+  moveKeyed,
+  refInvalid,
+  gitRefs,
+} from './fake-git-seed.ts';
+import type { GitSeed } from './fake-git-seed.ts';
 
-export const FAKE_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-export const FAKE_TREE = 'cccccccccccccccccccccccccccccccccccccccc';
-export const FAKE_KEPT = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
-export const FAKE_SNAPSHOT = 'dddddddddddddddddddddddddddddddddddddddd';
-
-export interface GitSeed {
-  readonly head?: string;
-  readonly status?: readonly string[];
-  readonly branches?: Readonly<Record<string, LocalBranch>>;
-  readonly remote?: Readonly<Record<string, string>>;
-  readonly worktrees?: readonly WorktreeEntry[];
-  readonly files?: Readonly<Record<string, string>>;
-  readonly commonDir?: string;
-  readonly changed?: readonly string[];
-  readonly changedBy?: Readonly<Record<string, readonly string[]>>;
-  readonly processes?: Readonly<Record<string, readonly ProcessEntry[]>>;
-  readonly merge?: 'merged' | 'conflict';
-  readonly commits?: number;
-  readonly ranges?: Readonly<Record<string, number>>;
-  readonly heads?: Readonly<Record<string, string>>;
-  readonly mergeBases?: Readonly<Record<string, string>>;
-  readonly ignored?: Readonly<Record<string, readonly string[]>>;
-  readonly statuses?: Readonly<Record<string, readonly string[]>>;
-  readonly changedPaths?: Readonly<Record<string, readonly ChangedPath[]>>;
-  readonly stagedPaths?: readonly ChangedPath[];
-  readonly marks?: Readonly<Record<string, string>>;
-  readonly instances?: Readonly<Record<string, string>>;
-  readonly logs?: Readonly<Record<string, readonly string[]>>;
-  readonly own?: readonly string[];
-  readonly diff?: string;
-  readonly strayStatuses?: readonly string[];
-  readonly ignoredFiles?: readonly string[];
-  readonly diffCached?: string | readonly string[];
-  readonly diffWorking?: string | readonly string[];
-  readonly operation?: string;
-  readonly operations?: Readonly<Record<string, string>>;
-  readonly rawCached?: string;
-  readonly rawReal?: string;
-  readonly entries?: string;
-  readonly tags?: string;
-  readonly hashes?: Readonly<Record<string, string>>;
-  readonly nested?: Readonly<Record<string, readonly string[]>>;
-  readonly attributes?: Readonly<Record<string, string>>;
-  readonly config?: Readonly<Record<string, string>>;
-  readonly admins?: Readonly<Record<string, string | null>>;
-  readonly gitFiles?: Readonly<Record<string, string>>;
-  readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
-  readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
-  readonly treeCommit?: TreeCommit;
-  readonly kept?: readonly string[];
-  readonly snapshot?: CommitFacts;
-  readonly commitFacts?: Readonly<Record<string, CommitFacts>>;
-  readonly branchCounts?: Readonly<Record<string, BranchCount>>;
-  readonly mergedBranches?: readonly RemovedBranch[];
-  readonly commitLists?: Readonly<Record<string, readonly string[]>>;
-  readonly parents?: Readonly<Record<string, readonly string[]>>;
-  readonly known?: readonly string[];
-  readonly configFindings?: Readonly<Record<string, readonly ConfigFinding[]>>;
-}
+export { FAKE_SHA, FAKE_TREE, FAKE_KEPT, FAKE_SNAPSHOT };
+export type { GitSeed };
 
 export const RAW_OLD_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const RAW_NEW_SHA = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -110,40 +57,6 @@ export interface FakeGit extends GitPort {
   failNext: (method: keyof GitPort, stderr: string, message?: string) => void;
 }
 
-const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
-const RUNNER_REF: Readonly<RegExp> = Object.freeze(
-  new RegExp(
-    `^refs/heads/(claim/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS}|${WIP_BRANCH_WORDS})$`,
-    'u',
-  ),
-);
-function branchOfRef(ref: string): string | undefined {
-  return RUNNER_REF.exec(ref)?.[1];
-}
-const REF_PATTERN = Object.freeze(/^refs\/[\w./*-]+$/u);
-const PARENT_REF = Object.freeze(/^(.+)\^([1-9])$/u);
-
-function listKey(cwd: string, range: CommitRange): string {
-  return `${cwd}|${range.include}|${range.exclude.join(',')}|${String(range.noMerges)}`;
-}
-
-const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
-
-function refused(message: string, args: readonly string[]): OpResult<never, GitError> {
-  return err(new GitError({ message, args: [...args], stderr: '' }));
-}
-
-function moveKeyed(map: Map<string, string>, from: string, to: string): void {
-  const value = map.get(from);
-  if (value === undefined) return;
-  map.delete(from);
-  map.set(to, value);
-}
-
-function refInvalid(ref: string): boolean {
-  return ref === '' || ref.startsWith('-');
-}
-
 export function fakeGit(seed: GitSeed = {}): FakeGit {
   const b = bench<keyof GitPort, GitError>();
   const shaPushes: ShaPush[] = [];
@@ -168,39 +81,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   };
   const done = ok(undefined);
   const gitFiles = new Map<string, string>(Object.entries(seed.gitFiles ?? {}));
-  const named = (ref: string): string | undefined =>
-    remote.get(ref) ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
-  const shaOf = (ref: string): string | undefined => {
-    if (NOT_A_COMMIT.test(ref)) return undefined;
-    const parent = PARENT_REF.exec(ref);
-    if (parent === null) return named(ref);
-    const [, from = '', at = '1'] = parent;
-    return seed.parents?.[named(from) ?? from]?.[Number(at) - 1];
-  };
-  const treeFor = (input: WorktreeAdd): WorktreeEntry => {
-    switch (input.kind) {
-      case 'new-branch':
-        return { path: input.path, head: shaOf(input.base) ?? head, branch: input.branch };
-      case 'branch':
-        return {
-          path: input.path,
-          head: seed.branches?.[input.branch]?.sha ?? head,
-          branch: input.branch,
-        };
-      case 'detached':
-        return {
-          path: input.path,
-          head:
-            shaOf(input.commitish) ??
-            (/^[0-9a-f]{40}$/u.test(input.commitish) ? input.commitish : head),
-          branch: undefined,
-        };
-      default:
-        return input satisfies never;
-    }
-  };
-  const unknownSha = (ref: string): boolean =>
-    seed.known !== undefined && SHA_FORM.test(ref) && !seed.known.includes(ref);
+  const { shaOf, treeFor, unknownSha } = gitRefs(seed, remote, () => head);
   const mergeOf = (): OpResult<'merged' | 'conflict', GitError> => ok(seed.merge ?? 'merged');
   return {
     calls: b.calls,
