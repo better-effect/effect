@@ -1,10 +1,17 @@
 import { join, posix, relative, sep } from 'node:path';
 import { NamedError, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { byoAreaOf } from './byo-packages.ts';
 import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
 import { isEffectPackage } from './check/package-json.ts';
-import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
-import { isZodSpecifier, PACKAGE_JSON, VITEST_RANGE, ZOD_RANGE } from './deps-types.ts';
+import type {
+  ByoKept,
+  DependencyOutcome,
+  DependencyPlan,
+  DepSource,
+  UsedImport,
+} from './deps-types.ts';
+import { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, TOOLING_BINARIES } from './tooling-cleanup.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
@@ -24,8 +31,6 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
 
 const SCOPE_PREFIX = '@better-effect/';
 const KIT_PACKAGE = '@better-effect/kit';
-const RUNNER_PLUGIN = '@effect/vitest';
-const RUNNER = 'vitest';
 
 export const THIRD_PARTY_ADDITIONS: Readonly<Record<string, string>> = Object.freeze({
   zod: ZOD_RANGE,
@@ -168,7 +173,7 @@ function additionChanges(
   ];
 }
 
-const DECLARING_FIELDS = Object.freeze([
+const ZOD_DECLARING_FIELDS = Object.freeze([
   'dependencies',
   'devDependencies',
   'peerDependencies',
@@ -183,10 +188,14 @@ function majorOf(spec: string): number | undefined {
 function planZod(
   project: ProjectInfo,
   usedImports: readonly UsedImport[],
-): { readonly changes: DependencyChange[]; readonly notes: string[] } {
+): {
+  readonly changes: DependencyChange[];
+  readonly notes: string[];
+  readonly byo?: readonly ByoKept[];
+} {
   const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
   if (zodImports.length === 0) return { changes: [], notes: [] };
-  const existing = DECLARING_FIELDS.flatMap((field) =>
+  const existing = ZOD_DECLARING_FIELDS.flatMap((field) =>
     entriesOf(project.packageJSON, field).filter(([name]) => name === 'zod'),
   );
   const first = existing[0];
@@ -198,28 +207,15 @@ function planZod(
             `deps: zod ${first[1]} is kept, but the migrated schemas need zod ^4.1.0 (the peer range of \`@better-effect/schema\`); upgrade zod`,
           ]
         : [];
-    return { changes: [], notes };
+    const area = byoAreaOf('zod');
+    return {
+      changes: [],
+      notes,
+      ...(area === undefined ? {} : { byo: [{ area, name: 'zod', version: first[1] }] }),
+    };
   }
   const field = zodImports.some((used) => used.production) ? 'dependencies' : 'devDependencies';
   return { changes: [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }], notes: [] };
-}
-
-function planRunner(
-  project: ProjectInfo,
-  changes: readonly DependencyChange[],
-): DependencyChange[] {
-  const removesPlugin = changes.some(
-    (change) =>
-      change.name === RUNNER_PLUGIN &&
-      change.action === 'removed' &&
-      DECLARING_FIELDS.some((field) => field === change.field),
-  );
-  const isDeclared = DECLARING_FIELDS.some((field) =>
-    entriesOf(project.packageJSON, field).some(([name]) => name === RUNNER),
-  );
-  return removesPlugin && !isDeclared
-    ? [{ name: RUNNER, field: 'devDependencies', action: 'added', spec: VITEST_RANGE }]
-    : [];
 }
 
 function packageAdditions(
@@ -252,7 +248,6 @@ export function planDependencies(
   changes.push(...packageAdditions(project, source, production));
   const zod = planZod(project, usedImports);
   changes.push(...zod.changes);
-  changes.push(...planRunner(project, changes));
   const cleanup = planToolingCleanup(project, changes);
   return {
     packageJsonPath: PACKAGE_JSON,
@@ -261,6 +256,7 @@ export function planDependencies(
     ...(kept.size === 0 ? {} : { kept: [...kept].toSorted() }),
     ...cleanup,
     ...(zod.notes.length === 0 ? {} : { notes: zod.notes }),
+    ...(zod.byo === undefined ? {} : { byo: zod.byo }),
   };
 }
 
