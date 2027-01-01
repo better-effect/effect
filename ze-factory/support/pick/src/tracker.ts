@@ -44,8 +44,6 @@ import {
   toPull,
 } from './tracker-rows.ts';
 
-export { COMMENT_FIELDS, ISSUE_FIELDS, PULL_FIELDS, toPull } from './tracker-rows.ts';
-
 function withHeads(
   repository: string,
   pulls: readonly PullRequest[],
@@ -268,9 +266,8 @@ export function trackerDetails(
   };
   const noComments = op('no-comments')(async () => Promise.resolve<readonly Comment[]>([]));
   const availableComments = (item: number, fresh: boolean) =>
-    orElse(
-      map(commentsOf(item, fresh), (found) => found as readonly Comment[] | undefined),
-      () => op('unavailable-comments')(async () => Promise.resolve(undefined)),
+    orElse(commentsOf(item, fresh), () =>
+      op('unavailable-comments')(async () => Promise.resolve(undefined)),
     );
   return {
     knownBlockers,
