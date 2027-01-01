@@ -12,7 +12,7 @@ import { vendorOf } from './vendors.ts';
 import type { Blocker, Candidate, Details, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
 import { AUTHOR_MARKERS, approvedOpen, verdictAfter, withdrawnAfter } from './approved-open.ts';
-import { REVIEW_CATEGORIES } from './categories.ts';
+import { REVIEW_CATEGORIES, stageOf } from './categories.ts';
 import { conflictedAmong } from './choose-warm.ts';
 import { newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
@@ -27,13 +27,25 @@ export function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
 }
 
-export function reviewedBefore(
-  candidate: Candidate,
+export function stagesOf(state: string): readonly string[] {
+  const categories = REVIEW_CATEGORIES.get(state) ?? [];
+  return [state, ...categories.map((category) => stageOf(state, category))];
+}
+
+export function countedVerdicts(
   markers: readonly Marker[],
-  worker: Worker,
-): boolean {
-  const stages = new Set([candidate.state, baseState(candidate.state)]);
-  const verdicts = [...stages].flatMap((stage) => verdictsOfStage(markers, stage));
+  worker: Worker | undefined,
+): readonly Marker[] {
+  if (worker?.sameVendorAllowed === true) return markers;
+  return markers.filter(
+    (marker) => marker.word !== 'VERDICT' || marker.fields.get('independence') !== 'waived',
+  );
+}
+
+function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
+  const counted = countedVerdicts(markers, worker);
+  const stages = stagesOf(baseState(candidate.state));
+  const verdicts = stages.flatMap((stage) => verdictsOfStage(counted, stage));
   return (
     lateRound(verdicts.length) && verdicts.some((verdict) => sameWorker(verdict.reviewer, worker))
   );
