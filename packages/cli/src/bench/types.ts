@@ -5,13 +5,21 @@ export interface Worktree {
   readonly gitSha: string;
 }
 
+type BenchErrorCode =
+  | 'entry/missing'
+  | 'package/unreadable'
+  | 'script/missing'
+  | 'runner/unknown'
+  | 'build/failed'
+  | 'output/unreadable'
+  | 'typecheck/no-diagnostics';
+
 export class BenchError extends NamedError('BenchError')<{
-  readonly code: string;
-  readonly exitCode: 2 | 4 | 7;
+  readonly code: BenchErrorCode;
   readonly message: string;
 }> {
-  constructor(code: string, exitCode: 2 | 4 | 7, message: string) {
-    super({ code, exitCode, message });
+  constructor(code: BenchErrorCode, message: string) {
+    super({ code, message });
   }
 
   override toString(): string {

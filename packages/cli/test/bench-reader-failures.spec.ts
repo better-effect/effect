@@ -49,18 +49,17 @@ function readManifest(text: string): Fs['readText'] {
 }
 
 describe('cli/bench-reader-failures', () => {
-  it('[regression] a manifest read error includes its message', async () => {
+  it('a manifest read error includes its message', async () => {
     const { ports } = portsFor({
       readText: async () => await Promise.reject(new Error('disk gone')),
     });
     expect(await failureOf(ports)).toMatchObject({
       code: 'package/unreadable',
-      exitCode: 2,
       message: `${PACKAGE_PREFIX}disk gone`,
     });
   });
 
-  it('[regression] a plain string manifest rejection becomes the reason', async () => {
+  it('a plain string manifest rejection becomes the reason', async () => {
     const { ports } = portsFor({
       readText: async () => {
         const { promise, reject } = Promise.withResolvers<string>();
@@ -70,51 +69,47 @@ describe('cli/bench-reader-failures', () => {
     });
     expect(await failureOf(ports)).toMatchObject({
       code: 'package/unreadable',
-      exitCode: 2,
       message: `${PACKAGE_PREFIX}boom`,
     });
   });
 
-  it('[regression] invalid manifest JSON is reported as an unreadable package', async () => {
+  it('invalid manifest JSON is reported as an unreadable package', async () => {
     const { ports } = portsFor({ readText: readManifest('unreadable') });
     const error = await failureOf(ports);
-    expect(error).toMatchObject({ code: 'package/unreadable', exitCode: 2 });
+    expect(error).toMatchObject({ code: 'package/unreadable' });
     expect(error?.message.startsWith(PACKAGE_PREFIX)).toBe(true);
   });
 
-  it('[regression] a missing test script names its manifest', async () => {
+  it('a missing test script names its manifest', async () => {
     const { ports } = portsFor({ readText: readManifest('{"scripts":{}}') });
     expect(await failureOf(ports)).toMatchObject({
       code: 'script/missing',
-      exitCode: 2,
       message: '/work/side/package.json has no `test` script',
     });
   });
 
-  it('[regression] an unknown runner lists the known runners', async () => {
+  it('an unknown runner lists the known runners', async () => {
     const { ports } = portsFor({ readText: readManifest('{"scripts":{"test":"echo none"}}') });
     expect(await failureOf(ports)).toMatchObject({
       code: 'runner/unknown',
-      exitCode: 2,
       message:
         'the test script `echo none` does not name a known runner (rstest, vitest, jest, node --test, mocha)',
     });
   });
 
-  it('[regression] unreadable vitest output reports its exit code and trimmed stderr', async () => {
+  it('unreadable vitest output keeps the child process status and trimmed stderr', async () => {
     const { ports } = portsFor({
       readText: readManifest(VITEST_MANIFEST),
       outputs: [{ code: 3, stdout: 'no braces here', stderr: '  warning: slow  ' }],
     });
     expect(await failureOf(ports)).toMatchObject({
       code: 'output/unreadable',
-      exitCode: 7,
       message:
         'cannot read the vitest result (exit 3): no JSON object in the output; warning: slow',
     });
   });
 
-  it('[regression] unreadable output includes at most 300 stderr characters', async () => {
+  it('unreadable output includes at most 300 stderr characters', async () => {
     const prefix = '1234567890'.repeat(30);
     const { ports } = portsFor({
       readText: readManifest(VITEST_MANIFEST),
@@ -125,7 +120,7 @@ describe('cli/bench-reader-failures', () => {
     );
   });
 
-  it('[regression] a JSON array is rejected as a non-object vitest result', async () => {
+  it('a JSON array is rejected as a non-object vitest result', async () => {
     const { ports } = portsFor({
       readText: readManifest(VITEST_MANIFEST),
       outputs: [{ code: 0, stdout: '[1,2]', stderr: '' }],
@@ -135,7 +130,7 @@ describe('cli/bench-reader-failures', () => {
     );
   });
 
-  it('[regression] plain node test output reports the absence of TAP lines', async () => {
+  it('plain node test output reports the absence of TAP lines', async () => {
     const { ports } = portsFor({
       readText: readManifest('{"scripts":{"test":"node --test"}}'),
       outputs: [{ code: 0, stdout: 'plain text', stderr: '' }],
@@ -145,19 +140,19 @@ describe('cli/bench-reader-failures', () => {
     );
   });
 
-  it('[regression] invalid embedded JSON preserves the parser reason', async () => {
+  it('invalid embedded JSON preserves the parser reason', async () => {
     const { ports } = portsFor({
       readText: readManifest(VITEST_MANIFEST),
       outputs: [{ code: 0, stdout: 'log {not json} end', stderr: '' }],
     });
     const error = await failureOf(ports);
-    expect(error).toMatchObject({ code: 'output/unreadable', exitCode: 7 });
+    expect(error).toMatchObject({ code: 'output/unreadable' });
     expect(error?.message).toBe(
       "cannot read the vitest result (exit 0): Expected property name or '}' in JSON at position 1 (line 1 column 2); ",
     );
   });
 
-  it('[regression] an unreadable second run prevents the third run', async () => {
+  it('an unreadable second run prevents the third run', async () => {
     const { ports, calls } = portsFor({
       readText: readManifest(VITEST_MANIFEST),
       outputs: [
@@ -176,7 +171,7 @@ describe('cli/bench-reader-failures', () => {
     expect(empty).toThrow(/^series needs at least one value$/);
   });
 
-  it('[regression] missing compiler diagnostics throws a BenchError synchronously', () => {
+  it('missing compiler diagnostics throws a BenchError synchronously', () => {
     const missing = () => parseExtendedDiagnostics('compiler output');
     expect(missing).toThrow(BenchError);
     expect(missing).toThrow(/^the compiler output has no --extendedDiagnostics block$/);
