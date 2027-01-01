@@ -13,8 +13,13 @@ function noteFailure(run: Run, outcome: FormatOutcome): void {
   if (!run.notes.includes(note)) run.notes.push(note);
 }
 
+function skipsFormat(run: Run): boolean {
+  return run.options.plan !== undefined;
+}
+
 const formatPresent = (run: Run, files: Iterable<string>): Op<void> =>
   op('formatPresent')(async (ctx): Promise<void> => {
+    if (skipsFormat(run)) return;
     const present: string[] = [];
     for (const file of files) {
       if (await run.ports.fs.exists(join(run.cwd, file))) present.push(file);
@@ -41,12 +46,14 @@ export const formatPolished = (run: Run, result: PolishResult): Op<void> =>
 
 export const formatReports = (run: Run): Op<void> =>
   op('formatReports')(async (ctx): Promise<void> => {
+    if (skipsFormat(run)) return;
     const reports = ['report.json', 'report.md'].map((name) => join(run.reportRoot, name));
     noteFailure(run, await ctx.use(formatFiles(run.cwd, reports, run.ports)));
   });
 
 export const formatRecord = (run: Run): Op<void> =>
   op('formatRecord')(async (ctx): Promise<void> => {
+    if (skipsFormat(run)) return;
     const files = [join(run.reportRoot, 'upgrade.json')];
     if (run.harness !== undefined) files.push(join(run.reportRoot, 'harness.json'));
     await ctx.use(formatFiles(run.cwd, files, run.ports));

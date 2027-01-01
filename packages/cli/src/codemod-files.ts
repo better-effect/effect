@@ -8,6 +8,7 @@ import type { Ports } from './ports.ts';
 import { readOrEmpty, textReadOf } from './project.ts';
 import type { MissingOptionCounts } from './report-model.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
+import type { CodemodFormat } from './codemod.ts';
 import type { FormatOutcome } from './tidy.ts';
 import type { IdempotentMark } from './types.ts';
 
@@ -15,6 +16,7 @@ export const tidyChanged = (
   cwd: string,
   files: readonly string[],
   ports: Ports,
+  format: CodemodFormat,
   fail: (file: string, cause: unknown) => void,
 ): Op<FormatOutcome> =>
   op('tidyChanged')(async (ctx): Promise<FormatOutcome> => {
@@ -33,6 +35,7 @@ export const tidyChanged = (
       if (merge.kind === 'ok') tidied.push(file);
       else fail(file, causeOf(merge));
     }
+    if (format === 'none') return { formatter: 'none' };
     return ctx.use(formatFiles(cwd, tidied, ports));
   });
 
