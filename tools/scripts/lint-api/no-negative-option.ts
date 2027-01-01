@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { isOwnDeclaration } from '../lint-api-members.ts';
 import { isHidden, publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { PublicEntryExport } from '../lint-api-symbols.ts';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
@@ -54,15 +55,10 @@ interface Walk {
   readonly keepVariants: boolean;
 }
 
-function isOurs(program: ts.Program, node: ts.Node): boolean {
-  const source = node.getSourceFile();
-  return !program.isSourceFileDefaultLibrary(source) && !source.fileName.includes('/node_modules/');
-}
-
 function ownName(program: ts.Program, type: ts.Type): string | undefined {
   const symbol = type.aliasSymbol ?? type.getSymbol();
   if (symbol === undefined || symbol.name.startsWith(INTERNAL_NAME_PREFIX)) return undefined;
-  const ours = (symbol.declarations ?? []).some((node) => isOurs(program, node));
+  const ours = (symbol.declarations ?? []).some((node) => isOwnDeclaration(program, node));
   return ours ? symbol.name : undefined;
 }
 
@@ -90,7 +86,9 @@ function parameterTypes(
 
 function isOpenMember(program: ts.Program, member: ts.Symbol): boolean {
   if (member.name.startsWith(INTERNAL_NAME_PREFIX)) return false;
-  return (member.declarations ?? []).some((node) => isOurs(program, node) && !isHidden(node));
+  return (member.declarations ?? []).some(
+    (node) => isOwnDeclaration(program, node) && !isHidden(node),
+  );
 }
 
 function methodTypes(walk: Walk, owner: ts.Type, ownerName: string): readonly OptionsType[] {
@@ -139,7 +137,8 @@ function partsOf(type: ts.Type): readonly ts.Type[] {
 
 function countedDeclaration(program: ts.Program, member: ts.Symbol): ts.Declaration | undefined {
   return member.declarations?.find(
-    (node) => PROPERTY_KINDS.includes(node.kind) && isOurs(program, node) && !isHidden(node),
+    (node) =>
+      PROPERTY_KINDS.includes(node.kind) && isOwnDeclaration(program, node) && !isHidden(node),
   );
 }
 
