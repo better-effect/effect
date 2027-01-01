@@ -99,10 +99,10 @@ const noRewrite = (member: string): string => `\`${member}\` has no automatic re
 function nameOf(node: NodeRecord): string {
   if (node['type'] === 'Identifier' && typeof node['name'] === 'string') return node['name'];
   if (node['type'] === 'ThisExpression') return 'this';
-  return node['type'] === 'MemberExpression' ? memberName(node) : '';
+  return node['type'] === 'MemberExpression' ? memberPathName(node) : '';
 }
 
-function memberName(node: NodeRecord): string {
+function memberPathName(node: NodeRecord): string {
   if (node['computed'] === true) return '';
   const object = node['object'];
   const property = node['property'];
