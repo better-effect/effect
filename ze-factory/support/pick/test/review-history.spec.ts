@@ -172,7 +172,8 @@ describe('review history', () => {
   });
 
   it('[PHR-12][regression] only the latest vendor matters for a non-author (valid)', async () => {
-    const from = history([said(EARLY, FIRST), said(LATE, LAST)]);
+    const earlier = FIRST.replace('grok-4.6', LUNA.model);
+    const from = history([said(EARLY, earlier), said(LATE, LAST)]);
     expect((await chosen(PLAN, LUNA, from, 1))[0]?.state).toBe('plan-review:facts');
   });
 
