@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T160502Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 11: approved, no critical finding. The reported RED scope gap is answered: the source paths are in the default RED scope and have RED file blocks. Two notes for RED and GREEN: run the entry check on the complete backbone, and check the two schema stubs by hand. No new follow-up issue; #5976 exists.",
+  "verification": "Read, not run. The verdict body has a user scenario, the expected result and the evidence for each of the 13 criteria, and says which cases and gates were not run. inputs/plan-base-check.txt: exit 0, no listed file changed since 66df68c5. inputs/changed-lint.txt: exit 1, 12 files, 2 naming-convention findings in packages/kernel/src/named-error.ts, both covered by the plan. inputs/plan-proof.md: tools:changed-lint at 66df68c5 with inputs/plan-proof.patch, exit 0, 8 files, 0 findings; the patch matches the RED source blocks without the doc blocks. RED scope: isRedScopePath in tools/scripts/check-red-scope.ts and isSourcePath in tools/scripts/red-scope-stubs.ts accept the seven source paths before the red-files block is read. Code read at origin/main: outcome.ts, named-error.ts, types.ts and package.json of the kernel; decode.ts, internal.ts, parse-error.ts, index.ts, types.ts and airlocks/guard.ts of schema; node-child.ts, tools/rstest.config.ts and the kernel source loaders. Decisions read in D1.md: DL-183, DL-389, DL-390, DL-391, DL-513, DL-608. The GREEN counts in the verdict are measurements that the plan records at 8958ca9e; they were not repeated. The full check, api-report, doc-pages, doc-samples and pack:offline were not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
