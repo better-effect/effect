@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { panic, settleSync } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export interface ClonePair {
   readonly first: string;
@@ -37,10 +38,6 @@ const CONFIG_FILE = '.jscpd.json';
 const REPORT_FILE = 'jscpd-report.json';
 
 type JSONObject = Readonly<Record<string, unknown>>;
-
-function isRecord(value: unknown): value is JSONObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function baselineFreeConfig(root: string): JSONObject {
   const file = join(root, CONFIG_FILE);

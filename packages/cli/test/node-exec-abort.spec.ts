@@ -11,7 +11,7 @@ import { nodeExec, nodeFs, nodeGit } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
-import { hasFields, isBoolean, isNumber, isStringList, readJson } from './support/json-read.ts';
+import { hasFields, isBoolean, isNumber, isStringList, readJSON } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import { cleanupProjects, makeProject, readFileText } from './support/project.ts';
 import type { SignalExec, SignalGit, SignalOptions } from './support/signal-ports.ts';
@@ -266,7 +266,7 @@ async function abortedCodemod(
   return {
     ending,
     source: await readFileText(project, 'src/index.ts'),
-    written: readJson(text, isStored, 'upgrade.json'),
+    written: readJSON(text, isStored, 'upgrade.json'),
   };
 }
 

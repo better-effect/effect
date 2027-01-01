@@ -1,4 +1,5 @@
 import { ok } from 'node:assert/strict';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export type Family = 'zod' | 'zod-mini' | 'valibot';
 export type Target = 'draft-2020-12' | 'draft-07';
@@ -413,10 +414,6 @@ export const JSON_SCHEMA_FAMILIES: readonly Family[] = ['zod', 'zod-mini', 'vali
 export const JSON_SCHEMA_TARGETS: readonly Target[] = ['draft-2020-12', 'draft-07'];
 export const TO_JSON_SCHEMA_VERSION = '1.8.0';
 export const AJV_VERSION = '8.20.0';
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isFamily(value: unknown): value is Family {
   return value === 'zod' || value === 'zod-mini' || value === 'valibot';

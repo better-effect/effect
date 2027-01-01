@@ -12,7 +12,7 @@ import { DEFAULT_STAGES, upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { harnessResult } from './support/harness-result.ts';
-import { hasFields, isBoolean, isNumber, isStringList, readJson } from './support/json-read.ts';
+import { hasFields, isBoolean, isNumber, isStringList, readJSON } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import type { SignalExec, SignalExecOptions, SignalGit } from './support/signal-ports.ts';
 import {
@@ -176,7 +176,7 @@ const isStored = hasFields({
   notes: isStringList,
 });
 
-const stored = (w: FakeWorld) => readJson(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
+const stored = (w: FakeWorld) => readJSON(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
 
 function expectAbortRecord(w: FakeWorld): void {
   const written = stored(w);

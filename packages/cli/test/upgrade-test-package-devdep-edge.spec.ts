@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps-types.ts';
 import { usedImports } from '../src/upgrade/files.ts';
-import { isManifest, readJson } from './support/json-read.ts';
+import { isManifest, readJSON } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
   cleanupProjects,
@@ -49,7 +49,7 @@ async function manifestAfter(fields: Fields, production: boolean) {
   const used: readonly UsedImport[] = [{ specifier: TEST_PACKAGE, production }];
   const plan = planDependencies(project, used, REGISTRY, { install: false });
   await valueOfOp(applyDependencies(project, plan, realPorts));
-  return readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
+  return readJSON(await readFileText(dir, 'package.json'), isManifest, 'package.json');
 }
 
 afterAll(cleanupProjects);

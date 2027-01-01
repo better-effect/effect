@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { isRecord } from '@better-effect/kernel/guards';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { parseJsonText, readProjectFile } from '../src/airlocks/project-files.ts';
 import { BorderConfigError } from '../src/kit/border-config-error.ts';
@@ -13,9 +14,6 @@ const OTHER_FIELDS: readonly string[] = [
   'peerDependencies',
   'optionalDependencies',
 ];
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const namesIn = (manifest: unknown, field: string): readonly string[] => {
   const entries = isRecord(manifest) ? manifest[field] : undefined;
