@@ -48,7 +48,7 @@ const listed = async (port: ReturnType<typeof portOf>['port']) => {
   return done.kind === 'ok' ? done.value : [];
 };
 
-describe('issues with a label: unit tests generated from this BDD description: Given an in-memory gh that answers the open and the closed list, When the adapter reads a label, Then each open issue and each issue that closed since the time comes with its body, closing time and trust', () => {
+describe('issues with a label', () => {
   it('[ADTG-5264-6] open and closed rows decode with body, closing time and trust (valid)', async () => {
     const { port, seen } = portOf([row(1)], [closed(2, '2026-12-27T00:00:00Z')]);
     expect(await listed(port)).toStrictEqual([
