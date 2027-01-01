@@ -1,0 +1,46 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 222ms on 7343 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/cli/test/upgrade-lint-config-eslint.spec.ts:331:14 no-nested-ternary Do not nest ternary expressions.
+packages/cli/test/upgrade-lint-config-eslint.spec.ts:496:11 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+packages/cli/test/upgrade-lint-config-presets.spec.ts:529:11 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+packages/cli/test/upgrade-lint-config-presets.spec.ts:534:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/cli/test/upgrade-lint-config-presets.spec.ts:534:40 @typescript-eslint/no-unsafe-member-access Unsafe member access .toLowerCase on a type that cannot be resolved.
+packages/cli/test/upgrade-lint-config-presets.spec.ts:611:33 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/test/upgrade-lint-config-presets.spec.ts:611:33 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/test/upgrade-lint-config-presets.spec.ts:629:18 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/test/upgrade-lint-config-presets.spec.ts:629:18 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/test/upgrade-lint-config-presets.spec.ts:645:43 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/test/upgrade-lint-config-presets.spec.ts:645:43 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/test/upgrade-lint-config-presets.spec.ts:1033:44 @typescript-eslint/no-dynamic-delete Do not delete dynamically computed property keys.
+changed-lint: 20 files, 12 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      18.6s
+  Cache:             0/1 hit (0%)
+  Critical path:     18.6s (1 task)
+  Recoverable time:  <1ms
