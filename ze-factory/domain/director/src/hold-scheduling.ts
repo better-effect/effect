@@ -8,6 +8,7 @@ import {
   boundedEvidence,
   holdLifted,
   holdPolicyOf,
+  isCodeHarness,
   isoOf,
   messageOf,
   probeFailed,
@@ -28,7 +29,7 @@ import type {
 import { holdsOf, patchSlot, updateHolds } from '@better-effect/zf-state';
 import { ownProbe } from './hold-inspections.ts';
 import { heldMinutes, holdEvent } from './hold-report.ts';
-import { failedRunsCleared, keyOf } from './hold-state.ts';
+import { failedRunsCleared, keyOf, resumedSlot } from './hold-state.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import type { ProbeResult } from './steps.ts';
 import { providerWaiting } from './vendor-faults.ts';
@@ -98,14 +99,16 @@ function openSlot(context: LoopContext, record: HoldRecord): Op<void, StateError
     const { limits } = context.knowledge;
     const limit = record.cause === 'job-passes' ? limits.failedPasses : limits.failedRuns.slotInRow;
     await task.use(
-      patchSlot(context.cell, slot, (held) => ({
-        ...held,
-        ...halfOpen(held, record.cause, limit),
-        session:
-          held.session.state === 'needs-person'
-            ? { ...held.session, state: 'cleared' }
-            : held.session,
-      })),
+      patchSlot(context.cell, slot, (held) =>
+        resumedSlot(context, {
+          ...held,
+          ...halfOpen(held, record.cause, limit),
+          session:
+            held.session.state === 'needs-person'
+              ? { ...held.session, state: 'cleared' }
+              : held.session,
+        }),
+      ),
     );
   });
 }
@@ -176,7 +179,22 @@ export function probeAll(
         quiet: true,
       });
     }
-    for (const record of due) await task.use(probeOne(context, memory, record, now));
+    for (const record of due) {
+      const previous = context.cell
+        .get()
+        .slots.find((slot) => record.scope === `slot:${slot.slot}`);
+      await task.use(probeOne(context, memory, record, now));
+      if (previous === undefined || previous.terminal === null || previous.role === 'worker')
+        continue;
+      const live = context.cell.get().slots.find((slot) => slot.slot === previous.slot);
+      if (live?.terminal === null && isCodeHarness(live.harness)) {
+        context.deps.log.event({
+          slot: previous.slot,
+          event: 'terminal-left',
+          detail: { terminal: previous.terminal.name },
+        });
+      }
+    }
   });
 }
 

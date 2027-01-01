@@ -2,10 +2,11 @@ import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CHECK_LIMIT_MS, messageOf } from '@better-effect/zf-model';
-import type { HoldCause, HoldRecord, StateError } from '@better-effect/zf-model';
+import type { DirectorState, HoldCause, HoldRecord, StateError } from '@better-effect/zf-model';
 import { holdsOf, unparkSlot } from '@better-effect/zf-state';
 import { showsDialog } from '@better-effect/zf-sessions';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { resumedSlot } from './hold-state.ts';
 import { jobsOfPlan, poolPlanOf } from './pool-plan.ts';
 import type { ProbeResult } from './steps.ts';
 
@@ -107,13 +108,21 @@ function screenOf(context: LoopContext, slot: string): Op<Screen | undefined> {
   });
 }
 
+function resumeSlot(
+  context: LoopContext,
+  slot: string,
+  session: 'not-started' | 'cleared',
+): Op<DirectorState, StateError> {
+  return unparkSlot(context.cell, { slot, session, resume: (live) => resumedSlot(context, live) });
+}
+
 function screenProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, StateError> {
   return op<{ errors: StateError }>('holds-screen-probe')(async (task) => {
     const slot = slotOf(record);
     const screen = await task.use(screenOf(context, slot));
     if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
     if (!screen.gone) return { kind: 'failed', evidence: screen.line };
-    await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
+    await task.use(resumeSlot(context, slot, 'not-started'));
     return { kind: 'passed' };
   });
 }
@@ -131,7 +140,7 @@ function leftOutProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult,
         evidence: `${plugin.id} login is ${kind.kind === 'ok' ? kind.value : 'not readable'}`,
       };
     }
-    await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
+    await task.use(resumeSlot(context, slot, 'not-started'));
     return { kind: 'passed' };
   });
 }
@@ -169,7 +178,7 @@ function exitProbe(
     if (ended === 'needs-person' || ended === 'deferred') {
       return { kind: 'failed', evidence: 'the harness does not exit' };
     }
-    await task.use(unparkSlot(context.cell, { slot, session: 'cleared' }));
+    await task.use(resumeSlot(context, slot, 'cleared'));
     return { kind: 'passed' };
   });
 }

@@ -35,12 +35,15 @@ function sessionSet(
   state: DirectorState,
   slot: string,
   patch: Partial<SlotRecord['session']>,
+  resume?: (record: SlotRecord) => SlotRecord,
 ): DirectorState {
   return {
     ...state,
-    slots: state.slots.map((record) =>
-      record.slot === slot ? { ...record, session: { ...record.session, ...patch } } : record,
-    ),
+    slots: state.slots.map((record) => {
+      if (record.slot !== slot) return record;
+      const next = { ...record, session: { ...record.session, ...patch } };
+      return resume === undefined ? next : resume(next);
+    }),
   };
 }
 
@@ -70,7 +73,11 @@ export function parkSlot(
 
 export function unparkSlot(
   cell: StateCell,
-  input: { readonly slot: string; readonly session: 'not-started' | 'cleared' },
+  input: {
+    readonly slot: string;
+    readonly session: 'not-started' | 'cleared';
+    readonly resume?: (record: SlotRecord) => SlotRecord;
+  },
 ): Op<DirectorState, StateError> {
   return cell.update((state) => {
     const scope = `slot:${input.slot}`;
@@ -79,6 +86,6 @@ export function unparkSlot(
         ? { state: 'cleared' as const }
         : { state: 'not-started' as const, clearedAt: null, startedIn: null };
     const holds = holdsOf(state).filter((record) => record.scope !== scope);
-    return sessionSet({ ...state, holds }, input.slot, patch);
+    return sessionSet({ ...state, holds }, input.slot, patch, input.resume);
   });
 }
