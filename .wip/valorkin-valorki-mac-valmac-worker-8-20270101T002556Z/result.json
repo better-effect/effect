@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T002556Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Request changes on #5863 at 6d5e4f461e. Ten coverage findings and one naming note. The tests can miss lost concurrent edits, stale package data, incomplete manual setup and skipped writes. All fixes fit the approved RED paths. No freeze.",
+  "verification": "Read the approved issue, diff, nine changed specs, helpers, plan proof and CI 53061202343. inputs/test-report.md sections 1–9 at 6d5e4f461e and 10–18 merged with main each show 168 tests, 62 identical failures (54 AssertionError, 8 NotImplemented). No merge-only failure. CLI, lint and tools excerpts show expected RED failures. Scope skipped stub validation, so I inspected the source diff.\nAC1 no tool creates strict oxlint once, OXP-02/03. AC2 existing config keeps bytes, 04–06 and 2066-3, but log 4 reaches line 200 without a patch. AC3 unsafe oxlint prints edits, 07–09 miss replacement detail. AC4 create exact ESLint and report namespace, 10 and 2066-8. AC5 safe arrays reuse support and foreign setups print, 11/12 and 2066-4/8/9 miss competing files. AC6 incompatible syntax needs complete ESM edits, 13–17 accept partial notes. AC7 residue alone adds migration, 18–21 miss new group order. AC8 flags control effective off entries and evidence, 22–24 miss order and explicit false. AC9 either map permits writes, missing packages print, 25/26 and 2066-10/11 miss support in dependencies. AC10 shipped strict equals render, OXP-01/TN-10 lack strict. AC11 once after reload before repair, throw exits 7, write errors print, abort stops repair, 27–29, 2066-5–7, UPAB-2/2066-1 and UF-997-3 miss stale project and late edits. AC12 stable flags and overrides, cli-surface AC1/3/9/11 and upgrade success trace. AC13 generated gates, GP-14 missing pattern, GP-15 wiring, full check owed. AC14 command only, AR-1538-1–3, CLI bin and metadata-only maps, two minor entries. AC15 hostile reads print and snapshot holds, 30 and 2066-1/2 miss late map mutation.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/reviews.md"
+    ],
+    "offPath": []
+  }
+}
