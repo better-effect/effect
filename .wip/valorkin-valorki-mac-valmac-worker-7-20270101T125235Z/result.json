@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T125235Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "list-the-files",
+  "summary": "Record #2025 as the prerequisite for #2330. The proposed documentation passed the page and changed-lint checks, but the vocabulary probe found two banned names in the required kernel types file.",
+  "cause": "Documenting every kernel export touches packages/kernel/src/types.ts. The vocabulary gate enforces RunContext → RunOptions (Q59) and detachGraceMs → detachGrace (DL-168) on that file. Both public renames belong to the single PR of open issue #2025 under DL-346.",
+  "verification": "inputs/test-runs/r2-2-1-kernel-docs-measure.spec.ts.log shows exactly two vocabulary findings at patched lines 37 and 44 on 320bebb39977cca9c82a535846fd5bcf9eeee63e. inputs/issue-2025.md explicitly names both renames. inputs/issue-1524-comments.json confirms the shared prerequisite. inputs/test-report-r2-3.md reports 9 of 9 doc-pages-current cases passed. inputs/target-runs/r2-1-tools-changed-lint.log reports 13 files and 0 findings on 3aead04f291c21bfaa40820c1a03c63bb58e13e9. The full check and kernel API report were not run on the patch.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/blocked.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 2025
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
