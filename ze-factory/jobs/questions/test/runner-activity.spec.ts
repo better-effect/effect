@@ -15,6 +15,14 @@ const world = (count = 0, runner = active, board = [red()]) =>
   queueWorld({ issues: [log], board, comments: { [LOG]: [runner], 45: claims(count) } });
 const notice = '## A runner takes little work';
 describe('a runner beats but takes little work', () => {
+  it('ignores a spare when its seat has no capacity', async () => {
+    expect(await world(0, { ...active, body: `${active.body} available=-` }).run()).not.toContain(
+      notice,
+    );
+    expect(await world(0, { ...active, body: `${active.body} available=mac-w` }).run()).toContain(
+      notice,
+    );
+  });
   it('[QRA-01] counts trusted claims once by creation time for the exact machine', () => {
     const first = claim(1, 3);
     const edited = { ...claim(2, 3.01), updatedAt: ago(0) };
