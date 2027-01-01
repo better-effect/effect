@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T115638Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "Code review round 1: approved, no critical finding and no follow-up issue. The three changed files match the plan, and the new instruction matches the director and the red-proof gate. The issue is a system change, so it gets wait:owner and @valorkin approves the merge.",
+  "verification": "Read inputs/diff.patch, the changed renderer and spec in the worktree, and gate-red-only.ts, gate-red-proof.ts, proposal-edit.ts and flag-only-change.spec.ts. inputs/pr-checks.json: every job on 2c94d0a1 passed except Verdict and the CI job that waits for it. inputs/gate-logs: changed-lint 2 files and 0 findings, clean-room 0 shared lines, format, lint, typecheck, vocabulary and repository checks passed. inputs/frozen-diff.md: no frozen path changed. inputs/pr-threads.json: 0 threads. I ran no test myself. Risks: a worker sets false too early (the gate refuses a failing spec), or for a case that should have failed (the gate cannot see it, so red review of that item checks the evidence). Recovery: revert the renderer, the documentation and the spec together, then run the gates of the affected proposal again with the right flag; no saved state to migrate. Human responsible for the merge: the repository owner, @valorkin.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "success",
+      "description": "APPROVED round 1 by claude-opus-5-6"
+    },
+    {
+      "kind": "rerun-verdict"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "needs-a-person",
+      "bodyFile": "bodies/owner-merge.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/pipeline/system-change.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/code-review/approve-code.md",
+        "missing": "The step does not say that a system-change issue also gets the label wait:owner, or that the runner needs a needs-a-person comment before that label."
+      }
+    ]
+  }
+}
