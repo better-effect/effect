@@ -36,6 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
 const TYPE_PROBE = `
 import { op as probeOp } from '@better-effect/core';
 import type { Deps, ErrorOf, ValueOf } from '@better-effect/core';
+import type { Equal as ProbeSame } from '../../../kernel/test/support/expect-type.ts';
 
 type ProbeAttribute = string | number | boolean | (string | null | undefined)[];
 interface ProbeAttributes {
@@ -47,8 +48,6 @@ interface ProbeCounter {
 interface ProbeHistogram {
   record(value: number, attributes?: ProbeAttributes, context?: object): void;
 }
-type ProbeSame<X, Y> =
-  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 type ProbeExpected = [{ id: string }, 'missing', { readonly db: string }];
 
 const probeFind = probeOp<{ errors: 'missing'; deps: { readonly db: string } }>('probeFind')(
