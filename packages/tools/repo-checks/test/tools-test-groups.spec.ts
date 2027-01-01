@@ -44,6 +44,7 @@ const PICK_SUITES: readonly string[] = [
   'pick-warm',
   'pickable-in',
   'pull-link',
+  'review-history',
   'workflows',
 ];
 const PROCESS_DOCS_SUITES: readonly string[] = [
