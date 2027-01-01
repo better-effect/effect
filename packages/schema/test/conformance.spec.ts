@@ -161,7 +161,7 @@ describe('the case table without code generation', () => {
     (_name, family, id) => {
       const expected = summaryOf(EXPECTED, id);
       expect(expected).toBeDefined();
-      expect(summaryOf(sharedRun(family, true).summaries, id)).toEqual(expected);
+      expect(summaryOf(sharedRun(family, true).summaries, id)).toStrictEqual(expected);
     },
     CHILD_TIMEOUT_MS,
   );
@@ -174,9 +174,9 @@ describe('the code generation mode', () => {
       () => {
         const open = sharedRun(family, false);
         const banned = sharedRun(family, true);
-        expect([open.codegen, banned.codegen]).toEqual(['allowed', 'blocked']);
-        expect([open.jitless, banned.jitless]).toEqual([false, false]);
-        expect(open.summaries).toEqual(banned.summaries);
+        expect([open.codegen, banned.codegen]).toStrictEqual(['allowed', 'blocked']);
+        expect([open.jitless, banned.jitless]).toStrictEqual([false, false]);
+        expect(open.summaries).toStrictEqual(banned.summaries);
       },
       CHILD_TIMEOUT_MS,
     );
@@ -190,7 +190,9 @@ describe('the code generation mode', () => {
       expect(report.summaries).toHaveLength(1);
       const summary = summaryOf(report.summaries, 'K01');
       expect(summary).toMatchObject({ kind: 'defect', errorName: 'EvalError' });
-      expect(summary).not.toEqual(summaryOf(EXPECTED, 'K01'));
+      const expected = summaryOf(EXPECTED, 'K01');
+      expect(expected.kind).toBe('ok');
+      expect(summary).not.toStrictEqual(expected);
     },
     CHILD_TIMEOUT_MS,
   );
@@ -210,7 +212,7 @@ describe('the README', () => {
         const report = runChild(family, { disallowCodegen: true, setup });
         expect(report.codegen).toBe('blocked');
         expect(report.jitless).toBe(true);
-        expect(report.summaries).toEqual(EXPECTED);
+        expect(report.summaries).toStrictEqual(EXPECTED);
       },
       CHILD_TIMEOUT_MS,
     );
@@ -244,7 +246,7 @@ describe('the Valibot family', () => {
   it(
     '[AC1] [B-SchemaParser-schema04-02] [regression] valibot: the shared table runs without code generation, with the K15 override and V01',
     () => {
-      expect(sharedRun('valibot', true).summaries).toEqual(VALIBOT_EXPECTED);
+      expect(sharedRun('valibot', true).summaries).toStrictEqual(VALIBOT_EXPECTED);
     },
     CHILD_TIMEOUT_MS,
   );
@@ -254,15 +256,15 @@ describe('the Valibot family', () => {
     () => {
       const open = sharedRun('valibot', false);
       const banned = sharedRun('valibot', true);
-      expect([open.codegen, banned.codegen]).toEqual(['allowed', 'blocked']);
-      expect([open.jitless, banned.jitless]).toEqual([false, false]);
-      expect(open.summaries).toEqual(banned.summaries);
+      expect([open.codegen, banned.codegen]).toStrictEqual(['allowed', 'blocked']);
+      expect([open.jitless, banned.jitless]).toStrictEqual([false, false]);
+      expect(open.summaries).toStrictEqual(banned.summaries);
     },
     CHILD_TIMEOUT_MS,
   );
 
   it('[AC3] [B-SchemaParser-schema04-02] [regression] valibot: an explicit undefined is a ParseError at the value path', () => {
-    expect(summaryOf(sharedRun('valibot', true).summaries, 'V01')).toEqual(VALIBOT_V01);
+    expect(summaryOf(sharedRun('valibot', true).summaries, 'V01')).toStrictEqual(VALIBOT_V01);
   });
 
   it('[AC5] [B-SchemaParser-schema04-02] [regression] valibot: the schema package pins valibot exactly, as a dev dependency only', () => {
@@ -329,7 +331,7 @@ describe('an abort after the result was chosen', () => {
       { signal: direct.signal },
     );
     expect(direct.signal.aborted).toBe(true);
-    expect(result).toEqual({ kind: 'ok', value: 'ordinary' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'ordinary' });
     const settled = abortController();
     const outcome = await run(
       settle(decode(abortingValidator(settled))('in')),
@@ -337,6 +339,6 @@ describe('an abort after the result was chosen', () => {
       { signal: settled.signal },
     );
     expect(settled.signal.aborted).toBe(true);
-    expect(outcome).toEqual({ kind: 'ok', value: { kind: 'ok', value: 'ordinary' } });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: { kind: 'ok', value: 'ordinary' } });
   });
 });

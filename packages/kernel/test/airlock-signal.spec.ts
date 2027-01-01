@@ -77,7 +77,7 @@ describe('core/airlock', () => {
       expect(recorded?.aborted).toBe(true);
       expect(Object.is(recorded?.reason, reason)).toBe(true);
       gate.resolve(1);
-      expect(await running).toEqual({ kind: 'aborted', reason });
+      expect(await running).toStrictEqual({ kind: 'aborted', reason });
     }, 0);
   }, 5000);
 
@@ -99,7 +99,7 @@ describe('core/airlock', () => {
       expect(state.isDone()).toBe(false);
       gate.resolve(99);
       const outcome = await running;
-      expect(outcome).toEqual({ kind: 'aborted', reason });
+      expect(outcome).toStrictEqual({ kind: 'aborted', reason });
       expect(outcome.kind === 'aborted' && outcome.reason === reason).toBe(true);
       expect(classify.calls).toHaveLength(0);
     }, 0);
@@ -117,7 +117,7 @@ describe('core/airlock', () => {
     );
     await flush();
     controller.abort(reason);
-    expect(await running).toEqual({ kind: 'aborted', reason });
+    expect(await running).toStrictEqual({ kind: 'aborted', reason });
     expect(classify.calls).toHaveLength(0);
   }, 5000);
 
@@ -143,11 +143,11 @@ describe('core/airlock', () => {
         if (outcome.kind === 'failure') {
           expect(outcome.error).toBeInstanceOf(QueryFailed);
           expect(Object.is(outcome.error.cause, late)).toBe(true);
-          expect(outcome.errors).toEqual([reason]);
+          expect(outcome.errors).toStrictEqual([reason]);
         }
         expect(classify.calls).toHaveLength(1);
       });
-      expect(seen).toEqual([]);
+      expect(seen).toStrictEqual([]);
     }, 0);
   }, 5000);
 
@@ -162,7 +162,7 @@ describe('core/airlock', () => {
       {},
       { signal: controller.signal },
     );
-    expect(outcome).toEqual({ kind: 'aborted', reason });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason });
     expect(call.calls).toHaveLength(0);
     expect(classify.calls).toHaveLength(0);
   });
@@ -198,7 +198,7 @@ describe('core/airlock', () => {
     );
     await flush();
     controller.abort(reason);
-    expect(await running).toEqual({ kind: 'aborted', reason });
+    expect(await running).toStrictEqual({ kind: 'aborted', reason });
     expect(abortListenerCount(signal)).toBe(0);
   }, 5000);
 
@@ -213,7 +213,7 @@ describe('core/airlock', () => {
     );
     controller.abort(reason);
     const outcome = await running;
-    expect(outcome).toEqual({ kind: 'aborted', reason });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason });
     expect(outcome.kind).not.toBe('ok');
   });
 
@@ -234,7 +234,7 @@ describe('core/airlock', () => {
     );
     await flush();
     controller.abort(reason);
-    expect(await running).toEqual({ kind: 'aborted', reason });
+    expect(await running).toStrictEqual({ kind: 'aborted', reason });
     expect(classify.calls).toHaveLength(0);
     expect(received === controller.signal).toBe(true);
     expect(received?.aborted).toBe(true);

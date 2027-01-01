@@ -20,7 +20,7 @@ it('[FCK-05] a virtual sleep(0) resolves without setImmediate and creates no hos
     expect(isDone).toBe(false);
     await sleeping;
     expect(timers.created()).toBe(0);
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     await clock.advance(0);
     expect(timers.created()).toBe(0);
   } finally {

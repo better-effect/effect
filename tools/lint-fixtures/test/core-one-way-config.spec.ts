@@ -77,8 +77,11 @@ describe('core one-way rules in the root configs', () => {
     const blocks = await loadEslintBlocks();
     for (const rule of CORE_RULES) {
       const holders = blocks.filter((block) => rule in rulesOf(block));
-      expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
-      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, value: 'error' });
+      expect({ rule, holders: holders.length }).toStrictEqual({ rule, holders: 1 });
+      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toStrictEqual({
+        rule,
+        value: 'error',
+      });
     }
   });
 
@@ -87,7 +90,7 @@ describe('core one-way rules in the root configs', () => {
     const everyRule = blocks.flatMap((block) => Object.keys(rulesOf(block)));
     expect(everyRule.length).toBeGreaterThan(0);
     const plain = everyRule.map((id) => id.replace(/^eslint\//, ''));
-    expect(plain.filter((id) => CORE_RULES.includes(id))).toEqual([]);
+    expect(plain.filter((id) => CORE_RULES.includes(id))).toStrictEqual([]);
   });
 
   it('[CW-03] eslint --fix-dry-run rewrites a property written name: name to the shorthand', async () => {

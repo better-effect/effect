@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { hostRunProblems } from '@better-effect/tools-lint-rules/lint-host-run';
 import {
   CLEAN_RUN,
@@ -11,7 +12,6 @@ import {
   completedViolation,
   expectRowReported,
   fixturesRoot,
-  isRecord,
   key,
   loadRuns,
   parsePayload,
@@ -104,14 +104,14 @@ describe('lint hosts load the recommended preset', () => {
       readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'),
     );
     const oxlintBlocks = offBlocks(isRecord(oxlintConfig) ? asList(oxlintConfig['overrides']) : []);
-    expect([eslintBlocks.length, oxlintBlocks.length]).toEqual([0, 0]);
+    expect([eslintBlocks.length, oxlintBlocks.length]).toStrictEqual([0, 0]);
   });
 
   it('[YP-02] clean fixtures stay clean with the preset enabled', () => {
     for (const host of HOSTS) {
       const { result, findings: all } = runFor(key(host, 'clean'));
       const findings = blockingFindings(all);
-      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
+      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toStrictEqual({
         host,
         problems: [],
         findings: [],
@@ -127,7 +127,7 @@ describe('lint hosts load the recommended preset', () => {
         target,
         problems: hostRunProblems(result, { status: 1 }),
         findings: findings.filter((finding) => finding.rule === rule),
-      }).toEqual({ target, problems: [], findings: [] });
+      }).toStrictEqual({ target, problems: [], findings: [] });
     }
   });
 });
@@ -142,8 +142,8 @@ describe('preset host verdicts', () => {
       };
       return violationVerdict('eslint', run, 'floating-op.ts', rule);
     };
-    expect(verdict(1)).toEqual(completedViolation('eslint'));
-    expect(verdict(137)).toEqual({
+    expect(verdict(1)).toStrictEqual(completedViolation('eslint'));
+    expect(verdict(137)).toStrictEqual({
       host: 'eslint',
       problems: ['exit status 137, expected 1'],
       reported: true,
