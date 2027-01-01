@@ -106,7 +106,7 @@ type MainFacts = Extract<EventFacts, { kind: 'main' }>;
 const quoted = (text: string): string => `\`${oneLineOf(text.replaceAll('`', "'"), TEXT_MAX)}\``;
 
 function finishedOf(pr: number, { headSha, checks }: PullFacts): Happened | undefined {
-  const own = checks.filter(({ name }) => name === CI);
+  const own = checks.filter(({ name, source }) => source !== 'status' && name === CI);
   if (own.some((check) => checkStateOf(check) === 'pending')) return undefined;
   const ended = own.find(({ status }) => ENDS.includes(status.toLowerCase()));
   if (ended === undefined) return undefined;
@@ -123,7 +123,7 @@ function passedOf(
 ): Happened | undefined {
   if (!headSha.startsWith(head)) return undefined;
   const newest = checks
-    .filter(({ name }) => name === job)
+    .filter(({ name, source }) => source !== 'status' && name === job)
     .toSorted((a, b) => (b.runId ?? -1) - (a.runId ?? -1))[0];
   if (newest?.status.toLowerCase() !== 'success') return undefined;
   return {
