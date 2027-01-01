@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20270101T083450Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Shared one frozen airlocks list from the kit across the preset and three rule defaults, and pointed the retry rule at the same scalar. The planned specs report 380 tests and 0 failures, and changed-lint reports 9 files and 0 findings.",
+  "verification": "The approved plan in inputs/issue.md lists the eight source files. They now share BORDER_FOLDER and frozen DEFAULT_EDGE_DIRS. inputs/test-report-r1-4.md: edges.spec.ts 16/0, airlock-border.spec.ts 15/0, strict-airlock-folder.spec.ts 7/0, no-instant-network-retry.spec.ts 31/0, no-nested-run.spec.ts 35/0, no-raw-library-call.spec.ts 212/0, no-unmapped-failure.spec.ts 19/0, presets-oxlint.spec.ts 8/0, presets-frozen.spec.ts 9/0, presets.spec.ts 28/0 (380 tests, 0 failed). inputs/target-runs/r1-3-tools-changed-lint.log: 9 files, 0 findings. inputs/target-runs/r1-1-lint-typecheck.log: exit code 0. inputs/target-runs/r1-2-lint-lint.log: exit code 0 and 0 errors; its warnings are in files this plan does not change.",
+  "change": {
+    "base": "3b3e53379c060fcc6bb62fd0d575299686900476",
+    "message": "refactor(lint): one airlocks scalar and one frozen default list"
+  },
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "mark-pr-ready"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
