@@ -189,9 +189,10 @@ describe('upgrade with a benchmark that misses a regression limit', () => {
 
   it('[UPBE-13] [regression] a build failure keeps its exit code without an entry diagnostic', async () => {
     const world = formatterWorld([], []);
-    const stages = stagesWith(async () =>
-      Promise.reject(new BenchError('build/failed', 7, 'bundle failed')),
-    );
+    const stages = stagesWith(async () => {
+      const failure: Error = new BenchError('build/failed', 7, 'bundle failed');
+      return Promise.reject(failure);
+    });
     const code = await valueOfOp(upgrade({ ...FAKE_BASE, bench: true, stages }, world.ports));
     const report: unknown = JSON.parse(textOf(world, 'report.json'));
 
@@ -205,9 +206,10 @@ describe('upgrade with a benchmark that misses a regression limit', () => {
   it('[UPBE-19] the report forwards a distinct missing-entry diagnostic instead of a fixed message', async () => {
     const message = 'no usable source after checking the custom export targets';
     const world = formatterWorld([], []);
-    const stages = stagesWith(async () =>
-      Promise.reject(new BenchError('entry/missing', 2, message)),
-    );
+    const stages = stagesWith(async () => {
+      const failure: Error = new BenchError('entry/missing', 2, message);
+      return Promise.reject(failure);
+    });
     const code = await valueOfOp(upgrade({ ...FAKE_BASE, bench: true, stages }, world.ports));
     const report: unknown = JSON.parse(textOf(world, 'report.json'));
 

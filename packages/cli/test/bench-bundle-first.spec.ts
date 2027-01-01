@@ -49,7 +49,7 @@ function typecheck(): TypecheckSeries {
   };
 }
 
-function recording(bundleError?: BenchError): {
+function recording(bundleError?: Error): {
   readonly log: string[];
   readonly measures: Partial<HarnessMeasures>;
 } {

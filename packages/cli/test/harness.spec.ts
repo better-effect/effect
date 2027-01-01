@@ -46,7 +46,7 @@ interface Scenario {
   readonly afterTests?: 'passed' | 'failed';
   readonly afterBundle?: number;
   readonly afterCheckMs?: number;
-  readonly bundleError?: BenchError;
+  readonly bundleError?: Error;
 }
 
 function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
