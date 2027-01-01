@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-1 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-1@20270101T040902Z outcome=blocked off-path=0 tokens=1200589 tokens-in=129278 tokens-cached=1061925 tokens-out=9386 cost=1.0464 price=2026-12-24 usage=reported issue=2548 stage=plan round=1 harness=claude stage-since=unknown claimed=2027-01-01T04:09:33Z ended=2027-01-01T04:15:31Z agent-s=76 gates-s=0 heavy-wait-s=0 class=model-reported gate=none
+read: common-knowledge/planning/plan-sections.md repository/knowledge/planning.md repository/knowledge/scope.md common-knowledge/places/decision-log.md
+steps: claim-an-item:218,in-plan:140
+self-check: no worktree
+cause: The open issue #2170 owns the move and the split of tools/scripts/lint-api.ts (DL-343). Its PR #2663 is not merged, so main does not meet this issue yet, and a separate split under tools/scripts/ is refused by DL-580 and the closed-folders gate.
+summary: #2170 (PR #2663, open, red-review) moves lint-api.ts to packages/tools/lint-api and already splits it into entries, cause, signatures and order modules. DL-580 refuses a new sibling under tools/scripts/. This issue waits for #2170; after its merge, count the lines and conclude Not needed if all files are at 400 or fewer.

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T040902Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "#2170 (PR #2663, open, red-review) moves lint-api.ts to packages/tools/lint-api and already splits it into entries, cause, signatures and order modules. DL-580 refuses a new sibling under tools/scripts/. This issue waits for #2170; after its merge, count the lines and conclude Not needed if all files are at 400 or fewer.",
+  "cause": "The open issue #2170 owns the move and the split of tools/scripts/lint-api.ts (DL-343). Its PR #2663 is not merged, so main does not meet this issue yet, and a separate split under tools/scripts/ is refused by DL-580 and the closed-folders gate.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/blocked-by-2170.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 2170
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md"
+    ],
+    "offPath": []
+  }
+}
