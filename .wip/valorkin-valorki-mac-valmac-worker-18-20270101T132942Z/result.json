@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-18@20270101T132942Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Committed the review repairs. PHR-01–11 fail on the intended red behavior; PHR-12–14 pass as regressions. Answered the three review findings and named the sorted suite entry.",
+  "verification": "The director's round 3 report (`inputs/test-report-r3.md`) records 14 tests: PHR-01–11 fail with assertions on the expected current behavior, and PHR-12–14 pass. In PHR-10/11, the report shows the partial-history categories and the stale refresh line, with two selected reads. The director reports required checks passed at commit a7115baa8c7efc254b5f2cb439692199a95d9416 in `work-order-5.md`.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/review-response.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/responsibilities/red/commit-the-tests.md"
+    ],
+    "offPath": []
+  }
+}
