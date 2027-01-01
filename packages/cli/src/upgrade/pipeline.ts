@@ -1,6 +1,5 @@
-import { causeOf, op, panic } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps-types.ts';
@@ -218,14 +217,22 @@ const harnessStage = (run: Run): Op<void> =>
     const { before } = run;
     if (before === undefined) return;
     beginStage(run, 'harness');
-    const outcome = await attempt(async () =>
-      run.stages.harness(
-        before,
-        { path: run.cwd, gitSha: await run.ports.git.headSha(run.cwd, { signal: ctx.signal }) },
-        { runs: DEFAULT_HARNESS_RUNS },
-        run.ports,
+    const outcome = await ctx.use(
+      settle(
+        op('harnessCall')(async (inner) =>
+          run.stages.harness(
+            before,
+            {
+              path: run.cwd,
+              gitSha: await run.ports.git.headSha(run.cwd, { signal: inner.signal }),
+            },
+            { runs: DEFAULT_HARNESS_RUNS },
+            run.ports,
+          ),
+        ),
       ),
     );
+    if (outcome.kind === 'aborted') return panic(outcome.reason);
     if (outcome.kind === 'ok') {
       recordHarness(run, outcome.value);
       run.results.push(outcome.value.exitCode);
@@ -324,8 +331,13 @@ export const failRun = (run: Run, cause: unknown): Op<ExitCode> =>
       cause instanceof StageFailure ? stageFailureExit(cause) : ExitCode.INTERNAL,
     ]);
     run.notes.push(errorMessage(cause));
-    await attempt(async () => ctx.use(formatChanged(run)));
-    const written = await attempt(async () => ctx.use(writeRecord(run, code)));
-    if (written.kind === 'ok') await attempt(async () => ctx.use(formatRecord(run)));
+    const formatted = await ctx.use(settle(formatChanged(run)));
+    if (formatted.kind === 'aborted') return panic(formatted.reason);
+    const written = await ctx.use(settle(writeRecord(run, code)));
+    if (written.kind === 'aborted') return panic(written.reason);
+    if (written.kind === 'ok') {
+      const tidied = await ctx.use(settle(formatRecord(run)));
+      if (tidied.kind === 'aborted') return panic(tidied.reason);
+    }
     return code;
   });

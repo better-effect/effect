@@ -1,8 +1,7 @@
-import { causeOf, op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { join, posix } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { ProjectInfo } from '../types.ts';
 import { MANIFEST } from './fix-agent-companions.ts';
@@ -74,14 +73,17 @@ async function uncommittedOf(
 }
 
 export const repositoryOf = (project: ProjectInfo, ports: Ports): Op<AgentRepository | string> =>
-  op('repositoryOf')(async (): Promise<AgentRepository | string> => {
+  op('repositoryOf')(async (ctx): Promise<AgentRepository | string> => {
     const place = await placeOf(project, ports);
     if (place === undefined) return noRepositoryLine(project.cwd);
     const candidates = await uncommittedOf(ports, place.root, place.prefix);
     if (typeof candidates === 'string') return candidates;
     const dependencies: string[] = [];
     for (const folder of candidates) {
-      const probed = await attempt(async () => ports.fs.exists(join(place.root, folder)));
+      const probed = await ctx.use(
+        settle(op('probeDependency')(async () => ports.fs.exists(join(place.root, folder)))),
+      );
+      if (probed.kind === 'aborted') return panic(probed.reason);
       if (probed.kind !== 'ok') {
         return `check --fix: ${folder} cannot be read: ${errorMessage(causeOf(probed))}; nothing was written`;
       }
@@ -95,11 +97,16 @@ export const linkDependencies = (
   linkDir: (target: string, path: string) => Promise<void>,
   dir: string,
 ): Op<string | undefined> =>
-  op('linkDependencies')(async (): Promise<string | undefined> => {
+  op('linkDependencies')(async (ctx): Promise<string | undefined> => {
     for (const folder of repository.dependencies) {
-      const linked = await attempt(async () =>
-        linkDir(join(repository.root, folder), join(dir, folder)),
+      const linked = await ctx.use(
+        settle(
+          op('linkDependency')(async () =>
+            linkDir(join(repository.root, folder), join(dir, folder)),
+          ),
+        ),
       );
+      if (linked.kind === 'aborted') return panic(linked.reason);
       if (linked.kind !== 'ok') {
         return `${folder} cannot be linked into the isolated checkout: ${errorMessage(causeOf(linked))}`;
       }
