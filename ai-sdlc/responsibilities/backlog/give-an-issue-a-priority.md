@@ -3,7 +3,7 @@
 <when>
 
 - A sweep, a triage or the watch runs.
-- An open issue has no priority.
+- An open issue has no priority, and it does not have the label <fact>tracker.labels:kind-process-polish</fact>.
 
 </when>
 
