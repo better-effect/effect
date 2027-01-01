@@ -118,6 +118,21 @@ function childHold(rows: readonly SubIssue[], count: number, now: number): Paren
   return undefined;
 }
 
+function confirmChildren(
+  { parent, ports, pass }: Context,
+  rows: readonly SubIssue[],
+): Op<boolean, TrackerError> {
+  const roster = new Map(rows.map((row) => [nameOf(row), row.reason]));
+  return op<{ errors: TrackerError }>('confirm-children')(async (ctx) => {
+    const fresh = await ctx.use(ports.tracker.subIssues(parent.number));
+    if (childHold(fresh, parent.subIssues, ports.clock.now()) !== undefined) return false;
+    return (
+      pass.mayGoOn() &&
+      fresh.every((row) => (row.openBelow ?? 0) === 0 && roster.get(nameOf(row)) === row.reason)
+    );
+  });
+}
+
 function epic(context: Context): Op<ParentEnd, TrackerError> {
   return op<{ errors: TrackerError }>('finished-epic')(async (ctx): Promise<ParentEnd> => {
     const { ports, parent, pass } = context;
@@ -136,6 +151,7 @@ function epic(context: Context): Op<ParentEnd, TrackerError> {
       closeWithEvidence(ports, {
         ...parent,
         word: 'Finished',
+        confirm: confirmChildren(context, rows),
         reason: 'completed',
         said: `all ${String(parent.subIssues)} sub-issues of this epic are closed.`,
         lines: rows.map((row) => `- ${nameOf(row)} (${row.reason ?? ''})`),

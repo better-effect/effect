@@ -1,5 +1,5 @@
 import { withoutFooter } from '@better-effect/zf-process-rules';
-import { checklistOf } from './checklist.ts';
+import { checklistOf, isTaskBox } from './checklist.ts';
 import { speaksOfClose } from './person-text.ts';
 
 const CLOSES: readonly Readonly<RegExp>[] = Object.freeze([
@@ -46,12 +46,12 @@ function partsOf(title: string, body: string): readonly Part[] {
   return parts;
 }
 function instruction(line: string, references: boolean): boolean {
-  if (checklistOf(line).length > 0) return false;
+  if (isTaskBox(line)) return false;
   if (speaksOfClose(line, CLOSES)) return true;
   if (references) return false;
+  const dependency = checklistOf(line).length > 0;
   return (
-    LIST.test(line) ||
-    BOLD.test(line) ||
+    (!dependency && (LIST.test(line) || BOLD.test(line))) ||
     WORDS.test(
       line
         .replaceAll('The owner accepted the map of this track (DL-578).', '')
@@ -69,7 +69,7 @@ function openLine({ heading, lines }: Part): string | undefined {
   if (!references && !KNOWN.test(key)) return lines[0] ?? heading;
   const found = lines.find((line) => instruction(line, references));
   if (found !== undefined) return found;
-  const prose = lines.filter((line) => checklistOf(line).length === 0).join('\n');
+  const prose = lines.filter((line) => !isTaskBox(line)).join('\n');
   if (speaksOfClose(prose, CLOSES)) return lines[0];
   return undefined;
 }
