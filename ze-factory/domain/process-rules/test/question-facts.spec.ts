@@ -493,6 +493,17 @@ describe('decision answers and records', () => {
     expect(recordIn('A.\n\n> Example:\nRecorded as DL-42.')).toBeUndefined();
     expect(recordIn('A.\n\n> Example:\n\nRecorded as DL-42.')).toBe('DL-42');
   });
+  it('retains ambiguous holds after a quote or paragraph even when a record exists', () => {
+    for (const tail of [
+      '> Example:\n- The end date is pending.',
+      '> Example:\n## The end date is pending.',
+      '    The end date is pending.',
+    ]) {
+      const body = `ANSWER Q440 (owner, x): A. Recorded as DL-42.\n${tail}`;
+      expect(recordIn(body)).toBeUndefined();
+      expect(openNumbersOf(issue, [said(body)])).toContain('440');
+    }
+  });
   it('[QLF-25] accepts a complete record sentence in settled prose', () => {
     expect(recordIn('A. Recorded as DL-42. Done.')).toBe('DL-42');
     const invalid = [
