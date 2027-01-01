@@ -93,6 +93,22 @@ describe('public export names across packages', () => {
     );
   });
 
+  it('[DNE-23] two files in one package each report the same conflicting name, and a repeated file adds no row', () => {
+    const alphaMessage =
+      'The exports of `Lease` from @better-effect/alpha and @better-effect/beta do not resolve to one declaration (PC-061). Remove the duplicate export of `Lease`.';
+    const betaMessage =
+      'The exports of `Lease` from @better-effect/beta and @better-effect/alpha do not resolve to one declaration (PC-061). Remove the duplicate export of `Lease`.';
+    const found = pair(LEASE, {
+      exports: { '.': './src/index.ts', './more': './src/more.ts', './again': './src/more.ts' },
+      files: { 'src/index.ts': SECOND, 'src/more.ts': SECOND },
+    });
+    expect(found.map(({ file, subpath, message }) => [file, subpath, message])).toStrictEqual([
+      [ALPHA, '.', alphaMessage],
+      [BETA, '.', betaMessage],
+      ['packages/beta/src/more.ts', './more', betaMessage],
+    ]);
+  });
+
   it('[DNE-06] multiple conflicts on a single line stay separate and stable on a second pass', () => {
     const both = 'export function map() {} export function tap() {}';
     const root = createFixtureRoot({ alpha: both, beta: both, gamma: both });
@@ -213,7 +229,13 @@ describe('public export names across packages', () => {
 
   it('[DNE-18] [regression] a missing source fails the reader before the rule runs', () => {
     const root = createFixtureRoot({ alpha: LEASE, beta: { files: {} } });
-    expect(checkRepository(root, RULES, SOURCES).kind).toBe('failure');
+    const result = checkRepository(root, RULES, SOURCES);
+    expect(result.kind).toBe('failure');
+    const error = result.kind === 'failure' ? result.error : undefined;
+    expect(error?.name).toBe('ApiCheckError');
+    expect(error?.message).toBe(
+      'packages/beta/package.json: export "." points at packages/beta/src/index.ts, which does not exist',
+    );
   });
 
   it('[DNE-16] [regression] a value re-export through a subpath shares the original function', () => {
