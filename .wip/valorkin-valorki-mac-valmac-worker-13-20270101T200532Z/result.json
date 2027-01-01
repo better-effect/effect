@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T200532Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "pick-an-option",
+  "summary": "The pick separate-acquire is posted and is the only counted pick. The decision waits for the pick of another worker id. The issue held the label decided-by:models before this pick, but no comment holds a DECIDED BY MODELS marker: the label looks premature, and an item that waits for this decision could go on too early.",
+  "effects": [],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md"
+    ],
+    "offPath": []
+  }
+}

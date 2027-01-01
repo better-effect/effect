@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-13 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-13@20270101T200532Z outcome=handed-off off-path=0 tokens=991364 tokens-in=84428 tokens-cached=899218 tokens-out=7718 cost=0.7563 price=2026-12-24 usage=reported issue=6014 stage=decide round=none harness=claude stage-since=unknown claimed=2027-01-01T20:05:49Z ended=2027-01-01T20:07:48Z agent-s=65 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/decisions/decision-policy.md common-knowledge/decisions/what-models-never-decide.md common-knowledge/places/decision-log.md common-knowledge/decisions/decision-quorum.md
+steps: claim-an-item:40,pick-an-option:79
+self-check: no worktree
+summary: The pick separate-acquire is posted and is the only counted pick. The decision waits for the pick of another worker id. The issue held the label decided-by:models before this pick, but no comment holds a DECIDED BY MODELS marker: the label looks premature, and an item that waits for this decision could go on too early.
