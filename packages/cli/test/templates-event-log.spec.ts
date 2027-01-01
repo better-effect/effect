@@ -33,7 +33,6 @@ const IMPORT =
 const IMPORT_WITH_AIRLOCKS = `${IMPORT}export { transaction } from '../airlocks/kysely.ts';
 export { pg } from '../airlocks/pg.ts';
 export { sqlite } from '../airlocks/sqlite.ts';
-import '../airlocks/transaction-guard.ts';
 `;
 const CLOCK_TIME = 1_750_000_000_000;
 

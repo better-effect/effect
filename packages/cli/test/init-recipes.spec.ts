@@ -28,6 +28,7 @@ import {
 } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
+  IGNORED_OUTPUT,
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
   makeProject,
@@ -314,10 +315,11 @@ describe('[init-recipes] the stage alone', () => {
       ];
       const dir = await makeProject({
         'package.json': manifestOf({ kysely: '0.27.2', 'drizzle-orm': '0.38.4' }),
+        '.gitignore': IGNORED_OUTPUT,
       });
       const result = await valueOfOp(runInit(dir, realPorts, STYLE));
 
-      expect(result.stopped?.cause).toBeUndefined();
+      expect(result.stopped).toBeUndefined();
       expect(result.airlocks).toStrictEqual(modules.map((module) => entryOf(module, 'written')));
       expect(result.changedFiles).toStrictEqual(modules);
       for (const module of modules)
@@ -345,6 +347,18 @@ describe('[init-recipes] the stage alone', () => {
       'init: airlock airlocks/transaction-guard.ts = written (evidence: a recipe airlock imports it)',
       'init: airlock airlocks/kysely.ts = written (evidence: kysely in package.json)',
     ]);
+    expect(held(world, SQL)).toBe(textOf(SQL));
+    expect(held(world, 'airlocks/transaction-guard.ts')).toBe(
+      textOf('airlocks/transaction-guard.ts'),
+    );
+    expect(held(world, 'airlocks/kysely.ts')).toBe(textOf('airlocks/kysely.ts'));
+    expect(held(world, 'airlocks/drizzle.ts')).toBeUndefined();
+    expect(
+      [SQL, 'airlocks/transaction-guard.ts', 'airlocks/kysely.ts'].map((path) =>
+        writeCount(world, path),
+      ),
+    ).toStrictEqual([1, 1, 1]);
+    expect(writeCount(world, 'airlocks/drizzle.ts')).toBe(0);
   });
 
   it('[IR-30] drizzle-orm evidence writes its helper and recipe without the Kysely sibling', async () => {
@@ -360,11 +374,23 @@ describe('[init-recipes] the stage alone', () => {
       'init: airlock airlocks/transaction-guard.ts = written (evidence: a recipe airlock imports it)',
       'init: airlock airlocks/drizzle.ts = written (evidence: drizzle-orm in package.json)',
     ]);
+    expect(held(world, SQL)).toBe(textOf(SQL));
+    expect(held(world, 'airlocks/transaction-guard.ts')).toBe(
+      textOf('airlocks/transaction-guard.ts'),
+    );
+    expect(held(world, 'airlocks/drizzle.ts')).toBe(textOf('airlocks/drizzle.ts'));
+    expect(held(world, 'airlocks/kysely.ts')).toBeUndefined();
+    expect(
+      [SQL, 'airlocks/transaction-guard.ts', 'airlocks/drizzle.ts'].map((path) =>
+        writeCount(world, path),
+      ),
+    ).toStrictEqual([1, 1, 1]);
+    expect(writeCount(world, 'airlocks/kysely.ts')).toBe(0);
   });
 
   it('[IR-31] a workspace writes the kit JavaScript modules once and keeps an edited guard on rerun', async () => {
     const world = worldWith({
-      'package.json': workspaceManifest({ kysely: '0.27.2', 'drizzle-orm': '0.38.4' }),
+      'package.json': workspaceManifest({ 'drizzle-orm': '0.38.4', kysely: '0.27.2' }),
       'pnpm-lock.yaml': 'lockfileVersion: 9\n',
       [API_MANIFEST]: API_TEXT,
     });
@@ -394,6 +420,17 @@ describe('[init-recipes] the stage alone', () => {
         ),
       );
     }
+    const kyselyText = held(world, paths[2] ?? '');
+    const drizzleText = held(world, paths[3] ?? '');
+    expect(kyselyText).toContain("from './transaction-guard.js'");
+    expect(kyselyText).toContain("from './sql-failures.js'");
+    expect(kyselyText).toContain("from './policies.js'");
+    expect(drizzleText).toContain("from './transaction-guard.js'");
+    expect(drizzleText).toContain("from './sql-failures.js'");
+    expect(drizzleText).toContain("from './policies.js'");
+    expect(held(world, paths[1] ?? '')).toContain("from '@better-effect/kit/core'");
+    expect(held(world, paths[1] ?? '')).toContain("from './sql-failures.js'");
+    expect(paths.map((path) => writeCount(world, path))).toStrictEqual([1, 1, 1, 1]);
     const guardPath = paths[1];
     assert(guardPath !== undefined, 'the generated guard path is missing');
     const currentGuard = held(world, guardPath);
@@ -402,6 +439,7 @@ describe('[init-recipes] the stage alone', () => {
     world.files.set(at(ROOT, guardPath), edited);
     const written = [...world.writes];
     const second = await init(world.ports, KIT_STYLE);
+    expect(second.stopped).toBeUndefined();
     expect(second.airlocks).toStrictEqual(
       modules.map((module) => entryOf(module, 'present', 'libs/airlocks/src')),
     );
