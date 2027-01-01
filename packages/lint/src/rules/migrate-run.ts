@@ -1,11 +1,12 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord } from '../kit/ast.ts';
+import { asRecord, identifierName, isRecord } from '../kit/ast.ts';
 import { effectMemberOf } from '../kit/call-shapes.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { guideURL } from '../mapping.ts';
+import { containsLayerListProvide, isLayerListProvide } from './migrate-run/layer-list.ts';
 import { provideCheck } from './migrate-run/provide-calls.ts';
 import { runnerChecks } from './migrate-run/run-calls.ts';
 import { createRunEnv, emptyRunState } from './migrate-run/run-env.ts';
@@ -49,11 +50,27 @@ export const migrateRunRule: YagniRule = Object.freeze(
       const runners = runnerChecks(env);
       const provide = provideCheck(env);
 
+      const consumesOperand = (callee: unknown, use: ReturnType<typeof effectMemberOf>): boolean =>
+        use?.module === 'Effect'
+          ? use.member === 'provide' || runners.has(use.member)
+          : identifierName(callee) === env.runName();
+
       const checkCall = (node: Node): void => {
         const record = asRecord(node);
-        if (!isRecord(record['callee'])) return;
+        const callee = record['callee'];
+        if (!isRecord(callee)) return;
+        if (isLayerListProvide(context, record, state.bindings)) {
+          context.report({ node, messageId: 'fallbackLayerList' });
+          return;
+        }
+        const use = effectMemberOf(callee, state.bindings);
+        if (
+          consumesOperand(callee, use) &&
+          containsLayerListProvide(context, record, state.bindings)
+        ) {
+          return;
+        }
         if (provide(record)) return;
-        const use = effectMemberOf(record['callee'], state.bindings);
         if (use?.module === 'Effect') runners.get(use.member)?.(record);
       };
 
