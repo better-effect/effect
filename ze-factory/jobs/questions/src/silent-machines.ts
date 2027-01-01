@@ -94,3 +94,7 @@ export function runnerNotices(
     return [{ heading: HEADING, lines }, activity];
   });
 }
+export interface SweepLogs {
+  readonly comments: readonly TrackerComment[];
+  readonly open?: number;
+}

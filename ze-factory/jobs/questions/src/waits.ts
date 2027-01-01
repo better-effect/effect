@@ -34,7 +34,9 @@ import { OWNER_LABEL, REST_MS, freeVerdictOf } from './free-verdict.ts';
 import type { FreeInput, FreeVerdict, StayReason } from './free-verdict.ts';
 import { plainText } from './queue-body.ts';
 import type { QueuePart } from './queue-body.ts';
-export interface WaitFacts extends Pick<KeptFacts, 'model' | 'cause'> {
+export interface WaitFacts extends Pick<KeptFacts, 'model' | 'cause' | 'replies'> {
+  readonly toMerge?: number;
+  readonly unknownMerge?: boolean;
   readonly number: number;
   readonly url: string;
   readonly blocking: number;

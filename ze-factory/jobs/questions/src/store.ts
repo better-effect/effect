@@ -8,7 +8,23 @@ import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import type { NamedQuestion } from '@better-effect/zf-process-rules';
 import { QUEUE_PARTS } from './queue-body.ts';
 import type { QueuePart } from './queue-body.ts';
+export interface ReplyLink {
+  readonly at: string;
+  readonly url: string;
+}
+export interface SettledLink extends ReplyLink {
+  readonly question: string;
+  readonly rule: string;
+  readonly issue: number;
+  readonly title: string;
+}
+export interface Replies {
+  readonly settled: readonly SettledLink[];
+  readonly answered?: ReplyLink;
+  readonly unknown?: boolean;
+}
 export interface KeptFacts {
+  readonly replies?: Replies;
   readonly model?: ModelFacts;
   readonly cause?: string;
   readonly part: QueuePart;
@@ -29,6 +45,8 @@ export interface KeptDecision {
   readonly missing: MissingPart;
 }
 export interface QuestionsStore extends ModelStore {
+  readonly reportDay?: string;
+  readonly freed?: readonly SettledLink[];
   readonly idle?: IdleStore;
   readonly decisions?: Readonly<Record<string, KeptDecision>>;
   readonly closing?: readonly number[];
