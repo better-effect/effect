@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20270101T125357Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "list-the-files",
+  "summary": "Record #2330 as the prerequisite for the six existing kernel pages. The new bothShapes page and the updated DP-33 title list passed inspection after #5356. DP-15 still fails on those six missing pages. The issue comment preserves the reproduction and RED results.",
+  "cause": "The DL-616 helper needs a public kernel page under DL-217 and DL-608. Adding it triggers DP-15 for the entire kernel page set. Open issue #2330 owns all six missing pages and their source documentation.",
+  "verification": "On b4dce654d65042373f0d6f754e6e1f760c3fec9a, inputs/test-runs/r1-1-doc-pages-current.spec.ts.log shows 1 failure in 9 cases and names the six pages. inputs/issue-2330.md and inputs/issue-2330-comments.json confirm the open prerequisite. inputs/test-report-r1-5.md shows 4/26 RED scope failures, 3/18 no-stubs failures and 3/3 helper failures. The r1 target reports show kernel typecheck and lint exited 0 and changed-lint had 0 findings in 8 files. The initial plan-base check exited 1 because the issue has no Base line. No GREEN or full check ran.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/kernel-pages.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 2330
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/repository/steps/plan.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/responsibilities/plan/plan-the-migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
