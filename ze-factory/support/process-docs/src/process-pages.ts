@@ -229,14 +229,19 @@ const lineMessages = (
       valuesIn(line).map((value) => `${file}:${String(index + 1)} ${verb} ${value}`),
     );
 
+const scanNonInboxFiles = (
+  docs: ProcessDocs,
+  p: ProcessPlaces,
+  scan: (file: string) => readonly string[],
+): readonly string[] =>
+  [...docs.keys()].filter((file) => !file.startsWith(`${p.inbox}/`)).flatMap(scan);
+
 export function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
-  return [...docs.keys()]
-    .filter((file) => !file.startsWith(`${p.inbox}/`))
-    .flatMap((file) =>
-      lineMessages(textOf(docs, file), file, 'names', (line) =>
-        linksIn(line, p).filter((named) => !docs.has(named) && !isPlaceholder(named)),
-      ),
-    );
+  return scanNonInboxFiles(docs, p, (file) =>
+    lineMessages(textOf(docs, file), file, 'names', (line) =>
+      linksIn(line, p).filter((named) => !docs.has(named) && !isPlaceholder(named)),
+    ),
+  );
 }
 
 function namedJobFolders(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
@@ -361,14 +366,10 @@ const valuesIn = (line: string, patterns: readonly RegExp[]): readonly string[] 
   patterns.flatMap((pattern) => [...line.matchAll(pattern)].map(([value]) => value));
 
 export function repositoryValues(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
-  return [...docs.keys()]
-    .filter((file) => !file.startsWith(`${p.inbox}/`))
-    .flatMap((file) => {
-      const patterns = file.startsWith(`${p.repository}/`)
-        ? [anyValue()]
-        : [anyValue(), coreValue()];
-      return lineMessages(textOf(docs, file), file, 'holds', (line) => valuesIn(line, patterns));
-    });
+  return scanNonInboxFiles(docs, p, (file) => {
+    const patterns = file.startsWith(`${p.repository}/`) ? [anyValue()] : [anyValue(), coreValue()];
+    return lineMessages(textOf(docs, file), file, 'holds', (line) => valuesIn(line, patterns));
+  });
 }
 
 const actionsIn = (text: string): readonly string[] =>
