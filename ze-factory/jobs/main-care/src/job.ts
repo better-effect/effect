@@ -13,11 +13,13 @@ import type { FailedKey } from './failed-run.ts';
 import { optionProblems } from './options.ts';
 import { isOutsidePull } from './outside-cause.ts';
 import type { PullFacts } from './outside-cause.ts';
-import { missedOf, notesOf, storedNotes } from './run-notes.ts';
+import { retriesOf, missedOf, notesOf, storedNotes } from './run-notes.ts';
 import type { RunNote } from './run-notes.ts';
 
 export const RUNS_PER_PASS = 20;
-const SHA: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{40}$/u);
+import { SHA } from './outside-cause.ts';
+import { linkEjected } from './link.ts';
+import { requeueRepaired } from './requeue.ts';
 const FAILED_STEP: readonly string[] = Object.freeze(['failure', 'timed_out']);
 
 interface Read {
@@ -57,7 +59,22 @@ function failedStepOf({
 function noteOf(ports: JobPassPorts, ci: CiRunsPort, run: MergeGroupRun): Op<RunNote, JobFault> {
   return op<{ errors: JobFault }>('main-care-note')(async (ctx) => {
     const keys: FailedKey[] = [];
-    for (const job of await ctx.use(ci.jobsOf(run.id))) {
+    const jobs = await ctx.use(ci.jobsOf(run.id));
+    if (
+      jobs.length >= 100 ||
+      jobs.some(
+        (job) =>
+          !job.done ||
+          job.steps.length === 0 ||
+          job.steps.some(
+            (s) =>
+              !s.done || ![...FAILED_STEP, 'success', 'skipped', 'neutral'].includes(s.conclusion),
+          ) ||
+          job.steps.filter((s) => FAILED_STEP.includes(s.conclusion)).length > 1,
+      )
+    )
+      return { id: run.id, keys: [], outside: false };
+    for (const job of jobs) {
       const step = failedStepOf(job);
       if (step === undefined) continue;
       keys.push(...failedKeysOf(await ctx.use(ci.jobLog(job.id)), step));
@@ -103,7 +120,7 @@ function readRuns(
       }
       notes.set(run.id, note.value);
     }
-    await ctx.use(ports.store.write(storedNotes(notes, missed)));
+    await ctx.use(ports.store.write(storedNotes(notes, missed, retriesOf(value))));
     return { notes, stopped: !pass.mayGoOn() };
   });
 }
@@ -111,6 +128,7 @@ function readRuns(
 function causesOf(
   ports: JobPassPorts,
   counted: readonly Counted[],
+  runs: readonly MergeGroupRun[],
 ): Op<readonly string[], JobFault> {
   return op<{ errors: JobFault }>('main-care-count')(async (ctx) => {
     if (counted.length === 0) return [];
@@ -118,14 +136,20 @@ function causesOf(
     const keys = [
       ...new Map(counted.flatMap((each) => each.keys).map((key) => [key.key, key])).values(),
     ];
-    const known = await ctx.use(openIssueOf(ports, rows, keys));
+    const known = new Map(await ctx.use(openIssueOf(ports, rows, keys)));
     const repaired = await ctx.use(repairOf(ports, rows, keys));
     const said: string[] = [];
     for (const cause of sharedCausesOf({ counted, known, repaired, now: ports.clock.now() })) {
       const filed = await ctx.use(fileCause(ports, cause));
+      if (filed.kind === 'filed') {
+        for (const { key } of cause.keys) known.set(key, known.get(key) ?? filed.number);
+      } else if (filed.kind !== 'off') known.set(cause.main.key, filed.number);
       said.push(textOf(filed, cause.main.key, cause.pulls));
     }
-    return said;
+    return [
+      ...(said.length > 0 ? said : ['no shared cause']),
+      ...(await ctx.use(linkEjected(ports, known, { runs, counted }))),
+    ];
   });
 }
 
@@ -152,14 +176,25 @@ function mainCarePass(ports: JobPassPorts, pass: JobPass): Op<ReturnType<typeof 
     const failed = runs
       .filter((run) => run.state === 'failed')
       .toSorted((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
-    if (failed.length === 0) return done('no failed queue run');
+    const withoutLogs = (summary: string) =>
+      op<{ errors: JobFault }>('main-care-no-logs')(async (inner) =>
+        done(
+          [
+            summary,
+            ...(await inner.use(requeueRepaired(ports, pass, { runs, notes: new Map() }))),
+          ].join('; '),
+        ),
+      );
+    if (failed.length === 0) return ctx.use(withoutLogs('no failed queue run'));
     const ci = ports.tracker.ciRuns;
-    if (ci === undefined) return done('the tracker has no CI runs, so no log was read');
+    if (ci === undefined)
+      return ctx.use(withoutLogs('the tracker has no CI runs, so no log was read'));
     const { notes, stopped } = await ctx.use(readRuns(ports, pass, { ci, failed }));
     const summary = summaryOf(failed, notes);
     if (stopped) return done(`${summary}; the time of the pass is over`);
-    const said = await ctx.use(causesOf(ports, countedRunsOf({ runs, notes, now })));
-    return done([summary, ...(said.length === 0 ? ['no shared cause'] : said)].join('; '));
+    const said = await ctx.use(causesOf(ports, countedRunsOf({ runs, notes, now }), runs));
+    const queued = await ctx.use(requeueRepaired(ports, pass, { runs, notes }));
+    return done([summary, ...(said.length > 0 ? said : ['no shared cause']), ...queued].join('; '));
   });
 }
 

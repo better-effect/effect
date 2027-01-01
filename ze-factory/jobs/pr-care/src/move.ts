@@ -1,7 +1,8 @@
 import { PERSON_BUILT_LABEL, WAIT_LABEL, issueOfPull } from '@better-effect/tools-pick';
 import type { MarkerKey } from '@better-effect/zf-process-rules';
 import { isSyncPull, markerForHead } from './pull-facts.ts';
-import type { NewestKey, PullFacts } from './pull-facts.ts';
+import type { NewestKey } from '@better-effect/zf-process-rules';
+import type { PullFacts } from './pull-facts.ts';
 
 export type MoveRow = 'code-conflict' | 'broken-pr-return';
 

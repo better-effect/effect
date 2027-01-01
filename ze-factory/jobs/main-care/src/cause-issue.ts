@@ -104,10 +104,12 @@ export const openIssueOf: ByKey = (ports, rows, keys) =>
     return new Map(open.flatMap((row) => [...found].filter(([, number]) => number === row.number)));
   });
 
-function mergedAtOf(ports: IssuePorts, issue: number): Op<number, TrackerError> {
+export function mergedAtOf(ports: IssuePorts, issue: number): Op<number, TrackerError> {
   return op<{ errors: TrackerError }>('main-care-repair')(async (ctx) => {
     const ended = await ctx.use(ports.tracker.endedPullOf(`issue-${String(issue)}`));
-    const merged = Date.parse(ended?.mergedAt ?? '');
+    if (ended?.state !== 'merged' || ended.baseBranch !== 'main' || ended.crossRepository)
+      return Number.POSITIVE_INFINITY;
+    const merged = Date.parse(ended.mergedAt ?? '');
     return Number.isNaN(merged) ? Number.POSITIVE_INFINITY : merged;
   });
 }

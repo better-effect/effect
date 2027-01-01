@@ -7,7 +7,7 @@ export interface RunNote {
   readonly outside: boolean;
 }
 
-const VERSION = 1;
+const VERSION = 3;
 const KINDS: readonly FailedKind[] = Object.freeze(['test', 'gate', 'step']);
 
 function keyOf(value: unknown): NotedKey | undefined {
@@ -45,9 +45,14 @@ export function missedOf(value: unknown): ReadonlySet<number> {
   return new Set(value['missed'].filter(isNumber));
 }
 
+export function retriesOf(value: unknown): readonly string[] {
+  if (!isRecord(value) || !isArray(value['retries'])) return [];
+  return value['retries'].filter(isString);
+}
 export function storedNotes(
   notes: ReadonlyMap<number, RunNote>,
   missed: ReadonlySet<number>,
+  retries: readonly string[] = [],
 ): object {
-  return { version: VERSION, notes: [...notes.values()], missed: [...missed] };
+  return { version: VERSION, notes: [...notes.values()], missed: [...missed], retries };
 }

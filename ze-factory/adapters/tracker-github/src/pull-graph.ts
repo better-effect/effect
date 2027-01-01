@@ -30,7 +30,7 @@ const REVIEWS = `reviews(first:${String(PULL_PAGE)}){totalCount nodes{fullDataba
 const RECENT = `recent:commits(last:${String(PULL_PAGE)}){nodes{commit{message parents{totalCount}}}}`;
 const CONTEXTS = `contexts(first:${String(PULL_PAGE)}){totalCount nodes{__typename ... on CheckRun{name conclusion status detailsUrl url startedAt} ... on StatusContext{context state targetUrl createdAt}}}`;
 const HEAD = `head:commits(last:1){nodes{commit{oid statusCheckRollup{${CONTEXTS}}}}}`;
-const PULL_FIELDS = `number title url body isDraft state mergeable mergeStateStatus headRefName headRefOid headRepository{nameWithOwner} ${AUTHOR} mergedAt closedAt ${REVIEWS} ${RECENT} ${HEAD}`;
+const PULL_FIELDS = `number title url body isDraft state mergeable mergeStateStatus baseRefName headRefName headRefOid headRepository{nameWithOwner} ${AUTHOR} mergedAt closedAt ${REVIEWS} ${RECENT} ${HEAD}`;
 
 const MERGEABLE: Readonly<Record<string, string>> = Object.freeze({
   MERGEABLE: 'true',
@@ -57,6 +57,7 @@ function baseOf(row: Row, trust: AuthorTrust): PullBase | undefined {
       merged: state === 'MERGED',
       state: state === 'OPEN' ? 'open' : 'closed',
       mergeable_state: lower(row, 'mergeStateStatus'),
+      base: { ref: row['baseRefName'] },
       head: {
         ref: row['headRefName'],
         sha: row['headRefOid'],
