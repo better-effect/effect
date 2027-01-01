@@ -18,13 +18,17 @@ export interface SilentMachine {
   readonly since: number;
 }
 
-function newestStarts(comments: readonly TrackerComment[]): ReadonlyMap<string, StartLineFields> {
+function newestStarts(comments: readonly TrackerComment[]): {
+  readonly latest: ReadonlyMap<string, StartLineFields>;
+  readonly crashed: ReadonlySet<string>;
+} {
+  const crashed = new Set<string>();
   const latest = new Map<string, StartLineFields>();
   const ended = new Set<string>();
   for (const c of comments) {
     if (!c.trusted) continue;
     const end = parseEndLine(c.body);
-    if (end && end.reason !== 'crash') ended.add(end.startId);
+    if (end) (end.reason === 'crash' ? crashed : ended).add(end.startId);
     const start = parseStartLine(c.body);
     if (!start) continue;
     const name = `${start.login}/${start.machine}`;
@@ -32,13 +36,13 @@ function newestStarts(comments: readonly TrackerComment[]): ReadonlyMap<string, 
     if (!old || Date.parse(start.at) > Date.parse(old.at)) latest.set(name, start);
   }
   for (const [name, start] of latest) if (ended.has(start.startId)) latest.delete(name);
-  return latest;
+  return { latest, crashed };
 }
 export function silentMachinesOf(
   comments: readonly TrackerComment[],
   now: number,
 ): readonly SilentMachine[] {
-  return silentOf(newestStarts(comments), now);
+  return silentOf(newestStarts(comments).latest, now);
 }
 function silentOf(
   starts: ReadonlyMap<string, StartLineFields>,
@@ -72,7 +76,7 @@ export function runnerNotices(
     if (logs.kind !== 'ok')
       return [{ heading: HEADING, lines: ['Not read in this pass: sweep log.'] }];
     const now = ports.clock.now();
-    const starts = newestStarts(logs.value);
+    const { latest: starts, crashed } = newestStarts(logs.value);
     const lines = silentOf(starts, now).map(
       ({ machine, since }) =>
         `- The runner on \`${machine.replaceAll('`', '')}\` gave its last sign on ${minuteOf(since)} and did not say that it stops. Start it again. While it is off, its workers take no review and no vote.`,
@@ -80,6 +84,7 @@ export function runnerNotices(
     const fresh = new Map(
       [...starts].filter(
         ([, s]) =>
+          !crashed.has(s.startId) &&
           s.beat !== undefined &&
           Date.parse(s.beat) <= now &&
           now - Date.parse(s.beat) <= SILENT_MS,

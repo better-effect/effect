@@ -1,3 +1,4 @@
+import { boardIssue } from '@better-effect/zf-job-contract/testkit';
 import { describe, it, expect } from '@rstest/core';
 import { sampleIssue, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { recentClaims } from '../src/runner-activity.ts';
@@ -103,5 +104,47 @@ describe('a runner beats but takes little work', () => {
     expect(body).toContain('octo/win');
     expect(body).not.toContain('octo/mac');
     expect(w.tracker.calls.filter((c) => c.method === 'changedComments')).toHaveLength(1);
+  });
+  it('[QRA-09] a crash ends availability immediately but retains the last beat for silence', async () => {
+    const crash = when(
+      4,
+      0.05,
+      `CONTRIBUTE END ${ago(0.05)} start=octo/mac@1 login=octo machine=mac reason=crash runs=0 outcomes=none live-claims=none`,
+    );
+    const body = await queueWorld({ issues: [log], comments: { [LOG]: [active, crash] } }).run();
+    expect(body).not.toContain(notice);
+    expect(body).not.toContain('## A runner is silent');
+  });
+  it('[QRA-10] a held runner or sole held slot or vendor cannot accept work', async () => {
+    for (const scope of ['runner', 'slot:mac-w', 'vendor:gpt-6-luna']) {
+      const body = `${active.body} held=${scope}:credentials@${ago(1)}>next${ago(-1)}`;
+      expect(await world(0, { ...active, body }).run()).not.toContain(notice);
+    }
+    const body = `${active.body} held=slot:other:credentials@${ago(1)}>next${ago(-1)}`;
+    expect(await world(0, { ...active, body }).run()).toContain(notice);
+  });
+  it('[QRA-11] requires an idle worker when a beat publishes slot states', async () => {
+    const beat = (state: string) => ({
+      ...active,
+      body: `${active.body}\nSLOT mac-w state=${state} since=${ago(1)} item=25 runs=1 skips=none`,
+    });
+    for (const state of ['works', 'waits-heavy', 'job', 'retired']) {
+      expect(await world(0, beat(state)).run()).not.toContain(notice);
+    }
+    expect(await world(0, beat('idle')).run()).toContain(notice);
+  });
+  it('[QRA-12] downstream capacity counts fresh work too and leaves urgent work eligible', async () => {
+    const body = async (priority: string) =>
+      queueWorld(
+        {
+          issues: [log],
+          comments: { [LOG]: [active] },
+          board: [red(1, [priority]), boardIssue(2, ['stage:green'])],
+          labelTimes: { 1: { 'stage:red': label(6) }, 2: { 'stage:green': label(1) } },
+        },
+        '- `wip-code`: 1.',
+      ).run();
+    expect(await body('priority:P2')).not.toContain(notice);
+    expect(await body('priority:P0')).toContain(notice);
   });
 });

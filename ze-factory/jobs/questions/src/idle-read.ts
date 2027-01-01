@@ -1,6 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
+  candidates,
+  heldLimitsOfText,
   MODEL_DECISION_LABELS,
   isModelDecision,
   stateOf,
@@ -207,8 +209,15 @@ export function readIdle(
       if (entry.key !== '') kept[key] = entry;
       if (entry.facts && shows(entry.facts, now)) rows.push({ issue, facts: entry.facts });
     }
+    const capacity = candidates(
+      source,
+      undefined,
+      undefined,
+      heldLimitsOfText(ports.setup.limitsText),
+    );
+    const held = new Set(capacity.filter((c) => c.held).map((c) => c.issue.number));
     const waiting = rows
-      .filter((r) => !r.facts.held && r.facts.drops === undefined)
+      .filter((r) => !r.facts.held && r.facts.drops === undefined && !held.has(r.issue.number))
       .map((r) => r.issue);
     return { waiting, kept, unread, notices: noticesOf(rows, unread, ports.setup.repository) };
   });

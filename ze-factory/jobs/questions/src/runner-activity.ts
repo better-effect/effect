@@ -82,15 +82,13 @@ function workerOf(start: StartLineFields, slot: StartSlot, input: Selection): Wo
     ...(topModels === undefined ? {} : { topModels }),
   };
 }
+function held(start: StartLineFields, scope: string): boolean {
+  return start.notes?.some((note) => note.startsWith(`held=${scope}:`)) === true;
+}
 function active(start: StartLineFields, slot: StartSlot): boolean {
-  const line = start.slotLines?.find((l) => l.slot === slot.slot);
-  return (
-    slot.suffix === '' &&
-    (line === undefined ||
-      line.state === 'idle' ||
-      line.state === 'works' ||
-      line.state === 'waits-heavy')
-  );
+  if (slot.suffix !== '' || held(start, 'runner') || held(start, `slot:${slot.slot}`)) return false;
+  if (start.slotLines === undefined) return true;
+  return start.slotLines.some((line) => line.slot === slot.slot && line.state === 'idle');
 }
 function eligible(input: Selection, start: StartLineFields): Op<number | undefined> {
   return op('questions-eligible')(async (ctx) => {
@@ -99,6 +97,7 @@ function eligible(input: Selection, start: StartLineFields): Op<number | undefin
       if (!input.pass.mayGoOn()) break;
       if (!active(start, slot)) continue;
       const worker = workerOf(start, slot, input);
+      if (held(start, `vendor:${worker.vendor}`)) continue;
       const [first] = await ctx.use(choose(board, worker, details, 1));
       if (first) return first.number;
     }
