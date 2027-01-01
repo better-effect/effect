@@ -2228,6 +2228,24 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/support/dependency-audit:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../../../packages/tools/entry
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
+
   ze-factory/support/pick:
     dependencies:
       '@better-effect/cache':
