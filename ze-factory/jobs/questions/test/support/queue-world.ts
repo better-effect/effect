@@ -20,7 +20,10 @@ export const LOG = 3050;
 export const ago = (h: number): string => new Date(SAMPLE_TIME - h * HOUR).toISOString();
 export const at = (h: number): number => Date.parse(ago(h));
 export const when = (id: number, h: number, body: string): TrackerComment => said(id, ago(h), body);
-export const label = (on: number) => ({ on: ago(on), off: undefined });
+export const label = (on: number): { on: string; off: undefined } => ({
+  on: ago(on),
+  off: undefined,
+});
 export const red = (
   n = 1,
   extra: readonly string[] = [],
