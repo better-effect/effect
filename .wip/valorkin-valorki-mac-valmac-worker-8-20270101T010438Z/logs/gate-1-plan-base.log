@@ -1,0 +1,7 @@
+plan-base-check: no listed file changed on main since the plan base 46613439.
+plan-measures: 0 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+plan-readers: tools/scripts/test/changed-lint-oxlint-sweep.spec.ts has 4 readers that the plan does not list.
+  tools/tsconfig.spec.json (names tools/scripts/test/**/*.ts)
+  packages/tools/repo-checks/test/repo-tool-targets.spec.ts (holds the folder tools/scripts/test as text)
+  tools/scripts/test/entry-package.spec.ts (holds the folder tools/scripts/test as text)
+  tools/scripts/test/package-check.spec.ts (holds the folder tools/scripts/test as text)

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T010438Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan 11 regression cases in tools/scripts/test/changed-lint-oxlint-sweep.spec.ts for #2388. The tests verify one-rule replay, both sweep commands through symlinks, parent paths and override formatting. No implementation changes are needed.",
+  "verification": "Read #2388, #2321, PR #2333, the sweep spec, fixtures, targetsOf, fixedText, derivedConfig and createOxlintReplay. The existing fixes lack the requested regression coverage. inputs/plan-base-check.txt exited 1 on the original issue because it lacked Base. The new body uses 46613439c3faf6e4999c09f389c00dc44f8d9cc7 from inputs/measurements.md. inputs/test-report-r1-6.md and inputs/test-runs/r1-6-1-changed-lint-oxlint-sweep.spec.ts.log show 26/26 passing there, including OXS-2388-1 through OXS-2388-11. On d72f6fa60ae2089e7f94beb408373ce5140e893f, inputs/target-runs/r1-1-tools-changed-lint.log and r1-2-tools-changed-lint.log each report 1 file, 0 findings, r1-3-tools-typecheck.log exited 0 and r1-4-tools-test-changed-lint.log passed 228/228 across 18 files. On 7221bbb9698a235641c1433a1fe54477b430d232, r1-5-tools-repo-checks-test.log passed 968/968 across 136 files. inputs/search-1.json found only #3819 about a conversion command. The full PR check remains pending.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}

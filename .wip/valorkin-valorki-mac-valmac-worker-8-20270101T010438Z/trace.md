@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T010438Z outcome=handed-off off-path=0 tokens=1713443 tokens-in=77847 tokens-cached=1624460 tokens-out=11136 cost=1.7011 price=2026-12-24 usage=reported issue=2388 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T01:04:49Z ended=2027-01-01T01:33:04Z agent-s=263 gates-s=0 heavy-wait-s=1 class=none gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md common-knowledge/pipeline/5w1h.md repository/knowledge/planning.md repository/knowledge/checks.md repository/knowledge/migration.md repository/knowledge/code.md common-knowledge/tracker/labels.md
+steps: claim-an-item:187,in-plan:1508
+self-check: no worktree
+summary: Plan 11 regression cases in tools/scripts/test/changed-lint-oxlint-sweep.spec.ts for #2388. The tests verify one-rule replay, both sweep commands through symlinks, parent paths and override formatting. No implementation changes are needed.
