@@ -70,13 +70,11 @@ function sourcesFor(
   answer: (path: string) => Reply,
   seen: Recorded[] = [],
 ): QueueSources {
-  return {
-    subjects,
-    getJson: async (origin, path, token) => {
-      seen.push({ origin, path, token });
-      return await Promise.resolve(answer(path));
-    },
+  const getJSON: QueueSources['getJson'] = async (origin, path, token) => {
+    seen.push({ origin, path, token });
+    return await Promise.resolve(answer(path));
   };
+  return { subjects, getJson: getJSON };
 }
 
 function tableSources(
@@ -293,7 +291,7 @@ describe('queue-verdict', () => {
     expect(statusRequest?.path.endsWith('?per_page=100')).toBe(true);
   });
 
-  it('[QV-15] [regression] a failing pull request first in a group is not hidden by a passing one', async () => {
+  it('[QV-15] a failing pull request first in a group is not hidden by a passing one', async () => {
     const subjects = [subjectOf(PULL_A), subjectOf(PULL_B)];
     const firstFails = new Map([
       [PULL_A, { head: HEAD_A, statuses: [] }],
@@ -333,6 +331,49 @@ describe('queue-verdict', () => {
     const first = await run(pullFails);
     expect(first.code).toBe(EXIT_UNREADABLE);
     expect(first.lines.join('\n')).toContain('GET the pull request: 404');
+  });
+
+  it('[QV-2184-1] [regression] a pull request read that rejects at the transport or answers an HTTP error is unreadable and names the pull request and cause', async () => {
+    const pullPath = `/repos/${REPOSITORY}/pulls/${String(PULL_A)}`;
+    for (const message of ['connection refused', 'HTTP 503']) {
+      const sources = sourcesFor([subjectOf(PULL_A)], (path) =>
+        path === pullPath ? err(new ScriptIoError({ message })) : ok([]),
+      );
+      const outcome = await run(sources);
+      expect(outcome.code).toBe(2);
+      expect(outcome.lines).toStrictEqual([
+        `queue-verdict: PR #${String(PULL_A)} cannot be read: ${message}`,
+      ]);
+    }
+  });
+
+  it('[QV-2184-2] [regression] a group with a missing verdict and an unreadable pull request is unreadable and reports each one', async () => {
+    const subjects = [subjectOf(PULL_A), subjectOf(PULL_B)];
+    const assignments: readonly {
+      readonly missing: number;
+      readonly unreadable: number;
+      readonly head: string;
+    }[] = [
+      { missing: PULL_A, unreadable: PULL_B, head: HEAD_A },
+      { missing: PULL_B, unreadable: PULL_A, head: HEAD_B },
+    ];
+    for (const assignment of assignments) {
+      const sources = tableSources(
+        subjects,
+        new Map([[assignment.missing, { head: assignment.head, statuses: [] }]]),
+      );
+      const outcome = await run(sources);
+      expect(outcome.code).toBe(2);
+      expect(outcome.lines).toHaveLength(2);
+      const missing = outcome.lines.find((line) =>
+        line.startsWith(`queue-verdict: PR #${String(assignment.missing)} `),
+      );
+      const unread = outcome.lines.find((line) =>
+        line.startsWith(`queue-verdict: PR #${String(assignment.unreadable)} `),
+      );
+      expect(missing).toContain('found: none');
+      expect(unread).toContain('cannot be read');
+    }
   });
 
   const stoppedReads: readonly {
