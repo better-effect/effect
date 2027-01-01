@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T202055Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two eligible workers independently chose separate-acquire for #6014. Record the agreement and move the issue to approval for owner review. The decided-by:models label is already present.",
+  "verification": "inputs/issue-comments.json and inputs/markers.txt show exactly two trusted picks in order, Anthropic Opus worker-13 (8289823934, medium) and OpenAI Astra worker-7 (8290114148, high). Both chose separate-acquire. Neither is worker-9, the asker in inputs/issue.md. I checked #482 and #255 in inputs/linked-issues.json and their bodies, and read D1.md, wire.d.ts, sync-wire.typetest.ts and api-spec-all.md at the main snapshot 8c3e5ba5c9805658f986eeb1216d8f19a785621d. Both evidence lists pass. No owner-only rule applies to this reversible API choice. inputs/issue.md already lists decided-by:models. inputs/transitions.md gives agreed-pick for decide to approval. No owner answer appears in the comments. Owner review remains pending.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "decided-by-models",
+      "bodyFile": "bodies/agreement.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "decide",
+      "to": "approval",
+      "row": "agreed-pick"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
