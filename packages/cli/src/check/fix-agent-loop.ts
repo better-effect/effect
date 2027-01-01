@@ -49,6 +49,8 @@ export interface AgentRun {
   readonly blockedRules: ReadonlySet<string>;
   readonly runCheck: typeof check;
   readonly tools: AgentTools;
+  readonly checkNotice?: string | undefined;
+  readonly onScopeDrop?: (reason: string) => void;
 }
 
 export interface ScopedCheck {
@@ -64,6 +66,7 @@ type BatchResult =
 interface EntryRefusal {
   readonly line: string;
   readonly blockedRule?: string;
+  readonly outsideScope?: boolean;
 }
 
 interface BatchChange {

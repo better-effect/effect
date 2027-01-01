@@ -28,6 +28,7 @@ export interface CheckAgentHooks extends CheckFixHooks {
   readonly env?: DetectEnv;
   readonly harness?: PolishHarness;
   readonly check?: typeof check;
+  readonly warn?: (line: string) => void;
 }
 
 export interface StepOne {
@@ -42,6 +43,7 @@ export interface FixSteps {
   readonly scope: readonly string[];
   readonly findings: number;
   readonly afterStepOne: number;
+  readonly scopeDrops?: readonly string[];
 }
 
 export interface FixInput {
