@@ -187,10 +187,10 @@ describe('upgrade with a benchmark that misses a regression limit', () => {
     expect(world.execCalls.some((call) => call.args.includes('build'))).toBe(false);
   });
 
-  it('[UPBE-13] [regression] a build failure keeps its exit code without an entry diagnostic', async () => {
+  it('[UPBE-13] a build failure keeps its exit code without an entry diagnostic', async () => {
     const world = formatterWorld([], []);
     const stages = stagesWith(async () => {
-      const failure: Error = new BenchError('build/failed', 7, 'bundle failed');
+      const failure: Error = new BenchError('build/failed', 'bundle failed');
       return Promise.reject(failure);
     });
     const code = await valueOfOp(upgrade({ ...FAKE_BASE, bench: true, stages }, world.ports));
@@ -207,7 +207,7 @@ describe('upgrade with a benchmark that misses a regression limit', () => {
     const message = 'no usable source after checking the custom export targets';
     const world = formatterWorld([], []);
     const stages = stagesWith(async () => {
-      const failure: Error = new BenchError('entry/missing', 2, message);
+      const failure: Error = new BenchError('entry/missing', message);
       return Promise.reject(failure);
     });
     const code = await valueOfOp(upgrade({ ...FAKE_BASE, bench: true, stages }, world.ports));

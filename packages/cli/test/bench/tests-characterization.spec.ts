@@ -35,9 +35,9 @@ async function read(script: string, stdout: string): Promise<TestRun> {
 const summary = (run: TestRun): readonly (readonly [string, string, number])[] =>
   run.cases.map((c) => [c.id, c.status, c.duration]);
 
-async function exitCodeOf(promise: Promise<unknown>): Promise<number | undefined> {
+async function failureCodeOf(promise: Promise<unknown>): Promise<BenchError['code'] | undefined> {
   const error = await rejectionOf(promise);
-  return error instanceof BenchError ? error.exitCode : undefined;
+  return error instanceof BenchError ? error.code : undefined;
 }
 
 function sorted<T extends readonly unknown[]>(rows: readonly T[]): readonly T[] {
@@ -149,21 +149,25 @@ describe('bench tests characterization', () => {
     expect((await read('node --test', 'duration_ms: 4\n1..0\n')).cases).toStrictEqual([]);
   });
 
-  it('[bench-tests-char] output that is no TAP, no JSON object or no JSON is an internal error', async () => {
-    expect(await exitCodeOf(read('node --test', 'plain text'))).toBe(7);
-    expect(await exitCodeOf(read('vitest run', '[1,2]'))).toBe(7);
-    expect(await exitCodeOf(read('vitest run', 'no braces'))).toBe(7);
-    expect(await exitCodeOf(read('vitest run', '} before {'))).toBe(7);
+  it('[bench-tests-char] output that is no TAP, no JSON object or no JSON is output/unreadable', async () => {
+    expect(await failureCodeOf(read('node --test', 'plain text'))).toBe('output/unreadable');
+    expect(await failureCodeOf(read('vitest run', '[1,2]'))).toBe('output/unreadable');
+    expect(await failureCodeOf(read('vitest run', 'no braces'))).toBe('output/unreadable');
+    expect(await failureCodeOf(read('vitest run', '} before {'))).toBe('output/unreadable');
     const noisy = `log line\n${JSON.stringify({ testResults: [] })}\ntrailing`;
     expect((await read('vitest run', noisy)).total).toBe(0);
   });
 
-  it('[bench-tests-char] a manifest that is not readable is a usage error', async () => {
-    expect(await exitCodeOf(valueOfOp(runTests(SIDE, 1, portsFor('not json', ''))))).toBe(2);
-    expect(await exitCodeOf(valueOfOp(runTests(SIDE, 1, portsFor('[]', ''))))).toBe(2);
+  it('[bench-tests-char] a broken manifest is package/unreadable and a bad script is script/missing', async () => {
+    expect(await failureCodeOf(valueOfOp(runTests(SIDE, 1, portsFor('not json', ''))))).toBe(
+      'package/unreadable',
+    );
+    expect(await failureCodeOf(valueOfOp(runTests(SIDE, 1, portsFor('[]', ''))))).toBe(
+      'script/missing',
+    );
     expect(
-      await exitCodeOf(valueOfOp(runTests(SIDE, 1, portsFor('{"scripts":{"test":4}}', '')))),
-    ).toBe(2);
+      await failureCodeOf(valueOfOp(runTests(SIDE, 1, portsFor('{"scripts":{"test":4}}', '')))),
+    ).toBe('script/missing');
   });
 
   it('[bench-tests-char] the runner is found behind env assignments, paths and chained commands', async () => {
@@ -172,8 +176,8 @@ describe('bench tests characterization', () => {
       (await read('CI=1 NODE_ENV=test ./node_modules/.bin/vitest run && echo', out)).runner,
     ).toBe('vitest');
     expect((await read('node --test src', 'ok 1 - a\n')).runner).toBe('node-test');
-    expect(await exitCodeOf(read('node index.js', out))).toBe(2);
-    expect(await exitCodeOf(read('FOO=1', out))).toBe(2);
+    expect(await failureCodeOf(read('node index.js', out))).toBe('runner/unknown');
+    expect(await failureCodeOf(read('FOO=1', out))).toBe('runner/unknown');
   });
 
   it('[bench-tests-char] a status difference lists both statuses and a flaky run lists both sides', () => {
