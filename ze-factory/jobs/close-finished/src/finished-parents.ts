@@ -35,18 +35,36 @@ interface Context {
   readonly parent: ParentIssue;
 }
 
-function otherParent({ ports, parent, pass }: Context): Op<ParentEnd, TrackerError> {
-  return op<{ errors: TrackerError }>('other-parent')(async (ctx): Promise<ParentEnd> => {
-    if (!parent.labels.some((label) => label.startsWith('stage:'))) return 'ordinary';
+function notice(
+  { ports, pass, parent }: Context,
+  end: 'stage' | 'person' | 'below',
+  message: string,
+  lines: readonly string[],
+): Op<ParentEnd, TrackerError> {
+  return op<{ errors: TrackerError }>('finished-parent-note')(async (ctx) => {
     if (pass.mayGoOn())
       await ctx.use(
         sayOnce(ports, {
           item: parent.number,
-          firstLine: `All ${String(parent.subIssues)} sub-issues of this issue are closed, and it still has a stage. The job close-finished leaves it open.`,
-          lines: [],
+          firstLine: `All ${String(parent.subIssues)} sub-issues of this ${message}`,
+          lines,
         }),
       );
-    return 'stage';
+    return end;
+  });
+}
+
+function otherParent(context: Context): Op<ParentEnd, TrackerError> {
+  return op<{ errors: TrackerError }>('other-parent')(async (ctx): Promise<ParentEnd> => {
+    if (!context.parent.labels.some((label) => label.startsWith('stage:'))) return 'ordinary';
+    return ctx.use(
+      notice(
+        context,
+        'stage',
+        'issue are closed, and it still has a stage. The job close-finished leaves it open.',
+        [],
+      ),
+    );
   });
 }
 
@@ -75,26 +93,21 @@ function nameOf(row: SubIssue): string {
 }
 
 function report(
-  { ports, pass, parent }: Context,
+  context: Context,
   line: string | undefined,
   below: readonly SubIssue[],
 ): Op<ParentEnd, TrackerError> {
-  return op<{ errors: TrackerError }>('epic-for-person')(async (ctx): Promise<ParentEnd> => {
-    const reason = line === undefined ? ', and open issues stand below them' : '';
-    const details =
-      line === undefined
-        ? `Below: ${below.map((row) => `${nameOf(row)} (${String(row.openBelow)})`).join(', ')}`
-        : `Open: ${quoted(line)}`;
-    if (pass.mayGoOn())
-      await ctx.use(
-        sayOnce(ports, {
-          item: parent.number,
-          firstLine: `All ${String(parent.subIssues)} sub-issues of this epic are closed${reason}. The job close-finished leaves it open for a person.`,
-          lines: [details],
-        }),
-      );
-    return line === undefined ? 'below' : 'person';
-  });
+  const reason = line === undefined ? ', and open issues stand below them' : '';
+  const details =
+    line === undefined
+      ? `Below: ${below.map((row) => `${nameOf(row)} (${String(row.openBelow)})`).join(', ')}`
+      : `Open: ${quoted(line)}`;
+  return notice(
+    context,
+    line === undefined ? 'below' : 'person',
+    `epic are closed${reason}. The job close-finished leaves it open for a person.`,
+    [details],
+  );
 }
 
 function childHold(rows: readonly SubIssue[], count: number, now: number): ParentEnd | undefined {
