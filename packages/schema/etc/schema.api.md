@@ -4,7 +4,7 @@
 
 ```ts
 
-import type { NamedError } from '@better-effect/kernel';
+import type { NamedError } from '@better-effect/core';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 
@@ -157,10 +157,12 @@ export interface StandardSchema<In = unknown, Out = In> {
 }
 
 // @public
-export type WireErrorClass = {
-    readonly prototype: NamedError<string>;
+export interface WireErrorClass {
+    // (undocumented)
     new (fields: never): NamedError<string>;
-};
+    // (undocumented)
+    readonly prototype: NamedError<string>;
+}
 
 // (No @packageDocumentation comment for this package)
 

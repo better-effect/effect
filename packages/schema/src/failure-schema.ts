@@ -1,15 +1,15 @@
 import { panic } from '@better-effect/core';
-import type { NamedError } from '@better-effect/kernel';
+import type { NamedError } from '@better-effect/core';
 import type { StandardSchema } from './types.ts';
 
 /**
  * An error class accepted by `failureSchema`.
  * @see https://better-effect.dev/api/schema/WireErrorClass
  */
-export type WireErrorClass = {
+export interface WireErrorClass {
   readonly prototype: NamedError<string>;
   new (fields: never): NamedError<string>;
-};
+}
 
 /**
  * A named error class and the schema for its fields.
