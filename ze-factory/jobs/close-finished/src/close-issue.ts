@@ -13,7 +13,7 @@ export interface CloseInput {
   readonly title: string;
   readonly body: string;
   readonly labels: readonly string[];
-  readonly word: 'Happened' | 'Verified' | 'Not needed';
+  readonly word: 'Finished' | 'Happened' | 'Verified' | 'Not needed';
   readonly said: string;
   readonly lines: readonly string[];
   readonly reason: 'completed' | 'not planned';

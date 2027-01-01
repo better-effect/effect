@@ -103,7 +103,8 @@ export function eventCheckOf(issue: {
 type PullFacts = Extract<EventFacts, { kind: 'pull' }>;
 type MainFacts = Extract<EventFacts, { kind: 'main' }>;
 
-const quoted = (text: string): string => `\`${oneLineOf(text.replaceAll('`', "'"), TEXT_MAX)}\``;
+export const quoted = (text: string): string =>
+  `\`${oneLineOf(text.replaceAll('`', "'"), TEXT_MAX)}\``;
 
 function finishedOf(pr: number, { headSha, checks }: PullFacts): Happened | undefined {
   const own = checks.filter(({ name }) => name === CI);

@@ -1,4 +1,4 @@
-import { err, ok, notImplemented } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import type {
   FailureClass,
@@ -143,10 +143,7 @@ function standingOf(
 
 export function listReads(
   source: ListSource,
-): Pick<
-  TrackerPort,
-  'mergeGroupRuns' | 'issuesWithLabel' | 'issueStanding' | 'finishedParents' | 'subIssues'
-> {
+): Pick<TrackerPort, 'mergeGroupRuns' | 'issuesWithLabel' | 'issueStanding'> {
   return {
     mergeGroupRuns: (after) =>
       source.invoke('mergeGroupRuns', [after], () =>
@@ -158,8 +155,6 @@ export function listReads(
       source.invoke('issuesWithLabel', [label, closedSince], () =>
         since('the time of the close', closedSince, (at) => labelledOf(source, label, at)),
       ),
-    finishedParents: notImplemented,
-    subIssues: notImplemented,
     issueStanding: (n) =>
       source.invoke('issueStanding', [n], () => {
         const issue = source.issues.get(n);
@@ -207,4 +202,21 @@ export function conversationOf(
 ): readonly TrackerComment[] {
   const known = new Set(seeded.map((comment) => comment.id));
   return [...seeded, ...(posted ?? []).filter((comment) => !known.has(comment.id))];
+}
+
+export function parentReads({
+  seed,
+  invoke,
+  issues,
+}: ListSource): Pick<TrackerPort, 'finishedParents' | 'subIssues'> {
+  return {
+    finishedParents: () =>
+      invoke('finishedParents', [], () =>
+        ok((seed.finishedParents ?? []).filter((row) => issues.get(row.number)?.state === 'open')),
+      ),
+    subIssues: (n) =>
+      invoke('subIssues', [n], () =>
+        issues.has(n) ? ok(seed.subIssues?.[n] ?? []) : err(notFound(`issue #${String(n)}`, false)),
+      ),
+  };
 }
