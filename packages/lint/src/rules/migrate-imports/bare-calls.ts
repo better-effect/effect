@@ -52,6 +52,17 @@ const CALL_WITHOUT_FIX: ReadonlySet<string> = new Set([
   'RequestResolver.setDelay',
   'Request.completeEffect',
   'Effect.request',
+  'Latch.makeUnsafe',
+  'Latch.make',
+  'Latch.open',
+  'Latch.openUnsafe',
+  'Latch.release',
+  'Latch.await',
+  'Latch.close',
+  'Latch.closeUnsafe',
+  'Latch.isOpen',
+  'Effect.makeLatch',
+  'Effect.unsafeMakeLatch',
   'Exit.isSuccess',
   'Exit.isFailure',
   'Data.TaggedError',
@@ -74,11 +85,8 @@ const CALL_WITHOUT_FIX: ReadonlySet<string> = new Set([
 
 function takesFunction(node: NodeRecord): boolean {
   const parent = parentOf(node);
-  return (
-    parent?.['type'] === 'CallExpression' &&
-    Array.isArray(parent['arguments']) &&
-    parent['arguments'].includes(node)
-  );
+  if (parent === undefined || parent['type'] === 'YieldExpression') return false;
+  return parent['object'] !== node && parent['callee'] !== node && parent['superClass'] !== node;
 }
 
 export function isMigratedByCall(entry: MappingEntry, node: NodeRecord): boolean {
