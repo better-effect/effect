@@ -149,7 +149,7 @@ describe('finished parents: unit tests generated from this BDD description: Give
   });
   it('[CFM-03] an open child overrides a finished count (invalid)', async () => {
     const r = rig(epic(), [child(1), child(2, { open: true })]);
-    await r.pass();
+    expect(await r.pass()).toContain('left 1 epics open');
     expect(writes(r)).toStrictEqual([]);
   });
   it('[CFM-04] an unchecked task or linked open work keeps an epic open (invalid)', async () => {
@@ -177,7 +177,7 @@ describe('finished parents: unit tests generated from this BDD description: Give
   });
   it('[CFM-07] owner holds apply without exception (invalid)', async () => {
     const r = rig(epic(1, '', ['epic', 'wait:owner']));
-    await r.pass();
+    expect(await r.pass()).toContain('left 1 epics open');
     expect(writes(r)).toStrictEqual([]);
   });
   it('[CFM-08] one comment for a parent with a stage (valid)', async () => {
@@ -317,7 +317,8 @@ describe('finished parents: unit tests generated from this BDD description: Give
       finishedParents: [epic()],
       subIssues: { 1: children },
     });
-    expect(await done(r)).toBe(false);
+    expect(await r.pass()).toContain('left 1 epics open');
+    expect(writes(r)).toStrictEqual([]);
   });
   it('[CFM-24] hostile input stays in one bounded code span (invalid)', async () => {
     const r = rig(epic(1, `## Done when\n\`@octo\` ${'a'.repeat(300)}`));
@@ -347,7 +348,7 @@ describe('finished parents: unit tests generated from this BDD description: Give
   it('[CFM-28] too many or too few rows prevent closure (exceptional)', async () => {
     for (const count of [1, 5]) {
       const r = rig(epic(1, '', ['epic'], count));
-      await r.pass();
+      expect(await r.pass()).toContain('left 1 epics open');
       expect(writes(r)).toStrictEqual([]);
     }
   });
