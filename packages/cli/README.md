@@ -128,6 +128,10 @@ Applies the mechanical fixes, then checks the project. Add file names to limit t
 pnpm exec better-effect check --fix src/orders/load.ts
 ```
 
+In a pnpm workspace, the agent cannot reliably run lint and tests in its isolated checkout. When the project folder or a folder above it, up to the root of the Git repository, has a `pnpm-workspace.yaml`, the command says so on stderr before it starts the agent, and the agent gets the same text with its findings. After the run, review the changes and run lint and tests for the changed files in your installed project.
+
+When the command drops a batch because it changed a file outside the scope, the DOGFOOD line has a `dropped=` field before `presets=`. The value is a quoted text with the batch number, the reason and the path, such as `dropped="batch 1: outside the scope: tools/project.json"`. Each dropped batch adds one field.
+
 ### `--yes`
 
 Applies the mechanical fixes without the question. The flag needs `--fix`.
