@@ -36,7 +36,7 @@ const TEXTS = Object.freeze([
   '- [ ] [#99](https://x/99) call him, this blocks us',
   '- [x] [#1](u/1) it blocks 0 issues.',
   '  - also open: Q47: b? B, but tomorrow',
-  '- Gate `frozen-paths`: 2 questions. One answer can fit several. Yes',
+  '- Gate `frozen-paths`: 2 questions. Yes',
   '## Your notes and more',
   '> a quote',
   '<!-- a comment -->',
@@ -85,7 +85,7 @@ describe('the queue body', () => {
   });
   it('[QQB-02] two questions of one gate stand under one line (valid)', () => {
     expect(body([gated(1), gated(2)], ['frozen-paths'])).toContain(
-      '- Gate `frozen-paths`: 2 questions. One answer can fit several.\n  - [ ] [#1]',
+      '- Gate `frozen-paths`: 2 questions.\n  - [ ] [#1]',
     );
     expect(body([gated(1), waitOf(2)], ['frozen-paths'])).not.toContain('Gate `');
   });
@@ -173,7 +173,7 @@ describe('the queue body', () => {
       'My own note: call me.',
       '',
       '  - also open: Q47: b? B, but tomorrow.',
-      '- Gate `frozen-paths`: 2 questions. One answer can fit several. Yes.',
+      '- Gate `frozen-paths`: 2 questions. Yes.',
       '## Your notes',
       '- [ ] [#1](u/1) question 1; it blocks 0 issues.',
     ].join('\n');
@@ -202,13 +202,13 @@ describe('the queue body', () => {
   it('[QQB-15] a text in the part of the job moves to the notes as it is, below the line that stood above it, and gets no number (valid)', () => {
     const waits = [waitOf(3), gated(1), gated(2)];
     const old = body(waits, ['frozen-paths'])
-      .replace('can fit several.', 'can fit several. Yes, option A.')
+      .replace('2 questions.', '2 questions. Yes, option A.')
       .replace('- [ ] [#2]', '- [ ] [#2]')
       .replace('  - [ ] [#1]', 'Below the gate.\n\n  Two lines.\n  - [ ] [#1]');
     const next = body(waits, ['frozen-paths'], old);
     const above = '> - [ ] [#3](u/3) question 3; it blocks 0 issues.';
     expect(next).toContain(
-      `## Your notes\n\nWritten below this line:\n\n${above}\n\n- Gate \`frozen-paths\`: 2 questions. One answer can fit several. Yes, option A.\nBelow the gate.\n\n  Two lines.`,
+      `## Your notes\n\nWritten below this line:\n\n${above}\n\n- Gate \`frozen-paths\`: 2 questions. Yes, option A.\nBelow the gate.\n\n  Two lines.`,
     );
     expect(next.split('\n').filter((line) => line.includes('option A'))).toHaveLength(1);
     expect(body(waits, ['frozen-paths'], next)).toBe(next);

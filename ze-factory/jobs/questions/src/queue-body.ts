@@ -142,7 +142,7 @@ function entriesOf(
     if (gate === undefined || group.length < 2) return [{ text: lineOf(wait, old), issues: 1 }];
     if (done.has(gate)) return [];
     done.add(gate);
-    const head = `- Gate \`${gate}\`: ${String(group.length)} questions. One answer can fit several.`;
+    const head = `- Gate \`${gate}\`: ${String(group.length)} questions.`;
     const lines = group.map((member) => `  ${lineOf(member, old).replaceAll('\n', '\n  ')}`);
     return [{ text: [head, ...lines].join('\n'), issues: group.length }];
   });

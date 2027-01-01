@@ -420,4 +420,36 @@ describe('questions pass', () => {
     await world.run();
     expect(writesOf(world.tracker)).toStrictEqual(['editIssueBody']);
   });
+  it('[QJB-31] links the latest trusted explanation around the label and ignores run lines', async () => {
+    const comment = (id: number, offset: number, body: string) =>
+      said(id, iso(Date.parse(ON) + offset), body);
+    const reason = comment(3, 1000, 'Blocked here.');
+    const ignored = [
+      comment(4, 1001, 'Too late.'),
+      comment(5, -600001, 'Too early.'),
+      { ...comment(6, 0, 'Stranger.'), trusted: false },
+      comment(7, 0, 'CLAIM stage=red worker=a'),
+      comment(8, 0, 'TRACE worker=a outcome=done'),
+      comment(9, 0, 'RELEASED stage=red reason=blocked'),
+    ];
+    for (const extra of [[], [reason, comment(2, -1000, 'Older.')]]) {
+      const w = worldOf({ waits: { 1: [...extra, ...ignored] } });
+      await w.run();
+      expect((await w.queue()).includes(reason.url)).toBe(extra.length > 0);
+      for (const c of ignored) expect(await w.queue()).not.toContain(c.url);
+      expect(w.tracker.labelsOf(1)).toContain(WAIT);
+    }
+  });
+  it('[QJB-32] links the reason when a label returns after an answer but no fresh ask', async () => {
+    const old = said(1, iso(Date.parse(ON) - 4 * HOUR), '## Q46: which?');
+    const answer = said(2, iso(Date.parse(ON) - 3 * HOUR), 'ANSWER (owner): Q46 A.');
+    const reason = said(3, iso(Date.parse(ON) - 600_000), 'Please wait.');
+    const off = iso(Date.parse(ON) - 2 * HOUR);
+    const w = worldOf({ waits: { 1: [old, answer, reason] }, off });
+    await w.run();
+    expect(await w.queue()).toContain(`with no question: ${reason.url}`);
+    const next = worldOf({ waits: { 1: [reason, question] }, off });
+    await next.run();
+    expect(await next.queue()).not.toContain(reason.url);
+  });
 });

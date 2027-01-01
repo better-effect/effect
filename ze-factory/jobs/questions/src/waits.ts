@@ -15,6 +15,8 @@ import { mayOf } from '@better-effect/zf-ports';
 import type { LabelTimes } from '@better-effect/zf-ports';
 import {
   asksLeftOf,
+  isRunLine,
+  touchedAt,
   endedQuestionOf,
   isEventTitle,
   newestEndOf,
@@ -242,21 +244,33 @@ export function inputOf(
     settledFrees: ports.setup.may('take-settled-wait-off'),
   };
 }
+function reasonOf(comments: readonly TrackerComment[], on: string | undefined): string | undefined {
+  if (on === undefined) return undefined;
+  const at = Date.parse(on);
+  let newest: TrackerComment | undefined;
+  for (const comment of comments) {
+    if (!comment.trusted || isRunLine(comment.body)) continue;
+    const time = Date.parse(touchedAt(comment));
+    if (time < at - 600_000 || time > at + 1_000) continue;
+    if (newest === undefined || time >= Date.parse(touchedAt(newest))) newest = comment;
+  }
+  return newest?.url;
+}
 function readOne(ports: JobPassPorts, issue: BoardIssue): Op<KeptFacts, TrackerError> {
   return op<{ errors: TrackerError }>('questions-read')(async (ctx) => {
     const tracker = mayOf(ports.tracker);
     const comments = await ctx.use(tracker.comments(issue.number));
     const facts = questionFactsOf(comments);
-    const times =
-      facts.asks.length === 0
-        ? { on: undefined, off: undefined }
-        : await ctx.use(tracker.labelTimes(issue.number, OWNER_LABEL));
+    const times = await ctx.use(tracker.labelTimes(issue.number, OWNER_LABEL));
     const off = times.off === undefined ? -Infinity : Date.parse(times.off);
     const asks = facts.asks.filter((ask) => Date.parse(ask.at) > off);
     const verdict = freeVerdictOf(inputOf(issue, comments, times, ports));
     const open = asksLeftOf(comments, off);
     const ended = newestEndOf(comments);
-    return factsOf({ issue, asks, open, facts, times, verdict, ended });
+    const line = factsOf({ issue, asks, open, facts, times, verdict, ended });
+    if (asks.length !== 0 || open.length !== 0) return line;
+    const reason = reasonOf(comments, times.on);
+    return reason === undefined ? line : { ...line, said: `${line.said}\n${reason}` };
   });
 }
 
