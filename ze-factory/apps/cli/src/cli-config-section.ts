@@ -1,8 +1,21 @@
+import { notImplemented } from '@better-effect/kernel';
 import { isArray, isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { AUTO_SIZE } from '@better-effect/zf-model';
+import type { HarnessID } from '@better-effect/zf-model';
 import type { PoolSize } from '@better-effect/zf-model';
 
+type ReadValue<Value> = (found: unknown, path: string, problems: string[]) => Value;
+
+interface RatioBounds {
+  readonly min: number;
+  readonly max: number;
+  readonly excludeMin?: boolean;
+  readonly excludeMax?: boolean;
+  readonly required?: boolean;
+}
+
 export interface Section {
+  readonly read: <Value>(key: string, take: ReadValue<Value>) => Value;
   readonly has: (key: string) => boolean;
   readonly whole: (key: string, fallback: number, min?: number) => number;
   readonly flag: (key: string, fallback: boolean) => boolean;
@@ -62,6 +75,7 @@ export function fractionIn(source: unknown, key: string, fallback: number): numb
 export function sectionOf(source: unknown, path: string, problems: string[]): Section {
   const named = (key: string): string => (path === '' ? key : `${path}.${key}`);
   return {
+    read: notImplemented,
     has: (key) => isRecord(source) && Object.hasOwn(source, key),
     whole: (key, fallback, min) => {
       const found = wholeIn(source, key, fallback, min);
@@ -158,3 +172,9 @@ export function sectionListIn(
   problems.push(key);
   return undefined;
 }
+
+export const ratio: (fallback: number, bounds: RatioBounds) => Field<number> = notImplemented;
+export const poolSize: (fallback: PoolSize, max?: number) => Field<PoolSize> = notImplemented;
+export const pattern: Accept<string> = notImplemented;
+export const harnesses: (fallback: readonly HarnessID[]) => Field<readonly HarnessID[]> =
+  notImplemented;
