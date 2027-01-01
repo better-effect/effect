@@ -89,11 +89,11 @@ function containsLatchMaker(value: unknown, bindings: GateBindings): boolean {
   if (!isRecord(value)) return false;
   if (value['type'] === 'CallExpression') {
     if (isLatchMaker(value, bindings)) return true;
-    const args = nodesOf(value.arguments);
+    const args = nodesOf(value['arguments']);
     return args.length === 1 && containsLatchMaker(args[0], bindings);
   }
   if (ERASED_WRAPPERS.has(String(value['type'])) || value['type'] === 'AwaitExpression') {
-    return containsLatchMaker(value.expression ?? value.argument, bindings);
+    return containsLatchMaker(value['expression'] ?? value['argument'], bindings);
   }
   return false;
 }

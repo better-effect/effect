@@ -200,9 +200,14 @@ function addedSignal(
   const rest = properties.find((property) => property['type'] === 'RestElement');
   const point = rest === undefined ? rangeOf(param)[1] - 1 : rangeOf(rest)[0];
   const before = env.sourceCode.text.slice(rangeOf(param)[0], point).trimEnd();
-  const separator = before.endsWith('{') ? '' : before.endsWith(',') ? ' ' : ', ';
+  const separator = signalSeparator(before);
   const text = `${separator}signal${local === 'signal' ? '' : `: ${local}`}`;
   return { name: local, edit: { range: [point, point], text } };
+}
+
+function signalSeparator(before: string): string {
+  if (before.endsWith('{')) return '';
+  return before.endsWith(',') ? ' ' : ', ';
 }
 
 function releaseUseEdit(env: GateEnv, awaited: NodeRecord, receiver: string): GateEdit | undefined {
@@ -411,16 +416,29 @@ function latchCallEdit(
   if (member === 'isLatch') return [];
   if (member === 'isOpen') return [{ range: rangeOf(call), text: `!${variableName}.closed` }];
   const wrapped = awaitedUseOf(env, call);
-  if (member === 'await')
-    return wrapped === undefined ? undefined : waitEdits(env, wrapped, variableName);
-  if (member === 'release') {
-    const edit =
-      wrapped === undefined ? undefined : releaseUseEdit(env, wrapped.awaited, variableName);
-    return edit === undefined ? undefined : [edit];
-  }
+  if (member === 'await') return awaitCallEdit(env, wrapped, variableName);
+  if (member === 'release') return releaseCallEdit(env, wrapped, variableName);
   const method = METHOD_TEXT[member];
   const range = wrapped?.range ?? rangeOf(call);
   return method === undefined ? undefined : [{ range, text: `${variableName}.${method}()` }];
+}
+
+function awaitCallEdit(
+  env: GateEnv,
+  wrapped: AwaitedUse | undefined,
+  variableName: string,
+): readonly GateEdit[] | undefined {
+  return wrapped === undefined ? undefined : waitEdits(env, wrapped, variableName);
+}
+
+function releaseCallEdit(
+  env: GateEnv,
+  wrapped: AwaitedUse | undefined,
+  variableName: string,
+): readonly GateEdit[] | undefined {
+  if (wrapped === undefined) return undefined;
+  const edit = releaseUseEdit(env, wrapped.awaited, variableName);
+  return edit === undefined ? undefined : [edit];
 }
 
 function waitEdits(
@@ -480,11 +498,13 @@ function makerPlan(env: GateEnv, call: NodeRecord): GatePlan {
 function makerHolder(env: GateEnv, call: NodeRecord): MakerHolder | GatePlan {
   const holder = holderOf(call);
   const id = holder?.['id'];
-  if (!isPlainConstHolder(holder, id)) {
+  if (!isPlainConstHolder(holder, id) || !isRecord(id)) {
     return { kind: 'manual', name: 'latch', reason: 'no plain `const` holds it' };
   }
-  const idNode = asRecord(id);
   const declaration = parentOf(holder);
+  if (declaration === undefined)
+    return { kind: 'manual', name: 'latch', reason: 'no plain `const` holds it' };
+  const idNode = id;
   const name = String(idNode['name']);
   if (isExported(declaration)) {
     return { kind: 'manual', name, reason: 'it is exported' };
