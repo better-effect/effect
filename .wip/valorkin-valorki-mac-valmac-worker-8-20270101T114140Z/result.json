@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T114140Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Refresh #347 to f72b99e8, convert the redundant wire constant check in RED and use settled reads in the report scan after #5796. The proof passed 184 tests, both type checks and changed-lint across 50 files.",
+  "verification": "Read #347, review 5, prior proof, DL-121/236/482, the lint rule, wire spec, emitters and report readers. inputs/plan-base-check.txt exited 1 on the old body. Checked both changed paths at f72b99e8. The README anchor survives #5901 and report-stage.ts now needs settled reads after #5796. inputs/changed-lint.txt exited 1 (46 files, 1 finding). With the conversion inputs/target-runs/r1-1-tools-changed-lint.log exited 0 (50 files, 0 findings). r1-3-cli-typecheck.log and r1-4-lint-typecheck.log exited 0 (lint cached). inputs/test-report-r1-2.md shows 184/184. For teams upgrading Effect, AC1 defaults get one marker (wire 3, CMC-03/04). AC2 explicit options stay unmarked (branch inspection, CMK-04 planned). AC3 compose uses the same wire text (wireArguments read, actual CMR-04 composition planned). AC4 both reports locate 12 entries across six files (CMR-04). AC5 empty or unknown marks give no rows (branches read, CMR-03/05 planned). AC6 exact tokens have one-based lines (CMK-05 6/6). AC7 emitted text matches the table for #1471 (wire and CMC-01/02, CMK-07 planned). AC8 unaffected internal, idempotent, portable and benchmark suites passed 8/8, 8/8, 18/18 and 8/8. Full gates pending. AC9 unread files keep the control exit code (CMR-06, report probes 8/8). AC10 generated options survive the switch, unrelated comments stop it and reruns stay unchanged (codemod 20/20, match-edge suites 73/73 and 32/32).",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md"
+    ],
+    "offPath": []
+  }
+}
