@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T015638Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 7 takes both findings of plan review round 6. RED adds cases to both kit import specs and two names to the release-version spec. GREEN gets two more steps: all nine kit packages in both style readers, and release versions for config and sql-pg. The patch ran on the branch merged with main.",
+  "verification": "Scenario, expected result and evidence for each criterion stand in the table of the plan body. AC4: a file that imports only config, sql-pg or sync keeps the separate packages. inputs/test-report-r1.md shows KI-376-11/13/15/17 (each on two hosts) and IK-376-6/8/10/12 failing on the branch merged with main at 84e5e9af, and inputs/test-report-r1-2.md shows them passing with the planned edits. AC7: kit imports beside config or sql-pg plan both dependencies. IK-376-13/14 and the release-version case fail in the first report and pass in the second. In the second report lint kit 66/66, deps 20/20, init-policies 24, templates-pool 23, migrate-imports 80, release-versions 30 and 30, lint-parity 15 passed. CLI kit passed 22 of 23: IK-08 failed, as expected, because the named-error edit is not in this patch; plan review round 6 ran that edit and IK-08 passed. r1-3-tools-changed-lint.log: 50 files, 1 finding, the re-export that GREEN deletes. r1-4-cli-typecheck.log and r1-5-lint-typecheck.log: exit 0. inputs/plan-base-check.txt: exit 0, no listed file changed since 59c16190. AC1, 2, 5, 6 and 8 rest on the earlier reports that the plan names. Open: tools:jscpd after the edits, all five GREEN steps together, and the full pnpm check (AC3).",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": []
+  }
+}
