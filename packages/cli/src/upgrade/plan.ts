@@ -13,14 +13,13 @@ import { hasBundlerConfig } from '../bench/bundle.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { isNotDirectory } from '../node-support.ts';
 import type { Fs, Ports } from '../ports.ts';
-import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { compare, OUTCOMES, REPORT_DIR } from '../report-model.ts';
 import type { MigrationReport } from '../report-model.ts';
 import { DEFAULT_STAGES, upgradeOutcome } from '../upgrade.ts';
 import type { UpgradeOptions, UpgradeOutcome, UpgradeStages } from '../upgrade.ts';
 import { sha256 } from './files.ts';
 import { checkSignal } from './run.ts';
-import { PLAN_FOLDER_PREFIX, acquirePlanWorkspace } from './workspace.ts';
+import { acquirePlanWorkspace, isLeftOut } from './workspace.ts';
 import type { PlanWorkspace } from './workspace.ts';
 
 export interface PlanFile {
@@ -133,9 +132,7 @@ function outcomeResult(outcome: UpgradeOutcome): PlanResult | undefined {
 
 function enqueueChildren(pending: string[], parent: string, names: readonly string[]): void {
   for (const name of names) {
-    const kept =
-      name !== '.git' && !name.startsWith(PLAN_FOLDER_PREFIX) && !SKIPPED_DIRECTORIES.has(name);
-    if (kept) pending.push(parent === '' ? name : `${parent}/${name}`);
+    if (!isLeftOut(name)) pending.push(parent === '' ? name : `${parent}/${name}`);
   }
 }
 
