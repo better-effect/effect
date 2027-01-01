@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
 import type { CodemodResult } from '../src/codemod.ts';
 import type { Ports } from '../src/ports.ts';
 import type { RepairResult } from '../src/repair.ts';
@@ -149,7 +150,7 @@ interface SiteView {
 }
 interface ReportView {
   summary: { byTarget: Record<string, number> };
-  generated: { airlocks: string[]; helpers: string[] };
+  generated: { airlocks: string[]; helpers: string[]; policies: unknown };
   files: { sites: SiteView[] }[];
 }
 
@@ -158,11 +159,18 @@ function field(value: unknown, key: string): unknown {
 }
 
 function listOf(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
+  if (!Array.isArray(value)) return unreachable('expected an array');
+  return value;
 }
 
 function stringsOf(value: unknown): string[] {
-  return listOf(value).filter((item): item is string => typeof item === 'string');
+  return listOf(value).map((item) =>
+    typeof item === 'string' ? item : unreachable('expected a string'),
+  );
+}
+
+function notesOf(record: unknown): string[] {
+  return stringsOf(field(record, 'notes'));
 }
 
 function countsOf(value: unknown): Record<string, number> {
@@ -191,6 +199,7 @@ function viewOf(value: unknown): ReportView {
     generated: {
       airlocks: stringsOf(field(field(value, 'generated'), 'airlocks')),
       helpers: stringsOf(field(field(value, 'generated'), 'helpers')),
+      policies: field(field(value, 'generated'), 'policies'),
     },
     files: listOf(field(value, 'files')).map((file) => ({
       sites: listOf(field(file, 'sites')).map(siteOf),
@@ -228,9 +237,60 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
     dir,
     report: viewOf(report),
     markdown: await read('report.md'),
-    notes: stringsOf(field(record, 'notes')),
+    notes: notesOf(record),
   };
 }
+
+describe('upgrade report readers reject missing arrays and invalid entries', () => {
+  it('[URR-01] an absent airlocks list fails the inline classifier report read', () => {
+    expect(() =>
+      viewOf({ generated: { helpers: [], policies: 'src/policies.ts' }, files: [] }),
+    ).toThrow('expected an array');
+  });
+
+  it('[URR-02] an absent generated object fails the inline classifier report read', () => {
+    expect(() => viewOf({ files: [] })).toThrow('expected an array');
+  });
+
+  it('[URR-03] an invalid generated path cannot disappear from the report', () => {
+    expect(() =>
+      viewOf({
+        generated: { airlocks: ['airlocks/first.ts', null], helpers: [], policies: null },
+        files: [],
+      }),
+    ).toThrow('expected a string');
+  });
+
+  it('[URR-04] an absent files list fails before generated sites are counted', () => {
+    expect(() => viewOf({ generated: { airlocks: [], helpers: [], policies: null } })).toThrow(
+      'expected an array',
+    );
+  });
+
+  it('[URR-05] an absent sites list fails before generated sites are counted', () => {
+    expect(() =>
+      viewOf({ generated: { airlocks: [], helpers: [], policies: null }, files: [{}] }),
+    ).toThrow('expected an array');
+  });
+
+  it('[URR-06] an upgrade record without notes fails the repair did its work case', () => {
+    expect(() => notesOf({})).toThrow('expected an array');
+  });
+
+  it('[URR-07] null notes fail the nothing to repair case', () => {
+    expect(() => notesOf({ notes: null })).toThrow('expected an array');
+  });
+
+  it('[URR-08] a non-string repair note cannot disappear from the upgrade record', () => {
+    expect(() => notesOf({ notes: ['repair: completed', false] })).toThrow('expected a string');
+  });
+
+  it('[URR-09] an absent helpers list fails the generated report read', () => {
+    expect(() => viewOf({ generated: { airlocks: [], policies: null }, files: [] })).toThrow(
+      'expected an array',
+    );
+  });
+});
 
 const exists = (dir: string, path: string): boolean => existsSync(join(dir, path));
 
@@ -244,9 +304,12 @@ describe('rule 1: a site is reported as generated only when its module was gener
       expect(sitesOf(out).map((s) => s.to.kind)).toStrictEqual(['better-effect', 'better-effect']);
       expect(out.report.summary.byTarget['generated']).toBe(0);
       expect(out.report.generated.airlocks).toStrictEqual([]);
+      expect(out.report.generated.helpers).toStrictEqual([]);
+      expect(out.report.generated.policies).toBe('src/policies.ts');
       expect(exists(out.dir, 'airlocks/unknown.ts')).toBe(false);
       expect(out.markdown).toContain('generated 0');
       expect(out.markdown).toContain('Airlocks: -');
+      expect(out.markdown).toContain('Policies: src/policies.ts');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

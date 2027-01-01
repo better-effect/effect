@@ -1,6 +1,7 @@
 import process from 'node:process';
 import { DEFAULT_CLOCK, op, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+import { isFunction } from '@better-effect/kernel/guards';
 import { fakeClock } from '@better-effect/test';
 import type { FakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
@@ -33,7 +34,7 @@ type Options = RetryOptions<string, Trouble>;
 type LooseHook = (event: Event) => unknown;
 
 function isPendingMethod(value: unknown): value is () => unknown {
-  return typeof value === 'function';
+  return isFunction(value);
 }
 
 function pendingOf(clock: { readonly pending: unknown }): unknown {
@@ -122,7 +123,7 @@ describe('schedule/retry events', () => {
       started(3),
       failed(3, undefined),
     ]);
-    expect(outcome).toEqual({ kind: 'failure', error: trouble(3) });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: trouble(3) });
   });
 
   it('[AE-02] a value gives an ok event, with a delay only when retryIf asks for another run', async () => {
@@ -164,7 +165,7 @@ describe('schedule/retry events', () => {
       duration: 0,
       delay: 400,
     });
-    expect(waits).toEqual([400]);
+    expect(waits).toStrictEqual([400]);
   });
 
   it('[AE-04] duration is the time of the run on its clock and never negative', async () => {
@@ -210,7 +211,7 @@ describe('schedule/retry events', () => {
       started(1),
       { kind: 'defect', position: positionOf(1), defect: boom, duration: 0 },
     ]);
-    expect(outcome).toEqual({ kind: 'defect', defect: boom });
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: boom });
     expect(crashing.runs()).toBe(1);
 
     const cleanup = new Error('cleanup failed');
@@ -237,8 +238,8 @@ describe('schedule/retry events', () => {
       return ended;
     };
     const second = await driven(clock, settling(), DRIVE_STEP);
-    expect(order).toEqual(['start', 'body', cleanup, 'settled']);
-    expect(second).toEqual({ kind: 'defect', defect: cleanup, errors: [trouble(1)] });
+    expect(order).toStrictEqual(['start', 'body', cleanup, 'settled']);
+    expect(second).toStrictEqual({ kind: 'defect', defect: cleanup, errors: [trouble(1)] });
   });
 
   it('[AE-06] an abort gives one aborted event in a run and no event in a wait', async () => {
@@ -249,7 +250,7 @@ describe('schedule/retry events', () => {
     const pending = host.start();
     await flush();
     host.abort('stop');
-    expect(await pending).toEqual({ kind: 'aborted', reason: 'stop' });
+    expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'stop' });
     expect(log.events).toStrictEqual([
       started(1),
       { kind: 'aborted', position: positionOf(1), reason: 'stop', duration: 0 },
@@ -262,7 +263,7 @@ describe('schedule/retry events', () => {
     await flush();
     const beforeAbort = [...between.events];
     sleeping.abort('halt');
-    expect(await asleep).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(await asleep).toStrictEqual({ kind: 'aborted', reason: 'halt' });
     expect(beforeAbort).toStrictEqual([started(1), failed(1, 1_000)]);
     expect(between.events).toStrictEqual(beforeAbort);
   });
@@ -286,7 +287,7 @@ describe('schedule/retry events', () => {
       expect(await observedWith(async () => Promise.reject(broken))).toStrictEqual(quiet);
       const { promise: never } = Promise.withResolvers<undefined>();
       expect(await observedWith(async () => never)).toStrictEqual(quiet);
-      expect(unhandled).toEqual([]);
+      expect(unhandled).toStrictEqual([]);
     } finally {
       process.off('unhandledRejection', onUnhandled);
     }
@@ -322,7 +323,7 @@ describe('schedule/retry events', () => {
     const options: Options = { times: 3, policy: () => -1, onAttempt: invalid.hook };
     const second = await outcomeOf(alwaysFailing().op, options);
     expect(invalid.events).toStrictEqual([started(1), failed(1, undefined)]);
-    expect(second).toEqual({ kind: 'defect', defect: new RangeError(POLICY_RESULT_MESSAGE) });
+    expect(second).toStrictEqual({ kind: 'defect', defect: new RangeError(POLICY_RESULT_MESSAGE) });
 
     const picky = recorder();
     const valued = scripted<string, Trouble>(() => succeed('done'));

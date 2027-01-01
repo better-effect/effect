@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import type { InternalSetting, RuleRow } from '@better-effect/lint/internal';
-import { borrowed } from '../../../../lint/src/presets.ts';
+import { borrowed } from '../../../../lint/src/presets/borrowed.ts';
 import { expandOptions, expandScope } from '../../../../lint/src/repo/scopes.ts';
 import { PRESET_ROWS } from '../../../../../tools/config/lint/borrowed-presets.ts';
 import { SCOPE_NAMES } from '../../../../../tools/config/lint/scope-names.ts';
@@ -171,6 +171,35 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       { gate: 'changed', level: 'error', files },
     ]);
     expect(found?.internal).toHaveLength(2);
+  });
+
+  it('[BR-2678-1] local/no-guard-copy is an oxlint-only row that is an error on sources, tool scripts and test files', () => {
+    const found = rowOf('local/no-guard-copy');
+    const sources = [...SRC, ...TOOL_PACKAGE_SRC];
+    const scripts = ['tools/scripts/**/*.ts'];
+    const tests = ['**/test/**', '**/*.spec.ts'];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: sources },
+      { gate: 'root', level: 'error', files: scripts },
+      { gate: 'root', level: 'error', files: tests },
+      { gate: 'changed', level: 'error', files: [...sources, ...scripts, ...tests] },
+    ]);
+    expect(found?.internal).toHaveLength(4);
+  });
+
+  it('[BR-4605-1] local/no-raw-git-env is an oxlint-only row for the spec files: a root warning with its reason and a changed error', () => {
+    const found = rowOf('local/no-raw-git-env');
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'warn',
+        files: [...SPEC_FILES],
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
   });
 
   it('[BR-2] strict-boolean-expressions is a root error with the gate options', () => {
@@ -436,7 +465,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal.filter((setting) => setting.level === 'off')).toStrictEqual([]);
   });
 
-  it('[BR-1496-3] the unreachable spec resolves the same rules as its sibling, require-await included', async () => {
+  it('[BR-1496-3] [regression] the unreachable spec resolves the same rules as its sibling, require-await included', async () => {
     const target = await effectiveRules('eslint', UNREACHABLE_SPEC_FILE);
     const sibling = await effectiveRules('eslint', SIBLING_SPEC_FILE);
     expect(target[NO_RESTRICTED_SYNTAX]).toStrictEqual(sibling[NO_RESTRICTED_SYNTAX]);

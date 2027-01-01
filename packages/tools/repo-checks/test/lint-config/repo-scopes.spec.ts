@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { expandScope } from '../../../../lint/src/repo/scopes.ts';
 import { rootFiles, topLevelFolders, workspacePackages } from '@better-effect/tools-lint-config';
@@ -21,9 +22,6 @@ const STATIC_OXLINT_KEYS: readonly string[] = [
   'ignorePatterns',
   'extends',
 ];
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const firstDifference = (generated: string, checkedIn: string): string => {
   const left = generated.split('\n');
@@ -58,7 +56,7 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     const publicExports = publicExportsOf(REPO_ROOT);
     expect(Object.keys(publicExports)).toContain('packages/kernel/src/run-main.ts');
     expect(Reflect.get(Object(rules), '@better-effect/no-comments')).toStrictEqual([
-      'warn',
+      'error',
       { publicExports },
     ]);
     expect(Reflect.get(Object(rules), '@better-effect/see-link-resolves')).toBe('error');

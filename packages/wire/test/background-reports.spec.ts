@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { err, ok, op, panic } from '@better-effect/core';
 import type { Work } from '@better-effect/core';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { wire } from '../src/index.ts';
 import type { WireOptions } from '../src/index.ts';
 import { early, untilAborted } from './support/async.ts';
@@ -15,7 +16,7 @@ afterEach(() => {
 });
 
 async function cancelled(signal: AbortSignal): Promise<void> {
-  await Promise.allSettled([untilAborted(signal)]);
+  await rejectionOf(untilAborted(signal));
 }
 
 function withBackground(background: unknown): WireOptions {
@@ -61,9 +62,9 @@ describe('wire/background: what the sink reports', () => {
     });
     await tick(5);
     expect(sibling).toBe(true);
-    expect([counts(), reported.length]).toEqual([[1, 2, 1, 1, 1, 1], 7]);
+    expect([counts(), reported.length]).toStrictEqual([[1, 2, 1, 1, 1, 1], 7]);
     await dispose();
-    expect([counts(), reported.length]).toEqual([[1, 2, 1, 1, 1, 1], 7]);
+    expect([counts(), reported.length]).toStrictEqual([[1, 2, 1, 1, 1, 1], 7]);
   });
 
   it('[WBG-13] after the deadline an error is reported once and the abort reason beside it is not', async () => {
@@ -81,14 +82,14 @@ describe('wire/background: what the sink reports', () => {
     });
     await handler({}, { waitUntil: app.waitUntil, shutdown: app.shutdown });
     await detachOn(app, async ({ signal }) => {
-      await Promise.allSettled([untilAborted(signal)]);
+      await cancelled(signal);
       return panic(defect);
     });
     const disposal = early(dispose());
     await tick(10);
     await disposal;
     expect(reported).toHaveLength(2);
-    expect(new Set(reported)).toEqual(new Set([failure, defect]));
+    expect(new Set(reported)).toStrictEqual(new Set([failure, defect]));
   });
 
   it.each([
@@ -99,7 +100,7 @@ describe('wire/background: what the sink reports', () => {
     ["kind 'unknown'", { kind: 'unknown' }],
   ])('[WBG-14] a task that ends with no result is one TypeError: %s', async (got, value) => {
     const [error, ...others] = await reportsOf(value);
-    expect(others).toEqual([]);
+    expect(others).toStrictEqual([]);
     expect(error).toBeInstanceOf(TypeError);
     expect(error).toHaveProperty(
       'message',
@@ -120,8 +121,8 @@ describe('wire/background: what the sink reports', () => {
         },
       },
     );
-    expect(await reportsOf(watched)).toEqual([failure]);
-    expect(reads).toEqual(['kind', 'error', 'errors']);
+    expect(await reportsOf(watched)).toStrictEqual([failure]);
+    expect(reads).toStrictEqual(['kind', 'error', 'errors']);
     let kinds = 0;
     const changing = {
       error: failure,
@@ -133,7 +134,7 @@ describe('wire/background: what the sink reports', () => {
     };
     const [first, ...others] = await reportsOf(changing);
     expect(first).toBe(failure);
-    expect(others).toEqual([]);
+    expect(others).toStrictEqual([]);
   });
 
   it('[WBG-20] an unreadable field is reported and the readable errors are kept', async () => {
@@ -162,16 +163,16 @@ describe('wire/background: what the sink reports', () => {
     const badItem = new Proxy([lost, main], {
       get: (target, key): unknown => (key === '1' ? panic(thrown) : Reflect.get(target, key)),
     });
-    expect(await reportsOf(badKind)).toEqual([thrown]);
-    expect(await reportsOf(badMain)).toEqual([thrown, lost]);
-    expect(await reportsOf(badErrors)).toEqual([main, thrown]);
-    expect(await reportsOf({ kind: 'failure', error: main, errors: badItem })).toEqual([
+    expect(await reportsOf(badKind)).toStrictEqual([thrown]);
+    expect(await reportsOf(badMain)).toStrictEqual([thrown, lost]);
+    expect(await reportsOf(badErrors)).toStrictEqual([main, thrown]);
+    expect(await reportsOf({ kind: 'failure', error: main, errors: badItem })).toStrictEqual([
       main,
       lost,
       thrown,
     ]);
     const [kept, refused, ...more] = await reportsOf({ kind: 'failure', error: main, errors: 5 });
-    expect(more).toEqual([]);
+    expect(more).toStrictEqual([]);
     expect(kept).toBe(main);
     expect(refused).toBeInstanceOf(TypeError);
     expect(refused).toHaveProperty(
@@ -187,8 +188,8 @@ describe('wire/background: what the sink reports', () => {
       errors: [Number.NaN, -0, Number.NaN, 0],
     });
     expect(reports).toHaveLength(3);
-    expect(reports.map((value) => Object.is(value, -0))).toEqual([true, false, false]);
-    expect(reports.slice(1)).toEqual([Number.NaN, 0]);
+    expect(reports.map((value) => Object.is(value, -0))).toStrictEqual([true, false, false]);
+    expect(reports.slice(1)).toStrictEqual([Number.NaN, 0]);
   });
 });
 
@@ -257,6 +258,6 @@ describe('wire/background: the options', () => {
     expect(app.shutdown.aborted).toBe(false);
     await tick(1);
     await disposal;
-    expect([app.shutdown.aborted, reads]).toEqual([true, ['background', 'deadline']]);
+    expect([app.shutdown.aborted, reads]).toStrictEqual([true, ['background', 'deadline']]);
   });
 });

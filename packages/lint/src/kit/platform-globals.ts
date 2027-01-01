@@ -1,7 +1,9 @@
-import type { Context } from '@oxlint/plugins';
-import { asRecord, isHostNode, nodesOf, parentOf } from './ast.ts';
+import type { Context, SourceCode } from '@oxlint/plugins';
+import { asRecord, identifierName, isHostNode, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { writtenApartFromDeclaration } from './core-callee.ts';
 import { keyName } from './failure-provenance.ts';
+import { declaredVariablesAt } from './node-guards.ts';
 import {
   GLOBAL_BLOCK,
   GLOBAL_PATH,
@@ -122,6 +124,47 @@ export function unwrapped(member: NodeRecord): NodeRecord {
     parent = parentOf(current);
   }
   return current;
+}
+
+function variableOfConstDeclarator(
+  sourceCode: SourceCode,
+  declarator: NodeRecord,
+): Variable | undefined {
+  const name = identifierName(declarator['id']);
+  if (name === undefined) return undefined;
+  const [variable] = declaredVariablesAt(sourceCode, declarator);
+  if (variable?.name !== name) return undefined;
+  return writtenApartFromDeclaration(variable) ? undefined : variable;
+}
+
+function constAliasOf(sourceCode: SourceCode, node: NodeRecord): Variable | undefined {
+  const initializer = unwrapped(node);
+  const declarator = parentOf(initializer);
+  if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== initializer) {
+    return undefined;
+  }
+  const declaration = parentOf(declarator);
+  if (declaration?.['type'] !== 'VariableDeclaration' || declaration['kind'] !== 'const') {
+    return undefined;
+  }
+  return variableOfConstDeclarator(sourceCode, declarator);
+}
+
+export function withConstAliases(sourceCode: SourceCode, node: NodeRecord): readonly NodeRecord[] {
+  const found = new Set<NodeRecord>([node]);
+  const candidates = [node];
+  for (const candidate of candidates) {
+    const variable = constAliasOf(sourceCode, candidate);
+    if (variable === undefined) continue;
+    for (const reference of variable.references) {
+      if (!reference.isRead()) continue;
+      const identifier = asRecord(reference.identifier);
+      if (found.has(identifier)) continue;
+      found.add(identifier);
+      candidates.push(identifier);
+    }
+  }
+  return [...found];
 }
 
 export function memberOn(root: NodeRecord): NodeRecord | undefined {

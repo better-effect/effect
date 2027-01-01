@@ -34,6 +34,28 @@ function typeLines(): readonly string[] {
     '  };',
     '}',
     '',
+    'interface KyselyDeps<Handle> {',
+    '  readonly db: KyselyDatabase<Handle>;',
+    '}',
+    '',
+    'type KyselyBody<A, E, R> = Op<A, E, R> & Partial<Idempotent>;',
+    'type KyselyResult<A, E, R> = NoInfer<Op<A, E | DatabaseFailure, R>>;',
+    '',
+  ];
+}
+
+function rootLines(): readonly string[] {
+  return [
+    '/** The root of a Kysely transaction: it numbers its savepoints and sends their commands. */',
+    'interface ControlledRoot extends TransactionRoot {',
+    '  savepoints: number;',
+    '  readonly control: (step: SavepointStep, name: string) => Promise<unknown>;',
+    '}',
+    '',
+    'function isControlled(root: TransactionRoot): root is ControlledRoot {',
+    "  return 'savepoints' in root && 'control' in root;",
+    '}',
+    '',
   ];
 }
 
@@ -74,7 +96,7 @@ function helperLines(): readonly string[] {
     '  }',
     '}',
     '',
-    'async function releaseSavepoint(root: TransactionRoot, name: string): Promise<void> {',
+    'async function releaseSavepoint(root: ControlledRoot, name: string): Promise<void> {',
     '  try {',
     "    await root.control('releaseSavepoint', name);",
     '  } catch (error) {',
@@ -101,7 +123,7 @@ function outerLines(): readonly string[] {
     '  }',
     '  const trx: KyselyControlledTransaction = handle;',
     '  const rollback = async () => cleaned(run.cleanup, async () => trx.rollback().execute());',
-    '  const root: TransactionRoot = {',
+    '  const root: ControlledRoot = {',
     '    broken: undefined,',
     '    savepoints: 0,',
     '    control: (step, name) => trx[step](name).execute(),',
@@ -161,6 +183,11 @@ function nestedLines(): readonly string[] {
     '): Promise<Ending<A, E | DatabaseFailure>> {',
     '  const { cleanup, db, signal } = run;',
     '  const { root } = parent;',
+    '  if (!isControlled(root)) {',
+    '    throw new Error(',
+    "      'transaction: expected a Kysely savepoint controller; call the transaction of the library that opened this handle.',",
+    '    );',
+    '  }',
     '  root.savepoints += 1;',
     `  const name = \`be_sp_\${String(root.savepoints)}\`;`,
     '  try {',
@@ -187,24 +214,40 @@ function nestedLines(): readonly string[] {
   ];
 }
 
-export function kyselyLines(): readonly string[] {
+export function kyselyLines(option: readonly string[]): readonly string[] {
   return [
     ...typeLines(),
+    ...option,
+    ...rootLines(),
     ...helperLines(),
     ...outerLines(),
     ...nestedLines(),
     '/** Runs one body in one Kysely transaction, or in a savepoint when it is nested. */',
-    "export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(",
+    "export function transaction<A, E, R extends KyselyDeps<R['db']>>(",
     '  body: Op<A, E, R> & Idempotent,',
-    '): NoInfer<Op<A, E | DatabaseFailure, R>>;',
+    '): KyselyResult<A, E, R>;',
     '/** Runs one body once in one Kysely transaction, or in a savepoint when it is nested. */',
-    "export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(",
+    "export function transaction<A, E, R extends KyselyDeps<R['db']>>(",
     '  body: Op<A, E, R>,',
     '  options: TransactionWithoutRetry,',
-    '): NoInfer<Op<A, E | DatabaseFailure, R>>;',
-    "export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(",
-    '  body: Op<A, E, R> & Partial<Idempotent>,',
+    '): KyselyResult<A, E, R>;',
+    "export function transaction<A, E, R extends KyselyDeps<R['db']>>(",
+    '  body: KyselyBody<A, E, R>,',
     '  options?: TransactionWithoutRetry,',
-    '): NoInfer<Op<A, E | DatabaseFailure, R>> {',
+    '): KyselyResult<A, E, R> {',
+    '  return runTransaction<A, E, R>(',
+    '    async (run, parent, attempt) => runNested(body, run, parent, attempt),',
+    '    (db) => {',
+    '      refuseForeign(db);',
+    '      const mayRetry = options?.retryOnError !== false && body.idempotent === true;',
+    '      return {',
+    '        extraTries: mayRetry ? database.times : 0,',
+    '        once: async (run, attempt) => runOnce(body, run, attempt),',
+    '      };',
+    '    },',
+    '    (info) => database.policy(info),',
+    '  );',
+    '}',
+    '',
   ];
 }

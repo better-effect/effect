@@ -1090,10 +1090,10 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 ## Recipe in better-effect
 
 ```ts reference
-const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { windowMs: 10 });
+const loadUsers = batch(async (ids: readonly number[]) => ids.map((id) => (usersTable.has(id) ? ok(usersTable.get(id)!) : err(new UserNotFound({ id })))), { window: 10 });
 const getUserById = memo(loadUsers, { key: (id: number) => id, capacity: 1_024 });
 const lookup = op<{ errors: UserNotFound }>('lookup')(async ({ use }) => {
-  const users = await use(all([1, 2, 1, 3, 2].map((id) => traced("Users.getUserById", getUser(id))), { concurrency: "unbounded" }));
+  const users = await use(all([1, 2, 1, 3, 2].map((id) => traced("Users.getUserById", getUserById(id))), { concurrency: "unbounded" }));
 });
 ```
 
@@ -1103,7 +1103,7 @@ const lookup = op<{ errors: UserNotFound }>('lookup')(async ({ use }) => {
 |---|---|---|---|---|
 | `User` | class | standard | `const User = z.object({ id: z.int(), name: z.string(), email: z.string() }); type User = z.output<typeof User>` | Validator plus inferred type (C-07). |
 | `UserNotFound` | class | core | `class UserNotFound extends NamedError("UserNotFound")<{ id: number }> {}` | Per-key failure: how a loader reports one missing key without failing the batch is Q-C11-02 (loader contract). |
-| `Users` | class | package | `const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { windowMs: 10 })` | `Request.Class`, `RequestResolver.make`, `setDelay` (= `windowMs`) and `Effect.request` collapse into `batch(loader)`; same as `RequestResolver#make` (C11). Service class is an interface. |
+| `Users` | class | package | `const loadUsers = batch(async (ids: readonly number[]) => ids.map((id) => (usersTable.has(id) ? ok(usersTable.get(id)!) : err(new UserNotFound({ id })))), { window: 10 })` | `Request.Class`, `RequestResolver.make`, `setDelay` (= `window`) and `Effect.request` collapse into `batch(loader)`; same as `RequestResolver#make` (C11). Service class is an interface. |
 | `batchedLookupExample` | const | package | `await use(all([1, 2, 1, 3, 2].map((id) => getUserById(id)), { concurrency: "unbounded" }))` | Same-key calls inside one window share one lookup (assumed dedupe; Q-C11-02). `withCache` is `memo(batch(...), { capacity })` (`RequestResolver#withCache`). The parent-span peek in the resolver is OTel context: `trace.getActiveSpan()` (not needed as an op feature). |
 
 ## You already have this
@@ -1144,7 +1144,16 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 ```ts reference
 const retryableOnly = ({ attempt, error }: { attempt: number; error?: HttpError }) =>
   error?.retryable ? Math.min(250 * 2 ** (attempt - 1), 10_000) : undefined;      // undefined = stop
-const loadUser = retry(fetchUserProfile("user-123"), { times: 5, policy: jitter(retryableOnly), onAttempt: (e) => log.debug("Retrying after " + e.error?.status) });
+const loadUser = retry(fetchUserProfile("user-123"), {
+  times: 5,
+  policy: jitter(retryableOnly),
+  onAttempt: (event) => {
+    if (event.kind === 'failure' && event.delay !== undefined) {
+      const { attempt, step, stepAttempt } = event.position;
+      log.debug({ attempt, step, stepAttempt, duration: event.duration, status: event.error.status, delay: event.delay });
+    }
+  },
+});
 const polling = repeat(poll, { delay: 30_000 });
 const backoff = exponential({ base: 200 });
 ```
@@ -1164,7 +1173,7 @@ const backoff = exponential({ base: 200 });
 | `retryBackoffWithLimit` | const | package | `retry(op, { times: 6, policy: exponential({ base: 250 }) })` | `Schedule.max` of exponential and `recurs(6)` keeps going while both continue: the retry limit is `times`. |
 | `keepTryingUpToTwoSeconds` | const | platform | `({ attempt }) => Math.min(500 * 2 ** (attempt - 1), 2_000)` | Same as `Schedule#min` (C09): continue while either continues, shorter delay: that is a delay capped at 2 s that never stops. The name suggests a 2 s budget; for a time budget use `maxElapsed(policy, 2_000)`. |
 | `retryableOnly` | const | package | `({ attempt, error }: { attempt: number; error?: HttpError }) => error?.retryable ? 200 * 2 ** (attempt - 1) : undefined` | Same as `Schedule#while`: the predicate is the `undefined` branch. Value-based variant: `retryIf`. |
-| `instrumentedRetrySchedule` | const | open | `retry(op, { policy: retryableOnly, onAttempt: (e) => log.debug("Retrying after " + e.error?.status + ": " + e.error?.message) })` | Q-C01-03: does the `onAttempt` info carry the upcoming delay (upstream logs "next retry in N ms")? `onAttempt` itself is N-C09-01. |
+| `instrumentedRetrySchedule` | const | package | `retry(op, { times: 5, policy: retryableOnly, onAttempt: (event) => { if (event.kind === 'failure' && event.delay !== undefined) log.debug({ attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.duration, message: event.error.message, delay: event.delay }); } })` | Q-C01-03 is answered by DL-375: a `failure` event carries the upcoming `delay` in ms, `undefined` when no retry follows. `onAttempt` itself is N-C09-01. |
 
 ## You already have this
 

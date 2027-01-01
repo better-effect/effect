@@ -21,6 +21,7 @@ const HASH_STDIN = ['hash-object', '--stdin'];
 const HELLO_TEXT = 'hello\n';
 const HELLO_BLOB_ID = 'ce013625030ba8dba906f756967f9e9ca394464a';
 const UNKNOWN_OBJECT = 'deadbeef';
+const UNKNOWN_OBJECT_ERROR = 'Not a valid object name';
 const MISSING_FOLDER = 'absent';
 const COUNTER_FILE = 'git.calls';
 const FAKE_GIT = `#!/bin/sh\necho call >> "$0.calls"\necho broken >&2\nexit 1\n`;
@@ -36,6 +37,7 @@ const AUTHOR = ['-c', 'user.name=Frozen Airlocks', '-c', 'user.email=airlocks@ex
 const SILENT_STATUS_1 = `#!/bin/sh\nexit 1\n`;
 const SILENT_STATUS_0 = `#!/bin/sh\nexit 0\n`;
 const TREE_THEN_STATUS_128 = `#!/bin/sh\necho tree\nexit 128\n`;
+const TREE_THEN_SIGNAL = `#!/bin/sh\necho tree\nkill -TERM $$\n`;
 const NO_COMMITS: MergeCommits = {
   base: MISSING_COMMIT,
   ours: MISSING_COMMIT,
@@ -126,12 +128,13 @@ describe('frozen airlocks git', () => {
     expect(assertOk(result)).toBe('true\n');
   });
 
-  it('[FA-02] a git command that ends with a non-zero status returns a GitError that holds its standard error (invalid)', async () => {
+  it('[FA-02] [regression] a git command that ends with a non-zero status returns a GitError that holds its standard error (invalid)', async () => {
     const result = await git(repository(), ['cat-file', '-t', UNKNOWN_OBJECT]);
     const failure = failureOf(result);
     expect(failure?.name).toBe(GIT_ERROR_NAME);
     expect(failure?.message).toContain(UNKNOWN_OBJECT);
     expect(failure?.message.startsWith(`git cat-file -t ${UNKNOWN_OBJECT}: `)).toBe(true);
+    expect(failure?.message).toContain(UNKNOWN_OBJECT_ERROR);
   });
 
   it('[ACL-86] gitBytesSync of a failing command without stderr names the command and the status (exceptional)', () => {
@@ -240,6 +243,20 @@ describe('frozen airlocks git', () => {
   it('[FA-21] [regression] a merge that prints a tree and ends with status 128 fails and names the status (exceptional)', async () => {
     const result = await mergeTree(onlyGit(TREE_THEN_STATUS_128), NO_COMMITS);
     expect(failureOf(result)?.message).toBe('git merge-tree: ended with status 128');
+  });
+
+  it('[FA-22] [regression] a merge when git cannot start returns a GitError failure (exceptional)', async () => {
+    const dir = folder();
+    stubEnvironment({ PATH: folder() });
+    const result = await mergeTree(dir, NO_COMMITS);
+    expect(result.kind === 'failure' && result.error instanceof GitError).toBe(true);
+    expect(failureOf(result)?.message).toBe('spawnSync git ENOENT');
+  });
+
+  it('[FA-23] [regression] a merge that prints a tree before a signal returns a GitError failure (exceptional)', async () => {
+    const result = await mergeTree(onlyGit(TREE_THEN_SIGNAL), NO_COMMITS);
+    expect(failureOf(result)?.name).toBe(GIT_ERROR_NAME);
+    expect(failureOf(result)?.message).toBe('git merge-tree: ended with status null');
   });
 
   it('[FA-12] the merge changes no file in the working tree, no ref and nothing in the temporary folder (exceptional)', async () => {

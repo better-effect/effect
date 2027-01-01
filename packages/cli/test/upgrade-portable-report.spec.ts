@@ -197,6 +197,26 @@ describe('--deps-from and the config hash', () => {
     expectNoLeak(second, relative);
     expect(first['report.json']).toBe(second['report.json']);
   });
+
+  it('[UCH-01] [regression] POSIX and Windows project paths give the same config hash @DL-341', async () => {
+    const hashes: string[] = [];
+    for (const cwd of [FAKE_DIR, 'C:\\Users\\jane\\proj']) {
+      const world = fakeProject(cwd);
+      const code = await valueOfOp(
+        upgrade({ ...optionsFor(cwd), stages: stubs() }, world.ports, PINNED),
+      );
+      expect(code).toBe(0);
+
+      const report: unknown = JSON.parse(
+        world.files.get(join(cwd, 'be-migration', 'report.json')) ?? '{}',
+      );
+      const hash = pathOf(report, 'configHash');
+      expect(typeof hash).toBe('string');
+      expect(hash).toMatch(/^[0-9a-f]{64}$/);
+      hashes.push(typeof hash === 'string' ? hash : '');
+    }
+    expect(hashes[1]).toBe(hashes[0]);
+  });
 });
 
 describe('the same text on every machine and on every run', () => {
@@ -212,6 +232,10 @@ describe('the same text on every machine and on every run', () => {
   it('[portable-report] [regression] a second run writes the same text', async () => {
     const where = await place('nested');
     await writeFile(join(where.project, '.gitignore'), 'be-check.jsonl\n');
+    await writeFile(
+      join(where.project, 'src/policies.ts'),
+      'export const network = {} as const;\n',
+    );
     const choices: StubChoices = { findings: [`bad ${where.project}/src/index.ts`] };
     const first = await runIn(where, {}, choices);
     const second = await runIn(where, {}, choices);
@@ -222,11 +246,9 @@ describe('the same text on every machine and on every run', () => {
 
 const FAKE_DIR = '/home/jane-doe-home/proj';
 
-function fakeProject(): FakeWorld {
+function fakeProject(cwd = FAKE_DIR): FakeWorld {
   return fakeWorld({
-    files: Object.fromEntries(
-      Object.entries(FILES).map(([name, text]) => [`${FAKE_DIR}/${name}`, text]),
-    ),
+    files: Object.fromEntries(Object.entries(FILES).map(([name, text]) => [join(cwd, name), text])),
   });
 }
 

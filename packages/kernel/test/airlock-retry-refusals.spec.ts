@@ -70,7 +70,7 @@ describe('core/airlock-retry: invalid input', () => {
     const { classify } = classifier();
     const { at, call } = flaky(clock, 0, 1);
     const target = airlock({ classify, times: Number.MAX_SAFE_INTEGER });
-    expect(await finish(target(call), clock)).toEqual({ kind: 'ok', value: 1 });
+    expect(await finish(target(call), clock)).toStrictEqual({ kind: 'ok', value: 1 });
     expect(at).toHaveLength(1);
   });
 
@@ -197,7 +197,7 @@ describe('core/airlock-retry: abort and signal', () => {
     });
     const pending = start(airlock({ classify })(call.fn), clock, half, controller.signal);
     await clock.advance(ALL_WAITS);
-    expect(await pending).toEqual({ kind: 'ok', value: 4 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 4 });
     expect(call.calls).toHaveLength(2);
     for (const [signal] of call.calls) expect(signal).toBe(controller.signal);
   });

@@ -1,3 +1,4 @@
+import { ok as assert } from 'node:assert/strict';
 import { stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { causeOf, run } from '@better-effect/core';
@@ -23,10 +24,11 @@ import {
   isRecord,
   isString,
   isStringList,
-  readJson,
+  readJSON,
 } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
+  IGNORED_OUTPUT,
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
   makeProject,
@@ -131,10 +133,10 @@ const addedAfter = (world: FakeWorld, trigger: string, name: string, text: strin
 const isManifestFields = hasFields({ name: isString });
 
 const libraryName = (world: FakeWorld): string =>
-  readJson(held(world, LIBRARY_MANIFEST) ?? 'null', isManifestFields, LIBRARY_MANIFEST).name;
+  readJSON(held(world, LIBRARY_MANIFEST) ?? 'null', isManifestFields, LIBRARY_MANIFEST).name;
 
 const appDependencies = (world: FakeWorld): unknown =>
-  readJson(held(world, API_MANIFEST) ?? 'null', isRecord, API_MANIFEST)['dependencies'];
+  readJSON(held(world, API_MANIFEST) ?? 'null', isRecord, API_MANIFEST)['dependencies'];
 
 const writeCount = (world: FakeWorld, name: string): number =>
   world.writes.filter((path) => path === at(ROOT, name)).length;
@@ -166,14 +168,14 @@ const isUpgradeReport = hasFields({
 });
 
 const reportOf = (world: FakeWorld) =>
-  readJson(
+  readJSON(
     world.files.get(at(ROOT, 'be-migration/report.json')) ?? 'null',
     isUpgradeReport,
     'report.json',
   );
 
 const stagesOf = (world: FakeWorld): readonly string[] =>
-  readJson(world.files.get(RECORD) ?? 'null', hasFields({ stages: isStringList }), 'upgrade.json')
+  readJSON(world.files.get(RECORD) ?? 'null', hasFields({ stages: isStringList }), 'upgrade.json')
     .stages;
 
 async function abortedUpgrade(
@@ -266,10 +268,10 @@ describe('[init-recipes] the stage alone', () => {
     expect(written).toStrictEqual([at(ROOT, SQL), at(ROOT, PG)]);
   });
 
-  it('[IR-06] a library with no recipe and a prototype name write nothing', async () => {
+  it('[IR-06] [regression] a library with no recipe and a prototype name write nothing', async () => {
     const world = worldWith({
       'package.json':
-        '{"name":"app","dependencies":{"left-pad":"1","kysely":"1","drizzle-orm":"1","postgres":"1","__proto__":"1","constructor":"1"}}',
+        '{"name":"app","dependencies":{"left-pad":"1","kysely-extra":"1","drizzle":"1","postgres":"1","mysql":"1","sqlite3":"1","__proto__":"1","constructor":"1"}}',
     });
     const result = await init(world.ports);
     expect(result.airlocks).toStrictEqual([]);
@@ -303,6 +305,150 @@ describe('[init-recipes] the stage alone', () => {
   );
 
   it(
+    '[IR-28] Kysely and Drizzle init writes four versioned modules and the duplicate scan is clean',
+    async () => {
+      const modules: readonly GeneratedModuleId[] = [
+        SQL,
+        'airlocks/transaction-guard.ts',
+        'airlocks/kysely.ts',
+        'airlocks/drizzle.ts',
+      ];
+      const dir = await makeProject({
+        'package.json': manifestOf({ kysely: '0.27.2', 'drizzle-orm': '0.38.4' }),
+        '.gitignore': IGNORED_OUTPUT,
+      });
+      const result = await valueOfOp(runInit(dir, realPorts, STYLE));
+
+      expect(result.stopped).toBeUndefined();
+      expect(result.airlocks).toStrictEqual(modules.map((module) => entryOf(module, 'written')));
+      expect(result.changedFiles).toStrictEqual(modules);
+      for (const module of modules)
+        expect(await readFileText(dir, module)).toBe(
+          withVersionLine(module, TEMPLATES[module].text(STYLE)),
+        );
+      expect(await valueOfOp(checkDuplicates(await projectInfo(dir), realPorts))).toStrictEqual({
+        duplicates: [],
+        unavailable: [],
+      });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it('[IR-29] kysely evidence writes its helper and recipe without the Drizzle sibling', async () => {
+    const world = appWith('kysely');
+    const result = await init(world.ports);
+    expect(result.airlocks).toStrictEqual([
+      entryOf(SQL, 'written'),
+      entryOf('airlocks/transaction-guard.ts', 'written'),
+      entryOf('airlocks/kysely.ts', 'written'),
+    ]);
+    expect(airlockLines(result)).toStrictEqual([
+      SQL_LINE,
+      'init: airlock airlocks/transaction-guard.ts = written (evidence: a recipe airlock imports it)',
+      'init: airlock airlocks/kysely.ts = written (evidence: kysely in package.json)',
+    ]);
+    expect(held(world, SQL)).toBe(textOf(SQL));
+    expect(held(world, 'airlocks/transaction-guard.ts')).toBe(
+      textOf('airlocks/transaction-guard.ts'),
+    );
+    expect(held(world, 'airlocks/kysely.ts')).toBe(textOf('airlocks/kysely.ts'));
+    expect(held(world, 'airlocks/drizzle.ts')).toBeUndefined();
+    expect(
+      [SQL, 'airlocks/transaction-guard.ts', 'airlocks/kysely.ts'].map((path) =>
+        writeCount(world, path),
+      ),
+    ).toStrictEqual([1, 1, 1]);
+    expect(writeCount(world, 'airlocks/drizzle.ts')).toBe(0);
+  });
+
+  it('[IR-30] drizzle-orm evidence writes its helper and recipe without the Kysely sibling', async () => {
+    const world = appWith('drizzle-orm');
+    const result = await init(world.ports);
+    expect(result.airlocks).toStrictEqual([
+      entryOf(SQL, 'written'),
+      entryOf('airlocks/transaction-guard.ts', 'written'),
+      entryOf('airlocks/drizzle.ts', 'written'),
+    ]);
+    expect(airlockLines(result)).toStrictEqual([
+      SQL_LINE,
+      'init: airlock airlocks/transaction-guard.ts = written (evidence: a recipe airlock imports it)',
+      'init: airlock airlocks/drizzle.ts = written (evidence: drizzle-orm in package.json)',
+    ]);
+    expect(held(world, SQL)).toBe(textOf(SQL));
+    expect(held(world, 'airlocks/transaction-guard.ts')).toBe(
+      textOf('airlocks/transaction-guard.ts'),
+    );
+    expect(held(world, 'airlocks/drizzle.ts')).toBe(textOf('airlocks/drizzle.ts'));
+    expect(held(world, 'airlocks/kysely.ts')).toBeUndefined();
+    expect(
+      [SQL, 'airlocks/transaction-guard.ts', 'airlocks/drizzle.ts'].map((path) =>
+        writeCount(world, path),
+      ),
+    ).toStrictEqual([1, 1, 1]);
+    expect(writeCount(world, 'airlocks/kysely.ts')).toBe(0);
+  });
+
+  it('[IR-31] a workspace writes the kit JavaScript modules once and keeps an edited guard on rerun', async () => {
+    const world = worldWith({
+      'package.json': workspaceManifest({ 'drizzle-orm': '0.38.4', kysely: '0.27.2' }),
+      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+      [API_MANIFEST]: API_TEXT,
+    });
+    const modules: readonly GeneratedModuleId[] = [
+      SQL,
+      'airlocks/transaction-guard.ts',
+      'airlocks/kysely.ts',
+      'airlocks/drizzle.ts',
+    ];
+    const paths = modules.map((module) => `libs/airlocks/src/${module.slice('airlocks/'.length)}`);
+    const first = await init(world.ports, KIT_STYLE);
+    expect(first.stopped?.cause).toBeUndefined();
+    expect(first.airlocks).toStrictEqual(
+      modules.map((module) => entryOf(module, 'written', 'libs/airlocks/src')),
+    );
+    expect(first.changedFiles).toStrictEqual([...paths, API_MANIFEST, LIBRARY_MANIFEST]);
+    for (const [index, module] of modules.entries()) {
+      const path = paths[index];
+      expect(path).toBeDefined();
+      expect(held(world, path ?? '')).toBe(
+        withVersionLine(
+          module,
+          TEMPLATES[module].text({
+            ...KIT_STYLE,
+            policiesImport: './policies',
+          }),
+        ),
+      );
+    }
+    const kyselyText = held(world, paths[2] ?? '');
+    const drizzleText = held(world, paths[3] ?? '');
+    expect(kyselyText).toContain("from './transaction-guard.js'");
+    expect(kyselyText).toContain("from './sql-failures.js'");
+    expect(kyselyText).toContain("from './policies.js'");
+    expect(drizzleText).toContain("from './transaction-guard.js'");
+    expect(drizzleText).toContain("from './sql-failures.js'");
+    expect(drizzleText).toContain("from './policies.js'");
+    expect(held(world, paths[1] ?? '')).toContain("from '@better-effect/kit/core'");
+    expect(held(world, paths[1] ?? '')).toContain("from './sql-failures.js'");
+    expect(paths.map((path) => writeCount(world, path))).toStrictEqual([1, 1, 1, 1]);
+    const guardPath = paths[1];
+    assert(guardPath !== undefined, 'the generated guard path is missing');
+    const currentGuard = held(world, guardPath);
+    assert(currentGuard !== undefined, 'the generated guard is missing');
+    const edited = `${currentGuard}// user edit\n`;
+    world.files.set(at(ROOT, guardPath), edited);
+    const written = [...world.writes];
+    const second = await init(world.ports, KIT_STYLE);
+    expect(second.stopped).toBeUndefined();
+    expect(second.airlocks).toStrictEqual(
+      modules.map((module) => entryOf(module, 'present', 'libs/airlocks/src')),
+    );
+    expect(second.changedFiles).toStrictEqual([]);
+    expect(world.writes).toStrictEqual(written);
+    expect(held(world, guardPath)).toBe(edited);
+  });
+
+  it(
     '[IR-11] check reports a generated airlock only after the user edits it, and leaves it',
     async () => {
       const dir = await makeProject({ 'package.json': manifestOf({ pg: '8' }) });
@@ -326,7 +472,7 @@ describe('[init-recipes] the stage alone', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[IR-12] a monorepo gets the airlocks in its library and not in the root folder', async () => {
+  it('[IR-12] [regression] a monorepo gets the airlocks in its library and not in the root folder', async () => {
     const world = workspaceWorld();
     const result = await init(world.ports);
     expect(result.airlocks).toStrictEqual([
@@ -334,7 +480,9 @@ describe('[init-recipes] the stage alone', () => {
       entryOf(PG, 'written', 'libs/airlocks/src'),
     ]);
     expect(held(world, LIBRARY_SQL)).toBe(textOf(SQL));
-    expect(held(world, LIBRARY_PG)).toBe(textOf(PG));
+    expect(held(world, LIBRARY_PG)).toBe(
+      textOf(PG).replace("'../src/policies.ts'", "'./policies.ts'"),
+    );
     expect(held(world, PG)).toBeUndefined();
     expect(airlockLines(result)).toStrictEqual([
       'init: airlock libs/airlocks/src/sql-failures.ts = written (evidence: a recipe airlock imports it)',

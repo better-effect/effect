@@ -9,6 +9,9 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../../domain/claims/tsconfig.lib.json"
+    },
+    {
       "path": "../../domain/process-rules/tsconfig.lib.json"
     },
     {

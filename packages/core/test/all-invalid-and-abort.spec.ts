@@ -1,3 +1,4 @@
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { all, allSettled } from '../src/all.ts';
 import { op } from '../../kernel/src/op.ts';
@@ -25,8 +26,7 @@ function counted(counter: { n: number }, value: number): Op<number> {
   });
 }
 
-const isOptions = (value: unknown): value is AllOptions =>
-  typeof value === 'object' && value !== null;
+const isOptions = (value: unknown): value is AllOptions => isRecordOrArray(value);
 
 function optionsWith(concurrency: unknown): AllOptions {
   const options: unknown = { concurrency };

@@ -132,7 +132,7 @@ const kernelFunctions = namedErrorFunctions(kernelSource);
 describe('named error overload', () => {
   it('[DL-334] NamedError is one overload with no body, then one implementation', () => {
     expect(kernelFunctions).toHaveLength(2);
-    expect(kernelFunctions.map((declaration) => declaration.body === undefined)).toEqual([
+    expect(kernelFunctions.map((declaration) => declaration.body === undefined)).toStrictEqual([
       true,
       false,
     ]);
@@ -140,26 +140,28 @@ describe('named error overload', () => {
 
   it('[DL-334] the overload names its parameter name', () => {
     const [overload] = kernelFunctions;
-    expect(overload === undefined ? [] : parameterNames(overload)).toEqual(['name']);
+    expect(overload === undefined ? [] : parameterNames(overload)).toStrictEqual(['name']);
   });
 
   it('[DL-334] the overload names its type parameter Name', () => {
     const [overload] = kernelFunctions;
-    expect(overload === undefined ? [] : typeParameterNames(overload)).toEqual(['Name']);
+    expect(overload === undefined ? [] : typeParameterNames(overload)).toStrictEqual(['Name']);
   });
 
   it('[DL-334] the file keeps no identifier called tag or Tag', () => {
     const left = identifierTexts(kernelSource).filter((text) => text === 'tag' || text === 'Tag');
-    expect(left).toEqual([]);
+    expect(left).toStrictEqual([]);
   });
 
   it('[DL-334] the interface NamedError and the type NamedErrorConstructor name their type parameter Name', () => {
-    expect(typeParametersOfDeclared(kernelSource, NAMED_ERROR)).toEqual(['Name']);
-    expect(typeParametersOfDeclared(kernelSource, NAMED_ERROR_CONSTRUCTOR)).toEqual(['Name']);
+    expect(typeParametersOfDeclared(kernelSource, NAMED_ERROR)).toStrictEqual(['Name']);
+    expect(typeParametersOfDeclared(kernelSource, NAMED_ERROR_CONSTRUCTOR)).toStrictEqual(['Name']);
   });
 
   it('[DL-334] the file has no function with a type predicate return type', () => {
-    expect(typePredicates(kernelSource).map((node) => node.getText(kernelSource))).toEqual([]);
+    expect(typePredicates(kernelSource).map((node) => node.getText(kernelSource))).toStrictEqual(
+      [],
+    );
   });
 
   it('[DL-334] the file does not import the panic module', () => {
@@ -167,8 +169,8 @@ describe('named error overload', () => {
   });
 
   it('[regression] [DL-334] the file has no as assertion, no non-null assertion and no any', () => {
-    expect(assertionsOf(kernelSource)).toEqual([]);
-    expect(anyKeywordsOf(kernelSource)).toEqual([]);
+    expect(assertionsOf(kernelSource)).toStrictEqual([]);
+    expect(anyKeywordsOf(kernelSource)).toStrictEqual([]);
   });
 
   it('[regression] [DL-334] the file still exports NamedError, NamedErrorConstructor and TimeoutLimitError', () => {
@@ -185,20 +187,23 @@ describe('named error overload helpers', () => {
   it('[regression] [DL-334] a lone function with no overload has one declaration and a tag parameter', () => {
     const functions = namedErrorFunctions(sampleOf(SINGLE_SAMPLE));
     expect(functions).toHaveLength(1);
-    expect(functions.map((declaration) => declaration.body === undefined)).toEqual([false]);
-    expect(functions.flatMap(parameterNames)).toEqual(['tag']);
+    expect(functions.map((declaration) => declaration.body === undefined)).toStrictEqual([false]);
+    expect(functions.flatMap(parameterNames)).toStrictEqual(['tag']);
   });
 
   it('[regression] [DL-334] an overload and an implementation are told apart and give name and Name', () => {
     const functions = namedErrorFunctions(sampleOf(OVERLOADED_SAMPLE));
-    expect(functions.map((declaration) => declaration.body === undefined)).toEqual([true, false]);
-    expect(functions.flatMap(parameterNames)).toEqual(['name', 'name']);
-    expect(functions.flatMap(typeParameterNames)).toEqual(['Name']);
+    expect(functions.map((declaration) => declaration.body === undefined)).toStrictEqual([
+      true,
+      false,
+    ]);
+    expect(functions.flatMap(parameterNames)).toStrictEqual(['name', 'name']);
+    expect(functions.flatMap(typeParameterNames)).toStrictEqual(['Name']);
   });
 
   it('[regression] [DL-334] a source with no NamedError function reports an empty result', () => {
-    expect(namedErrorFunctions(sampleOf(UNRELATED_SAMPLE))).toEqual([]);
-    expect(namedErrorFunctions(sampleOf(''))).toEqual([]);
+    expect(namedErrorFunctions(sampleOf(UNRELATED_SAMPLE))).toStrictEqual([]);
+    expect(namedErrorFunctions(sampleOf(''))).toStrictEqual([]);
   });
 
   it('[regression] [DL-334] a declaration that is missing reports no type parameters', () => {
@@ -208,13 +213,13 @@ describe('named error overload helpers', () => {
         sampleOf('export type NamedErrorConstructor<Name extends string> = Name;'),
         NAMED_ERROR_CONSTRUCTOR,
       ),
-    ).toEqual(['Name']);
+    ).toStrictEqual(['Name']);
     expect(
       typeParametersOfDeclared(
         sampleOf('export interface NamedErrorConstructor {}'),
         NAMED_ERROR_CONSTRUCTOR,
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[regression] [DL-334] a type predicate is found in a function and in a method signature', () => {
@@ -224,13 +229,13 @@ describe('named error overload helpers', () => {
       'function plain(value: unknown): boolean { return true; }',
     ].join('\n');
     expect(typePredicates(sampleOf(text))).toHaveLength(2);
-    expect(typePredicates(sampleOf(UNRELATED_SAMPLE))).toEqual([]);
+    expect(typePredicates(sampleOf(UNRELATED_SAMPLE))).toStrictEqual([]);
   });
 
   it('[regression] [DL-334] an import of the panic module is listed with every other import', () => {
     const text = "import { panic } from './panic.ts';\nimport type { Op } from './types.ts';";
-    expect(importedModules(sampleOf(text))).toEqual([PANIC_MODULE, './types.ts']);
-    expect(importedModules(sampleOf(''))).toEqual([]);
+    expect(importedModules(sampleOf(text))).toStrictEqual([PANIC_MODULE, './types.ts']);
+    expect(importedModules(sampleOf(''))).toStrictEqual([]);
   });
 
   it('[regression] [DL-334] an as, an angle-bracket and a non-null assertion are found, as const and satisfies are not', () => {
@@ -244,12 +249,12 @@ describe('named error overload helpers', () => {
       "export const d = ['x'] as const;",
       'export const e = { id: 1 } satisfies Shape;',
     ];
-    for (const text of allowed) expect(assertionsOf(sampleOf(text))).toEqual([]);
+    for (const text of allowed) expect(assertionsOf(sampleOf(text))).toStrictEqual([]);
   });
 
   it('[regression] [DL-334] an any keyword is found in a type and a source with no any reports none', () => {
     expect(anyKeywordsOf(sampleOf('export let a: any;'))).toHaveLength(1);
-    expect(anyKeywordsOf(sampleOf('export let a: unknown;'))).toEqual([]);
+    expect(anyKeywordsOf(sampleOf('export let a: unknown;'))).toStrictEqual([]);
   });
 
   it('[regression] [DL-334] exported names cover functions, classes, types and variables but not private ones', () => {
@@ -262,8 +267,8 @@ describe('named error overload helpers', () => {
       'const hidden = 3;',
       'function inner(): void {}',
     ].join('\n');
-    expect(exportedNames(sampleOf(text))).toEqual(['f', 'C', 'I', 'T', 'v', 'w']);
-    expect(exportedNames(sampleOf(''))).toEqual([]);
+    expect(exportedNames(sampleOf(text))).toStrictEqual(['f', 'C', 'I', 'T', 'v', 'w']);
+    expect(exportedNames(sampleOf(''))).toStrictEqual([]);
   });
 
   it('[regression] [DL-334] the identifiers tag and Tag are found by name only', () => {

@@ -7,14 +7,17 @@ import type { InitResult } from '../src/init/stage.ts';
 import type { Ports } from '../src/ports.ts';
 import { upgrade } from '../src/upgrade.ts';
 import { at } from './support/fake-ports.ts';
-import { commitAll, git, status } from './support/fix-agent-fixtures.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
+  PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
+  commitAll,
   failingWritePorts,
+  git,
   makeProject,
   readFileText,
   realPorts,
+  status,
 } from './support/project.ts';
 import {
   FAKE_BASE,
@@ -74,7 +77,7 @@ async function expectRefused(dir: string, reason: string): Promise<void> {
   expect(result.lines).toContain(KIT_LINE);
 }
 
-describe('[init-git-ignore] the report of check', () => {
+describe('[init-git-ignore] the report of check', { timeout: PIPELINE_TEST_TIMEOUT_MS }, () => {
   it('[GI-01] a new .gitignore keeps the tree clean after check wrote its report', async () => {
     const dir = await repository();
     await expectAdded(dir, 'be-check.jsonl\n');

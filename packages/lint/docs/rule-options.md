@@ -1,6 +1,6 @@
 # RuleOptions
 
-The options of each rule that takes options.
+Rule options include `flagConcurrency` (default: `false`) and `anywhere` (default: `false`).
 
 ```dts
 export interface RuleOptions {

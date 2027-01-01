@@ -11,6 +11,7 @@ import {
   SRC,
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
+  TEST,
   TOOL_PACKAGE_SRC,
   TOOL_SCRIPTS,
   TOOLS,
@@ -155,7 +156,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [
         on(CHANGED_SOURCES),
         on(TOOL_SCRIPTS),
-        { ...CHANGED_ON, files: [...CHANGED_SOURCES, ...TOOL_SCRIPTS] },
+        on(TEST),
+        { ...CHANGED_ON, files: [...CHANGED_SOURCES, ...TOOL_SCRIPTS, ...TEST] },
       ],
     },
     {
@@ -283,6 +285,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'local/no-loop-only-expect',
       host: ESLINT,
+      internal: [
+        { ...ROOT_WARN, files: SPEC_FILES, reason: WARN_REASON },
+        { ...CHANGED_ON, files: SPEC_FILES },
+      ],
+    },
+    {
+      id: 'local/no-raw-git-env',
+      host: OXLINT,
       internal: [
         { ...ROOT_WARN, files: SPEC_FILES, reason: WARN_REASON },
         { ...CHANGED_ON, files: SPEC_FILES },

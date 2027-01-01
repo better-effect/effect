@@ -36,6 +36,18 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         'An op is async and cannot be run synchronously',
         'Make the caller async and write `unwrap(await run(op, {}))`; see `#running`',
       ],
+      autoPluginTest: [
+        'The migration removes the `@effect/vitest` plugin that runs this test',
+        'Write a plain `it` that holds `assertOk(await run(program, deps, { clock }))`; see `#running`',
+      ],
+      autoPluginImport: [
+        'This file uses no form of the `@effect/vitest` plugin, only names of the runner',
+        'Import these names from `vitest`; see `#running`',
+      ],
+      fallbackPluginTest: [
+        'The plugin form `{{form}}` has no automatic rewrite',
+        'Write it by hand with `it` and the hooks of `vitest`; see `#running`',
+      ],
       fallbackRunFork: [
         '`run` has no background fork',
         'Run the op inside `scope` with `s.spawn`; see `#running`',
@@ -95,6 +107,18 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         autoScope: [
           'A forked fiber is a child of a `scope`',
           "Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`",
+        ],
+        autoGate: [
+          'A latch is a gate with plain methods, where only the wait is async',
+          'Write `gate({ startOpen })`, call its methods directly, and wait with `await g.wait({ signal })`; see `#concurrency`',
+        ],
+        pendingGateImport: [
+          'This file has no import that selects the source of `gate`',
+          'Run `migrate-imports` with `migrate-concurrency` to add `gate` in the configured style before rewriting the latch',
+        ],
+        manualGate: [
+          'The latch `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}',
+          'Rewrite each use of `{{name}}` by hand with `gate` from `@better-effect/sync`; see `#concurrency`',
         ],
         fallbackTimeoutFallback: [
           'The `orElse` fallback is not a plain value',

@@ -15,8 +15,11 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
+import { policyFiles } from './support/policies.ts';
 
-const IDS = Object.values(TEMPLATES).map((template) => template.path);
+const IDS = Object.entries(TEMPLATES)
+  .filter(([id]) => id !== 'airlocks/policies.ts')
+  .map(([, template]) => template.path);
 const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const nodeTypes = dirname(createRequire(import.meta.url).resolve('@types/node/package.json'));
@@ -138,6 +141,7 @@ async function runProbe(dir: string): Promise<Probe> {
 async function fixture(): Promise<Fixture> {
   fixturePromise ??= (async (): Promise<Fixture> => {
     const files: Record<string, string> = {
+      ...policyFiles(),
       'probe.ts': PROBE,
       'package.json': '{"type":"module"}',
     };
@@ -290,6 +294,11 @@ describe('generate', () => {
     expect(lambda.defect).toStrictEqual({ rejected: 'kaput' });
   }, 60_000);
 
+  it('[POL311-08] [regression] keeps one policies id in the template registry', () => {
+    const ids = Object.keys(TEMPLATES).filter((key) => key === 'airlocks/policies.ts');
+    expect(ids).toStrictEqual(['airlocks/policies.ts']);
+  });
+
   it('[generate] lambda recipe: abandonAfter ends an invocation whose op ignores the abort, and is required', async () => {
     const { lambda } = await (await fixture()).probe();
     expect(lambda.hang).toHaveProperty('rejected');
@@ -297,18 +306,22 @@ describe('generate', () => {
   }, 60_000);
 
   it('[generate][regression] importStyle kit changes the import specifiers inside templates', () => {
+    expect(IDS).not.toHaveLength(0);
     for (const id of IDS) {
       const kit = TEMPLATES[id].text({ importStyle: 'kit', extension: '.ts' });
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
       expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test|sync)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-      const source =
-        id === 'airlocks/sql-failures.ts' ? '@better-effect/kit/core' : '@better-effect/kit';
-      if (packages.includes("from '@better-effect/")) expect(kit).toContain(`from '${source}'`);
+      const expected = packages.replaceAll(
+        /from '@better-effect\/(core|wire|cache|schedule|test|sync)'/gu,
+        (_match, name: string) => `from '@better-effect/kit/${name}'`,
+      );
+      expect(kit).toBe(expected);
     }
   });
 
   it('[generate] the extension option changes relative specifiers', () => {
+    expect(IDS).not.toHaveLength(0);
     for (const id of IDS) {
       for (const extension of ['.js', ''] as const) {
         const text = TEMPLATES[id].text({ importStyle: 'packages', extension });

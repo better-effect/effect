@@ -63,7 +63,11 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-duplicate-error-name',
   'unwrap-at-edges',
   'transient-flag',
+  'no-zod-classic-in-mini',
+  'prefer-zod-mini',
 ];
+
+export const RECOMMENDED_NOT_MIGRATE: readonly string[] = ['prefer-zod-mini'];
 
 export const RECOMMENDED_WARN: readonly string[] = [
   'check-signal-in-loops',
@@ -87,6 +91,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
   'no-unfiltered-retry',
   'no-unused-deps',
   'no-use-in-stream-callback',
+  'prefer-zod-mini',
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
@@ -167,6 +172,6 @@ export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();
 }
 
-export function plainIDs(rulesOfPreset: PresetRules): string[] {
+export function plainIds(rulesOfPreset: PresetRules): string[] {
   return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
 }

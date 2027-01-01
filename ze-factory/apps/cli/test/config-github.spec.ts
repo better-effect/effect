@@ -10,7 +10,7 @@ function githubOf(github: unknown): unknown {
   return found.kind === 'ok' ? found.value.github : undefined;
 }
 
-function messageOf(github: unknown): string | undefined {
+function configMessageOf(github: unknown): string | undefined {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), github }));
   return found.kind === 'failure' ? found.error.message : undefined;
 }
@@ -54,7 +54,7 @@ describe('config key github', () => {
       [{ questionScan: 1 }, 'github.questionScan'],
     ];
     for (const [block, name] of bad) {
-      expect(messageOf(block)).toBe(`the config file has no valid ${name}`);
+      expect(configMessageOf(block)).toBe(`the config file has no valid ${name}`);
     }
   });
 
@@ -77,9 +77,11 @@ describe('config key github', () => {
 
   it('[AD-CGH-04] a token written in place of a name is refused and is not in the message, and a block that is no object is refused (exceptional)', () => {
     const secret = ['ghp', 'A1b2C3d4E5f6G7h8I9'].join('_');
-    expect(messageOf({ tokenEnv: secret })).toBe('the config file has no valid github.tokenEnv');
+    expect(configMessageOf({ tokenEnv: secret })).toBe(
+      'the config file has no valid github.tokenEnv',
+    );
     for (const value of ['x', null, [], 5]) {
-      expect(messageOf(value)).toBe('the config file has no valid github');
+      expect(configMessageOf(value)).toBe('the config file has no valid github');
     }
   });
 
@@ -131,13 +133,13 @@ describe('config key github', () => {
     ];
     expect(privateKeyFile).toBe('/keys/app.pem');
     for (const [block, name] of bad) {
-      expect(messageOf(block)).toBe(`the config file has no valid ${name}`);
+      expect(configMessageOf(block)).toBe(`the config file has no valid ${name}`);
     }
   });
 
   it('[AD-CGH-08] a key written in place of a file name is refused and is not in the message (exceptional)', () => {
     const app = { appId: 11, installationId: 22, privateKeyFile: 'KEY TEXT\nsecret' };
-    const message = messageOf({ app, actsFor: { 'runner-app[bot]': 'octo' } });
+    const message = configMessageOf({ app, actsFor: { 'runner-app[bot]': 'octo' } });
     expect(message).toBe('the config file has no valid github.app.privateKeyFile');
   });
 });

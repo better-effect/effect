@@ -3,35 +3,30 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { buildSite, createSiteCopies } from './support/site-copy.ts';
 
-const CONFIG = '../astro.config.ts';
 const SITE = 'https://better-effect.website';
 const STARLIGHT = '@astrojs/starlight';
 const BROKEN_PAGE = '---\ndescription: A page whose frontmatter lacks its heading.\n---\n\nText.\n';
 
 const copies = createSiteCopies('ws-');
 
-function isRecord(value: unknown): value is object {
-  return typeof value === 'object' && value !== null;
-}
-
-function property(value: unknown, key: string): unknown {
-  return isRecord(value) ? Reflect.get(value, key) : undefined;
-}
-
 afterAll(() => {
   copies.removeAll();
 });
 
 describe('website bootstrap', () => {
-  it('[WS-01] the site config names the domain and mounts Starlight (valid)', async () => {
-    const loaded: unknown = await import(CONFIG);
-    const config = property(loaded, 'default');
-    const integrations = property(config, 'integrations');
-    const names = Array.isArray(integrations)
-      ? integrations.map((integration: unknown) => property(integration, 'name'))
-      : [];
-    expect(property(config, 'site')).toBe(SITE);
-    expect(names.filter((name) => name === STARLIGHT)).toHaveLength(1);
+  it('[WS-01] [regression] the site config names the domain and mounts Starlight (valid)', async () => {
+    const config = (await import('../astro.config.ts')).default;
+    const integrations = config.integrations ?? [];
+    const starlight = integrations.filter(
+      (integration) =>
+        typeof integration === 'object' &&
+        integration !== null &&
+        !Array.isArray(integration) &&
+        'name' in integration &&
+        integration.name === STARLIGHT,
+    );
+    expect(config.site).toBe(SITE);
+    expect(starlight).toHaveLength(1);
   });
 
   it('[WS-02] the site builds a home page, a 404 page and a sitemap (valid)', async () => {

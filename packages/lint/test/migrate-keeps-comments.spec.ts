@@ -123,6 +123,11 @@ const RANDOM_SEED: Fixture = {
   filename: 'src/sample.test.ts',
 };
 
+const LATCH: Fixture = {
+  rule: 'migrate-concurrency',
+  code: "import { op } from '@better-effect/core';\nimport { Latch } from 'effect';\nconst g = Latch.makeUnsafe(true);\nconst work = op()(async ({ use }) => {\n  await use(g.release);\n  await use(g.await);\n  if (Latch.isOpen(g)) g.openUnsafe();\n});",
+};
+
 function linted(
   plugins: Record<string, ESLint.Plugin>,
   rules: Linter.RulesRecord,
@@ -259,5 +264,10 @@ describe('migrate rules keep comments', () => {
       [blockComment, lineComment].map((comment) => unfixed(sweptRules, fixture, comment)),
     );
     expect(lost).toStrictEqual([[], [], [], []]);
+  });
+
+  it('[MK-354-1] migrate-concurrency keeps a comment from every position of a latch', () => {
+    const lost = [blockComment, lineComment].map((comment) => sweep(sweptRules, LATCH, comment));
+    expect(lost).toStrictEqual([[], []]);
   });
 });

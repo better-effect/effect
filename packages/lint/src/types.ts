@@ -91,6 +91,7 @@ export type RuleName =
   | 'no-io-outside-op'
   | 'no-repo-paths'
   | 'no-weakmap-side-table'
+  | 'no-zod-classic-in-mini'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
@@ -105,6 +106,7 @@ export type RuleName =
   | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
+  | 'prefer-zod-mini'
   | 'race-semantics'
   | 'no-race-with-sleep'
   | 'bound-hard-deadlines'
@@ -143,7 +145,7 @@ export interface RuleMeta {
 }
 
 /**
- * The options of each rule that takes options.
+ * Rule options include `flagConcurrency` (default: `false`) and `anywhere` (default: `false`).
  * @see https://better-effect.dev/api/lint/RuleOptions
  */
 export interface RuleOptions {

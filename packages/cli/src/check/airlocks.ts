@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { PROBE_SUFFIX } from './probe-suffix.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
+import { removePath } from '../path-removal.ts';
 import { runTsc } from '../repair.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
@@ -37,6 +37,7 @@ function probeSource(base: string, union: string, extension: string): string {
 interface Probe {
   readonly airlock: string;
   readonly probe: string;
+  readonly path: string;
 }
 
 export const checkAirlocks = (
@@ -72,11 +73,9 @@ export const checkAirlocks = (
         }
         const base = name.slice(0, -'.ts'.length);
         const probe = `${placement.moduleFolder}/${base}${PROBE_SUFFIX}`;
-        await ports.fs.writeText(
-          join(project.cwd, probe),
-          probeSource(base, union, project.extension),
-        );
-        probes.push({ airlock, probe });
+        const path = join(project.cwd, probe);
+        await ports.fs.writeText(path, probeSource(base, union, project.extension));
+        probes.push({ airlock, probe, path });
       }
       if (probes.length === 0) return findings;
       const { diagnostics } = await runTsc(project, ports, checking);
@@ -90,8 +89,8 @@ export const checkAirlocks = (
         });
       }
     } finally {
-      for (const { probe } of probes) {
-        await attempt(async () => ports.fs.remove(join(project.cwd, probe)));
+      for (const { path } of probes) {
+        await removePath(ports, path);
       }
     }
     return findings;

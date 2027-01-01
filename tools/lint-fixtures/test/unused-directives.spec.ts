@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { hostRunProblems, runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
 import type { HostRunResult } from '@better-effect/tools-lint-rules/lint-host-run';
-import { isRecord, parsePayload } from './hosts/expectations.ts';
+import { parsePayload } from './hosts/expectations.ts';
 
 type HostName = 'oxlint' | 'eslint';
 
@@ -37,17 +38,19 @@ const asList = (value: unknown): readonly unknown[] => {
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
-const messageOf = (entry: unknown, ruleKey: string): readonly Message[] =>
+const lintMessagesOf = (entry: unknown, ruleKey: string): readonly Message[] =>
   isRecord(entry) ? [{ text: textOf(entry['message']) ?? '', rule: textOf(entry[ruleKey]) }] : [];
 
 const messagesOf = async (host: HostName, stdout: string): Promise<readonly Message[]> => {
   const parsed = await parsePayload(stdout);
   if (host === 'oxlint') {
     const diagnostics = isRecord(parsed) ? asList(parsed['diagnostics']) : [];
-    return diagnostics.flatMap((entry) => messageOf(entry, 'code'));
+    return diagnostics.flatMap((entry) => lintMessagesOf(entry, 'code'));
   }
   return asList(parsed).flatMap((file) =>
-    isRecord(file) ? asList(file['messages']).flatMap((entry) => messageOf(entry, 'ruleId')) : [],
+    isRecord(file)
+      ? asList(file['messages']).flatMap((entry) => lintMessagesOf(entry, 'ruleId'))
+      : [],
   );
 };
 
@@ -88,7 +91,7 @@ const crashedRun = (): HostRunResult => ({
 
 describe('unused disable directives are errors', () => {
   it('[UD-01] an oxlint directive that suppresses nothing is an error', async () => {
-    expect(await verdictOf('oxlint', 'unused-oxlint-directive.ts', undefined)).toEqual({
+    expect(await verdictOf('oxlint', 'unused-oxlint-directive.ts', undefined)).toStrictEqual({
       problems: [],
       unused: true,
       reported: false,
@@ -96,7 +99,7 @@ describe('unused disable directives are errors', () => {
   });
 
   it('[UD-02] an eslint directive that suppresses nothing is an error', async () => {
-    expect(await verdictOf('eslint', 'unused-eslint-directive.ts', undefined)).toEqual({
+    expect(await verdictOf('eslint', 'unused-eslint-directive.ts', undefined)).toStrictEqual({
       problems: [],
       unused: true,
       reported: false,
@@ -109,7 +112,7 @@ describe('unused disable directives are errors', () => {
       'foreign-eslint-directive.ts',
       '@better-effect(no-generic-error)',
     );
-    expect(verdict).toEqual({ problems: [], unused: false, reported: true });
+    expect(verdict).toStrictEqual({ problems: [], unused: false, reported: true });
   });
 
   it('[UD-04] [regression] eslint does not read an oxlint-disable for a rule it owns', async () => {
@@ -118,7 +121,7 @@ describe('unused disable directives are errors', () => {
       'foreign-oxlint-directive.ts',
       '@better-effect/no-floating-op',
     );
-    expect(verdict).toEqual({ problems: [], unused: false, reported: true });
+    expect(verdict).toStrictEqual({ problems: [], unused: false, reported: true });
   });
 
   it('[UD-05] the oxlint config sets both directive options', async () => {
@@ -127,7 +130,7 @@ describe('unused disable directives are errors', () => {
     const wrong = Object.keys(OXLINT_OPTIONS).filter(
       (name) => options[name] !== OXLINT_OPTIONS[name],
     );
-    expect(wrong.map((name) => `options.${name}`)).toEqual([]);
+    expect(wrong.map((name) => `options.${name}`)).toStrictEqual([]);
   });
 
   it('[UD-06] the eslint config reports unused directives as errors', async () => {
@@ -136,14 +139,14 @@ describe('unused disable directives are errors', () => {
       .filter(isRecord)
       .flatMap((block) => (isRecord(block['linterOptions']) ? [block['linterOptions']] : []))
       .map((options) => options[ESLINT_OPTION]);
-    expect({ option: `linterOptions.${ESLINT_OPTION}`, levels }).toEqual({
+    expect({ option: `linterOptions.${ESLINT_OPTION}`, levels }).toStrictEqual({
       option: `linterOptions.${ESLINT_OPTION}`,
       levels: ['error'],
     });
   });
 
   it('[UD-07] [regression] a host that crashed is not a verdict', () => {
-    expect(hostRunProblems(crashedRun(), { status: 1 })).toEqual([
+    expect(hostRunProblems(crashedRun(), { status: 1 })).toStrictEqual([
       `exit status ${String(CRASH_STATUS)}, expected 1`,
     ]);
   });

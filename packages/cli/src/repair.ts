@@ -3,9 +3,8 @@ import { devNull } from 'node:os';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { nodeFs } from './node-host.ts';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
 import type { ExecResult, Ports } from './ports.ts';
 import { undeclaredUsesByFile } from './repair-analysis.ts';
@@ -58,21 +57,26 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
   return found;
 }
 
-export const tscCommand = async (
-  cwd: string,
-): Promise<{ readonly command: string; readonly args: readonly string[] }> => {
+interface CompilerCommand {
+  readonly command: string;
+  readonly args: readonly string[];
+}
+
+function compilerCommand(cwd: string, execPath: string): CompilerCommand {
+  for (const root of [join(cwd, 'package.json'), import.meta.url]) {
+    const entry = settleSync(() =>
+      join(dirname(createRequire(root).resolve('typescript/package.json')), 'bin', 'tsc'),
+    );
+    if (entry.kind === 'ok') return { command: execPath, args: [entry.value] };
+  }
+  return { command: 'tsc', args: [] };
+}
+
+export const tscCommand = async (cwd: string): Promise<CompilerCommand> => {
   const execPath = process.execPath;
   const resolved = await run(
-    op('tscCommand')(
-      async (): Promise<{ readonly command: string; readonly args: readonly string[] }> => {
-        for (const root of [join(cwd, 'package.json'), import.meta.url]) {
-          const entry = await attempt(() =>
-            join(dirname(createRequire(root).resolve('typescript/package.json')), 'bin', 'tsc'),
-          );
-          if (entry.kind === 'ok') return { command: execPath, args: [entry.value] };
-        }
-        return { command: 'tsc', args: [] };
-      },
+    op('tscCommand')(async (): Promise<CompilerCommand> =>
+      Promise.resolve(compilerCommand(cwd, execPath)),
     ),
   );
   return resolved.kind === 'ok' ? resolved.value : panic(causeOf(resolved));
@@ -156,9 +160,15 @@ function groupByFile(
 
 type Rewriter = (file: string, fix: (source: string) => string | undefined) => Op<boolean>;
 
-function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rewriter {
+function rewriter(
+  project: ProjectInfo,
+  ports: Ports,
+  changed: Set<string>,
+  policiesFile: string | undefined,
+): Rewriter {
   return (file, fix) =>
     op('rewrite')(async (ctx): Promise<boolean> => {
+      if (file === policiesFile) return false;
       const path = join(project.cwd, file);
       const next = fix(await ports.fs.readText(path));
       if (next === undefined) return false;
@@ -243,11 +253,11 @@ const rewriteUnknownFailures = (
 export const repairLoop = (
   project: ProjectInfo,
   ports: Ports,
-  options?: { readonly maxRounds?: number },
+  options?: { readonly maxRounds?: number; readonly policiesFile?: string },
 ): Op<RepairResult> =>
   op('repairLoop')(async (ctx): Promise<RepairResult> => {
     const changed = new Set<string>();
-    const rewrite = rewriter(project, ports, changed);
+    const rewrite = rewriter(project, ports, changed, options?.policiesFile);
     const widened = await ctx.use(
       widenRounds(project, ports, rewrite, options?.maxRounds ?? MAX_REPAIR_ROUNDS),
     );

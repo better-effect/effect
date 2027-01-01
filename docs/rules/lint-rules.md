@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 200 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
+This page lists the 202 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -25,13 +25,13 @@ rslint --max-warnings 0 .
 | `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
 | `local/no-loop-only-expect`    | warn for the repository; enforced on touched files; in `spec-files`                                            |
 | `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`               |
+| `local/no-raw-git-env`         | warn for the repository; enforced on touched files; in `spec-files`                                            |
 | `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
 | `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
 | `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
 | `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
-| `no-comments`                  | warn for the repository; enforced on touched files                                                             |
 | `no-generic-airlock`           | warn for the repository; enforced on touched files                                                             |
-| `no-settled-as-catch`          | warn for the repository; enforced on touched files                                                             |
+| `prefer-zod-mini`              | warn for the repository; enforced on touched files                                                             |
 | `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
@@ -264,6 +264,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Pass a number and, for a fallback, `{ orElse }`; see `#timeout`
 - A forked fiber is a child of a `scope`
   - Fix: Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`
+- A latch is a gate with plain methods, where only the wait is async
+  - Fix: Write `gate({ startOpen })`, call its methods directly, and wait with `await g.wait({ signal })`; see `#concurrency`
+- This file has no import that selects the source of `gate`
+  - Fix: Run `migrate-imports` with `migrate-concurrency` to add `gate` in the configured style before rewriting the latch
+- The latch `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}
+  - Fix: Rewrite each use of `{{name}}` by hand with `gate` from `@better-effect/sync`; see `#concurrency`
 - The `orElse` fallback is not a plain value
   - Fix: Rewrite it by hand as `() => value`; see `#timeout`
 - This timeout has a shape without an automatic rewrite
@@ -471,6 +477,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`
 - An op is async and cannot be run synchronously
   - Fix: Make the caller async and write `unwrap(await run(op, {}))`; see `#running`
+- The migration removes the `@effect/vitest` plugin that runs this test
+  - Fix: Write a plain `it` that holds `assertOk(await run(program, deps, { clock }))`; see `#running`
+- This file uses no form of the `@effect/vitest` plugin, only names of the runner
+  - Fix: Import these names from `vitest`; see `#running`
+- The plugin form `{{form}}` has no automatic rewrite
+  - Fix: Write it by hand with `it` and the hooks of `vitest`; see `#running`
 - `run` has no background fork
   - Fix: Run the op inside `scope` with `s.spawn`; see `#running`
 - The operand is still an `Effect.gen`
@@ -1734,6 +1746,15 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 - `String`, `Number` and `Boolean` name wrapper objects and not the primitive values
   - Fix: Use the lowercase type, as in `string`
 
+## no-zod-classic-in-mini
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This file imports `{{source}}` next to `zod/mini`, so classic zod and the mini form are both bundled
+  - Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-no-zod-classic-in-mini`
+- `.{{method}}()` is a method of classic zod, and a `zod/mini` schema does not have it
+  - Fix: write the function form `{{form}}`; see `#rule-no-zod-classic-in-mini`
+
 ## only-throw-error
 
 Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
@@ -1789,6 +1810,13 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - A method returns `this` but declares the class as its return type, so a subclass loses its own type
   - Fix: Declare the return type as `this`
+
+## prefer-zod-mini
+
+Severity: warn. Autofix: none. Presets: recommended, strict.
+
+- This file imports classic zod from `{{source}}` in a project that uses `zod/mini`
+  - Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-prefer-zod-mini`
 
 ## preserve-caught-error
 

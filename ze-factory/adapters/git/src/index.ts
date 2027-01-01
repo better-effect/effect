@@ -1,5 +1,7 @@
-export { gitPort, mainCloneOf } from './git-port.ts';
-export type { GitInput, GitNetwork } from './git-port.ts';
+export { gitPort } from './git-port.ts';
+export { mainCloneOf } from './git-clone.ts';
+export type { GitInput } from './git-clone.ts';
+export type { GitNetwork } from './git-network.ts';
 export { PLAIN_GIT, gitProgramOf } from './git-program.ts';
 export type { GitProgramInput } from './git-program.ts';
 export type { NetworkWords } from './git-hardened.ts';

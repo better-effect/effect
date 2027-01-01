@@ -1,8 +1,16 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { causeOf, cryptoIds, NamedError, op, panic, provide, run } from '@better-effect/core';
+import {
+  causeOf,
+  cryptoIds,
+  NamedError,
+  op,
+  panic,
+  provide,
+  run,
+  settle,
+} from '@better-effect/core';
 import type { IdSource, Op } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
 import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
 
@@ -49,8 +57,11 @@ async function projectPrefix(cwd: string, ports: Ports): Promise<string> {
 }
 
 const realTmpdir = (ports: Ports) =>
-  op('realTmpdir')(async (): Promise<string> => {
-    const resolved = await attempt(async () => ports.fs.realpath?.(tmpdir()));
+  op('realTmpdir')(async (ctx): Promise<string> => {
+    const resolved = await ctx.use(
+      settle(op('realPathOfTmpdir')(async () => ports.fs.realpath?.(tmpdir()))),
+    );
+    if (resolved.kind === 'aborted') return panic(resolved.reason);
     return (resolved.kind === 'ok' ? resolved.value : undefined) ?? tmpdir();
   });
 
@@ -93,7 +104,7 @@ export const addBeforeWorktree = (
     const path = prefix === '' ? root : join(root, prefix);
     const gitSha = await ports.git.headSha(cwd, { signal: ctx.signal });
     const before: BeforeWorktree = { path, gitSha, root };
-    const added = await attempt(async () => ctx.use(checkoutBefore(cwd, before, ports)));
+    const added = await ctx.use(settle(checkoutBefore(cwd, before, ports)));
     if (added.kind === 'ok') return before;
     await removeDetached(cwd, root, cleanup);
     return panic(causeOf(added));
@@ -101,9 +112,16 @@ export const addBeforeWorktree = (
 
 export const removeWorktree = (cwd: string, path: string, ports: Ports): Op<void> =>
   op('removeWorktree')(async (ctx): Promise<void> => {
-    await attempt(async () =>
-      ports.exec.run('git', ['worktree', 'remove', '--force', path], cwd, { signal: ctx.signal }),
+    const removed = await ctx.use(
+      settle(
+        op('gitWorktreeRemove')(async (inner) =>
+          ports.exec.run('git', ['worktree', 'remove', '--force', path], cwd, {
+            signal: inner.signal,
+          }),
+        ),
+      ),
     );
+    if (removed.kind === 'aborted') return panic(removed.reason);
   });
 
 export async function removeDetached(cwd: string, path: string, ports: Ports): Promise<void> {

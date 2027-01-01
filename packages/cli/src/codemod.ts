@@ -1,10 +1,16 @@
 import { matchesGlob, resolve } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
-import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
-import { callsBefore, readMarks, readSources, textOrEmpty, tidyChanged } from './codemod-files.ts';
+import {
+  callsBefore,
+  missingOptionsBefore,
+  readMarks,
+  readSources,
+  textOrEmpty,
+  tidyChanged,
+} from './codemod-files.ts';
 import {
   DEFAULT_MAX_PASSES,
   buildRules,
@@ -12,7 +18,6 @@ import {
   draftOf,
   hintEntries,
   isPlugin,
-  isRecord,
   offsetOf,
   quotedToken,
   readFactoryHints,
@@ -24,10 +29,15 @@ import {
 import type { CodemodWriteError, FileHintOptions, KeyChannel } from './codemod-rules.ts';
 import { loadMappingTable, loadMessageKeyWins, loadMessageKeys } from './mapping-table.ts';
 import type { Ports } from './ports.ts';
+import type { MissingOptionCounts } from './report-model.ts';
 import { followSites } from './site-positions.ts';
 import type { FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { errorMessage, isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
+
+export type CodemodFormat = 'project' | 'none';
+
+export const DEFAULT_CODEMOD_FORMAT: CodemodFormat = 'project';
 
 export interface CodemodOptions {
   readonly cwd: string;
@@ -36,6 +46,7 @@ export interface CodemodOptions {
   readonly maxPasses?: number;
   readonly ruleOptions?: Readonly<Record<string, unknown>>;
   readonly plugin?: ESLint.Plugin;
+  readonly format?: CodemodFormat;
 }
 
 export interface CodemodResult {
@@ -45,6 +56,7 @@ export interface CodemodResult {
   readonly applied?: readonly SiteDraft[];
   readonly idempotentMarks?: readonly IdempotentMark[];
   readonly idempotentCallsBefore?: ReadonlyMap<string, number>;
+  readonly missingOptionsBefore?: ReadonlyMap<string, MissingOptionCounts>;
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   readonly formatter?: FormatterName;
@@ -210,14 +222,19 @@ const residualOf = (run: CodemodRun, file: string, result: ESLint.LintResult) =>
 
 const writeFixed = (run: CodemodRun, file: string, output: string) =>
   op('writeFixed')(async (ctx): Promise<boolean> => {
-    const write = await attempt(async () => {
-      const path = resolve(run.cwd, file);
-      const current = await run.ports.fs.readText(path);
-      if (output !== current) {
-        await ctx.use(writeAtomic(run.ports, path, output));
-        run.changed.add(file);
-      }
-    });
+    const write = await ctx.use(
+      settle(
+        op('writeOutput')(async (inner) => {
+          const path = resolve(run.cwd, file);
+          const current = await run.ports.fs.readText(path);
+          if (output !== current) {
+            await inner.use(writeAtomic(run.ports, path, output));
+            run.changed.add(file);
+          }
+        }),
+      ),
+    );
+    if (write.kind === 'aborted') return panic(write.reason);
     if (write.kind !== 'ok') failFile(run, file, causeOf(write));
     return write.kind === 'ok';
   });
@@ -349,8 +366,9 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       fixToFixpoint(run, before, options.maxPasses ?? DEFAULT_MAX_PASSES),
     );
 
+    const format = options.format ?? DEFAULT_CODEMOD_FORMAT;
     const { formatter, formatError } = await ctx.use(
-      tidyChanged(cwd, [...run.changed], ports, (file, cause) => {
+      tidyChanged(cwd, [...run.changed], ports, format, (file, cause) => {
         failFile(run, file, cause);
       }),
     );
@@ -367,6 +385,7 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       formatter,
       idempotentMarks,
       idempotentCallsBefore: callsBefore(before, run.unread),
+      missingOptionsBefore: missingOptionsBefore(before, run.unread),
       ...(formatError === undefined ? {} : { formatError }),
       changedFiles: options.files.filter((file) => run.changed.has(fileKey(cwd, file))),
       residual: followSites(residual, texts, tidied),

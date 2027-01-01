@@ -1,3 +1,4 @@
+import { causeOf, op, runMain } from '@better-effect/kernel';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -10,7 +11,9 @@ const writeCatalogue = async (): Promise<void> => {
   writeFileSync(path.resolve(import.meta.dirname, '../../src/catalogue/generated.ts'), text);
 };
 
-writeCatalogue().catch((error: unknown) => {
-  process.stderr.write(`${String(error)}\n`);
-  process.exitCode = 1;
+runMain(op('writeCatalogue')(writeCatalogue), {
+  signals: [],
+  report: (result) => {
+    if (result.kind !== 'ok') process.stderr.write(`${String(causeOf(result))}\n`);
+  },
 });

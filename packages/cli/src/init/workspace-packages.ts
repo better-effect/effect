@@ -1,7 +1,6 @@
 import { join, matchesGlob, posix } from 'node:path';
-import { causeOf, op, panic, settleSync } from '@better-effect/core';
+import { causeOf, op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath } from '../node-support.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import type { Ports } from '../ports.ts';
@@ -185,10 +184,13 @@ function isWorkspaceFolder(
 }
 
 const namesOf = (walk: WorkspaceWalk, folder: string): Op<readonly string[]> =>
-  op('workspaceNames')(async (): Promise<readonly string[]> => {
+  op('workspaceNames')(async (ctx): Promise<readonly string[]> => {
     const { cwd, root, ports } = walk;
     const path = directoryPath(cwd, folder);
-    const listed = await attempt(async () => await ports.fs.list(path));
+    const listed = await ctx.use(
+      settle(op('listWorkspaceFolder')(async () => await ports.fs.list(path))),
+    );
+    if (listed.kind === 'aborted') return panic(listed.reason);
     if (listed.kind !== 'ok') {
       const problem = causeOf(listed);
       if (isMissingPath(problem)) return [];
@@ -254,7 +256,10 @@ export const readWorkspacePackages = (
     const result: WorkspacePackage[] = [];
     for (const folder of folders) {
       const manifestPath = join(directoryPath(cwd, folder), 'package.json');
-      const read = await attempt(async () => await ports.fs.readText(manifestPath));
+      const read = await ctx.use(
+        settle(op('readPackageManifest')(async () => await ports.fs.readText(manifestPath))),
+      );
+      if (read.kind === 'aborted') return panic(read.reason);
       const parsed = read.kind === 'ok' ? settleSync((): unknown => JSON.parse(read.value)) : read;
       const name =
         parsed.kind === 'ok' && isRecord(parsed.value) && typeof parsed.value['name'] === 'string'
