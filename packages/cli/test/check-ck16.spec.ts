@@ -8,8 +8,8 @@ import type { Ports } from '../src/ports.ts';
 import type { CheckResult, GeneratedFile } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
-import { hasFields, isListOf, isString, readJson } from './support/json-read.ts';
-import type { JsonRecord } from './support/json-read.ts';
+import { hasFields, isListOf, isString, readJSON } from './support/json-read.ts';
+import type { JSONRecord } from './support/json-read.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
@@ -55,7 +55,7 @@ const BARE_CALLS = source([
   '];',
 ]);
 
-const recordOf = (file: string, text: string, count: unknown): JsonRecord => ({
+const recordOf = (file: string, text: string, count: unknown): JSONRecord => ({
   file,
   sha256After: createHash('sha256').update(text).digest('hex'),
   missingOptionsBefore: count,
@@ -155,7 +155,7 @@ const generating = (
 });
 
 const reportFilesOf = async (dir: string) =>
-  readJson(
+  readJSON(
     await readFileText(dir, REPORT_PATH),
     hasFields({ files: isListOf(hasFields({ file: isString, sha256After: isString })) }),
     'upgrade report',

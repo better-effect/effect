@@ -38,17 +38,19 @@ const asList = (value: unknown): readonly unknown[] => {
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
-const messageOf = (entry: unknown, ruleKey: string): readonly Message[] =>
+const lintMessagesOf = (entry: unknown, ruleKey: string): readonly Message[] =>
   isRecord(entry) ? [{ text: textOf(entry['message']) ?? '', rule: textOf(entry[ruleKey]) }] : [];
 
 const messagesOf = async (host: HostName, stdout: string): Promise<readonly Message[]> => {
   const parsed = await parsePayload(stdout);
   if (host === 'oxlint') {
     const diagnostics = isRecord(parsed) ? asList(parsed['diagnostics']) : [];
-    return diagnostics.flatMap((entry) => messageOf(entry, 'code'));
+    return diagnostics.flatMap((entry) => lintMessagesOf(entry, 'code'));
   }
   return asList(parsed).flatMap((file) =>
-    isRecord(file) ? asList(file['messages']).flatMap((entry) => messageOf(entry, 'ruleId')) : [],
+    isRecord(file)
+      ? asList(file['messages']).flatMap((entry) => lintMessagesOf(entry, 'ruleId'))
+      : [],
   );
 };
 

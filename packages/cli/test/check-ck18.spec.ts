@@ -7,8 +7,8 @@ import { nodeFs } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
 import type { CheckResult, IdempotentMark } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
-import { hasFields, isListOf, isRecord, readJson } from './support/json-read.ts';
-import type { Guarded, JsonRecord } from './support/json-read.ts';
+import { hasFields, isListOf, isRecord, readJSON } from './support/json-read.ts';
+import type { Guarded, JSONRecord } from './support/json-read.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
@@ -45,7 +45,7 @@ const THREE = sourceOf(CALLS);
 
 const markAt = (line: number): IdempotentMark => ({ file: PAY, line, op: 'pair', oldRetry: '' });
 
-const recordOf = (file: string, source: string, count: unknown): JsonRecord => ({
+const recordOf = (file: string, source: string, count: unknown): JSONRecord => ({
   file,
   sha256After: createHash('sha256').update(source).digest('hex'),
   idempotentCallsBefore: count,
@@ -327,11 +327,11 @@ async function upgraded(files: Readonly<Record<string, string>>): Promise<Upgrad
       { ...realPorts, git },
     ),
   );
-  const report = readJson(await readFileText(dir, REPORT_PATH), isReport, 'report.json');
+  const report = readJSON(await readFileText(dir, REPORT_PATH), isReport, 'report.json');
   return { dir, report };
 }
 
-async function upgradeThenCheck(source: string): Promise<JsonRecord> {
+async function upgradeThenCheck(source: string): Promise<JSONRecord> {
   const { dir, report } = await upgraded({ [PAY]: source });
   const count = report.files.find((entry) => entry['file'] === PAY)?.['idempotentCallsBefore'];
   const complete = await valueOfOp(check(await projectInfo(dir), OPTIONS, realPorts));

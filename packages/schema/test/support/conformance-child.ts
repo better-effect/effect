@@ -2,6 +2,7 @@ import { ok } from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { op, run, settle, unreachable, yieldNow } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { isFunction } from '@better-effect/kernel/guards';
 import { decode, encode, ParseError } from '../../src/index.ts';
 import type { StandardSchema } from '../../src/index.ts';
 import { abortController } from '../../../kernel/test/support/abort-controller.ts';
@@ -333,7 +334,7 @@ const CASES: readonly ((schemas: FamilySchemas) => Promise<CaseSummary>)[] = [
 ];
 
 function isNullary(value: unknown): value is () => unknown {
-  return typeof value === 'function';
+  return isFunction(value);
 }
 
 const codegenFixture: StandardSchema = {

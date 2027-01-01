@@ -6,8 +6,8 @@ import type { HarnessResult } from '../src/harness.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { harnessResult } from './support/harness-result.ts';
-import { isRecord, readJson } from './support/json-read.ts';
-import type { JsonRecord } from './support/json-read.ts';
+import { isRecord, readJSON } from './support/json-read.ts';
+import type { JSONRecord } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
   FAKE_BASE,
@@ -53,8 +53,8 @@ function textOf(world: FakeWorld, file: string): string {
   return world.files.get(inSrc(`be-migration/${file}`)) ?? unreachable(`${file} was not written`);
 }
 
-function harnessIn(world: FakeWorld): JsonRecord {
-  return readJson(textOf(world, 'harness.json'), isRecord, 'harness.json');
+function harnessIn(world: FakeWorld): JSONRecord {
+  return readJSON(textOf(world, 'harness.json'), isRecord, 'harness.json');
 }
 
 describe('upgrade with a measured Workers bundle', () => {

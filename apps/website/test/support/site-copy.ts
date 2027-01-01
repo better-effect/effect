@@ -1,5 +1,6 @@
 import { cpSync, globSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { isFunction, isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const SITE_ROOT = path.resolve(import.meta.dirname, '../..');
 const REPOSITORY_ROOT = path.resolve(SITE_ROOT, '../..');
@@ -34,12 +35,8 @@ export interface SiteCopies {
   readonly removeAll: () => void;
 }
 
-function isRecord(value: unknown): value is object {
-  return typeof value === 'object' && value !== null;
-}
-
 function isBuild(value: unknown): value is Build {
-  return typeof value === 'function';
+  return isFunction(value);
 }
 
 export function createSiteCopies(prefix: string): SiteCopies {

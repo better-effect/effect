@@ -1,3 +1,4 @@
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { airlock } from '../src/airlock.ts';
 import { NamedError } from '../src/named-error.ts';
@@ -233,8 +234,7 @@ describe('core/op', () => {
     );
     const idle = op<{ deps: { db: Db } }>('idle')(async () => Promise.resolve('idle'));
     const hollow: unknown = { db: undefined };
-    const isDeps = (value: unknown): value is { db: Db } =>
-      typeof value === 'object' && value !== null;
+    const isDeps = (value: unknown): value is { db: Db } => isRecordOrArray(value);
     if (!isDeps(hollow)) return unreachable('the hollow deps are an object');
     const broken = hollow;
     const outcome = unwrap(await run(settle(querying), broken));
