@@ -278,3 +278,35 @@ describe('the adoption of an issue: unit tests generated from this BDD descripti
     }
   });
 });
+
+describe('P3 adoption', () => {
+  const parked = { labels: ['priority:P3'] };
+  function withDependent(closed: boolean): Rig {
+    return rig({
+      pulls: [pullFor(7)],
+      issues: [bare(7, parked), bare(8, { closed })],
+      blockers: { 8: [{ number: 7, labels: parked.labels, open: true }] },
+    });
+  }
+  it('leaves a newly parked issue untouched, even when the board priority was P2', async () => {
+    const r = one({ labels: ['priority:P2'], fresh: parked });
+    await passOf(r);
+    expect(writesOf(r)).toEqual([]);
+  });
+  it('keeps the issue parked if only closed issues depend on it', async () => {
+    const r = withDependent(true);
+    await passOf(r);
+    expect(writesOf(r)).toEqual([]);
+  });
+  it('makes no writes on a failed reverse read and adopts when the dependent is confirmed open', async () => {
+    const r = withDependent(false);
+    r.tracker.failNext('dependents', 'outage');
+    await passOf(r);
+    expect(writesOf(r)).toEqual([]);
+    await passOf(r);
+    expect(writesOf(r)).toEqual([
+      { method: 'postComment', args: marker(7) },
+      { method: 'addLabel', args: [7, 'stage:plan'] },
+    ]);
+  });
+});
