@@ -104,7 +104,7 @@ function isGlobal(identifier: ESTree.Node, scope: Scope): boolean {
   const reference = referenceOf(identifier, scope);
   if (reference?.resolved === null) return true;
   const resolved = reference?.resolved;
-  return resolved !== undefined && resolved.scope.type === 'global' && resolved.defs.length === 0;
+  return resolved?.scope.type === 'global' && resolved.defs.length === 0;
 }
 
 function processEnvironment(node: ESTree.Node, context: Context): boolean {
