@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-01T00:12:11.817Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-376/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 10,
+    "failedFiles": 0,
+    "tests": 543,
+    "failedTests": 0,
+    "passedTests": 543,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2778,
+    "build": 204,
+    "tests": 2574
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > valid > [KI-376-1] [regression] the written kit imports are left alone
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > valid > [KI-04] [regression] a name written from the kit under the option is left alone
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > valid > [KI-376-3] [regression] a name written from the kit next to both styles is left alone
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > valid > [KI-06] [regression] a name written from the kit next to the kernel is left alone
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > valid > idempotent: output of [KI-02] [regression] the option packages writes a separate package into a file with no import
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > valid > idempotent: output of [KI-03] [regression] a file with a separate package takes a core name from its separate package
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > valid > idempotent: output of [KI-11] [regression] a file with both styles takes a new name from a separate package under the option packages
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > invalid > [KI-376-2] by default every package is imported from its kit subpath, never from the root
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > invalid > [KI-02] [regression] the option packages writes a separate package into a file with no import
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > invalid > [KI-03] [regression] a file with a separate package takes a core name from its separate package
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > invalid > [KI-376-4] a file with only kit imports takes a new name from the kit under the option packages
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > invalid > [KI-376-5] a file with both styles takes a new name from the kit by default
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > invalid > [KI-376-6] an import of the kernel alone chooses no style, so a new name comes from the kit
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (eslint) > invalid > [KI-11] [regression] a file with both styles takes a new name from a separate package under the option packages
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > valid > [KI-376-1] [regression] the written kit imports are left alone
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > valid > [KI-04] [regression] a name written from the kit under the option is left alone
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > valid > [KI-376-3] [regression] a name written from the kit next to both styles is left alone
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > valid > [KI-06] [regression] a name written from the kit next to the kernel is left alone
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > valid > idempotent: output of [KI-02] [regression] the option packages writes a separate package into a file with no import
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > valid > idempotent: output of [KI-03] [regression] a file with a separate package takes a core name from its separate package
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > valid > idempotent: output of [KI-11] [regression] a file with both styles takes a new name from a separate package under the option packages
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > invalid > [KI-376-2] by default every package is imported from its kit subpath, never from the root
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > invalid > [KI-02] [regression] the option packages writes a separate package into a file with no import
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > invalid > [KI-03] [regression] a file with a separate package takes a core name from its separate package
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > invalid > [KI-376-4] a file with only kit imports takes a new name from the kit under the option packages
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > invalid > [KI-376-5] a file with both styles takes a new name from the kit by default
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > invalid > [KI-376-6] an import of the kernel alone chooses no style, so a new name comes from the kit
+- test/kit-import-sources.spec.ts :: migrate-imports kit sources (oxlint) > invalid > [KI-11] [regression] a file with both styles takes a new name from a separate package under the option packages
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-05] each subpath that the rule writes is a key of exports in the kit manifest
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-07] no-floating-op reports a dropped run from kit/core as one from core
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-376-7] no-throw-in-op reports a throw in an op from kit/core as in one from core
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-376-8] explicit-return-type reports an op factory of kit/core as one of core
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-08] no-throwing-parse offers the decode of kit/schema as that of schema
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-376-9] no-unannotated-factory finds the Factories type of kit/wire as that of wire
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-09] no-mixed-breakers counts the breaker of kit/schedule as that of schedule
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-376-10] no-renamed-api renames a name from kit/core as one from core
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-10] airlock-at-edges judges an airlock from kit/core as the core one
+- test/kit-import-sources.spec.ts :: kit subpaths as import sources > [KI-07] no-floating-op reports a dropped typed op behind NoInfer from kit/core
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-01] [regression] every migrate rule has a fixture
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-02] [regression] every wildcard form counts and a named import does not
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-02] [regression] a wildcard declaration that spans lines counts, and each output declaration needs its own input declaration
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-02] [regression] a wildcard declaration with another module specifier is a new one, spaces inside the specifier included
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-03] [regression] migrate-cache output has no wildcard import or export that the input lacked
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-03] [regression] migrate-combinators output has no wildcard import or export that the input lacked
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-03] [regression] migrate-concurrency output has no wildcard import or export that the input lacked
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-03] [regression] migrate-error-handling output has no wildcard import or export that the input lacked
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-03] [regression] migrate-gen output has no wildcard import or export that the input lacked
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-03] migrate-imports output has no wildcard import or export that the input lacked
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-03] [regression] migrate-logging output has no wildcard import or export that the input lacked
+- test/migrate-named-output.spec.ts :: migrate output writes named imports only > [MN-03] migrate-option output has no wildcard import or export that the input lacked
+
+Note: list truncated (showing 50 of 543).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

@@ -1,0 +1,265 @@
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-AtdFqJ/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-AtdFqJ/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-AtdFqJ/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:92236) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-aOZavX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-01T00:23:57.993Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-376/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 16,
+    "failedFiles": 2,
+    "tests": 158,
+    "failedTests": 3,
+    "passedTests": 155,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 9138,
+    "build": 193,
+    "tests": 8945
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-07] a kit-only wire factory gets its class and kit/core import
+
+repro:
+
+```bash
+pnpm exec rstest 'test/check-fix-named-error-wire.spec.ts' --testNamePattern 'check --fix missing named error generator in a wire factory > \[WF-07\] a kit-only wire factory gets its class and kit/core import'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/check-fix-named-error-wire.spec.ts",
+  "project": "rstest",
+  "fullName": "check --fix missing named error generator in a wire factory > [WF-07] a kit-only wire factory gets its class and kit/core import",
+  "status": "fail",
+  "duration": 172,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected Map{} to strictly equal Map{ 'src/app.ts' => 'import { wire …' }",
+      "topFrame": {
+        "file": "test/check-fix-named-error-wire.spec.ts",
+        "line": 129,
+        "column": 31,
+        "method": "expectCompiledEdit"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/check-fix-named-error-wire.spec.ts",
+      "line": 129
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Map {
+-   "src/app.ts" => "import { wire } from '@better-effect/kit/wire';
+- import type { FactoryContext } from '@better-effect/kit/wire';
+- import { NamedError } from '@better-effect/kit/core';
+- class Missing extends NamedError('Missing')<{ id: string }> {}
+-
+- export const app = wire({
+-   config: (_deps: object, { fail }: FactoryContext<Missing>) => fail(new Missing({ id: 'db' })),
+- });
+- ",
+- }
++ Map {}
+```
+
+codeFrame (error 1):
+
+```text
+127 | 
+128 | async function expectCompiledEdit(dir: string, text: string): Promise<void> {
+129 |   expect(await generate(dir)).toStrictEqual(new Map([[FILE, text]]));
+    |                               ^
+130 |   await writeTree(dir, { [FILE]: text });
+131 |   expect(diagnosticsOf(dir, FILE)).toStrictEqual([]);
+```
+
+### [F02] test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-08] kit/core supplies NamedError when only wire and kit are linked
+
+repro:
+
+```bash
+pnpm exec rstest 'test/check-fix-named-error-wire.spec.ts' --testNamePattern 'check --fix missing named error generator in a wire factory > \[WF-08\] kit/core supplies NamedError when only wire and kit are linked'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/check-fix-named-error-wire.spec.ts",
+  "project": "rstest",
+  "fullName": "check --fix missing named error generator in a wire factory > [WF-08] kit/core supplies NamedError when only wire and kit are linked",
+  "status": "fail",
+  "duration": 151,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected Map{} to strictly equal Map{ 'src/app.ts' => 'import { wire …' }",
+      "topFrame": {
+        "file": "test/check-fix-named-error-wire.spec.ts",
+        "line": 129,
+        "column": 31,
+        "method": "expectCompiledEdit"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/check-fix-named-error-wire.spec.ts",
+      "line": 129
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Map {
+-   "src/app.ts" => "import { wire } from '@better-effect/wire';
+- import type { FactoryContext } from '@better-effect/wire';
+- import { NamedError } from '@better-effect/kit/core';
+- class Missing extends NamedError('Missing')<{ id: string }> {}
+-
+- export const app = wire({
+-   config: (_deps: object, { fail }: FactoryContext<Missing>) => fail(new Missing({ id: 'db' })),
+- });
+- ",
+- }
++ Map {}
+```
+
+codeFrame (error 1):
+
+```text
+127 | 
+128 | async function expectCompiledEdit(dir: string, text: string): Promise<void> {
+129 |   expect(await generate(dir)).toStrictEqual(new Map([[FILE, text]]));
+    |                               ^
+130 |   await writeTree(dir, { [FILE]: text });
+131 |   expect(diagnosticsOf(dir, FILE)).toStrictEqual([]);
+```
+
+### [F03] test/kit-import-sources.spec.ts :: kit subpaths as import sources in the cli > [IK-08] the missing NamedError fix works in a project that links only the kit
+
+repro:
+
+```bash
+pnpm exec rstest 'test/kit-import-sources.spec.ts' --testNamePattern 'kit subpaths as import sources in the cli > \[IK-08\] the missing NamedError fix works in a project that links only the kit'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/kit-import-sources.spec.ts",
+  "project": "rstest",
+  "fullName": "kit subpaths as import sources in the cli > [IK-08] the missing NamedError fix works in a project that links only the kit",
+  "status": "fail",
+  "duration": 325,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected Map{} to strictly equal Map{ 'src/find.ts' => 'import { Name…' }",
+      "topFrame": {
+        "file": "test/kit-import-sources.spec.ts",
+        "line": 253,
+        "column": 35,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/kit-import-sources.spec.ts",
+      "line": 253
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Map {
+-   "src/find.ts" => "import { NamedError, op } from '@better-effect/kit/core';
+- class NotFound extends NamedError('NotFound')<{ id: string }> {}
+-
+- export const find = op<{ errors: NotFound }>('find')(async (c) => {
+-   const id = 'user-1';
+-   return c.fail(new NotFound({ id }));
+- });
+- ",
+- }
++ Map {}
+```
+
+codeFrame (error 1):
+
+```text
+251 |       await linkWorkspace(dir, []);
+252 | 
+253 |       expect(await generate(dir)).toStrictEqual(new Map([['src/find.ts', FIND_FIXED]]));
+    |                                   ^
+254 |     },
+255 |     PIPELINE_TEST_TIMEOUT_MS,
+```
+
