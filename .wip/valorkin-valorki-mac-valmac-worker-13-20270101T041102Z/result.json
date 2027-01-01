@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T041102Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Criterion 1 is met on main. The runner check of queue-pr meets the intent of criterion 3, and the body proposes a rewording. Criterion 2 needs one sentence in ai-sdlc/common-knowledge/review/merge-ready.md. That is a process path, so the body holds the proposed text and a question asks a person to approve it.",
+  "cause": "The only remaining change is in a process file under ai-sdlc/. No plan covers a process path, and the issue holds no approval or answer of a person for it.",
+  "verification": "Read at origin/main acae63cbb23ce4fe6dad8e74bccfbda2ac1e1380: write-the-test-verdict.md forbids the status in red review (criterion 1); merge-ready.md condition 2 names no stage (criterion 2); checkQueue in effect-check.ts reads only a code-review approval, and the case [RCK-14] in review2-effect-checks.spec.ts expects the refusal of a red-review approval on the head (criterion 3); queue-verdict.ts reads only the status. No test was run. inputs/plan-base-check.txt: exit code 1 on the old body, no Base line and two old paths that are not on main. inputs/issue-comments.json holds no comment of a person.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/plan/verify-without-a-change.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/claiming/pickable.md",
+      "ai-sdlc/responsibilities/heal/ask-a-person-to-approve-a-process-change.md",
+      "ai-sdlc/common-knowledge/questions/every-decision-is-enforced.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/tracker/markers.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/how-to-ask.md",
+      "ai-sdlc/common-knowledge/healing/a-change-proposal.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/healing/rule-changes.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+        "missing": "no line for an issue whose only remaining change is a process path that no person approved; I asked for the approval with a question"
+      }
+    ]
+  }
+}
