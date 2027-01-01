@@ -26,9 +26,10 @@ function reader(replies: readonly Reply[], calls: string[][]): Read {
   return (args) => {
     calls.push([...args]);
     const reply = replies[next++];
-    return op<{ errors: ToolIoError }>('dependency-audit-read')((ctx) => {
+    return op<{ errors: ToolIoError }>('dependency-audit-read')(async (ctx) => {
+      await Promise.resolve();
       if (reply instanceof ToolIoError) return ctx.fail(reply);
-      return Promise.resolve(typeof reply === 'string' ? reply : JSON.stringify(reply));
+      return typeof reply === 'string' ? reply : JSON.stringify(reply);
     });
   };
 }
@@ -221,13 +222,14 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
     const stopped = cancellation();
     const read: Read = (args) => {
       calls.push([...args]);
-      return op<{ errors: ToolIoError }>('dependency-audit-read')(() => {
+      return op<{ errors: ToolIoError }>('dependency-audit-read')(async () => {
+        await Promise.resolve();
         if (args[0] === DEPENDENCY_PAGE(82)) stopped.abort('stop after final blocker page');
         const reply =
           args[0] === `${ISSUE_PAGE}1`
             ? [issue(17, 'Depends on: #82'), issue(82, null)]
             : [blocker(17)];
-        return Promise.resolve(JSON.stringify(reply));
+        return JSON.stringify(reply);
       });
     };
 
