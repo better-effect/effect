@@ -134,6 +134,7 @@ export {
 export type { Events, RowRule, Stage, Target, TransitionTable } from './transition-rows.ts';
 export {
   questionFactsOf,
+  questionProse,
   endedQuestionOf,
   openQuestionsOf,
   asksLeftOf,

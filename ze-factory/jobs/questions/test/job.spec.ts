@@ -452,4 +452,29 @@ describe('questions pass', () => {
     await next.run();
     expect(await next.queue()).not.toContain(reason.url);
   });
+  it('[QJB-33] interruption after the evidence comment stops all further tracker writes', async () => {
+    const w = worldOf();
+    let running = true;
+    w.tracker.before('postComment', () => {
+      running = false;
+    });
+    await value(w.prepare(() => running));
+    expect(writesOf(w.tracker)).toEqual(['postComment']);
+    expect(w.tracker.labelsOf(1)).toContain(WAIT);
+    await w.run();
+    expect(writesOf(w.tracker)).toEqual(['postComment', 'removeLabel', 'editIssueBody']);
+  });
+  it('[QJB-34] a failed final read replaces the stale release claim and is retried', async () => {
+    const w = worldOf({ updatedAt: ON });
+    w.tracker.before('postComment', () => {
+      down(w.tracker, 'labelTimes');
+    });
+    await w.run();
+    const queue = await w.queue();
+    expect(queue).toContain('not read in this pass');
+    expect(queue).not.toContain('ready to be freed');
+    expect(w.tracker.labelsOf(1)).toContain(WAIT);
+    await w.run();
+    expect(w.tracker.labelsOf(1)).not.toContain(WAIT);
+  });
 });

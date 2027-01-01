@@ -27,10 +27,10 @@ function current(ports: JobPassPorts, n: number): Op<FreeVerdict | undefined, Tr
     return freeVerdictOf(inputOf(issue, comments, times, ports));
   });
 }
-function freeWait(ports: JobPassPorts, n: number): Op<boolean, TrackerError> {
+function freeWait(ports: JobPassPorts, pass: JobPass, n: number): Op<boolean, TrackerError> {
   return op<{ errors: TrackerError }>('questions-free')(async (ctx) => {
     const proof = await ctx.use(current(ports, n));
-    if (proof?.kind !== 'free') return false;
+    if (!pass.mayGoOn() || proof?.kind !== 'free') return false;
     const firstLine = replyLine(proof);
     const lines = [
       'I take the label off, because each question since the label was set has its reply.',
@@ -38,25 +38,38 @@ function freeWait(ports: JobPassPorts, n: number): Op<boolean, TrackerError> {
       'Written by the job `questions` of the runner, not by the owner.',
     ];
     await ctx.use(sayOnce(ports, { item: n, firstLine, lines }));
+    if (!pass.mayGoOn()) return false;
     const fresh = await ctx.use(current(ports, n));
-    if (fresh?.kind !== 'free' || replyLine(fresh) !== firstLine) return false;
+    if (!pass.mayGoOn() || fresh?.kind !== 'free' || replyLine(fresh) !== firstLine) return false;
     await ctx.use(ports.tracker.removeLabel(n, OWNER_LABEL));
     return true;
   });
 }
-function freeReady(ports: JobPassPorts, ready: readonly number[]): Op<readonly number[]> {
-  return op('questions-free-ready')(async (ctx): Promise<readonly number[]> => {
-    const freed: number[] = [];
-    if (!ports.setup.may(FREE_RIGHT)) return freed;
-    for (const n of ready) {
-      const result = await ctx.use(attempt(freeWait(ports, n)));
-      if (result.kind === 'ok' && result.value) freed.push(n);
+interface Releases {
+  readonly freed: ReadonlySet<number>;
+  readonly retry: ReadonlySet<number>;
+}
+function freeReady(ports: JobPassPorts, pass: JobPass, ready: readonly number[]): Op<Releases> {
+  return op('questions-free-ready')(async (ctx): Promise<Releases> => {
+    const freed = new Set<number>();
+    const retry = new Set<number>();
+    if (ports.setup.may(FREE_RIGHT)) {
+      for (const n of ready) {
+        if (!pass.mayGoOn()) break;
+        const result = await ctx.use(attempt(freeWait(ports, pass, n)));
+        if (result.kind === 'ok' && result.value) freed.add(n);
+        else retry.add(n);
+      }
     }
-    return freed;
+    return { freed, retry };
   });
 }
-
-function writeQueue(ports: JobPassPorts, waits: readonly WaitFacts[]): Op<string, TrackerError> {
+const CUT = 'the pass ended before all issues were read';
+function writeQueue(
+  ports: JobPassPorts,
+  pass: JobPass,
+  waits: readonly WaitFacts[],
+): Op<string, TrackerError> {
   return op<{ errors: TrackerError }>('questions-queue')(async (ctx): Promise<string> => {
     const { questionQueue, localGates } = ports.setup.config;
     const gates = [...new Set([...(localGates?.red ?? []), ...(localGates?.green ?? [])])];
@@ -65,6 +78,7 @@ function writeQueue(ports: JobPassPorts, waits: readonly WaitFacts[]): Op<string
     if (sameQueue(old, build)) return 'queue unchanged';
     const body = build(isoOf(ports.clock.now()));
     if (body.length > GITHUB_BODY_MAX) return TOO_LONG;
+    if (!pass.mayGoOn()) return CUT;
     await ctx.use(ports.tracker.editIssueBody(questionQueue, body));
     return 'queue written';
   });
@@ -82,16 +96,17 @@ function questionsPass(
     const { board } = await ctx.use(ports.board(ports.clock.now()));
     const stored = storeOf(await ctx.use(ports.store.read()));
     const read = await ctx.use(readWaits(ports, pass, board, stored));
-    const freed = read.complete ? await ctx.use(freeReady(ports, read.ready)) : [];
-    const waits = read.waits.filter((w) => !freed.includes(w.number));
+    const { freed, retry } = await ctx.use(freeReady(ports, pass, read.complete ? read.ready : []));
+    const waits = read.waits
+      .filter((w) => !freed.has(w.number))
+      .map((w) => (retry.has(w.number) ? { ...w, said: 'release not verified', unread: true } : w));
     const kept = Object.fromEntries(
-      Object.entries(read.kept).filter(([n]) => !freed.includes(Number(n))),
+      Object.entries(read.kept).filter(([n]) => !freed.has(Number(n)) && !retry.has(Number(n))),
     );
     await ctx.use(ports.store.write({ version: 1, waits: kept }));
-    const written = read.complete
-      ? await ctx.use(writeQueue(ports, waits))
-      : 'the pass ended before all issues were read';
-    return { kind: 'done', summary: summaryOf(waits, freed.length, written) } as const;
+    const written =
+      read.complete && pass.mayGoOn() ? await ctx.use(writeQueue(ports, pass, waits)) : CUT;
+    return { kind: 'done', summary: summaryOf(waits, freed.size, written) } as const;
   });
 }
 export const questionsJob: JobPlugin = Object.freeze({

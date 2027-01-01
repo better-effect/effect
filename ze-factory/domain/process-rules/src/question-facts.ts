@@ -16,6 +16,7 @@ export interface AskFacts {
   readonly waitsFor?: NamedQuestion;
 }
 export interface ReplyFacts {
+  readonly commentId: number;
   readonly kind: 'answer' | 'settled';
   readonly at: string;
   readonly url: string;
@@ -30,7 +31,7 @@ const REFUSED: Readonly<RegExp> = Object.freeze(
   /^QUESTION: the tracker refused a write of run \S+ /u,
 );
 const NEVER_LINE: Readonly<RegExp> = Object.freeze(/\bNever:\**[ \t]*([^\s*].*?)[*\s]*$/u);
-const FENCE: Readonly<RegExp> = Object.freeze(/^\s*(```|~~~)/u);
+const FENCE: Readonly<RegExp> = Object.freeze(/^\s*(`{3,}|~{3,})(.*)$/u);
 const NEEDS_HUMAN: Readonly<RegExp> = Object.freeze(
   /^NEEDS-HUMAN(?! (?:escalation|stage-conflict|hold|push-content-refused)\b)/u,
 );
@@ -53,13 +54,25 @@ function trustedOf(comments: readonly TrackerComment[]): readonly TrackerComment
       return diff === 0 ? a.id - b.id : diff;
     });
 }
+export function questionProse(body: string): string {
+  let fence: string | undefined;
+  return linesOf(body)
+    .map((line) => {
+      const match = FENCE.exec(line);
+      const delimiter = match?.[1];
+      if (fence === undefined) {
+        if (delimiter === undefined) return line;
+        fence = delimiter;
+      } else if (delimiter?.startsWith(fence) === true && match?.[2]?.trim() === '') {
+        fence = undefined;
+      }
+      return '|';
+    })
+    .join('\n');
+}
 function neverOf(body: string): string | undefined {
-  let fenced = false;
-  for (const line of linesOf(body)) {
-    if (FENCE.test(line)) fenced = !fenced;
-    else if (!fenced && /\bNever:/u.test(line)) return NEVER_LINE.exec(line)?.[1] ?? 'Never';
-  }
-  return undefined;
+  const line = linesOf(questionProse(body)).find((text) => /\bNever:/u.test(text));
+  return line === undefined ? undefined : (NEVER_LINE.exec(line)?.[1] ?? 'Never');
 }
 function headingOf(text: string): string | undefined {
   const heading = /^(?:#+\s+|\*\*)(.+?)(?:\*\*|$)/u.exec(text)?.[1];
@@ -139,7 +152,7 @@ function isForOther({ body, url }: TrackerComment): boolean {
   const id = endedQuestionOf({ kind: isSettled(body) ? 'settled' : 'answer', body });
   if (id === undefined) return false;
   const on = new RegExp(String.raw`(?<!\w|#|-)Q${id}(?: [A-Z])? on #(\d+)\b`, 'u');
-  const named = on.exec(firstOf(body))?.[1];
+  const named = on.exec(firstOf(body).replaceAll('**', ''))?.[1];
   return named !== undefined && named !== ownIssueOf(url);
 }
 
@@ -153,6 +166,7 @@ function replyOf(comment: TrackerComment): ReplyFacts | undefined {
   if (!settled && !(ANSWER_START.test(first) && /\([^);]*\bowner(?: desk)?(?:,|\))/iu.test(first)))
     return undefined;
   return {
+    commentId: comment.id,
     kind: settled ? 'settled' : 'answer',
     body,
     url,

@@ -2,6 +2,7 @@ import {
   endedQuestionOf,
   openQuestionsOf,
   questionFactsOf,
+  questionProse,
   isRunLine,
   touchedAt,
 } from '@better-effect/zf-process-rules';
@@ -70,18 +71,7 @@ function keepsLabel({ body }: ReplyFacts): boolean {
     );
 }
 function finalReply({ body }: ReplyFacts): boolean {
-  let fenced = false;
-  const prose = body
-    .split('\n')
-    .map((line) => {
-      if (/^\s*(?:```|~~~)/u.test(line)) {
-        fenced = !fenced;
-        return '|';
-      }
-      return fenced ? '|' : line;
-    })
-    .join('\n');
-  return /\.\s+`wait:owner` is removed\.(?:\s|$)/u.test(prose);
+  return /\.\s+`wait:owner` is removed\.(?:\s|$)/u.test(questionProse(body));
 }
 function ordinaryRun(body: string): boolean {
   return (
@@ -90,12 +80,18 @@ function ordinaryRun(body: string): boolean {
       / reason=(?:done|handoff|stopped|lease-expired)(?:\s|$)/u.test(body))
   );
 }
-function laterWord(comments: readonly TrackerComment[], proof: Proof, at: number): boolean {
+function laterThan(c: TrackerComment, reply: ReplyFacts): boolean {
+  const time = Date.parse(touchedAt(c)) - Date.parse(reply.at);
+  return time > 0 || (time === 0 && c.id > reply.commentId);
+}
+function laterWord(comments: readonly TrackerComment[], proof: Proof): boolean {
   const own = replyLine(proof);
+  const newest = proof.replies.at(-1);
+  if (newest === undefined) return true;
   return comments.some(
     (c) =>
       c.trusted &&
-      Date.parse(touchedAt(c)) > at &&
+      laterThan(c, newest) &&
       !ordinaryRun(c.body) &&
       c.body.split(/\r?\n/u)[0] !== own,
   );
@@ -113,8 +109,7 @@ function checkProof(
     return stays('label-unexplained');
   if (replies.some(keepsLabel)) return stays('reply-keeps-label');
   if (!replies.every(finalReply)) return stays('reply-not-final');
-  if (replies.some((r) => r.edited) || laterWord(input.comments, proof, at))
-    return stays('later-word');
+  if (replies.some((r) => r.edited) || laterWord(input.comments, proof)) return stays('later-word');
   return input.now - at < REST_MS ? stays('rest') : proof;
 }
 function hold(asks: readonly AskFacts[], period: readonly AskFacts[]): StayReason | undefined {
@@ -150,7 +145,10 @@ function repliesOf(
   const ids = [...new Set(period.flatMap((q) => q.id ?? []))];
   const latest = ids.flatMap((id) => replies.findLast((r) => endedQuestionOf(r) === id) ?? []);
   if (latest.length !== ids.length) return stays('open');
-  const sorted = latest.toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const sorted = latest.toSorted((a, b) => {
+    const diff = Date.parse(a.at) - Date.parse(b.at);
+    return diff === 0 ? a.commentId - b.commentId : diff;
+  });
   return checkProof(input, { kind: 'free', ids, replies: sorted }, period, on);
 }
 export function freeVerdictOf(input: FreeInput): FreeVerdict {

@@ -285,4 +285,28 @@ describe('release a waiting issue only after explicit, settled proof', () => {
     const other = said(2, REPLY, `ANSWER Q46 on #99 (owner, 24 Dec): A. ${GONE}`);
     expect(end([ASK, other])).toBe('open');
   });
+  it('[QFR-35] a bold question number does not bypass issue scoping', () => {
+    const reply = (n: number) =>
+      said(2, REPLY, `ANSWER (owner, x): **Q46** on #${String(n)}. ${GONE}`);
+    expect(end([ASK, reply(999)])).toBe('open');
+    expect(end([ASK, reply(1)])).toBe('free');
+  });
+  it('[QFR-36] a different or shorter fence cannot end a code example', () => {
+    for (const [outer, inner] of [
+      ['~~~', '```'],
+      ['````', '```'],
+      ['~~~~', '~~~'],
+    ] as const) {
+      const code = `${outer}md\n${inner}\nA. ${GONE}\n${outer}`;
+      const held = { ...ASK, body: `${ASK.body}\n${code}\nNever: person-acts` };
+      expect(end([held, ANSWER])).toBe('never');
+      expect(end([ASK, answer(`A.\n${code}`)])).toBe('reply-not-final');
+      expect(end([ASK, answer(`A.\n${code}\nB. ${GONE}`)])).toBe('free');
+    }
+  });
+  it('[QFR-37] comment IDs order trusted words in the same second as the reply', () => {
+    const stop = (id: number) => said(id, REPLY, 'Stop. Do not remove.');
+    expect(end([stop(3), ASK, ANSWER])).toBe('later-word');
+    expect(end([ASK, ANSWER, stop(0)])).toBe('free');
+  });
 });
