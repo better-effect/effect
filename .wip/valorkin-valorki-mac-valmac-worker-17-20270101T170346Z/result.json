@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20270101T170346Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "Updated the draft and answered plan review round 2. Removed the repeated decision path, documented the carry limits and requested one owner ruling on when GREEN may resolve implementation files. No PLAN READY while the question is open.",
+  "cause": "Only the owner can settle the process rule for GREEN assistance before RED READY. DL-283 permits carrying test commits, but the carry row requires an existing ready SHA. DL-520 requires the checked integrated head first. Neither related issue supplies the missing route.",
+  "verification": "Read the review, the RED instructions and transition tables, DL-283, DL-520, DL-529, DL-543 and DL-570, the director question check and gate, and the replies on #2219 and #4564. inputs/plan-base-check.txt exited 0 with no listed change. On c891c671cc6484076dcf53bd3f329c53f9e9904e the director reported exit 0 for inputs/target-runs/r1-1-zf-process-rules-test.log (203 passed), inputs/target-runs/r1-2-tools-process-docs-test.log (79 passed) and inputs/target-runs/r1-3-tools-changed-lint.log (0 files, 0 findings). The exact draft patch is in the plan. These checks do not establish that a GREEN worker can be assigned during RED.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 3403,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/states/transition-table.md",
+      "ai-sdlc/responsibilities/red-review/review-tests.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/pipeline/green-carries-red-commits.md",
+      "ai-sdlc/responsibilities/green/carry-a-test-repair.md",
+      "ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/ai-first.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/routes/in-red.md",
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/responsibilities/red/commit-the-tests.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/responsibilities/red/accept-a-test-dispute.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/states/transition-table.md",
+        "missing": "No RED transition sends an unready repair to GREEN. Checked the carry route, the director's question checks and the decision log for a way to resolve implementation conflicts before RED READY."
+      },
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/common-knowledge/states/transition-table.md",
+        "missing": "No supported route assigns GREEN the remaining implementation files in a RED round before a ready SHA exists. The owner must decide the process rule."
+      }
+    ]
+  }
+}
