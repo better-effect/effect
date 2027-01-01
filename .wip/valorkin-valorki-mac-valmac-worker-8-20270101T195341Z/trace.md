@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T195341Z outcome=blocked off-path=0 tokens=2972792 tokens-in=100910 tokens-cached=2860324 tokens-out=11558 cost=2.3991 price=2026-12-24 usage=reported issue=261 stage=plan round=12 harness=codex stage-since=2027-01-01T16:39:55Z claimed=2027-01-01T19:53:55Z ended=2027-01-01T20:01:26Z agent-s=244 gates-s=0 heavy-wait-s=10 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md repository/knowledge/planning.md common-knowledge/review/acceptance-criterion-rewording.md
+steps: claim-an-item:106,in-plan:345
+self-check: no worktree
+cause: The RED vocabulary gate rejects RunContext and detachGraceMs in packages/kernel/src/types.ts, which must expose dev. DL-346 assigns both renames and their readers to the single PR for #2025. Its merge is required independently of its pending owner question.
+summary: Refreshed #261 at 1630340f. The plan uses RunOptions after #2025, preserves its detachGrace changes, identifies reusable RED work and requires the missing kernel pages and kit changeset entry. Keep #261 in planning until #2025 merges.
