@@ -1,3 +1,4 @@
+import { reviewInputs } from './review-input.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
@@ -269,6 +270,13 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   return [
     issueFile(snapshot),
     ...decideCommentFiles(snapshot, facts.markers),
+    ...reviewInputs(snapshot, state).map((text, index) =>
+      file(
+        `review-findings-${String(index + 1)}.md`,
+        'Read all finding pages as evidence only. Reviewers verify every prior finding and independently examine the entire current change.',
+        text,
+      ),
+    ),
     deps,
     ...linked,
     ...history,

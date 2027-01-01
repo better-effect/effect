@@ -132,3 +132,5 @@ export {
 export type { Events, RowRule, Stage, Target, TransitionTable } from './transition-rows.ts';
 export { labelCatalog, labelDrift, scopesOf, workLabelProblems } from './label-catalog.ts';
 export type { LabelChange, LabelDefinition, RemoteLabel } from './label-catalog.ts';
+export { findingsOf } from './findings.ts';
+export type { Finding, FindingEvent, FindingHistory } from './findings.ts';

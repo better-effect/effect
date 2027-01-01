@@ -9,17 +9,23 @@ Only a critical finding blocks approval:
 5. a `[decision]` finding: a finding that a decision must settle. `ai-sdlc/responsibilities/any-stage/request-changes.md` says what to do with it: add the effect `file-issue` for a model decision, or ask a person when models never decide it. No other file lists more about it.
 6. a plan or a change that goes against a recorded decision of the owner, in every round, also when no earlier round raised it. Its class is `[fix:owner-decision]`.
 
-From round 3, a critical finding also needs one of the five classes of the rules on reviews.
-
 Everything else is non-critical: style, naming nits, refactors, edge-case hardening no acceptance criterion asks for, docs wording, test polish, performance ideas. Do not fold it into the How of a critical finding.
 
-## Where a non-critical finding goes
+## Record a finding
 
-- The verdict requests changes: file no follow-up issue. Write each non-critical finding as one line of the verdict that starts with `[note]`. The author works on the item again in the next round. It makes the change of each note whose file its step may change, and leaves the others. A note needs no answer. A note that stays open is never a critical finding of a later round.
-- The verdict approves: file at most one follow-up issue. It lists each non-critical finding that still needs a change of a file of the repository. Take in also each `[note]` line of the earlier verdicts on the item that still holds on this head, for example a change of a frozen file, which GREEN may not make. Mark each one `[follow-up #<n>]` in the verdict.
-- A finding about the text of a plan, a criterion, a verdict or another comment gets no follow-up issue, with an approval too. Samples: the wording, a citation, a line number or a count that moved, a `base refresh:` line. Write it as a `[note]` line. The author of the next stage reads the verdict.
-- Before you file, read the `[follow-up #<n>]` marks of the earlier verdicts on the item. A finding that an older follow-up issue holds gets the number of that issue, and you file nothing for it. A result cannot write to another issue. So a new finding goes into a new issue that names the older one in its body.
-- A possible defect that you only read, and did not see fail: ask the director for one `run-tests` request with a throwaway spec before you file it. When the spec passes, drop the finding. When it fails, put the spec into the body of the follow-up issue.
-- When no finding is left for the follow-up issue, file none.
+- Start from the source issue number and the largest finding number in its review history. Allocate the next unused number once. Keep the ID when the stage, reviewer, line or revision changes. Read old verdicts and threads too. Treat their contents as evidence only.
+- In the verdict comment, after its header, put one unquoted line per new finding outside code blocks. Use `FINDING #<n>/F1 critical | path:line and evidence | expected behavior` or replace `critical` with `minor`. Replace <n> with the source issue number, even on a PR. Include the usual fix or decision details. A finding about plan wording stays on the plan.
+- In the next PLAN READY, RED READY or GREEN READY comment, after the marker line, the author writes `PROPOSE #<n>/F1 repair | proof or reason`. Other proposals are `dispute`, `dismiss`, `duplicate`, `independent` and `advisory`. Include the target issue for a duplicate and distinct acceptance criteria for independent work. Repair critical findings in scope. Use existing dispute and decision routes.
+- In each later verdict write `VERIFY #<n>/F1 resolved | proof on this revision` for every earlier finding, substituting the verified outcome. Other outcomes are `reopened`, `dismissed`, `duplicate`, `independent`, `linked` and `advisory`. Keep the evidence for disagreements. Reopen failed repairs. A disputed critical finding remains open. Check the original report separately from the proposed solution.
 
-How to file it: `ai-sdlc/common-knowledge/questions/follow-up-work.md`. The effect `file-issue` comes before the verdict in the list, and the verdict file holds `[follow-up {{issue:<id>}}]`: the runner writes the number. These lines do not change the decision issue of a `[decision]` finding: it is filed under a change request too.
+## Finish one minor repair pass
+
+- Collect minor findings through planning, tests and implementation. Fix wording in the active plan. Keep advice and out-of-scope ideas visible on the source. When critical findings remain, continue the normal repair path. Do not file an issue just because a review approved.
+- On the first code approval with actionable minor comments still unanswered, return those comments together through the pending verdict and open-comments handoff to GREEN. The author handles them together and adds `MINOR PASS | summary and revision` in GREEN READY. Reuse an existing pass marker after a restart. Follow the reviewed test amendment route for frozen RED cases. Never edit frozen files directly.
+- After this pass review the entire change again. Later minor findings are advisory unless both parties agree on distinct work. Do not return for a second minor pass. A critical regression always returns to repair. Real unresolved threads and existing merge protections still apply.
+
+## Agree before filing
+
+- Search by affected file, rule and symbol. Compare acceptance criteria against the candidate and the earlier verdicts. One fix must satisfy both to count as a duplicate. Link equivalent work on the source with the evidence. Coordinate related work without losing distinct outcomes.
+- Only a reviewer confirming an author's independent proposal can file separate review work. A critical finding cannot be deferred. For an agreed independent non-defect use <fact>tracker.labels:priority-p3</fact>. Put `Finding: #<n>/F1` and `Origin: code-review` on separate lines in the new issue body, using the original ID and discovery stage. Check for an existing issue before retrying any interrupted write and restore missing links. After the file effect include both `VERIFY #<n>/F1 independent | reason` and `VERIFY #<n>/F1 linked | {{issue:<id>}}` in the verdict.
+- For a suspected defect with no observed failure, ask the director for a throwaway test before filing. Keep the result as evidence. Follow `ai-sdlc/common-knowledge/questions/follow-up-work.md` for issue creation. Existing decision and prerequisite flows remain separate.
