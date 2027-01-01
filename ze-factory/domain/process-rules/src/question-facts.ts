@@ -163,7 +163,12 @@ function replyOf(comment: TrackerComment): ReplyFacts | undefined {
   const at = touchedAt(comment);
 
   const settled = isSettled(body);
-  if (!settled && !(ANSWER_START.test(first) && /\([^);]*\bowner(?: desk)?(?:,|\))/iu.test(first)))
+  if (
+    !settled &&
+    !(
+      ANSWER_START.test(first) && /^[^(]*\(\s*(?:Q\d+,\s*)?owner(?: desk)?\s*(?:,|\))/iu.test(first)
+    )
+  )
     return undefined;
   return {
     commentId: comment.id,
