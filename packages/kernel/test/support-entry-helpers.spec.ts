@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { run } from '../src/run.ts';
 import { classifyingAirlock } from './support/classifying-airlock.ts';
 import {
-  parseJSONObject,
+  parseJsonObject,
   pathExists,
-  readJSON,
+  readJson,
   readText,
   typescriptFilesUnder,
 } from './support/files.ts';
@@ -47,7 +47,7 @@ describe('kernel/support-entry-helpers', () => {
 
   it('[new] runNode returns the status and the output of a child that exits cleanly', () => {
     const child = runNode(['-e', 'process.stdout.write("hello")']);
-    expect(child).toEqual({ status: 0, stdout: 'hello', stderr: '' });
+    expect(child).toStrictEqual({ status: 0, stdout: 'hello', stderr: '' });
   });
 
   it('[new] runNode returns a non-zero status and the error output of a failing child', () => {
@@ -76,11 +76,11 @@ describe('kernel/support-entry-helpers', () => {
   it(
     '[new] compileScratch reports status 0 and no code for a source that type-checks',
     () => {
-      expect(compileScratch(SCRATCH_PROJECT, 'export const value: number = 1;\n')).toEqual({
+      expect(compileScratch(SCRATCH_PROJECT, 'export const value: number = 1;\n')).toStrictEqual({
         status: 0,
         codes: [],
       });
-      expect(scratchDirs()).toEqual([]);
+      expect(scratchDirs()).toStrictEqual([]);
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -90,8 +90,8 @@ describe('kernel/support-entry-helpers', () => {
     () => {
       const compiled = compileScratch(SCRATCH_PROJECT, "export const value: number = 'text';\n");
       expect(compiled.status).not.toBe(0);
-      expect(compiled.codes).toEqual(['TS2322']);
-      expect(scratchDirs()).toEqual([]);
+      expect(compiled.codes).toStrictEqual(['TS2322']);
+      expect(scratchDirs()).toStrictEqual([]);
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -100,7 +100,7 @@ describe('kernel/support-entry-helpers', () => {
     const missing = { ...SCRATCH_PROJECT, typetestConfigPath: join(tempDir(), 'none.json') };
     const thrown = await thrownBy(() => compileScratch(missing, 'export {};\n'));
     expect(thrown).toHaveProperty('code', 'ENOENT');
-    expect(scratchDirs()).toEqual([]);
+    expect(scratchDirs()).toStrictEqual([]);
   });
 
   it(
@@ -112,12 +112,12 @@ describe('kernel/support-entry-helpers', () => {
         extraFiles: { 'label.ts': "export const label = 'text';\n" },
       });
       expect(compiled.status).not.toBe(0);
-      expect(compiled.codes).toEqual(['TS2322']);
+      expect(compiled.codes).toStrictEqual(['TS2322']);
       expect(compiled.stdout).toContain('named.ts(2,');
       expect(compiled.stderr).toBe('');
       expect(compiled).not.toHaveProperty('spawnError');
       expect(compiled).not.toHaveProperty('signal');
-      expect(scratchDirs()).toEqual([]);
+      expect(scratchDirs()).toStrictEqual([]);
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -131,7 +131,7 @@ describe('kernel/support-entry-helpers', () => {
   it('[new] readText and readJson read a file of the repository', () => {
     const manifest = join(KERNEL_DIR, 'package.json');
     expect(readText(manifest)).toContain('"@better-effect/kernel"');
-    expect(readJSON(manifest)['name']).toBe('@better-effect/kernel');
+    expect(readJson(manifest)['name']).toBe('@better-effect/kernel');
   });
 
   it('[new] readText rejects a file that does not exist', async () => {
@@ -140,10 +140,10 @@ describe('kernel/support-entry-helpers', () => {
   });
 
   it('[new] parseJsonObject rejects text that is not JSON and JSON that is not an object', async () => {
-    expect(parseJSONObject('{"a":1}')).toEqual({ a: 1 });
-    expect(await thrownBy(() => parseJSONObject('{'))).toBeInstanceOf(SyntaxError);
-    expect(await thrownBy(() => parseJSONObject('[1]'))).toBeInstanceOf(TypeError);
-    expect(await thrownBy(() => parseJSONObject('null'))).toBeInstanceOf(TypeError);
+    expect(parseJsonObject('{"a":1}')).toStrictEqual({ a: 1 });
+    expect(await thrownBy(() => parseJsonObject('{'))).toBeInstanceOf(SyntaxError);
+    expect(await thrownBy(() => parseJsonObject('[1]'))).toBeInstanceOf(TypeError);
+    expect(await thrownBy(() => parseJsonObject('null'))).toBeInstanceOf(TypeError);
   });
 
   it('[new] pathExists tells a present path from a missing one', () => {
@@ -157,7 +157,7 @@ describe('kernel/support-entry-helpers', () => {
     writeFileSync(join(dir, 'a.ts'), '');
     writeFileSync(join(dir, 'a.json'), '');
     writeFileSync(join(dir, 'inner', 'b.ts'), '');
-    expect(typescriptFilesUnder(dir).toSorted()).toEqual([
+    expect(typescriptFilesUnder(dir).toSorted()).toStrictEqual([
       join(dir, 'a.ts'),
       join(dir, 'inner', 'b.ts'),
     ]);
@@ -165,7 +165,7 @@ describe('kernel/support-entry-helpers', () => {
 
   it('[new] typescriptFilesUnder returns nothing for an empty folder and rejects a missing one', async () => {
     const dir = tempDir();
-    expect(typescriptFilesUnder(dir)).toEqual([]);
+    expect(typescriptFilesUnder(dir)).toStrictEqual([]);
     expect(await thrownBy(() => typescriptFilesUnder(join(dir, 'none')))).toHaveProperty(
       'code',
       'ENOENT',
@@ -173,7 +173,7 @@ describe('kernel/support-entry-helpers', () => {
   });
 
   it('[new] classifyingAirlock returns the value of a call that does not throw', async () => {
-    expect(await run(classifyingAirlock(String)(() => 5))).toEqual({ kind: 'ok', value: 5 });
+    expect(await run(classifyingAirlock(String)(() => 5))).toStrictEqual({ kind: 'ok', value: 5 });
   });
 
   it('[new] classifyingAirlock gives the thrown value to the classifier and returns its result as the failure', async () => {
@@ -181,7 +181,7 @@ describe('kernel/support-entry-helpers', () => {
     const outcome = await run(
       classifyingAirlock((value) => ({ wrapped: value }))(() => throwNow(thrown)),
     );
-    expect(outcome).toEqual({ kind: 'failure', error: { wrapped: thrown } });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: { wrapped: thrown } });
   });
 
   it('[new] classifyingAirlock passes the run signal to the call and turns a throwing classifier into a defect', async () => {
@@ -193,7 +193,7 @@ describe('kernel/support-entry-helpers', () => {
         return throwNow(undefined);
       }),
     );
-    expect(seen).toEqual([false]);
-    expect(outcome).toEqual({ kind: 'defect', defect: classifier });
+    expect(seen).toStrictEqual([false]);
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: classifier });
   });
 });

@@ -1,13 +1,14 @@
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
-import { isRecord } from '@better-effect/kernel/guards';
 import { expect } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { hostRunProblems, runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
 import type { HostExpectation, HostRunResult } from '@better-effect/tools-lint-rules/lint-host-run';
 
 export type HostName = 'oxlint' | 'eslint';
 export type Folder = 'violations' | 'clean';
+export { isRecord };
 
 interface Finding {
   readonly file: string;
@@ -55,8 +56,6 @@ export const fixturesRoot = 'tools/lint-fixtures';
 export const HOSTS: readonly HostName[] = ['oxlint', 'eslint'];
 export const TYPED_HOSTS: readonly HostName[] = ['eslint'];
 export const FOLDERS: readonly Folder[] = ['violations', 'clean'];
-
-export { isRecord };
 
 const readString = (record: Record<string, unknown>, key: string): string | undefined => {
   const value = record[key];
@@ -242,5 +241,5 @@ export const ownedViolation = (expectation: HostRow): OwnershipVerdict => ({
 });
 
 export const expectRowReported = (row: HostRow): void => {
-  expect(ownershipVerdict(row, violationRuns())).toEqual(ownedViolation(row));
+  expect(ownershipVerdict(row, violationRuns())).toStrictEqual(ownedViolation(row));
 };
