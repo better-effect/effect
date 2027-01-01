@@ -18,8 +18,6 @@ import { PASS_KEYS, READ_KEYS, dropOf, shelfOf } from './tracker-shelf.ts';
 import type { Drop } from './tracker-shelf.ts';
 import { sharedItemsOf, unchangedItem, writtenSince } from './tracker-share-items.ts';
 
-export { COMMENT_IDS_LIMIT } from './tracker-share-read.ts';
-
 export interface ShareOptions {
   readonly now: () => number;
   readonly shareMs: number;
@@ -154,9 +152,13 @@ function stateOf(port: TrackerPort, options: ShareOptions): State {
 
 function unsharedOf(
   port: TrackerPort,
-): Pick<TrackerPort, 'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ciTexts' | 'ghRead' | 'prefetch'> {
-  const { pausedUntil, pauseUntil, ciRuns, ciTexts, ghRead, prefetch } = port;
+): Pick<
+  TrackerPort,
+  'pausedUntil' | 'pauseUntil' | 'ciRuns' | 'ciTexts' | 'ghRead' | 'prefetch' | 'changes'
+> {
+  const { pausedUntil, pauseUntil, ciRuns, ciTexts, ghRead, prefetch, changes } = port;
   return {
+    ...(changes === undefined ? {} : { changes }),
     ...(prefetch === undefined ? {} : { prefetch }),
     ...(ghRead === undefined ? {} : { ghRead }),
     ...(pausedUntil === undefined ? {} : { pausedUntil }),

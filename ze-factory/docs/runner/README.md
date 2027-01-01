@@ -29,6 +29,7 @@ The files:
 - `ze-factory/docs/runner/telemetry-and-usage.md`: the trace note, the usage of a run and the telemetry self-check. Package: `ze-factory/domain/director`. The usage reader is in `ze-factory/adapters/telemetry`. The OTel setup is in `ze-factory/adapters/otel-setup`. `ze-factory/support/pricing` holds the price table and the cost function.
 - `ze-factory/docs/runner/work-order.md`: the input files of a work order, the measurements that run before an order and the checks of a result file. Package: `ze-factory/domain/work-order`.
 - `ze-factory/docs/runner/jobs.md`: the job lease, the team state and the sweep log. Packages: `ze-factory/domain/jobs`, `ze-factory/domain/team-log`, `ze-factory/contracts/job` and `ze-factory/jobs`.
+- [Offline replay](offline-replay.md) describes the optional images and the recovery of an interrupted comparison.
 - `ze-factory/docs/runner/report.md`: the report of the runs (`pnpm contribute --report`). Package: `ze-factory/domain/run-report`.
 - `ze-factory/docs/runner/live-spans.md`: the gauges, the start of each step, the times of the GitHub and git calls, and the live spans. Package: `ze-factory/adapters/tracing`.
 - `ze-factory/docs/runner/health-bounds.md`: the numbers that the runner must stay inside, the test of each number and the incident that it came from.

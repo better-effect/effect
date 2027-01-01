@@ -21,7 +21,14 @@ export interface ItemEvents {
   readonly edges: readonly EdgeEvent[];
 }
 
+export interface ThreadState {
+  readonly number: number;
+  readonly kind: 'Issue' | 'PullRequest' | 'missing';
+  readonly state: 'OPEN' | 'CLOSED' | 'MERGED' | 'missing';
+  readonly updatedAt: string;
+}
 export interface ChangeFeedPort {
+  readonly threadStates?: (numbers: readonly number[]) => Op<readonly ThreadState[], TrackerError>;
   readonly itemsSince: (since: string | undefined) => Op<ItemChanges, TrackerError>;
   readonly newestEvents: () => Op<ItemEvents, TrackerError>;
 }

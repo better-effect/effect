@@ -1,3 +1,4 @@
+import type { ComparisonPort } from './comparison.ts';
 import type { Clock, Op } from '@better-effect/kernel';
 import type {
   BoardFailure,
@@ -31,6 +32,7 @@ export type PassPlan =
 export type JobFault = StateError | TrackerError | GitError | BoardFailure;
 
 export interface JobPass {
+  readonly stillHeld?: () => Op<boolean>;
   readonly runId: string;
   readonly startedAt: number;
   readonly endsAt: string;
@@ -90,6 +92,7 @@ export interface InitialOrder {
   readonly fingerprint: string | undefined;
 }
 export interface JobPassPorts {
+  readonly comparison?: ComparisonPort | undefined;
   readonly initialOrders?:
     | ((
         threads: ReadonlySet<number>,

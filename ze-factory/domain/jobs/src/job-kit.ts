@@ -1,3 +1,4 @@
+import type { OfflineConfig } from './offline-engine.ts';
 import type { Op } from '@better-effect/kernel';
 import type {
   FailureClass,
@@ -69,6 +70,9 @@ export interface JobPorts extends Omit<LeasePorts, 'tracker'>, Omit<JobOrderPort
   readonly board: BoardSource['board'];
   readonly facts: PassFacts;
   readonly signals: JobSignals;
+  readonly archiveSnapshot?: LeasePorts['git']['archiveSnapshot'] | undefined;
+  readonly offlineExec?: JobOrderPorts['exec'] | undefined;
+  readonly offline?: OfflineConfig | undefined;
   readonly plugins: readonly JobPlugin[];
   readonly intervals: JobIntervals;
   readonly parkPolicy: HoldPolicy;

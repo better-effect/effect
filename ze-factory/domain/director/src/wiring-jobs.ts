@@ -188,6 +188,13 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
     },
     signals: { stalledAt: () => c.memory.candidates.stall.said?.at },
     plugins: c.deps.jobPlugins,
+    archiveSnapshot: c.deps.archiveSnapshot,
+    offlineExec: c.deps.offlineExec,
+    offline: {
+      author: c.deps.env['ZF_REPLAY_AUTHOR'] ?? '',
+      evaluator: c.deps.env['ZF_REPLAY_EVALUATOR'] ?? '',
+      socket: c.deps.env['ZF_REPLAY_SOCKET'] ?? '/var/run/docker.sock',
+    },
     intervals,
     parkPolicy: tuningOf(c).jobPark,
     failedPasses: tuningOf(c).failedPasses,

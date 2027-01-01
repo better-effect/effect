@@ -169,3 +169,5 @@ export type {
   NamedQuestion,
   QuestionFacts,
 } from './question-facts.ts';
+export { windowOf as learningWindowOf, reported as learningReported } from './learning-window.ts';
+export type { Window as LearningWindow } from './learning-window.ts';

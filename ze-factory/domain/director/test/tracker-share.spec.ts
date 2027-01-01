@@ -222,7 +222,7 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
         ran.push(`held ${numbers.join()}`);
         return Promise.resolve(ok(new Map<number, HeldItem>()));
       },
-      changes: { itemsSince: unread, newestEvents: unread },
+      changes: { itemsSince: unread, newestEvents: unread, threadStates: unread },
       first: paced,
       may: paced,
     };
@@ -233,6 +233,7 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
     });
     const outer = [share.port, share.urgent];
     for (const [index, each] of outer.entries()) {
+      expect(each.changes?.threadStates).toBe(unread);
       expect(each.flush).toBe(flush);
       expect(each.prefetch).toBeTypeOf('function');
       expect(each.prefetch).not.toBe(prefetch);

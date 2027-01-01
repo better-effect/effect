@@ -4,6 +4,8 @@ import { refIsIn } from '@better-effect/zf-claims';
 import type { StateError, RunRecord } from '@better-effect/zf-model';
 import {
   LEASE_BEAT_MS,
+  isLive,
+  leaseMemory,
   REF_CHECK_MS,
   beatHeld,
   beatUnknown,
@@ -116,6 +118,23 @@ function seeOwn(ports: LeasePorts, input: BeatInput, rec: RunRecord): Op<Seen> {
     return read.ok
       ? { kind: 'seen', log, newest: newestLease(read.value, input.self.job) }
       : { kind: 'unread', unsent: isUnsent(read.error) };
+  });
+}
+
+export function stillHeld(ports: LeasePorts, self: LeaseSelf, run: string): Op<boolean> {
+  return op('job-still-held')(async (ctx) => {
+    const record = slotOf(ports.state, self.slot)?.run;
+    if (record?.runId !== run) return false;
+    const seen = await ctx.use(
+      seeOwn(ports, { self, memory: leaseMemory(), now: ports.clock.now(), force: true }, record),
+    );
+    const own = ownedBy(seen, record);
+    return (
+      own?.run === run &&
+      own.holder === self.agentId &&
+      isLive(own, ports.clock.now()) &&
+      slotOf(ports.state, self.slot)?.run?.runId === run
+    );
   });
 }
 

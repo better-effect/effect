@@ -10,7 +10,7 @@ import type {
 } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
 import type { FollowUpCause } from './follow-up-text.ts';
-import { writeFollowUp } from './work-order.ts';
+import { writeFollowUp } from './order-write.ts';
 
 export interface RoundFollowUp {
   readonly kind: 'gate' | 'refused' | 'verified';
