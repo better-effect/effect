@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T202914Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 4 for #3199 resolves the two chooser conflicts in the trial patches, retains main's category verdict rules and the branch's contributor checks, and specifies the verified-plan parser fix. GREEN moves refusal helpers for EA-04. The plan includes refreshed trial results and answers the round 3 finding.",
+  "verification": "Read #3199, plan review round 3, PR #5960 at 7d9816ae28, the branch diff, and scratch main 100dd50f2b52ecd50234ea52d3dce0cceaff9c5a. Compared choose.ts and choose-eligibility.ts with the branch, checked pick-markers.ts against planClaimBefore in contributors.ts, and read the six new category cases, EA-04 and DL-479/482/491/538. inputs/plan-base-check.txt exited 0 on the saved plan, noting both chooser files and the category spec. inputs/changed-lint.txt covered only pick-markers.ts. The director applied complete resolved patches on that main. inputs/test-report-r1.md shows RED 2/16 failed, exactly PHR-15 and PHR-16 with reversed exclusion results. inputs/test-report-r1-8.md shows GREEN 0 failures in 16, 57, 4, 32, 10, 13 and 13 cases (145 total). In inputs/target-runs/, r1-2-tools-changed-lint.log and r1-3-tools-changed-lint.log each report 12 files and 0 findings. r1-4-tools-pick-typecheck.log exited 0. r1-5-tools-pick-test.log reports 296 passes in 31 files, r1-6-zf-claims-test.log reports 735 passes and one todo in 77 files, and r1-7-tools-repo-checks-test.log reports 1112 passes in 148 files. The pushed head still has conflicts. These results cover the director's scratch trials.",
+  "effects": [
+    {"kind":"edit-issue-body","bodyFile":"bodies/plan.md"},
+    {"kind":"comment","on":"issue","marker":"none","bodyFile":"bodies/answers.md"},
+    {"kind":"comment","on":"issue","marker":"plan-ready","bodyFile":"bodies/plan-ready.md"},
+    {"kind":"swap-state-label","from":"plan","to":"plan-review","row":"plan-handoff"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
