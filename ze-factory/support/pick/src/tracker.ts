@@ -281,7 +281,8 @@ export function trackerDetails(
         ]),
         ([own, linked]) => {
           const joined: Comment[] & { incomplete?: true } = [...(own ?? []), ...(linked ?? [])];
-          if (own === undefined || linked === undefined) joined.incomplete = true;
+          if (own === undefined || linked === undefined)
+            Object.defineProperty(joined, 'incomplete', { value: true, enumerable: false });
           return joined;
         },
       ),
