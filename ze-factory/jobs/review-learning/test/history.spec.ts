@@ -220,6 +220,7 @@ describe('target-only changes', () => {
     });
     const { ports, pass, tracker } = kit;
     let closed = false;
+    let changedAt = before;
     const git = fakeGit({
       files: { [`${ports.state().baseRef}:${ports.setup.config.processFolder}/author.md`]: 'old' },
     });
@@ -233,7 +234,7 @@ describe('target-only changes', () => {
               number,
               kind: number === 17 ? ('Issue' as const) : ('PullRequest' as const),
               state: closed && number === 17 ? ('CLOSED' as const) : ('OPEN' as const),
-              updatedAt: before,
+              updatedAt: changedAt,
             })),
           ),
         ),
@@ -259,12 +260,33 @@ describe('target-only changes', () => {
     expect(JSON.stringify(seed)).toContain('1 confirmed issue targets, 1 pull references');
     await report();
     expect(await prepare(0)).toMatchObject({ value: { kind: 'done' } });
+    changedAt = isoOf(SAMPLE_TIME);
     expect(await prepare(1)).toMatchObject({ value: { kind: 'done' } });
     closed = true;
     await kit.clock.advance(2000);
-    expect(await prepare(2)).toMatchObject({ value: { kind: 'ask-model' } });
+    const review = await prepare(2);
+    expect(review).toMatchObject({
+      value: {
+        kind: 'ask-model',
+        inputs: [
+          {
+            value: {
+              targets: [
+                { number: 17, state: 'CLOSED', previous: 'OPEN', origins: [{ url: first.url }] },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    closed = false;
+    expect(await prepare(2)).toEqual(review);
     await report();
     expect(await prepare(2)).toMatchObject({ value: { kind: 'done' } });
+    await kit.clock.advance(1000);
+    expect(await prepare(3)).toMatchObject({ value: { kind: 'ask-model' } });
+    await report();
     expect(await prepare(3)).toMatchObject({ value: { kind: 'done' } });
+    expect(await prepare(4)).toMatchObject({ value: { kind: 'done' } });
   });
 });

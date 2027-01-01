@@ -32,7 +32,7 @@ function marker(c: TrackerComment, revision: string, since: string) {
   return {
     stamps: parts
       .filter((line) => line.startsWith('Targets '))
-      .flatMap((line) => line.slice(8).split(' ')),
+      .flatMap((line) => line.slice(8).split(' ').filter(Boolean)),
     kind: fields[1],
     until,
     key: String(fields[5]),
@@ -81,6 +81,7 @@ export function windowOf(
   start: string,
   now: number,
 ): Window & {
+  readonly frozen: readonly string[] | undefined;
   readonly targets: ReadonlyMap<number, string>;
   readonly reports: ReadonlyMap<string, number>;
 } {
@@ -108,6 +109,7 @@ export function windowOf(
     until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
     threads,
     targets,
+    frozen: [...pending.values()].at(-1)?.stamps,
     reports,
     pending: pending.size > 0,
   };

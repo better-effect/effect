@@ -1,4 +1,4 @@
-import { inspectTargets, stamp, targetCounts } from './targets.ts';
+import { inspectTargets, targetCounts } from './targets.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
@@ -41,30 +41,25 @@ function learn(
     const changed = await ctx.use(tracker.changedComments(isoOf(Date.parse(since) - 1000)));
     const rows = inWindow(changed, setup.repository, window, tracking);
     if (Date.parse(until) <= Date.parse(since)) return quiet(coverage(rows));
-    const { inspected, changed: updates } = await ctx.use(
-      inspectTargets(ports, rows, window.targets, pass.mayGoOn),
-    );
-    const empty = rows.length + updates.length === 0;
+    const { inspected, stamps } = await ctx.use(inspectTargets(ports, rows, window, pass.mayGoOn));
+    const empty = rows.length + inspected.length === 0;
     if (empty && !pending) return quiet(coverage(rows));
+    const inputs = [...rows, ...inspected.flatMap((t) => t.origins)];
     const archive = ports.initialOrders
-      ? await ctx.use(ports.initialOrders(new Set(rows.map((r) => r.source)), pass.mayGoOn))
+      ? await ctx.use(ports.initialOrders(new Set(inputs.map((r) => r.source)), pass.mayGoOn))
       : [];
-    const orders = earlierOrders(archive, rows);
+    const orders = earlierOrders(archive, inputs);
     const key = digest([revision, since, until, rows, orders, inspected]);
     const header = `LEARNING WINDOW ${revision} ${since} ${until} ${key}`;
     const touched = [...new Set(rows.flatMap((r) => [r.source, ...r.targets]))];
-    const summary = [
-      coverage(rows),
-      targetCounts(rows, inspected),
-      `${String(updates.length)} target changes`,
-    ].join(', ');
+    const summary = targetCounts(rows, inspected);
     if (!pass.mayGoOn()) return quiet('Lease ended before publication');
 
     await ctx.use(
       sayOnce(ports, {
         item: tracking,
         firstLine: header,
-        lines: [summary, `Threads ${touched.join(' ')}`, `Targets ${updates.map(stamp).join(' ')}`],
+        lines: [summary, `Threads ${touched.join(' ')}`, `Targets ${stamps.join(' ')}`],
       }),
     );
     if (!pass.mayGoOn()) return quiet('Lease ended after collecting evidence');
