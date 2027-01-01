@@ -39,7 +39,11 @@ function quorumCandidate(issue: BoardIssue, now: number): boolean {
     now - Date.parse(issue.createdAt) >= 86400000
   );
 }
-function quorumOf(issue: BoardIssue, comments: readonly TrackerComment[]): Quorum {
+function quorumOf(
+  issue: BoardIssue,
+  comments: readonly TrackerComment[],
+  store: QuestionsStore,
+): Quorum {
   const latest = comments
     .filter((c) => c.trusted && c.body.startsWith('QUORUM '))
     .toSorted((a, b) => {
@@ -51,25 +55,26 @@ function quorumOf(issue: BoardIssue, comments: readonly TrackerComment[]): Quoru
     id: latest?.id ?? 0,
     at: latest === undefined ? 0 : Date.parse(touchedAt(latest)),
     needsPerson:
-      protectedText(issue, comments, questionFactsOf(comments).asks) || hasOwnQuestion(comments),
+      protectedText(issue, comments, questionFactsOf(comments).asks) ||
+      hasOwnQuestion(comments, issue.number, store.read),
   };
 }
 function readQuorum(
   ports: JobPassPorts,
   pass: JobPass,
   issues: readonly BoardIssue[],
-  prior: Readonly<Record<string, Quorum>>,
+  store: QuestionsStore,
 ): Op<ReadonlyMap<number, Quorum>> {
   return op('questions-quorum')(async (ctx) => {
     const result = new Map<number, Quorum>();
     for (const issue of issues) {
       if (!quorumCandidate(issue, ports.clock.now())) continue;
-      const saved = prior[String(issue.number)];
+      const saved = store.quorum?.[String(issue.number)];
       if (saved !== undefined && saved.u === issue.updatedAt) result.set(issue.number, saved);
       else {
         if (!pass.mayGoOn()) break;
         const read = await ctx.use(attempt(mayOf(ports.tracker).comments(issue.number)));
-        if (read.kind === 'ok') result.set(issue.number, quorumOf(issue, read.value));
+        if (read.kind === 'ok') result.set(issue.number, quorumOf(issue, read.value, store));
       }
     }
     return result;
@@ -175,7 +180,7 @@ export function askModel(ports: JobPassPorts, pass: JobPass, done: Done): Op<Pas
     const gates = localGatesOf(ports);
     const store = storeOf(await ctx.use(ports.store.read()));
     const quorum = await ctx.use(
-      readQuorum(ports, pass, pages.quorum === undefined ? [] : issues, store.quorum ?? {}),
+      readQuorum(ports, pass, pages.quorum === undefined ? [] : issues, store),
     );
     const available = modelItemsOf({
       issues,

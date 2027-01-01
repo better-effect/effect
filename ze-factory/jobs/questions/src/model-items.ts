@@ -5,6 +5,7 @@ import { PROTECTED } from './free-verdict.ts';
 import { KINDS } from './options.ts';
 import type { ModelItemKind, Pages } from './options.ts';
 import type { WaitFacts } from './waits.ts';
+import { wasAskedByJob } from './model-facts.ts';
 import type { OpenQuestion } from './model-facts.ts';
 import type { ModelStore, Quorum } from './model-store.ts';
 export interface FoundItem {
@@ -25,7 +26,7 @@ interface Input {
   readonly pages: Pages;
   readonly now: number;
 }
-export function itemKeyOf(kind: ModelItemKind | 'own', n: number, q?: OpenQuestion): string {
+function itemKeyOf(kind: ModelItemKind, n: number, q?: OpenQuestion): string {
   return `${kind}:${String(n)}${q === undefined ? '' : `:Q${q.id}`}`;
 }
 function found(
@@ -42,7 +43,7 @@ function found(
   return { issue, kind, key, page, hash, ...(question === undefined ? {} : { question }) };
 }
 function allowed(issue: BoardIssue, question: OpenQuestion, store: ModelStore): boolean {
-  return !question.isOwn && store.read?.[itemKeyOf('own', issue.number, question)] !== question.at;
+  return !question.isOwn && !wasAskedByJob(store.read, issue.number, question);
 }
 function unseen(entry: FoundItem, store: ModelStore): boolean {
   return store.read?.[entry.key] !== entry.hash && store.stuck?.[entry.key] !== entry.hash;

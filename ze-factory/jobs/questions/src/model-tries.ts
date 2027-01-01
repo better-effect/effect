@@ -3,7 +3,7 @@ import type { WaitFacts } from './waits.ts';
 import type { QueueNotice } from './queue-body.ts';
 import type { QuestionsStore } from './store.ts';
 import type { ModelStore } from './model-store.ts';
-import { itemKeyOf } from './model-items.ts';
+import { ownKey, wasAskedByJob } from './model-facts.ts';
 import type { FoundItem } from './model-items.ts';
 const ITEMS_PER_PASS = 10;
 const TRIES_MAX = 3;
@@ -18,13 +18,9 @@ function remaining<T>(
 }
 function ownOf(read: Record<string, string>, waits: readonly WaitFacts[]): void {
   for (const wait of waits) {
-    const span = read[itemKeyOf('own', wait.number)];
-    if (span === undefined) continue;
-    const [start, end] = span.split(':').map(Number);
-    if (start === undefined || end === undefined) continue;
     for (const question of wait.model?.questions ?? []) {
-      const at = Date.parse(question.at);
-      if (at >= start && at <= end) read[itemKeyOf('own', wait.number, question)] = question.at;
+      if (wasAskedByJob(read, wait.number, question))
+        read[ownKey(wait.number, question.id)] = question.at;
     }
   }
 }
@@ -42,7 +38,7 @@ export function afterModelPass(
   const stuck = new Map(Object.entries(remaining(held, open)));
   if (sent !== undefined) {
     for (const [key, hash] of Object.entries(remaining(sent.items, open))) {
-      read[itemKeyOf('own', numberOf(key))] = `${String(sent.startedAt)}:${String(sent.endsAt)}`;
+      read[ownKey(numberOf(key))] = `${String(sent.startedAt)}:${String(sent.endsAt)}`;
       const prior = tries.get(key);
       const count = prior?.hash === hash ? prior.count + 1 : 1;
       if (completed) {

@@ -61,12 +61,33 @@ function own(ask: AskFacts, comments: readonly TrackerComment[]): boolean {
       .some((line) => line.trim() === OWN_ASK)
   );
 }
-export function hasOwnQuestion(comments: readonly TrackerComment[]): boolean {
+type Read = Readonly<Record<string, string>> | undefined;
+export function ownKey(n: number, id?: string): string {
+  return `own:${String(n)}${id === undefined ? '' : `:Q${id}`}`;
+}
+export function wasAskedByJob(
+  read: Read,
+  n: number,
+  question: Pick<AskFacts, 'id' | 'at'>,
+): boolean {
+  if (question.id === undefined) return false;
+  if (read?.[ownKey(n, question.id)] === question.at) return true;
+  const span = read?.[ownKey(n)];
+  if (span === undefined) return false;
+  const [start, end] = span.split(':').map(Number);
+  const at = Date.parse(question.at);
+  return start !== undefined && end !== undefined && at >= start && at <= end;
+}
+export function hasOwnQuestion(
+  comments: readonly TrackerComment[],
+  n: number,
+  read: Read,
+): boolean {
   const newest = new Map<string, AskFacts>();
   for (const ask of asksLeftOf(comments, -Infinity)) {
     if (ask.kind === 'question') newest.set(ask.id ?? ask.url, ask);
   }
-  return [...newest.values()].some((ask) => own(ask, comments));
+  return [...newest.values()].some((ask) => own(ask, comments) || wasAskedByJob(read, n, ask));
 }
 export function modelFactsOf(seen: Seen): { readonly model: ModelFacts; readonly cause?: string } {
   const { issue, comments, facts, asks, open } = seen;
