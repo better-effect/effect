@@ -32,7 +32,8 @@ export function plainText(text: string, max: number): string {
     .replaceAll(/[[\]`]/gu, '')
     .replaceAll(/\s+/gu, ' ')
     .trim()
-    .slice(0, max);
+    .slice(0, max)
+    .toWellFormed();
 }
 
 const plainEnds = (body: string): string => body.replaceAll('\r\n', '\n').trimEnd();

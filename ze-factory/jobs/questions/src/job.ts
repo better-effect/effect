@@ -12,6 +12,9 @@ import { storeOf } from './store.ts';
 import { inputOf, readWaits } from './waits.ts';
 import type { WaitFacts } from './waits.ts';
 
+const GITHUB_BODY_MAX = 65_536;
+const TOO_LONG =
+  'queue not written: the text in it that is not from the job is too long, so make it shorter';
 export const FREE_RIGHT = 'take-wait-off';
 
 function current(ports: JobPassPorts, n: number): Op<FreeVerdict | undefined, TrackerError> {
@@ -61,6 +64,7 @@ function writeQueue(ports: JobPassPorts, waits: readonly WaitFacts[]): Op<string
     const build = (at: string): string => queueBodyOf({ at, waits, gates, old });
     if (sameQueue(old, build)) return 'queue unchanged';
     const body = build(isoOf(ports.clock.now()));
+    if (body.length > GITHUB_BODY_MAX) return TOO_LONG;
     await ctx.use(ports.tracker.editIssueBody(questionQueue, body));
     return 'queue written';
   });

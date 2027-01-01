@@ -97,6 +97,7 @@ describe('trusted questions and their replies', () => {
   });
   it('[QLF-07] reads the number in or directly after the answer header', () => {
     const own = [
+      'ANSWER (owner, 27 Dec): **Q46: A.** Q47 follows.',
       'ANSWER Q46 (owner, x): A',
       'ANSWER (owner, Q46, x): A',
       'ANSWER (Q46, owner, x): A',
