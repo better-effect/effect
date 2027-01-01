@@ -35,7 +35,7 @@ export interface DatabaseFailureJSON<Tag extends string> {
   readonly constraint?: string;
 }
 
-/** How `toDatabaseFailure` reads a lost connection and the `commitSent` option (default: `false`). @see https://better-effect.dev/api/sql-pg/ClassifyOptions */
+/** The `commitSent` option (default: `false`) tells `toDatabaseFailure` whether COMMIT was sent before a lost connection. @see https://better-effect.dev/api/sql-pg/ClassifyOptions */
 export interface ClassifyOptions {
   readonly commitSent?: boolean;
 }

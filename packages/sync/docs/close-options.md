@@ -1,6 +1,6 @@
 # CloseOptions
 
-An optional close reason and the `discard` option (default: `false`) for queued items.
+An optional close reason and the `discard` option (default: `false`) for dropping queued items.
 
 ```dts
 export interface CloseOptions {

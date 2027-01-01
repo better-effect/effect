@@ -16,10 +16,10 @@ const DEFAULT_FALSE_MESSAGE = 'State the default in the doc comment: Default `fa
 const DEFAULT_TRUE_MESSAGE =
   'The option defaults to `true`, so omission enables it (PC-023). Name the opt-in behaviour. Use `false` as its default.';
 const DEFAULT_PREFIX =
-  /\bdefaults?(?:\s+to)?\s*:?[\t ]*(?<value>`[^`]*`|true|false|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)(?![\w$-])/giu;
+  /\b(?:defaults?\s+to\s+|default(?:\s*:\s*|\s+))(?<value>`[^`\r\n]*`|true|false|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)(?![\w$-])/giu;
 const DEFAULT_POSTFIX =
   /(?<value>`[^`]*`|true|false|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(\s*default(?:\s*,[^)]*)?\s*\)/giu;
-const OWNER_DEFAULT = /`(?<key>[^`]+)`\s+(?:option\s+)?\(\s*default\s*:\s*(?<value>[^)]*)\)/giu;
+const OWNER_DEFAULT = /`(?<key>[^`]+)`(?:\s+option)?\s*\(\s*default\s*:\s*(?<value>[^)]*)\)/giu;
 const OPTIONS_PARAMETER = 'options';
 const UN_PREFIX = 'un';
 const CAMEL_BOUNDARY = /(?=[A-Z])/u;
@@ -263,10 +263,6 @@ function literalBoolean(checker: ts.TypeChecker, type: ts.Type): boolean | undef
   return text === 'true' ? true : undefined;
 }
 
-function booleanValue(checker: ts.TypeChecker, type: ts.Type): boolean | undefined {
-  return literalBoolean(checker, type);
-}
-
 function referenceSymbol(
   checker: ts.TypeChecker,
   declaration: ts.Declaration,
@@ -307,7 +303,7 @@ function optionValue(
   const symbol = referenceSymbol(checker, declaration, first);
   if (symbol === undefined) return undefined;
   const type = referenceType(checker, declaration, symbol, rest);
-  return type === undefined ? undefined : booleanValue(checker, type);
+  return type === undefined ? undefined : literalBoolean(checker, type);
 }
 
 function documentedValues(text: string): readonly string[] {
@@ -325,12 +321,7 @@ function docText(node: ts.Node): string {
   return ts
     .getJSDocCommentsAndTags(node)
     .filter(ts.isJSDoc)
-    .map((doc) =>
-      doc
-        .getText()
-        .replace(/^\/\*\*/u, '')
-        .replace(/\*\/$/u, ''),
-    )
+    .map((doc) => ts.getTextOfJSDocComment(doc.comment) ?? '')
     .join('\n');
 }
 

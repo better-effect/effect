@@ -1,6 +1,6 @@
 import { onAborted } from '@better-effect/kernel/internal';
 
-/** The `startOpen` option (default: `false`) of `gate`. @see https://better-effect.dev/api/sync/GateOptions */
+/** The `startOpen` option (default: `false`) controls whether `gate` starts open. @see https://better-effect.dev/api/sync/GateOptions */
 export interface GateOptions {
   readonly startOpen?: boolean;
 }

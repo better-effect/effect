@@ -47,7 +47,7 @@ export interface ChannelOptions {
 }
 
 /**
- * An optional close reason and the `discard` option (default: `false`) for queued items.
+ * An optional close reason and the `discard` option (default: `false`) for dropping queued items.
  *
  * @see https://better-effect.dev/api/sync/CloseOptions
  */

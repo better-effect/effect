@@ -1,6 +1,6 @@
 # GateOptions
 
-The `startOpen` option (default: `false`) of `gate`.
+The `startOpen` option (default: `false`) controls whether `gate` starts open.
 
 ```dts
 export interface GateOptions {

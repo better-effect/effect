@@ -67,7 +67,7 @@ export interface Issue {
 }
 
 /**
- * The options of `formatIssues`: the `includeInput` option (default: `false`) controls whether each line shows the found value.
+ * The `includeInput` option (default: `false`) tells `formatIssues` to include the input value in each line.
  * @see https://better-effect.dev/api/schema/FormatIssuesOptions
  */
 export type FormatIssuesOptions =
@@ -81,7 +81,7 @@ export type FormatIssuesOptions =
 export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';
 
 /**
- * The options of `jsonSchema`: the target draft and the `strict` option (default: `false`) for throwing on a failed conversion.
+ * The target draft and the `strict` option (default: `false`) that makes `jsonSchema` throw on a failed conversion.
  * @see https://better-effect.dev/api/schema/JSONSchemaOptions
  */
 export interface JSONSchemaOptions {

@@ -1,6 +1,6 @@
 # RaceOptions
 
-The `startLazily` option (default: `false`).
+The `startLazily` option (default: `false`) controls when `race` starts work.
 
 ```dts
 export interface RaceOptions {

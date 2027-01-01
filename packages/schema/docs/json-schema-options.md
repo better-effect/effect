@@ -1,6 +1,6 @@
 # JSONSchemaOptions
 
-The options of `jsonSchema`: the target draft and the `strict` option (default: `false`) for throwing on a failed conversion.
+The target draft and the `strict` option (default: `false`) that makes `jsonSchema` throw on a failed conversion.
 
 ```dts
 export interface JSONSchemaOptions {
