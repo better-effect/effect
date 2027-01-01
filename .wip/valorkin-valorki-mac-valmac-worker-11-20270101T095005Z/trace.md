@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-11 model=gpt-6-luna run=valorkin/valorki-mac/valmac-worker-11@20270101T095005Z outcome=blocked off-path=0 tokens=400003 tokens-in=33635 tokens-cached=359545 tokens-out=6823 cost=0.0106 price=2026-12-24 usage=reported issue=2755 stage=green round=3 harness=codex stage-since=2027-01-01T09:47:18Z claimed=2027-01-01T09:50:13Z ended=2027-01-01T09:53:52Z agent-s=109 gates-s=0 heavy-wait-s=0 class=model-reported gate=none
+read: tasks/work-a-work-order.md responsibilities/work/read-your-work-order.md responsibilities/any-stage/answer-review-findings.md routes/when-you-need-a-decision.md responsibilities/work/write-the-result.md responsibilities/decide/file-a-model-decision.md common-knowledge/decisions/what-models-never-decide.md responsibilities/any-stage/ask-a-question.md common-knowledge/questions/question-format.md common-knowledge/pipeline/5w1h.md
+steps: claim-an-item:50,in-green:169
+self-check: clean
+cause: The requested STUBS=error pnpm check report for the reviewed head is absent, and no available run-target request can invoke the workspace command.
+summary: The review requires a workspace-wide check report that the worker request types cannot produce; asked the director to run it.

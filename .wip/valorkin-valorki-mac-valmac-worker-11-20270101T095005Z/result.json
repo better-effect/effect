@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20270101T095005Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "The review requires a workspace-wide check report that the worker request types cannot produce; asked the director to run it.",
+  "cause": "The requested STUBS=error pnpm check report for the reviewed head is absent, and no available run-target request can invoke the workspace command.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 2755,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/routes/when-you-need-a-decision.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/responsibilities/decide/file-a-model-decision.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
