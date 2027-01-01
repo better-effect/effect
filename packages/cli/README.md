@@ -138,6 +138,7 @@ The `N of M files still use Effect` count is the number of files that import Eff
 
 The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, no `.d.ts`, no `node_modules`, `dist`, `build`, `out`, `coverage`, `be-migration`, `out-tsc` or `*.be-probe.ts`). It reads `from 'effect'`, `import('effect')`, `require('effect')` and the `effect/*` and `@effect/*` forms. Registry forms such as `npm:effect@4/Schedule` and `jsr:@effect/platform@^4/Http` are also recognized. Limits:
 
+- An Effect import written as text inside a comment or a string literal does not count.
 - A file in a skipped folder is not scanned, although the lint run may still read it.
 - An import that the pattern cannot see, such as a computed `require`, does not count.
 

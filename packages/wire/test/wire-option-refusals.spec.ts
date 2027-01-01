@@ -65,7 +65,7 @@ describe('wire/option-refusals', () => {
     }
   });
 
-  it('[DL-388] an object whose toString and Symbol.toPrimitive throw shows only object and neither method runs', () => {
+  it('[DL-388] an object with a toString and a Symbol.toPrimitive shows only object and neither method runs', () => {
     const { factories } = plain();
     let ran = 0;
     const hostile = {
