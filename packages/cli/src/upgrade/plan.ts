@@ -177,11 +177,37 @@ function removedPackages(
 }
 
 function generatedOf(generated: MigrationReport['generated']): PlanOutput['generated'] {
+  const policies = generated.policies;
   const paths = {
     airlocks: [...generated.airlocks].toSorted(compare),
     helpers: [...generated.helpers].toSorted(compare),
   };
-  return generated.policies === undefined ? paths : { ...paths, policies: generated.policies };
+  return policies === undefined ? paths : { ...paths, policies };
+}
+
+function count(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError(`Invalid report count: ${field}`);
+  }
+  return value;
+}
+
+function countsOf<T extends string>(
+  source: Readonly<Record<T, number>>,
+  fields: readonly T[],
+  label: string,
+): Readonly<Record<T, number>> {
+  const counts = {} as Record<T, number>;
+  for (const field of fields) counts[field] = count(source[field], `${label}.${field}`);
+  return counts;
+}
+
+function groupCountsOf(source: Readonly<Record<string, number>>): Readonly<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const [field, value] of Object.entries(source)) {
+    counts[field] = count(value, `groups.${field}`);
+  }
+  return counts;
 }
 
 function outputOf(
@@ -189,21 +215,26 @@ function outputOf(
   report: MigrationReport,
   notes: readonly string[],
 ): PlanOutput {
+  const summary = report.summary;
+  const total = count(summary.sites, 'sites');
+  const byOutcome = countsOf(summary.byOutcome, OUTCOMES, 'byOutcome');
+  const groups = groupCountsOf(summary.byGroup);
+  const generated = generatedOf(report.generated);
   return {
     files,
-    sites: { total: report.summary.sites, byOutcome: report.summary.byOutcome },
-    groups: report.summary.byGroup,
+    sites: { total, byOutcome },
+    groups,
     packages: {
       added: addedPackages(report.dependencies.added),
       removed: removedPackages(report.dependencies.removed),
     },
-    generated: generatedOf(report.generated),
+    generated,
     notes,
   };
 }
 
 function changesGitignore(files: readonly PlanFile[]): boolean {
-  return files.some((row) => row.file === '.gitignore' && row.change !== 'removed');
+  return files.some((row) => row.file === '.gitignore');
 }
 
 function planNotes(
@@ -284,10 +315,10 @@ const emptyCheck: UpgradeStages['check'] = async () =>
   });
 
 function capturingWrite(
-  options: UpgradeOptions,
+  stages: Partial<UpgradeStages>,
   captured: CapturedReport,
 ): UpgradeStages['writeReport'] {
-  const delegate = options.stages?.writeReport ?? DEFAULT_STAGES.writeReport;
+  const delegate = stages.writeReport ?? DEFAULT_STAGES.writeReport;
   return async (dir, report, ports, scrub) => {
     captured.report = report;
     return delegate(dir, report, ports, scrub);
@@ -296,6 +327,7 @@ function capturingWrite(
 
 function copyOptions(
   options: UpgradeOptions,
+  stages: Partial<UpgradeStages>,
   root: string,
   format: 'text' | 'json',
   writeReport: UpgradeStages['writeReport'],
@@ -307,7 +339,7 @@ function copyOptions(
     install: false,
     bench: false,
     reportDir: REPORT_DIR,
-    stages: { ...options.stages, repair: emptyRepair, check: emptyCheck, writeReport },
+    stages: { ...stages, repair: emptyRepair, check: emptyCheck, writeReport },
   };
 }
 
@@ -362,10 +394,11 @@ const planInWorkspace = (
     const before = await ctx.use(readTree(workspace.root, workspace.ports.fs, signal));
     if (!isTree(before)) return before;
     const captured: CapturedReport = {};
+    const stages = options.stages ?? {};
     const finished = await ctx.use(
       settle(
         upgradeOutcome(
-          copyOptions(options, workspace.root, format, capturingWrite(options, captured)),
+          copyOptions(options, stages, workspace.root, format, capturingWrite(stages, captured)),
           workspace.ports,
           context,
         ),
@@ -387,24 +420,32 @@ export const runPlan = (
   context?: RunContext,
 ): Op<PlanResult> =>
   op('runPlan')(async (ctx): Promise<PlanResult> => {
-    const signal = context?.signal;
-    checkSignal(signal);
-    const saved = { ...options };
-    const acquired = await ctx.use(
-      settle(
-        op('acquirePlanWorkspace')(async () => acquirePlanWorkspace(saved.cwd, ports, context)),
-      ),
-    );
-    if (acquired.kind !== 'ok') return copyFailure(signal, causeOf(acquired));
+    let signal: AbortSignal | undefined;
     const settled = await ctx.use(
       settle(
-        op('settlePlanWorkspace')(async (inner) => {
-          await using workspace = acquired.value;
-          return await inner.use(planInWorkspace(workspace, saved, format, context));
+        op('settlePlanWorkspace')(async (inner): Promise<PlanResult> => {
+          signal = context?.signal;
+          const clock = context?.clock;
+          const fields: Record<string, unknown> = {};
+          if (context !== undefined) {
+            for (const key of Object.keys(context)) {
+              if (key !== 'signal' && key !== 'clock') fields[key] = Reflect.get(context, key);
+            }
+          }
+          const savedContext =
+            context === undefined ? undefined : ({ ...fields, signal, clock } as RunContext);
+          const snapshot = { ...options };
+          const stages = { ...snapshot.stages };
+          const saved = { ...snapshot, stages };
+          checkSignal(signal);
+          const workspace = await acquirePlanWorkspace(saved.cwd, ports, savedContext);
+          await using ownedWorkspace = workspace;
+          checkSignal(signal);
+          return await inner.use(planInWorkspace(ownedWorkspace, saved, format, savedContext));
         }),
       ),
     );
     checkSignal(signal);
-    if (settled.kind !== 'ok') return panic(causeOf(settled));
+    if (settled.kind !== 'ok') return copyFailure(signal, causeOf(settled));
     return settled.value;
   });
