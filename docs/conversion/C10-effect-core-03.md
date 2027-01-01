@@ -975,7 +975,7 @@ Package fate: see package summary
 | `getSuccess` | const | `platform` | `r.kind === 'ok' ? r.value : undefined` | `Result` from `@better-effect/core` is a plain union |
 | `getFailure` | const | `platform` | `r.kind === 'ok' ? undefined : r.error` | Same |
 | `getOrElse` | const | `platform` | `x ?? fallback` | Nullish coalescing; lazy on the right-hand side already |
-| `orElse` | const | `platform` | `x ?? other()` | Same operator |
+| `orElse` | const | `platform` | `value !== undefined ? value : other()` | Calls other once only for absence and keeps a present null. Use `??` only when present null is impossible; with tags, use `value.kind === 'some' ? value : other()`. |
 | `orElseSome` | const | `platform` | `x ?? fallback` | Same operator |
 | `orElseResult` | const | `platform` | `x !== undefined ? { from: 'first', value: x } : y !== undefined ? { from: 'second', value: y } : undefined` | Say which source won with a field you name |
 | `firstSomeOf` | const | `platform` | `xs.find((x) => x !== undefined)`, or `a ?? b ?? c` | `find` |
@@ -993,13 +993,13 @@ Package fate: see package summary
 | `asVoid` | const | `platform` | `x !== undefined` if presence matters, else nothing | No unit value to produce |
 | `void` | re-export | `platform` | `undefined` | There is no "some of nothing"; use `true` if you need a present marker |
 | `flatMap` | const | `platform` | `x === undefined ? undefined : f(x)` | Same as `map`: `T \| undefined` does not nest |
-| `andThen` | const | `platform` | `x === undefined ? undefined : f(x)` | Same |
+| `andThen` | const | `platform` | `value === undefined ? undefined : next(value)` | An Option callback forwards its result (flatMap); a value callback wraps it (map). With tags, skip on `none`; for `some`, return `next(value.value)` or `{ kind: 'some' as const, value: next(value.value) }`. A direct argument follows the same distinction. |
 | `flatMapNullishOr` | const | `platform` | `x?.address?.city ?? undefined` | Optional chaining |
 | `flatten` | const | `platform` | `x` | `T \| undefined \| undefined` is `T \| undefined` |
 | `zipRight` | const | `platform` | `a === undefined ? undefined : b` | Conditional |
 | `zipLeft` | const | `platform` | `b === undefined ? undefined : a` | Conditional |
 | `composeK` | const | `platform` | `(a: A) => { const b = f(a); return b === undefined ? undefined : g(b); }` | Function composition with a check |
-| `tap` | const | `platform` | `if (x !== undefined) log(x);` | Statement |
+| `tap` | const | `platform` | `value === undefined \|\| check(value) === undefined ? undefined : value` | Calls check once only when present; callback absence propagates, while false or zero keeps value. With tags, return `none` when value is `none` or the callback result is `none`; otherwise return value. |
 | `product` | const | `platform` | `a !== undefined && b !== undefined ? ([a, b] as const) : undefined` | Both or nothing |
 | `productMany` | const | `platform` | `xs.every((x) => x !== undefined) ? xs : undefined` | `every` narrows with a type guard predicate |
 | `all` | const | `platform` | `xs.includes(undefined) ? undefined : (xs as T[])`; for a struct: check each field, then build the object | All or nothing |
@@ -1045,7 +1045,7 @@ Package fate: see package summary
 - `Option.getSuccess` → `r.kind === 'ok' ? r.value : undefined`
 - `Option.getFailure` → `r.kind === 'ok' ? undefined : r.error`
 - `Option.getOrElse` → `x ?? fallback`
-- `Option.orElse` → `x ?? other()`
+- `Option.orElse` → `value !== undefined ? value : other()` (keeps a present `null`; calls the fallback only for absence)
 - `Option.orElseSome` → `x ?? fallback`
 - `Option.orElseResult` → `x !== undefined ? { from: 'first', value: x } : y !== undefined ? { from: 'second', value: y } : undefined`
 - `Option.firstSomeOf` → `xs.find((x) => x !== undefined)`, or `a ?? b ?? c`
@@ -1063,13 +1063,13 @@ Package fate: see package summary
 - `Option.asVoid` → `x !== undefined` if presence matters, else nothing
 - `Option.void` → `undefined`
 - `Option.flatMap` → `x === undefined ? undefined : f(x)`
-- `Option.andThen` → `x === undefined ? undefined : f(x)`
+- `Option.andThen` → `value === undefined ? undefined : next(value)` (forward an Option result; wrap a plain value as present)
 - `Option.flatMapNullishOr` → `x?.address?.city ?? undefined`
 - `Option.flatten` → `x`
 - `Option.zipRight` → `a === undefined ? undefined : b`
 - `Option.zipLeft` → `b === undefined ? undefined : a`
 - `Option.composeK` → `(a: A) => { const b = f(a); return b === undefined ? undefined : g(b); }`
-- `Option.tap` → `if (x !== undefined) log(x);`
+- `Option.tap` → `value === undefined || check(value) === undefined ? undefined : value` (propagates callback absence; keeps a present false or zero)
 - `Option.product` → `a !== undefined && b !== undefined ? ([a, b] as const) : undefined`
 - `Option.productMany` → `xs.every((x) => x !== undefined) ? xs : undefined`
 - `Option.all` → `xs.includes(undefined) ? undefined : (xs as T[])`; for a struct: check each field, then build the object
