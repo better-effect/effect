@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { unreachable } from '@better-effect/core';
+import { ok, unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import type { PackageOptions, WorkspaceLayout } from '../src/index.ts';
-import { main, renderPackage } from '../src/index.ts';
+import { main, parseArgs, renderPackage } from '../src/index.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 type FlagPair = readonly [flag: string, value: string];
@@ -372,15 +372,130 @@ describe('new-package', () => {
     expect(result.text).toContain('unknown peer');
   });
 
-  it('[NP-15] [regression] an unknown argument and a flag without a value are usage errors', async () => {
+  it("[NP-15] an unknown option is a usage error with Node's diagnostic and writes nothing", async () => {
     const tmp = makeWorkspace();
-    const unknown = await run(tmp, ['--name', 'demo', '--kind', 'core', '--bogus']);
-    expect(unknown.code).toBe(2);
-    expect(unknown.text).toContain('unknown argument --bogus');
-    const missing = await run(tmp, ['--name', 'demo', '--kind']);
-    expect(missing.code).toBe(2);
-    expect(missing.text).toContain('missing value for --kind');
+    const result = await run(tmp, ['--name', 'demo', '--kind', 'core', '--bogus']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("Unknown option '--bogus'");
     expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+  });
+
+  it("[NP-2679-1] an option without its value is a usage error with Node's diagnostic and writes nothing", async () => {
+    const tmp = makeWorkspace();
+    const result = await run(tmp, ['--name', 'demo', '--kind']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("Option '--kind <value>' argument missing");
+    expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+  });
+
+  it('[NP-2679-2] separate and inline values keep their spaces, equals signs and CRLF', () => {
+    const layout: WorkspaceLayout = {
+      packagesFolder: 'my packages',
+      sizeCheckScript: 'my tools/size=check.ts',
+      apiReportScript: 'my tools/api=report.ts',
+      distScanScript: 'my tools/dist=scan.ts',
+      loweredUsingFile: 'my tools/lowered=using.json',
+    };
+    const pairs: readonly FlagPair[] = [
+      ['--packages', layout.packagesFolder],
+      ['--size-check', layout.sizeCheckScript],
+      ['--api-report', layout.apiReportScript],
+      ['--dist-scan', layout.distScanScript],
+      ['--lowered-using', layout.loweredUsingFile],
+      ['--name', 'demo'],
+      ['--kind', 'package'],
+      ['--peer', 'core,schedule'],
+      ['--description', ' a = b=c\r\nsecond line '],
+    ];
+    const expected = ok({
+      name: 'demo',
+      kind: 'package',
+      peers: ['core', 'schedule'],
+      description: ' a = b=c\r\nsecond line ',
+      layout,
+      dryRun: false,
+    });
+    expect(parseArgs(pairs.flat())).toStrictEqual(expected);
+    expect(parseArgs(pairs.map(([flag, value]) => `${flag}=${value}`))).toStrictEqual(expected);
+  });
+
+  it('[NP-2679-3] a positional after the terminator is a usage error and writes nothing', async () => {
+    const tmp = makeWorkspace();
+    const result = await run(tmp, ['--name', 'demo', '--kind', 'core', '--', 'extra']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("Unexpected argument 'extra'");
+    expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+  });
+
+  it('[NP-2679-4] a description followed by the dry-run flag is refused before any write', async () => {
+    const tmp = makeWorkspace();
+    const result = await run(tmp, [
+      '--name',
+      'demo',
+      '--kind',
+      'core',
+      '--description',
+      '--dry-run',
+    ]);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("Option '--description' argument is ambiguous");
+    expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+  });
+
+  it('[NP-2679-5] the last value of a repeated package option wins', () => {
+    const parsed = parseArgs([
+      ...LAYOUT_ARGS,
+      '--name',
+      'first',
+      '--name=second',
+      '--kind=core',
+      '--kind=package',
+      '--peer=core',
+      '--peer=schedule',
+      '--description=First.',
+      '--description=Last.',
+    ]);
+    expect(parsed).toStrictEqual(
+      ok({
+        name: 'second',
+        kind: 'package',
+        peers: ['schedule'],
+        description: 'Last.',
+        layout: LAYOUT,
+        dryRun: false,
+      }),
+    );
+  });
+
+  it('[NP-2679-6] the package entry exports false as the dry-run default', async () => {
+    const entry: unknown = await import('../src/index.ts');
+    expect(entry).toHaveProperty('DEFAULT_DRY_RUN', false);
+  });
+
+  it('[NP-2679-7] a layout argument repeated inline prints the usage, writes nothing and exits 2', async () => {
+    const tmp = makeWorkspace();
+    const before = snapshot(tmp);
+    for (const [flag] of LAYOUT_PAIRS) {
+      const result = await run(tmp, [`${flag}=other`, '--name', 'demo', '--kind', 'core']);
+      expect(result.code, flag).toBe(2);
+      expect(result.text, flag).toBe(
+        'usage: new-package --packages <folder> --size-check <script> --api-report <script> --dist-scan <script> --lowered-using <file> --name <name> --kind <kind> [--peer <names>] [--description <text>] [--dry-run]',
+      );
+      expect(snapshot(tmp), flag).toStrictEqual(before);
+    }
+  });
+
+  it('[NP-2679-8] a trailing bare terminator is accepted', async () => {
+    const tmp = makeWorkspace();
+    const before = snapshot(tmp);
+    const result = await run(tmp, ['--name', 'demo', '--kind', 'core', '--dry-run', '--']);
+    expect(result.code).toBe(0);
+    expect(result.text).toBe(
+      renderPackage(options({ name: 'demo' }))
+        .map((file) => file.path)
+        .join('\n'),
+    );
+    expect(snapshot(tmp)).toStrictEqual(before);
   });
 
   it('[NP-16] a root tsconfig that is not a JSON object fails with a message and exit 1 (exceptional)', async () => {
