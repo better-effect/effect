@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T215622Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "send-a-decision-to-a-person",
+  "summary": "No pick. The question asks for a permission to run a script that writes repository files. Models never decide that (person-acts), and the permissions file reserves the approval for a person. The comment gives both options, what an approval must name, and the limit of 100 paths for one change, which the 176 files of the plan exceed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "models-disagree",
+      "bodyFile": "bodies/person.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+        "missing": "The list does not say which line a one-time permission for a worker or the director to run a script meets. Taken as person-acts, because a permission is its sample."
+      },
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/decide/pick-an-option.md",
+        "missing": "The work order says that the first result always holds a pick, and the step says to post no pick for a question that models never decide. The step was followed."
+      },
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/decide/pick-an-option.md",
+        "missing": "No file named the rule on who may run a script. Searched ai-sdlc and ze-factory and found roles-and-permissions.md and the path limit of the director."
+      }
+    ]
+  }
+}
