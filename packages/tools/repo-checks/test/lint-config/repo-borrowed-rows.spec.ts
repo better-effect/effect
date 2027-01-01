@@ -451,7 +451,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal.filter((setting) => setting.level === 'off')).toStrictEqual([]);
   });
 
-  it('[BR-1496-3] the unreachable spec resolves the same rules as its sibling, require-await included', async () => {
+  it('[BR-1496-3] [regression] the unreachable spec resolves the same rules as its sibling, require-await included', async () => {
     const target = await effectiveRules('eslint', UNREACHABLE_SPEC_FILE);
     const sibling = await effectiveRules('eslint', SIBLING_SPEC_FILE);
     expect(target[NO_RESTRICTED_SYNTAX]).toStrictEqual(sibling[NO_RESTRICTED_SYNTAX]);
