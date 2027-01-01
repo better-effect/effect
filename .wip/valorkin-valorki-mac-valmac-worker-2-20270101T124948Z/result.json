@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T124948Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan approved in round 1 with no critical finding. One follow-up issue holds two measured findings that are not critical: a fresh board bypasses the whole pick cache, and a green line is refused only to the newest test writer. Two notes on the plan text. The plan lists RED files, so the issue moves to red.",
+  "verification": "The request: no review line for a worker that wrote an earlier round, and the current stage label in the line. The plan meets the first part with a contributor check over all trusted markers, before the own-claim return and before categories and limits (criteria 1, 3, 4, 6), and the second part with a fresh board before the choice (criterion 2). Read on origin/main 320bebb39977: choose.ts, pick-markers.ts, tracker.ts, pick.ts, model.ts, cache.ts, issue-board.ts, choose-warm.ts, choose-started.ts, categories.ts, verdicts.ts, approved-open.ts, report.ts and index.ts of ze-factory/support/pick/src, and ze-factory/domain/eligibility/src/contributors.ts. inputs/plan-base-check.txt: exit code 0, no listed file changed in a way that the plan must follow. inputs/plan-proof.patch matches the file list, and inputs/plan-proof.md reports 14, 57, 4 and 13 cases with 0 failed at 36619b641bf7; the patch was not run again in this review. inputs/changed-lint.txt: 4 findings on main, each with a fix in the plan. inputs/test-report-r1.md, the throwaway spec of this review on origin/main: 4 cases, 2 failed. PRT-02 (2 comment reads, expected 1) and PRT-04 (an earlier test writer gets a green line) are the two findings of the follow-up issue. The controls PRT-01 and PRT-03 passed.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "picker-gaps",
+      "title": "fix(pick): keep the cache on a fresh board and refuse green to every test writer",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["priority:P2"],
+      "parent": 3199
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/claiming/what-you-may-work.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+        "missing": "which scope label a follow-up issue gets when its source issue has none"
+      }
+    ]
+  }
+}
