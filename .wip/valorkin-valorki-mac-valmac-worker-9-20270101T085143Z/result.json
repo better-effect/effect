@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T085143Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Record #255 as the blocker for #3033. Its current plan includes both defect classes, both @see blocks and both API pages. After it lands, check the resource page for an explanation of the never guard, the static then refusal and the runtime check for unions.",
+  "cause": "Open issue #255 and its PR #3014 supply the classes and overload that #3033 documents. Main still exposes the disposable Resource<T> API. Writing the new rules now would misdescribe the shipped API, and adding the classes here would exceed the documentation scope.",
+  "verification": "At origin/main 824057b9b8d8894123c85f845b6284367c6b42e5, packages/core/src/resource.ts and packages/core/docs/resource.md take Op<T, E, R> and return Op<Resource<T>, E, R>. Neither class appears in core or kernel, and packages/kernel/src/resource-outside-op.ts and both class pages are absent. inputs/linked-issues/255.md explicitly assigns both doc blocks and pages to #255 and specifies the guarded overload. inputs/linked-issues/1499.md covers only ResourceOutsideOp and depends on #255. inputs/linked-issues.json confirms #255 and #3014 remain open. inputs/plan-base-check.txt exited 1 for the missing Base line in the original issue. inputs/changed-lint.txt reports no run.",
+  "effects": [
+    { "kind": "add-dependency", "blocker": 255 }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
