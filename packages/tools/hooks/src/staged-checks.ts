@@ -121,7 +121,8 @@ async function gitOutput(
   args: readonly string[],
 ): Promise<Result<string, ScriptIoError>> {
   const ended = await run(runCapturedOp('git', args, { cwd: root, env }));
-  if (ended.kind !== 'ok') return ended;
+  if (ended.kind === 'failure') return ended;
+  if (ended.kind !== 'ok') return panic(causeOf(ended));
   if (ended.value.status === EXIT_CLEAN) return ok(ended.value.output);
   const message = `git ${args.join(' ')}: ended with status ${String(ended.value.status)}`;
   return { kind: 'failure', error: new ScriptIoError({ message }) };
