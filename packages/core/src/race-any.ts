@@ -189,7 +189,7 @@ async function runRace(
 }
 
 /**
- * Options of `race`.
+ * The `startLazily` option (default: `false`) of `race`.
  * @see https://better-effect.dev/api/core/RaceOptions
  */
 export interface RaceOptions {

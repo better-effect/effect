@@ -68,7 +68,7 @@ const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
 
 /**
- * The options of `airlock`: how it classifies a thrown value, which failures it retries, how often and how far apart, and whether it abandons a pending call on abort (default: `false`).
+ * The options of `airlock`: how it classifies a thrown value, which failures it retries, how often and how far apart, and the `abandonOnAbort` option (default: `false`) for abandoning a pending call on abort.
  *
  * @see https://better-effect.dev/api/core/AirlockOptions
  */

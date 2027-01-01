@@ -1,6 +1,6 @@
 # AirlockOptions
 
-The options of `airlock`: how it classifies a thrown value, which failures it retries, how often and how far apart, and whether it abandons a pending call on abort (default: `false`).
+The options of `airlock`: how it classifies a thrown value, which failures it retries, how often and how far apart, and the `abandonOnAbort` option (default: `false`) for abandoning a pending call on abort.
 
 ```dts
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {

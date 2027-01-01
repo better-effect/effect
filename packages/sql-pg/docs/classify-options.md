@@ -1,6 +1,6 @@
 # ClassifyOptions
 
-How toDatabaseFailure reads a lost connection.
+How `toDatabaseFailure` reads a lost connection and the `commitSent` option (default: `false`).
 
 ```dts
 export interface ClassifyOptions {

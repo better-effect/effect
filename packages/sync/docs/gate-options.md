@@ -1,6 +1,6 @@
 # GateOptions
 
-The options of `gate`.
+The `startOpen` option (default: `false`) of `gate`.
 
 ```dts
 export interface GateOptions {

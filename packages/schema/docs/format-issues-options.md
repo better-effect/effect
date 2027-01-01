@@ -1,6 +1,6 @@
 # FormatIssuesOptions
 
-The options of `formatIssues`: whether each line also shows the value that was found in the input.
+The options of `formatIssues`: the `includeInput` option (default: `false`) controls whether each line shows the found value.
 
 ```dts
 export type FormatIssuesOptions = {
