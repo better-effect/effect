@@ -149,7 +149,7 @@ The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `
 rules of eslint.config.mjs that check did not run (2): no-var, radix
 ```
 
-The line names each config file, the count and the sorted rule ids. It is left out when no such rule remains. With the agent step, it stands right before the `DOGFOOD` line. These rules add nothing to the findings, are not fixed and do not change the exit code. The `json` and `agent` formats do not read the configs and print no such line.
+The line names each config file, the count and the sorted rule ids. It is left out when no such rule remains. With the agent step, it stands right before the `DOGFOOD` line. These rules add nothing to the findings, are not fixed and do not change the exit code. The `json` and `agent` formats skip rule discovery and ESLint config execution. They omit this line. The CK-04 check still reads root config files as text in every format.
 
 When the list can be incomplete, a warning comes first:
 

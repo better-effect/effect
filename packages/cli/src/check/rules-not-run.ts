@@ -1,12 +1,12 @@
-import { op } from '@better-effect/core';
+import { causeOf, op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
-import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
 import { ESLint } from 'eslint';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Ports } from '../ports.ts';
 import { listLintableFiles } from '../project.ts';
 import type { CheckPreset } from '../types.ts';
+import type { LintSource } from './configs.ts';
 import { isInScope } from './fix-agent-scope.ts';
 import { lintedRules } from './lint.ts';
 
@@ -93,18 +93,48 @@ const oxlintRules = (cwd: string, ports: Ports) =>
     };
   });
 
-const readRules: (config: string, read: Op<ConfigRules>) => Op<ConfigRules> = notImplemented;
+function failureOf(config: string, cause: unknown): ConfigRules {
+  const formatted = settleSync(() => {
+    const message: unknown = errorMessage(cause);
+    return typeof message === 'string' ? message.replaceAll(/[\r\n]+/g, ' ').trim() : '';
+  });
+  const detail =
+    formatted.kind === 'ok' && formatted.value !== '' ? formatted.value : 'unknown error';
+  return {
+    configs: [],
+    ids: [],
+    warnings: [`warning: check could not read ${config}: ${detail}`],
+  };
+}
+
+function displayed(text: string): string {
+  return text.replaceAll('\r', '\\r').replaceAll('\n', '\\n');
+}
+
+const readRules = (
+  source: LintSource,
+  read: Op<ConfigRules>,
+  failures: ReadonlyMap<LintSource, unknown> | undefined,
+) =>
+  op('readRules')(async (ctx): Promise<ConfigRules> => {
+    const config = source === 'eslint' ? 'the ESLint config' : OXLINT_CONFIG;
+    if (failures?.has(source) === true) return failureOf(config, failures.get(source));
+    const result = await ctx.use(settle(read));
+    if (result.kind === 'aborted') return panic(result.reason);
+    return result.kind === 'ok' ? result.value : failureOf(config, causeOf(result));
+  });
 
 export const rulesNotRunLines = (
   cwd: string,
   ports: Ports,
   scope: readonly string[],
   presets: readonly CheckPreset[],
+  failures?: ReadonlyMap<LintSource, unknown>,
 ): Op<readonly string[]> =>
   op('rulesNotRunLines')(async (ctx): Promise<readonly string[]> => {
     const found = [
-      await ctx.use(readRules('the ESLint config', eslintRules(cwd, ports, scope))),
-      await ctx.use(readRules(OXLINT_CONFIG, oxlintRules(cwd, ports))),
+      await ctx.use(readRules('eslint', eslintRules(cwd, ports, scope), failures)),
+      await ctx.use(readRules('oxlint', oxlintRules(cwd, ports), failures)),
     ];
     const warnings = found.flatMap((entry) => entry.warnings);
     const linted = await lintedRules(presets);
@@ -112,9 +142,12 @@ export const rulesNotRunLines = (
       .filter((id) => !linted.has(id))
       .toSorted();
     if (ids.length === 0) return warnings;
-    const configs = found.flatMap((entry) => entry.configs).join(', ');
+    const configs = found
+      .flatMap((entry) => entry.configs)
+      .map(displayed)
+      .join(', ');
     return [
       ...warnings,
-      `rules of ${configs} that check did not run (${String(ids.length)}): ${ids.join(', ')}`,
+      `rules of ${configs} that check did not run (${String(ids.length)}): ${ids.map(displayed).join(', ')}`,
     ];
   });

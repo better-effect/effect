@@ -3,6 +3,7 @@ import type { Op, Result } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { rowOf } from '@better-effect/lint';
 import { PROBE_SUFFIX } from './check/airlocks.ts';
+import type { LintSource } from './check/configs.ts';
 import { agentBatch, sortFindings } from './check/finding-order.ts';
 import type { AgentBatch } from './check/finding-order.ts';
 import { FIX_AGENTS, agentNameOf } from './check/fix-agent.ts';
@@ -47,6 +48,7 @@ export interface CheckOptions {
   readonly duplicates?: boolean;
   readonly presets?: readonly CheckPreset[];
   readonly typecheck?: boolean;
+  readonly lintConfigFailures?: Map<LintSource, unknown>;
 }
 
 export type ParsedCheckArgs = Result<CheckOptions, string>;
@@ -244,18 +246,27 @@ const rulesNotRun = (
   op('rulesNotRun')(async (ctx): Promise<readonly string[]> => {
     if (options.agent === true) return [];
     const scope = scopeOf(project.cwd, options.files ?? []);
-    return ctx.use(rulesNotRunLines(project.cwd, ports, scope, result.presets ?? []));
+    return ctx.use(
+      rulesNotRunLines(project.cwd, ports, scope, result.presets ?? [], options.lintConfigFailures),
+    );
   });
 
+function reportingOptions(options: CheckOptions): CheckOptions {
+  return options.json || options.agent === true
+    ? options
+    : { ...options, lintConfigFailures: new Map() };
+}
+
 const runParsed = (
-  options: CheckOptions,
+  parsed: CheckOptions,
   project: ProjectInfo,
   ports: Ports,
   hooks: CheckAgentHooks | undefined,
 ) =>
   op('runParsed')(async (ctx): Promise<CheckCommandOutcome> => {
-    const steps = await ctx.use(fixStepsOf(options, project, ports, hooks));
+    const steps = await ctx.use(fixStepsOf(reportingOptions(parsed), project, ports, hooks));
     if (steps?.refusal !== undefined) return { exitCode: 2, lines: [steps.refusal] };
+    const options = reportingOptions(parsed);
     const fixLines = steps?.lines ?? [];
     const result = await ctx.use(check(project, options, ports));
     const counted = await ctx.use(countedResult(steps, result, project, ports, hooks));
