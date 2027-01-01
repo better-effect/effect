@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T012547Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, one critical finding. With the full proof patch on main 59c16190, IC-12 fails: bridge.ts and templates/effect-bridge.ts form a new type-only cycle through BridgeMajor, and the plan lists neither. The round 9 finding is fixed. SSE-03 also times out on unpatched main, so the patch is not needed to cause it. Three notes.",
+  "verification": "Before and after, at origin/main 59c16190: cli:test unpatched (inputs/target-runs/r1-3-cli-test.log) and patched (r1-4-cli-test.log) both exit 1 with 3051 of 3052 passed; the one failure in each is SSE-03 over the 5000 ms limit. The two runs overlapped. Patched cli:typecheck exits 0 (r1-1-cli-typecheck.log). inputs/test-report-r1-2.md: import-cycles 11 of 12 (IC-12 lists bridge.ts and templates/effect-bridge.ts), check-fix-scope-unreadable 3 of 3, templates-sse 8 of 9 (SSE-03 timeout). inputs/plan-base-check.txt: exit 1, one listed file changed (#5864); its planned edit still fits. inputs/changed-lint.txt: exit 1, 2 findings, both with a conversion in the plan. Public interfaces, by reading the patch: packages/cli/package.json is not in it, and index.ts keeps the same type names and redirects them to the leaf modules. Read: the plan, inputs/plan-proof.patch against its file list, the verdicts and answers of rounds 7 to 9, and a search of packages/cli for the moved names.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
