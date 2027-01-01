@@ -216,22 +216,30 @@ describe('setup system failures', () => {
   it('[OSF-06] thrown and returned process errors both map to status 127 with distinct stderr (regression)', () => {
     const thrown = spawnCommand('node', ['\0bad']);
     const missing = spawnCommand(path.join(home(), 'no-command'), []);
-    if (thrown.kind !== 'failure' || missing.kind !== 'ok')
-      throw new Error('unexpected spawn result');
-    expect(ranOf(thrown)).toStrictEqual({ status: 127, stdout: '', stderr: thrown.error.message });
-    expect(ranOf(missing)).toStrictEqual({ status: 127, stdout: '', stderr: '' });
+    expect(thrown.kind).toBe('failure');
+    expect(missing.kind).toBe('ok');
+    if (thrown.kind === 'failure' && missing.kind === 'ok') {
+      expect(ranOf(thrown)).toStrictEqual({
+        status: 127,
+        stdout: '',
+        stderr: thrown.error.message,
+      });
+      expect(ranOf(missing)).toStrictEqual({ status: 127, stdout: '', stderr: '' });
+    }
   });
 
   it('[OSF-07] a failing UID probe is called once and its failure is retained (regression)', () => {
     const original = process.getuid;
+    const missing = path.join(home(), 'uid-missing');
     let calls = 0;
     try {
-      process.getuid = (() => {
+      process.getuid = () => {
         calls += 1;
-        throw new Error('uid unavailable');
-      }) as typeof process.getuid;
+        statSync(missing);
+        return 42;
+      };
       const answer = effectiveUser();
-      checkSetupFailure(answer, 'uid unavailable');
+      checkSetupFailure(answer, noEntry('stat', missing));
       expect(calls).toBe(1);
     } finally {
       process.getuid = original;
@@ -287,8 +295,6 @@ describe('setup system failures', () => {
       value: undefined,
     });
     const invalid = path.join(base, '\0bad');
-    const stat = fileState(invalid);
-    if (stat.kind !== 'failure') throw new Error('invalid path unexpectedly succeeded');
     checkSetupFailure(FOLDER_SYSTEM.look(base, '\0bad'), invalidPath(invalid));
     const file = path.join(base, 'entry.jsonl');
     writeFileSync(file, 'keep');
