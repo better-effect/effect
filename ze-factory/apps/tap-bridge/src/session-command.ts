@@ -52,7 +52,7 @@ export async function githubSecret(
     : failed('gh gave no GitHub token: run gh auth login, then run again');
 }
 
-export interface StartLines {
+interface StartLines {
   readonly fresh: readonly string[];
   readonly resumed: readonly string[] | undefined;
 }
@@ -165,9 +165,9 @@ async function shown(
   return space;
 }
 
-export type SessionProbe = Pick<SessionHost, 'foreground'>;
+type SessionProbe = Pick<SessionHost, 'foreground'>;
 
-async function inSessionImpl(host: SessionProbe, home: string): Promise<boolean> {
+export async function inSession(host: SessionProbe, home: string): Promise<boolean> {
   const foreground = await host.foreground(TERMINAL_NAME)({});
   const scripts = [FILES.start, FILES.resume].map((name) => path.join(home, name));
   return (
@@ -176,21 +176,17 @@ async function inSessionImpl(host: SessionProbe, home: string): Promise<boolean>
   );
 }
 
-export async function inSession(host: SessionProbe, home: string): Promise<boolean> {
-  return inSessionImpl(host, home);
-}
-
 export async function closeSession(
   host: Pick<SessionHost, 'foreground' | 'keys' | 'send'>,
   home: string,
   wait: (ms: number) => Promise<void>,
   leave: boolean,
 ): Promise<boolean> {
-  for (let tries = 0; tries < CLOSE_TRIES && (await inSessionImpl(host, home)); tries += 1) {
+  for (let tries = 0; tries < CLOSE_TRIES && (await inSession(host, home)); tries += 1) {
     await host.keys(TERMINAL_NAME, ['ctrl+c', 'ctrl+c'])({});
     await wait(CLOSE_STEP_MS);
   }
-  if (await inSessionImpl(host, home)) return false;
+  if (await inSession(host, home)) return false;
   if (leave) await host.send(TERMINAL_NAME, 'exit')({});
   return true;
 }
@@ -248,7 +244,7 @@ export async function ensureSession(
   if (lines.resumed !== undefined) {
     const again = await launched(host, input, lines.resumed);
     if (again.kind !== 'ok') return again;
-    if (await inSessionImpl(host, input.home)) return done(true);
+    if (await inSession(host, input.home)) return done(true);
     input.print('The last conversation could not be continued. A new one starts.');
   }
   const fresh = await launched(host, input, lines.fresh);

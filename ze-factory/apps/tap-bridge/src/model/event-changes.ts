@@ -20,7 +20,7 @@ const LABEL_SIGNS: Readonly<Record<string, string>> = Object.freeze({
   labeled: '+',
   unlabeled: '−',
 });
-const LABEL_PREFIXES: readonly string[] = Object.freeze(['stage:', 'wait:', 'decided-by:']);
+const LABEL_PREFIXES: readonly string[] = Object.freeze([STAGE_PREFIX, 'wait:', 'decided-by:']);
 const WAIT_PREFIX = 'wait:';
 const DECIDED_PREFIX = 'decided-by:';
 const STAGE_ORDER: readonly string[] = Object.freeze([

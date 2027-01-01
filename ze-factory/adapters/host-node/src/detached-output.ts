@@ -2,18 +2,13 @@ import { err, ok, settleSync } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { ExecError } from '@better-effect/zf-model';
-import type { ExecError as ExecErrorType } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { jobFilesOf } from './detached-job.ts';
 import type { JobEnd, LiveJob } from './detached-watch.ts';
 import type { DetachedHost } from './detached-host.ts';
 import { timeoutFailure } from './exec-failures.ts';
 
-export function fault(
-  input: ExecInput,
-  why: string,
-  reason: ExecErrorType['reason'],
-): ExecErrorType {
+export function fault(input: ExecInput, why: string, reason: ExecError['reason']): ExecError {
   return new ExecError({
     message: `${input.command}: ${why}`,
     command: [input.command, ...input.args],
@@ -23,7 +18,7 @@ export function fault(
 
 type Unfinished = Exclude<JobEnd, { readonly kind: 'exit' }>;
 
-function endFault(input: ExecInput, end: Unfinished, limitMs: number): ExecErrorType {
+function endFault(input: ExecInput, end: Unfinished, limitMs: number): ExecError {
   const { kind } = end;
   switch (kind) {
     case 'timeout':
@@ -52,7 +47,7 @@ export function outputOf(
   live: LiveJob,
   input: ExecInput,
   end: JobEnd,
-): OpResult<ExecOutput, ExecErrorType> {
+): OpResult<ExecOutput, ExecError> {
   const { folder, job } = live;
   const files = jobFilesOf(folder, job.id);
   const { logFile } = input;

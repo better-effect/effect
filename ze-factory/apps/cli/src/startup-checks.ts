@@ -3,6 +3,7 @@ import { map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StartDeps } from '@better-effect/zf-gates';
+import { constant } from './check-line.ts';
 import { firstStop } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
@@ -11,13 +12,6 @@ import type { DirectorConfig, StateError } from '@better-effect/zf-model';
 import { repositoryOf } from '@better-effect/zf-eligibility';
 import type { DirectorFiles } from '@better-effect/zf-ports';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
-
-function constant<A>(name: string, value: A): Op<A> {
-  return op(name)(async () => {
-    const resolved = await Promise.resolve(value);
-    return resolved;
-  });
-}
 
 export function coreGaps(
   input: { readonly core: SessionHost; readonly host: SessionHostProfile },

@@ -364,5 +364,5 @@ li{padding-block:7px;overflow-wrap:anywhere}
 .road summary{color:var(--info)}
 .road p{color:var(--mute)}
 section[id]{scroll-margin-top:135px}
-${NAVIGATION_CSS}
-`;
+
+${NAVIGATION_CSS}`;
