@@ -45,11 +45,11 @@ export function isOnMain(cwd: string, sha: string): Op<boolean> {
 export function changedPaths(cwd: string, sha: string): Op<readonly string[], PlanBaseError> {
   return op<{ errors: PlanBaseError }>('changed-paths')(async (ctx) => {
     const listed = await ctx.use(
-      textOf(cwd, ['diff', '--name-only', '--no-renames', sha, MAIN_REF]),
+      textOf(cwd, ['diff', '-z', '--name-only', '--no-renames', sha, MAIN_REF]),
     );
     return Promise.resolve(
       listed
-        .split('\n')
+        .split('\0')
         .filter((line) => line.length > 0)
         .toSorted(),
     );
