@@ -27,6 +27,7 @@ import type {
   Blocker,
   Board,
   Candidate,
+  Comment,
   Details,
   HeldLimits,
   Pick,
@@ -62,13 +63,19 @@ function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
 }
 
+function isIncompleteHistory(
+  comments: readonly Comment[],
+): comments is readonly Comment[] & { readonly incomplete: true } {
+  return 'incomplete' in comments && comments.incomplete === true;
+}
+
 function contributed(state: string, markers: readonly Marker[], worker: Worker): boolean {
-  const author = AUTHOR_MARKERS.get(state);
+  const [authorWord, authorField] = AUTHOR_MARKERS.get(state) ?? [];
   return markers.some(
     (marker) =>
-      (author !== undefined &&
-        marker.word === author[0] &&
-        sameWorker(marker.fields.get(author[1]), worker)) ||
+      (authorWord === marker.word &&
+        authorField !== undefined &&
+        sameWorker(marker.fields.get(authorField), worker)) ||
       (state === 'red-review' &&
         marker.word === 'DISPUTE ACCEPTED' &&
         sameWorker(marker.fields.get('worker'), worker)),
@@ -300,8 +307,7 @@ function markersAndClaim(
       const comments = await ctx.use(
         details.comments(candidate.issue.number, candidate.pull?.number, fresh),
       );
-      const history = comments as typeof comments & { readonly incomplete?: boolean };
-      return { markers: markersOf(comments), incomplete: history.incomplete === true };
+      return { markers: markersOf(comments), incomplete: isIncompleteHistory(comments) };
     };
     const cached = await read(false);
     if (cached.incomplete && VERDICT_STATES.includes(baseState(candidate.state)))
