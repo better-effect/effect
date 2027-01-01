@@ -36,12 +36,12 @@ function readRepoJSON(file: string): Readonly<Record<string, unknown>> {
 }
 
 describe('docs CI repository wiring', () => {
-  it('[DOCI-01] acceptance DC-01: docs-ci runs the pin check and depends on recipe tests without caching', () => {
+  it('[DOCI-01] acceptance DC-01: docs-ci runs the pin check and depends on the recipe and sql-pg tests without caching', () => {
     expect(readRepoJSON('tools/project.json')).toMatchObject({
       targets: {
         'docs-ci': {
           cache: false,
-          dependsOn: ['doc-samples', { projects: ['recipes'], target: 'test' }],
+          dependsOn: ['doc-samples', { projects: ['recipes', 'sql-pg'], target: 'test' }],
           executor: 'nx:run-commands',
           options: { command: 'nx run tools-docs-ci-pins:run' },
         },
