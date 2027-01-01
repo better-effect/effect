@@ -36,9 +36,16 @@ interface Seen {
   readonly staleMs: number;
 }
 
+function visibleLink(body: string, open: (n: number) => boolean): PullFacts['link'] {
+  const raw = pullLinkOf(body, open);
+  if (raw.kind !== 'no-issue' || !body.includes('<!--')) return raw;
+  const visible = pullLinkOf(visibleLines(body).join('\n'), open);
+  return visible.kind === 'linked' && showsClosing(body, visible.issue) ? visible : raw;
+}
+
 function walkOf(board: Board): readonly BoardPull[] {
   const rank = (pull: BoardPull): number => {
-    const link = pullLinkOf(pull.body, () => true);
+    const link = visibleLink(pull.body, () => true);
     const issue =
       link.kind === 'linked' && showsClosing(pull.body, link.issue) ? link.issue : undefined;
     const labels = board.issues.find((found) => found.number === issue)?.labels ?? [];
@@ -104,7 +111,7 @@ function factsFor(ports: JobPassPorts, pull: BoardPull, seen: Seen): Op<PullFact
   return op<{ errors: JobFault }>('pr-care-facts')(async (ctx): Promise<PullFacts> => {
     const { baseRef } = ports.state();
     const open = new Map(seen.board.issues.map((issue) => [issue.number, issue]));
-    const link = pullLinkOf(pull.body, (number) => open.has(number));
+    const link = visibleLink(pull.body, (number) => open.has(number));
     const issue =
       link.kind === 'linked' && showsClosing(pull.body, link.issue)
         ? open.get(link.issue)
@@ -198,6 +205,13 @@ function linked(
 ): Op<{ readonly facts: PullFacts; readonly linked: boolean }, JobFault> {
   return op<{ errors: JobFault }>('pr-care-linked')(async (ctx) => {
     const isOpen = (number: number): boolean => board.issues.some((i) => i.number === number);
+    const { body } = facts.input.pull;
+    if (
+      facts.link.kind === 'no-issue' &&
+      body.includes('<!--') &&
+      /\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b/iu.test(body)
+    )
+      return { facts, linked: false };
     const done = await ctx.use(tried(linkPull(ports, facts, isOpen)));
     if (!done.ok) return { facts: unread(facts), linked: false };
     if (done.value === 'linked' || !isLost(facts)) {

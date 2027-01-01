@@ -279,6 +279,8 @@ describe('comments, example code and line endings in the PR body', () => {
   });
   it('[PCL-34] a comment opener shown as code leaves the closing line visible (valid)', async () => {
     for (const text of [
+      '<!--\n```\n-->',
+      'Example `span <!--\nend`\n',
       'It reads `<!-- red-files` lines.\n',
       '```\n<!--\n```',
       '~~~html\n<!--\n~~~',
@@ -298,6 +300,9 @@ describe('comments, example code and line endings in the PR body', () => {
   });
   it('[PCL-35] a hidden example cannot trigger adoption, an update or a conflict return (invalid)', async () => {
     for (const body of [
+      'intro ` unmatched\n<!-- `\nCloses #5\n-->',
+      'intro ` unmatched\n<!-- `\nCloses #5',
+      'Example `span <!--\nCloses #5\nend`',
       'Text\n<!--\nCloses #5\n-->',
       'Text\n<!--\nCloses #5',
       '`<!--` <!--\nCloses #5\n-->',
@@ -333,5 +338,18 @@ describe('comments, example code and line endings in the PR body', () => {
     expect(linkedBodyOf('a\nb\r\nc\nCloses #5\r\nRED-SHA: f', 5)).toBe(
       'Closes #5\r\nRED-SHA: f\na\nb\r\nc',
     );
+  });
+
+  it('[PCL-38] a fence inside a hidden closing example cannot cause a request or a different issue link', async () => {
+    for (const branch of ['topic', 'issue-6']) {
+      for (const body of ['<!--\n```\nCloses #5\n-->', '<!--\n```\n**Closes** #5\n-->']) {
+        const r = rig({
+          pulls: [{ number: 70, body, branch }],
+          issues: [{ number: 5 }, { number: 6 }],
+        });
+        await passOf(r);
+        expect(writesOf(r)).toStrictEqual([]);
+      }
+    }
   });
 });
