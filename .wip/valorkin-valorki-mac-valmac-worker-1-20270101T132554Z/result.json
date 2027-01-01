@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T132554Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 2 answers both findings and takes in the note. The guard follows assignments and await to the yield*, judges the operand by assignability in place of symbol presence, and gives one report beside a truthiness report. Base is 8958ca9e.",
+  "verification": "Read: the issue, the round 1 verdict, migrate-option.ts and its modules at 8958ca9e. inputs/plan-base-check.txt: exit code 0, no listed file changed since f72b99e8. Reproduction (inputs/test-report-r1-2.md, specs only, no source edit, 8958ca9e): lint spec 77 tests, 43 failed; codemod spec 1 test, 1 failed; each on an assertion, for example OY-01 expected fallbackShape and got autoBridge. No failed case has the [regression] tag. With the whole patch (inputs/test-report-r1.md, 8958ca9e): 77 and 1 tests, 0 failed; the three existing migrate-option specs, type-flags.spec.ts and the operand codemod spec 298, 36, 27, 34 and 1 tests, 0 failed. Targets (inputs/target-runs/r2-*.log, 8958ca9e): tools:changed-lint with the whole patch 4 files, 0 findings; lint:typecheck, lint:test and cli:test with the source edits, exit code 0. Not run in this round: tools-repo-checks:test (its pass is from round 1 at 36619b64), lint:typecheck with the new lint spec, and pnpm check as a whole.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md"
+    ],
+    "offPath": []
+  }
+}
