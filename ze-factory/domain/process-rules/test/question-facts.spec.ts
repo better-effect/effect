@@ -469,6 +469,30 @@ describe('decision answers and records', () => {
       ),
     ).toEqual([true, true, true, true, true, true, true, false]);
   });
+  it('requires owner attribution in the answer header', () => {
+    for (const text of [
+      'ANSWER Q440 (not owner, x): A.',
+      'ANSWER Q440 (worker, owner, x): A.',
+      'ANSWER Q440 (worker): example (owner, x): A.',
+    ]) {
+      expect(questionFactsOf([said(text)]).replies).toEqual([]);
+    }
+  });
+  it('keeps waiting answers open across line breaks and Markdown emphasis', () => {
+    for (const why of ['The date is **not** decided.', 'The date is not\ndecided.']) {
+      const body = `ANSWER Q440 (owner, x): ${why} Recorded as DL-42.`;
+      expect(recordIn(body)).toBeUndefined();
+      expect(openNumbersOf(issue, [said(body)])).toContain('440');
+    }
+  });
+  it('recognizes indented Markdown headings for required actions', () => {
+    expect(needsAct({ ...issue, body: '   ## What a person must do' }, [])).toBe(true);
+  });
+  it('rejects indented examples and lazy blockquote continuations as record evidence', () => {
+    expect(recordIn('A.\n\n    Recorded as DL-42.')).toBeUndefined();
+    expect(recordIn('A.\n\n> Example:\nRecorded as DL-42.')).toBeUndefined();
+    expect(recordIn('A.\n\n> Example:\n\nRecorded as DL-42.')).toBe('DL-42');
+  });
   it('[QLF-25] accepts a complete record sentence in settled prose', () => {
     expect(recordIn('A. Recorded as DL-42. Done.')).toBe('DL-42');
     const invalid = [
