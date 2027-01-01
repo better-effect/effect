@@ -1,3 +1,5 @@
+import { isFree } from './candidate-order.ts';
+import { probeAllowance } from './candidate-holds.ts';
 import { inFinishPool, slotParked } from '@better-effect/zf-model';
 import type { DirectorState, SeatLine, SlotRecord } from '@better-effect/zf-model';
 
@@ -42,4 +44,24 @@ export function seatRoomOf(
       return true;
     },
   };
+}
+
+export function readySlotsOf(
+  state: DirectorState,
+  lines: readonly SeatLine[] | undefined,
+  now: number,
+  once: boolean,
+): ReadonlySet<string> {
+  const seats = seatRoomOf(state, lines, now);
+  const allows = probeAllowance(state);
+  const available = new Set<string>();
+  for (const slot of state.slots) {
+    if (
+      isFree(slot, undefined, state, { now, once, shell: true }) &&
+      seats.take(slot.slot) &&
+      allows(slot)
+    )
+      available.add(slot.slot);
+  }
+  return available;
 }

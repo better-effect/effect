@@ -163,7 +163,10 @@ export function parseStartLine(body: string): StartLineFields | undefined {
   const prefix = fields.get('prefix');
   const slots = slotsOf(fields.get('slots') ?? '');
   if (who === undefined || prefix === undefined || slots === undefined) return undefined;
-  const notes = words.filter((word) => word.startsWith('allowed=') || word.startsWith('held='));
+  const notes = words.filter(
+    (word) =>
+      word.startsWith('available=') || word.startsWith('allowed=') || word.startsWith('held='),
+  );
   const beat = fields.get('beat');
   const slotLines = parseSlotLines(body);
   return {
