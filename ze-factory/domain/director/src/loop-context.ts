@@ -72,6 +72,7 @@ import { newPoolMemory } from './pool-state.ts';
 import type { PoolMemory } from './pool-state.ts';
 import { newQuestionRows } from '@better-effect/zf-work-order';
 import type { QuestionRows } from '@better-effect/zf-work-order';
+import { newSelfUpdateMemory, newStartBeatMemory } from './loop-initial-memory.ts';
 
 export interface ToolEntries {
   readonly otel: string;
@@ -348,13 +349,7 @@ export function newMemory(): LoopMemory {
     pool: newPoolMemory(),
     ready: newReadyMemory(),
     questionRows: newQuestionRows(),
-    startBeat: {
-      fields: undefined,
-      gone: false,
-      runsAtStart: new Map(),
-      lines: new Map(),
-      task: undefined,
-    },
+    startBeat: newStartBeatMemory(),
     ledger: [],
     tick: 0,
     tickNote: { at: undefined, ms: 0, lagMs: 0 },
@@ -394,13 +389,7 @@ export function newMemory(): LoopMemory {
     ledgerCounts: new Map(),
     clockAt: undefined,
     selfUpdateSaid: false,
-    selfUpdate: {
-      dueAt: undefined,
-      firstAt: undefined,
-      lookedAt: undefined,
-      refused: undefined,
-      moveTo: undefined,
-    },
+    selfUpdate: newSelfUpdateMemory(),
     reload: newReloadMemory(),
     baseCheckAt: undefined,
     laggingSince: undefined,
