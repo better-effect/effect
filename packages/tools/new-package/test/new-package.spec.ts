@@ -457,7 +457,7 @@ describe('new-package', () => {
     });
   });
 
-  it('[NP-22] a kit package is private and holds each peer as a dependency', () => {
+  it('[NP-22] [regression] a kit package is private, holds each peer as a dependency and mirrors both zod peer fields', () => {
     const manifest = json(renderKit(), 'package.json');
     expect(manifest['name']).toBe('@better-effect/kit');
     expect(manifest['private']).toBe(true);
@@ -480,7 +480,7 @@ describe('new-package', () => {
         command: `node ${SOURCE_CONDITION} tools/scripts/size-check.ts kit`,
       },
       dependsOn: ['build', '^build'],
-      inputs: ['production', '^production'],
+      inputs: ['production', '^production', 'sizeCheckFiles'],
     });
   });
 
@@ -555,20 +555,37 @@ describe('new-package', () => {
 
   it('[NP-32] a kit with the peer schema repeats the optional zod peer of the schema manifest', () => {
     const schema: unknown = createRequire(import.meta.url)(SCHEMA_MANIFEST);
-    const range = child(schema, 'peerDependencies')['zod'];
+    const schemaPeers = child(schema, 'peerDependencies');
+    const schemaPeerMeta = child(schema, 'peerDependenciesMeta');
+    const range = schemaPeers['zod'];
+    const metadata = schemaPeerMeta['zod'];
     expect(range).toStrictEqual(expect.any(String));
+    expect(metadata).toStrictEqual({ optional: true });
     const manifest = json(
       render({ name: 'kit', kind: 'kit', peers: ['core', 'schema'] }),
       'package.json',
     );
-    expect(manifest['peerDependencies']).toStrictEqual({ zod: range });
-    expect(manifest['peerDependenciesMeta']).toStrictEqual({ zod: { optional: true } });
+    expect(child(manifest, 'peerDependencies')['zod']).toStrictEqual(range);
+    expect(child(manifest, 'peerDependenciesMeta')['zod']).toStrictEqual(metadata);
+
+    const withoutSchema = json(
+      render({
+        name: 'kit',
+        kind: 'kit',
+        peers: KIT_PEERS.filter((peer) => peer !== 'schema'),
+      }),
+      'package.json',
+    );
+    expect(Object.keys(child(withoutSchema, 'peerDependencies'))).not.toContain('zod');
+    expect(Object.keys(child(withoutSchema, 'peerDependenciesMeta'))).not.toContain('zod');
   });
 
-  it('[NP-33] a missing, an empty and a repeated layout argument print the usage, write nothing and exit 2', async () => {
+  it('[NP-33] [regression] a missing, an empty and a repeated layout argument print the usage, write nothing and exit 2', async () => {
     const tmp = makeWorkspace();
     const before = snapshot(tmp);
-    for (const [label, layout] of LAYOUT_PAIRS.flatMap(([flag]) => badLayouts(flag))) {
+    const cases = LAYOUT_PAIRS.flatMap(([flag]) => badLayouts(flag));
+    expect(cases).not.toHaveLength(0);
+    for (const [label, layout] of cases) {
       const result = await runWith(tmp, [...layout, '--name', 'demo', '--kind', 'core']);
       expect(result.code, label).toBe(2);
       for (const [flag] of LAYOUT_PAIRS) expect(result.text, label).toContain(flag);
