@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20261231T234410Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED for the lintConfig upgrade stage at 6d5e4f461e. The new lint-config cases, OXP-01, UPAB-2066-1 and five changed expectations fail on the stub or on a missing strict preset.",
+  "verification": "Read inputs/test-report-r2.md (run at 6d5e4f461e) and the ESLint log. Scenario and result per criterion: AC1-3 upgrade on oxlint configs, OXP-02..09 fail 9 of 9 on missing edits or notes. AC4-6 ESLint configs, OXP-10..17, 2066-4, -8, -9 fail 20 of 20 file cases. AC7-9, 11, 15: OXP-18..30 and 2066-1, -2, -5..-7, -10, -11 fail 25 of 25; 8 stop on NotImplemented, the rest on assertions. AC10, 13: OXP-01 and TN-10 lack strict, GP-14 lacks the pattern. AC11-12: success log, UPAB-2 and UF-997-3 lack lintConfig, UPAB-2066-1 resolves 0 instead of the abort reason. AC2-3 formatter and bytes: OXP-2066-3 has no lint note. AC14 has no new case: the changeset names both packages and existing API report specs cover the export map.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": true, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/actualized.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}

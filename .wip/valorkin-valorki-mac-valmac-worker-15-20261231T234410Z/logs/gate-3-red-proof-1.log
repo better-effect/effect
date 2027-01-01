@@ -1,0 +1,3789 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-01T00:14:31.374Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2066-2/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 6,
+    "failedFiles": 6,
+    "tests": 107,
+    "failedTests": 59,
+    "passedTests": 48,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 32049,
+    "build": 511,
+    "tests": 31538
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+Truncated failures: showing full details for first 50 of 59 failures.
+For failures beyond 50, only minimal fields are shown in the failure list. Use the repro command to rerun a specific failure for full details.
+
+### Failure List
+
+- [F01] test/upgrade-abort.spec.ts :: upgrade abort: entry and record > [UPAB-2] an abort in a stage starts nothing more and records the rewritten files
+  - type: AssertionError
+  - message: expected [ Array(7) ] to strictly equal [ Array(8) ]
+  - expected: Array [\n "preflight",\n "init",\n "codemod",\n "compose",\n "generate",\n "deps",\n "lintConfig",\n "repair",\n]
+  - actual: Array [\n "preflight",\n "init",\n "codemod",\n "compose",\n "generate",\n "deps",\n "repair",\n]
+  - repro: pnpm exec rstest 'test/upgrade-abort.spec.ts' --testNamePattern 'upgrade abort: entry and record > \[UPAB-2\] an abort in a stage starts nothing more and records the rewritten files'
+- [F02] test/upgrade-abort.spec.ts :: upgrade abort: entry and record > [UPAB-2066-1] an abort in the lintConfig stage starts no repair and writes the abort record
+  - type: AssertionError
+  - message: expected { resolved: +0 } to be Error: stop now // Object.is equality
+  - expected: Error {\n "message": "stop now",\n}
+  - actual: Object {\n "resolved": 0,\n}
+  - repro: pnpm exec rstest 'test/upgrade-abort.spec.ts' --testNamePattern 'upgrade abort: entry and record > \[UPAB-2066-1\] an abort in the lintConfig stage starts no repair and writes the abort record'
+- [F03] test/upgrade-failure-record.spec.ts :: upgrade failure record > [UF-997-3] a stage that throws outranks the type errors that repair reported
+  - type: AssertionError
+  - message: expected [ 'preflight', 'codemod', …(5) ] to strictly equal [ 'preflight', 'codemod', …(6) ]
+  - expected: Array [\n "preflight",\n "codemod",\n "compose",\n "generate",\n "deps",\n "lintConfig",\n "repair",\n "check",\n]
+  - actual: Array [\n "preflight",\n "codemod",\n "compose",\n "generate",\n "deps",\n "repair",\n "check",\n]
+  - repro: pnpm exec rstest 'test/upgrade-failure-record.spec.ts' --testNamePattern 'upgrade failure record > \[UF-997-3\] a stage that throws outranks the type errors that repair reported'
+- [F04] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-10] a project with eslint and no config gets the exact eslint.config.mjs and no oxlint config
+  - type: AssertionError
+  - message: expected undefined to be 'import betterEffect from \'@better-ef…' // Object.is equality
+  - expected: import betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default [\n ...betterEffect.configs.strict,\n { files: ['**/*.ts'], languageOptions:... [truncated]
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-10\] a project with eslint and no config gets the exact eslint\.config\.mjs and no oxlint config'
+- [F05] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.js gets the imports after the last import and the two entries first
+  - type: AssertionError
+  - message: expected 'import path from \'node:path\';\nimpo…' to be 'import path from \'node:path\';\nimpo…' // Object.is equality
+  - expected: import path from 'node:path';\nimport process from 'node:process';\nimport betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default [\n ...b... [truncated]
+  - actual: import path from 'node:path';\nimport process from 'node:process';\n\nexport default [\n { name: process.title + path.sep, rules: {} },\n];\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-11\] export default \[ in eslint\.config\.js gets the imports after the last import and the two entries first'
+- [F06] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.js gets the same insertions
+  - type: AssertionError
+  - message: expected 'import { defineConfig } from \'eslint…' to be 'import { defineConfig } from \'eslint…' // Object.is equality
+  - expected: import { defineConfig } from 'eslint/config';\nimport betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default defineConfig([\n ...betterEff... [truncated]
+  - actual: import { defineConfig } from 'eslint/config';\n\nexport default defineConfig([\n { rules: {} },\n]);\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-12\] export default defineConfig\(\[ in eslint\.config\.js gets the same insertions'
+- [F07] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.mjs gets the imports after the last import and the two entries first
+  - type: AssertionError
+  - message: expected 'import path from \'node:path\';\nimpo…' to be 'import path from \'node:path\';\nimpo…' // Object.is equality
+  - expected: import path from 'node:path';\nimport process from 'node:process';\nimport betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default [\n ...b... [truncated]
+  - actual: import path from 'node:path';\nimport process from 'node:process';\n\nexport default [\n { name: process.title + path.sep, rules: {} },\n];\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-11\] export default \[ in eslint\.config\.mjs gets the imports after the last import and the two entries first'
+- [F08] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.mjs gets the same insertions
+  - type: AssertionError
+  - message: expected 'import { defineConfig } from \'eslint…' to be 'import { defineConfig } from \'eslint…' // Object.is equality
+  - expected: import { defineConfig } from 'eslint/config';\nimport betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default defineConfig([\n ...betterEff... [truncated]
+  - actual: import { defineConfig } from 'eslint/config';\n\nexport default defineConfig([\n { rules: {} },\n]);\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-12\] export default defineConfig\(\[ in eslint\.config\.mjs gets the same insertions'
+- [F09] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.ts gets the imports after the last import and the two entries first
+  - type: AssertionError
+  - message: expected 'import path from \'node:path\';\nimpo…' to be 'import path from \'node:path\';\nimpo…' // Object.is equality
+  - expected: import path from 'node:path';\nimport process from 'node:process';\nimport betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default [\n ...b... [truncated]
+  - actual: import path from 'node:path';\nimport process from 'node:process';\n\nexport default [\n { name: process.title + path.sep, rules: {} },\n];\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-11\] export default \[ in eslint\.config\.ts gets the imports after the last import and the two entries first'
+- [F10] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.ts gets the same insertions
+  - type: AssertionError
+  - message: expected 'import { defineConfig } from \'eslint…' to be 'import { defineConfig } from \'eslint…' // Object.is equality
+  - expected: import { defineConfig } from 'eslint/config';\nimport betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default defineConfig([\n ...betterEff... [truncated]
+  - actual: import { defineConfig } from 'eslint/config';\n\nexport default defineConfig([\n { rules: {} },\n]);\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-12\] export default defineConfig\(\[ in eslint\.config\.ts gets the same insertions'
+- [F11] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.mts gets the imports after the last import and the two entries first
+  - type: AssertionError
+  - message: expected 'import path from \'node:path\';\nimpo…' to be 'import path from \'node:path\';\nimpo…' // Object.is equality
+  - expected: import path from 'node:path';\nimport process from 'node:process';\nimport betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default [\n ...b... [truncated]
+  - actual: import path from 'node:path';\nimport process from 'node:process';\n\nexport default [\n { name: process.title + path.sep, rules: {} },\n];\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-11\] export default \[ in eslint\.config\.mts gets the imports after the last import and the two entries first'
+- [F12] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.mts gets the same insertions
+  - type: AssertionError
+  - message: expected 'import { defineConfig } from \'eslint…' to be 'import { defineConfig } from \'eslint…' // Object.is equality
+  - expected: import { defineConfig } from 'eslint/config';\nimport betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default defineConfig([\n ...betterEff... [truncated]
+  - actual: import { defineConfig } from 'eslint/config';\n\nexport default defineConfig([\n { rules: {} },\n]);\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-12\] export default defineConfig\(\[ in eslint\.config\.mts gets the same insertions'
+- [F13] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.js that holds "module.exports = [" is left alone and the notes print the setup
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.js strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-13\] eslint\.config\.js that holds "module\.exports = \[" is left alone and the notes print the setup'
+- [F14] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.cjs that holds "module.exports = [" is left alone and the notes print the setup
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.cjs strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-13\] eslint\.config\.cjs that holds "module\.exports = \[" is left alone and the notes print the setup'
+- [F15] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.cts that holds "export default [" is left alone and the notes print the setup
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.cts strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-13\] eslint\.config\.cts that holds "export default \[" is left alone and the notes print the setup'
+- [F16] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-14] eslint.config.mjs that holds "export default tseslint.config(" is left alone and the notes print the setup
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-14\] eslint\.config\.mjs that holds "export default tseslint\.config\(" is left alone and the notes print the setup'
+- [F17] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-15] eslint.config.mjs that holds "export default base;" is left alone and the notes print the setup
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-15\] eslint\.config\.mjs that holds "export default base;" is left alone and the notes print the setup'
+- [F18] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-15] eslint.config.mjs that holds "export default { ...base };" is left alone and the notes print the setup
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-15\] eslint\.config\.mjs that holds "export default \{ \.\.\.base \};" is left alone and the notes print the setup'
+- [F19] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-16] eslint.config.mjs that holds "export default [" is left alone and the notes print the setup
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-16\] eslint\.config\.mjs that holds "export default \[" is left alone and the notes print the setup'
+- [F20] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-17] a config that uses a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace with the same binding
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-17\] a config that uses a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace with the same binding'
+- [F21] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-2066-4] each provable setup is completed once and stays stable, and each unprovable one is kept and printed
+  - type: AssertionError
+  - message: expected [ { …(5) }, { …(5) }, { …(5) }, …(1) ] to strictly equal [ { …(5) }, { …(5) }, { …(5) }, …(1) ]
+  - expected: Array [\n Object {\n "added": Array [\n 1,\n 1,\n 1,\n ],\n "label": "an aliased default import",\n "notes": Array [\n "lint-config: eslint eslint.config.mjs strict patched",\n ],\n "re... [truncated]
+  - actual: Array [\n Object {\n "added": Array [\n 0,\n 0,\n 0,\n ],\n "label": "an aliased default import",\n "notes": Array [],\n "rest": "import be from '@better-effect/lint';\n\nexport default... [truncated]
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-2066-4\] each provable setup is completed once and stays stable, and each unprovable one is kept and printed'
+- [F22] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-2066-8] each written config makes ESLint report the namespace with no fatal error and a second upgrade keeps it
+  - type: AssertionError
+  - message: expected [ { label: 'no config', …(10) }, …(4) ] to strictly equal [ { label: 'no config', …(10) }, …(4) ]
+  - expected: Array [\n Object {\n "code": 1,\n "fatal": 0,\n "imports": 1,\n "label": "no config",\n "migrate": 0,\n "namespace": Array [\n "@typescript-eslint/no-namespace",\n ],\n "retried": true,... [truncated]
+  - actual: Array [\n Object {\n "code": 0,\n "fatal": 0,\n "imports": 0,\n "label": "no config",\n "migrate": 0,\n "namespace": Array [],\n "retried": false,\n "stable": false,\n "strict": 0,\n "s... [truncated]
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-2066-8\] each written config makes ESLint report the namespace with no fatal error and a second upgrade keeps it'
+- [F23] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-2066-9] a foreign @typescript-eslint plugin is kept and the notes say to reconcile the key before the entry
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-2066-9\] a foreign @typescript-eslint plugin is kept and the notes say to reconcile the key before the entry'
+- [F24] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-02] a project with the package and no lint config gets a created .oxlintrc.json that extends strict
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict created",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-02\] a project with the package and no lint config gets a created \.oxlintrc\.json that extends strict'
+- [F25] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-03] a second run writes nothing and the notes say unchanged
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict unchanged",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-03\] a second run writes nothing and the notes say unchanged'
+- [F26] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-04] a config with comments and an extends array gets one appended entry and keeps every other byte
+  - type: AssertionError
+  - message: expected '{\n // keep this note\n "extends": …' to contain '"./node_modules/@better-effect/lint/p…'
+  - expected: "./node_modules/@better-effect/lint/presets/oxlint/strict.json"
+  - actual: {\n // keep this note\n "extends": [\n "./base.json"\n ],\n "rules": {}\n}\n
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-04\] a config with comments and an extends array gets one appended entry and keeps every other byte'
+- [F27] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-05] a config with no extends gets one inserted property and keeps every original line
+  - type: AssertionError
+  - message: .oxlintrc.json does not have the shape the test reads
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-05\] a config with no extends gets one inserted property and keeps every original line'
+- [F28] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-06] a config that already extends strict is not written
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict unchanged",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-06\] a config that already extends strict is not written'
+- [F29] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-07] a config that does not parse is left alone and the notes hold the line to add
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-07\] a config that does not parse is left alone and the notes hold the line to add'
+- [F30] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-08] an extends that is not an array of strings (a string) is left alone and the notes hold the line to add
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-08\] an extends that is not an array of strings \(a string\) is left alone and the notes hold the line to add'
+- [F31] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-08] an extends that is not an array of strings (a list with a number) is left alone and the notes hold the line to add
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-08\] an extends that is not an array of strings \(a list with a number\) is left alone and the notes hold the line to add'
+- [F32] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-09] a config that extends a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-09\] a config that extends a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace'
+- [F33] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-2066-3] with a formatter present the root lint config is not formatted and a CRLF config with a comment keeps its bytes
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict unchanged",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-2066-3\] with a formatter present the root lint config is not formatted and a CRLF config with a comment keeps its bytes'
+- [F34] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-18] oxlint: effect code that remains adds migrate-from-effect next to strict
+  - type: AssertionError
+  - message: expected [ Array(1) ] to strictly equal [ …(2) ]
+  - expected: Array [\n "./node_modules/@better-effect/lint/presets/oxlint/strict.json",\n "./node_modules/@better-effect/lint/presets/oxlint/migrate-from-effect.json",\n]
+  - actual: Array [\n "./node_modules/@better-effect/lint/presets/oxlint/strict.json",\n]
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-18\] oxlint: effect code that remains adds migrate-from-effect next to strict'
+- [F35] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-19] ESLint: effect code that remains adds only migrate-from-effect to a complete setup
+  - type: AssertionError
+  - message: expected 'import betterEffect from \'@better-ef…' to be 'import betterEffect from \'@better-ef…' // Object.is equality
+  - expected: import betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default [\n ...betterEffect.configs.strict,\n ...betterEffect.configs['migrate-from-... [truncated]
+  - actual: import betterEffect from '@better-effect/lint';\nimport tseslint from 'typescript-eslint';\n\nexport default [\n ...betterEffect.configs.strict,\n { files: ['**/*.ts'], languageOptions:... [truncated]
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-19\] ESLint: effect code that remains adds only migrate-from-effect to a complete setup'
+- [F36] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-20] oxlint: when no effect code remains, migrate-from-effect is not added
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict unchanged",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-20\] oxlint: when no effect code remains, migrate-from-effect is not added'
+- [F37] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-20] eslint: when no effect code remains, migrate-from-effect is not added
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict unchanged",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-20\] eslint: when no effect code remains, migrate-from-effect is not added'
+- [F38] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-21] oxlint: a migrate-from-effect entry with no effect code left stays and the notes say it can go
+  - type: AssertionError
+  - message: expected false to be true // Object.is equality
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-21\] oxlint: a migrate-from-effect entry with no effect code left stays and the notes say it can go'
+- [F39] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-21] eslint: a migrate-from-effect entry with no effect code left stays and the notes say it can go
+  - type: AssertionError
+  - message: expected false to be true // Object.is equality
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-21\] eslint: a migrate-from-effect entry with no effect code left stays and the notes say it can go'
+- [F40] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-22] isolatedDeclarations on turns each left-out rule off in every written config, and a second run keeps both
+  - type: AssertionError
+  - message: .oxlintrc.json does not have the shape the test reads
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-22\] isolatedDeclarations on turns each left-out rule off in every written config, and a second run keeps both'
+- [F41] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-23] the tsconfig leaves isolatedDeclarations off, so no config gets an off entry
+  - type: AssertionError
+  - message: expected [] to strictly equal [ …(2) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict created",\n "lint-config: oxlint .oxlintrc.json strict created",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-23\] the tsconfig leaves isolatedDeclarations off, so no config gets an off entry'
+- [F42] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-23] there is no tsconfig, so no config gets an off entry
+  - type: AssertionError
+  - message: expected [] to strictly equal [ …(2) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict created",\n "lint-config: oxlint .oxlintrc.json strict created",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-23\] there is no tsconfig, so no config gets an off entry'
+- [F43] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-24] an unreadable tsconfig still gets strict with no off entry and the notes carry the evidence line
+  - type: AssertionError
+  - message: .oxlintrc.json does not have the shape the test reads
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-24\] an unreadable tsconfig still gets strict with no off entry and the notes carry the evidence line'
+- [F44] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-25] oxlint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: oxlint .oxlintrc.json strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-25\] oxlint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command'
+- [F45] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-25] eslint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command
+  - type: AssertionError
+  - message: expected [] to strictly equal [ Array(1) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict print",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-25\] eslint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command'
+- [F46] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-26] the lint package in dependencies and typescript-eslint in devDependencies let the stage write both
+  - type: AssertionError
+  - message: expected [] to strictly equal [ …(2) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict created",\n "lint-config: oxlint .oxlintrc.json strict created",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-26\] the lint package in dependencies and typescript-eslint in devDependencies let the stage write both'
+- [F47] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-26] the lint package in devDependencies and typescript-eslint in devDependencies let the stage write both
+  - type: AssertionError
+  - message: expected [] to strictly equal [ …(2) ]
+  - expected: Array [\n "lint-config: eslint eslint.config.mjs strict created",\n "lint-config: oxlint .oxlintrc.json strict created",\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-26\] the lint package in devDependencies and typescript-eslint in devDependencies let the stage write both'
+- [F48] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-27] lintConfig runs once, after deps and before repair, and learns whether effect code remains
+  - type: AssertionError
+  - message: expected [] to strictly equal [ true ]
+  - expected: Array [\n true,\n]
+  - actual: Array []
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-27\] lintConfig runs once, after deps and before repair, and learns whether effect code remains'
+- [F49] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-28] a lintConfig stage that throws ends the run with the stage failure exit code before repair
+  - type: AssertionError
+  - message: expected +0 to be 7 // Object.is equality
+  - expected: 7
+  - actual: 0
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-28\] a lintConfig stage that throws ends the run with the stage failure exit code before repair'
+- [F50] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-29] a config that cannot be written is reported as print with the reason and the exit code stays
+  - type: AssertionError
+  - message: expected false to be true // Object.is equality
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-29\] a config that cannot be written is reported as print with the reason and the exit code stays'
+- [F51] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-2066-5] an empty, truncated or repeated-key config and a failed read are kept and printed
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-2066-5\] an empty, truncated or repeated-key config and a failed read are kept and printed'
+- [F52] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-2066-6] a config that changes between the plan and the write keeps the new text, and a retry patches it
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-2066-6\] a config that changes between the plan and the write keeps the new text, and a retry patches it'
+- [F53] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-2066-7] a failed write for one tool keeps the success of the other, and a retry writes only the rest
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-2066-7\] a failed write for one tool keeps the success of the other, and a retry writes only the rest'
+- [F54] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-2066-10] missing packages give print, the setup and the command of the right manager with only the missing names
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-2066-10\] missing packages give print, the setup and the command of the right manager with only the missing names'
+- [F55] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-2066-11] without typescript-eslint an existing ESLint config is kept while oxlint is written
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-2066-11\] without typescript-eslint an existing ESLint config is kept while oxlint is written'
+- [F56] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] a manifest that cannot be read safely > [OXP-30] a throwing getter makes the stage print with the reason and write nothing
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] a manifest that cannot be read safely > \[OXP-30\] a throwing getter makes the stage print with the reason and write nothing'
+- [F57] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] a manifest that cannot be read safely > [OXP-2066-1] a proxy that throws on every read makes the stage print with the reason and write nothing
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] a manifest that cannot be read safely > \[OXP-2066-1\] a proxy that throws on every read makes the stage print with the reason and write nothing'
+- [F58] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] a manifest that cannot be read safely > [OXP-2066-2] a manifest changed after the stage began is read once, so the package check keeps its first answer
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] a manifest that cannot be read safely > \[OXP-2066-2\] a manifest changed after the stage began is read once, so the package check keeps its first answer'
+- [F59] test/upgrade.spec.ts :: [upgrade] > [upgrade] every stage succeeds
+  - type: AssertionError
+  - message: expected [ 'codemod', 'compose', …(4) ] to strictly equal [ 'codemod', 'compose', …(5) ]
+  - expected: Array [\n "codemod",\n "compose",\n "generate",\n "deps",\n "lintConfig",\n "repair",\n "check",\n]
+  - actual: Array [\n "codemod",\n "compose",\n "generate",\n "deps",\n "repair",\n "check",\n]
+  - repro: pnpm exec rstest 'test/upgrade.spec.ts' --testNamePattern '\[upgrade\] > \[upgrade\] every stage succeeds'
+
+### Failure Details (first 50)
+
+### [F01] test/upgrade-abort.spec.ts :: upgrade abort: entry and record > [UPAB-2] an abort in a stage starts nothing more and records the rewritten files
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-abort.spec.ts' --testNamePattern 'upgrade abort: entry and record > \[UPAB-2\] an abort in a stage starts nothing more and records the rewritten files'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-abort.spec.ts",
+  "project": "rstest",
+  "fullName": "upgrade abort: entry and record > [UPAB-2] an abort in a stage starts nothing more and records the rewritten files",
+  "status": "fail",
+  "duration": 15,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(7) ] to strictly equal [ Array(8) ]",
+      "topFrame": {
+        "file": "test/upgrade-abort.spec.ts",
+        "line": 232,
+        "column": 19,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-abort.spec.ts",
+      "line": 232
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -3,8 +3,7 @@
+    "init",
+    "codemod",
+    "compose",
+    "generate",
+    "deps",
+-   "lintConfig",
+    "repair",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+230 | 
+231 |     expect(ending).toBe(STOP);
+232 |     expect(f.log).toStrictEqual(THROUGH_REPAIR);
+    |                   ^
+233 |     expect(formatterCalls(w)).toStrictEqual([]);
+234 |     expectAbortRecord(w);
+```
+
+### [F02] test/upgrade-abort.spec.ts :: upgrade abort: entry and record > [UPAB-2066-1] an abort in the lintConfig stage starts no repair and writes the abort record
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-abort.spec.ts' --testNamePattern 'upgrade abort: entry and record > \[UPAB-2066-1\] an abort in the lintConfig stage starts no repair and writes the abort record'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-abort.spec.ts",
+  "project": "rstest",
+  "fullName": "upgrade abort: entry and record > [UPAB-2066-1] an abort in the lintConfig stage starts no repair and writes the abort record",
+  "status": "fail",
+  "duration": 39,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { resolved: +0 } to be Error: stop now // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-abort.spec.ts",
+        "line": 253,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-abort.spec.ts",
+      "line": 253
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "stop now",
++ {
++   "resolved": 0,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+251 | 
+252 |     const throughLintConfig = THROUGH_REPAIR.slice(0, -1);
+253 |     expect(ending).toBe(STOP);
+    |                    ^
+254 |     expect(f.log).toStrictEqual(throughLintConfig);
+255 |     expect(stored(w).stages).toStrictEqual(throughLintConfig);
+```
+
+### [F03] test/upgrade-failure-record.spec.ts :: upgrade failure record > [UF-997-3] a stage that throws outranks the type errors that repair reported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-failure-record.spec.ts' --testNamePattern 'upgrade failure record > \[UF-997-3\] a stage that throws outranks the type errors that repair reported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-failure-record.spec.ts",
+  "project": "rstest",
+  "fullName": "upgrade failure record > [UF-997-3] a stage that throws outranks the type errors that repair reported",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'preflight', 'codemod', …(5) ] to strictly equal [ 'preflight', 'codemod', …(6) ]",
+      "topFrame": {
+        "file": "test/upgrade-failure-record.spec.ts",
+        "line": 120,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-failure-record.spec.ts",
+      "line": 120
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -2,9 +2,8 @@
+    "preflight",
+    "codemod",
+    "compose",
+    "generate",
+    "deps",
+-   "lintConfig",
+    "repair",
+    "check",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+118 |     const code = await valueOfOp(upgrade({ ...FAKE_BASE, stages }, w.ports));
+119 |     expect(code).toBe(ExitCode.INTERNAL);
+120 |     expect(storedStages(w)).toStrictEqual([...THROUGH_DEPS, 'lintConfig', 'repair', 'check']);
+    |                             ^
+121 |   });
+122 | 
+```
+
+### [F04] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-10] a project with eslint and no config gets the exact eslint.config.mjs and no oxlint config
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-10\] a project with eslint and no config gets the exact eslint\.config\.mjs and no oxlint config'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-10] a project with eslint and no config gets the exact eslint.config.mjs and no oxlint config",
+  "status": "fail",
+  "duration": 1541,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to be 'import betterEffect from \\'@better-ef…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 334,
+        "column": 37,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 334
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"import betterEffect from '@better-effect/lint';
+import tseslint from 'typescript-eslint';
+
+export default [
+  ...betterEffect.configs.strict,
+  { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+];
+"
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+332 |       const { notes } = await runUpgrade(dir);
+333 |       const tree = await sourceTree(dir);
+334 |       expect(tree.get(ESLINT_FILE)).toBe(AC4);
+    |                                     ^
+335 |       expect(tree.has(OXLINT_FILE)).toBe(false);
+336 |       expect(lintNotes(notes)).toStrictEqual([CREATED]);
+```
+
+### [F05] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.js gets the imports after the last import and the two entries first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-11\] export default \[ in eslint\.config\.js gets the imports after the last import and the two entries first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.js gets the imports after the last import and the two entries first",
+  "status": "fail",
+  "duration": 1250,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import path from \\'node:path\\';\\nimpo…' to be 'import path from \\'node:path\\';\\nimpo…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 348,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 348
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import path from 'node:path';
+  import process from 'node:process';
+- import betterEffect from '@better-effect/lint';
+- import tseslint from 'typescript-eslint';
+
+  export default [
+-   ...betterEffect.configs.strict,
+-   { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { name: process.title + path.sep, rules: {} },
+  ];
+
+```
+
+codeFrame (error 1):
+
+```text
+346 |         const dir = await seed({ [file]: ARRAY_BEFORE }, SETUP);
+347 |         const { notes } = await runUpgrade(dir);
+348 |         expect(await readFileText(dir, file)).toBe(ARRAY_AFTER);
+    |                                               ^
+349 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'patched')]);
+350 |       },
+```
+
+### [F06] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.js gets the same insertions
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-12\] export default defineConfig\(\[ in eslint\.config\.js gets the same insertions'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.js gets the same insertions",
+  "status": "fail",
+  "duration": 966,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { defineConfig } from \\'eslint…' to be 'import { defineConfig } from \\'eslint…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 360,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 360
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { defineConfig } from 'eslint/config';
+- import betterEffect from '@better-effect/lint';
+- import tseslint from 'typescript-eslint';
+
+  export default defineConfig([
+-   ...betterEffect.configs.strict,
+-   { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { rules: {} },
+  ]);
+
+```
+
+codeFrame (error 1):
+
+```text
+358 |         const dir = await seed({ [file]: DEFINE_BEFORE }, SETUP);
+359 |         const { notes } = await runUpgrade(dir);
+360 |         expect(await readFileText(dir, file)).toBe(DEFINE_AFTER);
+    |                                               ^
+361 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'patched')]);
+362 |       },
+```
+
+### [F07] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.mjs gets the imports after the last import and the two entries first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-11\] export default \[ in eslint\.config\.mjs gets the imports after the last import and the two entries first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.mjs gets the imports after the last import and the two entries first",
+  "status": "fail",
+  "duration": 1157,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import path from \\'node:path\\';\\nimpo…' to be 'import path from \\'node:path\\';\\nimpo…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 348,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 348
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import path from 'node:path';
+  import process from 'node:process';
+- import betterEffect from '@better-effect/lint';
+- import tseslint from 'typescript-eslint';
+
+  export default [
+-   ...betterEffect.configs.strict,
+-   { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { name: process.title + path.sep, rules: {} },
+  ];
+
+```
+
+codeFrame (error 1):
+
+```text
+346 |         const dir = await seed({ [file]: ARRAY_BEFORE }, SETUP);
+347 |         const { notes } = await runUpgrade(dir);
+348 |         expect(await readFileText(dir, file)).toBe(ARRAY_AFTER);
+    |                                               ^
+349 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'patched')]);
+350 |       },
+```
+
+### [F08] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.mjs gets the same insertions
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-12\] export default defineConfig\(\[ in eslint\.config\.mjs gets the same insertions'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.mjs gets the same insertions",
+  "status": "fail",
+  "duration": 1047,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { defineConfig } from \\'eslint…' to be 'import { defineConfig } from \\'eslint…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 360,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 360
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { defineConfig } from 'eslint/config';
+- import betterEffect from '@better-effect/lint';
+- import tseslint from 'typescript-eslint';
+
+  export default defineConfig([
+-   ...betterEffect.configs.strict,
+-   { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { rules: {} },
+  ]);
+
+```
+
+codeFrame (error 1):
+
+```text
+358 |         const dir = await seed({ [file]: DEFINE_BEFORE }, SETUP);
+359 |         const { notes } = await runUpgrade(dir);
+360 |         expect(await readFileText(dir, file)).toBe(DEFINE_AFTER);
+    |                                               ^
+361 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'patched')]);
+362 |       },
+```
+
+### [F09] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.ts gets the imports after the last import and the two entries first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-11\] export default \[ in eslint\.config\.ts gets the imports after the last import and the two entries first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.ts gets the imports after the last import and the two entries first",
+  "status": "fail",
+  "duration": 1098,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import path from \\'node:path\\';\\nimpo…' to be 'import path from \\'node:path\\';\\nimpo…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 348,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 348
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import path from 'node:path';
+  import process from 'node:process';
+- import betterEffect from '@better-effect/lint';
+- import tseslint from 'typescript-eslint';
+
+  export default [
+-   ...betterEffect.configs.strict,
+-   { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { name: process.title + path.sep, rules: {} },
+  ];
+
+```
+
+codeFrame (error 1):
+
+```text
+346 |         const dir = await seed({ [file]: ARRAY_BEFORE }, SETUP);
+347 |         const { notes } = await runUpgrade(dir);
+348 |         expect(await readFileText(dir, file)).toBe(ARRAY_AFTER);
+    |                                               ^
+349 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'patched')]);
+350 |       },
+```
+
+### [F10] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.ts gets the same insertions
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-12\] export default defineConfig\(\[ in eslint\.config\.ts gets the same insertions'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.ts gets the same insertions",
+  "status": "fail",
+  "duration": 1188,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { defineConfig } from \\'eslint…' to be 'import { defineConfig } from \\'eslint…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 360,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 360
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { defineConfig } from 'eslint/config';
+- import betterEffect from '@better-effect/lint';
+- import tseslint from 'typescript-eslint';
+
+  export default defineConfig([
+-   ...betterEffect.configs.strict,
+-   { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { rules: {} },
+  ]);
+
+```
+
+codeFrame (error 1):
+
+```text
+358 |         const dir = await seed({ [file]: DEFINE_BEFORE }, SETUP);
+359 |         const { notes } = await runUpgrade(dir);
+360 |         expect(await readFileText(dir, file)).toBe(DEFINE_AFTER);
+    |                                               ^
+361 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'patched')]);
+362 |       },
+```
+
+### [F11] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.mts gets the imports after the last import and the two entries first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-11\] export default \[ in eslint\.config\.mts gets the imports after the last import and the two entries first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-11] export default [ in eslint.config.mts gets the imports after the last import and the two entries first",
+  "status": "fail",
+  "duration": 1263,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import path from \\'node:path\\';\\nimpo…' to be 'import path from \\'node:path\\';\\nimpo…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 348,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 348
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import path from 'node:path';
+  import process from 'node:process';
+- import betterEffect from '@better-effect/lint';
+- import tseslint from 'typescript-eslint';
+
+  export default [
+-   ...betterEffect.configs.strict,
+-   { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { name: process.title + path.sep, rules: {} },
+  ];
+
+```
+
+codeFrame (error 1):
+
+```text
+346 |         const dir = await seed({ [file]: ARRAY_BEFORE }, SETUP);
+347 |         const { notes } = await runUpgrade(dir);
+348 |         expect(await readFileText(dir, file)).toBe(ARRAY_AFTER);
+    |                                               ^
+349 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'patched')]);
+350 |       },
+```
+
+### [F12] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.mts gets the same insertions
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-12\] export default defineConfig\(\[ in eslint\.config\.mts gets the same insertions'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-12] export default defineConfig([ in eslint.config.mts gets the same insertions",
+  "status": "fail",
+  "duration": 1181,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { defineConfig } from \\'eslint…' to be 'import { defineConfig } from \\'eslint…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 360,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 360
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { defineConfig } from 'eslint/config';
+- import betterEffect from '@better-effect/lint';
+- import tseslint from 'typescript-eslint';
+
+  export default defineConfig([
+-   ...betterEffect.configs.strict,
+-   { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { rules: {} },
+  ]);
+
+```
+
+codeFrame (error 1):
+
+```text
+358 |         const dir = await seed({ [file]: DEFINE_BEFORE }, SETUP);
+359 |         const { notes } = await runUpgrade(dir);
+360 |         expect(await readFileText(dir, file)).toBe(DEFINE_AFTER);
+    |                                               ^
+361 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'patched')]);
+362 |       },
+```
+
+### [F13] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.js that holds "module.exports = [" is left alone and the notes print the setup
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-13\] eslint\.config\.js that holds "module\.exports = \[" is left alone and the notes print the setup'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.js that holds \"module.exports = [\" is left alone and the notes print the setup",
+  "status": "fail",
+  "duration": 1119,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 375,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 375
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.js strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+373 |         expect(code).toBe(0);
+374 |         expect(await readFileText(dir, file)).toBe(text);
+375 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
+    |                                  ^
+376 |         expect(notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+377 |         expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+```
+
+### [F14] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.cjs that holds "module.exports = [" is left alone and the notes print the setup
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-13\] eslint\.config\.cjs that holds "module\.exports = \[" is left alone and the notes print the setup'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.cjs that holds \"module.exports = [\" is left alone and the notes print the setup",
+  "status": "fail",
+  "duration": 1071,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 375,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 375
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.cjs strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+373 |         expect(code).toBe(0);
+374 |         expect(await readFileText(dir, file)).toBe(text);
+375 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
+    |                                  ^
+376 |         expect(notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+377 |         expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+```
+
+### [F15] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.cts that holds "export default [" is left alone and the notes print the setup
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-13\] eslint\.config\.cts that holds "export default \[" is left alone and the notes print the setup'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-13] eslint.config.cts that holds \"export default [\" is left alone and the notes print the setup",
+  "status": "fail",
+  "duration": 1414,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 375,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 375
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.cts strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+373 |         expect(code).toBe(0);
+374 |         expect(await readFileText(dir, file)).toBe(text);
+375 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
+    |                                  ^
+376 |         expect(notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+377 |         expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+```
+
+### [F16] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-14] eslint.config.mjs that holds "export default tseslint.config(" is left alone and the notes print the setup
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-14\] eslint\.config\.mjs that holds "export default tseslint\.config\(" is left alone and the notes print the setup'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-14] eslint.config.mjs that holds \"export default tseslint.config(\" is left alone and the notes print the setup",
+  "status": "fail",
+  "duration": 1591,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 375,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 375
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+373 |         expect(code).toBe(0);
+374 |         expect(await readFileText(dir, file)).toBe(text);
+375 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
+    |                                  ^
+376 |         expect(notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+377 |         expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+```
+
+### [F17] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-15] eslint.config.mjs that holds "export default base;" is left alone and the notes print the setup
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-15\] eslint\.config\.mjs that holds "export default base;" is left alone and the notes print the setup'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-15] eslint.config.mjs that holds \"export default base;\" is left alone and the notes print the setup",
+  "status": "fail",
+  "duration": 847,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 375,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 375
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+373 |         expect(code).toBe(0);
+374 |         expect(await readFileText(dir, file)).toBe(text);
+375 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
+    |                                  ^
+376 |         expect(notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+377 |         expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+```
+
+### [F18] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-15] eslint.config.mjs that holds "export default { ...base };" is left alone and the notes print the setup
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-15\] eslint\.config\.mjs that holds "export default \{ \.\.\.base \};" is left alone and the notes print the setup'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-15] eslint.config.mjs that holds \"export default { ...base };\" is left alone and the notes print the setup",
+  "status": "fail",
+  "duration": 1131,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 375,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 375
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+373 |         expect(code).toBe(0);
+374 |         expect(await readFileText(dir, file)).toBe(text);
+375 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
+    |                                  ^
+376 |         expect(notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+377 |         expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+```
+
+### [F19] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-16] eslint.config.mjs that holds "export default [" is left alone and the notes print the setup
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-16\] eslint\.config\.mjs that holds "export default \[" is left alone and the notes print the setup'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-16] eslint.config.mjs that holds \"export default [\" is left alone and the notes print the setup",
+  "status": "fail",
+  "duration": 1028,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 375,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 375
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+373 |         expect(code).toBe(0);
+374 |         expect(await readFileText(dir, file)).toBe(text);
+375 |         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
+    |                                  ^
+376 |         expect(notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+377 |         expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+```
+
+### [F20] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-17] a config that uses a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace with the same binding
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-17\] a config that uses a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace with the same binding'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-17] a config that uses a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace with the same binding",
+  "status": "fail",
+  "duration": 1163,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 390,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 390
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+388 |       const { notes } = await runUpgrade(dir);
+389 |       expect(await readFileText(dir, ESLINT_FILE)).toBe(OTHER_PRESET);
+390 |       expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', ESLINT_FILE, 'strict', 'print')]);
+    |                                ^
+391 |       expect(notes.some((note) => note.includes('recommended'))).toBe(true);
+392 |       expect(notes.some((note) => note.includes('...plugin.configs.strict,'))).toBe(true);
+```
+
+### [F21] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-2066-4] each provable setup is completed once and stays stable, and each unprovable one is kept and printed
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-2066-4\] each provable setup is completed once and stays stable, and each unprovable one is kept and printed'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-2066-4] each provable setup is completed once and stays stable, and each unprovable one is kept and printed",
+  "status": "fail",
+  "duration": 5105,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(5) }, { …(5) }, { …(5) }, …(1) ] to strictly equal [ { …(5) }, { …(5) }, { …(5) }, …(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 402,
+        "column": 25,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 402
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,16 +1,14 @@
+  [
+    {
+      "added": [
+-       1,
+-       1,
+-       1,
++       0,
++       0,
++       0,
+      ],
+      "label": "an aliased default import",
+-     "notes": [
+-       "lint-config: eslint eslint.config.mjs strict patched",
+-     ],
++     "notes": [],
+      "rest": "import be from '@better-effect/lint';
+
+  export default [
+    { rules: {} },
+  ];
+@@ -18,13 +16,11 @@
+      "stable": true,
+    },
+    {
+      "added": [],
+      "label": "the recommended spread under an alias",
+-     "notes": [
+-       "lint-config: eslint eslint.config.mjs strict unchanged",
+-     ],
++     "notes": [],
+      "rest": "import betterEffect from '@better-effect/lint';
+  import ts from 'typescript-eslint';
+
+  export default [
+    ...betterEffect.configs.strict,
+@@ -33,16 +29,14 @@
+  ",
+      "stable": true,
+    },
+    {
+      "added": [
+-       1,
++       0,
+      ],
+      "label": "a complete preset with only the default TypeScript import",
+-     "notes": [
+-       "lint-config: eslint eslint.config.mjs strict patched",
+-     ],
++     "notes": [],
+      "rest": "import betterEffect from '@better-effect/lint';
+  import tseslint from 'typescript-eslint';
+
+  export default [
+    ...betterEffect.configs.strict,
+@@ -52,13 +46,11 @@
+      "stable": true,
+    },
+    {
+      "added": [],
+      "label": "the bracket key of migrate-from-effect",
+-     "notes": [
+-       "lint-config: eslint eslint.config.mjs strict+migrate-from-effect unchanged",
+-     ],
++     "notes": [],
+      "rest": "import betterEffect from '@better-effect/lint';
+  import tseslint from 'typescript-eslint';
+
+  export default [
+    ...betterEffect.configs.strict,
+```
+
+codeFrame (error 1):
+
+```text
+400 |       const completed = await Promise.all(COMPLETIONS.map(async (row) => completionOutcome(row)));
+401 |       const printed = await Promise.all(UNSAFE.map(async (row) => unsafeOutcome(row)));
+402 |       expect(completed).toStrictEqual(
+    |                         ^
+403 |         COMPLETIONS.map((row) => ({
+404 |           label: row.label,
+```
+
+### [F22] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-2066-8] each written config makes ESLint report the namespace with no fatal error and a second upgrade keeps it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-2066-8\] each written config makes ESLint report the namespace with no fatal error and a second upgrade keeps it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-2066-8] each written config makes ESLint report the namespace with no fatal error and a second upgrade keeps it",
+  "status": "fail",
+  "duration": 4238,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { label: 'no config', …(10) }, …(4) ] to strictly equal [ { label: 'no config', …(10) }, …(4) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 427,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 427
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    {
+-     "code": 1,
++     "code": 0,
+      "fatal": 0,
+-     "imports": 1,
++     "imports": 0,
+      "label": "no config",
+      "migrate": 0,
+-     "namespace": [
+-       "@typescript-eslint/no-namespace",
+-     ],
+-     "retried": true,
+-     "stable": true,
+-     "strict": 1,
+-     "support": 1,
+-     "typescriptImports": 1,
++     "namespace": [],
++     "retried": false,
++     "stable": false,
++     "strict": 0,
++     "support": 0,
++     "typescriptImports": 0,
+    },
+    {
+-     "code": 1,
++     "code": 0,
+      "fatal": 0,
+-     "imports": 1,
++     "imports": 0,
+      "label": "a plain array",
+      "migrate": 0,
+-     "namespace": [
+-       "@typescript-eslint/no-namespace",
+-     ],
+-     "retried": true,
++     "namespace": [],
++     "retried": false,
+      "stable": true,
+-     "strict": 1,
+-     "support": 1,
+-     "typescriptImports": 1,
++     "strict": 0,
++     "support": 0,
++     "typescriptImports": 0,
+    },
+    {
+-     "code": 1,
++     "code": 0,
+      "fatal": 0,
+-     "imports": 1,
++     "imports": 0,
+      "label": "a defineConfig array",
+      "migrate": 0,
+-     "namespace": [
+-       "@typescript-eslint/no-namespace",
+-     ],
+-     "retried": true,
++     "namespace": [],
++     "retried": false,
+      "stable": true,
+-     "strict": 1,
+-     "support": 1,
+-     "typescriptImports": 1,
++     "strict": 0,
++     "support": 0,
++     "typescriptImports": 0,
+    },
+    {
+-     "code": 1,
++     "code": 0,
+      "fatal": 0,
+-     "imports": 1,
++     "imports": 0,
+      "label": "an array with Effect left",
+-     "migrate": 1,
+-     "namespace": [
+-       "@typescript-eslint/no-namespace",
+-     ],
+-     "retried": true,
++     "migrate": 0,
++     "namespace": [],
++     "retried": false,
+      "stable": true,
+-     "strict": 1,
+-     "support": 1,
+-     "typescriptImports": 1,
++     "strict": 0,
++     "support": 0,
++     "typescriptImports": 0,
+    },
+    {
+      "code": 1,
+      "fatal": 0,
+-     "imports": 1,
++     "imports": 0,
+      "label": "the recommended spread",
+      "migrate": 0,
+      "namespace": [
+        "@typescript-eslint/no-namespace",
+      ],
+-     "retried": true,
++     "retried": false,
+      "stable": true,
+-     "strict": 1,
++     "strict": 0,
+      "support": 0,
+      "typescriptImports": 1,
+    },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+425 |     async () => {
+426 |       const outcomes = await Promise.all(ENGINE_ROWS.map(async (row) => engineOutcome(row)));
+427 |       expect(outcomes).toStrictEqual(
+    |                        ^
+428 |         ENGINE_ROWS.map((row) => ({
+429 |           label: row.label,
+```
+
+### [F23] test/upgrade-lint-config-eslint.spec.ts :: [upgrade-lint-config] the ESLint flat config > [OXP-2066-9] a foreign @typescript-eslint plugin is kept and the notes say to reconcile the key before the entry
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-eslint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the ESLint flat config > \[OXP-2066-9\] a foreign @typescript-eslint plugin is kept and the notes say to reconcile the key before the entry'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-eslint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the ESLint flat config > [OXP-2066-9] a foreign @typescript-eslint plugin is kept and the notes say to reconcile the key before the entry",
+  "status": "fail",
+  "duration": 488,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-eslint.spec.ts",
+        "line": 452,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-eslint.spec.ts",
+      "line": 452
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+450 |       const { notes } = await runUpgrade(dir);
+451 |       expect(await readFileText(dir, ESLINT_FILE)).toBe(FOREIGN);
+452 |       expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', ESLINT_FILE, 'strict', 'print')]);
+    |                                ^
+453 |       expect(notes.some((note) => note.includes(TS_ENTRY))).toBe(true);
+454 |       expect(
+```
+
+### [F24] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-02] a project with the package and no lint config gets a created .oxlintrc.json that extends strict
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-02\] a project with the package and no lint config gets a created \.oxlintrc\.json that extends strict'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-02] a project with the package and no lint config gets a created .oxlintrc.json that extends strict",
+  "status": "fail",
+  "duration": 1344,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 65,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 65
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict created",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+63 |       const tree = await sourceTree(dir);
+64 |       expect(code).toBe(0);
+65 |       expect(lintNotes(notes)).toStrictEqual([CREATED]);
+   |                                ^
+66 |       const created = readJson(tree.get(OXLINT_FILE) ?? '{}', isExtends, OXLINT_FILE);
+67 |       expect(created.extends).toStrictEqual([STRICT_PATH]);
+```
+
+### [F25] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-03] a second run writes nothing and the notes say unchanged
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-03\] a second run writes nothing and the notes say unchanged'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-03] a second run writes nothing and the notes say unchanged",
+  "status": "fail",
+  "duration": 2175,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 80,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 80
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict unchanged",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+78 |       const { notes } = await runUpgrade(dir);
+79 |       expect(await sourceTree(dir)).toStrictEqual(first);
+80 |       expect(lintNotes(notes)).toStrictEqual([UNCHANGED]);
+   |                                ^
+81 |     },
+82 |     PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F26] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-04] a config with comments and an extends array gets one appended entry and keeps every other byte
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-04\] a config with comments and an extends array gets one appended entry and keeps every other byte'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-04] a config with comments and an extends array gets one appended entry and keeps every other byte",
+  "status": "fail",
+  "duration": 1107,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected '{\\n  // keep this note\\n  \"extends\": …' to contain '\"./node_modules/@better-effect/lint/p…'",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 91,
+        "column": 23,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 91
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- "./node_modules/@better-effect/lint/presets/oxlint/strict.json"
++ {
++   // keep this note
++   "extends": [
++     "./base.json"
++   ],
++   "rules": {}
++ }
++
+```
+
+codeFrame (error 1):
+
+```text
+89 |       const { notes } = await runUpgrade(dir);
+90 |       const patched = await readFileText(dir, OXLINT_FILE);
+91 |       expect(patched).toContain(`"${STRICT_PATH}"`);
+   |                       ^
+92 |       expect(withoutEntry(patched, STRICT_PATH)).toBe(WITH_COMMENTS);
+93 |       expect(lintNotes(notes)).toStrictEqual([PATCHED]);
+```
+
+### [F27] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-05] a config with no extends gets one inserted property and keeps every original line
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-05\] a config with no extends gets one inserted property and keeps every original line'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-05] a config with no extends gets one inserted property and keeps every original line",
+  "status": "fail",
+  "duration": 960,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": ".oxlintrc.json does not have the shape the test reads",
+      "topFrame": {
+        "file": "test/support/json-read.ts",
+        "line": 50,
+        "column": 9,
+        "method": "readJson"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/json-read.ts",
+      "line": 50
+    },
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 106
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+48 | export function readJson<Value>(text: string, check: Check<Value>, label: string): Value {
+49 |   const parsed: unknown = JSON.parse(text);
+50 |   assert(check(parsed), `${label} does not have the shape the test reads`);
+   |         ^
+51 |   return parsed;
+52 | }
+```
+
+### [F28] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-06] a config that already extends strict is not written
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-06\] a config that already extends strict is not written'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-06] a config that already extends strict is not written",
+  "status": "fail",
+  "duration": 901,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 118,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 118
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict unchanged",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+116 |       const { notes } = await runUpgrade(dir);
+117 |       expect(await readFileText(dir, OXLINT_FILE)).toBe(EXTENDS_STRICT);
+118 |       expect(lintNotes(notes)).toStrictEqual([UNCHANGED]);
+    |                                ^
+119 |     },
+120 |     PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F29] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-07] a config that does not parse is left alone and the notes hold the line to add
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-07\] a config that does not parse is left alone and the notes hold the line to add'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-07] a config that does not parse is left alone and the notes hold the line to add",
+  "status": "fail",
+  "duration": 1451,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 131,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 131
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+129 |       expect(code).toBe(0);
+130 |       expect(await readFileText(dir, OXLINT_FILE)).toBe(broken);
+131 |       expect(lintNotes(notes)).toStrictEqual([PRINTED]);
+    |                                ^
+132 |       expect(notes.some((note) => note.includes(OXLINT_LINE))).toBe(true);
+133 |     },
+```
+
+### [F30] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-08] an extends that is not an array of strings (a string) is left alone and the notes hold the line to add
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-08\] an extends that is not an array of strings \(a string\) is left alone and the notes hold the line to add'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-08] an extends that is not an array of strings (a string) is left alone and the notes hold the line to add",
+  "status": "fail",
+  "duration": 1372,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 144,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 144
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+142 |         const { notes } = await runUpgrade(dir);
+143 |         expect(await readFileText(dir, OXLINT_FILE)).toBe(text);
+144 |         expect(lintNotes(notes)).toStrictEqual([PRINTED]);
+    |                                  ^
+145 |         expect(notes.some((note) => note.includes(OXLINT_LINE))).toBe(true);
+146 |       },
+```
+
+### [F31] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-08] an extends that is not an array of strings (a list with a number) is left alone and the notes hold the line to add
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-08\] an extends that is not an array of strings \(a list with a number\) is left alone and the notes hold the line to add'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-08] an extends that is not an array of strings (a list with a number) is left alone and the notes hold the line to add",
+  "status": "fail",
+  "duration": 1187,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 144,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 144
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+142 |         const { notes } = await runUpgrade(dir);
+143 |         expect(await readFileText(dir, OXLINT_FILE)).toBe(text);
+144 |         expect(lintNotes(notes)).toStrictEqual([PRINTED]);
+    |                                  ^
+145 |         expect(notes.some((note) => note.includes(OXLINT_LINE))).toBe(true);
+146 |       },
+```
+
+### [F32] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-09] a config that extends a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-09\] a config that extends a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-09] a config that extends a better-effect preset outside strict and migrate-from-effect is left alone and the notes hold the line to replace",
+  "status": "fail",
+  "duration": 1120,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 158,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 158
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+156 |       const { notes } = await runUpgrade(dir);
+157 |       expect(await readFileText(dir, OXLINT_FILE)).toBe(text);
+158 |       expect(lintNotes(notes)).toStrictEqual([PRINTED]);
+    |                                ^
+159 |       expect(notes.some((note) => note.includes('recommended.json'))).toBe(true);
+160 |     },
+```
+
+### [F33] test/upgrade-lint-config-oxlint.spec.ts :: [upgrade-lint-config] the oxlint config > [OXP-2066-3] with a formatter present the root lint config is not formatted and a CRLF config with a comment keeps its bytes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-oxlint.spec.ts' --testNamePattern '\[upgrade-lint-config\] the oxlint config > \[OXP-2066-3\] with a formatter present the root lint config is not formatted and a CRLF config with a comment keeps its bytes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] the oxlint config > [OXP-2066-3] with a formatter present the root lint config is not formatted and a CRLF config with a comment keeps its bytes",
+  "status": "fail",
+  "duration": 2479,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-oxlint.spec.ts",
+        "line": 200,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-oxlint.spec.ts",
+      "line": 200
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict unchanged",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+198 |       const { notes } = await runUpgrade(dir, ports, overrides);
+199 |       expect(await readFileText(dir, OXLINT_FILE)).toBe(patched);
+200 |       expect(lintNotes(notes)).toStrictEqual([UNCHANGED]);
+    |                                ^
+201 |     },
+202 |     PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F34] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-18] oxlint: effect code that remains adds migrate-from-effect next to strict
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-18\] oxlint: effect code that remains adds migrate-from-effect next to strict'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-18] oxlint: effect code that remains adds migrate-from-effect next to strict",
+  "status": "fail",
+  "duration": 1541,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(1) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 223,
+        "column": 70,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 223
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "./node_modules/@better-effect/lint/presets/oxlint/strict.json",
+-   "./node_modules/@better-effect/lint/presets/oxlint/migrate-from-effect.json",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+221 |       const { notes } = await runUpgrade(dir);
+222 |       const patched = await readFileText(dir, OXLINT_FILE);
+223 |       expect(readJson(patched, isOxlintConfig, OXLINT_FILE).extends).toStrictEqual([
+    |                                                                      ^
+224 |         STRICT_PATH,
+225 |         MIGRATE_PATH,
+```
+
+### [F35] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-19] ESLint: effect code that remains adds only migrate-from-effect to a complete setup
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-19\] ESLint: effect code that remains adds only migrate-from-effect to a complete setup'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-19] ESLint: effect code that remains adds only migrate-from-effect to a complete setup",
+  "status": "fail",
+  "duration": 1193,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import betterEffect from \\'@better-ef…' to be 'import betterEffect from \\'@better-ef…' // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 242,
+        "column": 23,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 242
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import betterEffect from '@better-effect/lint';
+  import tseslint from 'typescript-eslint';
+
+  export default [
+    ...betterEffect.configs.strict,
+-   ...betterEffect.configs['migrate-from-effect'],
+    { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },
+    { rules: {} },
+  ];
+
+```
+
+codeFrame (error 1):
+
+```text
+240 |       const { notes } = await runUpgrade(dir);
+241 |       const patched = await readFileText(dir, ESLINT_FILE);
+242 |       expect(patched).toBe(ESLINT_BOTH);
+    |                       ^
+243 |       expect(withoutSpread(patched, MIGRATE_SPREAD)).toBe(ESLINT_STRICT);
+244 |       expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', ESLINT_FILE, BOTH, 'patched')]);
+```
+
+### [F36] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-20] oxlint: when no effect code remains, migrate-from-effect is not added
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-20\] oxlint: when no effect code remains, migrate-from-effect is not added'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-20] oxlint: when no effect code remains, migrate-from-effect is not added",
+  "status": "fail",
+  "duration": 984,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 256,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict unchanged",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+254 |         const { notes } = await runUpgrade(dir);
+255 |         expect(await readFileText(dir, file)).toBe(text);
+256 |         expect(lintNotes(notes)).toStrictEqual([noteOf(tool, file, 'strict', 'unchanged')]);
+    |                                  ^
+257 |       },
+258 |       PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F37] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-20] eslint: when no effect code remains, migrate-from-effect is not added
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-20\] eslint: when no effect code remains, migrate-from-effect is not added'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-20] eslint: when no effect code remains, migrate-from-effect is not added",
+  "status": "fail",
+  "duration": 1199,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 256,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict unchanged",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+254 |         const { notes } = await runUpgrade(dir);
+255 |         expect(await readFileText(dir, file)).toBe(text);
+256 |         expect(lintNotes(notes)).toStrictEqual([noteOf(tool, file, 'strict', 'unchanged')]);
+    |                                  ^
+257 |       },
+258 |       PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F38] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-21] oxlint: a migrate-from-effect entry with no effect code left stays and the notes say it can go
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-21\] oxlint: a migrate-from-effect entry with no effect code left stays and the notes say it can go'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-21] oxlint: a migrate-from-effect entry with no effect code left stays and the notes say it can go",
+  "status": "fail",
+  "duration": 1046,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected false to be true // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 273,
+        "column": 11,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 273
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+271 |             (note) => note.includes('migrate-from-effect') && note.includes('can be removed'),
+272 |           ),
+273 |         ).toBe(true);
+    |           ^
+274 |       },
+275 |       PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F39] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-21] eslint: a migrate-from-effect entry with no effect code left stays and the notes say it can go
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-21\] eslint: a migrate-from-effect entry with no effect code left stays and the notes say it can go'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-21] eslint: a migrate-from-effect entry with no effect code left stays and the notes say it can go",
+  "status": "fail",
+  "duration": 1098,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected false to be true // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 273,
+        "column": 11,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 273
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+271 |             (note) => note.includes('migrate-from-effect') && note.includes('can be removed'),
+272 |           ),
+273 |         ).toBe(true);
+    |           ^
+274 |       },
+275 |       PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F40] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-22] isolatedDeclarations on turns each left-out rule off in every written config, and a second run keeps both
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-22\] isolatedDeclarations on turns each left-out rule off in every written config, and a second run keeps both'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-22] isolatedDeclarations on turns each left-out rule off in every written config, and a second run keeps both",
+  "status": "fail",
+  "duration": 1259,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": ".oxlintrc.json does not have the shape the test reads",
+      "topFrame": {
+        "file": "test/support/json-read.ts",
+        "line": 50,
+        "column": 9,
+        "method": "readJson"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/json-read.ts",
+      "line": 50
+    },
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 285
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+48 | export function readJson<Value>(text: string, check: Check<Value>, label: string): Value {
+49 |   const parsed: unknown = JSON.parse(text);
+50 |   assert(check(parsed), `${label} does not have the shape the test reads`);
+   |         ^
+51 |   return parsed;
+52 | }
+```
+
+### [F41] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-23] the tsconfig leaves isolatedDeclarations off, so no config gets an off entry
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-23\] the tsconfig leaves isolatedDeclarations off, so no config gets an off entry'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-23] the tsconfig leaves isolatedDeclarations off, so no config gets an off entry",
+  "status": "fail",
+  "duration": 1190,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 308,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 308
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict created",
+-   "lint-config: oxlint .oxlintrc.json strict created",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+306 |         );
+307 |         const { notes } = await runUpgrade(dir);
+308 |         expect(lintNotes(notes).toSorted()).toStrictEqual([
+    |                                             ^
+309 |           noteOf('eslint', ESLINT_FILE, 'strict', 'created'),
+310 |           noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
+```
+
+### [F42] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-23] there is no tsconfig, so no config gets an off entry
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-23\] there is no tsconfig, so no config gets an off entry'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-23] there is no tsconfig, so no config gets an off entry",
+  "status": "fail",
+  "duration": 1194,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 308,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 308
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict created",
+-   "lint-config: oxlint .oxlintrc.json strict created",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+306 |         );
+307 |         const { notes } = await runUpgrade(dir);
+308 |         expect(lintNotes(notes).toSorted()).toStrictEqual([
+    |                                             ^
+309 |           noteOf('eslint', ESLINT_FILE, 'strict', 'created'),
+310 |           noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
+```
+
+### [F43] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-24] an unreadable tsconfig still gets strict with no off entry and the notes carry the evidence line
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-24\] an unreadable tsconfig still gets strict with no off entry and the notes carry the evidence line'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-24] an unreadable tsconfig still gets strict with no off entry and the notes carry the evidence line",
+  "status": "fail",
+  "duration": 1125,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": ".oxlintrc.json does not have the shape the test reads",
+      "topFrame": {
+        "file": "test/support/json-read.ts",
+        "line": 50,
+        "column": 9,
+        "method": "readJson"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/json-read.ts",
+      "line": 50
+    },
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 325
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+48 | export function readJson<Value>(text: string, check: Check<Value>, label: string): Value {
+49 |   const parsed: unknown = JSON.parse(text);
+50 |   assert(check(parsed), `${label} does not have the shape the test reads`);
+   |         ^
+51 |   return parsed;
+52 | }
+```
+
+### [F44] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-25] oxlint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-25\] oxlint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-25] oxlint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command",
+  "status": "fail",
+  "duration": 1321,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 343,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 343
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: oxlint .oxlintrc.json strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+341 |         expect(code).toBe(0);
+342 |         expect(tree.has(file)).toBe(false);
+343 |         expect(lintNotes(notes)).toStrictEqual([noteOf(tool, file, 'strict', 'print')]);
+    |                                  ^
+344 |         for (const line of lines) expect(notes.some((note) => note.includes(line))).toBe(true);
+345 |         expect(commandsOf(notes)).toStrictEqual([INSTALL_LINE]);
+```
+
+### [F45] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-25] eslint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-25\] eslint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-25] eslint: a manifest without @better-effect/lint gets no file and the notes hold the lines to add and the install command",
+  "status": "fail",
+  "duration": 1424,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 343,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 343
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict print",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+341 |         expect(code).toBe(0);
+342 |         expect(tree.has(file)).toBe(false);
+343 |         expect(lintNotes(notes)).toStrictEqual([noteOf(tool, file, 'strict', 'print')]);
+    |                                  ^
+344 |         for (const line of lines) expect(notes.some((note) => note.includes(line))).toBe(true);
+345 |         expect(commandsOf(notes)).toStrictEqual([INSTALL_LINE]);
+```
+
+### [F46] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-26] the lint package in dependencies and typescript-eslint in devDependencies let the stage write both
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-26\] the lint package in dependencies and typescript-eslint in devDependencies let the stage write both'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-26] the lint package in dependencies and typescript-eslint in devDependencies let the stage write both",
+  "status": "fail",
+  "duration": 1345,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 357,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 357
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict created",
+-   "lint-config: oxlint .oxlintrc.json strict created",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+355 |         const dir = await seed({}, { lint: field, tools: BOTH_TOOLS });
+356 |         const { notes } = await runUpgrade(dir);
+357 |         expect(lintNotes(notes).toSorted()).toStrictEqual([
+    |                                             ^
+358 |           noteOf('eslint', ESLINT_FILE, 'strict', 'created'),
+359 |           noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
+```
+
+### [F47] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-26] the lint package in devDependencies and typescript-eslint in devDependencies let the stage write both
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-26\] the lint package in devDependencies and typescript-eslint in devDependencies let the stage write both'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-26] the lint package in devDependencies and typescript-eslint in devDependencies let the stage write both",
+  "status": "fail",
+  "duration": 1022,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 357,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 357
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "lint-config: eslint eslint.config.mjs strict created",
+-   "lint-config: oxlint .oxlintrc.json strict created",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+355 |         const dir = await seed({}, { lint: field, tools: BOTH_TOOLS });
+356 |         const { notes } = await runUpgrade(dir);
+357 |         expect(lintNotes(notes).toSorted()).toStrictEqual([
+    |                                             ^
+358 |           noteOf('eslint', ESLINT_FILE, 'strict', 'created'),
+359 |           noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
+```
+
+### [F48] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-27] lintConfig runs once, after deps and before repair, and learns whether effect code remains
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-27\] lintConfig runs once, after deps and before repair, and learns whether effect code remains'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-27] lintConfig runs once, after deps and before repair, and learns whether effect code remains",
+  "status": "fail",
+  "duration": 929,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ true ]",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 380,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 380
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   true,
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+378 |         },
+379 |       });
+380 |       expect(calls).toStrictEqual([true]);
+    |                     ^
+381 |       expect(
+382 |         stages.filter((name) => ['deps', 'lintConfig', 'repair'].includes(name)),
+```
+
+### [F49] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-28] a lintConfig stage that throws ends the run with the stage failure exit code before repair
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-28\] a lintConfig stage that throws ends the run with the stage failure exit code before repair'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-28] a lintConfig stage that throws ends the run with the stage failure exit code before repair",
+  "status": "fail",
+  "duration": 1023,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected +0 to be 7 // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 395,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 395
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 7
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+393 |         lintConfig: async () => Promise.reject(new Error('boom in lintConfig')),
+394 |       });
+395 |       expect(code).toBe(ExitCode.INTERNAL);
+    |                    ^
+396 |       expect(stages).toContain('lintConfig');
+397 |       expect(stages).not.toContain('repair');
+```
+
+### [F50] test/upgrade-lint-config-presets.spec.ts :: [upgrade-lint-config] presets, compiler flags and the package check > [OXP-29] a config that cannot be written is reported as print with the reason and the exit code stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/upgrade-lint-config-presets.spec.ts' --testNamePattern '\[upgrade-lint-config\] presets, compiler flags and the package check > \[OXP-29\] a config that cannot be written is reported as print with the reason and the exit code stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/upgrade-lint-config-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[upgrade-lint-config] presets, compiler flags and the package check > [OXP-29] a config that cannot be written is reported as print with the reason and the exit code stays",
+  "status": "fail",
+  "duration": 1181,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected false to be true // Object.is equality",
+      "topFrame": {
+        "file": "test/upgrade-lint-config-presets.spec.ts",
+        "line": 413,
+        "column": 9,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/upgrade-lint-config-presets.spec.ts",
+      "line": 413
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+411 |       expect(
+412 |         lintNotes(notes).some((note) => note.startsWith(printed) && note.includes('disk full')),
+413 |       ).toBe(true);
+    |         ^
+414 |     },
+415 |     PIPELINE_TEST_TIMEOUT_MS,
+```
+

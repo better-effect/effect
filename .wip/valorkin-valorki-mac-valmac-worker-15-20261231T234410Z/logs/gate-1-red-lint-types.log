@@ -1,0 +1,118 @@
+
+ NX   Running targets lint, typecheck, build for 7 projects and 44 tasks they depend on:
+
+- cli
+- lint
+- tools-behaviour-coverage
+- tools-lint-config
+- tools-lint-rules
+- tools-repo-checks
+- tools
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run sql-pg:typecheck  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run tools-test-support:typecheck
+✔  nx run test:typecheck
+✔  nx run tools-entry:typecheck
+
+> nx run cli:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/cli --emitDeclarationOnly
+
+packages/cli/test/support/lint-config.ts(3,10): error TS2614: Module '"@better-effect/lint"' has no exported member 'configs'. Did you mean to use 'import configs from "@better-effect/lint"' instead?
+packages/cli/test/upgrade-lint-config-presets.spec.ts(268,49): error TS2561: Object literal may only specify known properties, but 'packageJson' does not exist in type 'ProjectInfo'. Did you mean to write 'packageJSON'?
+Warning: command "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/cli --emitDeclarationOnly" exited with non-zero status code
+✔  nx run tools-io:typecheck
+✔  nx run schedule:typecheck
+✔  nx run cache:typecheck
+✔  nx run schema:typecheck
+✔  nx run tools-changed-files:typecheck
+✔  nx run tools-lint-config:typecheck
+✔  nx run zf-model:typecheck
+✔  nx run tools-pick:typecheck
+✔  nx run zf-ports:typecheck
+✔  nx run zf-eligibility:typecheck
+✔  nx run zf-session-host-contract:typecheck
+✔  nx run sql-pg:build
+✔  nx run tools-plan-readers:typecheck
+✔  nx run zf-testkit:typecheck
+✔  nx run tools-process-docs:typecheck
+✔  nx run sync:typecheck
+✔  nx run zf-process-rules:typecheck
+✔  nx run zf-state:typecheck
+✔  nx run zf-gates:typecheck
+✔  nx run zf-worktrees:typecheck
+✔  nx run zf-claims:typecheck
+
+> nx run tools-check-boundaries:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/check-boundaries --emitDeclarationOnly
+
+Warning: command "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/check-boundaries --emitDeclarationOnly" exited with non-zero status code
+> nx run zf-work-order:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/work-order --emitDeclarationOnly
+
+Warning: command "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/work-order --emitDeclarationOnly" exited with non-zero status code
+> nx run cli:lint
+
+> oxlint packages/cli
+
+Warning: command "oxlint packages/cli" exited with non-zero status code
+> nx run lint:lint
+
+> oxlint packages/lint
+
+Warning: command "oxlint packages/lint" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck, build for 7 projects and 44 tasks they depend on failed
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- cli:build
+- tools-banned-words:typecheck
+- tools-behaviour-coverage:lint
+- tools-behaviour-coverage:typecheck
+- tools-clean-room:typecheck
+- tools-dependencies-migration:typecheck
+- tools-doc-samples:typecheck
+- tools-global-changes:typecheck
+- tools-hooks:typecheck
+- tools-lint-parity:typecheck
+- tools-lint-rules:typecheck
+- tools-new-package:typecheck
+- tools-package-check:typecheck
+- tools-plan-base-check:typecheck
+- tools-pr-size:typecheck
+- tools-preflight:typecheck
+- tools-queue-verdict:typecheck
+- tools-release-version:typecheck
+- tools-repo-checks:lint
+- tools-repo-checks:typecheck
+- tools:lint
+- tools:typecheck
+
+Tasks stopped before they finished:
+
+- tools-check-boundaries:typecheck
+- zf-work-order:typecheck
+- cli:lint
+- lint:lint
+
+Failed tasks:
+
+- cli:typecheck
+
+Output of 31 successful tasks and 4 stopped tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      25.1s
+  Cache:             7/31 hit (23%)
+  Critical path:     23.8s (11 tasks)
+  Recoverable time:  1.3s (5% of the run)
