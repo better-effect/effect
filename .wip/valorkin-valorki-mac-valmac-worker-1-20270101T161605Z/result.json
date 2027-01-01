@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T161605Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Both findings of plan review round 4 are fixed in the plan. A reader under yield* takes the edit of the some or bridge that it reads into its own edit, and keeps its fix only when the file shows how its Option migrates. Otherwise it gets a report and its linked code stays. All four specs pass with the patch. Plan review must judge a new last sentence for criterion 2.",
+  "verification": "Read: the issue, its comments, the rule files. Base check on the round 4 body: exit code 0, no listed file changed. Base is 686b2fb9, as inputs/measurements.md says; two target runs used later checkouts of main, 566c272b and 5152a73d. Reproduce: run the specs with no source edit. Expected fallbackShape and no fix for yield* Option.fromNullishOr(s); main gives autoBridge and writes yield* s ?? undefined. Before the fix (686b2fb9): 87 of 127 and 16 of 16 failed for the round 4 specs (test-report-r3.md), 19 of 26 and 8 of 22 for the new specs (round 1 reports). One of the 19 is OY-154, whose expected text was wrong then; the corrected text did not run on main. After the fix (686b2fb9, test-report-r3-2.md): 127, 26, 16 and 22 tests, 0 failed. Existing migrate-option specs, type-flags and the operand codemod spec: 0 failed. Source edits: lint:test 18611 tests, 0 failed, and lint:typecheck exit code 0 (566c272b); changed-lint 7 files, 0 findings. cli:test (5152a73d): exit code 1, 1 of 3167 failed, [SSE-03] of templates-sse.spec.ts, a timeout at 5000 ms; that spec alone with the whole patch: 9 tests, 0 failed. Not run: pnpm check as a whole, a type check with the four specs, tools-repo-checks:test since round 1. The byte sizes of the body files are not measured: this session has no command for it.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}
