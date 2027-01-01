@@ -186,6 +186,10 @@ const COMPLETIONS: readonly Completion[] = [
 interface Unsafe {
   readonly label: string;
   readonly text: string;
+  readonly cause: string;
+  readonly explanation?: RegExp;
+  readonly registration?: true;
+  readonly explanationOnly?: true;
   readonly tsconfig?: string;
 }
 
@@ -193,19 +197,28 @@ const UNSAFE: readonly Unsafe[] = [
   {
     label: 'a namespace import of the preset package',
     text: moduleOf(["import * as betterEffect from '@better-effect/lint';"], array(RULES_ENTRY)),
+    cause: 'import * as betterEffect',
   },
   {
     label: 'a namespace import of typescript-eslint',
     text: moduleOf(["import * as tseslint from 'typescript-eslint';"], array(RULES_ENTRY)),
+    cause: 'import * as tseslint',
   },
   {
     label: 'a type-only import on the preset binding',
     text: moduleOf(["import type betterEffect from '@better-effect/lint';"], array(RULES_ENTRY)),
+    cause: 'import type betterEffect',
   },
-  { label: 'a type-only export', text: "export type { Config } from './types.ts';\n" },
+  {
+    label: 'a type-only export',
+    text: "export type { Config } from './types.ts';\n",
+    cause: 'export type { Config }',
+  },
   {
     label: 'a foreign tseslint binding',
     text: moduleOf(["import tseslint from './local-tseslint.ts';"], array(RULES_ENTRY)),
+    cause: "import tseslint from './local-tseslint.ts'",
+    explanation: /foreign|unsupported/iu,
   },
   {
     label: 'a foreign defineConfig',
@@ -213,6 +226,7 @@ const UNSAFE: readonly Unsafe[] = [
       ["import { defineConfig } from './define.ts';"],
       'export default defineConfig([\n  { rules: {} },\n]);\n',
     ),
+    cause: "from './define.ts'",
   },
   {
     label: 'a computed preset key',
@@ -220,30 +234,64 @@ const UNSAFE: readonly Unsafe[] = [
       BOTH_IMPORTS,
       `const tier = 'strict';\n\n${array('...betterEffect.configs[tier],')}`,
     ),
+    cause: 'betterEffect.configs[tier]',
+    explanation: /computed|dynamic|cannot determine/iu,
   },
   {
     label: 'an optional preset access',
     text: moduleOf(BOTH_IMPORTS, array('...betterEffect.configs?.strict,')),
+    cause: 'configs?.strict',
   },
   {
     label: 'a conditional export',
     text: 'export default process.env.CI ? [] : [{ rules: {} }];\n',
+    cause: 'process.env.CI ?',
   },
-  { label: 'a parenthesized array', text: 'export default ([\n  { rules: {} },\n]);\n' },
-  { label: 'a class as the export', text: 'export default class Config {}\n' },
-  { label: 'a nested array', text: array('[{ rules: {} }],') },
+  {
+    label: 'a parenthesized array',
+    text: 'export default ([\n  { rules: {} },\n]);\n',
+    cause: 'export default ([',
+    explanation: /parenthes|literal export/iu,
+    explanationOnly: true,
+  },
+  {
+    label: 'a class as the export',
+    text: 'export default class Config {}\n',
+    cause: 'class Config',
+  },
+  {
+    label: 'a nested array',
+    text: array('[{ rules: {} }],'),
+    cause: '[{ rules: {} }]',
+    explanation: /nested|inner array|array inside/iu,
+    explanationOnly: true,
+  },
   {
     label: 'an opaque spread',
     text: moduleOf(["import base from './base.ts';"], array('...base,')),
+    cause: '...base',
   },
-  { label: 'two default exports', text: `${array(RULES_ENTRY)}${array(RULES_ENTRY)}` },
+  {
+    label: 'two default exports',
+    text: `${array(RULES_ENTRY)}${array(RULES_ENTRY)}`,
+    cause: 'export default',
+    explanation:
+      /two default|duplicate default|multiple exports|second default|more than one|twice/iu,
+    explanationOnly: true,
+  },
   {
     label: 'a parser with no plugin',
     text: moduleOf(BOTH_IMPORTS, array(entry(`files: ['**/*.ts'], ${PARSER}`))),
+    cause: 'parser: tseslint.parser',
+    registration: true,
+    explanationOnly: true,
   },
   {
     label: 'a correctly bound plugin with no parser',
     text: moduleOf(BOTH_IMPORTS, array(entry(`files: ['**/*.ts'], ${PLUGINS}`))),
+    cause: 'tseslint.plugin',
+    registration: true,
+    explanationOnly: true,
   },
   {
     label: 'a valid plugin beside a conflicting parser',
@@ -251,10 +299,14 @@ const UNSAFE: readonly Unsafe[] = [
       [...BOTH_IMPORTS, "import otherParser from './other-parser.ts';"],
       array(entry(`files: ['**/*.ts'], languageOptions: { parser: otherParser }, ${PLUGINS}`)),
     ),
+    cause: 'parser: otherParser',
+    registration: true,
   },
   {
     label: 'an opaque parser registration',
     text: moduleOf(BOTH_IMPORTS, array(entry(`files: ['**/*.ts'], languageOptions: unknownSetup`))),
+    cause: 'languageOptions: unknownSetup',
+    registration: true,
   },
   {
     label: 'a shadowed helper binding',
@@ -262,10 +314,13 @@ const UNSAFE: readonly Unsafe[] = [
       BOTH_IMPORTS,
       `function defineConfig(value) { return value; }\n\nexport default defineConfig([\n  { rules: {} },\n]);\n`,
     ),
+    cause: 'function defineConfig',
   },
   {
     label: 'a narrower file pattern',
     text: moduleOf(BOTH_IMPORTS, array(entry(`files: ['src/**/*.ts'], ${PARSER}, ${PLUGINS}`))),
+    cause: "files: ['src/**/*.ts']",
+    registration: true,
   },
   {
     label: 'an ignore that hides files',
@@ -273,6 +328,8 @@ const UNSAFE: readonly Unsafe[] = [
       BOTH_IMPORTS,
       array(entry(`files: ['**/*.ts'], ignores: ['src/**'], ${PARSER}, ${PLUGINS}`)),
     ),
+    cause: "ignores: ['src/**']",
+    registration: true,
   },
   {
     label: 'a repeated key',
@@ -280,6 +337,8 @@ const UNSAFE: readonly Unsafe[] = [
       BOTH_IMPORTS,
       array(entry(`files: ['**/*.ts'], ${PARSER}, ${PLUGINS}, plugins: {}`)),
     ),
+    cause: 'plugins: {}',
+    registration: true,
   },
   {
     label: 'a user rule that conflicts with the off entry',
@@ -287,6 +346,7 @@ const UNSAFE: readonly Unsafe[] = [
       BOTH_IMPORTS,
       array(STRICT_SPREAD, TS_ENTRY, entry(`rules: { '${OFF_RULE}': 'error' }`)),
     ),
+    cause: `'${OFF_RULE}': 'error'`,
     tsconfig: isolatedDeclarations(),
   },
 ];
@@ -472,7 +532,8 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
         expect(guidance).toContain(cause);
         const causeLine = text.split('\n').findIndex((line) => line.includes(cause)) + 1;
         expect(causeLine).toBeGreaterThan(0);
-        expect(guidance).toContain(`line ${causeLine}`);
+        expect(guidance).toMatch(new RegExp(String.raw`lines? ${causeLine}\b`, 'u'));
+        if (file.endsWith('.cts')) expect(guidance).toMatch(/commonjs/iu);
         expect(guidance).toContain(ESLINT_IMPORT);
         expect(guidance).toContain(TS_IMPORT);
         expect(guidance).toContain(STRICT_SPREAD);
@@ -531,30 +592,30 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
         })),
       );
       for (const result of printed) {
+        const row = UNSAFE.find((item) => item.label === result.label);
+        if (row === undefined) panic(new Error(`unsafe fixture is missing: ${result.label}`));
+        expect(result.guidance).toContain(ESLINT_FILE);
         expect(result.guidance).toContain(ESLINT_IMPORT);
         expect(result.guidance).toContain(TS_IMPORT);
         expect(result.guidance).toContain(STRICT_SPREAD);
         expect(result.guidance).toContain(TS_ENTRY);
         expect(result.guidance).toContain(PARSER);
         expect(result.guidance).toContain(PLUGINS);
-      }
-      const computed = printed.find((row) => row.label === 'a computed preset key');
-      if (computed === undefined) panic(new Error('computed preset fixture is missing'));
-      expect(computed.guidance).toContain('betterEffect.configs[tier]');
-      expect(computed.guidance).toMatch(/computed|dynamic|cannot determine/iu);
-      const foreignBinding = printed.find((row) => row.label === 'a foreign tseslint binding');
-      if (foreignBinding === undefined) panic(new Error('foreign binding fixture is missing'));
-      expect(foreignBinding.guidance).toContain("import tseslint from './local-tseslint.ts'");
-      expect(foreignBinding.guidance).toMatch(/typescript-eslint|foreign|unsupported/iu);
-      const partialSetups = printed.filter((row) =>
-        ['a parser with no plugin', 'a correctly bound plugin with no parser'].includes(row.label),
-      );
-      expect(partialSetups).toHaveLength(2);
-      for (const result of partialSetups) {
-        expect(result.guidance).toMatch(/existing|partial|missing/iu);
+        const causeLines = row.text
+          .split('\n')
+          .flatMap((line, index) => (line.includes(row.cause) ? [index + 1] : []));
+        expect(causeLines.length).toBeGreaterThan(0);
         expect(result.guidance).toMatch(
-          /(?:without|do not|don't) (?:add(?:ing)?|defin(?:e|ing)|register(?:ing)?).*(?:twice|second|another)/iu,
+          new RegExp(String.raw`lines? (?:${causeLines.join('|')})\b`, 'u'),
         );
+        if (row.explanationOnly !== true) expect(result.guidance).toContain(row.cause);
+        if (row.explanation !== undefined) expect(result.guidance).toMatch(row.explanation);
+        if (row.registration === true) {
+          expect(result.guidance).toMatch(/existing|partial|missing/iu);
+          expect(result.guidance).toMatch(
+            /(?:without|do not|don't) (?:add(?:ing)?|defin(?:e|ing)|register(?:ing)?).*(?:twice|second|another)/iu,
+          );
+        }
       }
       const conflicting = UNSAFE.find(
         (row) => row.label === 'a user rule that conflicts with the off entry',
@@ -613,7 +674,18 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       expect(notes.some((note) => note.includes(TS_ENTRY))).toBe(true);
       const foreignImportLine =
         FOREIGN.split('\n').findIndex((line) => line.includes('other-ts-plugin.ts')) + 1;
-      expect(notes.some((note) => note.includes(`line ${foreignImportLine}`))).toBe(true);
+      const foreignRegistrationLine =
+        FOREIGN.split('\n').findIndex((line) => line.includes("'@typescript-eslint': other")) + 1;
+      expect(foreignImportLine).toBeGreaterThan(0);
+      expect(foreignRegistrationLine).toBeGreaterThan(0);
+      expect(
+        notes.some((note) =>
+          new RegExp(
+            String.raw`lines? (?:${foreignImportLine}|${foreignRegistrationLine})\b`,
+            'u',
+          ).test(note),
+        ),
+      ).toBe(true);
       expect(
         notes.some((note) => note.includes('reconcile') && note.includes('@typescript-eslint')),
       ).toBe(true);
