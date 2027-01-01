@@ -56,7 +56,7 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     const publicExports = publicExportsOf(REPO_ROOT);
     expect(Object.keys(publicExports)).toContain('packages/kernel/src/run-main.ts');
     expect(Reflect.get(Object(rules), '@better-effect/no-comments')).toStrictEqual([
-      'warn',
+      'error',
       { publicExports },
     ]);
     expect(Reflect.get(Object(rules), '@better-effect/see-link-resolves')).toBe('error');
