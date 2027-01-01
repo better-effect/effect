@@ -1,19 +1,17 @@
-import path from 'node:path';
-import { map, mapError, orElse, recover } from '@better-effect/core';
+import { mapError, recover } from '@better-effect/core';
 import { withOwnLogin } from '@better-effect/tools-pick';
 import { causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StartDeps } from '@better-effect/zf-gates';
 import { priceCheck } from './price-check.ts';
 import type { PriceCheck } from './price-check.ts';
-import { firstStop, isCoreDouble, runChecks } from './checks.ts';
+import { isCoreDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
 import type { AskDeps } from './ask-kit.ts';
 import { earlyRun, readConfig } from './cli-modes.ts';
 import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd, ContributeError } from './cli-types.ts';
-import type { DirectorFiles, TrackerPort } from '@better-effect/zf-ports';
+import type { TrackerPort } from '@better-effect/zf-ports';
 import { readJobs } from './cli-jobs.ts';
 import { branchPart, startBranchOf } from './default-branch.ts';
 import { USAGE } from './cli-usage.ts';
@@ -38,11 +36,12 @@ import { profileLogins, profileStep, startFactories } from './profiles.ts';
 import { noticesOf, pluginsOf } from './cli-harnesses.ts';
 import type { HarnessSource } from './cli-harnesses.ts';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
-import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
+import { vendorPolicyOf } from '@better-effect/zf-eligibility';
+import type { SessionHostProfile } from '@better-effect/zf-session-host-contract';
 import { runnerPlacement } from '@better-effect/zf-sessions';
 import { checkLine, summaryLines } from './summary.ts';
 import type { HarnessNotice, JobSummaryInput, SummaryInput } from './summary.ts';
+import { checkedOf, coreGaps, gateStartOf, repositoryOfClone } from './startup-checks.ts';
 
 export { parseFlags, USAGE };
 
@@ -53,10 +52,6 @@ function sourceOf(deps: ContributeDeps): HarnessSource {
     userHome: deps.userHome,
     readText: deps.files.readText,
   };
-}
-
-function constant<A>(name: string, value: A): Op<A> {
-  return op(name)(async () => Promise.resolve(value));
 }
 
 function priceStep(
@@ -91,50 +86,6 @@ export function commandOf(
     : { command: named.split(/\s+/u), double: true };
 }
 
-function coreGaps(
-  input: { readonly core: SessionHost; readonly host: SessionHostProfile },
-  say: (line: string) => void,
-): Op<ContributeEnd> {
-  const { core, host } = input;
-  const reported = map(core.gaps(), (gaps): ContributeEnd => {
-    const clean = gaps.length === 0;
-    for (const gap of gaps) {
-      for (const line of gap.lines) say(`${host.displayName} contract: ${line}`);
-    }
-    if (clean) say(`${host.displayName} contract: every method and field is there`);
-    return { kind: 'done', code: clean ? 0 : 1 };
-  });
-  return orElse(reported, (error): Op<ContributeEnd> => {
-    say(`${host.displayName} contract: ${error.message}`);
-    return constant('core-contract-failed', { kind: 'done', code: 1 });
-  });
-}
-
-function repositoryOfClone(
-  mainClone: string,
-  config: DirectorConfig,
-  files: DirectorFiles,
-): Op<string, CheckFailed | StateError> {
-  return op<{ errors: CheckFailed | StateError }>('read-repository')(async (ctx) => {
-    const file = path.join(mainClone, config.repositoryFile);
-    const text = await ctx.use(files.readText(file));
-    const named = repositoryOf(text ?? '');
-    return named.kind === 'ok' ? named.value : ctx.fail(named.error);
-  });
-}
-
-function stopped(report: MachineReport): CheckFailed | undefined {
-  const line = firstStop(report);
-  return line === undefined
-    ? undefined
-    : new CheckFailed({
-        check: line.name,
-        message: `${line.name}: ${line.detail}`,
-        fix: line.fix ?? '',
-        ...(line.outage === true ? { outage: true } : {}),
-      });
-}
-
 interface Start {
   readonly flags: Flags;
   readonly config: DirectorConfig;
@@ -164,30 +115,6 @@ function summaryOf(input: {
     hold: saved?.hold,
     ...(summary === undefined ? {} : { jobs: summary }),
   });
-}
-
-function gateStartOf(deps: ContributeDeps): { readonly gateStart?: StartDeps } {
-  const { gatePrograms } = deps;
-  return gatePrograms === undefined
-    ? {}
-    : {
-        gateStart: {
-          exists: (file) => deps.files.exists(file),
-          readText: (file) => deps.files.readText(file),
-          programFound: gatePrograms,
-        },
-      };
-}
-
-function checkedOf(
-  report: MachineReport,
-): CheckFailed | { readonly login: string; readonly policy: NonNullable<MachineReport['policy']> } {
-  const failure = stopped(report);
-  if (failure !== undefined) return failure;
-  const { login, policy } = report;
-  return login === undefined || policy === undefined
-    ? new CheckFailed({ check: 'checks', message: 'the checks gave no login', fix: '' })
-    : { login, policy };
 }
 
 function leaseTrackerOf(
