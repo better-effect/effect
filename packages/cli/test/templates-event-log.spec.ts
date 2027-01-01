@@ -9,7 +9,7 @@ import {
   isNumber,
   isRecord,
   isString,
-  readJson,
+  readJSON,
 } from './support/json-read.ts';
 import {
   cleanupProjects,
@@ -103,7 +103,7 @@ async function shared(): Promise<Shared> {
 async function played(scenario: string): Promise<unknown> {
   const { probe } = await shared();
   expect(probe.code, probe.stderr).toBe(0);
-  return readJson(probe.stdout, isRecord, 'the probe output')[scenario];
+  return readJSON(probe.stdout, isRecord, 'the probe output')[scenario];
 }
 
 describe('cli/templates-event-log', () => {

@@ -3,14 +3,14 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { ZOD_RANGE } from '../../../../cli/src/deps-types.ts';
 import { planDependencies } from '../../../../cli/src/deps.ts';
-import { hasFields, isStringMap, readJson } from '../../../../cli/test/support/json-read.ts';
+import { hasFields, isStringMap, readJSON } from '../../../../cli/test/support/json-read.ts';
 import { cleanupProjects, makeProject, projectInfo } from '../../../../cli/test/support/project.ts';
 import { REPOSITORY_ROOT } from '../../src/index.ts';
 
 const MANIFEST = 'packages/schema/package.json';
 const CARET = /^\^(\d+)\.(\d+)\.(\d+)$/;
 
-const schema = readJson(
+const schema = readJSON(
   readFileSync(path.join(REPOSITORY_ROOT, MANIFEST), 'utf8'),
   hasFields({ devDependencies: isStringMap, peerDependencies: isStringMap }),
   MANIFEST,

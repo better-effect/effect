@@ -24,7 +24,7 @@ import {
   isRecord,
   isString,
   isStringList,
-  readJson,
+  readJSON,
 } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
@@ -133,10 +133,10 @@ const addedAfter = (world: FakeWorld, trigger: string, name: string, text: strin
 const isManifestFields = hasFields({ name: isString });
 
 const libraryName = (world: FakeWorld): string =>
-  readJson(held(world, LIBRARY_MANIFEST) ?? 'null', isManifestFields, LIBRARY_MANIFEST).name;
+  readJSON(held(world, LIBRARY_MANIFEST) ?? 'null', isManifestFields, LIBRARY_MANIFEST).name;
 
 const appDependencies = (world: FakeWorld): unknown =>
-  readJson(held(world, API_MANIFEST) ?? 'null', isRecord, API_MANIFEST)['dependencies'];
+  readJSON(held(world, API_MANIFEST) ?? 'null', isRecord, API_MANIFEST)['dependencies'];
 
 const writeCount = (world: FakeWorld, name: string): number =>
   world.writes.filter((path) => path === at(ROOT, name)).length;
@@ -168,14 +168,14 @@ const isUpgradeReport = hasFields({
 });
 
 const reportOf = (world: FakeWorld) =>
-  readJson(
+  readJSON(
     world.files.get(at(ROOT, 'be-migration/report.json')) ?? 'null',
     isUpgradeReport,
     'report.json',
   );
 
 const stagesOf = (world: FakeWorld): readonly string[] =>
-  readJson(world.files.get(RECORD) ?? 'null', hasFields({ stages: isStringList }), 'upgrade.json')
+  readJSON(world.files.get(RECORD) ?? 'null', hasFields({ stages: isStringList }), 'upgrade.json')
     .stages;
 
 async function abortedUpgrade(

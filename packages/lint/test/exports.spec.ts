@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { isFunction } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import plugin from '../src/lint.plugin.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
@@ -21,7 +22,7 @@ async function loadEntry(path = ENTRY): Promise<Readonly<Record<string, unknown>
     : {};
 }
 
-const isLookup = (value: unknown): value is (id: string) => unknown => typeof value === 'function';
+const isLookup = (value: unknown): value is (id: string) => unknown => isFunction(value);
 
 function asEntries(value: unknown): readonly Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];

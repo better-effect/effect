@@ -1,3 +1,4 @@
+import { errorMessage as describeFailure } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
@@ -184,7 +185,6 @@ describe('core/transform', () => {
       value: 'got failed with oops',
     },
   ];
-  const describeFailure = (e: unknown): string => (e instanceof Error ? e.message : String(e));
   for (const row of foldRows) {
     it(`[B-Effect-coreconc01-84] folding both outcomes into one value (${row.sub})`, async () => {
       const onFailure = spy((e: unknown) => `failed with ${describeFailure(e)}`);

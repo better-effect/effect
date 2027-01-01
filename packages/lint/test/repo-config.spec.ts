@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
@@ -45,9 +46,6 @@ const buildHostBlocks = (
   borrowedRows: readonly RuleRow[],
   gate: InternalGate,
 ): readonly HostBlock[] => buildScopedBlocks(host, rows, borrowedRows, gate, FIXTURE_LAYOUT);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const setting = (fields: Partial<InternalSetting> = {}): InternalSetting => ({
   gate: 'root',

@@ -14,7 +14,7 @@ function withSection(patch: Record<string, unknown>): string {
   return JSON.stringify({ ...sampleConfig(), ...patch });
 }
 
-function messageOf(section: unknown): string | undefined {
+function configMessageOf(section: unknown): string | undefined {
   const found = decodeConfig(withSection({ earlyGates: section }));
   return found.kind === 'failure' ? found.error.message : undefined;
 }
@@ -33,10 +33,10 @@ describe('config key earlyGates: unit tests generated from this BDD description:
   });
 
   it('[CREG-03] a section that is no object and a value that is no boolean are refused with the name of the key (invalid, exceptional)', () => {
-    expect(messageOf(true)).toBe('the config file has no valid earlyGates');
-    expect(messageOf(null)).toBe('the config file has no valid earlyGates');
+    expect(configMessageOf(true)).toBe('the config file has no valid earlyGates');
+    expect(configMessageOf(null)).toBe('the config file has no valid earlyGates');
     for (const enabled of ['true', 1, {}, null]) {
-      expect(messageOf({ enabled })).toBe('the config file has no valid earlyGates.enabled');
+      expect(configMessageOf({ enabled })).toBe('the config file has no valid earlyGates.enabled');
     }
   });
 
