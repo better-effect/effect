@@ -47,7 +47,7 @@ function lintLibraryOf(placement: AirlockPlacement): LintLibrary | undefined {
 async function lockfileFindings(
   project: ProjectInfo,
   ports: Ports,
-): Promise<readonly CheckFinding[]> {
+): Promise<CheckResult['findings']> {
   const found: CheckFinding[] = [];
   for (const file of LOCKFILES) {
     const path = join(project.cwd, file);
