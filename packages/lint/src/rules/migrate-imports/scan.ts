@@ -7,6 +7,7 @@ import {
   nameOrValueOf,
   parentOf,
   rangeOf,
+  stringTextOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
@@ -243,26 +244,24 @@ export function reserveGate(
   firstUse: Map<string, NodeRecord>,
 ): void {
   for (const { identifier } of referenceIDs) {
-    if (!reservesGate(sourceCode, identifier, bindings)) continue;
-    const use = useAt(identifier, bindings);
-    if (use?.module !== 'Latch' && use?.module !== 'Effect') continue;
-    const parent = makerCallOf(use.node);
-    if (parent === undefined) continue;
-    const plan = planGate({ sourceCode, bindings }, parent);
-    if (plan?.kind !== 'pending-import') continue;
-    recordFirstUse(firstUse, plan.local, identifier);
+    const local = reservesGate(sourceCode, identifier, bindings);
+    if (local === undefined) continue;
+    recordFirstUse(firstUse, local, identifier);
     return;
   }
 }
 
-function reservesGate(sourceCode: SourceCode, identifier: NodeRecord, bindings: Bindings): boolean {
+function reservesGate(
+  sourceCode: SourceCode,
+  identifier: NodeRecord,
+  bindings: Bindings,
+): string | undefined {
   const use = useAt(identifier, bindings);
-  if (use?.module !== 'Latch' && use?.module !== 'Effect') return false;
+  if (use?.module !== 'Latch' && use?.module !== 'Effect') return undefined;
   const parent = makerCallOf(use.node);
-  if (parent === undefined) return false;
-  if (!isLatchMaker(parent, bindings)) return false;
+  if (parent === undefined || !isLatchMaker(parent, bindings)) return undefined;
   const plan = planGate({ sourceCode, bindings }, parent);
-  return plan?.kind === 'pending-import';
+  return plan?.kind === 'pending-import' ? plan.local : undefined;
 }
 
 function makerCallOf(node: NodeRecord): NodeRecord | undefined {
@@ -424,12 +423,48 @@ function directRootNamespaceLatchUse(
   shape: string,
 ): { readonly module: string; readonly node: NodeRecord } | undefined {
   if (module !== '*' || shape !== 'namespace') return undefined;
+  const member = namespaceLatchMember(identifier);
+  if (member === undefined || repeatsNamespaceQuery(member, String(identifier['name']))) {
+    return undefined;
+  }
+  return { module: 'Latch', node: member };
+}
+
+function namespaceLatchMember(identifier: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(identifier);
+  if (parent?.['type'] === 'TSQualifiedName' && parent['left'] === identifier) {
+    const right = parent['right'];
+    return isRecord(right) && nameOrValueOf(right) === 'Latch' ? parent : undefined;
+  }
   if (parent?.['type'] !== 'MemberExpression' || parent['object'] !== identifier) return undefined;
-  const property = parent['property'];
-  return isRecord(property) && nameOrValueOf(property) === 'Latch'
-    ? { module: 'Latch', node: parent }
-    : undefined;
+  return isStaticLatchProperty(parent) ? parent : undefined;
+}
+
+function isStaticLatchProperty(member: NodeRecord): boolean {
+  const property = member['property'];
+  if (member['computed'] === true) return stringTextOf(property) === 'Latch';
+  return nameOrValueOf(property) === 'Latch';
+}
+
+function repeatsNamespaceQuery(member: NodeRecord, namespace: string): boolean {
+  const query = parentOf(member);
+  const assertion = query === undefined ? undefined : parentOf(query);
+  if (query?.['type'] !== 'TSTypeQuery' || assertion?.['typeAnnotation'] !== query) return false;
+  const asserted = assertion['expression'];
+  if (!isRecord(asserted)) return false;
+  return sameNamespaceLatch(unwrapGateValue(asserted), namespace);
+}
+
+function sameNamespaceLatch(value: NodeRecord, namespace: string): boolean {
+  const object = value['type'] === 'TSQualifiedName' ? value['left'] : value['object'];
+  if (!isRecord(object) || object['type'] !== 'Identifier' || object['name'] !== namespace) {
+    return false;
+  }
+  if (value['type'] === 'TSQualifiedName') {
+    const right = value['right'];
+    return isRecord(right) && nameOrValueOf(right) === 'Latch';
+  }
+  return value['type'] === 'MemberExpression' && isStaticLatchProperty(value);
 }
 
 function moduleExpression(identifier: NodeRecord): NodeRecord {

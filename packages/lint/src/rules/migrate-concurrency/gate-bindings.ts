@@ -64,7 +64,7 @@ export function isLatchRead(node: NodeRecord, env: GateEnv): boolean {
     member !== undefined &&
     LATCH_READS.has(member) &&
     isRecord(receiver) &&
-    makerOwnsArgument(receiver, env)
+    isProvenLatchValue(receiver, env, new Set())
   );
 }
 
@@ -145,6 +145,112 @@ function containsMakerInBranches(value: NodeRecord, bindings: GateBindings): boo
   return value['type'] === 'AssignmentExpression' && containsLatchMaker(value['right'], bindings);
 }
 
+function isProvenLatchValue(node: NodeRecord, env: GateEnv, seen: ReadonlySet<string>): boolean {
+  const value = unwrapGateValue(node);
+  if (value['type'] === 'Identifier') {
+    const name = String(value['name']);
+    if (seen.has(name)) return false;
+    const variable = visibleVariable(scopeAt(env.sourceCode, value), name);
+    return variable !== undefined && provenLatchVariable(variable, name, env, seen);
+  }
+  if (value === node && ERASED_WRAPPERS.has(String(value['type']))) return false;
+  return provenLatchExpression(value, env, seen);
+}
+
+function provenLatchVariable(
+  variable: MakerVariable,
+  name: string,
+  env: GateEnv,
+  seen: ReadonlySet<string>,
+): boolean {
+  const values = latchValuesOf(variable);
+  if (values === undefined) return false;
+  const next = new Set(seen);
+  next.add(name);
+  return values.every((value) => isProvenLatchValue(value, env, next));
+}
+
+function latchValuesOf(variable: MakerVariable): readonly NodeRecord[] | undefined {
+  const inits = declaratorInits(variable);
+  if (inits === undefined) return undefined;
+  const rights = assignmentRights(variable);
+  if (rights === undefined) return undefined;
+  const values = [...inits, ...rights];
+  return values.length > 0 ? values : undefined;
+}
+
+function declaratorInits(variable: MakerVariable): readonly NodeRecord[] | undefined {
+  const values: NodeRecord[] = [];
+  for (const definition of variable.defs) {
+    const init = declaratorInit(definition.node);
+    if (init === undefined) return undefined;
+    values.push(init);
+  }
+  return values;
+}
+
+function declaratorInit(declaration: unknown): NodeRecord | undefined {
+  if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclarator') return undefined;
+  const init = declaration['init'];
+  return isRecord(init) ? init : undefined;
+}
+
+function assignmentRights(variable: MakerVariable): readonly NodeRecord[] | undefined {
+  const values: NodeRecord[] = [];
+  for (const reference of variable.references) {
+    if (!reference.isWrite()) continue;
+    const right = writtenRight(reference);
+    if (right === undefined) return undefined;
+    values.push(right);
+  }
+  return values;
+}
+
+function writtenRight(reference: MakerVariable['references'][number]): NodeRecord | undefined {
+  if (!isRecord(reference.identifier)) return undefined;
+  const assignment = parentOf(reference.identifier);
+  if (!isRecord(assignment) || assignment['type'] !== 'AssignmentExpression') return undefined;
+  if (assignment['left'] !== reference.identifier || !isRecord(assignment['right'])) {
+    return undefined;
+  }
+  return assignment['right'];
+}
+
+function provenLatchExpression(
+  value: NodeRecord,
+  env: GateEnv,
+  seen: ReadonlySet<string>,
+): boolean {
+  if (value['type'] === 'Identifier' || ERASED_WRAPPERS.has(String(value['type']))) {
+    return isProvenLatchValue(value, env, seen);
+  }
+  if (value['type'] === 'CallExpression') return isLatchMaker(value, env.bindings);
+  return provenControlLatch(value, env, seen);
+}
+
+function provenControlLatch(value: NodeRecord, env: GateEnv, seen: ReadonlySet<string>): boolean {
+  if (value['type'] === 'AwaitExpression' || value['type'] === 'YieldExpression') {
+    return provenChild(value['argument'], env, seen);
+  }
+  if (value['type'] === 'SequenceExpression') {
+    return provenChild(nodesOf(value['expressions']).at(-1), env, seen);
+  }
+  if (value['type'] === 'ConditionalExpression' || value['type'] === 'LogicalExpression') {
+    return provenBothSides(value, env, seen);
+  }
+  return value['type'] === 'AssignmentExpression' && provenChild(value['right'], env, seen);
+}
+
+function provenBothSides(value: NodeRecord, env: GateEnv, seen: ReadonlySet<string>): boolean {
+  const left = value['type'] === 'ConditionalExpression' ? value['consequent'] : value['left'];
+  const right = value['type'] === 'ConditionalExpression' ? value['alternate'] : value['right'];
+  return provenChild(left, env, seen) && provenChild(right, env, seen);
+}
+
+function provenChild(child: unknown, env: GateEnv, seen: ReadonlySet<string>): boolean {
+  return isRecord(child) && provenLatchExpression(child, env, seen);
+}
+
 export function makerOwnsCall(call: NodeRecord, env: GateEnv): boolean {
   const member = resolvedCallMember(call, env.bindings);
   if (member?.module !== 'Latch' || !LATCH_READS.has(member.member)) {
@@ -207,7 +313,11 @@ function isSyncValueImport(statement: NodeRecord): boolean {
   return source === '@better-effect/sync' || source === '@better-effect/kit/sync';
 }
 
-function freshName(sourceCode: SourceCode, nameAt: (attempt: number) => string): string {
+function freshName(
+  sourceCode: SourceCode,
+  nameAt: (attempt: number) => string,
+  avoid?: string,
+): string {
   const names = declaredNames(sourceCode);
   const unresolved = new Set(
     (sourceCode.scopeManager.globalScope?.through ?? []).map(
@@ -215,8 +325,12 @@ function freshName(sourceCode: SourceCode, nameAt: (attempt: number) => string):
     ),
   );
   let attempt = 0;
-  while (names.has(nameAt(attempt)) || unresolved.has(nameAt(attempt))) attempt += 1;
-  return nameAt(attempt);
+  let name = nameAt(attempt);
+  while (name === avoid || names.has(name) || unresolved.has(name)) {
+    attempt += 1;
+    name = nameAt(attempt);
+  }
+  return name;
 }
 
 export function freshGateLocal(sourceCode: SourceCode): string {
@@ -226,8 +340,10 @@ export function freshGateLocal(sourceCode: SourceCode): string {
   });
 }
 
-export function freshSignalLocal(sourceCode: SourceCode): string {
-  return freshName(sourceCode, (attempt) =>
-    attempt === 0 ? 'gateSignal' : `gateSignal${String(attempt + 1)}`,
+export function freshSignalLocal(sourceCode: SourceCode, avoid?: string): string {
+  return freshName(
+    sourceCode,
+    (attempt) => (attempt === 0 ? 'gateSignal' : `gateSignal${String(attempt + 1)}`),
+    avoid,
   );
 }

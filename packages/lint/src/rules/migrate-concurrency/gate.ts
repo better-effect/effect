@@ -252,14 +252,14 @@ type SignalBinding =
   | { readonly name: string; readonly edit?: GateEdit }
   | { readonly reason: string };
 
-function signalEdit(env: GateEnv, wrapped: AwaitedUse): SignalBinding {
+function signalEdit(env: GateEnv, wrapped: AwaitedUse, receiver: string): SignalBinding {
   const param = nodesOf(wrapped.body['params'])[0];
   if (!isRecord(param) || param['type'] !== 'ObjectPattern' || isRecord(param['typeAnnotation'])) {
     return { reason: 'the context at its wait has a type' };
   }
   const existing = nodesOf(param['properties']).filter(isSignalProperty);
   const [first] = existing;
-  if (first === undefined) return addedSignal(env, wrapped, param);
+  if (first === undefined) return addedSignal(env, wrapped, param, receiver);
   if (existing.length > 1) return { reason: NOT_SIGNAL };
   return existingSignal(env, first, wrapped.awaited);
 }
@@ -289,17 +289,45 @@ function restReason(env: GateEnv, param: NodeRecord, rest: NodeRecord): string |
     : undefined;
 }
 
-function addedSignal(env: GateEnv, wrapped: AwaitedUse, param: NodeRecord): SignalBinding {
+function addedSignal(
+  env: GateEnv,
+  wrapped: AwaitedUse,
+  param: NodeRecord,
+  receiver: string,
+): SignalBinding {
   const rest = nodesOf(param['properties']).find((property) => property['type'] === 'RestElement');
   const reason = rest === undefined ? undefined : restReason(env, param, rest);
   if (reason !== undefined) return { reason };
   if (isDeclaredWithin(env, wrapped, 'signal')) return { reason: NOT_SIGNAL };
+  const gateLocal = gateConstructorInside(env, wrapped, receiver);
   const isCaptured =
     scopeAt(env.sourceCode, wrapped.body)?.through.some(
       (reference) => reference.identifier.name === 'signal',
     ) ?? false;
-  const name = isCaptured ? freshSignalLocal(env.sourceCode) : 'signal';
+  const name =
+    isCaptured || gateLocal === 'signal' ? freshSignalLocal(env.sourceCode, gateLocal) : 'signal';
   return { name, edit: signalPropertyEdit(env, param, rest, name) };
+}
+
+function gateConstructorInside(
+  env: GateEnv,
+  wrapped: AwaitedUse,
+  receiver: string,
+): string | undefined {
+  const variable = visibleVariable(scopeAt(env.sourceCode, wrapped.awaited), receiver);
+  if (variable === undefined) return undefined;
+  const [start, end] = rangeOf(wrapped.body);
+  const definedInside = variable.defs.some((definition) => {
+    const node = definition.node;
+    if (!isRecord(node)) return false;
+    const [from, to] = rangeOf(node);
+    return from >= start && to <= end;
+  });
+  if (!definedInside) return undefined;
+  const scope = scopeAt(env.sourceCode, wrapped.awaited);
+  return importedGateLocals(env.sourceCode).find((local) =>
+    visibleVariable(scope, local)?.defs.some((definition) => definition.type === 'ImportBinding'),
+  );
 }
 
 function isDeclaredWithin(env: GateEnv, wrapped: AwaitedUse, name: string): boolean {
@@ -385,7 +413,7 @@ function waitText(env: GateEnv, wrapped: AwaitedUse, wait: string): string {
 }
 
 function waitOperation(env: GateEnv, wrapped: AwaitedUse, receiver: string): Operation {
-  const signal = signalEdit(env, wrapped);
+  const signal = signalEdit(env, wrapped, receiver);
   if ('reason' in signal) return signal;
   const property = signal.name === 'signal' ? 'signal' : `signal: ${signal.name}`;
   const text = waitText(env, wrapped, `${receiver}.wait({ ${property} })`);
@@ -455,22 +483,6 @@ function memberOperation(env: GateEnv, owner: NodeRecord, receiver: string): Ope
   return effectfulOperation(env, { node: owner, call, name, receiver });
 }
 
-function startsExpressionStatement(node: NodeRecord): boolean {
-  let current = node;
-  for (;;) {
-    const parent = parentOf(current);
-    if (parent?.['type'] === 'ExpressionStatement') return true;
-    if (
-      (parent?.['type'] === 'MemberExpression' && parent['object'] === current) ||
-      (parent?.['type'] === 'CallExpression' && parent['callee'] === current)
-    ) {
-      current = parent;
-      continue;
-    }
-    return false;
-  }
-}
-
 function sharesStatementStart(node: NodeRecord): boolean {
   const statement = enclosing(node, (ancestor) => ancestor['type'] === 'ExpressionStatement');
   return statement !== undefined && rangeOf(statement)[0] === rangeOf(node)[0];
@@ -486,7 +498,7 @@ function isReadAsMember(node: NodeRecord): boolean {
 
 function isOpenOperation(call: NodeRecord, receiver: string): Operation {
   const isWrapped = isReadAsMember(call);
-  if (startsExpressionStatement(call) || (isWrapped && sharesStatementStart(call))) {
+  if (isWrapped && sharesStatementStart(call)) {
     return { reason: 'the result of `isOpen` starts a statement' };
   }
   const text = `!${receiver}.closed`;
@@ -545,9 +557,13 @@ function referenceOperation(env: GateEnv, reference: Reference, receiver: string
 function simpleMakerEdit(env: GateEnv, maker: NodeRecord, gateName: string): GateEdit {
   const start = initialState(env.sourceCode, maker);
   const text = start === undefined ? `${gateName}()` : `${gateName}({ startOpen: ${start} })`;
-  const holder = holderOf(maker);
+  return { range: makerReplacementRange(maker), text };
+}
+
+function makerReplacementRange(call: NodeRecord): readonly [number, number] {
+  const holder = holderOf(call);
   const value = holder?.['init'];
-  return { range: isRecord(value) ? rangeOf(value) : rangeOf(maker), text };
+  return isRecord(value) ? rangeOf(value) : rangeOf(call);
 }
 
 function preserveComments(env: GateEnv, range: readonly [number, number], text: string): string {
@@ -592,11 +608,38 @@ function makerPlan(env: GateEnv, call: NodeRecord): GatePlan {
   if (isInsideEffectGenerator(asNode(call), env.bindings)) {
     return { kind: 'pending', name: 'latch' };
   }
+  const receiver = receiverBinding(env, call);
+  if (receiver !== undefined && generatorUse(env, receiver.variable)) {
+    return { kind: 'pending', name: receiver.name };
+  }
   const reason = makerReason(env, call);
   if (reason !== undefined) return { kind: 'manual', name: makerName(call), reason };
   const held = makerHolder(env, call);
   if ('kind' in held) return held;
   return rewriteHolder(env, call, held);
+}
+
+function generatorUse(env: GateEnv, variable: NonNullable<ReturnType<typeof variableOf>>): boolean {
+  return variable.references.some(
+    (reference) =>
+      isRecord(reference.identifier) &&
+      isInsideEffectGenerator(asNode(reference.identifier), env.bindings),
+  );
+}
+
+function receiverBinding(
+  env: GateEnv,
+  call: NodeRecord,
+):
+  | { readonly name: string; readonly variable: NonNullable<ReturnType<typeof variableOf>> }
+  | undefined {
+  const value = outwardValue(call);
+  const parent = parentOf(value);
+  if (parent === undefined) return undefined;
+  const bound = receiverName(parent, value);
+  if (bound === undefined) return undefined;
+  const variable = variableOf(env, parent, bound);
+  return variable === undefined ? undefined : { name: bound, variable };
 }
 
 function makerReason(env: GateEnv, call: NodeRecord): string | undefined {
@@ -614,39 +657,72 @@ function makerReason(env: GateEnv, call: NodeRecord): string | undefined {
 }
 
 function makerName(call: NodeRecord): string {
-  const holder = holderOf(unwrapMakerValue(call)) ?? conditionalMakerHolder(call);
-  const id = holder?.['id'];
-  if (isRecord(id) && isBindingIdentifier(id) && typeof id['name'] === 'string') return id['name'];
-  const assignment = parentOf(call);
-  if (assignment?.['type'] !== 'AssignmentExpression' || !isRecord(assignment['left']))
+  const value = outwardValue(call);
+  const parent = parentOf(value);
+  if (parent !== undefined && isMatchingDeclarator(parent, value)) {
+    return bindingName(parent['id']) ?? 'latch';
+  }
+  return assignedName(parent, value);
+}
+
+function isMatchingDeclarator(parent: NodeRecord, value: NodeRecord): boolean {
+  return parent['type'] === 'VariableDeclarator' && sameNode(parent['init'], value);
+}
+
+function bindingName(id: unknown): string | undefined {
+  if (!isRecord(id) || !isBindingIdentifier(id) || typeof id['name'] !== 'string') {
+    return undefined;
+  }
+  return id['name'];
+}
+
+function receiverName(parent: NodeRecord, value: NodeRecord): string | undefined {
+  if (isMatchingDeclarator(parent, value)) return bindingName(parent['id']);
+  return assignmentBindingName(parent, value);
+}
+
+function assignmentBindingName(parent: NodeRecord, value: NodeRecord): string | undefined {
+  if (parent['type'] !== 'AssignmentExpression' || !sameNode(parent['right'], value)) {
+    return undefined;
+  }
+  return bindingName(parent['left']);
+}
+
+function assignedName(parent: NodeRecord | undefined, value: NodeRecord): string {
+  if (
+    parent === undefined ||
+    parent['type'] !== 'AssignmentExpression' ||
+    !sameNode(parent['right'], value) ||
+    !isRecord(parent['left'])
+  ) {
     return 'latch';
-  const name = nameOf(assignment['left']);
+  }
+  const name = nameOf(parent['left']);
   return name !== '' ? name : 'latch';
 }
 
-function conditionalMakerHolder(call: NodeRecord): NodeRecord | undefined {
+function outwardValue(call: NodeRecord): NodeRecord {
   let value = call;
   for (;;) {
     const parent = parentOf(value);
-    if (parent?.['type'] === 'VariableDeclarator' && parent['init'] === value) return parent;
-    if (parent === undefined || !MAKER_VALUE_WRAPPERS.has(String(parent['type']))) return undefined;
+    if (parent === undefined || !passesMakerValue(parent, value)) return value;
     value = parent;
   }
 }
 
-function unwrapMakerValue(call: NodeRecord): NodeRecord {
-  let value = call;
-  for (;;) {
-    const parent = parentOf(value);
-    if (
-      parent === undefined ||
-      !MAKER_VALUE_WRAPPERS.has(String(parent['type'])) ||
-      parent['expression'] !== value
-    )
-      break;
-    value = parent;
+function passesMakerValue(parent: NodeRecord, value: NodeRecord): boolean {
+  if (MAKER_VALUE_WRAPPERS.has(String(parent['type']))) return true;
+  if (
+    (parent['type'] === 'AwaitExpression' || parent['type'] === 'YieldExpression') &&
+    sameNode(parent['argument'], value)
+  ) {
+    return true;
   }
-  return value;
+  if (parent['type'] !== 'CallExpression') return false;
+  const args = nodesOf(parent['arguments']);
+  if (args.length !== 1 || !sameNode(args[0], value)) return false;
+  const awaited = parentOf(parent);
+  return awaited?.['type'] === 'AwaitExpression' && sameNode(awaited['argument'], parent);
 }
 
 function makerHolder(env: GateEnv, call: NodeRecord): MakerHolder | GatePlan {
@@ -711,11 +787,21 @@ function rewriteHolder(env: GateEnv, call: NodeRecord, held: MakerHolder): GateP
     if ('reason' in operation) return { kind: 'manual', name, reason: operation.reason };
     for (const candidate of operation.edits) addUniqueEdit(edits, candidate);
   }
+  if (editsOverlap(edits, makerReplacementRange(call))) {
+    return { kind: 'manual', name, reason: 'a use is nested in its initializer' };
+  }
   const importPlan = gateImportPlan(env, call, name);
   if (importPlan.kind !== 'ready') return importPlan;
   edits.unshift(simpleMakerEdit(env, call, importPlan.local));
   edits.unshift(...importPlan.edits);
   return { kind: 'auto', name, edits };
+}
+
+function editsOverlap(edits: readonly GateEdit[], initializer: readonly [number, number]): boolean {
+  const ranges = [initializer, ...edits.map((edit) => edit.range)];
+  return ranges.some((left, index) =>
+    ranges.some((right, other) => other > index && left[0] < right[1] && right[0] < left[1]),
+  );
 }
 
 function addUniqueEdit(edits: GateEdit[], candidate: GateEdit): void {
