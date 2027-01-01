@@ -206,6 +206,14 @@ interface BrokenRow {
   readonly cause: string;
 }
 
+interface BrokenOutcome {
+  readonly label: string;
+  readonly actions: readonly (readonly [string, string])[];
+  readonly changed: readonly string[];
+  readonly kept: boolean;
+  readonly guidance: string;
+}
+
 const BROKEN_ROWS: readonly BrokenRow[] = [
   {
     label: 'an empty oxlint config',
@@ -241,7 +249,7 @@ const BROKEN_ROWS: readonly BrokenRow[] = [
   },
 ];
 
-async function brokenOutcome(row: BrokenRow): Promise<unknown> {
+async function brokenOutcome(row: BrokenRow): Promise<BrokenOutcome> {
   const dir = await seed({ [row.file]: row.text }, { tools: [TS_PACKAGE] });
   const result = await stageOn(dir, realPorts);
   return {
@@ -520,13 +528,14 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
     '[OXP-2066-5] an empty, truncated or repeated-key config and a failed read are kept and printed',
     async () => {
       const broken = await Promise.all(BROKEN_ROWS.map(brokenOutcome));
-      expect(broken).toStrictEqual(
+      expect(
+        broken.map(({ label, actions, changed, kept }) => ({ label, actions, changed, kept })),
+      ).toStrictEqual(
         BROKEN_ROWS.map((row) => ({
           label: row.label,
           actions: [[row.tool, 'print']],
           changed: [],
           kept: true,
-          guidance: expect.stringContaining(row.file),
         })),
       );
       for (const [index, row] of BROKEN_ROWS.entries()) {
@@ -608,7 +617,9 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
           ...realPorts.fs,
           list: async (path) => {
             const entries = await realPorts.fs.list(path);
-            return [...entries, 7 as unknown as string];
+            const malformed = [...entries];
+            Object.defineProperty(malformed, malformed.length, { value: 7 });
+            return malformed;
           },
         },
       });
@@ -620,13 +631,14 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       ]);
 
       const invalidExists = await seed({ [OXLINT_FILE]: OXLINT_STRICT });
+      const invalidExistsValue = new Proxy({ value: true }, { get: () => undefined }).value;
       const invalidExistsResult = await stageOn(invalidExists, {
         ...realPorts,
         fs: {
           ...realPorts.fs,
           entryExists: async (path) =>
             path.endsWith(OXLINT_FILE)
-              ? (undefined as unknown as boolean)
+              ? invalidExistsValue
               : (realPorts.fs.entryExists?.(path) ?? realPorts.fs.exists(path)),
         },
       });
@@ -637,12 +649,13 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       expect(await readFileText(invalidExists, OXLINT_FILE)).toBe(OXLINT_STRICT);
 
       const invalidRead = await seed({ [OXLINT_FILE]: OXLINT_STRICT });
+      const invalidReadValue = new Proxy({ value: OXLINT_STRICT }, { get: () => 17 }).value;
       const invalidReadResult = await stageOn(invalidRead, {
         ...realPorts,
         fs: {
           ...realPorts.fs,
           readText: async (path) =>
-            path.endsWith(OXLINT_FILE) ? (17 as unknown as string) : realPorts.fs.readText(path),
+            path.endsWith(OXLINT_FILE) ? invalidReadValue : realPorts.fs.readText(path),
         },
       });
       expect(actionsOf(invalidReadResult)).toStrictEqual([['oxlint', 'print']]);
@@ -767,7 +780,8 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
     expect(secondTree.get(OXLINT_FILE)).toContain(STRICT_PATH);
     expect(secondTree.get(ESLINT_FILE)).toBe(firstTree.get(ESLINT_FILE));
     expect(renameAttempts.map((path) => path.endsWith(OXLINT_FILE))).toStrictEqual([true]);
-    expect(renamed).toStrictEqual([expect.stringContaining(OXLINT_FILE)]);
+    expect(renamed).toHaveLength(1);
+    expect(renamed[0]?.endsWith(OXLINT_FILE)).toBe(true);
   });
 
   it(
@@ -1030,7 +1044,7 @@ describe('[upgrade-lint-config] a manifest that cannot be read safely', () => {
         exists: async (path) => {
           if (!positiveChanged) {
             positiveChanged = true;
-            delete positiveDevDependencies[LINT_PACKAGE];
+            Reflect.deleteProperty(positiveDevDependencies, LINT_PACKAGE);
           }
           return realPorts.fs.exists(path);
         },
