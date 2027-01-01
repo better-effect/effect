@@ -287,7 +287,7 @@ describe('cli/templates-transaction: the page', () => {
 
       expect(fences(page).slice(0, 3)).toStrictEqual(
         await Promise.all([
-          ...LIBRARIES.map((library) => pageTextOf(library)),
+          ...LIBRARIES.map(async (library) => await pageTextOf(library)),
           pageTextOf(GUARD_ID),
         ]),
       );
