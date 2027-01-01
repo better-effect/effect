@@ -1,0 +1,154 @@
+import { clearLinesOf } from './event-checks.ts';
+import { firstLineOf } from '@better-effect/zf-model';
+import type { TrackerComment } from '@better-effect/zf-model';
+import {
+  isRunLine,
+  markerKeyOfLine,
+  touchedAt,
+  withoutFooter,
+} from '@better-effect/zf-process-rules';
+
+const ASKED: readonly string[] = Object.freeze(['question', 'needs-a-person']);
+const JOB_FORMS: readonly Readonly<RegExp>[] = Object.freeze([
+  /^(?:(?:Verified|Not needed): https:\/\/\S+|Follow-up filed: #\d+)$/u,
+  /^Happened: .+\n(?:Head: [0-9a-f]{40}\nCheck:(?: \S+)?|Commit: [0-9a-f]{40}\nLine \d+ of .+)$/u,
+]);
+const SENTENCES: Readonly<RegExp> = Object.freeze(
+  /\n\s*\n|\n(?=\s*(?:[-*|#>]|\d+[.)]\s))|(?<=[.!?;])\s/u,
+);
+const REASONS: Readonly<RegExp> = Object.freeze(/\bnot (?:planned|needed)\b/iu);
+const OPEN: Readonly<RegExp> = Object.freeze(/\bopen\b/iu);
+const KEEP: Readonly<RegExp> = Object.freeze(
+  /\b(?:keep|kept|leav(?:e|es|ing)|left|stay\w*|remain\w*|hold)\b/iu,
+);
+const CLOSE: Readonly<RegExp> = Object.freeze(/\bclos(?:e|es|ed|ing|ure)\b/iu);
+const NOT_NOW: Readonly<RegExp> = Object.freeze(
+  /\b(?:not|cannot|cant|dont|never|nobody|until|till|unless|before|hold|wait(?!:owner\b))\b|n['’]t\b/iu,
+);
+
+const PERSON: Readonly<RegExp> = Object.freeze(
+  /(?<!wait:)(?<!\w)(?:only|owner|person|myself|by\s+hand)\b/iu,
+);
+const WHO_CLOSES: Readonly<RegExp> = Object.freeze(
+  /^[^\p{L}\n]*who closes (?:it|this issue|this event)\b[^\p{L}\n]*\s+/imu,
+);
+const PULL_CLOSE: Readonly<RegExp> = Object.freeze(
+  /\bclose (?:PR #\d+ and open it again|and reopen the PR)\b/iu,
+);
+
+const SWEEP_CLOSES: Readonly<RegExp> = Object.freeze(
+  /^(?:(?:Who closes it: )?(?:the sweep closes (?:it|this issue)|this issue closes by itself)|Who closes it: the sweep,?) when the (?:check|command|check command)(?: below)? (?:says|prints|gives the result) (["`])(?:happened|completed|finished|true)\1\.$/iu,
+);
+const EVENT_CLOSES: readonly Readonly<RegExp>[] = Object.freeze([
+  SWEEP_CLOSES,
+  /^A person can (?:close it too|also close it after CI finished on the head)\.$/u,
+]);
+const EVENT_HOLDS: Readonly<RegExp> = Object.freeze(
+  /(?<!wait:)(?<!\w)(?:owner|person|confirm\w*|wait(?!:owner\b))\b/iu,
+);
+
+export type Hold = 'question' | 'text' | 'sentence' | 'touched';
+
+function isAsked({ body }: TrackerComment): boolean {
+  const key = markerKeyOfLine(firstLineOf(body));
+  return key !== undefined && ASKED.includes(key);
+}
+
+function isExactForm({ body }: TrackerComment): boolean {
+  const text = withoutFooter(body);
+  return isRunLine(text) || JOB_FORMS.some((form) => form.test(text));
+}
+
+function readings(text: string): string[] {
+  const raw = text.replaceAll(/\r\n?/gu, '\n');
+  const apostrophe = raw.replaceAll(/&(?:#(?:0*39|x0*27|8217|x2019)|apos|[lr]squo);/giu, "'");
+  const contraction = raw.replaceAll(/n(?:&[a-z0-9#]+;|(?:ʼ|[^\p{L}\s]){1,2})t\b/giu, "n't");
+  return [raw, apostrophe, contraction];
+}
+
+function unmarked(text: string): string {
+  return text
+    .replaceAll(/<br\s*\/?>/giu, ' ')
+    .replaceAll(/^ *(?:> *)+/gmu, '')
+    .replaceAll(/&(?:#(?:x[\da-f]+|\d+)|[a-z]+);/giu, '')
+    .replaceAll(/<[^<>\n]*>|[*_~\p{Cf}]/gu, '')
+    .replaceAll(/:\s*\n\s*/gu, ': ');
+}
+
+function sentencesOf(text: string): string[] {
+  const parts: string[] = [];
+  for (const raw of readings(text)) {
+    const plain = unmarked(raw).replaceAll(/\b(?:i\.e|e\.g|Mr|[A-Z])\.(?=\s)/gu, (word) =>
+      word.slice(0, -1),
+    );
+    for (const form of [raw, plain]) {
+      for (const said of form.split(SENTENCES)) parts.push(said.replace(REASONS, ''));
+    }
+    const lines = plain
+      .replaceAll('?', '?\n')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    for (const [index, line] of lines.entries()) {
+      if (CLOSE.test(line) && !/[.!;]$/u.test(line)) {
+        const answer = lines[index + 1] ?? '';
+        parts.push(`${line} ${answer}`.replace(REASONS, ''));
+      }
+    }
+  }
+  return parts;
+}
+
+const keepsOpen = (said: string): boolean => OPEN.test(said) && KEEP.test(said);
+
+export function saysKeepOpen(text: string): boolean {
+  return sentencesOf(text).some(
+    (said) => keepsOpen(said) || (CLOSE.test(said) && (NOT_NOW.test(said) || PERSON.test(said))),
+  );
+}
+
+const isKnown = (said: string, known: readonly Readonly<RegExp>[]): boolean =>
+  known.some((form) => form.test(said));
+
+export function speaksOfClose(text: string, known: readonly Readonly<RegExp>[]): boolean {
+  return sentencesOf(text).some(
+    (said) => keepsOpen(said) || (CLOSE.test(said) && !isKnown(said, known)),
+  );
+}
+
+function eventText(body: string): string {
+  return body.split(PULL_CLOSE).join('').split(WHO_CLOSES).join('\n\nWho closes it: ');
+}
+
+export function leavesCloseToSweep(body: string): boolean {
+  const clear = eventText(clearLinesOf(body).join('\n'));
+  if (!clear.split(SENTENCES).some((one) => SWEEP_CLOSES.test(one))) return false;
+  const own = eventText(body);
+  const holds = sentencesOf(own).some(
+    (one) => EVENT_HOLDS.test(one) && !isKnown(one, EVENT_CLOSES),
+  );
+  return !holds && !speaksOfClose(own, EVENT_CLOSES);
+}
+
+export function holdOf(
+  comments: readonly TrackerComment[],
+  verdict?: Pick<TrackerComment, 'url' | 'createdAt'>,
+): Hold | undefined {
+  const trusted = comments.filter((comment) => comment.trusted);
+  if (trusted.some(isAsked)) return 'question';
+  const from = Date.parse(verdict?.createdAt ?? '1970-01-01');
+  const isLeft = (comment: TrackerComment): boolean => {
+    const { url, createdAt, updatedAt } = comment;
+    if (url === verdict?.url) return updatedAt !== createdAt;
+    return !(Date.parse(touchedAt(comment)) < from) && !isExactForm(comment);
+  };
+  if (trusted.some(isLeft)) return 'text';
+  if (verdict === undefined) return undefined;
+  const approval = trusted.find(({ url }) => url === verdict.url);
+  if (
+    approval?.createdAt !== verdict.createdAt ||
+    markerKeyOfLine(firstLineOf(approval.body)) !== 'verdict-approved'
+  )
+    return 'text';
+  return saysKeepOpen(approval.body) ? 'sentence' : undefined;
+}

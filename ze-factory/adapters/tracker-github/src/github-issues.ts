@@ -6,6 +6,7 @@ import { botsOf } from '@better-effect/tools-pick';
 import { attempt, TrackerError } from '@better-effect/zf-model';
 import type { CreatedIssue } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
+import { toIssueStanding } from './author-decode.ts';
 import {
   BODY_FILE,
   COMMENT_PAGE,
@@ -255,6 +256,10 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       op<{ errors: TrackerError }>('can-write')(
         async (ctx) =>
           trimmed(await ctx.use(read(['api', api, '--jq', '.permissions.push']))) === 'true',
+      ),
+    issueStanding: (n) =>
+      decoded('issue standing', ['api', `${api}/issues/${String(n)}`], (row) =>
+        toIssueStanding(row, context.trust),
       ),
     issue: (n) => decoded('issue', ['api', `${api}/issues/${String(n)}`], toIssue),
     comments: commentsOf,

@@ -1391,6 +1391,9 @@ importers:
       '@better-effect/zf-harness-opencode':
         specifier: workspace:*
         version: link:../../harnesses/opencode
+      '@better-effect/zf-job-close-finished':
+        specifier: workspace:*
+        version: link:../../jobs/close-finished
       '@better-effect/zf-job-contract':
         specifier: workspace:*
         version: link:../../contracts/job
@@ -2086,6 +2089,28 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/jobs/close-finished:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-claims':
+        specifier: workspace:*
+        version: link:../../domain/claims
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
     devDependencies:
       '@better-effect/zf-testkit':
         specifier: workspace:*

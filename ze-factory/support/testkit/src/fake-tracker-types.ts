@@ -27,6 +27,7 @@ export interface TrackerSeed extends ReviewSeed {
   readonly mergeGroupRuns?: readonly MergeGroupRun[];
   readonly closedAt?: Readonly<Record<number, string>>;
   readonly untrustedAuthors?: readonly string[];
+  readonly reopened?: readonly number[];
   readonly pullLabels?: Readonly<Record<number, readonly string[]>> | undefined;
   readonly commitStatuses?: Readonly<Record<number, readonly PullCheck[]>>;
   readonly threads?: Readonly<Record<number, number>> | undefined;

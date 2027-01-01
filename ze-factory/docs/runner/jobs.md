@@ -199,6 +199,37 @@ The rule for a page:
 
 The store holds the pages of the pass that was asked and the pages that were read. The pages of a pass that did not complete go to the model again.
 
+## The close-finished job
+
+The job has no model. It runs every 30 minutes. It is off. A runner starts it only with the line `{ "job": "close-finished", "harness": "code", "model": "none", "everyMinutes": 30 }` in `answer.json`, or with `--jobs close-finished`. It never runs a command from the text of an issue.
+
+It closes an event issue when its event happened. An event issue names its check by its title or by one line of its body:
+
+| Check           | Title                                                            | Line in the body                                         | Happened when                                                                           |
+| --------------- | ---------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `ci-finished`   | `event: the workflow CI finishes on the current head of PR #<n>` | `Event-check: ci-finished pr=<n>`                        | each `CI` check of the head ended, and one ended as `success`, `failure` or `timed_out` |
+| `ci-job-passed` | `event: the CI job <job> passes on head <sha> of PR #<n>`        | `Event-check: ci-job-passed pr=<n> head=<sha> job=<job>` | the head starts with `<sha>`, and the newest check `<job>` is `success`                 |
+| `main-holds`    | none                                                             | `Event-check: main-holds file=<path> line=<text>`        | `<path>` on `main` has a line that equals `<text>`                                      |
+
+Put the check and the sentence authorizing closure before any sample, quote, HTML tag or comment. A fenced block, an unmatched backtick, or an indented code line also ends the part that can authorize closure. An issue with no check stays open. So does an issue with two lines, or with a line that does not parse.
+
+The author of the issue must be trusted, and nothing on the issue may be left to read. So a question keeps it open, also one with an answer. Each other text of a trusted person does too, and so does a sentence in the body that speaks of a close, for example "The person who started the run closes it." Only these sentences leave the close to the job: ``The sweep closes it when the check prints `happened`.`` (also with `command`, `says` and `gives the result`), `This issue closes by itself when the check says "happened".`, and "A person can close it too." Instructions to leave an issue open count anywhere, including comments and samples. With one of these sentences the writer of the issue says that nothing else is asked of anyone. The job does not see a wish in other words beside it, for example "Ask me first.", "Needs approval from valorkin." or "Not before Friday." Leave the exact sentence out when a person must look first. Write one of them into each new event issue that the job may close. An issue with `wait:owner` also needs the right `close-owner-wait` in `jobRights["close-finished"]`.
+
+It also finishes a close that the plan review asked for and that did not land:
+
+| Case       | Newest stage marker     | The marker of the author before it                     | Stage label                 | Close       |
+| ---------- | ----------------------- | ------------------------------------------------------ | --------------------------- | ----------- |
+| Verified   | an approved plan review | `VERIFIED`                                             | none or `stage:plan-review` | completed   |
+| Not needed | an approved plan review | a plan that concludes `Not needed`, with no file block | none or `stage:plan-review` | not planned |
+
+A plan concludes it with a line that starts with `Not needed:`, or with a line or a heading `Conclusion: not needed`. A plan with a line `- What:` has work and stays open. The stage label `stage:plan-review` is still on when the close did not land. An issue in `stage:plan` or another stage stays open, also when a person set the label with no word.
+
+An issue with `wait:owner`, `wait:batch`, `epic`, `blocked`, an open blocker, a claim ref or a question stays open. A blocker or a batch hold keeps an event issue open too. After posting evidence, the job reads the issue, its standing and its comments again before closing. A prior verification or rejection counts as evidence only if it links the current verdict. So does a verdict of less than 30 minutes, one that was edited, and one with a sentence that says to keep an issue open or that a person closes it. The same sentence in the body of the issue holds it too. An issue with a trusted text that is as new as the verdict, or that was edited after it, stays open too.
+
+The job does not read what a text says. Only these exact forms are no text: a line `CLAIM stage=…` or `RELEASED stage=…` that holds only `key=value` pairs, a `TRACE` with only the lines that the runner writes below its first line, `Verified: <link>`, `Not needed: <link>`, `Follow-up filed: #<n>`, and the evidence of the job itself. A settled issue stays open too when it changed more than 60 seconds after its last comment: somebody edited its title or its body, or set a label, and said nothing. The tracker gives no time for an edit of the body alone. So the job does not see an edit that a later comment covers, for example one between the verdict and the `TRACE` of that run. For such an edit a comment, another stage label or `wait:owner` holds the issue. The summary counts the settled issues that stay open for one of these reasons and names up to five of each. A person closes them.
+
+Each close has one comment with its evidence. Right before it the job reads the issue again. Another title, body or label, or a live claim in the comments, leaves the issue for a later pass. An issue that a person opened again stays open, also when another one closed it.
+
 ## The beat of the start comment
 
 - The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.
