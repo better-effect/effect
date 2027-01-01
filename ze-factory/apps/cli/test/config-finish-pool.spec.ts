@@ -10,7 +10,7 @@ function poolOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.finish : found.error.message;
 }
 
-describe('config key finish: unit tests generated from this BDD description: Given the text of a config file with or without the key finish, When the start decodes the config, Then a missing key leaves the field out, a missing part takes its default and the parts are kept as written, the word auto too (CFPL-01, CFPL-02); a section that is no object, a flag that is no boolean and a size that is no whole number of 0 to 64 are refused by name (CFPL-03, CFPL-04); and the file of the repository turns the pool on with a size that follows the team (CFPL-05)', () => {
+describe('the finish pool of the config', () => {
   it('[CFPL-01] no key gives no field and an empty section gives the defaults (valid)', () => {
     expect(poolOf({})).toBeUndefined();
     expect(poolOf({ finish: {} })).toStrictEqual({ holdSlot: true, poolSize: 12 });
