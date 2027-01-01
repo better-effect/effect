@@ -1,5 +1,5 @@
 import { causeOf, op, panic, run as runOp, settle, settleSync } from '@better-effect/core';
-import type { Op, RunContext, ValueOf } from '@better-effect/core';
+import type { Op, Result, RunContext, ValueOf } from '@better-effect/core';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
 import { compose } from './compose.ts';
@@ -21,6 +21,7 @@ import type { ImportStyle } from './types.ts';
 import { abortableRun, recordAbort } from './upgrade/abort.ts';
 import { failRun, runPipeline } from './upgrade/pipeline.ts';
 import { checkSignal, newRun } from './upgrade/run.ts';
+import type { Run } from './upgrade/run.ts';
 import { removeDetached } from './worktree.ts';
 
 export type AirlockTransientSemantics = 'preserve' | 'enable';
@@ -90,50 +91,10 @@ export interface UpgradeOptions {
   readonly importStyle: ImportStyle;
   readonly allowNodeMismatch: boolean;
   readonly nodeVersion?: string;
-  readonly plan?: 'text' | 'json';
   readonly polish?: UpgradePolish;
   readonly polishUnavailable?: string;
   readonly stages?: Partial<UpgradeStages>;
 }
-
-export interface UpgradeOutcome {
-  readonly exitCode: ExitCode;
-  readonly failure: string | undefined;
-}
-
-export const upgradeOutcome = (
-  options: UpgradeOptions,
-  ports: Ports,
-  context?: RunContext,
-): Op<UpgradeOutcome> =>
-  op('upgradeOutcome')(async (ctx): Promise<UpgradeOutcome> => {
-    const signal = context?.signal;
-    checkSignal(signal);
-    const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
-    const run = signal === undefined ? started : abortableRun(started, signal);
-    const finished = await ctx.use(settle(pipedOrFailed(run, signal)));
-    if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
-    const live = settleSync(() => {
-      checkSignal(signal);
-    });
-    if (live.kind !== 'ok') {
-      const reason = causeOf(live);
-      await runOp(op('recordedAbort')(async () => promised(recordAbort)(run, reason)));
-      return panic(reason);
-    }
-    return finished.kind === 'ok'
-      ? { exitCode: finished.value, failure: run.failure }
-      : panic(causeOf(finished));
-  });
-
-const pipedOrFailed = (run: Run, signal: AbortSignal | undefined): Op<ExitCode> =>
-  op('pipedOrFailed')(async (ctx): Promise<ExitCode> => {
-    const piped = await ctx.use(settle(runPipeline(run)));
-    if (piped.kind === 'aborted') return panic(piped.reason);
-    if (piped.kind === 'ok') return piped.value;
-    const cause = causeOf(piped);
-    return signal?.aborted === true ? panic(cause) : ctx.use(failRun(run, cause));
-  });
 
 export type ParsedUpgradeArgs =
   | {
@@ -162,12 +123,38 @@ export interface UpgradeRecord {
 
 export { MAPPINGS_HASH_UNAVAILABLE };
 
+const pipedOrFailed = (run: Run, signal: AbortSignal | undefined): Op<ExitCode> =>
+  op('pipedOrFailed')(async (ctx): Promise<ExitCode> => {
+    const piped = await ctx.use(settle(runPipeline(run)));
+    if (piped.kind === 'aborted') return panic(piped.reason);
+    if (piped.kind === 'ok') return piped.value;
+    const cause = causeOf(piped);
+    return signal?.aborted === true ? panic(cause) : ctx.use(failRun(run, cause));
+  });
+
+async function recordedAbort(run: Run, reason: unknown): Promise<Result<void, never>> {
+  return runOp(op('recordedAbort')(async () => promised(recordAbort)(run, reason)));
+}
+
 export const upgrade = (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
 ): Op<ExitCode> =>
   op('upgrade')(async (ctx): Promise<ExitCode> => {
-    const outcome = await ctx.use(upgradeOutcome(options, ports, context));
-    return outcome.exitCode;
+    const signal = context?.signal;
+    checkSignal(signal);
+    const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+    const run = signal === undefined ? started : abortableRun(started, signal);
+    const finished = await ctx.use(settle(pipedOrFailed(run, signal)));
+    if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
+    const live = settleSync(() => {
+      checkSignal(signal);
+    });
+    if (live.kind !== 'ok') {
+      const reason = causeOf(live);
+      await recordedAbort(run, reason);
+      return panic(reason);
+    }
+    return finished.kind === 'ok' ? finished.value : panic(causeOf(finished));
   });
