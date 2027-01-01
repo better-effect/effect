@@ -232,6 +232,19 @@ describe('check: presets by Effect in scope', () => {
   );
 
   it(
+    '[CP-2780-1] [regression] an Effect import that stands only inside a string leaves the project on strict',
+    async () => {
+      const result = await inProject({
+        'src/doc.ts': `export const doc = "import { Schedule } from 'effect/Schedule';";\n`,
+      });
+      expect(result.presets).toStrictEqual(STRICT_ONLY);
+      expect(result.progress.filesWithEffect).toBe(0);
+      expect(ruleNames(result)).not.toContain('@better-effect/no-effect-import');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
     '[CP-03] effect in package.json dependencies without an import runs strict only',
     async () => {
       const result = await inProject({ 'src/race.ts': RACE_SOURCE }, NO_FLAGS, EFFECT_PACKAGE);

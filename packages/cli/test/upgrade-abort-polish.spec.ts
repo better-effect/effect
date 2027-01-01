@@ -10,7 +10,15 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradePolish } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { hasFields, isBoolean, isNumber, isStringList, readJson } from './support/json-read.ts';
+import {
+  hasFields,
+  isBoolean,
+  isNumber,
+  isOptional,
+  isRecord,
+  isStringList,
+  readJson,
+} from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import type { SignalExec, SignalRequest } from './support/signal-ports.ts';
 import {
@@ -26,7 +34,7 @@ const STOP_NOTE = 'aborted: stop now';
 const RESTORE_NOTE =
   'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).';
 const CHANGE: FileChange = { file: 'src/a.ts', before: 'a', after: 'b' };
-const TO_FIRST_FIX = ['check', 'changes', 'head', 'version', 'check', 'fix'];
+const TO_FIRST_FIX = ['check', 'head', 'version', 'changes', 'check', 'fix'];
 const RECORD_STATUS = 'git status --porcelain';
 
 interface LoopState {
@@ -164,9 +172,9 @@ describe('upgrade abort in the polish loop: injected ports', () => {
   }
 
   for (const [id, call, pending, calls] of [
-    ['UAP-3', 'changes', [], ['check', 'changes']],
-    ['UAP-4', 'commit', [CHANGE], ['check', 'changes', 'commit']],
-    ['UAP-5', 'head', [], ['check', 'changes', 'head']],
+    ['UAP-3', 'changes', [], ['check', 'head', 'version', 'changes']],
+    ['UAP-4', 'commit', [CHANGE], ['check', 'head', 'version', 'changes', 'commit']],
+    ['UAP-5', 'head', [], ['check', 'head']],
     ['UAP-6', 'discard', [], [...TO_FIRST_FIX, 'discard']],
   ] as const) {
     it(`[${id}] an abort in the ${call} call of the polish git starts no later call`, async () => {
@@ -213,17 +221,17 @@ describe('upgrade abort in the polish loop: the record after a commit', () => {
     expect(ending).toBe(STOP);
     expect(r.calls).toStrictEqual([
       'check',
-      'changes',
-      'commit',
       'head',
       'version',
+      'changes',
+      'commit',
       'check',
       'fix',
     ]);
     expectAbortRecord(w, true);
   });
 
-  it('[UAP-8] [regression] an abort in the first fix with no changed file records no rewritten files', async () => {
+  it('[UAP-8] an abort in the first fix with no changed file records no rewritten files', async () => {
     const w = formatterWorld([], []);
     w.files.set(`${FAKE_BASE.cwd}/src/policies.ts`, 'export const network = {} as const;\n');
     const controller = cancellation();
@@ -269,7 +277,7 @@ describe('upgrade abort in the polish loop: the record after a commit', () => {
     expectAbortRecord(w, true);
   });
 
-  it('[UAP-10] [regression] a commit that aborts and rejects without a change records no rewritten files', async () => {
+  it('[UAP-10] a commit that aborts and rejects without a change records no rewritten files', async () => {
     const w = formatterWorld([], []);
     w.files.set(`${FAKE_BASE.cwd}/src/policies.ts`, 'export const network = {} as const;\n');
     const controller = cancellation();
@@ -469,7 +477,7 @@ describe('launcher signal', () => {
 });
 
 describe('upgrade when the version probe of the harness ends early', () => {
-  it('[UAP-4454-1] [regression] a probe that fails leaves a note and keeps the exit code of the check', async () => {
+  it('[UAP-4454-1] a probe that fails leaves a note and keeps the exit code of the check', async () => {
     const w = formatterWorld([], []);
     const r = rig({
       during: (name) => {
@@ -485,12 +493,12 @@ describe('upgrade when the version probe of the harness ends early', () => {
 
     const written = readJson(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
     expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
-    expect(r.calls).toStrictEqual(['check', 'changes', 'head', 'version']);
+    expect(r.calls).toStrictEqual(['check', 'head', 'version']);
     expect(written.exitCode).toBe(ExitCode.FINDINGS);
     expect(written.notes).toContain('Polish could not start codex: not logged in');
   });
 
-  it('[UAP-4454-2] [regression] a probe that is aborted ends the run with the reason', async () => {
+  it('[UAP-4454-2] a probe that is aborted ends the run with the reason', async () => {
     const w = formatterWorld([], []);
     w.files.set(`${FAKE_BASE.cwd}/src/policies.ts`, 'export const network = {} as const;\n');
     const controller = cancellation();
@@ -507,7 +515,152 @@ describe('upgrade when the version probe of the harness ends early', () => {
     });
 
     expect(ending).toBe(STOP);
-    expect(r.calls).toStrictEqual(['check', 'changes', 'head', 'version']);
+    expect(r.calls).toStrictEqual(['check', 'head', 'version']);
     expectAbortRecord(w, false);
   });
+});
+
+const isPolishRecord = hasFields({
+  exitCode: isNumber,
+  stages: isStringList,
+  notes: isStringList,
+  polish: isOptional(isRecord),
+});
+
+const startNotes = (notes: readonly string[]): readonly string[] =>
+  notes.filter((note) => note.startsWith('Polish could not start'));
+
+describe('upgrade: the migration commit waits for the version probe', () => {
+  it('[PHS-1] a harness that cannot report its version leaves the edit pending and uncommitted', async () => {
+    const w = formatterWorld([], []);
+    const r = rig({
+      pending: [CHANGE],
+      during: (name) => {
+        if (name === 'version') panic(new Error('codex exited with code 126: not executable'));
+      },
+    });
+
+    const ending = await polishRun(r, {
+      ports: w.ports,
+      polish: { harness: r.harness, git: r.git },
+      signal: cancellation().signal,
+    });
+
+    expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
+    expect(r.calls).toStrictEqual(['check', 'head', 'version']);
+    expect(r.state.pending).toStrictEqual([CHANGE]);
+    const written = readJson(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
+    expect(written.exitCode).toBe(ExitCode.FINDINGS);
+    expect(written.stages.slice(-3)).toStrictEqual(['check', 'polish', 'report']);
+    expect(written.polish).toBeUndefined();
+    expect(startNotes(written.notes)).toStrictEqual([
+      'Polish could not start codex: codex exited with code 126: not executable',
+    ]);
+  });
+
+  it('[PHS-2] a harness that starts gets the migration commit before the first batch', async () => {
+    const w = formatterWorld([], []);
+    const r = rig({
+      pending: [CHANGE],
+      fix: (_request, state) => {
+        state.findings = 0;
+        state.pending = [CHANGE];
+      },
+    });
+    const messages: string[] = [];
+    const git: PolishGit = {
+      ...r.git,
+      commit: async (cwd, message) => {
+        messages.push(message);
+        const sha = await r.git.commit(cwd, message);
+        return messages.length === 1 ? sha : 'fedcba9';
+      },
+    };
+
+    const ending = await polishRun(r, {
+      ports: w.ports,
+      polish: { harness: r.harness, git },
+      signal: cancellation().signal,
+    });
+
+    expect(ending).toStrictEqual({ resolved: ExitCode.OK });
+    expect(r.calls).toStrictEqual([
+      'check',
+      'head',
+      'version',
+      'changes',
+      'commit',
+      'check',
+      'fix',
+      'changes',
+      'check',
+      'commit',
+      'check',
+    ]);
+    expect(messages).toStrictEqual([
+      'better-effect: deterministic migration',
+      'polish round 1: 3 to 0 findings',
+    ]);
+    const written = readJson(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
+    expect(written.polish).toStrictEqual({
+      harness: 'codex',
+      harnessVersion: '1',
+      promptFile: 'p.md',
+      promptHash: 'h',
+      gitBeforePolish: 'def5678',
+      rounds: [{ round: 1, findingsBefore: 3, findingsAfter: 0, filesChanged: ['src/a.ts'] }],
+      stoppedBecause: 'zero-findings',
+      assertionsUnchanged: true,
+    });
+  });
+
+  it('[PHS-3] an abort in the version probe keeps the edit pending and records the rewritten files', async () => {
+    const w = formatterWorld([], []);
+    const controller = cancellation();
+    const r = rig({
+      pending: [CHANGE],
+      during: (name) => {
+        if (name === 'version') controller.abort(STOP);
+      },
+    });
+
+    const ending = await polishRun(r, {
+      ports: w.ports,
+      polish: { harness: r.harness, git: r.git },
+      signal: controller.signal,
+      changed: ['src/a.ts'],
+    });
+
+    expect(ending).toBe(STOP);
+    expect(r.calls).toStrictEqual(['check', 'head', 'version']);
+    expect(r.state.pending).toStrictEqual([CHANGE]);
+    expectAbortRecord(w, true);
+  });
+
+  for (const [id, call, message, calls] of [
+    ['PHS-4', 'changes', 'git status failed', ['check', 'head', 'version', 'changes']],
+    ['PHS-5', 'commit', 'git commit failed', ['check', 'head', 'version', 'changes', 'commit']],
+  ] as const) {
+    it(`[${id}] a failed ${call} call after the probe is a Git failure and not a failed start`, async () => {
+      const w = formatterWorld([], []);
+      const r = rig({
+        pending: [CHANGE],
+        during: (name) => {
+          if (name === call) panic(new Error(message));
+        },
+      });
+
+      const ending = await polishRun(r, {
+        ports: w.ports,
+        polish: { harness: r.harness, git: r.git },
+        signal: cancellation().signal,
+      });
+
+      expect(ending).toStrictEqual({ resolved: ExitCode.INTERNAL });
+      expect(r.calls).toStrictEqual(calls);
+      const written = readJson(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
+      expect(written.notes).toContain(message);
+      expect(startNotes(written.notes)).toStrictEqual([]);
+    });
+  }
 });

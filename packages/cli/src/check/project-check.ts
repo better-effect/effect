@@ -12,6 +12,7 @@ import {
   filesImportingEffect,
   listLintableFiles,
   listSourceFiles,
+  textReadOf,
 } from '../project.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from '../types.ts';
 import { checkAirlockTemplates } from './airlock-templates.ts';
@@ -19,6 +20,7 @@ import { checkAirlocks } from './airlocks.ts';
 import { withCatalogueCheck } from './catalogue.ts';
 import type { CatalogueLookup } from './catalogue.ts';
 import { checkConfigs } from './configs.ts';
+import type { LintSource } from './configs.ts';
 import { checkDepNames } from './dep-names.ts';
 import { docMentions } from './doc-mentions.ts';
 import { fallbackNotes } from './fallback-notes.ts';
@@ -62,6 +64,17 @@ async function lockfileFindings(
   }
   return found;
 }
+
+const configFindings = (cwd: string, ports: Ports, failures?: Map<LintSource, unknown>) =>
+  op('configFindings')(async (ctx): Promise<readonly CheckFinding[]> => {
+    if (failures === undefined) return checkConfigs(cwd, ports);
+    return checkConfigs(cwd, ports, async (source, path) => {
+      const { text, cause } = await ctx.use(textReadOf(ports, path));
+      if (typeof text === 'string') return text;
+      if (!failures.has(source)) failures.set(source, cause ?? 'readText gave no text');
+      return undefined;
+    });
+  });
 
 const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: Ports) =>
   op('migrationChecks')(
@@ -125,7 +138,7 @@ export const checkWithLookup = (
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
     const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
     const lockfile = await lockfileFindings(project, ports);
-    const configs = await checkConfigs(project.cwd, ports);
+    const configs = await ctx.use(configFindings(project.cwd, ports, options.lintConfigFailures));
     const airlocks = await ctx.use(checkAirlocks(project, ports, lanes.includes(tscLane)));
     const templates = await ctx.use(checkAirlockTemplates(project, ports));
     const fixMessages = await fixMessageFindings(plugin);
