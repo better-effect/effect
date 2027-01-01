@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T230437Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Requested a scope decision for #5812 on custom providers that compute values per path. The director’s baseline found duplicate reports for a nested provider and a placeholder guide link in three cases. Both provider-free controls passed.",
+  "cause": "AC 1 requires generation for custom providers. MG-15 specifies the output but leaves open whether the rule must reconstruct a record from separate pure path lookups. Limiting automatic conversion to an existing record loader would narrow AC 1. The two interpretations require opposite assertions for the same provider.",
+  "verification": "Read #5812, #354 and #242, C08, P01, MG-15, DL-56 and DL-178, and config.ts and read-source.ts at de9f4a9aa4461f17d3d26b0021db0251ddb92abd. The seven tracker searches returned no matching decision. inputs/test-report-r1.md reports 6 cases, 4 assertion failures and 2 passes. The full log shows #not-yet-covered for CPSR-01, 03 and 04, and two reports for CPSR-02. CPSR-05 and 06 passed on main. inputs/plan-base-check.txt exited 1 because the original issue lacks Base. Changed-lint did not run. No implementation or full-check result is claimed.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "provider-paths",
+      "title": "decide(lint): must ConfigProvider migration assemble a source from separate path lookups?",
+      "bodyFile": "bodies/config-provider-decision.md",
+      "labels": [
+        "kind:decision",
+        "decided-by:models",
+        "stage:decide"
+      ]
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "provider-paths"
+      }
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/questions/self-settle-first.md",
+      "ai-sdlc/common-knowledge/questions/settle-before-you-ask.md"
+    ],
+    "offPath": []
+  }
+}
