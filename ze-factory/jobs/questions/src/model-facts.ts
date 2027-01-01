@@ -1,5 +1,6 @@
 import {
   asksInBody,
+  asksLeftOf,
   endedQuestionOf,
   needsAct,
   neverOf,
@@ -59,6 +60,13 @@ function own(ask: AskFacts, comments: readonly TrackerComment[]): boolean {
       .split(/\r?\n/u)
       .some((line) => line.trim() === OWN_ASK)
   );
+}
+export function hasOwnQuestion(comments: readonly TrackerComment[]): boolean {
+  const newest = new Map<string, AskFacts>();
+  for (const ask of asksLeftOf(comments, -Infinity)) {
+    if (ask.kind === 'question') newest.set(ask.id ?? ask.url, ask);
+  }
+  return [...newest.values()].some((ask) => own(ask, comments));
 }
 export function modelFactsOf(seen: Seen): { readonly model: ModelFacts; readonly cause?: string } {
   const { issue, comments, facts, asks, open } = seen;

@@ -9,10 +9,12 @@ import { mayOf } from '@better-effect/zf-ports';
 import { questionFactsOf, openQuestionsOf, touchedAt } from '@better-effect/zf-process-rules';
 import { OWNER_LABEL } from './free-verdict.ts';
 import { pagesOf } from './options.ts';
-import { modelItemsOf } from './model-items.ts';
+import { modelItemsOf, eligibleItems } from './model-items.ts';
 import type { FoundItem } from './model-items.ts';
-import { modelFactsOf, protectedText } from './model-facts.ts';
-import { modelWorkOf } from './model-tries.ts';
+import { modelFactsOf, protectedText, hasOwnQuestion } from './model-facts.ts';
+import { modelWorkOf, stuckNotice } from './model-tries.ts';
+import type { QuestionsStore } from './store.ts';
+import type { QueueNotice } from './queue-body.ts';
 import { storeOf } from './store.ts';
 import type { Quorum } from './model-store.ts';
 import type { WaitFacts } from './waits.ts';
@@ -48,7 +50,8 @@ function quorumOf(issue: BoardIssue, comments: readonly TrackerComment[]): Quoru
     u: issue.updatedAt ?? '',
     id: latest?.id ?? 0,
     at: latest === undefined ? 0 : Date.parse(touchedAt(latest)),
-    needsPerson: protectedText(issue, comments, questionFactsOf(comments).asks),
+    needsPerson:
+      protectedText(issue, comments, questionFactsOf(comments).asks) || hasOwnQuestion(comments),
   };
 }
 function readQuorum(
@@ -72,6 +75,42 @@ function readQuorum(
     return result;
   });
 }
+function answerTime(store: QuestionsStore, issue: BoardIssue): string | undefined {
+  const decision = store.decisions?.[String(issue.number)];
+  return decision?.missing === 'enforcement' && decision.u === issue.updatedAt
+    ? decision.answeredAt
+    : undefined;
+}
+export function currentStuck(
+  ports: JobPassPorts,
+  store: QuestionsStore,
+  issues: readonly BoardIssue[],
+  waits: readonly WaitFacts[],
+): readonly QueueNotice[] {
+  if (Object.keys(store.stuck ?? {}).length === 0) return [];
+  const answers = new Map<number, string>();
+  const quorum = new Map<number, Quorum>();
+  const now = ports.clock.now();
+  for (const issue of issues) {
+    const key = String(issue.number);
+    const marker = store.quorum?.[key];
+    if (marker !== undefined && marker.u === issue.updatedAt && quorumCandidate(issue, now))
+      quorum.set(issue.number, marker);
+    const at = answerTime(store, issue);
+    if (at !== undefined) answers.set(issue.number, at);
+  }
+  const eligible = eligibleItems({
+    issues,
+    waits,
+    answers,
+    quorum,
+    now,
+    store,
+    gates: localGatesOf(ports),
+    pages: pagesOf(ports.setup.options),
+  });
+  return stuckNotice(store, ports.setup.repository, eligible);
+}
 function confirmed(
   entry: FoundItem,
   question: OpenQuestion,
@@ -89,19 +128,7 @@ function confirmed(
   if (entry.kind === 'cause' && cause !== undefined) return undefined;
   const latest = open.findLast((q) => q.id === question.id);
   if (latest?.at !== question.at) return undefined;
-  return latest.url;
-}
-function questionText(entry: FoundItem, comments: readonly TrackerComment[]): string | undefined {
-  const { question } = entry;
-  if (question === undefined) return undefined;
-  const url = confirmed(entry, question, comments);
-  const source = comments.find((c) => c.trusted && c.url === url && touchedAt(c) === question.at);
-  if (source === undefined) return undefined;
-  const sections = source.body.split(/\n(?=#{1,6}\s+Q\d+\b)/u);
-  const own = sections.find((section) =>
-    new RegExp(`^#{1,6}\\s+Q${question.id}\\b`, 'u').test(section),
-  );
-  return oneLineOf(own ?? source.body, 2000);
+  return oneLineOf(latest.text, 2000);
 }
 function inputOf({ issue, kind, page, question }: FoundItem, text: string): object {
   return {
@@ -130,7 +157,7 @@ function prepareItems(
       if (entry.question !== undefined) {
         const read = await ctx.use(attempt(ports.tracker.comments(entry.issue.number)));
         if (read.kind !== 'ok') continue;
-        const latest = questionText(entry, read.value);
+        const latest = confirmed(entry, entry.question, read.value);
         if (latest === undefined) continue;
         text = latest;
       }

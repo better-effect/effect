@@ -1,6 +1,6 @@
 import { optionProblems } from './options.ts';
-import { askModel, localGatesOf } from './model-pass.ts';
-import { afterModelPass, stuckNotice } from './model-tries.ts';
+import { askModel, localGatesOf, currentStuck } from './model-pass.ts';
+import { afterModelPass } from './model-tries.ts';
 import type { PassPlan } from '@better-effect/zf-job-contract';
 import { readIdle } from './idle-read.ts';
 import { idleStoreOf } from './idle-store.ts';
@@ -120,7 +120,7 @@ function questionsPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFaul
     const notices = [
       ...runners,
       ...idle.notices,
-      ...stuckNotice(currentStore, ports.setup.repository),
+      ...currentStuck(ports, currentStore, board.issues, waits),
     ];
     const written =
       read.complete && pass.mayGoOn()
@@ -131,7 +131,8 @@ function questionsPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFaul
     const suffix =
       count === 0 ? '' : `; ${String(count)} ${count === 1 ? 'decision' : 'decisions'} closed`;
     const summary = summaryOf(waits, freed.size, written) + suffix;
-    if (!read.complete) return { kind: 'done', summary } as const;
+    if (!read.complete || waits.some((w) => w.model === undefined || w.unread === true))
+      return { kind: 'done', summary } as const;
     return ctx.use(
       askModel(ports, pass, { waits, issues: board.issues, answers: decisions.answers, summary }),
     );

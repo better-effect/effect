@@ -61,10 +61,14 @@ export function afterModelPass(
   ownOf(read, waits);
   return { ...base, read, tries: Object.fromEntries(tries), stuck: Object.fromEntries(stuck) };
 }
-export function stuckNotice(store: ModelStore, repository: string): readonly QueueNotice[] {
-  const lines = Object.keys(store.stuck ?? {})
-    .filter((key) => !key.startsWith('cause:'))
-    .map((key) => {
+export function stuckNotice(
+  store: ModelStore,
+  repository: string,
+  eligible: readonly FoundItem[],
+): readonly QueueNotice[] {
+  const lines = eligible
+    .filter((item) => item.kind !== 'cause' && store.stuck?.[item.key] === item.hash)
+    .map(({ key }) => {
       const n = String(numberOf(key));
       return `- [#${n}](https://github.com/${repository}/issues/${n}) ${key}`;
     });

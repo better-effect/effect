@@ -47,19 +47,16 @@ function allowed(issue: BoardIssue, question: OpenQuestion, store: ModelStore): 
 function unseen(entry: FoundItem, store: ModelStore): boolean {
   return store.read?.[entry.key] !== entry.hash && store.stuck?.[entry.key] !== entry.hash;
 }
-function route(
+function routes(
   item: BoardIssue,
   wait: WaitFacts,
   page: string,
   store: ModelStore,
-): FoundItem | undefined {
-  if (item.labels.includes('decided-by:models')) return undefined;
-  for (const question of wait.model?.questions ?? []) {
-    if (question.wasEnded || question.never !== null || !allowed(item, question, store)) continue;
-    const entry = found(item, 'open-question', page, question.at, question);
-    if (unseen(entry, store)) return entry;
-  }
-  return undefined;
+): readonly FoundItem[] {
+  if (item.labels.includes('decided-by:models')) return [];
+  return (wait.model?.questions ?? [])
+    .filter((q) => !q.wasEnded && q.never === null && allowed(item, q, store))
+    .map((q) => found(item, 'open-question', page, q.at, q));
 }
 function causeItems(issue: BoardIssue, wait: WaitFacts, input: Input): FoundItem[] {
   const { model } = wait;
@@ -87,8 +84,7 @@ function waiting(issue: BoardIssue, wait: WaitFacts, input: Input): readonly Fou
   const entries = causeItems(issue, wait, input);
   if (model.needsPerson || issue.labels.includes('system-change')) return entries;
   const page = pages['open-question'];
-  const entry = page === undefined ? undefined : route(issue, wait, page, store);
-  if (entry !== undefined) entries.push(entry);
+  if (page !== undefined) entries.push(...routes(issue, wait, page, store));
   if (pages['no-question'] !== undefined && !model.hasAsk && plainWait(issue))
     entries.push(found(issue, 'no-question', pages['no-question'], ''));
   return entries;
@@ -115,13 +111,22 @@ function compare(a: FoundItem, b: FoundItem): number {
   const age = Date.parse(a.issue.createdAt) - Date.parse(b.issue.createdAt);
   return age === 0 ? a.issue.number - b.issue.number : age;
 }
-export function modelItemsOf(input: Input): readonly FoundItem[] {
+export function eligibleItems(input: Input): readonly FoundItem[] {
   const waits = new Map(input.waits.map((w) => [w.number, w]));
   return input.issues
     .flatMap((issue) => {
       const w = waits.get(issue.number);
       return w === undefined ? other(issue, input) : waiting(issue, w, input);
     })
-    .filter((i) => unseen(i, input.store))
     .toSorted(compare);
+}
+
+export function modelItemsOf(input: Input): readonly FoundItem[] {
+  const selected = new Set<string>();
+  return eligibleItems(input).filter((item) => {
+    const slot = itemKeyOf(item.kind, item.issue.number);
+    if (selected.has(slot) || !unseen(item, input.store)) return false;
+    selected.add(slot);
+    return true;
+  });
 }
