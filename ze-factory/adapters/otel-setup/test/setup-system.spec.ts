@@ -242,7 +242,8 @@ describe('setup system failures', () => {
       checkSetupFailure(answer, noEntry('stat', missing));
       expect(calls).toBe(1);
     } finally {
-      process.getuid = original;
+      if (original === undefined) Reflect.deleteProperty(process, 'getuid');
+      else process.getuid = original;
     }
   });
 
