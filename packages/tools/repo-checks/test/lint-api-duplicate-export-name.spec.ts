@@ -179,7 +179,13 @@ describe('public export names across packages', () => {
 
   it('[DNE-13] a facade of one target cannot hide a third package with a different declaration', () => {
     const root = createFixtureRoot({ alpha: LEASE, beta: FROM_ALPHA, gamma: SECOND });
-    expect(packagesOf(check(root))).toStrictEqual([...BOTH, '@better-effect/gamma']);
+    const findings = check(root);
+    expect(packagesOf(findings)).toStrictEqual([...BOTH, '@better-effect/gamma']);
+    expect(findings.map(({ message }) => message)).toStrictEqual([
+      'The exports of `Lease` from @better-effect/alpha and @better-effect/gamma do not resolve to one declaration (PC-061). Remove the duplicate export of `Lease`.',
+      'The exports of `Lease` from @better-effect/beta and @better-effect/gamma do not resolve to one declaration (PC-061). Remove the duplicate export of `Lease`.',
+      'The exports of `Lease` from @better-effect/gamma and @better-effect/alpha, @better-effect/beta do not resolve to one declaration (PC-061). Remove the duplicate export of `Lease`.',
+    ]);
   });
 
   it('[DNE-14] [regression] the registered rule accepts the repository without name exceptions', () => {
@@ -190,12 +196,13 @@ describe('public export names across packages', () => {
   });
 
   it('[DNE-15] a collision takes precedence over a second name for the same symbol at that site', () => {
-    const source = 'export const other = 1; export { other as Lease };';
+    const source = 'export const other = 1; export { other as Lease };\nexport { other as spare };';
     const findings = pair(LEASE, source);
-    expect(packagesOf(findings)).toStrictEqual(BOTH);
+    expect(packagesOf(findings)).toStrictEqual([...BOTH, '@better-effect/beta']);
     expect(findings.map(({ message }) => message)).toStrictEqual([
       'The exports of `Lease` from @better-effect/alpha and @better-effect/beta do not resolve to one declaration (PC-061). Remove the duplicate export of `Lease`.',
       'The exports of `Lease` from @better-effect/beta and @better-effect/alpha do not resolve to one declaration (PC-061). Remove the duplicate export of `Lease`.',
+      'second public name for beta:other; export the concept once, under one name (PC-106 one way per task)',
     ]);
   });
 
