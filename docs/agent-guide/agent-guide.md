@@ -245,6 +245,17 @@ const unreadable = {
 assert.equal(toPostgresFailure(unreadable).name, 'DatabaseError');
 ```
 
+### Postgres failures
+
+`toDatabaseFailure` of `@better-effect/sql-pg` turns what a database driver threw into one of eight named errors. It never throws. In an upgraded app, import the same names from the generated `airlocks/sql-failures.ts`, which does not need the package at run time. Copy the [airlock sample](../../packages/sql-pg/docs/to-database-failure.md#examples) and put your driver call in it.
+
+- `UniqueViolation`: a unique or primary key already holds the value. Read `constraint` for its name.
+- `ConstraintViolation`: another constraint was broken. Read `kind` and `constraint`.
+- `Deadlock` and `SerializationFailure`: the database ended the transaction. Run the whole transaction again, not only the last statement, and only when its body is safe to repeat. A rollback does not take back an email or an API call. Otherwise leave the retry off and return the failure. See [Retry](../migration/sql-transaction-airlocks.md#retry).
+- `DatabaseTimeout` and `ConnectionFailed`: both have `transient: true`, so an airlock retries them by default. Set `retryOnError: false` for a write that is not safe to repeat.
+- `CommitOutcomeUnknown`: the connection was lost and the commit may have landed. Pass `{ commitSent: true }` when you classify an error that came after COMMIT was sent. A `commitSent` that cannot be read counts as sent. Check whether the commit landed before you repeat the work, with an idempotency key or by reading the row back. See [CommitOutcomeUnknown](../migration/sql-transaction-airlocks.md#commitoutcomeunknown).
+- `DatabaseError`: every other failure. Read `code` when the driver gave one.
+
 ### Inbound calls
 
 Look for `airlocks/<platform>.ts` or start from the platform recipe. At the boundary, get the dependencies and request signal, then call `run(page, { db }, { signal: request.signal })`. Map success to a response and handle each named failure. Respect cancellation and send defects to the platform's error handler. Inside an operation use `use`.
