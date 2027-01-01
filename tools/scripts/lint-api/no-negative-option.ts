@@ -1,6 +1,7 @@
 import ts from 'typescript';
-import { isHidden, relativeFile } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
+import { isHidden, publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
+import type { PublicEntryExport } from '../lint-api-symbols.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { isExempt, mirroredDeclarations } from './mirrors-tag.ts';
 
 export const NO_NEGATIVE_OPTION_RULE = 'no-negative-option';
@@ -15,11 +16,6 @@ const MESSAGE =
 const DEFAULT_FALSE_MESSAGE = 'State the default in the doc comment: Default `false`';
 const DEFAULT_TRUE_MESSAGE =
   'The option defaults to `true`, so omission enables it (PC-023). Name the opt-in behaviour. Use `false` as its default.';
-const DEFAULT_PREFIX =
-  /\b(?:defaults?\s+to\s+|default(?:\s*:\s*|\s+))(?<value>`[^`\r\n]*`|true|false|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)(?![\w$-])/giu;
-const DEFAULT_POSTFIX =
-  /(?<value>`[^`]*`|true|false|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(\s*default(?:\s*,[^)]*)?\s*\)/giu;
-const OWNER_DEFAULT = /`(?<key>[^`]+)`(?:\s+option)?\s*\(\s*default\s*:\s*(?<value>[^)]*)\)/giu;
 const OPTIONS_PARAMETER = 'options';
 const UN_PREFIX = 'un';
 const CAMEL_BOUNDARY = /(?=[A-Z])/u;
@@ -45,12 +41,6 @@ interface Member extends OptionMember {
   readonly symbol: ts.Symbol;
 }
 
-interface Binding {
-  readonly entry: ApiEntry;
-  readonly exportName: string;
-  readonly symbol: ts.Symbol;
-}
-
 interface OptionsType {
   readonly type: ts.Type;
   readonly name: string;
@@ -62,19 +52,6 @@ interface Walk {
   readonly visited: Set<ts.Type>;
   readonly members: Map<string, Member>;
   readonly keepVariants: boolean;
-}
-
-function bindingsOf(api: PublicApi, entry: ApiEntry): readonly Binding[] {
-  const checker = api.program.getTypeChecker();
-  const source = api.program.getSourceFile(entry.file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (moduleSymbol === undefined) return [];
-  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
-    entry,
-    exportName: exported.name,
-    symbol:
-      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
-  }));
 }
 
 function isOurs(program: ts.Program, node: ts.Node): boolean {
@@ -99,6 +76,10 @@ function parameterTypes(
   anonymousName: string,
 ): readonly OptionsType[] {
   return signatures
+    .filter(
+      ({ declaration }) =>
+        !walk.keepVariants || declaration === undefined || !isHidden(declaration),
+    )
     .flatMap((signature) => signature.getParameters())
     .filter((parameter) => parameter.name === OPTIONS_PARAMETER)
     .map((parameter) => {
@@ -137,7 +118,8 @@ function callableTypes(walk: Walk, type: ts.Type, name: string): readonly Option
   ];
 }
 
-function declaredTypes(walk: Walk, { symbol, exportName }: Binding): readonly OptionsType[] {
+function declaredTypes(walk: Walk, { exported }: PublicEntryExport): readonly OptionsType[] {
+  const { target: symbol, name: exportName } = exported;
   if ((symbol.flags & DECLARED_FLAGS) === 0) return [];
   const type = walk.checker.getDeclaredTypeOfSymbol(symbol);
   const isRoot = (symbol.flags & ROOT_FLAGS) !== 0 && exportName.endsWith(OPTIONS_TYPE_SUFFIX);
@@ -145,9 +127,10 @@ function declaredTypes(walk: Walk, { symbol, exportName }: Binding): readonly Op
   return [...roots, ...callableTypes(walk, type, exportName)];
 }
 
-function valueTypes(walk: Walk, { symbol, exportName }: Binding): readonly OptionsType[] {
-  if ((symbol.flags & ts.SymbolFlags.Value) === 0) return [];
-  return callableTypes(walk, walk.checker.getTypeOfSymbol(symbol), exportName);
+function valueTypes(walk: Walk, { exported }: PublicEntryExport): readonly OptionsType[] {
+  const { target, name } = exported;
+  if ((target.flags & ts.SymbolFlags.Value) === 0) return [];
+  return callableTypes(walk, walk.checker.getTypeOfSymbol(target), name);
 }
 
 function partsOf(type: ts.Type): readonly ts.Type[] {
@@ -193,14 +176,16 @@ function walkMember(walk: Walk, member: ts.Symbol, ownerName: string): void {
 function walkType(walk: Walk, { type, name }: OptionsType): void {
   if (walk.visited.has(type)) return;
   walk.visited.add(type);
-  for (const member of partsOf(type).flatMap((part) => walk.checker.getPropertiesOfType(part))) {
+  const branches = type.isUnion() ? type.types : [type];
+  const parts = walk.keepVariants ? branches : partsOf(type);
+  for (const member of parts.flatMap((part) => walk.checker.getPropertiesOfType(part))) {
     walkMember(walk, member, name);
   }
 }
 
 function membersOfBinding(
   api: PublicApi,
-  binding: Binding,
+  binding: PublicEntryExport,
   keepVariants = false,
 ): readonly Member[] {
   const walk: Walk = {
@@ -216,12 +201,10 @@ function membersOfBinding(
   return [...walk.members.values()];
 }
 
-function publicBindings(api: PublicApi): readonly Binding[] {
-  return api.entries.flatMap((entry) => bindingsOf(api, entry));
-}
-
 export function optionMembers(api: PublicApi): readonly OptionMember[] {
-  const members = publicBindings(api).flatMap((binding) => membersOfBinding(api, binding));
+  const members = publicEntryExports(api.program, api.entries).flatMap((binding) =>
+    membersOfBinding(api, binding),
+  );
   const unique = new Map(
     members.map(({ name, file, line }) => [
       `${name} ${file} ${String(line)}`,
@@ -239,9 +222,9 @@ function isNegated(option: string): boolean {
   return word.startsWith(UN_PREFIX) && UN_ADJECTIVES.includes(word.slice(UN_PREFIX.length));
 }
 
-function findingsOf(api: PublicApi, binding: Binding): readonly ApiFinding[] {
-  const { entry, exportName } = binding;
-  const { packageName, subpath } = entry;
+function findingsOf(api: PublicApi, binding: PublicEntryExport): readonly ApiFinding[] {
+  const { packageName, subpath } = binding.entry;
+  const exportName = binding.exported.name;
   return membersOfBinding(api, binding)
     .filter(({ option }) => isNegated(option))
     .map(({ name, file, line }) => ({
@@ -268,7 +251,6 @@ function referenceSymbol(
   declaration: ts.Declaration,
   name: string,
 ): ts.Symbol | undefined {
-  if (!IDENTIFIER_NAME.test(name)) return undefined;
   const resolved = checker.resolveName(name, declaration, ts.SymbolFlags.Value, false);
   if (resolved === undefined) return undefined;
   return (resolved.flags & ts.SymbolFlags.Alias) === 0
@@ -298,8 +280,10 @@ function optionValue(
 ): boolean | undefined {
   if (token === 'true') return true;
   if (token === 'false') return false;
-  const [first, ...rest] = token.split('.');
-  if (first === undefined) return undefined;
+  const segments = token.split('.');
+  const [first, ...rest] = segments;
+  if (first === undefined || !segments.every((part) => IDENTIFIER_NAME.test(part)))
+    return undefined;
   const symbol = referenceSymbol(checker, declaration, first);
   if (symbol === undefined) return undefined;
   const type = referenceType(checker, declaration, symbol, rest);
@@ -307,14 +291,14 @@ function optionValue(
 }
 
 function documentedValues(text: string): readonly string[] {
-  const values: string[] = [];
-  for (const match of text.matchAll(DEFAULT_PREFIX)) {
-    if (match.groups?.['value'] !== undefined) values.push(match.groups['value']);
-  }
-  for (const match of text.matchAll(DEFAULT_POSTFIX)) {
-    if (match.groups?.['value'] !== undefined) values.push(match.groups['value']);
-  }
-  return values;
+  const prefix =
+    /\b(?:defaults?\s+to\s+|default(?:\s*:\s*|\s+))(?<value>`[^`\r\n]*`(?![\w$|&+*/=<>^%-]|\.[\w$])|[^\s`]+)/giu;
+  const postfix = /(?<![^\s(])(?<value>`[^`]*`|[^\s`]+?)\s*\(\s*default(?:\s*,[^)]*)?\s*\)/giu;
+  const leading = [...text.matchAll(prefix)].map((match) =>
+    (match.groups?.['value'] ?? '').replace(/[.,;:)!?]+$/u, ''),
+  );
+  const trailing = [...text.matchAll(postfix)].map((match) => match.groups?.['value'] ?? '');
+  return [...leading, ...trailing];
 }
 
 function docText(node: ts.Node): string {
@@ -333,20 +317,15 @@ const SUMMARY_OWNER_KINDS: readonly ts.SyntaxKind[] = Object.freeze([
   ts.SyntaxKind.VariableStatement,
 ]);
 
-function isSummaryOwner(node: ts.Node): boolean {
-  return SUMMARY_OWNER_KINDS.includes(node.kind);
-}
-
-function summaryOwner(declaration: ts.Declaration): ts.Node | undefined {
-  return ts.findAncestor(declaration, isSummaryOwner);
-}
-
 function defaultsFor(member: Member): readonly string[] {
   const own = documentedValues(docText(member.declaration));
-  const owner = summaryOwner(member.declaration);
+  const owner = ts.findAncestor(member.declaration, (node) =>
+    SUMMARY_OWNER_KINDS.includes(node.kind),
+  );
   if (owner === undefined) return own;
   const summary: string[] = [];
-  for (const match of docText(owner).matchAll(OWNER_DEFAULT)) {
+  const keyed = /`(?<key>[^`]+)`(?:\s+option)?\s*\(\s*default\s*:\s*(?<value>[^)]*)\)/giu;
+  for (const match of docText(owner).matchAll(keyed)) {
     if (match.groups?.['key'] === member.option && match.groups['value'] !== undefined) {
       summary.push(...documentedValues(`Default ${match.groups['value']}`));
     }
@@ -371,12 +350,12 @@ function checkDefaults(api: PublicApi): readonly ApiFinding[] {
   const checker = api.program.getTypeChecker();
   const mirrored = mirroredDeclarations(api);
   const findings = new Map<ts.Declaration, ApiFinding>();
-  for (const binding of publicBindings(api)) {
+  for (const binding of publicEntryExports(api.program, api.entries)) {
     for (const member of membersOfBinding(api, binding, true)) {
       if (!isOptionalBoolean(member, checker) || findings.has(member.declaration)) continue;
       const values = defaultsFor(member).flatMap((token) => {
         const quoted = token.startsWith('`') && token.endsWith('`');
-        const clean = quoted ? token.slice(1, -1) : token.replace(/\.$/u, '');
+        const clean = quoted ? token.slice(1, -1) : token;
         const value = optionValue(checker, member.declaration, clean);
         return quoted || value !== undefined ? [value] : [];
       });
@@ -388,7 +367,7 @@ function checkDefaults(api: PublicApi): readonly ApiFinding[] {
         rule: 'boolean-default-false',
         packageName: binding.entry.packageName,
         subpath: binding.entry.subpath,
-        exportName: binding.exportName,
+        exportName: binding.exported.name,
         file: member.file,
         line: member.line,
         name: member.name,
@@ -407,5 +386,6 @@ export const booleanDefaultFalse: ApiRule = {
 
 export const noNegativeOption: ApiRule = {
   id: NO_NEGATIVE_OPTION_RULE,
-  check: (api) => publicBindings(api).flatMap((binding) => findingsOf(api, binding)),
+  check: (api) =>
+    publicEntryExports(api.program, api.entries).flatMap((binding) => findingsOf(api, binding)),
 };
