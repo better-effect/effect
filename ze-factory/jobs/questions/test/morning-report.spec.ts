@@ -440,3 +440,56 @@ describe('durable daily receipts under partial reads', () => {
     expect(await w.write()).toContain('Recent closes on other runners not known');
   });
 });
+describe('history across multiple questions and runner changes', () => {
+  it('[QMR-11] a newer ordinary answer does not hide the earlier Never answer', async () => {
+    const later = when(8, 3, 'ANSWER (Q517, owner): B.');
+    const t = await reportJob({
+      notes: [ask, answer, when(7, 4, '## Q517: Ready?'), later],
+    }).write();
+    expect(t).toContain(answer.url);
+    expect(t).not.toContain(later.url);
+  });
+  it('[QMR-32] a failed lookup and ten days offline do not lose another runner’s close', async () => {
+    const receipt = `${FIRST}\nAnswer: https://github.com/${SAMPLE_REPOSITORY}/issues/77\nEnforcement: https://github.com/${SAMPLE_REPOSITORY}/issues/900\nWritten by the job \`questions\` of the runner, not by the owner.`;
+    const issues = [
+      sampleIssue({ number: QUEUE }),
+      sampleIssue({ number: 77, state: 'closed', labels: ['kind:decision'] }),
+    ];
+    const earlier = when(9, 240, 'MORNING REPORT 2026-12-08 (job questions)');
+    const failed = when(
+      10,
+      24,
+      'MORNING REPORT 2026-12-17 (job questions)\n- Recent closes on other runners not known.',
+    );
+    const w = reportJob({
+      board: [boardIssue(QUEUE, [])],
+      tracker: {
+        issues,
+        closedAt: { 77: ago(220) },
+        comments: { [QUEUE]: [earlier, failed], 77: [when(7, 223, receipt)] },
+      },
+    });
+    expect(await w.write()).toContain('not known who closed 1: #77');
+  });
+  it('[QMR-32] the previous unread decision gets another read even after removing its label', async () => {
+    const receipt = `${FIRST}\nAnswer: https://github.com/${SAMPLE_REPOSITORY}/issues/77\nEnforcement: https://github.com/${SAMPLE_REPOSITORY}/issues/900\nWritten by the job \`questions\` of the runner, not by the owner.`;
+    const issues = [
+      sampleIssue({ number: QUEUE }),
+      sampleIssue({ number: 77, state: 'closed', labels: [] }),
+    ];
+    const failed = when(
+      10,
+      24,
+      'MORNING REPORT 2026-12-17 (job questions)\n- Decisions not read 1: #77',
+    );
+    const w = reportJob({
+      board: [boardIssue(QUEUE, [])],
+      tracker: {
+        issues,
+        closedAt: { 77: ago(220) },
+        comments: { [QUEUE]: [failed], 77: [when(7, 223, receipt)] },
+      },
+    });
+    expect(await w.write()).toContain('not known who closed 1: #77');
+  });
+});
