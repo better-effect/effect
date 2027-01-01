@@ -46,7 +46,7 @@ interface Scenario {
   readonly afterTests?: 'passed' | 'failed';
   readonly afterBundle?: number;
   readonly afterCheckMs?: number;
-  readonly bundleError?: BenchError;
+  readonly bundleError?: Error;
 }
 
 function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
@@ -132,7 +132,7 @@ describe('[harness]', () => {
   });
 
   it('[harness] a failing measurement rejects with its BenchError', async () => {
-    const error = new BenchError('build/failed', 7, 'build failed');
+    const error = new BenchError('build/failed', 'build failed');
     await expect(run({ bundleError: error })).rejects.toBe(error);
   });
 });

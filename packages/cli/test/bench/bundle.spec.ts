@@ -237,12 +237,9 @@ describe('bench bundle', () => {
     const error = await rejectionOf(valueOfOp(readEntries({ path: dir, gitSha: 'x' }, realPorts)));
     expect(error).toBeInstanceOf(BenchError);
     expect(
-      error instanceof BenchError
-        ? { code: error.code, exitCode: error.exitCode, message: error.message }
-        : {},
+      error instanceof BenchError ? { code: error.code, message: error.message } : undefined,
     ).toStrictEqual({
       code: 'entry/missing',
-      exitCode: 2,
       message:
         'no entry found to bundle (tried the rslib config, package.json exports/module/main, src/index.ts, src/app.ts, src/main.ts, src/lambda.ts, src/handler.ts, src/server.ts, index.ts)',
     });
@@ -430,15 +427,15 @@ describe('bench bundle', () => {
     }
   });
 
-  it('[bench-bundle] a failed build is reported as build/failed with exit 7', async () => {
+  it('[bench-bundle] a failed build is reported as build/failed', async () => {
     const f = fake({ config: 'export default {};', outputs: [RAW_TEXT], code: 1, stderr: 'boom' });
     const error = await rejectionOf(
       valueOfOp(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports)),
     );
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.code).toBe('build/failed');
-    expect(error instanceof BenchError && error.exitCode).toBe(7);
-    expect(error instanceof Error && error.message).toContain('boom');
+    expect(error instanceof BenchError && 'exitCode' in error).toBe(false);
+    expect(error instanceof Error && error.message).toBe('the build exited with code 1: boom');
   });
 
   it('[bench-bundle] a build that leaves no output for an entry is reported as build/failed', async () => {
