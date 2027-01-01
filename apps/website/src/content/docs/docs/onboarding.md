@@ -2,4 +2,4 @@
 title: 'Welcome to better-effect'
 ---
 
-**Migration tip** — Use the better-effect package guide to find the capabilities covered by the Effect introduction.
+**Migration tip** — For the capabilities in the Effect introduction, start with @better-effect/core to define and run typed operations and @better-effect/schedule for retries.
