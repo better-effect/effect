@@ -200,6 +200,7 @@ function pullState(row: Row): PullBase['state'] {
 export function toPull(row: unknown, trust: AuthorTrust): PullBase | undefined {
   if (!isRecord(row)) return undefined;
   const number = numberField(row, 'number');
+  const baseBranch = textField(recordField(row, 'base') ?? {}, 'ref');
   const head = recordField(row, 'head');
   const branch = head === undefined ? undefined : textField(head, 'ref');
   const headSha = head === undefined ? undefined : textField(head, 'sha');
@@ -215,7 +216,7 @@ export function toPull(row: unknown, trust: AuthorTrust): PullBase | undefined {
     mergeState: textOrEmpty(row, 'mergeable_state'),
     branch,
     headSha,
-    baseBranch: textOrEmpty(recordField(row, 'base') ?? {}, 'ref'),
+    ...(baseBranch === undefined ? {} : { baseBranch }),
     headRepository: headRepositoryOf(head),
     trusted: trustedOf(row, trust),
     ...mergedAtOf(row),

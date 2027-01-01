@@ -155,3 +155,29 @@ export function failedKeysOf(log: string, step: string): readonly FailedKey[] {
   if (walk.found.size === 0) return [stepKeyOf(step)];
   return [...walk.found.values()].map(({ named, paths }) => ({ ...named, paths: [...paths] }));
 }
+
+const RULE_ID = Object.freeze(/^(?:@[a-z0-9-]+\/)?[a-z0-9-]+(?:\/[a-z0-9-]+)?$/u);
+export function ruleId(value: string): boolean {
+  return value !== 'parse' && RULE_ID.test(value);
+}
+
+export function lintRulesOf(log: string): readonly string[] {
+  const ids = new Set<string>();
+  const groups: boolean[] = [];
+  for (const raw of log.split('\n')) {
+    const line = cleanOf(raw);
+    if (line.startsWith('##[group]')) {
+      const name = FAILED_TASK.exec(line)?.[1];
+      groups.push(name === undefined ? groups.at(-1) === true : name.includes('changed-lint'));
+    } else if (line.startsWith('##[endgroup]')) groups.pop();
+    else if (groups.at(-1) === true) {
+      const id = ruleFrom(line);
+      if (id !== undefined && ruleId(id)) ids.add(id);
+    }
+  }
+  return [...ids];
+}
+
+function ruleFrom(line: string): string | undefined {
+  return ERROR_LINE.exec(line)?.[2]?.split(/\s/u, 1)[0];
+}

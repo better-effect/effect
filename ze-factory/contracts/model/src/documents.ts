@@ -62,6 +62,7 @@ export interface PullSnapshot {
   readonly closedAt?: string;
 }
 export interface EndedPull {
+  readonly baseBranch?: string;
   readonly number: number;
   readonly state: 'closed' | 'merged';
   readonly closedAt: string;

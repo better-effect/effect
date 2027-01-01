@@ -2155,6 +2155,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
       '@better-effect/zf-job-contract':
         specifier: workspace:*
         version: link:../../contracts/job
@@ -2164,6 +2167,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
     devDependencies:
       '@better-effect/zf-testkit':
         specifier: workspace:*

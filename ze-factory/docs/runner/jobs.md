@@ -162,7 +162,7 @@ The main-care job counts the failed runs of the merge queue of the last 24 hours
 The seven rules:
 
 1. **The key of a cause.** A failed test with an id gives `test <project>:<target> <id>`. A test with no id gives the spec path and its title, cut to 80 characters. A failed task with no `FAIL` line gives `gate <project>:<target> <error>`. The error is the first error line in the order of the text, with its file and without its line number. A task that prints no such line gives only its name. A failed job with no failed task gives `step <name>`. The step `Every job succeeded` gives no key.
-2. **A cause outside the pull request.** Each key of the run names a file, no named file is in the diff of the pull request, and each check of its head passed. Else the whole run counts for nothing. A `step` key never counts.
+2. **A cause outside the pull request.** Each key of the run names a file, no named file is in the diff of the pull request, and no check of its head failed or is pending. Else the whole run counts for nothing. A `step` key never counts.
 3. **The chain.** A group stands on the group before it. A key that a failed parent group holds does not count. For a gate the task is enough, also with another error. A parent that still runs, or whose log is not read, holds the run back. The job reads the runs of 48 hours for this rule, so that a parent does not leave before its child.
 4. **The count.** Three different pull requests in 24 hours. A run that holds the key of a cause with an open issue counts only for that cause. A new cause also needs a run that ended in the last two hours, so that a repaired cause gives no late issue. An older cause takes no run away from a newer one.
 5. **After a repair.** Only runs that started after the merge of the repair count. An issue that closed with no merged pull request stops its cause until it leaves the window.
@@ -170,6 +170,24 @@ The seven rules:
 7. **The P0 issue.** Title `fix(<project>): <id or task> fails the merge queue`, labels `priority:P0`, `scope:tools` and `scope:test`, no stage label. The job posts the keys, the runs and the pull requests once. On an issue that stood before, a key that the issue does not hold gets the line `Also failed:`, and it still counts for a cause of its own. `Related:` names up to five open issues that hold the test or its spec file, so that a person can raise one of them.
 
 The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. A run whose log cannot be read goes behind the runs that it did not try yet. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
+
+### After the queue removes a pull request
+
+Main-care links an open pull request to the shared cause when the queue removed it for failed or timed-out checks. It uses the newest run between entry and removal. A later successful run, competing workflows for one group or an ambiguous timestamp stops the link. The trusted comment names the removal time, the run and each known cause. It asks for no answer. A later link for the same removal retains the earlier causes.
+
+The job considers a retry only after every linked issue closed and its repair merged into main after the removal. It checks all keys of the failed run again, including keys shared with a group ahead. Missing logs, incomplete jobs, an unknown head or an unreadable fact hold the pull request. The job checks both sides of moves against the person-only paths in `jobOptions.main-care.personMerges`. An empty list disables retries.
+
+The job rereads the head, review, threads, blockers, labels, claims and comments after the diff. An owner hold, conflicting review, live claim, pending check, absent successful `review/verdict` or approval for a different head prevents a retry. The job tries higher priorities first, then lower pull request numbers.
+
+The separate right `queue-again` defaults off. Without it the summary counts ready pull requests. With it the job calls `queuePull` for the reviewed head, reads the queue, and calls `enqueuePull` only if the first call succeeded and left the same removal with no entry. After a lost reply the queue must confirm the same head. The job records `QUEUE RETRY` on the issue. A later pass skips a spent removal even if that marker failed.
+
+### Lint rules newer than a branch
+
+After the repair step, main-care looks at every trusted, non-draft pull request from the repository whose issue is in merge. Owner waits count. A pass fetches once and pins main by commit. The job compares the enabled rules in the root and overrides of the configured list with those at the proven fork point. A severity change alone does not count. A changed rule also counts when another pull request failed it in changed-lint during the last 24 hours, it remains enabled, and its configured source changed.
+
+Only a diff with a `.ts` file qualifies. The job names each rule once on the pull request and posts at most once per head. The comment history is shared by machines. A later rule on an unchanged head waits for the next push. A fresh read checks the head, target and author before posting. Missing Git data, malformed lists or an unproved fork defer the notice. This step never merges a branch or invokes a linter.
+
+The list is a partial view. At the plan baseline `cab42c01a`, 33 of the 133 changed-lint rules were absent from the list and 17 listed rules ran outside changed-lint. The warning describes a possible queue failure. Absence of a warning does not predict success.
 
 ## The pr-care job
 

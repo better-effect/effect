@@ -1,3 +1,5 @@
+export { asksAPerson, newestKeyOf } from './asks-a-person.ts';
+export type { NewestKey } from './asks-a-person.ts';
 export { EVENT_LABEL, EVENT_TITLE_PREFIX, isEventTitle } from './event-issue.ts';
 export { grantLinkOf } from './grant-url.ts';
 export { isRunLine, touchedAt, withoutFooter } from './run-line.ts';
