@@ -368,18 +368,18 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
     odd.touch(7, ['stage:odd']);
     expect(sentOf(await odd.completedPass())).toStrictEqual([7]);
   });
-});
 
-it('[regression] a gate reported at six issues stays quiet at nine and returns at twelve', async () => {
-  const r = rig({ items: gated(12) });
-  r.set(gated(6));
-  expect(fileOf(await r.completedPass()).gates).toStrictEqual([
-    { gate: 'frozen-paths', issues: 6, step: 2 },
-  ]);
-  r.set(gated(9));
-  expect((await r.completedPass()).kind).toBe('done');
-  r.set(gated(12));
-  expect(fileOf(await r.completedPass()).gates).toStrictEqual([
-    { gate: 'frozen-paths', issues: 12, step: 3 },
-  ]);
+  it('[HHT-22] [regression] a gate reported at six issues stays quiet at nine and returns at twelve (valid, invalid)', async () => {
+    const r = rig({ items: gated(12) });
+    r.set(gated(6));
+    expect(fileOf(await r.completedPass()).gates).toStrictEqual([
+      { gate: 'frozen-paths', issues: 6, step: 2 },
+    ]);
+    r.set(gated(9));
+    expect((await r.completedPass()).kind).toBe('done');
+    r.set(gated(12));
+    expect(fileOf(await r.completedPass()).gates).toStrictEqual([
+      { gate: 'frozen-paths', issues: 12, step: 3 },
+    ]);
+  });
 });
