@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261231T234321Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 27 answers the five findings of plan review round 21. A failed timer counts as a failed release, an op keeps the secondary errors of its sub-ops, a release that throws the abort reason stays a defect, and a value that refuses inspection stays whole. Finding 3 is resolved with another rule: a native failure is part of the body's ending. New: AC 25 to 29 and RSO-49 to RSO-88.",
+  "verification": "Read: the issue body, the round 21 verdict, the round 26 answer and PLAN READY comments, and the kernel and core sources at the Base 6db8c9d17. inputs/plan-base-check.txt: exit 0, no listed file changed since e81c03f6. inputs/changed-lint.txt: exit 0, 41 files, 0 findings, on unedited files with one empty line added. Reports of the trial code: inputs/test-report-r1.md, 203 tests, 0 failed (81 probe cases, 122 in nine existing specs); target-runs/r2-2-kernel-test.log on f74500d53, 883 tests, 1 failed, [KAU-1], which asks for the README row that the plan has; target-runs/r2-1-core-typecheck.log on f74500d53, exit 1, no error under src, every error in a core test file that RED rewrites. Behavior before and after: resource returned Op<Resource<T>, E, R> with .value and a dispose method; it returns Op<T, E, R> and the op that used it releases the value. Resource<T> leaves the entries; ResourceOutsideOp and ThenableResource come. A bare run(resource(...)) was ok and is now a defect. Ops without a resource keep their endings, with the three exceptions of AC 16. Not measured: changed-lint and the whole core:test with this code, the merged branch, the resource specs in their new form, and the runner edit in managed-entry.ts. The size of the plan body was counted with a search in steps of 64 characters: about 65,100 bytes, under 65,536.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}

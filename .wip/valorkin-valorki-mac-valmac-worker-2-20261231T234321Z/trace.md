@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-2 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-2@20261231T234321Z outcome=handed-off off-path=0 tokens=8095124 tokens-in=523880 tokens-cached=7390210 tokens-out=181034 cost=7.7125 price=2026-12-24 usage=reported issue=255 stage=plan round=27 harness=claude stage-since=2026-12-31T23:41:12Z claimed=2026-12-31T23:43:34Z ended=2027-01-01T00:11:15Z agent-s=1232 gates-s=0 heavy-wait-s=5 class=none gate=none
+read: common-knowledge/planning/plan-sections.md repository/knowledge/scope.md common-knowledge/worktree.md common-knowledge/review/round-number.md repository/knowledge/planning.md
+steps: claim-an-item:194,in-plan:1467
+self-check: no worktree
+summary: Plan round 27 answers the five findings of plan review round 21. A failed timer counts as a failed release, an op keeps the secondary errors of its sub-ops, a release that throws the abort reason stays a defect, and a value that refuses inspection stays whole. Finding 3 is resolved with another rule: a native failure is part of the body's ending. New: AC 25 to 29 and RSO-49 to RSO-88.
+worktree kept: <clone>/.worktrees/scratch/valorkin-valorki-mac-valmac-worker-2@20261231T234321Z/plan-255-scratch-7 (commits are not pushed)
