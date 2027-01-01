@@ -1,6 +1,7 @@
 import {
   asksInBody,
   asksLeftOf,
+  questionFactsOf,
   endedQuestionOf,
   needsAct,
   neverOf,
@@ -40,6 +41,9 @@ export function protectedText(
   asks: readonly AskFacts[],
 ): boolean {
   return (
+    /^(?:#{1,6}\s+)?(?:\*\*)?(?:NEEDS-HUMAN|READY FOR OWNER MERGE|MODELS DISAGREE)\b/imu.test(
+      questionProse(issue.body),
+    ) ||
     neverOf(issue.body) !== undefined ||
     needsAct(issue, comments) ||
     asks.some((a) => a.never !== undefined || a.kind !== 'question')
@@ -87,7 +91,13 @@ export function hasOwnQuestion(
   for (const ask of asksLeftOf(comments, -Infinity)) {
     if (ask.kind === 'question') newest.set(ask.id ?? ask.url, ask);
   }
-  return [...newest.values()].some((ask) => own(ask, comments) || wasAskedByJob(read, n, ask));
+  const ended = new Set(questionFactsOf(comments).replies.map(endedQuestionOf));
+  return [...newest.values()].some(
+    (ask) =>
+      (ask.id !== undefined && ended.has(ask.id)) ||
+      own(ask, comments) ||
+      wasAskedByJob(read, n, ask),
+  );
 }
 export function modelFactsOf(seen: Seen): { readonly model: ModelFacts; readonly cause?: string } {
   const { issue, comments, facts, asks, open } = seen;

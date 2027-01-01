@@ -59,6 +59,17 @@ function quorumOf(
       hasOwnQuestion(comments, issue.number, store.read),
   };
 }
+function mayVote(ports: JobPassPorts, issue: BoardIssue): Op<boolean> {
+  return op('quorum-standing')(async (ctx) => {
+    const standing = await ctx.use(attempt(mayOf(ports.tracker).issueStanding(issue.number)));
+    return (
+      standing.kind === 'ok' &&
+      standing.value.open &&
+      !standing.value.reopened &&
+      standing.value.trusted
+    );
+  });
+}
 function readQuorum(
   ports: JobPassPorts,
   pass: JobPass,
@@ -73,6 +84,7 @@ function readQuorum(
       if (saved !== undefined && saved.u === issue.updatedAt) result.set(issue.number, saved);
       else {
         if (!pass.mayGoOn()) break;
+        if (!(await ctx.use(mayVote(ports, issue))) || !pass.mayGoOn()) continue;
         const read = await ctx.use(attempt(mayOf(ports.tracker).comments(issue.number)));
         if (read.kind === 'ok') result.set(issue.number, quorumOf(issue, read.value, store));
       }
