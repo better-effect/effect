@@ -158,6 +158,12 @@ The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. W
 
 ## The heal job
 
+The stage audit compares the single work stage on an open issue with its trusted issue and PR history. It reads up to 30 records per pass. New records come first, then changed records, then routine refreshes. The audit shares comments with the initial walk. It skips work with a live claim, a claim ref, an owner hold or an ambiguous PR. Missing evidence is reported separately. It never writes a label.
+
+A normal handoff gets an hour. An approved PR can keep the code-review label for 24 hours after approval while checks finish. A later stage answer gets its own hour. Known transitions for added plan files, a spec sync, a plan amendment and a settlement suppress a difference only while that exception is current. A closed decision blocker also excuses a return to plan.
+
+By default the summary gives the number of differences and up to ten issue numbers. The desk reviews a week of summaries after the initial scan has caught up. Set `jobOptions.heal.sendsLabelDiffers` to `true` only after that review. The option puts confirmed differences after ordinary hits. The job remembers each report across temporary holds and failed reads until the stages agree or the difference changes.
+
 Code finds the signs of a sick process in the open issues that have a stage label and a change in the last 7 days. It reads the comments of an issue again only when the issue changed. The job writes nothing on GitHub. A pass of the code runs each hour. A model session starts only for a hit that is new or worse, and 4 hours after the start of the last session at the earliest, also when that session failed. One session gets at most 10 hits, in the input file `hits.json`. A new escalation or a broken gate waits too, so it waits up to 5 hours.
 
 A run is one TRACE comment of a trusted login. A run that ended as `stopped` or `ownership-lost` does not count. The window is 72 hours.

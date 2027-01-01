@@ -18,6 +18,7 @@ export type HealSign =
   | 'lone-claim-ref';
 
 export interface IssueFacts extends IssueRecord {
+  readonly labelDiffers?: string | undefined;
   readonly labels: readonly string[];
   readonly loneStages: readonly string[];
   readonly old: boolean;
