@@ -47,7 +47,7 @@ describe('core/airlock', () => {
   it('[B-Effect-coreconc01-12] a resolved call ends ok with the value and classify is not called', async () => {
     const classify = spy(toQueryFailed);
     const pg = airlock({ classify: classify.fn });
-    expect(await run(pg(async () => Promise.resolve(5)))).toEqual({
+    expect(await run(pg(async () => Promise.resolve(5)))).toStrictEqual({
       kind: 'ok',
       value: 5,
     });
@@ -58,7 +58,7 @@ describe('core/airlock', () => {
     it(`[B-Effect-coreconc01-12] the call may return a plain value or a thenable: ${row.returned}`, async () => {
       const classify = spy(toQueryFailed);
       const pg = airlock({ classify: classify.fn });
-      expect(await run(pg(row.make))).toEqual({ kind: 'ok', value: row.value });
+      expect(await run(pg(row.make))).toStrictEqual({ kind: 'ok', value: row.value });
       expect(classify.calls).toHaveLength(0);
     });
   }
@@ -71,7 +71,7 @@ describe('core/airlock', () => {
     );
     const pg = airlock({ classify: classify.fn });
     const outcome = await run(pg(async () => Promise.reject(reset)));
-    expect(outcome).toEqual({ kind: 'failure', error: queryFailed });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: queryFailed });
     expect(outcome.kind === 'failure' && outcome.error === queryFailed).toBe(true);
     expect(Object.is(queryFailed.cause, reset)).toBe(true);
     expect(classify.calls).toHaveLength(1);
@@ -113,11 +113,11 @@ describe('core/airlock', () => {
     const pg = airlock({ classify });
     await run(pg(call));
     await run(pg(call));
-    expect(seen.filter((entry) => entry.who === 'call')).toEqual([
+    expect(seen.filter((entry) => entry.who === 'call')).toStrictEqual([
       { who: 'call', count: 1, self: undefined },
       { who: 'call', count: 1, self: undefined },
     ]);
-    expect(seen.filter((entry) => entry.who === 'classify')).toEqual([
+    expect(seen.filter((entry) => entry.who === 'classify')).toStrictEqual([
       { who: 'classify', count: 1, self: undefined },
     ]);
   });
@@ -137,7 +137,7 @@ describe('core/airlock', () => {
       expect(outcome.error).toBeInstanceOf(QueryFailed);
       expect(Object.is(outcome.error.cause, boom)).toBe(true);
     }
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
   });
 
   it('[new] a classify that throws ends the op as a defect with the thrown value', async () => {
@@ -146,7 +146,7 @@ describe('core/airlock', () => {
       classify: () => throwNow(thrownObject),
     });
     const outcome = await run(pg(async () => Promise.reject(new Error('c'))));
-    expect(outcome).toEqual({ kind: 'defect', defect: thrownObject });
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: thrownObject });
     expect(outcome.kind === 'defect' && outcome.defect === thrownObject).toBe(true);
   });
 

@@ -35,7 +35,7 @@ describe('schema/encodeJSON', () => {
     // @ts-expect-error -- a value of the wrong shape, on purpose
     const failure = assertFailure(await run(encodeJSON(Event)(wrong)));
     expect(failure).toBeInstanceOf(ParseError);
-    expect(failure.issues).toEqual(expected.issues);
+    expect(failure.issues).toStrictEqual(expected.issues);
     expect(failure.message).toBe(expected.message);
   });
 
@@ -50,7 +50,7 @@ describe('schema/encodeJSON', () => {
     for (const encoded of [cycle, { count: BigInt(1) }]) {
       const failure = assertFailure(await run(encodingTo(encoded)));
       expect(failure).toBeInstanceOf(ParseError);
-      expect(failure.issues).toEqual([{ message: UNSERIALIZABLE_MESSAGE, path: [] }]);
+      expect(failure.issues).toStrictEqual([{ message: UNSERIALIZABLE_MESSAGE, path: [] }]);
     }
   });
 
@@ -58,7 +58,7 @@ describe('schema/encodeJSON', () => {
     for (const encoded of [undefined, () => 1, Symbol('encoded')]) {
       const failure = assertFailure(await run(encodingTo(encoded)));
       expect(failure).toBeInstanceOf(ParseError);
-      expect(failure.issues).toEqual([{ message: NO_JSON_FORM_MESSAGE, path: [] }]);
+      expect(failure.issues).toStrictEqual([{ message: NO_JSON_FORM_MESSAGE, path: [] }]);
     }
   });
 
@@ -89,11 +89,11 @@ describe('schema/encodeJSON', () => {
     const fault = new TypeError('cannot be written');
     const failure = assertFailure(await run(encodingTo({ toJSON: () => throwNow(fault) })));
     expect(failure).toBeInstanceOf(ParseError);
-    expect(failure.issues).toEqual([{ message: UNSERIALIZABLE_MESSAGE, path: [] }]);
+    expect(failure.issues).toStrictEqual([{ message: UNSERIALIZABLE_MESSAGE, path: [] }]);
   });
 
   it('[EJ-11] [regression] encode still returns the encoded object and not text @DL-455', async () => {
     const outcome = await run(encode(Event)({ at: new Date(0), tags: ['a'] }));
-    expect(assertOk(outcome)).toEqual({ at: '1970-01-01T00:00:00.000Z', tags: ['a'] });
+    expect(assertOk(outcome)).toStrictEqual({ at: '1970-01-01T00:00:00.000Z', tags: ['a'] });
   });
 });

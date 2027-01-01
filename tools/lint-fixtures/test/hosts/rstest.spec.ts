@@ -3,14 +3,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
-import { isRecord, repoRoot } from './expectations.ts';
+import { isRecord } from '@better-effect/kernel/guards';
+import { repoRoot } from './expectations.ts';
 
 type Finding = readonly [string, number];
 type Row = readonly [id: string, subject: string, rule: string, line: string];
 
 const TEST_FILE = 'packages/core/test/rstest-rules-sample.spec.ts';
 const CLI_TEST_FILE = 'packages/cli/test/rstest-rules-sample.spec.ts';
-const LOOSE_FILE = 'packages/wire/test/rstest-rules-sample.spec.ts';
+const LOOSE_FILE = 'tools/scripts/test/rstest-rules-sample.spec.ts';
 const LIBRARY_FILE = 'packages/test/src/index.ts';
 const STRICT_EQUAL = 'jest/prefer-strict-equal';
 const LINT_TEST_FILE = 'packages/lint/test/rstest-rules-sample.spec.ts';
@@ -145,6 +146,17 @@ const TITLE_ROWS: readonly Row[] = [
 ];
 
 const SETTLED_TO_EQUAL = '    await expect(Promise.resolve([1])).resolves.toEqual([1]);';
+const DIRECT_TO_EQUAL = '    expect([2]).toEqual([2]);';
+
+const STRICT_EQUAL_FILES: readonly (readonly [string, string])[] = [
+  ['LH-2502-1', 'packages/cache/test/rstest-rules-sample.spec.ts'],
+  ['LH-2502-2', 'packages/kernel/test/rstest-rules-sample.spec.ts'],
+  ['LH-2502-3', 'packages/schedule/test/rstest-rules-sample.spec.ts'],
+  ['LH-2502-4', 'packages/schema/test/rstest-rules-sample.spec.ts'],
+  ['LH-2502-5', 'packages/test/test/rstest-rules-sample.spec.ts'],
+  ['LH-2502-6', 'packages/wire/test/rstest-rules-sample.spec.ts'],
+  ['LH-2502-7', 'tools/lint-fixtures/test/rstest-rules-sample.spec.ts'],
+];
 
 const STRICT_CASE: readonly string[] = [
   "import { describe, expect, it } from '@rstest/core';",
@@ -158,6 +170,8 @@ const STRICT_CASE: readonly string[] = [
   '  });',
   '});',
 ];
+
+const STRICT_EXAMPLES: readonly string[] = STRICT_CASE.toSpliced(7, 0, DIRECT_TO_EQUAL);
 
 const STRICT_ROWS: readonly Row[] = [
   [
@@ -230,6 +244,11 @@ const TABLES: readonly (readonly [source: readonly string[], rows: readonly Row[
   [STRICT_CASE, STRICT_ROWS],
   [TITLE_CASE, TITLE_ROWS],
 ];
+
+const strictEqualFindings = (result: ESLint.LintResult): readonly (readonly [number, number])[] =>
+  result.messages
+    .filter(({ ruleId }) => ruleId === STRICT_EQUAL)
+    .map(({ line, severity }) => [line, severity] as const);
 
 const EMPTY_CONDITIONAL_CASES: readonly string[] = [
   "  it.skipIf(false)('skips with no assertion', () => {});",
@@ -558,17 +577,31 @@ describe('lint hosts', () => {
       it(
         `[${id}] ${subject} is reported by eslint (invalid)`,
         async () => {
-          expect(await linesWith(source, rule)).toEqual([source.lastIndexOf(text) + 1]);
+          expect(await linesWith(source, rule)).toStrictEqual([source.lastIndexOf(text) + 1]);
         },
         LINT_TIMEOUT_MS,
       );
     }
   }
 
+  for (const [id, file] of STRICT_EQUAL_FILES) {
+    it(
+      `[${id}] the spec tree reports direct and resolves loose comparisons (invalid)`,
+      async () => {
+        const result = await resultOf(STRICT_EXAMPLES, false, file);
+        expect(strictEqualFindings(result)).toStrictEqual([
+          [STRICT_EXAMPLES.indexOf(DIRECT_TO_EQUAL) + 1, 2],
+          [STRICT_EXAMPLES.indexOf(SETTLED_TO_EQUAL) + 1, 2],
+        ]);
+      },
+      LINT_TIMEOUT_MS,
+    );
+  }
+
   it(
     '[LH-2524-1] a toEqual call in a spec of the lint package is reported by eslint (invalid)',
     async () => {
-      expect(await linesWith(STRICT_CASE, STRICT_EQUAL, LINT_TEST_FILE)).toEqual([
+      expect(await linesWith(STRICT_CASE, STRICT_EQUAL, LINT_TEST_FILE)).toStrictEqual([
         STRICT_CASE.indexOf(SETTLED_TO_EQUAL) + 1,
       ]);
     },
@@ -578,7 +611,7 @@ describe('lint hosts', () => {
   it(
     '[LH-2464-1] an expect inside a skipIf or runIf case or an alias of one is not standalone (valid)',
     async () => {
-      expect(await linesWith(CONDITIONAL_CASE, 'jest/no-standalone-expect')).toEqual([
+      expect(await linesWith(CONDITIONAL_CASE, 'jest/no-standalone-expect')).toStrictEqual([
         CONDITIONAL_CASE.indexOf(STANDALONE_EXPECT) + 1,
       ]);
     },
@@ -588,7 +621,7 @@ describe('lint hosts', () => {
   it(
     '[LH-2464-2] a skipIf or runIf case or an alias of one with no assertion is reported once (invalid)',
     async () => {
-      expect(await linesWith(CONDITIONAL_CASE, 'jest/expect-expect')).toEqual(
+      expect(await linesWith(CONDITIONAL_CASE, 'jest/expect-expect')).toStrictEqual(
         EMPTY_CONDITIONAL_CASES.map((line) => CONDITIONAL_CASE.indexOf(line) + 1),
       );
     },
@@ -598,7 +631,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4246-1] [regression] an expect inside a conditional test case or an alias of one is not standalone (valid)',
     async () => {
-      expect(await linesWith(CONDITIONAL_TEST_CASE, 'jest/no-standalone-expect')).toEqual([
+      expect(await linesWith(CONDITIONAL_TEST_CASE, 'jest/no-standalone-expect')).toStrictEqual([
         CONDITIONAL_TEST_CASE.indexOf(STANDALONE_EXPECT) + 1,
       ]);
     },
@@ -608,7 +641,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4246-2] [regression] a conditional test case or an alias of one with no assertion is reported once (invalid)',
     async () => {
-      expect(await linesWith(CONDITIONAL_TEST_CASE, 'jest/expect-expect')).toEqual(
+      expect(await linesWith(CONDITIONAL_TEST_CASE, 'jest/expect-expect')).toStrictEqual(
         EMPTY_CONDITIONAL_CASES.map((line) => CONDITIONAL_CASE.indexOf(line) + 1),
       );
     },
@@ -618,7 +651,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4246-3] [regression] an empty case through an alias of another runner is not reported (valid)',
     async () => {
-      expect(await linesWith(FOREIGN_CASE, 'jest/expect-expect')).toEqual([]);
+      expect(await linesWith(FOREIGN_CASE, 'jest/expect-expect')).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -626,7 +659,7 @@ describe('lint hosts', () => {
   it(
     '[LH-2464-3] [regression] an alias of another runner is no rstest case (invalid)',
     async () => {
-      expect(await linesWith(FOREIGN_CASE, 'jest/no-standalone-expect')).toEqual([
+      expect(await linesWith(FOREIGN_CASE, 'jest/no-standalone-expect')).toStrictEqual([
         FOREIGN_CASE.indexOf(FOREIGN_ASSERTION) + 1,
       ]);
     },
@@ -636,7 +669,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4256-1] a conditional case whose named body asserts has no finding (valid)',
     async () => {
-      expect(await findingsIn(NAMED_BODIES)).toEqual([]);
+      expect(await findingsIn(NAMED_BODIES)).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -644,7 +677,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4256-2] [regression] a conditional case whose named body asserts nothing is reported once (invalid)',
     async () => {
-      expect(await linesWith(EMPTY_NAMED_CASE, 'jest/expect-expect')).toEqual(
+      expect(await linesWith(EMPTY_NAMED_CASE, 'jest/expect-expect')).toStrictEqual(
         EMPTY_NAMED_BODIES.map((line) => EMPTY_NAMED_CASE.indexOf(line) + 1),
       );
     },
@@ -654,7 +687,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4256-3] a bracketed skipIf or runIf case with an assertion has no finding (valid)',
     async () => {
-      expect(await findingsIn(bracketFile('expect(1).toBe(1);'))).toEqual([]);
+      expect(await findingsIn(bracketFile('expect(1).toBe(1);'))).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -663,7 +696,7 @@ describe('lint hosts', () => {
     '[LH-4256-4] a bracketed skipIf or runIf case with no assertion is reported once (invalid)',
     async () => {
       const source = bracketFile('String(1);');
-      expect(await linesWith(source, 'jest/expect-expect')).toEqual(
+      expect(await linesWith(source, 'jest/expect-expect')).toStrictEqual(
         BRACKET_CASES.map((line) => source.findIndex((text) => text.includes(line)) + 1),
       );
     },
@@ -673,7 +706,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4256-5] [regression] a case whose body is no asserting function is reported once (invalid)',
     async () => {
-      expect(await linesWith(NEAR_MISSES, 'jest/expect-expect')).toEqual(
+      expect(await linesWith(NEAR_MISSES, 'jest/expect-expect')).toStrictEqual(
         NEAR_MISSES.flatMap((line, at) => (line.trimStart().startsWith('it.') ? [at + 1] : [])),
       );
     },
@@ -683,7 +716,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4256-6] a case with no assertion is reported once when its title asserts further down (invalid)',
     async () => {
-      expect(await linesWith(LATE_TITLE_FILE, 'jest/expect-expect')).toEqual(
+      expect(await linesWith(LATE_TITLE_FILE, 'jest/expect-expect')).toStrictEqual(
         LATE_TITLES.map((line) => LATE_TITLE_FILE.indexOf(line) + 1),
       );
     },
@@ -693,7 +726,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4256-7] a case with no assertion is reported once when it takes a parameter that is no body (invalid)',
     async () => {
-      expect(await linesWith(LATE_PARAMETER_FILE, 'jest/expect-expect')).toEqual(
+      expect(await linesWith(LATE_PARAMETER_FILE, 'jest/expect-expect')).toStrictEqual(
         LATE_PARAMETERS.map((line) => LATE_PARAMETER_FILE.indexOf(line) + 1),
       );
     },
@@ -703,7 +736,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4256-8] [regression] a body parameter of a function that asserts after the case has no finding (valid)',
     async () => {
-      expect(await linesWith(BODY_PARAMETER_FILE, 'jest/expect-expect')).toEqual([]);
+      expect(await linesWith(BODY_PARAMETER_FILE, 'jest/expect-expect')).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -713,7 +746,7 @@ describe('lint hosts', () => {
       `[${id}] ${subject} is reported once on each conditional form (invalid)`,
       async () => {
         const source = conditionalFile(cases);
-        expect(await linesWith(source, rule)).toEqual(
+        expect(await linesWith(source, rule)).toStrictEqual(
           cases.map((line) => source.indexOf(line) + 1),
         );
       },
@@ -725,7 +758,7 @@ describe('lint hosts', () => {
     '[LH-3975-6] an expect inside a chained conditional case is not standalone (valid)',
     async () => {
       const source = conditionalFile(assertingCases(CONDITIONAL_FORMS, 'asserts'));
-      expect(await linesWith(source, 'jest/no-standalone-expect')).toEqual([source.length]);
+      expect(await linesWith(source, 'jest/no-standalone-expect')).toStrictEqual([source.length]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -747,7 +780,7 @@ describe('lint hosts', () => {
       const source = conditionalFile(SAME_TITLES).map((line) =>
         line.replace('@rstest/core', 'another-runner'),
       );
-      expect(await findingsIn(source)).toEqual([]);
+      expect(await findingsIn(source)).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -774,9 +807,9 @@ describe('lint hosts', () => {
     '[LH-1796-12] a test file has exactly the listed rules and library code has none (valid)',
     async () => {
       const strict = [...SPEC_RULES, STRICT_EQUAL].toSorted();
-      for (const file of STRICT_FILES) expect(await specRulesOf(file)).toEqual(strict);
-      expect(await specRulesOf(LOOSE_FILE)).toEqual(SPEC_RULES);
-      expect(await specRulesOf(LIBRARY_FILE)).toEqual([]);
+      for (const file of STRICT_FILES) expect(await specRulesOf(file)).toStrictEqual(strict);
+      expect(await specRulesOf(LOOSE_FILE)).toStrictEqual(SPEC_RULES);
+      expect(await specRulesOf(LIBRARY_FILE)).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -793,7 +826,7 @@ describe('lint hosts', () => {
   it(
     '[LH-1796-13][regression] an expect helper with a message counts as the assertion (valid)',
     async () => {
-      expect(await findingsIn(HELPER_CASE)).toEqual([]);
+      expect(await findingsIn(HELPER_CASE)).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );
@@ -801,7 +834,7 @@ describe('lint hosts', () => {
   it(
     '[LH-4607-1] [regression] a test whose only check is typeOnly has an assertion (valid)',
     async () => {
-      expect(await linesWith(TYPE_ONLY_CASE, 'jest/expect-expect')).toEqual([]);
+      expect(await linesWith(TYPE_ONLY_CASE, 'jest/expect-expect')).toStrictEqual([]);
     },
     LINT_TIMEOUT_MS,
   );

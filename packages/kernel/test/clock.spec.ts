@@ -47,7 +47,7 @@ describe('core/clock', () => {
       await ctx.sleep(250);
     });
     const outcome = await settledPlain(target, { clock, signal: controller.signal });
-    expect(outcome).toEqual({ kind: 'ok', value: undefined });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: undefined });
     expect(clock.calls).toHaveLength(1);
     const call = clock.calls[0];
     expect(call?.args.length).toBe(2);
@@ -65,7 +65,7 @@ describe('core/clock', () => {
       await ctx.sleep(10);
     });
     const outcome = await settledPlain(target, { clock });
-    expect(outcome).toEqual({ kind: 'ok', value: undefined });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: undefined });
     expect(clock.calls).toHaveLength(1);
     expect(clock.calls[0]?.args[0]).toBe(10);
     expect(bodySignal?.aborted).toBe(false);
@@ -78,7 +78,7 @@ describe('core/clock', () => {
       await ctx.sleep(40, { signal: null });
     });
     const outcome = await settledPlain(target, { clock, signal: controller.signal });
-    expect(outcome).toEqual({ kind: 'ok', value: undefined });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: undefined });
     expect(clock.calls).toHaveLength(1);
     const call = clock.calls[0];
     expect(call?.args[0]).toBe(40);
@@ -96,7 +96,7 @@ describe('core/clock', () => {
       await ctx.sleep(5, { signal: otherController.signal });
     });
     const outcome = await settledPlain(target, { clock, signal: runController.signal });
-    expect(outcome).toEqual({ kind: 'ok', value: undefined });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: undefined });
     expect(clock.calls).toHaveLength(1);
     const options = optionsOf(clock.calls[0]);
     expect(Object.is(options?.signal, otherController.signal)).toBe(true);
@@ -107,7 +107,7 @@ describe('core/clock', () => {
     const clock = recordingClock(1234);
     const target = op('target')(async (ctx) => Promise.resolve([ctx.now(), ctx.random()]));
     const outcome = await settledPlain(target, { clock, random: () => 0.5 });
-    expect(outcome).toEqual({ kind: 'ok', value: [1234, 0.5] });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: [1234, 0.5] });
     expect(clock.calls).toHaveLength(0);
   });
 
@@ -129,12 +129,12 @@ describe('core/clock', () => {
     await flush();
     controller.abort('halt');
     await flush();
-    expect(log).toEqual(['cleanup started']);
+    expect(log).toStrictEqual(['cleanup started']);
     expect(state().state).toBe('pending');
     expect(clock.pending()).toBe(1);
     await clock.advance(1000);
-    expect(log).toEqual(['cleanup started', 'cleanup finished']);
-    expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(log).toStrictEqual(['cleanup started', 'cleanup finished']);
+    expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-TestClock-coreconc05-06] a plain sleep(ms) in cleanup rejects at once with the abort reason and registers no timer', async () => {
@@ -155,9 +155,9 @@ describe('core/clock', () => {
     controller.abort('halt');
     await flush();
     expect(cleanupRejection).toBe('halt');
-    expect(log).toEqual(['cleanup started']);
+    expect(log).toStrictEqual(['cleanup started']);
     expect(clock.pending()).toBe(0);
-    expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it("[B-Clock-coreconc01-01] the default clock's now() follows wall time", async () => {
@@ -180,10 +180,10 @@ describe('core/clock', () => {
     readings.push(clock.now());
     clock.setWall(1000);
     readings.push(clock.now());
-    expect(readings).toEqual([5000, 9000, 1000]);
+    expect(readings).toStrictEqual([5000, 9000, 1000]);
     expect(BigInt(readings[2] ?? 0) * 1_000_000n).toBe(1_000_000_000n);
     const target = op('target')(async (ctx) => Promise.resolve(ctx.now()));
-    expect(await settledPlain(target, { clock })).toEqual({ kind: 'ok', value: 1000 });
+    expect(await settledPlain(target, { clock })).toStrictEqual({ kind: 'ok', value: 1000 });
   });
 
   it('[B-Clock-coreconc01-02] the default monotonic reading never decreases', () => {
@@ -218,7 +218,7 @@ describe('core/clock', () => {
       expect(abortListenerCount(controller.signal)).toBe(1);
       expect(state().state).toBe('pending');
       await expect(pending).resolves.toBeUndefined();
-      expect(state()).toEqual({ state: 'resolved', value: undefined });
+      expect(state()).toStrictEqual({ state: 'resolved', value: undefined });
       expect(timers.created()).toBe(1);
       expect(timers.live()).toBe(0);
       expect(abortListenerCount(controller.signal)).toBe(0);
@@ -268,7 +268,7 @@ describe('core/clock', () => {
       realClock.sleep(30, {}),
       realClock.sleep(30, { signal: undefined }),
     ]);
-    expect(results).toEqual([undefined, undefined, undefined]);
+    expect(results).toStrictEqual([undefined, undefined, undefined]);
   });
 
   it('[new] sleep(0) resolves on the next timer turn and not synchronously', async () => {
@@ -279,7 +279,7 @@ describe('core/clock', () => {
     await Promise.resolve();
     expect(state().state).toBe('pending');
     await pending;
-    expect(state()).toEqual({ state: 'resolved', value: undefined });
+    expect(state()).toStrictEqual({ state: 'resolved', value: undefined });
     expect(abortListenerCount(controller.signal)).toBe(0);
   });
 
@@ -327,7 +327,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock });
     expect(outcome.kind).toBe('defect');
-    expect(outcome).toEqual({ kind: 'defect', defect: broken });
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: broken });
     expect(outcome.kind === 'defect' ? outcome.defect : undefined).toBe(broken);
   });
 
@@ -341,7 +341,7 @@ describe('core/clock', () => {
       await ctx.sleep(5);
     });
     const outcome = await settledPlain(target, { clock });
-    expect(outcome).toEqual({ kind: 'defect', defect: thrown });
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: thrown });
     expect(outcome.kind === 'defect' ? outcome.defect : undefined).toBe(thrown);
   });
 });

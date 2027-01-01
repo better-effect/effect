@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
 
@@ -30,9 +31,6 @@ const CORE_RULES: readonly string[] = [
 const SHORTHAND_FIXED = 'export const toRecord = (name: string): { name: string } => ({ name });\n';
 const SHORTHAND_FIXTURE = 'tools/lint-fixtures/violations/object-shorthand.ts';
 const CLEAN_FIXTURE = 'tools/lint-fixtures/clean/one-way-core.ts';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const asList = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {
@@ -77,8 +75,11 @@ describe('core one-way rules in the root configs', () => {
     const blocks = await loadEslintBlocks();
     for (const rule of CORE_RULES) {
       const holders = blocks.filter((block) => rule in rulesOf(block));
-      expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
-      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, value: 'error' });
+      expect({ rule, holders: holders.length }).toStrictEqual({ rule, holders: 1 });
+      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toStrictEqual({
+        rule,
+        value: 'error',
+      });
     }
   });
 
@@ -87,7 +88,7 @@ describe('core one-way rules in the root configs', () => {
     const everyRule = blocks.flatMap((block) => Object.keys(rulesOf(block)));
     expect(everyRule.length).toBeGreaterThan(0);
     const plain = everyRule.map((id) => id.replace(/^eslint\//, ''));
-    expect(plain.filter((id) => CORE_RULES.includes(id))).toEqual([]);
+    expect(plain.filter((id) => CORE_RULES.includes(id))).toStrictEqual([]);
   });
 
   it('[CW-03] eslint --fix-dry-run rewrites a property written name: name to the shorthand', async () => {
