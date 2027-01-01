@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T214520Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "pick-an-option",
+  "summary": "Picked option 1. The pick is posted and is the only counted pick on the issue. The decision waits for the pick of another worker id on a top model.",
+  "effects": [],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
