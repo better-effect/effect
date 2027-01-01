@@ -45,28 +45,37 @@ function pageError(path: string): ToolIoError {
   return new ToolIoError({ message: `invalid page ${path}` });
 }
 
-function dependsPart(line: string): string | undefined {
-  const start = DEPENDS_LABEL.exec(line);
-  if (start === null) return undefined;
-  const rest = line.slice(start.index + start[0].length);
-  const next = NEXT_LABEL.exec(rest);
-  return next === null ? rest : rest.slice(0, next.index);
+function readMarks(region: string, into: Set<number>): void {
+  const pattern = new RegExp(String.raw`#(\d+)`, 'gu');
+  let mark = pattern.exec(region);
+  while (mark !== null) {
+    const digits = mark[1];
+    if (digits !== undefined) into.add(Number(digits));
+    mark = pattern.exec(region);
+  }
 }
 
-function addNumbers(numbers: Set<number>, part: string): void {
-  for (const found of part.matchAll(/#(\d+)/gu)) {
-    const digits = found[1];
-    if (digits !== undefined) numbers.add(Number(digits));
+function takeNumbers(line: string, into: Set<number>): void {
+  const matched = DEPENDS_LABEL.exec(line);
+  if (matched !== null) {
+    const from = matched.index + matched[0].length;
+    const after = line.slice(from);
+    const cut = after.search(NEXT_LABEL);
+    readMarks(cut < 0 ? after : after.slice(0, cut), into);
   }
 }
 
 function references(body: string): readonly number[] {
-  const numbers = new Set<number>();
-  for (const line of body.split('\n')) {
-    const part = dependsPart(line);
-    if (part !== undefined) addNumbers(numbers, part);
+  const into = new Set<number>();
+  let rest = body;
+  while (rest !== '') {
+    const breakAt = rest.indexOf('\n');
+    const line = breakAt < 0 ? rest : rest.slice(0, breakAt);
+    takeNumbers(line, into);
+    if (breakAt < 0) break;
+    rest = rest.slice(breakAt + 1);
   }
-  return [...numbers];
+  return [...into];
 }
 
 function ownersOf(dependents: Map<number, Set<number>>, named: number): Set<number> {
