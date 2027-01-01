@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T191649Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved round 4 tests for #3199 at 6ecd1f705f7a1b2f52e1dd1f8e64c7fd0f10b2f5. No critical findings. Replace the old RED-SHA on PR #5960 and hand off to GREEN.",
+  "verification": "I compared the approved plan, body history, latest RED READY, prior verdicts, branch and RED diffs, all six specs and the picker and claims paths. inputs/test-report.md sections 1–12 show identical AssertionError counts at 6ecd1f705f and after the scratch merge with main. Failures by spec were tools-test-groups 0/13, any-reviewer 3/10, paused-eligibility 1/13, pick-board 1/4, pick 1/57 and review-history 10/14. ADCA-50/53/56 receive contributor, ADPE-06 logs a skip, PK-32/70 expose enumerable incomplete and PHR-01–03/05–11 offer ineligible reviews. ADPE-10 passes with only the board source replaced. Section 18 and its log show PHR-04 printing the stale plan label before the earlier GREEN change. inputs/plan-proof.md and inputs/plan-proof.patch show 111 focused passes with the planned implementation on 22e65c1c. inputs/failed-logs/53186052076.log shows only tools-pick and zf-claims unit failures consistent with RED, plus the outstanding code review status. Static checks and gates passed. No additional frozen-path repair is needed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md"
+    ],
+    "offPath": []
+  }
+}
