@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T201950Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, 1 critical finding: the branch conflicts with main in choose-eligibility.ts and choose.ts, and the plan gives no resolution and says that the merge had no conflict. The parser fix and the two new cases are right. Two notes that are not critical.",
+  "verification": "The plan closes the plan gap: I compared the planned lookup with markersOf and markerOf in pick-markers.ts and with planClaimBefore in contributors.ts, and the rule is the same. inputs/plan-proof.patch matches the two file blocks; inputs/plan-proof.md shows 10, 13, 57, 4, 26, 16 and 13 cases, 0 failed, on the older merge 6e48b919. inputs/plan-base-check.txt: exit code 0, with notes that choose.ts and choose-eligibility.ts changed on main. inputs/changed-lint.txt: exit code 0, 0 findings for pick-markers.ts. work-order-2.md reports that the scratch merge with main stopped with conflicts in choose-eligibility.ts and choose.ts; I read both conflicted files in that worktree. Not run: the proposed resolution, and any test on the resolved tree. The proof was not rerun because of the stale base.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/plan-review/review-a-plan.md",
+        "missing": "The finding must name the PR that changed each file, but the plan-base check only notes the changed files and names no PR. The verdict says so."
+      }
+    ]
+  }
+}
