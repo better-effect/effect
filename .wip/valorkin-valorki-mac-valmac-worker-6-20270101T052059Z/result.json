@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20270101T052059Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Round 5 finding 1 is in the uncommitted specs: every unsafe row requires the file, cause and line; the seven registration rows require one registration; the .cts row requires CommonJS; OXP-2066-9 accepts the registration line. OXP-2066-11 accepts a setup line inside a longer note and has the pipeline timeout. Typecheck, lint and changed-lint logs were read. Handing the failing tests to red review.",
+  "verification": "Read verdict 8273821993, the edited specs, and the notImplemented lintConfig stub. Read r1-1-cli-typecheck, r1-2-cli-lint, r1-3-tools-changed-lint (20 files, 0 findings). No red gate has run. Missing stage still fails the cases. AC1 twice with no tool creates strict oxlint once. OXP-02 wrong path, OXP-03 second publication. AC2 patch oxlint, keep user bytes. OXP-04 misplaced, OXP-05 lost lines, OXP-06 needless write, OXP-2066-14 lost BOM, OXP-2066-3 formatted root. AC3 keep invalid oxlint and print the edit. OXP-07 overwrite, OXP-08 nonstrings, OXP-09 replaced tier. AC4 exact ESLint module lints typed code. OXP-10 wrong bytes, OXP-2066-8 lost namespace finding. AC5 patch both ESM shapes and explain the rest. OXP-11/12 misplaced lines, OXP-2066-12 one of two files, OXP-2066-13 lost directive, OXP-2066-4 sample with no cause or line. AC6 name incompatible forms. OXP-14 to OXP-16 a write, OXP-17 wrong alias, OXP-13 a .cts sample that never says CommonJS. AC7 migration only when residue remains. OXP-18 reversed, OXP-19 changed support, OXP-20 unconditional, OXP-21 a deletion. AC8 one off switch, otherwise strict. OXP-22 duplicate, OXP-23 unwanted, OXP-24 lost evidence. AC9 print setup only for missing packages. OXP-25 write without lint, OXP-26 ignored map, OXP-2066-10 wrong manager, OXP-2066-11 false created. AC10 ship rendered presets. OXP-01 and TN-10 a missing strict file. AC11 once after reload, before repair. OXP-27 stale project, OXP-28 repair after a throw, OXP-29 lost disk error, OXP-2066-5 to 7 lost edits, UPAB-2066-1 and 2 work after abort, UPAB-2 and UF-997-3 a missing stage. AC12 callers keep flags. The upgrade success log rejects a skipped stage. AC13 strict is a generated file. GP-14 a missing mark. AC14 CLI stays command-only and both packages get a minor. The changeset names both. AC15 a throwing manifest prints. OXP-30 a version read, OXP-2066-1 a lost reason, OXP-2066-2 a second read, OXP-2066-9 guidance that cannot name the registration line.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "22479c075a22361bfb8689d381b3cc6fa8201f73",
+    "message": "test(cli): require a cause and line for every unsafe lint row"
+  },
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
