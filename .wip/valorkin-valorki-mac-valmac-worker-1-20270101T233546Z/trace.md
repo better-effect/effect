@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-1 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-1@20270101T233546Z outcome=handed-off off-path=1 tokens=1529416 tokens-in=97424 tokens-cached=1421120 tokens-out=10872 cost=0.9887 price=2026-12-24 usage=reported issue=6058 stage=decide round=none harness=claude stage-since=unknown claimed=2027-01-01T23:36:08Z ended=2027-01-01T23:38:51Z agent-s=108 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/decisions/what-models-never-decide.md common-knowledge/decisions/decision-policy.md common-knowledge/places/decision-log.md common-knowledge/decisions/decision-quorum.md common-knowledge/team-tools/work-order.md
+steps: claim-an-item:21,pick-an-option:142
+search in ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md: The work order gave no example of the swap-state-label effect, so the required field row was not clear.
+self-check: no worktree
+summary: Two counted picks of two worker ids name finite-paths, and mine is the newer one. The decision is agreed and goes to approval. Both picks come from one vendor and one model, which the rule top-models allows. The issue already holds the label decided-by:models.

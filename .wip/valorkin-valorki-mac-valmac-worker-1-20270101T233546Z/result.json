@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T233546Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two counted picks of two worker ids name finite-paths, and mine is the newer one. The decision is agreed and goes to approval. Both picks come from one vendor and one model, which the rule top-models allows. The issue already holds the label decided-by:models.",
+  "verification": "Read inputs/issue-comments.json and inputs/markers.txt: two pick markers, from valmac-worker-2 (2027-01-01T23:21:37Z) and valmac-worker-1 (2027-01-01T23:37:25Z), both option=finite-paths. Neither worker id is the asker in inputs/issue.md (valmac-worker-9). Both picks hold a valid confidence and pinned evidence. I read the cited files in the main clone, which the work order places at 8c3e5ba5c9805658f986eeb1216d8f19a785621d, and #5812 in inputs/linked-issues/5812.md. I checked the question again against what-models-never-decide.md: no line holds it. inputs/issue.md lists the label decided-by:models, so no effect adds it. No test was run. The owner has not approved the decision yet.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "pick",
+      "bodyFile": "bodies/pick.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "picked-by:Anthropic"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "decided-by-models",
+      "bodyFile": "bodies/decided.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "decide",
+      "to": "approval",
+      "row": "agreed-pick"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md",
+        "missing": "The work order gave no example of the swap-state-label effect, so the required field row was not clear."
+      }
+    ]
+  }
+}
