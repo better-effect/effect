@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20270101T180415Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "The CI failures expose unplanned claim-check expectations and a planned tracker metadata mismatch; returned the item to plan with the required scope and repair details.",
+  "verification": "Read inputs/failed-logs/53172739666.log: tools-pick has 2 failures (PK-32, PK-70), and zf-claims has 3 failures (ADCA-50, ADCA-53, ADCA-56). Read inputs/target-runs/r1-1-tools-pick-typecheck.log (exit 0), r1-2-tools-pick-lint.log (exit 0), and r1-3-tools-changed-lint.log (9 files, 0 findings). The plan-gap comment names the unlisted claim test file and the planned tracker repair.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "plan",
+      "row": "green-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/tasks/work-a-work-order.md",
+        "missing": "The route file is absent in this run worktree; the work order supplies its process instructions."
+      }
+    ]
+  }
+}
