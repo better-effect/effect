@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T014324Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan approved in round 1: 0 critical findings, 3 notes, no follow-up issue. The 11 regression cases cover the four parts of the request: one-rule replay, links out of the repository, paths with parent segments, and files that the rule does not apply to.",
+  "verification": "Request against plan: I compared the earlier issue text in inputs/body-history.json (four requested parts) with AC1 to AC13. AC1 covers the debugger case, AC2 to AC4 the links for both sweeps, AC5 and AC6 the parent paths, AC7 to AC11 the override, exclude, ignore and no-site cases. I read the listed spec, its two support files, changed-lint.ts, changed-lint-sweep.ts, airlocks/oxlint-fix.ts and airlocks/eslint-fix.ts, and the rows DL-378, DL-317, DL-193 and DL-480 of D1.md. inputs/plan-base-check.txt: exit code 0, no listed file changed on main since 46613439. inputs/plan-proof.patch changes only the listed spec and matches the steps of the plan; inputs/plan-proof.md reports that patch at 46613439 with exit code 0, 26 tests, 0 failed. inputs/changed-lint.txt: exit code 0, 1 file, 0 findings. I requested no new run. The typecheck, test-changed-lint and repo-checks results are statements of the plan; their reports are not in my inputs.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/migration.md"
+    ],
+    "offPath": []
+  }
+}
