@@ -433,7 +433,7 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     ]).toStrictEqual([RUN_A, undefined]);
   });
 
-  it('[ADMK-70][regression] a newer RELEASED of another run leaves the claim live in both readers (valid)', async () => {
+  it('[ADMK-70] a newer RELEASED of another run leaves the claim live in both readers (valid)', async () => {
     const comments: readonly Comment[] = [
       { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
       { createdAt: LATER, body: released('red', RUN_B), trusted: true },

@@ -206,7 +206,7 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     ]).toStrictEqual([[], [1], [], [1], [1]]);
   });
 
-  it('[PK-157][regression] a RELEASED from another run leaves the live claim held, before or after it (valid)', async () => {
+  it('[PK-157] a RELEASED from another run leaves the live claim held, before or after it (valid)', async () => {
     const held = claim(true, {
       body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
     });
@@ -268,7 +268,7 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     ]).toStrictEqual([[], [], []]);
   });
 
-  it('[PK-492] a fresh live claim after an expired cached claim remains unavailable (valid)', async () => {
+  it('[PK-492] [regression] a fresh live claim after an expired cached claim remains unavailable (valid)', async () => {
     const expired = claim(true, {
       body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(-MIN)}`,
     });
