@@ -13,7 +13,7 @@ const DEFAULTS = {
 } as const;
 
 const UNKNOWN = (flag: string): string =>
-  `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]`;
+  `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]`;
 
 describe('upgrade --polish parsing', () => {
   it('[PO-01] --polish in every form is an unknown option of upgrade', () => {
@@ -38,7 +38,7 @@ describe('upgrade --polish parsing', () => {
     expect(parsed.kind === 'ok' && 'polishHarness' in parsed.options).toBe(false);
   });
 
-  it('[PO-02][regression] --polish-rounds and --max-rounds stay unknown options', () => {
+  it('[PO-02] --polish-rounds and --max-rounds stay unknown options', () => {
     for (const flag of ['--polish-rounds', '--max-rounds']) {
       expect(parseUpgradeArgs([flag, '3']), flag).toStrictEqual({
         kind: 'invalid',

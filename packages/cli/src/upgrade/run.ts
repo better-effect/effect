@@ -53,6 +53,7 @@ export interface Run {
   entryError?: string;
   polished?: PolishOutcome;
   before?: BeforeWorktree;
+  failure?: string;
 }
 
 export function newRun(
@@ -97,6 +98,10 @@ export function beginStage(run: Run, name: string): void {
 
 export function recordStart(run: Run, sha: string): void {
   run.startSha = sha;
+}
+
+export function recordFailure(run: Run, message: string): void {
+  run.failure ??= message;
 }
 
 export function recordCommitPending(run: Run): void {

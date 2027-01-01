@@ -31,6 +31,7 @@ export const CLEAN_ROOM_FORMATS: readonly string[] = Object.freeze([
   'typescript',
   'tsx',
   'javascript',
+  'markdown',
 ]);
 
 const CLEAN_ROOM_EXTENSIONS: readonly string[] = Object.freeze([
@@ -43,6 +44,8 @@ const CLEAN_ROOM_EXTENSIONS: readonly string[] = Object.freeze([
   'mjs',
   'cjs',
 ]);
+
+const CLEAN_ROOM_MARKDOWN_EXTENSIONS: readonly string[] = Object.freeze(['md']);
 
 export const JSCPD_CONFIG = 'clean-room-jscpd.json';
 
@@ -143,6 +146,22 @@ function failureOf(message: string): CleanRoomError {
   return new CleanRoomError({ message });
 }
 
+function jscpdFormats(format: string): {
+  readonly format: readonly string[];
+  readonly formatsExts: Record<string, readonly string[]>;
+} {
+  if (format === 'markdown') {
+    return {
+      format: ['markdown', 'typescript'],
+      formatsExts: {
+        markdown: CLEAN_ROOM_MARKDOWN_EXTENSIONS,
+        typescript: CLEAN_ROOM_EXTENSIONS,
+      },
+    };
+  }
+  return { format: [format], formatsExts: { [format]: CLEAN_ROOM_EXTENSIONS } };
+}
+
 const scanClones = (scan: Scan): Op<readonly CrossClone[], CleanRoomError> =>
   op<{ errors: CleanRoomError }>('scanClones')(async (ctx) => {
     const shared = readJsonFile(jscpdConfigFile());
@@ -159,8 +178,7 @@ const scanClones = (scan: Scan): Op<readonly CrossClone[], CleanRoomError> =>
       configFile,
       JSON.stringify({
         ...(isRecord(shared.value) ? shared.value : {}),
-        format: [scan.format],
-        formatsExts: { [scan.format]: CLEAN_ROOM_EXTENSIONS },
+        ...jscpdFormats(scan.format),
         minTokens: scan.size.minTokens,
         minLines: scan.size.minLines,
         output: scan.dir,
