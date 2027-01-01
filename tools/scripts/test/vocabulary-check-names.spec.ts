@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { formatFinding, surfaceOccurrences } from '../vocabulary-check.ts';
+import { formatFinding } from '../vocabulary-match.ts';
+import { surfaceOccurrences } from '../vocabulary-surface.ts';
 import {
   DURATION,
   DURATION_NAME,
