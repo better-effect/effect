@@ -305,7 +305,6 @@ describe('[init-recipes] the stage alone', () => {
 
   it(
     '[IR-28] Kysely and Drizzle init writes four versioned modules and the duplicate scan is clean',
-    PIPELINE_TEST_TIMEOUT_MS,
     async () => {
       const modules: readonly GeneratedModuleId[] = [
         SQL,
@@ -330,6 +329,7 @@ describe('[init-recipes] the stage alone', () => {
         unavailable: [],
       });
     },
+    PIPELINE_TEST_TIMEOUT_MS,
   );
 
   it('[IR-29] kysely evidence writes its helper and recipe without the Drizzle sibling', async () => {
@@ -389,7 +389,7 @@ describe('[init-recipes] the stage alone', () => {
           module,
           TEMPLATES[module].text({
             ...KIT_STYLE,
-            policiesImport: './policies.js',
+            policiesImport: './policies',
           }),
         ),
       );

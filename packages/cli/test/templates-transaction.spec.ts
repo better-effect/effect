@@ -286,7 +286,10 @@ describe('cli/templates-transaction: the page', () => {
       const example = await runExample(fences(section)[0] ?? '');
 
       expect(fences(page).slice(0, 3)).toStrictEqual(
-        await Promise.all([...LIBRARIES, GUARD_ID].map(pageTextOf)),
+        await Promise.all([
+          ...LIBRARIES.map((library) => pageTextOf(library)),
+          pageTextOf(GUARD_ID),
+        ]),
       );
       for (const term of ['landed', 'idempotency key', 'back', 'retr']) {
         expect(prose).toContain(term);
