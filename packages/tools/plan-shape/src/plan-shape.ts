@@ -21,7 +21,7 @@ import type { PlanLine, PlanProblem } from './parse.ts';
 
 export const LINE_PREFIX = 'plan-shape:';
 export const USAGE =
-  'usage: plan-shape --guide <path> --block-guide <path> (--file <path> | --issue <n>) [--repo <owner/name>]';
+  'usage: plan-shape --guide <path> --block-guide <path> (--file <path> | --issue <n> [--repo <owner/name>])';
 
 const MAX_ARGS = 64;
 const QUOTE_LENGTH = 80;

@@ -64,12 +64,12 @@ const readTestScript = (side: Worktree, ports: Ports): Op<string> =>
     if (manifest.kind === 'aborted') return panic(manifest.reason);
     if (manifest.kind !== 'ok') {
       const message = `cannot read ${manifestPath}: ${errorMessage(causeOf(manifest))}`;
-      return panic(new BenchError('package/unreadable', 2, message));
+      return panic(new BenchError('package/unreadable', message));
     }
     const scripts = isRecord(manifest.value) ? manifest.value['scripts'] : undefined;
     const script = isRecord(scripts) ? scripts['test'] : undefined;
     if (typeof script !== 'string') {
-      return panic(new BenchError('script/missing', 2, `${manifestPath} has no \`test\` script`));
+      return panic(new BenchError('script/missing', `${manifestPath} has no \`test\` script`));
     }
     return script;
   });
@@ -80,7 +80,6 @@ function runnerOf(script: string): { spec: RunnerSpec; args: readonly string[] }
     return panic(
       new BenchError(
         'runner/unknown',
-        2,
         `the test script \`${script}\` does not name a known runner (rstest, vitest, jest, node --test, mocha)`,
       ),
     );
@@ -105,7 +104,6 @@ async function runOnce(
     return panic(
       new BenchError(
         'output/unreadable',
-        7,
         `cannot read the ${spec.name} result (exit ${String(result.code)}): ${errorMessage(causeOf(observed))}; ${result.stderr.trim().slice(0, 300)}`,
       ),
     );
