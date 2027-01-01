@@ -1,11 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import { cancellation, op, run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
+import { cancellation } from '@better-effect/kernel/internal';
 import type { Op } from '@better-effect/kernel';
 import { ToolIoError } from '@better-effect/tools-io';
 import { auditDependencies } from '../src/index.ts';
 
 type Read = (args: readonly string[]) => Op<string, ToolIoError>;
-type Reply = unknown | string | ToolIoError;
+type Reply = readonly unknown[] | string | ToolIoError;
 
 const ISSUE_PAGE =
   'repos/better-effect/effect/issues?state=all&sort=created&direction=asc&per_page=100&page=';
@@ -25,9 +26,9 @@ function reader(replies: readonly Reply[], calls: string[][]): Read {
   return (args) => {
     calls.push([...args]);
     const reply = replies[next++];
-    return op<{ errors: ToolIoError }>('dependency-audit-read')(async (ctx) => {
+    return op<{ errors: ToolIoError }>('dependency-audit-read')((ctx) => {
       if (reply instanceof ToolIoError) return ctx.fail(reply);
-      return typeof reply === 'string' ? reply : (JSON.stringify(reply) ?? 'null');
+      return Promise.resolve(typeof reply === 'string' ? reply : JSON.stringify(reply));
     });
   };
 }
@@ -126,7 +127,8 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
       const calls: string[][] = [];
       const rows = Array.from({ length: count }, (_, index) => issue(index + 1, null));
       const pages = [rows.slice(0, 100), rows.slice(100)];
-      const replies = pages.slice(0, count === 100 ? 2 : count > 100 ? 2 : 1);
+      const pageCount = count >= 100 ? 2 : 1;
+      const replies = pages.slice(0, pageCount);
       const read = reader(replies, calls);
       const expectedCalls = replies.map((_, index) => [`${ISSUE_PAGE}${index + 1}`]);
 
@@ -219,13 +221,13 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
     const stopped = cancellation();
     const read: Read = (args) => {
       calls.push([...args]);
-      return op<{ errors: ToolIoError }>('dependency-audit-read')(async () => {
+      return op<{ errors: ToolIoError }>('dependency-audit-read')(() => {
         if (args[0] === DEPENDENCY_PAGE(82)) stopped.abort('stop after final blocker page');
-        return JSON.stringify(
+        const reply =
           args[0] === `${ISSUE_PAGE}1`
             ? [issue(17, 'Depends on: #82'), issue(82, null)]
-            : [blocker(17)],
-        );
+            : [blocker(17)];
+        return Promise.resolve(JSON.stringify(reply));
       });
     };
 
