@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, nameOrValueOf, nodesOf, parentOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nameOrValueOf, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -74,8 +74,8 @@ export function makerOwnsArgument(argument: NodeRecord, env: GateEnv): boolean {
     return (
       variable?.defs.some((definition) => {
         const declaration = definition.node;
-        if (isRecord(declaration) && declaration['type'] === 'VariableDeclarator') {
-          const init = declaration['init'];
+        if (isRecord(declaration) && declaration.type === 'VariableDeclarator') {
+          const init = declaration.init;
           return containsLatchMaker(init, env.bindings);
         }
         return false;
@@ -89,11 +89,11 @@ function containsLatchMaker(value: unknown, bindings: GateBindings): boolean {
   if (!isRecord(value)) return false;
   if (value['type'] === 'CallExpression') {
     if (isLatchMaker(value, bindings)) return true;
-    const args = nodesOf(value['arguments']);
+    const args = nodesOf(value.arguments);
     return args.length === 1 && containsLatchMaker(args[0], bindings);
   }
   if (ERASED_WRAPPERS.has(String(value['type'])) || value['type'] === 'AwaitExpression') {
-    return containsLatchMaker(value['expression'] ?? value['argument'], bindings);
+    return containsLatchMaker(value.expression ?? value.argument, bindings);
   }
   return false;
 }
@@ -119,16 +119,19 @@ export function initialState(sourceCode: SourceCode, call: NodeRecord): string |
 
 function initialValue(sourceCode: SourceCode, first: NodeRecord): string | undefined {
   const text = sourceCode.getText(asNode(first));
-  if (first['type'] === 'Literal' && first['value'] === true) return text;
-  if (first['type'] === 'Literal' && first['value'] === false) return undefined;
+  if (first['type'] === 'Literal') return first['value'] === true ? text : undefined;
   if (first['type'] === 'Identifier' && nameOrValueOf(first) === 'undefined') {
-    const scope = scopeAt(sourceCode, first);
-    return scope?.set.get('undefined') === undefined ? undefined : '(undefined) === true';
+    return initialUndefinedValue(sourceCode, first);
   }
   if (first['type'] === 'UnaryExpression' && first['operator'] === 'void') {
     return `(${text}, false)`;
   }
   return `!!(${text})`;
+}
+
+function initialUndefinedValue(sourceCode: SourceCode, first: NodeRecord): string | undefined {
+  const scope = scopeAt(sourceCode, first);
+  return scope?.set.get('undefined') === undefined ? undefined : '(undefined) === true';
 }
 
 export function gateImport(sourceCode: SourceCode): {

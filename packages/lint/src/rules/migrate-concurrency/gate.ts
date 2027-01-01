@@ -245,51 +245,78 @@ function referenceReason(
 
 function memberReferenceReason(env: GateEnv, owner: NodeRecord): string | undefined {
   if (owner['computed'] === true) return 'it is used as a value';
-  const member = owner['property'];
-  const name = isRecord(member) && typeof member['name'] === 'string' ? member['name'] : '';
+  const name = memberName(owner);
   const call = parentOf(owner);
   if (name === 'whenOpen') return '`whenOpen` has no automatic rewrite';
-  if (call?.['type'] !== 'CallExpression' || call['callee'] !== owner) {
-    return name === 'await' || name === 'release' || METHOD_TEXT[name] !== undefined
-      ? `\`${name}\` needs the \`await use(...)\` of an op body around it`
-      : 'it is used as a value';
+  if (!isMemberCall(call, owner)) return standaloneMemberReason(name);
+  return calledMemberReason(env, call, owner, name);
+}
+
+function memberName(owner: NodeRecord): string {
+  const member = owner['property'];
+  return isRecord(member) && typeof member['name'] === 'string' ? member['name'] : '';
+}
+
+function isMemberCall(call: NodeRecord | undefined, owner: NodeRecord): call is NodeRecord {
+  return call?.['type'] === 'CallExpression' && call['callee'] === owner;
+}
+
+function standaloneMemberReason(name: string): string {
+  if (name === 'await' || name === 'release' || METHOD_TEXT[name] !== undefined) {
+    return `\`${name}\` needs the \`await use(...)\` of an op body around it`;
   }
+  return 'it is used as a value';
+}
+
+function calledMemberReason(
+  env: GateEnv,
+  call: NodeRecord,
+  owner: NodeRecord,
+  name: string,
+): string | undefined {
   const wrapped = awaitedUseOf(env, owner);
   if (wrapped !== undefined && name === 'await') return signalEdit(env, wrapped.body).reason;
-  const statement = wrapped === undefined ? parentOf(call) : parentOf(wrapped.awaited);
-  return statement?.['type'] === 'ExpressionStatement'
-    ? undefined
-    : `the result of \`${name}\` is read`;
+  return statementResultReason(wrapped, call, `the result of \`${name}\` is read`);
 }
 
 function callReferenceReason(env: GateEnv, call: NodeRecord): string | undefined {
   const member = callMember(call, env.bindings);
   if (member?.module !== 'Latch') return 'it is used as a value';
-  if (member.member === 'isLatch') return '`isLatch` has no automatic rewrite';
-  if (member.member === 'whenOpen') return '`whenOpen` has no automatic rewrite';
+  return latchCallReason(env, call, member.member);
+}
+
+function latchCallReason(env: GateEnv, call: NodeRecord, member: string): string | undefined {
+  if (member === 'isLatch') return '`isLatch` has no automatic rewrite';
+  if (member === 'whenOpen') return '`whenOpen` has no automatic rewrite';
   const wrapped = awaitedUseOf(env, call);
-  if (member.member === 'await') {
-    return wrapped === undefined
-      ? '`await` needs the `await use(...)` of an op body around it'
-      : signalEdit(env, wrapped.body).reason;
-  }
-  if (member.member === 'release') {
+  if (member === 'await') return awaitCallReason(env, wrapped);
+  if (member === 'release')
     return wrapped === undefined
       ? '`release` needs the `await use(...)` of an op body around it'
       : undefined;
-  }
-  if (member.member === 'isOpen') {
+  if (member === 'isOpen') {
     return parentOf(call)?.['type'] === 'ExpressionStatement'
       ? 'the result of `isOpen` starts a statement'
       : undefined;
   }
-  if (METHOD_TEXT[member.member] !== undefined) {
-    const statement = wrapped === undefined ? parentOf(call) : parentOf(wrapped.awaited);
-    return statement?.['type'] === 'ExpressionStatement'
-      ? undefined
-      : `the result of \`${member.member}\` is read`;
-  }
+  if (METHOD_TEXT[member] !== undefined)
+    return statementResultReason(wrapped, call, `the result of \`${member}\` is read`);
   return 'it is used as a value';
+}
+
+function awaitCallReason(env: GateEnv, wrapped: AwaitedUse | undefined): string | undefined {
+  return wrapped === undefined
+    ? '`await` needs the `await use(...)` of an op body around it'
+    : signalEdit(env, wrapped.body).reason;
+}
+
+function statementResultReason(
+  wrapped: AwaitedUse | undefined,
+  call: NodeRecord,
+  reason: string,
+): string | undefined {
+  const statement = wrapped === undefined ? parentOf(call) : parentOf(wrapped.awaited);
+  return statement?.['type'] === 'ExpressionStatement' ? undefined : reason;
 }
 
 function simpleMakerEdit(env: GateEnv, maker: NodeRecord, gateName: string): GateEdit {
@@ -321,21 +348,37 @@ function memberReferenceEdit(
   owner: NodeRecord,
   variableName: string,
 ): readonly GateEdit[] | undefined {
-  const member = owner['property'];
-  const name = isRecord(member) && typeof member['name'] === 'string' ? member['name'] : '';
+  const name = memberName(owner);
   const parent = parentOf(owner);
-  if (
-    owner['computed'] !== true &&
-    parent?.['type'] === 'CallExpression' &&
-    parent['callee'] === owner
-  ) {
+  const direct = directMemberEdit(parent, owner, name, variableName);
+  if (direct !== undefined) return direct;
+  return wrappedMemberEdit(env, owner, name, variableName);
+}
+
+function directMemberEdit(
+  parent: NodeRecord | undefined,
+  owner: NodeRecord,
+  name: string,
+  variableName: string,
+): readonly GateEdit[] | undefined {
+  if (owner['computed'] === true) return undefined;
+  if (isMemberCall(parent, owner)) {
     const method = METHOD_TEXT[name];
-    if (method !== undefined)
-      return [{ range: rangeOf(parent), text: `${variableName}.${method}()` }];
+    return method === undefined
+      ? undefined
+      : [{ range: rangeOf(parent), text: `${variableName}.${method}()` }];
   }
-  if (name === 'isOpen' && owner['computed'] !== true) {
-    return [{ range: rangeOf(owner), text: `!${variableName}.closed` }];
-  }
+  return name === 'isOpen'
+    ? [{ range: rangeOf(owner), text: `!${variableName}.closed` }]
+    : undefined;
+}
+
+function wrappedMemberEdit(
+  env: GateEnv,
+  owner: NodeRecord,
+  name: string,
+  variableName: string,
+): readonly GateEdit[] | undefined {
   const wrapped = awaitedUseOf(env, owner);
   if (wrapped === undefined) return undefined;
   if (name === 'await') return waitEdits(env, wrapped, variableName);
@@ -356,18 +399,26 @@ function callReferenceEdit(
 ): readonly GateEdit[] | undefined {
   const member = callMember(call, env.bindings);
   if (member?.module !== 'Latch') return undefined;
-  if (member.member === 'isLatch') return [];
-  if (member.member === 'isOpen')
-    return [{ range: rangeOf(call), text: `!${variableName}.closed` }];
+  return latchCallEdit(env, call, member.member, variableName);
+}
+
+function latchCallEdit(
+  env: GateEnv,
+  call: NodeRecord,
+  member: string,
+  variableName: string,
+): readonly GateEdit[] | undefined {
+  if (member === 'isLatch') return [];
+  if (member === 'isOpen') return [{ range: rangeOf(call), text: `!${variableName}.closed` }];
   const wrapped = awaitedUseOf(env, call);
-  if (member.member === 'await')
+  if (member === 'await')
     return wrapped === undefined ? undefined : waitEdits(env, wrapped, variableName);
-  if (member.member === 'release') {
+  if (member === 'release') {
     const edit =
       wrapped === undefined ? undefined : releaseUseEdit(env, wrapped.awaited, variableName);
     return edit === undefined ? undefined : [edit];
   }
-  const method = METHOD_TEXT[member.member];
+  const method = METHOD_TEXT[member];
   const range = wrapped?.range ?? rangeOf(call);
   return method === undefined ? undefined : [{ range, text: `${variableName}.${method}()` }];
 }
@@ -407,7 +458,7 @@ interface MakerHolder {
   readonly id: NodeRecord;
   readonly declaration: NodeRecord;
   readonly name: string;
-  readonly variable: ReturnType<typeof variableOf>;
+  readonly variable: NonNullable<ReturnType<typeof variableOf>>;
 }
 
 function makerPlan(env: GateEnv, call: NodeRecord): GatePlan {
@@ -429,29 +480,38 @@ function makerPlan(env: GateEnv, call: NodeRecord): GatePlan {
 function makerHolder(env: GateEnv, call: NodeRecord): MakerHolder | GatePlan {
   const holder = holderOf(call);
   const id = holder?.['id'];
-  const declaration = holder === undefined ? undefined : parentOf(holder);
-  if (
-    holder === undefined ||
-    !isRecord(id) ||
-    id['type'] !== 'Identifier' ||
-    declaration?.['type'] !== 'VariableDeclaration' ||
-    declaration['kind'] !== 'const' ||
-    (isRecord(id) && id['typeAnnotation'] !== undefined)
-  ) {
+  if (!isPlainConstHolder(holder, id)) {
     return { kind: 'manual', name: 'latch', reason: 'no plain `const` holds it' };
   }
-  const name = String(id['name']);
-  if (parentOf(declaration)?.['type'] === 'ExportNamedDeclaration') {
+  const idNode = asRecord(id);
+  const declaration = parentOf(holder);
+  const name = String(idNode['name']);
+  if (isExported(declaration)) {
     return { kind: 'manual', name, reason: 'it is exported' };
   }
   if (holder['definite'] === true)
     return { kind: 'manual', name, reason: 'no plain `const` holds it' };
   const variable = variableOf(env, holder, name);
   if (variable === undefined) return { kind: 'manual', name, reason: 'no plain `const` holds it' };
-  if (hasExtraWrite(variable, id)) {
+  if (hasExtraWrite(variable, idNode)) {
     return { kind: 'manual', name, reason: 'it is used as a value' };
   }
-  return { holder, id, declaration, name, variable };
+  return { holder, id: idNode, declaration, name, variable };
+}
+
+function isPlainConstHolder(holder: NodeRecord | undefined, id: unknown): holder is NodeRecord {
+  if (!isRecord(id) || id['type'] !== 'Identifier' || id['typeAnnotation'] !== undefined)
+    return false;
+  const declaration = holder === undefined ? undefined : parentOf(holder);
+  return (
+    holder !== undefined &&
+    declaration?.['type'] === 'VariableDeclaration' &&
+    declaration['kind'] === 'const'
+  );
+}
+
+function isExported(declaration: NodeRecord): boolean {
+  return parentOf(declaration)?.['type'] === 'ExportNamedDeclaration';
 }
 
 function hasExtraWrite(

@@ -235,11 +235,16 @@ export function reserveGate(
 function reservesGate(sourceCode: SourceCode, identifier: NodeRecord, bindings: Bindings): boolean {
   const use = useAt(identifier, bindings);
   if (use?.module !== 'Latch' && use?.module !== 'Effect') return false;
-  const parent = parentOf(use.node);
-  if (parent?.['type'] !== 'CallExpression' || parent['callee'] !== use.node) return false;
+  const parent = makerCallOf(use.node);
+  if (parent === undefined) return false;
   if (!isLatchMaker(parent, bindings)) return false;
   const plan = planGate({ sourceCode, bindings }, parent);
   return plan?.kind === 'auto' || plan?.kind === 'pending-import';
+}
+
+function makerCallOf(node: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(node);
+  return parent?.['type'] === 'CallExpression' && parent['callee'] === node ? parent : undefined;
 }
 
 function memberMessage(
