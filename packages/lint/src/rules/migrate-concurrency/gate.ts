@@ -13,6 +13,7 @@ import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import { contextAccessOf, isFunctionNode } from '../../kit/core-ops.ts';
 import { declaredVariablesAt, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import { isEmittedCallee } from '../../kit/emitted-names.ts';
+import { ERASED_WRAPPERS } from '../../kit/platform-globals.ts';
 import { isMergeTarget } from '../migrate-imports/plan.ts';
 import { lineEnding, sourceFor, styleForMaker } from '../migrate-imports/support.ts';
 import {
@@ -99,11 +100,15 @@ function nameOf(node: NodeRecord): string {
   if (node['type'] === 'Identifier' && typeof node['name'] === 'string') return node['name'];
   if (node['type'] === 'ThisExpression') return 'this';
   if (node['type'] === 'MemberExpression') {
+    if (node['computed'] === true) return '';
     const object = node['object'];
     const property = node['property'];
     if (isRecord(object) && isRecord(property)) {
       const base = nameOf(object);
-      const key = typeof property['name'] === 'string' ? property['name'] : undefined;
+      const key =
+        typeof property['name'] === 'string'
+          ? `${property['type'] === 'PrivateIdentifier' ? '#' : ''}${property['name']}`
+          : undefined;
       if (base !== '' && key !== undefined) return `${base}.${key}`;
     }
   }
@@ -697,6 +702,12 @@ function assignmentBindingName(parent: NodeRecord, value: NodeRecord): string | 
 
 function assignedName(parent: NodeRecord, value: NodeRecord): string {
   if (
+    (parent['type'] === 'PropertyDefinition' || parent['type'] === 'Property') &&
+    sameNode(parent['value'], value)
+  ) {
+    return keyTextOf(parent) ?? 'latch';
+  }
+  if (
     parent['type'] !== 'AssignmentExpression' ||
     !sameNode(parent['right'], value) ||
     !isRecord(parent['left'])
@@ -727,8 +738,17 @@ function passesMakerValue(parent: NodeRecord, value: NodeRecord): boolean {
   if (parent['type'] !== 'CallExpression') return false;
   const args = nodesOf(parent['arguments']);
   if (args.length !== 1 || !sameNode(args[0], value)) return false;
-  const awaited = parentOf(parent);
-  return awaited?.['type'] === 'AwaitExpression' && sameNode(awaited['argument'], parent);
+  let awaitedValue = parent;
+  let awaited = parentOf(awaitedValue);
+  while (
+    awaited !== undefined &&
+    ERASED_WRAPPERS.has(String(awaited['type'])) &&
+    sameNode(awaited['expression'], awaitedValue)
+  ) {
+    awaitedValue = awaited;
+    awaited = parentOf(awaitedValue);
+  }
+  return awaited?.['type'] === 'AwaitExpression' && sameNode(awaited['argument'], awaitedValue);
 }
 
 function makerHolder(env: GateEnv, call: NodeRecord): MakerHolder | GatePlan {

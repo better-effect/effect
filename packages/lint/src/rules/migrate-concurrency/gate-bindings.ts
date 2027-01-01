@@ -199,6 +199,16 @@ function assignmentRights(variable: MakerVariable): readonly NodeRecord[] | unde
   const values: NodeRecord[] = [];
   for (const reference of variable.references) {
     if (!reference.isWrite()) continue;
+    if (
+      variable.defs.some(
+        (definition) =>
+          isRecord(definition.node) &&
+          definition.node['type'] === 'VariableDeclarator' &&
+          definition.node['id'] === reference.identifier,
+      )
+    ) {
+      continue;
+    }
     const right = writtenRight(reference);
     if (right === undefined) return undefined;
     values.push(right);
