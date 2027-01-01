@@ -13,7 +13,9 @@ const ROOT_PAGE_COUNT = 5;
 const SECTION_COUNT = 18;
 const PAGE_COUNT = 110;
 const MISSING_SLUG = 'missing-guide-page';
+const NESTED_MISSING_SLUG = 'concurrency/missing-nested-guide-page';
 const LABEL_PROBE = 'Probe ';
+const PROBED_DEFERRED = `link /docs/concurrency/deferred/ ${LABEL_PROBE}Deferred`;
 const SIDEBAR = /<sl-sidebar-state-persist\b[^>]*>([\s\S]*?)<\/sl-sidebar-state-persist>/;
 const SIDEBAR_TOKEN =
   /<a\b([^>]*)>([\s\S]*?)<\/a>|<span\b[^>]*\bclass="large(?:\s[^"]*)?"[^>]*>([^<]*)<\/span>|<\/details>/g;
@@ -89,6 +91,25 @@ const reorderedGuide = (source: Guide): Guide => ({
   sections: source.sections
     .toReversed()
     .map((section) => probed({ ...section, pages: section.pages.toReversed() })),
+});
+
+const relabelledGuide = (source: Guide): Guide => ({
+  root: source.root.map(probed),
+  sections: source.sections.map((section) => ({
+    ...probed(section),
+    pages: section.pages.map(probed),
+  })),
+});
+
+const withMissingNestedPage = (source: Guide): Guide => ({
+  ...source,
+  sections: source.sections.map((section) => {
+    if (section.id !== 'concurrency') return section;
+    return {
+      ...section,
+      pages: [...section.pages, { slug: NESTED_MISSING_SLUG, title: 'Missing nested guide page' }],
+    };
+  }),
 });
 
 const fileOf = (dir: string, slug: string): string => path.join(dir, 'docs', slug, 'index.html');
@@ -168,6 +189,35 @@ describe('guide navigation', () => {
         root: [...guide.root, { slug: MISSING_SLUG, title: 'Missing guide page' }],
       });
       await expect(buildSite(root, path.join(root, 'dist'))).rejects.toThrow(MISSING_SLUG);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    '[WGN-3007-1] a labels-only copy relabels pages inside sections',
+    async () => {
+      const changed = relabelledGuide(guide);
+      const root = copyWithGuide(changed);
+      const built = path.join(root, 'dist');
+      await buildSite(root, built);
+      const rows = rowsOf(readFileSync(path.join(built, INTRODUCTION), 'utf8'));
+      expect(rows).toContain(PROBED_DEFERRED);
+      expect(rows).toStrictEqual(expectedRows(changed));
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    '[WGN-3007-2] a missing page inside a section fails the build and names its full slug',
+    async () => {
+      const changed = withMissingNestedPage(guide);
+      expect(changed.root).toStrictEqual(guide.root);
+      const nested = changed.sections.flatMap((section) =>
+        section.id === 'concurrency' ? section.pages.map((page) => page.slug) : [],
+      );
+      expect(nested).toContain(NESTED_MISSING_SLUG);
+      const root = copyWithGuide(changed);
+      await expect(buildSite(root, path.join(root, 'dist'))).rejects.toThrow(NESTED_MISSING_SLUG);
     },
     BUILD_TIMEOUT_MS,
   );
