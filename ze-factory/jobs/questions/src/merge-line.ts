@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { JobPassPorts } from '@better-effect/zf-job-contract';
-import { attempt } from '@better-effect/zf-model';
+import { attempt, checkStateOf } from '@better-effect/zf-model';
 import type { PullSnapshot } from '@better-effect/zf-model';
 import { mayOf } from '@better-effect/zf-ports';
 import type { WaitBoard } from './waits.ts';
@@ -23,6 +23,14 @@ function stateOf(pull: PullSnapshot): string | undefined {
   if (pull.mergeState !== 'clean') return MERGE_WORDS.get(pull.mergeState) ?? NOT_KNOWN;
   return ['true', 'MERGEABLE'].includes(pull.mergeable) ? undefined : NOT_KNOWN;
 }
+function checkReasons(pull: PullSnapshot): readonly string[] {
+  const reasons: string[] = [];
+  const failed = pull.checks.filter((c) => checkStateOf(c) === 'failure').slice(0, CHECKS_MAX);
+  if (failed.length > 0) reasons.push(`failed checks: ${failed.map((c) => c.name).join(', ')}`);
+  if (pull.checks.some((c) => checkStateOf(c) === 'pending'))
+    reasons.push('checks are still pending');
+  return reasons;
+}
 function reasonsOf(pull: PullSnapshot, sha: string | undefined): readonly string[] {
   const reasons: string[] = [];
   if (pull.state !== 'open') reasons.push('it is closed');
@@ -31,10 +39,7 @@ function reasonsOf(pull: PullSnapshot, sha: string | undefined): readonly string
   else if (sha !== pull.headSha) reasons.push('it has a newer head');
   const state = stateOf(pull);
   if (state !== undefined) reasons.push(state);
-  const failed = pull.checks
-    .filter((c) => c.status.toLowerCase() === 'failure')
-    .slice(0, CHECKS_MAX);
-  if (failed.length > 0) reasons.push(`failed checks: ${failed.map((c) => c.name).join(', ')}`);
+  reasons.push(...checkReasons(pull));
   return reasons;
 }
 export function mergeSaid(

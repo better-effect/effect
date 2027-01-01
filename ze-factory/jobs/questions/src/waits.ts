@@ -16,6 +16,7 @@ import {
   endedQuestionOf,
   isEventTitle,
   newestEndOf,
+  neverOf,
   openQuestionsOf,
   questionFactsOf,
 } from '@better-effect/zf-process-rules';
@@ -272,7 +273,12 @@ function qualifies(facts: QuestionFacts, reply: ReplyFacts, on: number): boolean
   if (reply.kind !== 'answer' || Date.parse(reply.at) <= on) return false;
   const id = endedQuestionOf(reply);
   const ask = facts.asks.findLast((a) => a.id === id);
-  return id !== undefined && ask?.never !== undefined && Date.parse(reply.at) > Date.parse(ask.at);
+  return (
+    id !== undefined &&
+    ask !== undefined &&
+    neverOf(ask.text) !== undefined &&
+    Date.parse(reply.at) > Date.parse(ask.at)
+  );
 }
 function readOne(ports: JobPassPorts, issue: BoardIssue): Op<KeptFacts, TrackerError> {
   return op<{ errors: TrackerError }>('questions-read')(async (ctx) => {
