@@ -49,14 +49,17 @@ const commandOf = (entry: unknown): string =>
 const targetOf = (name: string): unknown =>
   property(property(jsonOf(`${APP}/project.json`), 'targets'), name);
 
+const otherProjectFiles = (files: readonly string[]): readonly string[] =>
+  [...new Set(files)].filter(
+    (file) => path.basename(file) === 'project.json' && !file.startsWith('apps/'),
+  );
+
 const otherProjectNames = (): readonly string[] =>
-  [
-    ...new Set(
-      execFileSync('git', ['ls-files', '--', '*project.json'], { cwd: ROOT, encoding: 'utf8' })
-        .split('\n')
-        .filter((file) => path.basename(file) === 'project.json' && !file.startsWith('apps/')),
+  otherProjectFiles(
+    execFileSync('git', ['ls-files', '--', '*project.json'], { cwd: ROOT, encoding: 'utf8' }).split(
+      '\n',
     ),
-  ]
+  )
     .map((file) => property(jsonOf(file), 'name'))
     .filter((name): name is string => typeof name === 'string');
 
@@ -154,6 +157,34 @@ describe('website project', () => {
     },
     NX_TIMEOUT_MS,
   );
+
+  it('[WP-10] the project scan leaves out the project files that Nx ignores', () => {
+    const ignored = [
+      'packages/lint/test/fixtures/probe/project.json',
+      'tools/fixtures/lint-parity/probe/project.json',
+    ];
+    expect(otherProjectFiles(ignored)).toEqual([]);
+  });
+
+  it('[WP-11][regression] the scan keeps each other project file outside apps once', () => {
+    const projects = [
+      'tools/project.json',
+      'packages/core/project.json',
+      'packages/tools/repo-checks/project.json',
+      'ze-factory/domain/state/project.json',
+      'tools/fixtures/project.json',
+      'tools/fixtures/sample/project.json',
+      'packages/core/test/fixtures/project.json',
+    ];
+    expect(
+      otherProjectFiles([
+        ...projects,
+        ...projects,
+        'apps/website/project.json',
+        'tools/fixtures/sample/not-project.json',
+      ]),
+    ).toEqual(projects);
+  });
 
   it('[WP-09] a change to the generated rules file runs the site tests again', () => {
     const own = property(targetOf('test'), 'inputs');
