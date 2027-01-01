@@ -102,4 +102,13 @@ describe('review history on the source issue and PR', () => {
     expect(late.records[0]?.events).toHaveLength(2);
     expect(late.gaps).toEqual([]);
   });
+  it('keeps the valid sibling and flags an incomplete report on the same verdict', () => {
+    const verdict = comment(
+      3,
+      `${VERDICT.replace('REQUESTED', 'REQUESTED  ')}${REPORT}\nFINDING #12/F2 critical | missing field`,
+    );
+    const result = findingsOf(itemOf({ pullComments: [verdict] }));
+    expect(result.records[0]?.id).toBe('#12/F1');
+    expect(result.gaps).toEqual([verdict.url]);
+  });
 });

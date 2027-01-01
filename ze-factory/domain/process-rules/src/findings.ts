@@ -1,4 +1,4 @@
-import { fieldsOf } from '@better-effect/zf-model';
+import { fieldsOf, firstLineOf } from '@better-effect/zf-model';
 import type { ItemSnapshot, TrackerComment } from '@better-effect/zf-model';
 import { markerKeyOfLine } from './marker-keys.ts';
 
@@ -55,7 +55,7 @@ function reviewer(lines: readonly string[]): Source | undefined {
   return { role: 'review', actor, stage, revision: fields.get('sha') ?? '-' };
 }
 function source(lines: readonly string[]): Source | undefined {
-  const first = lines[0] ?? '';
+  const first = firstLineOf(lines[0] ?? '');
   const key = markerKeyOfLine(first);
   if (key === 'verdict-approved' || key === 'verdict-changes-requested') {
     return reviewer(lines);
@@ -101,17 +101,26 @@ function verified(previous: Finding, status: string, event: FindingEvent): boole
   );
 }
 
+function malformed(who: Source, line: string, prefix: string): boolean {
+  if (line.startsWith('MINOR PASS')) return true;
+  const tags = who.role === 'author' ? ['PROPOSE'] : ['FINDING', 'VERIFY'];
+  return tags.some((tag) => line.startsWith(`${tag} ${prefix}`));
+}
 function apply(ledger: Ledger, who: Source, event: FindingEvent, prefix: string): void {
   const { line, url } = event;
-  if (line.startsWith('MINOR PASS | ')) {
+  if (/^MINOR PASS \| \S/u.test(line)) {
     if (who.stage === 'implementation-ready') ledger.minorPass ??= url;
     else ledger.gaps.push(url);
     return;
   }
   const match =
     who.role === 'author' ? PROPOSE.exec(line) : (REPORT.exec(line) ?? VERIFY.exec(line));
-  if (!match) return;
-  const [, id = '', action = ''] = match;
+  if (!match) {
+    if (malformed(who, line, prefix)) ledger.gaps.push(url);
+    return;
+  }
+  const id = String(match[1]);
+  const action = String(match[2]);
   if (!id.startsWith(prefix)) return;
   record(ledger, who, event, id, action);
 }

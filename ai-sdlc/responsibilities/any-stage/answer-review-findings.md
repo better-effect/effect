@@ -9,7 +9,7 @@
 <do>
 
 - Read the issue's comments and the PR's review threads; a finding may be attached to either one.
-- Fix each finding. For a finding on a review thread, add the effect `reply-thread` with the commit sha of the fix, then the effect `resolve-thread`. A finding in the verdict comment itself has no thread, for example a `CHANGES_REQUESTED` verdict posted as a PR comment and not as a review. Answer all its findings in one `comment` effect with the marker `none`: link the verdict, and name the commit sha of each fix. The runner posts that comment on the issue, also when the verdict is on the PR.
+- Fix critical findings. Collect minor repairs for the single pass. Address unresolved review threads on their own merits. For a finding on a review thread, add the effect `reply-thread` with the commit sha of the fix, then the effect `resolve-thread`. A finding in the verdict comment itself has no thread, for example a `CHANGES_REQUESTED` verdict posted as a PR comment and not as a review. Answer the critical findings and the findings selected for this pass in one `comment` effect with the marker `none`: link the verdict, and name the commit sha of each fix. The runner posts that comment on the issue, also when the verdict is on the PR.
 - Or answer the finding once with a 5W1H counter-proposal. Post it where the finding is: the effect `reply-thread` on its PR review thread, or a `comment` effect with the marker `none` that links the verdict when the finding is in the verdict comment. Add no `resolve-thread` effect: leave the thread open for the next reviewer. The hand-off follows also with no new commit: its marker names the unchanged head.
 - When the fix needs a file that the plan does not list, report a plan gap: `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`. When it needs a frozen path in green, dispute the test: `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md`.
 - Keep older `[follow-up #<n>]` links. Carry new finding IDs into the handoff comment with one PROPOSE line per answer. Collect minor repairs for the single pass described in `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`. After the pass, later minor notes are advice.
@@ -24,7 +24,7 @@
 
 <do-not>
 
-- Do not leave a finding without an answer.
+- Do not leave a critical finding or an unresolved review thread without an answer.
 
 </do-not>
 
