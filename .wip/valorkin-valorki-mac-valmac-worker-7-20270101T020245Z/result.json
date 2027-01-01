@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T020245Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Issue #356 plan round 5 answers both review findings. The plan preserves mixed Layer.succeed fixtures, recognizes wrapped clocks by binding and adds two RED specs. The answer includes the reproducible focused patch and identifies the earlier full patch.",
+  "verification": "I read #356, verdict 8267561488, the supplied main snapshot, migrate-services/provided-deps.ts, migrate-run/run-env.ts and provide-calls.ts, migrate-time/clock-use.ts and clock-layer.ts, platform-globals.ts and the decisions. inputs/plan-base-check.txt exited 0. The cited generated-paths.spec.ts still checks the same paths. Base follows inputs/measurements.md.\n1. A developer scripts load only. fakeDeps must reject remove as unscripted. packages/test/src/fake-deps.ts and [LFK-01,10,77] specify that result.\n2. Sharing a wrapped clock gives each run its own option [LFK-96–101,108–110], including an inline clock.\n3. Maintainers need every gate green. inputs/changed-lint.txt exited 1 with five existing findings. inputs/test-report-r1-3.md passed 16+6 catalogue cases. inputs/target-runs/r1-4 and r1-5 recorded 29 findings and typecheck exit 0. Revised r2-3-tools-changed-lint.log shows 19 files, zero findings, and r2-4-cli-typecheck.log exited 0 on 7e1dc3c28c. Full pnpm check remains a PR gate.\n4. Mixed test layers and unsafe clocks keep setup and uses, with reports [LFK-91–95,102,103,106,107].\n5. Production and unambiguous provides retain their rewrites [LFK-104,105].\n6. Two CLI passes agree [LFK-107,108] and the migrated clock file compiles. inputs/test-report-r1.md and r1-2 show 54/72 and 2/2 failures then zero. inputs/test-report-r2.md shows 66/88 and 2/2 failures. inputs/test-report-r2-2.md passes all 88 rule and two CLI tests on the focused patch. Earlier full-suite figures predate these fixes.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
