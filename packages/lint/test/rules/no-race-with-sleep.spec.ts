@@ -1,20 +1,18 @@
+import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
+import { lintWith } from '../support/parse.ts';
 import { noRaceWithSleepRule } from '../../src/rules/no-race-with-sleep.ts';
 
-import {
-  lines,
-  source,
-  SLEEP_OP,
-  NAP,
-  LIMIT,
-  LIMIT_NAP,
-  INLINE_NAP,
-  HELPER_RACE,
-  COMPUTED_RACE,
-} from '../support/race-with-sleep-sources.ts';
+const lines = (...rows: string[]): string => rows.join('\n');
+const source = (...rows: string[]): string =>
+  lines(
+    "import { op, race } from '@better-effect/core';",
+    "const loadUser = op('loadUser')(async () => 'ann');",
+    ...rows,
+  );
 const hit = (line: number, column: number, racers: string, delay: string): ExpectedReport => ({
   ...reportAt('raceWithSleep', line, column, {
     race: `race([${racers}])`,
@@ -29,6 +27,19 @@ const unnamed = (line: number, column: number, racers: string): ExpectedReport =
   }),
   suggestions: [],
 });
+
+const SLEEP_OP = "const sleepOp = (ms: number) => op('sleepOp')(async (ctx) => ctx.sleep(ms));";
+const NAP = "const nap = op('nap')(async (ctx) => ctx.sleep(1_000));";
+const LIMIT = 'const LIMIT = 5;';
+const LIMIT_NAP = "const nap = op('nap')(async (ctx) => ctx.sleep(LIMIT * 1_000));";
+const INLINE_NAP = "op('nap')(async (ctx) => { await ctx.sleep(250); })";
+
+const HELPER_RACE = source(SLEEP_OP, 'export const out = race([loadUser, sleepOp(5_000)]);');
+const HELPER_RACE_MESSAGE =
+  "`race([loadUser, sleepOp(5_000)])` is a hand-written timeout, so callers never see a `TimeoutLimitError`. Fix: Replace `race([loadUser, sleepOp(5_000)])` with `timeout(loadUser, 5_000)`. Add `TimeoutLimitError` to the op's `errors`";
+const COMPUTED_RACE = source(LIMIT, LIMIT_NAP, 'export const out = race([loadUser, nap]);');
+const COMPUTED_RACE_MESSAGE =
+  "`race([loadUser, nap])` is a hand-written timeout, so callers never see a `TimeoutLimitError`. Fix: Replace `race([loadUser, nap])` with `timeout(loadUser, …)`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`";
 
 const valid: ValidCase[] = [
   {
@@ -46,7 +57,7 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[NR-07] an op that does not await its sleep is no sleeper',
+    name: '[NR-5318-01] [regression] an op that does not await its sleep is no sleeper',
     code: source(
       "const loose = op('loose')(async (ctx) => { ctx.sleep(1); });",
       'export const out = race([loadUser, loose]);',
@@ -72,11 +83,11 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[NR-11] `Promise.race` is not the core race',
+    name: '[NR-5318-02] [regression] `Promise.race` is not the core race',
     code: source(NAP, 'export const out = Promise.race([loadUser, nap]);'),
   },
   {
-    name: '[NR-11] `race` of another library is not the core race',
+    name: '[NR-5318-03] [regression] `race` of another library is not the core race',
     code: lines(
       "import { op } from '@better-effect/core';",
       "import { race } from 'some-async-lib';",
@@ -90,11 +101,11 @@ const valid: ValidCase[] = [
     code: source(NAP, 'const racers = [loadUser, nap];', 'export const out = race(racers);'),
   },
   {
-    name: '[NR-12] an array with a spread is kept',
+    name: '[NR-5318-04] [regression] an array with a spread is kept',
     code: source(NAP, 'const rest = [loadUser];', 'export const out = race([nap, ...rest]);'),
   },
   {
-    name: '[NR-12] a race of one racer is kept',
+    name: '[NR-5318-05] [regression] a race of one racer is kept',
     code: source(NAP, 'export const out = race([nap]);'),
   },
   {
@@ -134,7 +145,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-01] aliased imports of `race` and `op` are followed',
+    name: '[NR-5318-06] [regression] aliased imports of `race` and `op` are followed',
     code: lines(
       "import { op as build, race as first } from '@better-effect/core';",
       "const loadUser = build('loadUser')(async () => 'ann');",
@@ -153,7 +164,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-01] a namespace import of `race` is followed',
+    name: '[NR-5318-07] [regression] a namespace import of `race` is followed',
     code: lines(
       "import { op } from '@better-effect/core';",
       "import * as core from '@better-effect/core';",
@@ -192,9 +203,23 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-02] the sleeper is the first racer',
-    code: source(SLEEP_OP, 'export const out = race([sleepOp(5_000), loadUser]);'),
-    errors: [hit(4, 20, 'sleepOp(5_000), loadUser', '5_000')],
+    name: '[NR-02] [regression] the sleeper is the first racer',
+    code: lines(
+      "import { op, race } from '@better-effect/core';",
+      SLEEP_OP,
+      "const fetchUser = (id: string) => op('fetchUser')(async () => id);",
+      "const id = 'ann';",
+      'export const out = race([sleepOp(5_000), fetchUser(id)]);',
+    ),
+    errors: [
+      {
+        ...reportAt('raceWithSleep', 5, 20, {
+          race: 'race([sleepOp(5_000), fetchUser(id)])',
+          replacement: 'timeout(fetchUser(id), 5_000)',
+        }),
+        suggestions: [],
+      },
+    ],
     output: null,
   },
   {
@@ -254,7 +279,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-17] a parameter with a default is not mapped to a passed argument',
+    name: '[NR-5318-08] [regression] a parameter with a default is not mapped to a passed argument',
     code: source(
       "const nap = (ms = 100) => op('nap')(async (ctx) => ctx.sleep(ms));",
       'export const out = race([loadUser, nap(5)]);',
@@ -378,3 +403,27 @@ runRuleCases(
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
+
+describe('no-race-with-sleep report', () => {
+  it('[NR-5318-09] [regression] the message names the race, the `timeout` call and the error to declare', () => {
+    const found = lintWith(noRaceWithSleepRule, HELPER_RACE);
+    expect(found.map((message) => message.message)).toStrictEqual([HELPER_RACE_MESSAGE]);
+  });
+
+  it('[NR-5318-10] [regression] the message of an unnamed delay asks for the same delay', () => {
+    const found = lintWith(noRaceWithSleepRule, COMPUTED_RACE);
+    expect(found.map((message) => message.message)).toStrictEqual([COMPUTED_RACE_MESSAGE]);
+  });
+
+  it('[NR-13] a report of either message has no fix and no suggestion', () => {
+    const found = [HELPER_RACE, COMPUTED_RACE].flatMap((code) =>
+      lintWith(noRaceWithSleepRule, code),
+    );
+    expect(
+      found.map(({ messageId, fix, suggestions }) => ({ messageId, fix, suggestions })),
+    ).toStrictEqual([
+      { messageId: 'raceWithSleep', fix: undefined, suggestions: undefined },
+      { messageId: 'raceWithUnnamedDelay', fix: undefined, suggestions: undefined },
+    ]);
+  });
+});
