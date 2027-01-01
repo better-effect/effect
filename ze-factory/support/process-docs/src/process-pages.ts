@@ -217,14 +217,16 @@ export const allLinks = (
     ]),
   );
 
-const linesOf = (text: string): readonly (readonly [string, number])[] =>
-  text.split('\n').map((line, index) => [line, index] as const);
+const mapLines = <A>(
+  text: string,
+  f: (line: string, index: number) => readonly A[],
+): readonly A[] => text.split('\n').flatMap((line, index) => f(line, index));
 
 export function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
   return [...docs.keys()]
     .filter((file) => !file.startsWith(`${p.inbox}/`))
     .flatMap((file) =>
-      linesOf(textOf(docs, file)).flatMap(([line, index]) =>
+      mapLines(textOf(docs, file), (line, index) =>
         linksIn(line, p)
           .filter((named) => !docs.has(named) && !isPlaceholder(named))
           .map((named) => `${file}:${String(index + 1)} names ${named}`),
@@ -338,7 +340,7 @@ export function productNames(docs: ProcessDocs, p: ProcessPlaces): readonly stri
   return [...docs.keys()]
     .filter((file) => isCore(file, p) || file.startsWith(`${p.setup}/`))
     .flatMap((file) =>
-      linesOf(textOf(docs, file)).flatMap(([line, index]) =>
+      mapLines(textOf(docs, file), (line, index) =>
         line.includes(owner) ? [`${file}:${String(index + 1)} holds ${owner}`] : [],
       ),
     );
@@ -360,7 +362,7 @@ export function repositoryValues(docs: ProcessDocs, p: ProcessPlaces): readonly 
       const patterns = file.startsWith(`${p.repository}/`)
         ? [anyValue()]
         : [anyValue(), coreValue()];
-      return linesOf(textOf(docs, file)).flatMap(([line, index]) =>
+      return mapLines(textOf(docs, file), (line, index) =>
         valuesIn(line, patterns).map((value) => `${file}:${String(index + 1)} holds ${value}`),
       );
     });
