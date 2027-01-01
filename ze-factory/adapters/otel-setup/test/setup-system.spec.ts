@@ -283,10 +283,11 @@ describe('setup system failures', () => {
     const base = home();
     const login = path.join(base, 'login.json');
     const link = path.join(base, 'auth.json');
-    const record = path.join(base, '\0record');
+    const record = path.join(base, 'records', '\0record');
     writeFileSync(login, 'person');
     const answer = pointLink({ link, goal: login, record });
     checkSetupFailure(answer, invalidPath(record));
+    expect(existsSync(path.dirname(record))).toBe(false);
     expect(readFileSync(login, 'utf8')).toBe('person');
     expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
 
