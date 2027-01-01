@@ -86,7 +86,6 @@ login}
 }
 }
 }
-}
  fragment events on Node{
 ... on CrossReferencedEvent{actor{login} createdAt source{... on Issue{number title url} ... on PullRequest{number title url}}}
 ... on ReferencedEvent{actor{login} createdAt commit{messageHeadline url}}
