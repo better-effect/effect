@@ -1,6 +1,5 @@
 import { cpSync, globSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { isFunction, isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const SITE_ROOT = path.resolve(import.meta.dirname, '../..');
 const REPOSITORY_ROOT = path.resolve(SITE_ROOT, '../..');
@@ -10,19 +9,12 @@ const RULES_FILE = 'docs/rules/lint-rules.md';
 export const GUIDE_FILE = 'docs/site/nav/guide.json';
 const PACKAGES_FOLDER = 'packages';
 const API_PAGES = `${PACKAGES_FOLDER}/*/docs/*.md`;
-const ASTRO = 'astro';
 const PROJECT_ENTRIES: readonly string[] = [
   'astro.config.ts',
   'tsconfig.json',
   'src',
   'package.json',
 ];
-
-type Build = (config: {
-  readonly root: string;
-  readonly outDir: string;
-  readonly logLevel: 'error';
-}) => Promise<unknown>;
 
 export interface SiteCopy {
   readonly root: string;
@@ -33,10 +25,6 @@ export interface SiteCopy {
 export interface SiteCopies {
   readonly copy: () => SiteCopy;
   readonly removeAll: () => void;
-}
-
-function isBuild(value: unknown): value is Build {
-  return isFunction(value);
 }
 
 export function createSiteCopies(prefix: string): SiteCopies {
@@ -65,8 +53,6 @@ export function createSiteCopies(prefix: string): SiteCopies {
 }
 
 export async function buildSite(root: string, outDir: string): Promise<void> {
-  const astro: unknown = await import(ASTRO);
-  const build: unknown = isRecord(astro) ? Reflect.get(astro, 'build') : undefined;
-  if (!isBuild(build)) return Promise.reject(new Error('astro exports no build function'));
+  const { build } = await import('astro');
   await build({ root, outDir, logLevel: 'error' });
 }
