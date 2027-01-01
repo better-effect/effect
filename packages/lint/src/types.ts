@@ -145,7 +145,7 @@ export interface RuleMeta {
 }
 
 /**
- * The options of each rule that takes options.
+ * Rule options include `flagConcurrency` (default: `false`) and `anywhere` (default: `false`).
  * @see https://better-effect.dev/api/lint/RuleOptions
  */
 export interface RuleOptions {

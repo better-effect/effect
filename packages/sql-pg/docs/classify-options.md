@@ -1,6 +1,6 @@
 # ClassifyOptions
 
-How toDatabaseFailure reads a lost connection.
+The `commitSent` option (default: `false`) tells `toDatabaseFailure` whether COMMIT was sent before a lost connection.
 
 ```dts
 export interface ClassifyOptions {
