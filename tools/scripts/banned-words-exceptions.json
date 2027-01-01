@@ -45,7 +45,7 @@
     "package": "kit",
     "name": "DEFAULT_EXIT_TIMEOUT",
     "word": "Exit",
-    "reason": "The kit re-exports the core scope exit mode setting for onExit."
+    "reason": "Exit refers to process exit. The kit re-exports the default shutdown timeout in milliseconds for runMain."
   },
   {
     "package": "kit",
