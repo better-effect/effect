@@ -2,7 +2,12 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { JobPassPorts, JobPass, JobFault } from '@better-effect/zf-job-contract';
 import { closesLineOf } from '@better-effect/tools-pick';
-import { historyStage, STAGE_EVENT_KEYS, hasStageHistory } from '@better-effect/zf-claims';
+import {
+  historyStage,
+  pullCommentsWithReviews,
+  STAGE_EVENT_KEYS,
+  hasStageHistory,
+} from '@better-effect/zf-claims';
 import { holderOf, itemMarkersOf, parseMarker } from '@better-effect/zf-process-rules';
 import { LEASE_MS, HOUR_MS, tried } from '@better-effect/zf-model';
 import { mayOf } from '@better-effect/zf-ports';
@@ -57,12 +62,7 @@ function localNotes(snapshot: ItemSnapshot) {
   };
 }
 function lastChange(snapshot: ItemSnapshot) {
-  const reviews = (snapshot.pull?.reviews ?? []).map((r) => ({
-    ...r,
-    createdAt: r.submittedAt,
-    updatedAt: r.submittedAt,
-  }));
-  const pullComments = [...snapshot.pullComments, ...reviews];
+  const pullComments = pullCommentsWithReviews(snapshot);
   const markers = itemMarkersOf({ issueComments: snapshot.issueComments, pullComments });
   const event = markers.findLast((m) => STAGE_EVENT_KEYS.includes(m.key));
   const notes = [...snapshot.issueComments, ...pullComments];

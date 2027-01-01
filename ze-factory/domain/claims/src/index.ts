@@ -27,7 +27,12 @@ export {
 } from './stage-rebuild.ts';
 export type { StageDrift } from './stage-rebuild.ts';
 export { PERSON_BUILT, UNSTAGED_EXCLUDED_LABELS } from './restore-stage.ts';
-export { STAGE_EVENT_KEYS, historyStage, hasStageHistory } from './stage-history.ts';
+export {
+  STAGE_EVENT_KEYS,
+  pullCommentsWithReviews,
+  historyStage,
+  hasStageHistory,
+} from './stage-history.ts';
 export { refIsIn, repairDependencyGap } from './claim-io.ts';
 export type { ClaimPorts } from './claim-io.ts';
 export { blankRun } from './claim-start.ts';

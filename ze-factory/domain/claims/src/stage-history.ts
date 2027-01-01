@@ -104,13 +104,17 @@ function failureStage(m: ItemMarker, prior: readonly ItemMarker[]): string | und
   return m.key === 'conflict' ? 'red' : undefined;
 }
 
-export function historyStage(s: ItemSnapshot): string | undefined {
+export function pullCommentsWithReviews(s: ItemSnapshot): readonly TrackerComment[] {
   const reviews = (s.pull?.reviews ?? []).map((r) => ({
     ...r,
     createdAt: r.submittedAt,
     updatedAt: r.submittedAt,
   }));
-  const snapshot = { ...s, pullComments: [...s.pullComments, ...reviews] };
+  return [...s.pullComments, ...reviews];
+}
+
+export function historyStage(s: ItemSnapshot): string | undefined {
+  const snapshot = { ...s, pullComments: pullCommentsWithReviews(s) };
   const belongs = (body: string): boolean => {
     const target = /(?:^|\s)issue=#?(\d+)\b/u.exec(body.split('\n', 3).join('\n'))?.[1];
     return target === undefined || Number(target) === s.issue.number;
