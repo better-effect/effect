@@ -9,6 +9,7 @@ import {
   rangeOf,
 } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
+import { isLatchRead } from '../migrate-concurrency/gate-bindings.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { durationToMs } from '../../kit/duration.ts';
@@ -376,6 +377,7 @@ export class Renderer {
   }
 
   private query(operand: NodeRecord, target: unknown): string | undefined {
+    if (isLatchRead(operand, this.env.bindings)) return this.use(operand, '', undefined);
     const path = entityPath(target);
     if (path === undefined) return undefined;
     const subject = inScopeAt(`typeof ${path}`, this.body, this.hoisted);
