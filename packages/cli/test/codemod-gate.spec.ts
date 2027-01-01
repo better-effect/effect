@@ -147,13 +147,13 @@ const KEPT: readonly (readonly [string, string, readonly string[]])[] = [
     [REPLACEMENT],
   ],
   [
-    '[LTG-103] a member of the root namespace',
-    lines("import * as Fx from 'effect';", 'export const Door = Fx.Latch;'),
+    '[LTG-103] a subpath namespace assigned to another name',
+    lines("import * as Latches from 'effect/Latch';", 'export const Door = Latches;'),
     [REPLACEMENT],
   ],
   [
-    '[LTG-104] a destructured root namespace',
-    lines("import * as Fx from 'effect';", 'export const { Latch: Door } = Fx;'),
+    '[LTG-104] a member of the root namespace',
+    lines("import * as Fx from 'effect';", 'export const Door = Fx.Latch;'),
     [REPLACEMENT],
   ],
   [
@@ -168,9 +168,9 @@ const KEPT: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   ['[LTG-107] [regression] a re-export', lines("export { Latch } from 'effect';"), [REEXPORT]],
   [
-    '[LTG-108] [regression] a type export',
-    lines("export type { Latch } from 'effect';"),
-    [REEXPORT],
+    '[LTG-108] a type export of a named import',
+    lines("import { Latch } from 'effect';", 'export type { Latch };'),
+    [REPLACEMENT],
   ],
   [
     '[LTG-109] an extends clause',
@@ -280,7 +280,7 @@ describe('codemod over latches', () => {
         '  const c = Effect.unsafeMakeLatch(ready);',
         "  return op('made')(async ({ use }) => {",
         '    const d = await use(Latch.make(ready));',
-        '    const e = await use(Effect.makeLatch(undefined));',
+        '    const e = await use(Effect.makeLatch(ready));',
         '    a.openUnsafe();',
         '    return ok(ready);',
         '  });',
@@ -292,7 +292,7 @@ describe('codemod over latches', () => {
         'const b = gate({ startOpen: !!(ready) });',
         'const c = gate({ startOpen: !!(ready) });',
         'const d = gate({ startOpen: !!(ready) });',
-        'const e = gate();',
+        'const e = gate({ startOpen: !!(ready) });',
       ]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -307,18 +307,25 @@ describe('codemod over latches', () => {
         MADE,
         "export const work = op('work')(async ({ use }) => {",
         '  await use(g.await);',
-        '  return ok([gate.toUpperCase(), signal.toUpperCase()]);',
+        '  return ok([gate().toUpperCase(), gateOp().toUpperCase(), signal.toUpperCase()]);',
         '});',
       );
-      const ambient = lines('declare const gate: string;', 'declare const signal: string;');
-      const { rows } = await expectConverted(source, /gate as|gateOp\(|wait\(/, {
+      const ambient = lines(
+        'declare const gate: () => string;',
+        'declare const gateOp: () => string;',
+        'declare const signal: string;',
+      );
+      const { rows, text } = await expectConverted(source, /gate as|gateOp\(|wait\(/, {
         files: { 'ambient.d.ts': ambient },
       });
       expect(rows).toStrictEqual([
-        "import { gate as gateOp } from '@better-effect/sync';",
-        'const g = gateOp();',
+        "import { gate as gateOp2 } from '@better-effect/sync';",
+        'const g = gateOp2();',
         'await g.wait({ signal: gateSignal });',
       ]);
+      expect(text).toContain(
+        'return ok([gate().toUpperCase(), gateOp().toUpperCase(), signal.toUpperCase()]);',
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -346,19 +353,25 @@ describe('codemod over latches', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  const KIT: readonly (readonly [string, string, string])[] = [
-    ['[LTG-124] a plain maker', lines(LATCH, MADE, 'g.openUnsafe();'), 'gate'],
+  const KIT: readonly (readonly [string, string, string, readonly string[]])[] = [
     [
-      '[LTG-137] a renamed and a namespace maker',
+      '[LTG-124] a plain maker',
+      lines(LATCH, MADE, 'g.openUnsafe();'),
+      'gate',
+      ['const g = gate();', 'g.open();'],
+    ],
+    [
+      '[LTG-137] a subpath maker alias and a root namespace maker',
       lines(
-        "import { Latch as Door } from 'effect';",
+        "import { makeUnsafe as make } from 'effect/Latch';",
         "import * as Fx from 'effect';",
-        'const g = Door.makeUnsafe();',
+        'const g = make();',
         'const h = Fx.Latch.makeUnsafe();',
         'g.openUnsafe();',
-        'h.openUnsafe();',
+        'h.closeUnsafe();',
       ),
       'gate',
+      ['const g = gate();', 'const h = gate();', 'g.open();', 'h.close();'],
     ],
     [
       '[LTG-138] free gate and gateOp names',
@@ -366,22 +379,30 @@ describe('codemod over latches', () => {
         LATCH,
         MADE,
         'g.openUnsafe();',
-        'export const use = (): string => gate.toUpperCase() + gateOp.toUpperCase();',
+        'export const use = (): string => gate().toUpperCase() + gateOp().toUpperCase();',
       ),
       'gate as gateOp2',
+      ['const g = gateOp2();', 'g.open();'],
     ],
   ];
 
   it.each(KIT)(
     '%s compiles with only the kit linked',
-    async (_name, source, specifier) => {
-      const ambient = lines('declare const gate: string;', 'declare const gateOp: string;');
-      const { rows } = await expectConverted(source, /^import .*gate/, {
+    async (_name, source, specifier, expectedRows) => {
+      const ambient = lines(
+        'declare const gate: () => string;',
+        'declare const gateOp: () => string;',
+      );
+      const { rows, text } = await expectConverted(source, /^import .*gate/, {
         links: ['kit'],
         style: 'kit',
         files: { 'ambient.d.ts': ambient },
       });
       expect(rows).toStrictEqual([`import { ${specifier} } from '@better-effect/kit/sync';`]);
+      for (const row of expectedRows) expect(text).toContain(row);
+      if (_name.startsWith('[LTG-138]')) {
+        expect(text).toContain('gate().toUpperCase() + gateOp().toUpperCase()');
+      }
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

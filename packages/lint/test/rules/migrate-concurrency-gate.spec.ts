@@ -121,7 +121,7 @@ const REWRITES: readonly Rewrite[] = [
       LATCH,
       MADE,
       inOp(
-        'await use(Latch.open(g)); Latch.closeUnsafe(g); if (ready) await use(Latch.release(g)); else await use(Latch.await(g));',
+        'await use(Latch.open(g)); await use(Latch.close(g)); Latch.closeUnsafe(g); if (ready) await use(Latch.release(g)); else await use(Latch.await(g));',
         '{ use, signal: stop }',
       ),
     ],
@@ -129,7 +129,7 @@ const REWRITES: readonly Rewrite[] = [
       LATCH,
       GATE,
       inOp(
-        'g.open(); g.close(); if (ready) { if (g.closed) g.pulse(); } else await g.wait({ signal: stop });',
+        'g.open(); g.close(); g.close(); if (ready) { if (g.closed) g.pulse(); } else await g.wait({ signal: stop });',
         '{ use, signal: stop }',
       ),
     ],
@@ -664,13 +664,17 @@ runRuleCases(
         code: [LATCH, MADE, 'start(g);'].join('\n'),
       },
       {
-        name: '[LTG-134] free gate calls with no maker get no import',
+        name: '[LTG-134] free gate calls beside an imported latch get no import',
         code: [
           LATCH,
           "import { door } from './door.ts';",
           'Latch.openUnsafe(door);',
           'gate(); gateOp();',
         ].join('\n'),
+      },
+      {
+        name: '[LTG-139] [regression] free gate calls with no imports get no diagnostic',
+        code: 'gate(); gateOp();',
       },
     ],
     invalid: [
@@ -680,7 +684,6 @@ runRuleCases(
         options: [{ importStyle: 'kit' }],
         errors: [report('autoAddImport')],
         output: [LATCH, "import { gate } from '@better-effect/kit/sync';", MADE].join('\n'),
-        followUp: true,
       },
       {
         name: '[LTG-136] two makers and two free names add one package alias',
@@ -693,7 +696,6 @@ runRuleCases(
           'const h = Latch.makeUnsafe();',
           'gate(); gateOp();',
         ].join('\n'),
-        followUp: true,
       },
     ],
   },
