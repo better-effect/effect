@@ -1,0 +1,4 @@
+plan-base-check: no listed file changed on main since the plan base 02ed5bf6.
+plan-measures: 0 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+plan-readers: 2 changed files have 1 reader that the plan does not list.
+  packages/tools/repo-checks/test/agent-director-docs.spec.ts (holds this path as text)

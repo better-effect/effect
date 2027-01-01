@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T083000Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Prepared a process-only plan for #2930. It distinguishes existing folder coverage from a missing registration and explains why a command change plus a cache input requires a planned edit under DL-288 and DL-423. It preserves DL-580 and flags the updated AC1 for review.",
+  "verification": "Read #2930, #1797, #1898 and #2907 and the director's measurements at 02ed5bf611bf3fb8743bff58b6e23f64e8f205a0. inputs/plan-base-check.txt exited 1 on the original issue for missing Base. The new body supplies Base, numbers criteria, adds When clauses and accounts for the reported readers. inputs/changed-lint.txt reports no run because the draft selected no lintable existing file. inputs/search-1.json and inputs/search-1-2.json through inputs/search-1-6.json returned 0, 1, 0, 4, 3 and 0 results respectively. None identified a replacement for the registration rule. Compared D1 DL-288, DL-423, DL-537 and DL-580 with the current planning and one-line guides, closed-folders config, [ADDOC-3908-1], [ZNS-02], [TG-01], test-lint-fixtures and toolsBase in tools/project.json. The folder is covered. In tools/scripts/check-red-scope.ts, oneLineAdditions and gainsLastItem exclude a command edit with an input append. applyPlan allows a listed file. No gate change or RED work. No patch tests, full check or handoff recheck claimed.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md",
+      "ai-sdlc/responsibilities/plan-review/check-the-file-list.md",
+      "ai-sdlc/responsibilities/plan/answer-plan-findings.md",
+      "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+      "ai-sdlc/responsibilities/red-review/check-the-form.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/migration.md"
+    ],
+    "offPath": []
+  }
+}
