@@ -215,3 +215,12 @@ it('reserves reopened decisions, previously settled questions and body-only owne
   expect((await w.run()).items).toMatchObject([{ number: 5, kind: 'quorum' }]);
   expect((await w.run()).items).toStrictEqual([]);
 });
+
+it('caches a confirmed reopened decision and retries an unread standing', async () => {
+  for (const rights of [[], ['route-questions']]) {
+    const w = modelWorld({ issues: [decide()], comments: {}, rights, reopened: [1] });
+    w.tracker.failNext('issueStanding', 'temporarily unavailable');
+    for (let i = 0; i < 3; i++) expect((await w.run()).items).toStrictEqual([]);
+    expect(w.tracker.calls.filter((call) => call.method === 'issueStanding')).toHaveLength(2);
+  }
+});
