@@ -1,6 +1,7 @@
 import process from 'node:process';
 import { DEFAULT_CLOCK, op, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+import { isFunction } from '@better-effect/kernel/guards';
 import { fakeClock } from '@better-effect/test';
 import type { FakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
@@ -33,7 +34,7 @@ type Options = RetryOptions<string, Trouble>;
 type LooseHook = (event: Event) => unknown;
 
 function isPendingMethod(value: unknown): value is () => unknown {
-  return typeof value === 'function';
+  return isFunction(value);
 }
 
 function pendingOf(clock: { readonly pending: unknown }): unknown {

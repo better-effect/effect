@@ -10,7 +10,7 @@ function executorOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.requestExecutor : 'refused';
 }
 
-function messageOf(section: unknown): string | undefined {
+function configMessageOf(section: unknown): string | undefined {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), requestExecutor: section }));
   return found.kind === 'failure' ? found.error.message : undefined;
 }
@@ -35,7 +35,7 @@ describe('config key requestExecutor: unit tests generated from this BDD descrip
   });
 
   it('[CREX-03] a section that is no object and each bad value are refused with the name of the key (invalid, exceptional)', () => {
-    expect(messageOf('ci')).toBe('the config file has no valid requestExecutor');
+    expect(configMessageOf('ci')).toBe('the config file has no valid requestExecutor');
     const bad: readonly (readonly [string, unknown])[] = [
       ['kind', 'remote'],
       ['kind', 'overflow'],
@@ -48,7 +48,7 @@ describe('config key requestExecutor: unit tests generated from this BDD descrip
       ['pollSeconds', 4],
     ];
     for (const [key, value] of bad) {
-      expect(messageOf({ [key]: value })).toBe(
+      expect(configMessageOf({ [key]: value })).toBe(
         `the config file has no valid requestExecutor.${key}`,
       );
     }

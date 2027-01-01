@@ -2,6 +2,7 @@ import { ok } from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isFunction, isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 
@@ -47,10 +48,7 @@ const CATCH_FIXED = [
   '',
 ].join('\n');
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isBlocksOf = (value: unknown): value is BlocksOf => typeof value === 'function';
+const isBlocksOf = (value: unknown): value is BlocksOf => isFunction(value);
 
 const asList = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { buildSite, createSiteCopies } from './support/site-copy.ts';
 
@@ -10,12 +11,8 @@ const BROKEN_PAGE = '---\ndescription: A page whose frontmatter lacks its headin
 
 const copies = createSiteCopies('ws-');
 
-function isRecord(value: unknown): value is object {
-  return typeof value === 'object' && value !== null;
-}
-
 function property(value: unknown, key: string): unknown {
-  return isRecord(value) ? Reflect.get(value, key) : undefined;
+  return isRecordOrArray(value) ? Reflect.get(value, key) : undefined;
 }
 
 afterAll(() => {

@@ -17,7 +17,7 @@ import {
   isOptional,
   isRecord,
   isStringList,
-  readJson,
+  readJSON,
 } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
 import type { SignalExec, SignalRequest } from './support/signal-ports.ts';
@@ -135,7 +135,7 @@ const isStored = hasFields({
 });
 
 function expectAbortRecord(w: FakeWorld, filesRewritten: boolean): void {
-  const written = readJson(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
+  const written = readJSON(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
   expect(written.exitCode).toBe(ExitCode.INTERNAL);
   expect(written.notes).toContain(STOP_NOTE);
   expect(written.filesRewritten).toBe(filesRewritten);
@@ -491,7 +491,7 @@ describe('upgrade when the version probe of the harness ends early', () => {
       signal: cancellation().signal,
     });
 
-    const written = readJson(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
+    const written = readJSON(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
     expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
     expect(r.calls).toStrictEqual(['check', 'head', 'version']);
     expect(written.exitCode).toBe(ExitCode.FINDINGS);
@@ -549,7 +549,7 @@ describe('upgrade: the migration commit waits for the version probe', () => {
     expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
     expect(r.calls).toStrictEqual(['check', 'head', 'version']);
     expect(r.state.pending).toStrictEqual([CHANGE]);
-    const written = readJson(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
+    const written = readJSON(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
     expect(written.exitCode).toBe(ExitCode.FINDINGS);
     expect(written.stages.slice(-3)).toStrictEqual(['check', 'polish', 'report']);
     expect(written.polish).toBeUndefined();
@@ -601,7 +601,7 @@ describe('upgrade: the migration commit waits for the version probe', () => {
       'better-effect: deterministic migration',
       'polish round 1: 3 to 0 findings',
     ]);
-    const written = readJson(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
+    const written = readJSON(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
     expect(written.polish).toStrictEqual({
       harness: 'codex',
       harnessVersion: '1',
@@ -658,7 +658,7 @@ describe('upgrade: the migration commit waits for the version probe', () => {
 
       expect(ending).toStrictEqual({ resolved: ExitCode.INTERNAL });
       expect(r.calls).toStrictEqual(calls);
-      const written = readJson(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
+      const written = readJSON(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
       expect(written.notes).toContain(message);
       expect(startNotes(written.notes)).toStrictEqual([]);
     });

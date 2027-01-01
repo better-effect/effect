@@ -14,7 +14,7 @@ function poolOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.roomPool : undefined;
 }
 
-function messageOf(roomPool: unknown): string | undefined {
+function configMessageOf(roomPool: unknown): string | undefined {
   const found = foundOf({ roomPool });
   return found.kind === 'failure' ? found.error.message : undefined;
 }
@@ -54,13 +54,13 @@ describe('config key roomPool: unit tests generated from this BDD description: G
       [{ size: -1, minFreeGb: 0 }, 'roomPool.size, roomPool.minFreeGb'],
     ];
     for (const [block, names] of bad) {
-      expect(messageOf(block)).toBe(`the config file has no valid ${names}`);
+      expect(configMessageOf(block)).toBe(`the config file has no valid ${names}`);
     }
   });
 
   it('[CFRP-04] a block that is no object names roomPool (exceptional)', () => {
     for (const value of [5, 'yes', null, [], true]) {
-      expect(messageOf(value)).toBe('the config file has no valid roomPool');
+      expect(configMessageOf(value)).toBe('the config file has no valid roomPool');
     }
   });
 
@@ -95,7 +95,7 @@ describe('config key roomPool: unit tests generated from this BDD description: G
     }
     expect(poolOf({ roomPool: FULL })).not.toHaveProperty('clone');
     expect(poolOf({ roomPool: FULL })).not.toHaveProperty('cloneOnAsk');
-    expect(messageOf({ mendFirst: 'yes', clone: null, cloneOnAsk: 1 })).toBe(
+    expect(configMessageOf({ mendFirst: 'yes', clone: null, cloneOnAsk: 1 })).toBe(
       'the config file has no valid roomPool.mendFirst, roomPool.clone, roomPool.cloneOnAsk',
     );
   });

@@ -1,4 +1,5 @@
 import { panic, run } from '@better-effect/kernel';
+import { isArray } from '@better-effect/kernel/guards';
 import type { JobPass, PassPlan } from '@better-effect/zf-job-contract';
 import { boardPull, jobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import type { JobPortsKit } from '@better-effect/zf-job-contract/testkit';
@@ -189,7 +190,7 @@ export interface Row {
   readonly facts: readonly string[];
 }
 
-const isRows = (value: unknown): value is readonly Row[] => Array.isArray(value);
+const isRows = (value: unknown): value is readonly Row[] => isArray(value);
 
 export function factsOfRow(plan: PassPlan, pr: number): readonly string[] {
   if (plan.kind !== 'done') return panic(plan);
