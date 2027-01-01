@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20270101T092321Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Completed the two-commit test repair. WP-10 reproduces the ignored-path defect before the repair and passes with .nxignore filtering; WP-11 preserves the non-ignored project list.",
+  "verification": "Read work-order-4.md, result-3.json, the approved plan in inputs/issue.md, the repair-a-test process, and the baseline target reports. The director identifies 406a3045e8f5b994f13636a236c696d5edba5181 as the final commit for handoff. WP-10 expects no paths from the two .nxignore folders; the first commit's extracted selector returns both, and the second applies git check-ignore with .nxignore. WP-11 checks the exact kept paths in first-seen order and excludes duplicates, apps/website/project.json, and the similarly named file. No case is expected to fail at the final head.",
+  "expectedRedFailures": false,
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": true, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/red/repair-a-test.md"],
+    "offPath": []
+  }
+}
