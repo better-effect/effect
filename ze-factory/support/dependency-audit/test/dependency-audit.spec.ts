@@ -31,21 +31,30 @@ function blocker(number: number, repository = 'https://api.github.com/repos/bett
   return { number, repository_url: repository };
 }
 
-function reader(replies: readonly Reply[], calls: string[][]): Read {
+function reader(
+  replies: readonly Reply[],
+  calls: string[][],
+  during: (path: string | undefined) => void = () => undefined,
+): Read {
   let next = 0;
   return (args) => {
     calls.push([...args]);
     const reply = replies[next++];
     return op<{ errors: ToolIoError }>('dependency-audit-read')(async (ctx) => {
       await Promise.resolve();
+      during(args[3]);
       if (reply instanceof ToolIoError) return ctx.fail(reply);
       return typeof reply === 'string' ? reply : JSON.stringify(reply);
     });
   };
 }
 
-function pathReader(answer: (path: string | undefined) => Reply, calls: string[][]): Read {
-  return (args) => reader([answer(args[3])], calls)(args);
+function pathReader(
+  answer: (path: string | undefined) => Reply,
+  calls: string[][],
+  during?: (path: string | undefined) => void,
+): Read {
+  return (args) => reader([answer(args[3])], calls, during)(args);
 }
 
 function report(lines: readonly string[]) {
@@ -68,6 +77,17 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
       report(['Reversed dependencies: 1', reversed(279, 452)]),
     );
     expect(calls).toStrictEqual([get(`${ISSUE_PAGE}1`), get(DEPENDENCY_PAGE(452))]);
+
+    const closedOwnerCalls: string[][] = [];
+    const closedOwner = reader(
+      [[issue(17, 'Depends on: #82', { state: 'closed' }), issue(82, null)], [blocker(17)]],
+      closedOwnerCalls,
+    );
+
+    expect(await run(auditDependencies(closedOwner))).toStrictEqual(
+      report(['Reversed dependencies: 1', reversed(17, 82)]),
+    );
+    expect(closedOwnerCalls).toStrictEqual([get(`${ISSUE_PAGE}1`), get(DEPENDENCY_PAGE(82))]);
   });
 
   it('[DRA-02] reports zero when the named issue does not list its owner as blocked_by', async () => {
@@ -91,17 +111,24 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
   });
 
   it('[DRA-03] ignores a blocker from another repository and unrelated blockers from this one', async () => {
-    const calls: string[][] = [];
-    const read = reader(
-      [
-        [issue(17, 'Depends on: #82'), issue(82, null)],
-        [blocker(17, 'https://api.github.com/repos/other/project'), blocker(18), blocker(170)],
-      ],
-      calls,
-    );
+    for (const repository of [
+      'https://api.github.com/repos/other/effect',
+      'https://api.github.com/repos/better-effect/other',
+    ]) {
+      const calls: string[][] = [];
+      const read = reader(
+        [
+          [issue(17, 'Depends on: #82'), issue(82, null)],
+          [blocker(17, repository), blocker(18), blocker(170)],
+        ],
+        calls,
+      );
 
-    expect(await run(auditDependencies(read))).toStrictEqual(report(['Reversed dependencies: 0']));
-    expect(calls).toStrictEqual([get(`${ISSUE_PAGE}1`), get(DEPENDENCY_PAGE(82))]);
+      expect(await run(auditDependencies(read))).toStrictEqual(
+        report(['Reversed dependencies: 0']),
+      );
+      expect(calls).toStrictEqual([get(`${ISSUE_PAGE}1`), get(DEPENDENCY_PAGE(82))]);
+    }
   });
 
   it('[DRA-04] skips PRs, self links and prose while reading every valid repeated line only once', async () => {
@@ -129,17 +156,18 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
 
   it('[DRA-05] lists all 21 matches for one shared blocker and fetches that blocker once', async () => {
     const owners = Array.from({ length: 21 }, (_, index) => 301 + index);
+    const answered = owners.toReversed();
     const calls: string[][] = [];
     const read = reader(
       [
         [...owners.map((number) => issue(number, 'Depends on: #900')), issue(900, null)],
-        owners.map((number) => blocker(number)),
+        answered.map((number) => blocker(number)),
       ],
       calls,
     );
     const expected = [
       'Reversed dependencies: 21',
-      ...owners.map((number) => reversed(number, 900)),
+      ...answered.map((number) => reversed(number, 900)),
     ];
 
     expect(await run(auditDependencies(read))).toStrictEqual(report(expected));
@@ -197,6 +225,8 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
       [issue(0, null)],
       [{ number: 1, body: 42 }],
       [issue(1, null, { pull_request: true })],
+      [issue(1.5, null)],
+      [issue(Number.MAX_SAFE_INTEGER + 1, null)],
     ];
     for (const page of invalidIssuePages) {
       const pageCalls: string[][] = [];
@@ -213,16 +243,43 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
       [blocker(0)],
       [{ number: 17 }],
       [blocker(17, 'garbage')],
+      [blocker(1.5)],
+      [blocker(Number.MAX_SAFE_INTEGER + 1)],
     ];
+    const rows = [issue(17, 'Depends on: #82'), issue(82, null)];
     for (const page of invalidBlockerPages) {
       const pageCalls: string[][] = [];
-      const rows = [issue(17, 'Depends on: #82'), issue(82, null)];
       const outcome = await run(auditDependencies(reader([rows, page], pageCalls)));
 
       expect(outcome).toHaveProperty('kind', 'failure');
       expect(outcome).toHaveProperty('error.message', expect.stringContaining(DEPENDENCY_PAGE(82)));
       expect(pageCalls).toStrictEqual([get(`${ISSUE_PAGE}1`), get(DEPENDENCY_PAGE(82))]);
     }
+
+    const secondIssue = await run(auditDependencies(reader([[issue(1, null), null]], [])));
+    const thirdIssue = await run(
+      auditDependencies(reader([[issue(1, null), issue(2, null), null]], [])),
+    );
+
+    expect(secondIssue).toHaveProperty('error.message', expect.stringContaining(`${ISSUE_PAGE}1`));
+    expect(thirdIssue).toHaveProperty('error.message', expect.stringContaining(`${ISSUE_PAGE}1`));
+    expect(thirdIssue).not.toStrictEqual(secondIssue);
+
+    const nowhere = { number: 17, repository_url: null };
+    const secondBlocker = await run(auditDependencies(reader([rows, [blocker(18), nowhere]], [])));
+    const thirdBlocker = await run(
+      auditDependencies(reader([rows, [blocker(18), blocker(170), nowhere]], [])),
+    );
+
+    expect(secondBlocker).toHaveProperty(
+      'error.message',
+      expect.stringContaining(DEPENDENCY_PAGE(82)),
+    );
+    expect(thirdBlocker).toHaveProperty(
+      'error.message',
+      expect.stringContaining(DEPENDENCY_PAGE(82)),
+    );
+    expect(thirdBlocker).not.toStrictEqual(secondBlocker);
   });
 
   it('[DRA-08] discards earlier findings when a later blocker page fails', async () => {
@@ -272,6 +329,27 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
       get(`${ISSUE_PAGE}1`),
       get(DEPENDENCY_PAGE(82)),
     ]);
+
+    const rows = [issue(17, 'Depends on: #82'), issue(82, null)];
+    const clean = report(['Reversed dependencies: 0']);
+    const found = report(['Reversed dependencies: 1', reversed(17, 82)]);
+    const reruns = [
+      { first: [], second: [blocker(17)], before: clean, after: found },
+      { first: [blocker(17)], second: [], before: found, after: clean },
+    ];
+    for (const { first, second, before, after } of reruns) {
+      const rerunCalls: string[][] = [];
+      const scan = auditDependencies(reader([rows, first, rows, second], rerunCalls));
+
+      expect(await run(scan)).toStrictEqual(before);
+      expect(await run(scan)).toStrictEqual(after);
+      expect(rerunCalls).toStrictEqual([
+        get(`${ISSUE_PAGE}1`),
+        get(DEPENDENCY_PAGE(82)),
+        get(`${ISSUE_PAGE}1`),
+        get(DEPENDENCY_PAGE(82)),
+      ]);
+    }
   });
 
   it('[DRA-10] emits each distinct pair once and ignores a PR endpoint and a self edge', async () => {
@@ -304,7 +382,7 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
     expect(emptyCalls).toStrictEqual([get(`${ISSUE_PAGE}1`)]);
   });
 
-  it('[DRA-11] aborts when cancellation arrives during the final blocker page read', async () => {
+  it('[DRA-11] aborts when cancellation arrives during a read of either scan', async () => {
     const scans = [
       {
         body: 'Depends on: #82',
@@ -317,10 +395,13 @@ describe('dependency audit: compare migrated Depends on lines with GitHub blocke
     for (const { body, abortAt, expected } of scans) {
       const calls: string[][] = [];
       const stopped = cancellation();
-      const read = pathReader((path) => {
-        if (path === abortAt) stopped.abort('stop during read');
-        return path === `${ISSUE_PAGE}1` ? [issue(17, body), issue(82, null)] : [blocker(17)];
-      }, calls);
+      const read = pathReader(
+        (path) => (path === `${ISSUE_PAGE}1` ? [issue(17, body), issue(82, null)] : [blocker(17)]),
+        calls,
+        (path) => {
+          if (path === abortAt) stopped.abort('stop during read');
+        },
+      );
 
       expect(await run(auditDependencies(read), {}, { signal: stopped.signal })).toStrictEqual({
         kind: 'aborted',
