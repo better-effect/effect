@@ -1,8 +1,10 @@
 import { notImplemented } from '@better-effect/kernel';
 import type { Context, SourceCode } from '@oxlint/plugins';
-import { asRecord, isHostNode, nodesOf, parentOf } from './ast.ts';
+import { asRecord, identifierName, isHostNode, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { writtenApartFromDeclaration } from './core-callee.ts';
 import { keyName } from './failure-provenance.ts';
+import { declaredVariablesAt } from './node-guards.ts';
 import {
   GLOBAL_BLOCK,
   GLOBAL_PATH,
@@ -125,8 +127,42 @@ export function unwrapped(member: NodeRecord): NodeRecord {
   return current;
 }
 
-export const withConstAliases: (sourceCode: SourceCode, node: NodeRecord) => readonly NodeRecord[] =
-  notImplemented;
+function constAliasOf(sourceCode: SourceCode, node: NodeRecord): Variable | undefined {
+  const initializer = unwrapped(node);
+  const declarator = parentOf(initializer);
+  if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== initializer) {
+    return undefined;
+  }
+  const declaration = parentOf(declarator);
+  if (declaration?.['type'] !== 'VariableDeclaration' || declaration['kind'] !== 'const') {
+    return undefined;
+  }
+  const name = identifierName(declarator['id']);
+  if (name === undefined) return undefined;
+  const [variable] = declaredVariablesAt(sourceCode, declarator);
+  return variable === undefined || variable.name !== name || writtenApartFromDeclaration(variable)
+    ? undefined
+    : variable;
+}
+
+export function withConstAliases(sourceCode: SourceCode, node: NodeRecord): readonly NodeRecord[] {
+  const found = new Set<NodeRecord>([node]);
+  const candidates = [node];
+  for (let index = 0; index < candidates.length; index += 1) {
+    const candidate = candidates[index];
+    if (candidate === undefined) continue;
+    const variable = constAliasOf(sourceCode, candidate);
+    if (variable === undefined) continue;
+    for (const reference of variable.references) {
+      if (!reference.isRead()) continue;
+      const identifier = asRecord(reference.identifier);
+      if (found.has(identifier)) continue;
+      found.add(identifier);
+      candidates.push(identifier);
+    }
+  }
+  return [...found];
+}
 
 export function memberOn(root: NodeRecord): NodeRecord | undefined {
   const holder = unwrapped(root);

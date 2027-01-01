@@ -11,7 +11,13 @@ import { importedNames, resolvesToImport } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { unwrapped as withoutTypes } from '../kit/local-binding.ts';
 import { declaredVariablesAt, listOf, scopeAt, visibleVariable } from '../kit/node-guards.ts';
-import { GLOBAL_HOLDERS, globalRoots, memberOn, unwrapped } from '../kit/platform-globals.ts';
+import {
+  GLOBAL_HOLDERS,
+  globalRoots,
+  memberOn,
+  unwrapped,
+  withConstAliases,
+} from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
 import { messagesOf } from '../catalogue.ts';
 import { isLocallyBound, judgingFunction, reportedCombinator } from './no-promise-all-in-op.ts';
@@ -41,10 +47,14 @@ function staticKey(member: NodeRecord): string | undefined {
     : keyName(member);
 }
 
-function promiseOn({ node, global }: GlobalRoot): NodeRecord | undefined {
-  if (global === PROMISE) return node;
-  const member = memberOn(node);
-  return member !== undefined && staticKey(member) === PROMISE ? member : undefined;
+function promiseReferences(root: GlobalRoot, sourceCode: SourceCode): readonly NodeRecord[] {
+  if (root.global === PROMISE) return withConstAliases(sourceCode, root.node);
+  return withConstAliases(sourceCode, root.node).flatMap((holder) => {
+    const member = memberOn(holder);
+    return member !== undefined && staticKey(member) === PROMISE
+      ? withConstAliases(sourceCode, member)
+      : [];
+  });
 }
 
 function instantiated(member: NodeRecord): NodeRecord {
@@ -57,9 +67,8 @@ function instantiated(member: NodeRecord): NodeRecord {
   return current;
 }
 
-function settledCall(root: GlobalRoot): NodeRecord | undefined {
-  const promise = promiseOn(root);
-  const member = promise === undefined ? undefined : memberOn(promise);
+function settledCall(promise: NodeRecord): NodeRecord | undefined {
+  const member = memberOn(promise);
   if (member === undefined || staticKey(member) !== 'allSettled') return undefined;
   const callee = instantiated(member);
   const call = parentOf(callee);
@@ -277,11 +286,13 @@ export const noSettledAsCatchRule: YagniRule = Object.freeze(
           imports: importedNames(program),
         };
         for (const root of globalRoots(globalScope, WATCHED)) {
-          const call = settledCall(root);
-          const item = call === undefined ? undefined : onlyItemOf(call);
-          if (call === undefined || item === undefined) continue;
-          if (reportedCombinator(sourceCode, call, reading.names) !== undefined) continue;
-          context.report({ node: asNode(call), messageId: messageIdOf(call, item, reading) });
+          for (const promise of promiseReferences(root, sourceCode)) {
+            const call = settledCall(promise);
+            const item = call === undefined ? undefined : onlyItemOf(call);
+            if (call === undefined || item === undefined) continue;
+            if (reportedCombinator(sourceCode, call, reading.names) !== undefined) continue;
+            context.report({ node: asNode(call), messageId: messageIdOf(call, item, reading) });
+          }
         }
       },
     }),
