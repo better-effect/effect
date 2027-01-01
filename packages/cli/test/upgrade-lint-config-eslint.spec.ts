@@ -11,6 +11,7 @@ import {
   TS_IMPORT,
   TS_PACKAGE,
   isolatedDeclarations,
+  leftOutLine,
   lintNotes,
   lintTypeScript,
   noteOf,
@@ -108,6 +109,8 @@ const BOTH_IMPORTS = [ESLINT_IMPORT, TS_IMPORT];
 const entry = (fields: string): string => `{ ${fields} },`;
 const PARSER = 'languageOptions: { parser: tseslint.parser }';
 const PLUGINS = "plugins: { '@typescript-eslint': tseslint.plugin }";
+const TS_ALIAS_ENTRY =
+  "{ files: ['**/*.ts'], languageOptions: { parser: ts.parser }, plugins: { '@typescript-eslint': ts.plugin } },";
 const RULES_ENTRY = '{ rules: {} },';
 
 interface Completion {
@@ -143,6 +146,22 @@ const COMPLETIONS: readonly Completion[] = [
     label: 'a complete preset with only the default TypeScript import',
     text: moduleOf(BOTH_IMPORTS, array(STRICT_SPREAD, RULES_ENTRY)),
     added: [TS_ENTRY],
+    action: 'patched',
+    presets: 'strict',
+    effectRemains: false,
+  },
+  {
+    label: 'a safe export with an unrelated nested array',
+    text: moduleOf(BOTH_IMPORTS, array("{ name: 'nested', settings: { values: [1, 2] } },")),
+    added: [STRICT_SPREAD, TS_ENTRY],
+    action: 'patched',
+    presets: 'strict',
+    effectRemains: false,
+  },
+  {
+    label: 'a missing registration that reuses the TypeScript alias',
+    text: moduleOf([ESLINT_IMPORT, "import ts from 'typescript-eslint';"], array(RULES_ENTRY)),
+    added: [STRICT_SPREAD, TS_ALIAS_ENTRY],
     action: 'patched',
     presets: 'strict',
     effectRemains: false,
@@ -216,6 +235,28 @@ const UNSAFE: readonly Unsafe[] = [
     text: moduleOf(BOTH_IMPORTS, array(entry(`files: ['**/*.ts'], ${PARSER}`))),
   },
   {
+    label: 'a correctly bound plugin with no parser',
+    text: moduleOf(BOTH_IMPORTS, array(entry(`files: ['**/*.ts'], ${PLUGINS}`))),
+  },
+  {
+    label: 'a valid plugin beside a conflicting parser',
+    text: moduleOf(
+      [...BOTH_IMPORTS, "import otherParser from './other-parser.ts';"],
+      array(entry(`files: ['**/*.ts'], languageOptions: { parser: otherParser }, ${PLUGINS}`)),
+    ),
+  },
+  {
+    label: 'an opaque parser registration',
+    text: moduleOf(BOTH_IMPORTS, array(entry(`files: ['**/*.ts'], languageOptions: unknownSetup`))),
+  },
+  {
+    label: 'a shadowed helper binding',
+    text: moduleOf(
+      BOTH_IMPORTS,
+      `function defineConfig(value: unknown) { return value; }\n\nexport default defineConfig([\n  { rules: {} },\n]);\n`,
+    ),
+  },
+  {
     label: 'a narrower file pattern',
     text: moduleOf(BOTH_IMPORTS, array(entry(`files: ['src/**/*.ts'], ${PARSER}, ${PLUGINS}`))),
   },
@@ -272,7 +313,8 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
   const files = row.config === undefined ? {} : { [ESLINT_FILE]: row.config };
   const dir = await seed(files, { ...SETUP, effectRemains: row.effectRemains });
   await runUpgrade(dir);
-  const written = (await sourceTree(dir)).get(ESLINT_FILE) ?? '';
+  const tree = await sourceTree(dir);
+  const written = tree.get(ESLINT_FILE) ?? '';
   const linted = await lintTypeScript(written);
   const { notes } = await runUpgrade(dir);
   const presets = row.effectRemains ? 'strict+migrate-from-effect' : 'strict';
@@ -284,6 +326,14 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
     imports: occurrences(written, ESLINT_IMPORT),
     typescriptImports: occurrences(written, TS_IMPORT),
     support: occurrences(written, TS_ENTRY),
+    ordered: row.effectRemains
+      ? written.indexOf(STRICT_SPREAD) < written.indexOf(MIGRATE_SPREAD) &&
+        written.indexOf(MIGRATE_SPREAD) < written.indexOf(TS_ENTRY)
+      : written.indexOf(STRICT_SPREAD) < written.indexOf(TS_ENTRY) &&
+        !written.includes(MIGRATE_SPREAD),
+    rootConfigs: [...tree.keys()]
+      .filter((path) => path === ESLINT_FILE || path === OXLINT_FILE)
+      .sort(),
     retried: lintNotes(notes).includes(noteOf('eslint', ESLINT_FILE, presets, 'unchanged')),
     stable: (await sourceTree(dir)).get(ESLINT_FILE) === written,
   };
@@ -373,9 +423,14 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
         expect(code).toBe(0);
         expect(await readFileText(dir, file)).toBe(text);
         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
-        expect(notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
-        expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
-        expect(notes.some((note) => note.includes(named))).toBe(true);
+        const guidance = notes.filter((note) => !note.startsWith('lint-config: ')).join('\n');
+        expect(guidance).toContain(named);
+        expect(guidance).toContain(ESLINT_IMPORT);
+        expect(guidance).toContain(TS_IMPORT);
+        expect(guidance).toContain(STRICT_SPREAD);
+        expect(guidance).toContain(TS_ENTRY);
+        expect(guidance).toContain(PARSER);
+        expect(guidance).toContain(PLUGINS);
       },
       PIPELINE_TEST_TIMEOUT_MS,
     );
@@ -388,8 +443,13 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       const { notes } = await runUpgrade(dir);
       expect(await readFileText(dir, ESLINT_FILE)).toBe(OTHER_PRESET);
       expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', ESLINT_FILE, 'strict', 'print')]);
-      expect(notes.some((note) => note.includes('recommended'))).toBe(true);
-      expect(notes.some((note) => note.includes('...plugin.configs.strict,'))).toBe(true);
+      expect(
+        notes.some(
+          (note) =>
+            note.includes('...plugin.configs.recommended,') &&
+            note.includes('...plugin.configs.strict,'),
+        ),
+      ).toBe(true);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -416,6 +476,20 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
           notes: [noteOf('eslint', ESLINT_FILE, 'strict', 'print')],
         })),
       );
+      const conflicting = UNSAFE.find(
+        (row) => row.label === 'a user rule that conflicts with the off entry',
+      );
+      if (conflicting === undefined) throw new Error('conflicting rule fixture is missing');
+      const conflictDir = await seed(
+        { [ESLINT_FILE]: conflicting.text },
+        { ...SETUP, tsconfig: isolatedDeclarations() },
+      );
+      const conflictResult = await runUpgrade(conflictDir);
+      const conflictGuidance = conflictResult.notes
+        .filter((note) => !note.startsWith('lint-config: '))
+        .join('\n');
+      expect(conflictGuidance).toContain(OFF_RULE);
+      expect(conflictGuidance).toContain(leftOutLine());
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -435,6 +509,8 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
           imports: 1,
           typescriptImports: 1,
           support: row.support,
+          ordered: true,
+          rootConfigs: [ESLINT_FILE, OXLINT_FILE],
           retried: true,
           stable: true,
         })),
@@ -450,10 +526,59 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       const { notes } = await runUpgrade(dir);
       expect(await readFileText(dir, ESLINT_FILE)).toBe(FOREIGN);
       expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', ESLINT_FILE, 'strict', 'print')]);
+      expect(notes.some((note) => note.includes(TS_IMPORT))).toBe(true);
+      expect(notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
       expect(notes.some((note) => note.includes(TS_ENTRY))).toBe(true);
       expect(
         notes.some((note) => note.includes('reconcile') && note.includes('@typescript-eslint')),
       ).toBe(true);
+      expect(
+        notes.some((note) =>
+          /(?:without|do not|don't) (?:defining|adding).*(?:twice|second|another)/iu.test(note),
+        ),
+      ).toBe(true);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[OXP-2066-12] competing flat config files are both preserved and named in ambiguity guidance',
+    async () => {
+      const first = moduleOf(BOTH_IMPORTS, array(RULES_ENTRY));
+      const second = moduleOf(BOTH_IMPORTS, array("{ name: 'second', rules: {} },"));
+      const dir = await seed({ [ESLINT_FILE]: first, 'eslint.config.ts': second }, SETUP);
+      const { notes } = await runUpgrade(dir);
+      expect(await readFileText(dir, ESLINT_FILE)).toBe(first);
+      expect(await readFileText(dir, 'eslint.config.ts')).toBe(second);
+      expect(lintNotes(notes).toSorted()).toStrictEqual([
+        noteOf('eslint', ESLINT_FILE, 'strict', 'print'),
+        noteOf('eslint', 'eslint.config.ts', 'strict', 'print'),
+      ]);
+      const guidance = notes.filter((note) => !note.startsWith('lint-config: ')).join('\n');
+      expect(guidance).toContain(ESLINT_FILE);
+      expect(guidance).toContain('eslint.config.ts');
+      expect(guidance).toContain('ambiguous');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[OXP-2066-13] a no-import config keeps its shebang, directive and trailing comment around inserted setup',
+    async () => {
+      const text =
+        "#!/usr/bin/env node\n'use strict';\n// preserve trailing note\nexport default [];\n";
+      const dir = await seed({ [ESLINT_FILE]: text }, SETUP);
+      const { notes } = await runUpgrade(dir);
+      const patched = await readFileText(dir, ESLINT_FILE);
+      expect(patched.startsWith("#!/usr/bin/env node\n'use strict';\n")).toBe(true);
+      expect(patched).toContain(ESLINT_IMPORT);
+      expect(patched).toContain(TS_IMPORT);
+      expect(patched).toContain('// preserve trailing note');
+      expect(patched.indexOf(ESLINT_IMPORT)).toBeLessThan(
+        patched.indexOf('// preserve trailing note'),
+      );
+      expect(patched).toContain(STRICT_SPREAD);
+      expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', ESLINT_FILE, 'strict', 'patched')]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

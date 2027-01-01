@@ -33,6 +33,7 @@ import {
   lintNotes,
   lintPorts,
   noteOf,
+  occurrences,
   runUpgrade,
   seed,
   withoutEntry,
@@ -73,10 +74,14 @@ const BOTH_CONFIG_ROWS: readonly (readonly [string, string, string])[] = [
 const WRITTEN_ROWS: readonly LintDependency[] = ['dependencies', 'devDependencies'];
 const MISSING_PACKAGE_ROWS: readonly (readonly [string, string, readonly string[]])[] = [
   ['oxlint', OXLINT_FILE, [OXLINT_LINE]],
-  ['eslint', ESLINT_FILE, [ESLINT_IMPORT, STRICT_SPREAD]],
+  ['eslint', ESLINT_FILE, [ESLINT_IMPORT, TS_IMPORT, STRICT_SPREAD, TS_ENTRY]],
 ];
 const OFF_ROWS: readonly (readonly [string, string | undefined])[] = [
   ['the tsconfig leaves isolatedDeclarations off', undefined],
+  [
+    'the tsconfig explicitly disables isolatedDeclarations',
+    JSON.stringify({ compilerOptions: { isolatedDeclarations: false } }),
+  ],
   ['there is no tsconfig', 'none'],
 ];
 
@@ -97,6 +102,7 @@ const commandsOf = (notes: readonly string[]): readonly string[] =>
 interface ManagerRow {
   readonly label: string;
   readonly lint: boolean;
+  readonly tools?: readonly string[];
   readonly extra?: Readonly<Record<string, string>>;
   readonly lockfile?: string;
   readonly declared?: string;
@@ -114,6 +120,13 @@ const MANAGER_ROWS: readonly ManagerRow[] = [
     label: 'both are missing beside similar names',
     lint: false,
     extra: { 'typescript-eslint-extra': '1.0.0', '@typescript-eslint/parser': '1.0.0' },
+    lockfile: 'pnpm-lock.yaml',
+    command: 'pnpm add -D @better-effect/lint typescript-eslint',
+  },
+  {
+    label: 'both tools miss the shared lint package and TypeScript support',
+    lint: false,
+    tools: ['eslint', 'oxlint'],
     lockfile: 'pnpm-lock.yaml',
     command: 'pnpm add -D @better-effect/lint typescript-eslint',
   },
@@ -160,7 +173,7 @@ async function managerOutcome(row: ManagerRow): Promise<unknown> {
     name: 'sample',
     packageManager: row.declared,
     devDependencies: {
-      eslint: '1.0.0',
+      ...Object.fromEntries((row.tools ?? ['eslint']).map((name) => [name, '1.0.0'])),
       ...row.extra,
       ...(row.lint ? { [LINT_PACKAGE]: '1.0.0' } : {}),
     },
@@ -285,6 +298,13 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       const written = readJson(first.get(OXLINT_FILE) ?? '{}', isOxlintConfig, OXLINT_FILE);
       expect(written.rules).toStrictEqual({ [OFF_RULE]: 'off' });
       expect(first.get(ESLINT_FILE)).toContain(`'${OFF_RULE}': 'off'`);
+      expect(occurrences(first.get(ESLINT_FILE) ?? '', `'${OFF_RULE}': 'off'`)).toBe(1);
+      expect(first.get(ESLINT_FILE)?.indexOf(STRICT_SPREAD)).toBeLessThan(
+        first.get(ESLINT_FILE)?.indexOf(`'${OFF_RULE}': 'off'`),
+      );
+      expect(first.get(ESLINT_FILE)?.indexOf(TS_ENTRY)).toBeLessThan(
+        first.get(ESLINT_FILE)?.indexOf(`'${OFF_RULE}': 'off'`),
+      );
       expect(notes.some((note) => note.includes(leftOutLine()))).toBe(true);
       const retried = await runUpgrade(dir);
       expect(await sourceTree(dir)).toStrictEqual(first);
@@ -325,8 +345,11 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       const written = readJson(tree.get(OXLINT_FILE) ?? '{}', isOxlintConfig, OXLINT_FILE);
       expect(written.extends).toStrictEqual([STRICT_PATH]);
       expect(written.rules).toBeUndefined();
+      expect(tree.get(ESLINT_FILE)).toContain(STRICT_SPREAD);
       expect(tree.get(ESLINT_FILE)).not.toContain(OFF_RULE);
-      expect(notes.some((note) => note.includes('could not be read'))).toBe(true);
+      const evidence = notes.filter((note) => note.includes('tsconfig'));
+      expect(evidence).toHaveLength(1);
+      expect(evidence[0]).toContain('could not be read');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -348,22 +371,44 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
     );
   }
 
-  for (const field of WRITTEN_ROWS) {
-    it(
-      `[OXP-26] the lint package in ${field} and typescript-eslint in devDependencies let the stage write both`,
-      async () => {
-        const dir = await seed({}, { lint: field, tools: BOTH_TOOLS });
-        const { notes } = await runUpgrade(dir);
-        expect(lintNotes(notes).toSorted()).toStrictEqual([
-          noteOf('eslint', ESLINT_FILE, 'strict', 'created'),
-          noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
-        ]);
-        const written = readJson(await readFileText(dir, OXLINT_FILE), isOxlintConfig, OXLINT_FILE);
-        expect(written.extends).toStrictEqual([STRICT_PATH]);
-        expect(commandsOf(notes)).toStrictEqual([]);
-      },
-      PIPELINE_TEST_TIMEOUT_MS,
-    );
+  for (const lintField of WRITTEN_ROWS) {
+    for (const tsField of WRITTEN_ROWS) {
+      it(
+        `[OXP-26] the lint package in ${lintField} and typescript-eslint in ${tsField} let the stage write both`,
+        async () => {
+          const packageJSON = {
+            name: 'sample',
+            dependencies: {
+              ...(lintField === 'dependencies' ? { [LINT_PACKAGE]: '1.0.0' } : {}),
+              ...(tsField === 'dependencies' ? { [TS_PACKAGE]: '1.0.0' } : {}),
+            },
+            devDependencies: {
+              eslint: '1.0.0',
+              oxlint: '1.0.0',
+              ...(lintField === 'devDependencies' ? { [LINT_PACKAGE]: '1.0.0' } : {}),
+              ...(tsField === 'devDependencies' ? { [TS_PACKAGE]: '1.0.0' } : {}),
+            },
+          };
+          const dir = await makeProject({
+            'package.json': JSON.stringify(packageJSON),
+            'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+          });
+          const result = await stageOn(dir, realPorts);
+          expect(lintNotes(result.notes).toSorted()).toStrictEqual([
+            noteOf('eslint', ESLINT_FILE, 'strict', 'created'),
+            noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
+          ]);
+          const written = readJson(
+            await readFileText(dir, OXLINT_FILE),
+            isOxlintConfig,
+            OXLINT_FILE,
+          );
+          expect(written.extends).toStrictEqual([STRICT_PATH]);
+          expect(commandsOf(result.notes)).toStrictEqual([]);
+        },
+        PIPELINE_TEST_TIMEOUT_MS,
+      );
+    }
   }
 
   it(
@@ -371,13 +416,37 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
     async () => {
       const dir = await seed({}, { effectRemains: true });
       const calls: boolean[] = [];
+      let originalPackage: Readonly<Record<string, unknown>> | undefined;
+      let observedPackage: Readonly<Record<string, unknown>> | undefined;
       const { stages } = await runUpgrade(dir, lintPorts(), {
+        applyDependencies: async (project, plan) => {
+          originalPackage = project.packageJSON;
+          await writeFile(
+            join(dir, 'package.json'),
+            JSON.stringify({
+              name: 'sample',
+              dependencies: { '@better-effect/lint': '1.0.0' },
+              devDependencies: { eslint: '1.0.0', oxlint: '1.0.0', 'typescript-eslint': '1.0.0' },
+            }),
+          );
+          return {
+            changes: plan.changes,
+            installCode: undefined,
+            installOutput: '',
+            exitCode: 0,
+          };
+        },
         lintConfig: async (input) => {
           calls.push(input.effectRemains);
+          observedPackage = input.project.packageJSON;
           return Promise.resolve({ outcomes: [], changedFiles: [], notes: [] });
         },
       });
       expect(calls).toStrictEqual([true]);
+      expect(originalPackage).toBeDefined();
+      expect(originalPackage?.dependencies).not.toHaveProperty('@better-effect/lint');
+      expect(observedPackage?.dependencies).toHaveProperty('@better-effect/lint', '1.0.0');
+      expect(observedPackage).not.toBe(originalPackage);
       expect(
         stages.filter((name) => ['deps', 'lintConfig', 'repair'].includes(name)),
       ).toStrictEqual(['deps', 'lintConfig', 'repair']);
@@ -440,54 +509,127 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       expect(actionsOf(result)).toStrictEqual([['oxlint', 'print']]);
       expect(result.notes.some((note) => note.includes('read refused'))).toBe(true);
       expect(await readFileText(dir, OXLINT_FILE)).toBe(OXLINT_STRICT);
+
+      const discoveryDir = await seed();
+      const discoveryPorts: Ports = {
+        ...realPorts,
+        fs: {
+          ...realPorts.fs,
+          list: async (path) =>
+            path === discoveryDir
+              ? Promise.reject(new Error('directory refused'))
+              : realPorts.fs.list(path),
+        },
+      };
+      const discovery = await stageOn(discoveryDir, discoveryPorts);
+      expect(discovery.outcomes.map((outcome) => outcome.action)).toStrictEqual(['print']);
+      expect(discovery.notes.some((note) => note.includes('directory refused'))).toBe(true);
+      expect((await sourceTree(discoveryDir)).has(OXLINT_FILE)).toBe(false);
+      expect(actionsOf(await stageOn(discoveryDir, realPorts))).toStrictEqual([
+        ['oxlint', 'created'],
+      ]);
+
+      const managerDir = await makeProject({
+        'package.json': JSON.stringify({
+          name: 'sample',
+          devDependencies: { eslint: '1.0.0', [LINT_PACKAGE]: '1.0.0' },
+        }),
+      });
+      const managerPorts: Ports = {
+        ...realPorts,
+        fs: {
+          ...realPorts.fs,
+          exists: async (path) =>
+            path.endsWith('pnpm-lock.yaml')
+              ? Promise.reject(new Error('manager lookup refused'))
+              : realPorts.fs.exists(path),
+        },
+      };
+      const managerFailure = await stageOn(managerDir, managerPorts);
+      expect(managerFailure.outcomes.map((outcome) => outcome.action)).toStrictEqual(['print']);
+      expect(managerFailure.notes.some((note) => note.includes('manager lookup refused'))).toBe(
+        true,
+      );
+      expect(commandsOf(managerFailure.notes)).toStrictEqual([]);
+      expect((await sourceTree(managerDir)).has(ESLINT_FILE)).toBe(false);
+      expect(actionsOf(await stageOn(managerDir, realPorts))).toStrictEqual([['eslint', 'print']]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[OXP-2066-6] a config that changes between the plan and the write keeps the new text, and a retry patches it', async () => {
+  it('[OXP-2066-6] a config changed after temp creation keeps intervening bytes and retry patches current input', async () => {
     const before = '{\n  "rules": {}\n}\n';
     const competing = '{\n  "rules": { "no-console": "warn" }\n}\n';
-    const dir = await seed({ [OXLINT_FILE]: before });
-    let edited = false;
-    const result = await stageOn(dir, {
-      ...realPorts,
-      fs: {
-        ...realPorts.fs,
-        readText: async (path) => {
-          const text = await realPorts.fs.readText(path);
-          if (!edited && path.endsWith(OXLINT_FILE)) {
-            edited = true;
-            await writeFile(join(dir, OXLINT_FILE), competing);
-          }
-          return text;
+    for (const state of ['changed', 'appeared', 'removed', 'cleanup-fails'] as const) {
+      const dir = await seed(state === 'appeared' ? {} : { [OXLINT_FILE]: before });
+      let edited = false;
+      let tempPath = '';
+      const result = await stageOn(dir, {
+        ...realPorts,
+        fs: {
+          ...realPorts.fs,
+          createText: async (path, content) => {
+            await realPorts.fs.createText?.(path, content);
+            if (!edited && path.includes('.be-tmp-')) {
+              edited = true;
+              tempPath = path;
+              if (state === 'removed') await realPorts.fs.remove(join(dir, OXLINT_FILE));
+              else await writeFile(join(dir, OXLINT_FILE), competing);
+            }
+          },
+          remove: async (path) =>
+            state === 'cleanup-fails' && path.includes('.be-tmp-')
+              ? Promise.reject(new Error('cleanup denied'))
+              : realPorts.fs.remove(path),
         },
-      },
-    });
-    expect(actionsOf(result)).toStrictEqual([['oxlint', 'print']]);
-    expect(result.changedFiles).toStrictEqual([]);
-    expect(await readFileText(dir, OXLINT_FILE)).toBe(competing);
-    expect(actionsOf(await stageOn(dir, realPorts))).toStrictEqual([['oxlint', 'patched']]);
+      });
+      expect(edited).toBe(true);
+      expect(actionsOf(result)).toStrictEqual([['oxlint', 'print']]);
+      expect(result.notes.some((note) => note.includes(OXLINT_FILE))).toBe(true);
+      if (state === 'cleanup-fails') {
+        expect(result.notes.some((note) => note.includes('cleanup denied'))).toBe(true);
+      }
+      expect(result.changedFiles).toStrictEqual([]);
+      if (state === 'removed')
+        expect(await realPorts.fs.exists(join(dir, OXLINT_FILE))).toBe(false);
+      else expect(await readFileText(dir, OXLINT_FILE)).toBe(competing);
+      expect(await realPorts.fs.exists(tempPath)).toBe(state === 'cleanup-fails');
+      const retried = await stageOn(dir, realPorts);
+      expect(actionsOf(retried)).toStrictEqual([
+        ['oxlint', state === 'removed' ? 'created' : 'patched'],
+      ]);
+      const patched = await readFileText(dir, OXLINT_FILE);
+      expect(patched).toContain(STRICT_PATH);
+      if (state !== 'removed') expect(patched).toContain('"no-console": "warn"');
+    }
   });
 
   it('[OXP-2066-7] a failed write for one tool keeps the success of the other, and a retry writes only the rest', async () => {
     const dir = await seed({}, { tools: BOTH_TOOLS });
     const result = await stageOn(
       dir,
-      failingWritePorts((path) => path.includes(ESLINT_FILE)),
+      failingWritePorts((path) => path.includes(OXLINT_FILE)),
     );
     expect(actionsOf(result)).toStrictEqual([
-      ['eslint', 'print'],
-      ['oxlint', 'created'],
+      ['eslint', 'created'],
+      ['oxlint', 'print'],
     ]);
-    expect(result.changedFiles).toStrictEqual([OXLINT_FILE]);
-    expect(result.notes.some((note) => note.includes('disk full'))).toBe(true);
-    expect((await sourceTree(dir)).has(ESLINT_FILE)).toBe(false);
+    expect(result.changedFiles).toStrictEqual([ESLINT_FILE]);
+    expect(
+      result.notes.some((note) => note.includes(OXLINT_FILE) && note.includes('disk full')),
+    ).toBe(true);
+    const firstTree = await sourceTree(dir);
+    expect(firstTree.get(ESLINT_FILE)).toContain(STRICT_SPREAD);
+    expect(firstTree.has(OXLINT_FILE)).toBe(false);
     const retried = await stageOn(dir, realPorts);
     expect(actionsOf(retried)).toStrictEqual([
-      ['eslint', 'created'],
-      ['oxlint', 'unchanged'],
+      ['eslint', 'unchanged'],
+      ['oxlint', 'created'],
     ]);
-    expect(retried.changedFiles).toStrictEqual([ESLINT_FILE]);
+    expect(retried.changedFiles).toStrictEqual([OXLINT_FILE]);
+    const secondTree = await sourceTree(dir);
+    expect(secondTree.get(OXLINT_FILE)).toContain(STRICT_PATH);
+    expect(secondTree.get(ESLINT_FILE)).toBe(firstTree.get(ESLINT_FILE));
   });
 
   it(
@@ -496,7 +638,9 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       expect(await Promise.all(MANAGER_ROWS.map(managerOutcome))).toStrictEqual(
         MANAGER_ROWS.map((row) => ({
           label: row.label,
-          actions: [['eslint', 'print']],
+          actions: (row.tools ?? ['eslint'])
+            .map((tool) => [tool, 'print'])
+            .toSorted(([a], [b]) => a.localeCompare(b)),
           written: false,
           commands: [row.command],
           imported: true,
@@ -517,6 +661,19 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
     expect(result.changedFiles).toStrictEqual([OXLINT_FILE]);
     expect(await readFileText(dir, ESLINT_FILE)).toBe(PLAIN_ESLINT);
     expect(commandsOf(result.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
+
+    const isolated = await makeProject({
+      'package.json': JSON.stringify({
+        name: 'sample',
+        dependencies: { [LINT_PACKAGE]: '1.0.0', [TS_PACKAGE]: '1.0.0' },
+        devDependencies: {},
+      }),
+      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+    });
+    const isolatedResult = await stageOn(isolated, realPorts);
+    expect(actionsOf(isolatedResult)).toStrictEqual([['oxlint', 'created']]);
+    expect((await sourceTree(isolated)).has(OXLINT_FILE)).toBe(true);
+    expect((await sourceTree(isolated)).has(ESLINT_FILE)).toBe(false);
   });
 });
 
@@ -542,6 +699,18 @@ describe('[upgrade-lint-config] a manifest that cannot be read safely', () => {
     expect(result.outcomes.map((outcome) => outcome.action)).toStrictEqual(['print']);
     expect(result.notes.some((note) => note.includes('manifest getter failed'))).toBe(true);
     expect((await sourceTree(dir)).has(OXLINT_FILE)).toBe(false);
+
+    const versionDir = await seed();
+    const lintVersions = Object.defineProperty({}, LINT_PACKAGE, {
+      enumerable: true,
+      get: () => panic(new Error('dependency version should not be read')),
+    });
+    const versionResult = await stage(versionDir, { devDependencies: lintVersions }, realPorts);
+    expect(versionResult.outcomes.map((outcome) => outcome.action)).toStrictEqual(['created']);
+    expect(
+      versionResult.notes.some((note) => note.includes('dependency version should not be read')),
+    ).toBe(false);
+    expect((await sourceTree(versionDir)).has(OXLINT_FILE)).toBe(true);
   });
 
   it('[OXP-2066-1] a proxy that throws on every read makes the stage print with the reason and write nothing', async () => {
@@ -558,18 +727,64 @@ describe('[upgrade-lint-config] a manifest that cannot be read safely', () => {
     expect(result.outcomes.map((outcome) => outcome.action)).toStrictEqual(['print']);
     expect(result.notes.some((note) => note.includes('manifest proxy failed'))).toBe(true);
     expect((await sourceTree(dir)).has(OXLINT_FILE)).toBe(false);
+
+    const keysDir = await seed();
+    const keysProxy = new Proxy(
+      {},
+      {
+        ownKeys: () => panic(new Error('manifest enumeration failed')),
+      },
+    );
+    const keysResult = await stage(keysDir, { devDependencies: keysProxy }, realPorts);
+    expect(keysResult.outcomes.map((outcome) => outcome.action)).toStrictEqual(['print']);
+    expect(keysResult.notes.some((note) => note.includes('manifest enumeration failed'))).toBe(
+      true,
+    );
+    expect((await sourceTree(keysDir)).has(OXLINT_FILE)).toBe(false);
   });
 
   it('[OXP-2066-2] a manifest changed after the stage began is read once, so the package check keeps its first answer', async () => {
-    const dir = await seed();
+    const dependencyReads = { dependencies: 0, devDependencies: 0, packageManager: 0 };
+    const enumerationReads = { dependencies: 0, devDependencies: 0 };
+    const dependencies = new Proxy<Record<string, string>>(
+      {},
+      {
+        ownKeys: (target) => {
+          enumerationReads.dependencies += 1;
+          return Reflect.ownKeys(target);
+        },
+      },
+    );
+    const devDependencies = new Proxy<Record<string, string>>(
+      { eslint: '1.0.0', '@better-effect/lint': '1.0.0' },
+      {
+        ownKeys: (target) => {
+          enumerationReads.devDependencies += 1;
+          return Reflect.ownKeys(target);
+        },
+      },
+    );
     const manifest: Record<string, unknown> = {
-      devDependencies: { '@better-effect/lint': '1.0.0' },
+      name: 'sample',
+      get packageManager() {
+        dependencyReads.packageManager += 1;
+        return 'pnpm@9.0.0';
+      },
+      get dependencies() {
+        dependencyReads.dependencies += 1;
+        return dependencies;
+      },
+      get devDependencies() {
+        dependencyReads.devDependencies += 1;
+        return devDependencies;
+      },
     };
+    const dir = await makeProject({ 'package.json': JSON.stringify(manifest) });
     let mutated = false;
     const mutate = (): void => {
       if (mutated) return;
       mutated = true;
-      Reflect.deleteProperty(manifest, 'devDependencies');
+      devDependencies[TS_PACKAGE] = '1.0.0';
     };
     const ports: Ports = {
       ...realPorts,
@@ -590,7 +805,16 @@ describe('[upgrade-lint-config] a manifest that cannot be read safely', () => {
       },
     };
     const result = await stage(dir, manifest, ports);
-    expect(result.outcomes.map((outcome) => outcome.action)).toStrictEqual(['created']);
-    expect((await sourceTree(dir)).has(OXLINT_FILE)).toBe(true);
+    expect(mutated).toBe(true);
+    expect(dependencyReads).toStrictEqual({
+      dependencies: 1,
+      devDependencies: 1,
+      packageManager: 1,
+    });
+    expect(enumerationReads).toStrictEqual({ dependencies: 1, devDependencies: 1 });
+    expect(result.outcomes.map((outcome) => outcome.action)).toStrictEqual(['print']);
+    expect(commandsOf(result.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
+    expect(result.notes.some((note) => note.includes(TS_IMPORT))).toBe(true);
+    expect((await sourceTree(dir)).has(ESLINT_FILE)).toBe(false);
   });
 });

@@ -256,6 +256,42 @@ describe('upgrade abort: entry and record', () => {
     expectAbortRecord(w);
   });
 
+  it('[UPAB-2066-1] an abort after the real lint stage creates its temp file starts no repair', async () => {
+    const w = formatterWorld([], []);
+    w.files.set(
+      `${CWD}/package.json`,
+      JSON.stringify({
+        name: 'app',
+        dependencies: { '@better-effect/lint': '1.0.0' },
+        devDependencies: { eslint: '1.0.0', oxlint: '1.0.0', 'typescript-eslint': '1.0.0' },
+      }),
+    );
+    const controller = cancellation();
+    const realWrite = w.ports.fs.writeText;
+    const ports = withFs(w.ports, {
+      writeText: async (path, content) => {
+        await realWrite(path, content);
+        if (path.includes(ATOMIC_TEMP_SUFFIX)) controller.abort(STOP);
+      },
+    });
+    const f = fakes();
+    const stages: Partial<UpgradeStages> = {
+      ...f.stages,
+      lintConfig: async (input, stagePorts) => {
+        f.log.push('lintConfig');
+        return DEFAULT_STAGES.lintConfig(input, stagePorts);
+      },
+    };
+
+    const ending = await upgradeWith(ports, { log: f.log, stages }, controller.signal);
+
+    expect(ending).toBe(STOP);
+    expect(f.log).toContain('lintConfig');
+    expect(f.log).not.toContain('repair');
+    expectAbortRecord(w);
+    expect([...w.files.keys()].some((path) => path.includes(ATOMIC_TEMP_SUFFIX))).toBe(false);
+  });
+
   it('[UPAB-3] a reason that is a string is the rejection value and stands in the note', async () => {
     const w = formatterWorld([], []);
     const controller = cancellation();
