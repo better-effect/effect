@@ -4,7 +4,7 @@ import type { PickFields } from './decide-rule.ts';
 
 const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
 const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
-  /^(PLAN READY|VERIFIED(?= sha=)|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED|PICK)\b/u,
+  /^(PLAN READY|VERIFIED(?= sha=)|DISPUTE ACCEPTED|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED|PICK)\b/u,
 );
 const PLAN_WORD = 'PLAN READY';
 const VERDICT_PREFIX = 'VERDICT:';
@@ -92,7 +92,20 @@ export function markersOf(comments: readonly Comment[]): readonly Marker[] {
   const found: Marker[] = [];
   for (const comment of ordered) {
     const marker = markerOf(comment);
-    if (marker.word !== '') found.push({ ...marker, stage: stageBefore(marker, found) });
+    if (marker.word !== '') {
+      const verified = comment.trusted && comment.body.startsWith('VERIFIED sha=');
+      const claim = verified
+        ? found.findLast((item) => item.word === 'CLAIM' && item.stage === 'plan')
+        : undefined;
+      const fields =
+        claim?.fields.get('worker') === undefined
+          ? marker.fields
+          : new Map<string, string>([
+              ...marker.fields,
+              ['planner', claim.fields.get('worker') ?? ''],
+            ]);
+      found.push({ ...marker, fields, stage: stageBefore(marker, found) });
+    }
   }
   return found;
 }

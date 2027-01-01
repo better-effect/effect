@@ -5,7 +5,7 @@ import {
 } from './models-file.ts';
 import { heldLimitsFromFile } from './limits-file.ts';
 import { memo } from '@better-effect/cache';
-import { all, map } from '@better-effect/core';
+import { all, map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { env } from 'node:process';
@@ -44,15 +44,7 @@ import {
   toPull,
 } from './tracker-rows.ts';
 
-export {
-  COMMENT_FIELDS,
-  DEFAULT_REPOSITORY,
-  ISSUE_FIELDS,
-  PULL_FIELDS,
-  toPull,
-} from './tracker-rows.ts';
-export { GH_RATE_LIMIT_DELAY, GH_RATE_LIMIT_RETRIES, ghCallWithRetry } from './gh-retry.ts';
-export { withSignals } from './pull-signals.ts';
+export { COMMENT_FIELDS, ISSUE_FIELDS, PULL_FIELDS, toPull } from './tracker-rows.ts';
 
 function withHeads(
   repository: string,
@@ -275,6 +267,11 @@ export function trackerDetails(
     return parsed?.kind === 'ok' ? parsed.value.map((row) => current(toBlocker(row))) : undefined;
   };
   const noComments = op('no-comments')(async () => Promise.resolve<readonly Comment[]>([]));
+  const availableComments = (item: number, fresh: boolean) =>
+    orElse(
+      map(commentsOf(item, fresh), (found) => found as readonly Comment[] | undefined),
+      () => op('unavailable-comments')(async () => Promise.resolve(undefined)),
+    );
   return {
     knownBlockers,
     ...(options.confirmBlockers === true ? { confirmBlockers } : {}),
@@ -282,10 +279,14 @@ export function trackerDetails(
     comments: (issue, pull, fresh = false) =>
       map(
         all([
-          orValue(commentsOf(issue, fresh), []),
-          pull === undefined ? noComments : orValue(commentsOf(pull, fresh), []),
+          availableComments(issue, fresh),
+          pull === undefined ? noComments : availableComments(pull, fresh),
         ]),
-        ([own, linked]) => [...own, ...linked],
+        ([own, linked]) => {
+          const joined: Comment[] & { incomplete?: true } = [...(own ?? []), ...(linked ?? [])];
+          if (own === undefined || linked === undefined) joined.incomplete = true;
+          return joined;
+        },
       ),
     conflicted: (pull) => orValue(mergeStateOf(pull.number, pull.headSha), false),
     checksDone: (sha) => orValue(checksOf(sha), false),
