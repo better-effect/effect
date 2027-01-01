@@ -86,7 +86,15 @@ function firstLineOf(decision: Decision): string {
   return `This decision is answered, recorded and enforced: ${decision.record}, #${String(decision.target)}.`;
 }
 function isReceipt(c: TrackerComment, decision: Decision): boolean {
-  return c.trusted && c.body.split(/\r?\n/u)[0] === firstLineOf(decision);
+  const [first, answer, enforcementLink, signature, ...extra] = c.body.split(/\r?\n/u);
+  return (
+    c.trusted &&
+    first === firstLineOf(decision) &&
+    signature === SIGNATURE &&
+    extra.length === 0 &&
+    (decision.answer === undefined || answer === `Answer: ${decision.answer.url}`) &&
+    enforcementLink?.endsWith(`/issues/${String(decision.target)}`) === true
+  );
 }
 function laterWord(c: TrackerComment, d: Decision): boolean {
   if (!c.trusted || isReceipt(c, d) || isRunLine(c.body) || enforcementOf(c) !== undefined)
@@ -226,13 +234,17 @@ function stillCurrent(
   ports: JobPassPorts,
   pass: JobPass,
   { input, decision }: Candidate,
-  posted = false,
+  posted?: string,
 ): Op<boolean, TrackerError> {
   return op<{ errors: TrackerError }>('decision-confirm')(async (ctx) => {
     const live = await ctx.use(snapshot(ports, pass, input.issue, true));
     if (!live || !pass.mayGoOn() || !sameNotes(input.comments, live.comments, decision))
       return false;
-    if (posted && !live.comments.some((c) => isReceipt(c, decision))) return false;
+    if (
+      posted !== undefined &&
+      !live.comments.some((c) => c.trusted && c.body.replaceAll('\r\n', '\n') === posted)
+    )
+      return false;
     const checked = judge(live);
     return (
       typeof checked !== 'string' &&
@@ -289,7 +301,9 @@ function postEvidence(
     const link = decision.answer?.url ?? `${root}${String(item)}`;
     const lines = [`Answer: ${link}`, `Enforcement: ${root}${String(decision.target)}`, SIGNATURE];
     await ctx.use(sayOnce(ports, { item, firstLine: firstLineOf(decision), lines }));
-    return ctx.use(stillCurrent(ports, pass, candidate, true));
+    return ctx.use(
+      stillCurrent(ports, pass, candidate, [firstLineOf(decision), ...lines].join('\n')),
+    );
   });
 }
 function decide(ports: JobPassPorts, pass: JobPass, issue: BoardIssue): Op<Outcome, JobFault> {

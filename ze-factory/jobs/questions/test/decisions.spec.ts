@@ -161,9 +161,32 @@ describe('decision eligibility', () => {
         note(24, 'SYNC H13: doc changed — fixed'),
         note(25, 'Enforced by #42'),
         note(26, 'Hold', false),
-        note(32, FIRST),
       ]),
     ).toBeUndefined();
+  });
+  it('requires the complete current receipt on retry', async () => {
+    const original = decisionWorld();
+    await original.run();
+    const receipt = original.tracker.commentsOf(N).at(-1)?.body ?? '';
+    for (const body of [
+      FIRST,
+      `${receipt}\nHold. I take it back.`,
+      receipt.replace(answer.url, note(1, ANSWER).url),
+    ]) {
+      const w = decisionWorld({ comments: [...valid, note(32, body)] });
+      expect((await w.run()).closed).toEqual([]);
+    }
+  });
+  it('does not close using a record inside a multiline example', () => {
+    for (const text of [
+      '<!--\nRecorded as DL-519.\n-->',
+      '`example\nRecorded as DL-519.\n`',
+      '``example\nRecorded as DL-519.\n``',
+    ]) {
+      expect(judge([note(20, `ANSWER Q440 (owner, x): Example.\n${text}`), enforced])).toBe(
+        'record',
+      );
+    }
   });
   it('[QDC-27] fresh evidence outranks stale cached reads', async () => {
     for (const w of [

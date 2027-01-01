@@ -327,10 +327,20 @@ function proseOf(line: string): string {
 function waits(line: string): boolean {
   return WAITING.test(line) || line.includes('?');
 }
+function ambiguousMarkup(line: string): boolean {
+  if (line.includes('<!--')) return true;
+  let opener: string | undefined;
+  for (const [ticks] of line.matchAll(/`+/gu)) {
+    if (opener === undefined) opener = ticks;
+    else if (opener === ticks) opener = undefined;
+  }
+  return opener !== undefined;
+}
 function answerLines(body: string): readonly string[] {
   const result: string[] = [];
   let quoted = false;
   for (const line of plainLinesOf(body)) {
+    if (ambiguousMarkup(line)) return [];
     if (/^\s*>/u.test(line)) quoted = true;
     if (line.trim() === '') quoted = false;
     if (!quoted && !/^(?: {4}| {0,3}\t)/u.test(line)) result.push(proseOf(line));
