@@ -78,6 +78,6 @@ export function isClockFixture(
   sourceCode: SourceCode,
   bindings: Bindings,
 ): boolean {
-  const context: ClockContext = { bindings, sourceCode, filename: '', clockName: undefined };
+  const context: ClockContext = { bindings, sourceCode, filename: '' };
   return fixtureAt(node, context, asRecord(sourceCode.ast), 0);
 }

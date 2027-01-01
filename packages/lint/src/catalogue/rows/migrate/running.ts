@@ -36,6 +36,18 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         'An op is async and cannot be run synchronously',
         'Make the caller async and write `unwrap(await run(op, {}))`; see `#running`',
       ],
+      autoPluginTest: [
+        'The migration removes the `@effect/vitest` plugin that runs this test',
+        'Write a plain `it` that holds `assertOk(await run(program, deps, { clock }))`; see `#running`',
+      ],
+      autoPluginImport: [
+        'This file uses no form of the `@effect/vitest` plugin, only names of the runner',
+        'Import these names from `vitest`; see `#running`',
+      ],
+      fallbackPluginTest: [
+        'The plugin form `{{form}}` has no automatic rewrite',
+        'Write it by hand with `it` and the hooks of `vitest`; see `#running`',
+      ],
       fallbackRunFork: [
         '`run` has no background fork',
         'Run the op inside `scope` with `s.spawn`; see `#running`',
