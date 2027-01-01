@@ -1,27 +1,23 @@
 import type { MappingEntry } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
 
-const BATCH_ROW: Pick<
-  Parameters<typeof build>[2],
-  'target' | 'introduces' | 'fix' | 'rule' | 'anchor'
-> = Object.freeze({
-  target: '@better-effect/cache',
-  introduces: Object.freeze(['batch']),
-  fix: 'auto',
-  rule: 'migrate-cache',
-  anchor: 'cache-memo',
-});
+const BATCH_ROW = moduleRow('@better-effect/cache', 'batch', 'migrate-cache', 'cache-memo');
+const GATE_ROW = moduleRow('@better-effect/sync', 'gate', 'migrate-concurrency', 'concurrency');
 
-const GATE_ROW: Pick<
-  Parameters<typeof build>[2],
-  'target' | 'introduces' | 'fix' | 'rule' | 'anchor'
-> = Object.freeze({
-  target: '@better-effect/sync',
-  introduces: Object.freeze(['gate']),
-  fix: 'auto',
-  rule: 'migrate-concurrency',
-  anchor: 'concurrency',
-});
+function moduleRow(
+  target: string,
+  introduced: string,
+  rule: string,
+  anchor: string,
+): Pick<Parameters<typeof build>[2], 'target' | 'introduces' | 'fix' | 'rule' | 'anchor'> {
+  return Object.freeze({
+    target,
+    introduces: Object.freeze([introduced]),
+    fix: 'auto',
+    rule,
+    anchor,
+  });
+}
 
 function moduleEntries(): readonly MappingEntry[] {
   return [
