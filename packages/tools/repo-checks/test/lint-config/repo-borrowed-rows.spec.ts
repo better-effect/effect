@@ -188,6 +188,20 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(4);
   });
 
+  it('[BR-4605-1] local/no-raw-git-env is an oxlint-only row for the spec files: a root warning with its reason and a changed error', () => {
+    const found = rowOf('local/no-raw-git-env');
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'warn',
+        files: [...SPEC_FILES],
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
+  });
+
   it('[BR-2] strict-boolean-expressions is a root error with the gate options', () => {
     const found = rowOf(STRICT_BOOLEAN);
     expect(found?.host).toStrictEqual(['eslint']);
@@ -451,7 +465,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal.filter((setting) => setting.level === 'off')).toStrictEqual([]);
   });
 
-  it('[BR-1496-3] the unreachable spec resolves the same rules as its sibling, require-await included', async () => {
+  it('[BR-1496-3] [regression] the unreachable spec resolves the same rules as its sibling, require-await included', async () => {
     const target = await effectiveRules('eslint', UNREACHABLE_SPEC_FILE);
     const sibling = await effectiveRules('eslint', SIBLING_SPEC_FILE);
     expect(target[NO_RESTRICTED_SYNTAX]).toStrictEqual(sibling[NO_RESTRICTED_SYNTAX]);

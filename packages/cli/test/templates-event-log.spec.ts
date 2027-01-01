@@ -94,6 +94,7 @@ async function shared(): Promise<Shared> {
     written(FAILURES_ID),
     written('airlocks/pg.ts'),
     written('airlocks/sqlite.ts'),
+    written('airlocks/transaction-guard.ts'),
     written('airlocks/kysely.ts'),
   ]);
   return found;

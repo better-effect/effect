@@ -47,6 +47,7 @@ export type GeneratedModuleId =
   | 'airlocks/mysql.ts'
   | 'airlocks/sqlite.ts'
   | 'airlocks/mssql.ts'
+  | 'airlocks/transaction-guard.ts'
   | 'airlocks/kysely.ts'
   | 'airlocks/drizzle.ts'
   | 'airlocks/fs.ts'

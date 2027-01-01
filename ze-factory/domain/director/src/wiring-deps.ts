@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { map } from '@better-effect/core';
 import type { Op } from '@better-effect/kernel';
 import type {
   BeatPorts,
@@ -9,7 +8,7 @@ import type {
   RecoverPorts,
 } from '@better-effect/zf-claims';
 import { startBeat, beatInputOf } from '@better-effect/zf-claims';
-import type { StateError, HarnessID, SlotRecord, WorktreeRecord } from '@better-effect/zf-model';
+import type { StateError, HarnessID, SlotRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import type { PrepareContext, RequestContext } from '@better-effect/zf-work-order';
 import {
@@ -29,9 +28,9 @@ import {
   DEFAULT_UNSTAFFED_MINUTES,
   homeOf,
   privateFolderOf,
-  withWait,
 } from '@better-effect/zf-model';
-import { timed } from './finish-common.ts';
+import { patchOf, waitNoted } from './wiring-run-patch.ts';
+import { flowPortsOf, walkPortsOf } from './wiring-candidate-options.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
 import { orderConfigOf, orderTimesOf, wipPushOf } from './wiring-order-tuning.ts';
@@ -40,7 +39,7 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
 import { processLayoutOf } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
-import { runFilesOf, patchSlot } from '@better-effect/zf-state';
+import { runFilesOf } from '@better-effect/zf-state';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checkSlotNames, postEndLine } from '@better-effect/zf-team-log';
 import type { SweepDeps } from '@better-effect/zf-team-log';
@@ -194,40 +193,6 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
   };
 }
 
-type DirectorConfig = WiringContext['plan']['config'];
-
-function walkPortsOf({
-  claimWalk,
-}: DirectorConfig): Pick<
-  CandidatePorts,
-  'warmWidth' | 'stopOnLimit' | 'listSlots' | 'writeWidth' | 'laneWaitMs' | 'shareNewWork'
-> {
-  const { warmWidth, stopOnLimit, listSlots, shareNewWork } = claimWalk ?? {};
-  const { writeWidth = 0, laneWaitSeconds = 0 } = claimWalk ?? {};
-  return {
-    ...(warmWidth === undefined ? {} : { warmWidth }),
-    stopOnLimit: stopOnLimit === true,
-    listSlots: listSlots === true,
-    writeWidth,
-    laneWaitMs: laneWaitSeconds * 1000,
-    shareNewWork: shareNewWork === true,
-  };
-}
-
-function flowPortsOf({
-  flow,
-  stall,
-  stageViews,
-  prLines,
-}: DirectorConfig): Pick<CandidatePorts, 'flow' | 'stall' | 'stageViews' | 'prLines'> {
-  return {
-    ...(flow === undefined ? {} : { flow }),
-    ...(stall === undefined ? {} : { stall }),
-    ...(stageViews === undefined ? {} : { stageViews }),
-    ...(prLines === undefined ? {} : { prLines }),
-  };
-}
-
 export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   const startRefusal = startRefusalOf(c);
@@ -302,55 +267,6 @@ export function recordOf(c: WiringContext, slot: string): SlotRecord | undefined
 
 export function runFilesFor(c: WiringContext): RunFiles {
   return runFilesOf(c.deps.files.runs);
-}
-
-interface RunPatch {
-  readonly worktree?: WorktreeRecord;
-  readonly rounds?: number;
-  readonly progressMarks?: readonly string[];
-  readonly inputRepeated?: boolean;
-}
-
-function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, StateError> {
-  return (patch) =>
-    map(
-      patchSlot(c.cell, slot, (record) => ({
-        ...record,
-        run:
-          record.run === null
-            ? null
-            : {
-                ...record.run,
-                ...(patch.worktree === undefined ? {} : { worktree: patch.worktree }),
-                ...(patch.rounds === undefined ? {} : { rounds: patch.rounds }),
-                ...(patch.progressMarks === undefined
-                  ? {}
-                  : {
-                      progressMarks: patch.progressMarks,
-                      inputRepeated: patch.inputRepeated === true,
-                    }),
-              },
-      })),
-      () => undefined,
-    );
-}
-
-function waitNoted(
-  c: WiringContext,
-  slot: string,
-): (waitMs: number, runMs: number) => Op<void, StateError> {
-  return (waitMs, runMs) => {
-    const to = c.deps.clock.now() - runMs;
-    const wait = { from: to - waitMs, to };
-    return map(
-      patchSlot(c.cell, slot, (record) =>
-        record.run === null
-          ? record
-          : { ...record, run: timed(record.run, withWait(record.run.timing, wait)) },
-      ),
-      () => undefined,
-    );
-  };
 }
 
 export function privateDirOf(c: WiringContext, runID: string): string {
