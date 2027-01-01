@@ -9,7 +9,15 @@ export interface Sent {
   readonly entries: ReadEntries;
 }
 
+export interface RecordEntry {
+  readonly updatedAt: string;
+  readonly pullUpdatedAt: string;
+  readonly stage: string;
+  readonly since: number | null;
+  readonly label: string;
+}
 export interface HealStore {
+  readonly records?: Readonly<Record<string, RecordEntry>>;
   readonly version: 1;
   readonly facts: Readonly<Record<string, IssueRecord>>;
   readonly sent: Sent | null;

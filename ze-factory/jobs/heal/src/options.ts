@@ -2,6 +2,7 @@ import { isRecord } from '@better-effect/kernel/guards';
 import type { JSONValue } from '@better-effect/zf-model';
 
 export interface HealOptions {
+  readonly sendsLabelDiffers?: boolean;
   readonly runsInStage: number;
   readonly weeklyPart: boolean;
 }

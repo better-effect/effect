@@ -12,6 +12,7 @@ export type HealSign =
   | 'two-states'
   | 'two-stage-labels'
   | 'marker-missing'
+  | 'label-differs'
   | 'closed-issue-open-pr'
   | 'unknown-stage'
   | 'lone-claim-ref';
@@ -122,45 +123,46 @@ export function longClaimOf(facts: IssueFacts): ClaimHit | undefined {
   return { issue: number, stage: stagesOf(labels)[0] ?? '', since: claim.since, head: claim.head };
 }
 
-const SIGNS: Readonly<Record<Exclude<HealSign, 'closed-issue-open-pr'>, SignOf>> = Object.freeze({
-  'too-many-runs': (facts, options) => {
-    const loop = runLoopOf(facts, options);
-    if (loop === undefined) return undefined;
-    const { stage, count } = loop;
-    const step = stepOf((count - 1) / options.runsInStage);
-    return { stage, step, facts: `${String(count)} runs in ${stage}` };
-  },
-  escalation: ({ askedAt }) => (askedAt === '' ? undefined : { facts: `asked ${askedAt}` }),
-  'repeated-failure': (facts) => {
-    const loop = loopIn(failedRuns(facts), REPEATS);
-    if (loop === undefined) return undefined;
-    return { stage: loop.stage, facts: `${String(loop.count)} failed in ${loop.stage}` };
-  },
-  'expired-claims': ({ releases, now }) => {
-    const count = releases.filter((at) => Date.parse(at) >= now - 7 * DAY_MS).length;
-    return count < EXPIRIES ? undefined : { facts: `${String(count)} claims expired` };
-  },
-  'two-states': twoStates,
-  'two-stage-labels': ({ labels }) => {
-    const stages = stagesOf(labels).toSorted();
-    return stages.length > 1 ? { facts: stages.join(', ') } : undefined;
-  },
-  'marker-missing': ({ labels, markers, old }) => {
-    const [stage = '', ...others] = stagesOf(labels);
-    const wanted = MARKERS_OF[stage];
-    if (old || others.length > 0 || wanted === undefined) return undefined;
-    if (markers.some((key) => wanted.includes(key))) return undefined;
-    return { facts: `${stage} has no marker` };
-  },
-  'unknown-stage': ({ labels }) => {
-    const unknown = stagesOf(labels).filter((stage) => !isStage(stage) && stage !== APPROVAL);
-    return unknown.length === 0 ? undefined : { facts: unknown.join(', ') };
-  },
-  'lone-claim-ref': ({ loneStages }) =>
-    loneStages.length === 0
-      ? undefined
-      : { facts: `claim ref with no marker: ${loneStages.join(', ')}` },
-});
+const SIGNS: Readonly<Record<Exclude<HealSign, 'closed-issue-open-pr' | 'label-differs'>, SignOf>> =
+  Object.freeze({
+    'too-many-runs': (facts, options) => {
+      const loop = runLoopOf(facts, options);
+      if (loop === undefined) return undefined;
+      const { stage, count } = loop;
+      const step = stepOf((count - 1) / options.runsInStage);
+      return { stage, step, facts: `${String(count)} runs in ${stage}` };
+    },
+    escalation: ({ askedAt }) => (askedAt === '' ? undefined : { facts: `asked ${askedAt}` }),
+    'repeated-failure': (facts) => {
+      const loop = loopIn(failedRuns(facts), REPEATS);
+      if (loop === undefined) return undefined;
+      return { stage: loop.stage, facts: `${String(loop.count)} failed in ${loop.stage}` };
+    },
+    'expired-claims': ({ releases, now }) => {
+      const count = releases.filter((at) => Date.parse(at) >= now - 7 * DAY_MS).length;
+      return count < EXPIRIES ? undefined : { facts: `${String(count)} claims expired` };
+    },
+    'two-states': twoStates,
+    'two-stage-labels': ({ labels }) => {
+      const stages = stagesOf(labels).toSorted();
+      return stages.length > 1 ? { facts: stages.join(', ') } : undefined;
+    },
+    'marker-missing': ({ labels, markers, old }) => {
+      const [stage = '', ...others] = stagesOf(labels);
+      const wanted = MARKERS_OF[stage];
+      if (old || others.length > 0 || wanted === undefined) return undefined;
+      if (markers.some((key) => wanted.includes(key))) return undefined;
+      return { facts: `${stage} has no marker` };
+    },
+    'unknown-stage': ({ labels }) => {
+      const unknown = stagesOf(labels).filter((stage) => !isStage(stage) && stage !== APPROVAL);
+      return unknown.length === 0 ? undefined : { facts: unknown.join(', ') };
+    },
+    'lone-claim-ref': ({ loneStages }) =>
+      loneStages.length === 0
+        ? undefined
+        : { facts: `claim ref with no marker: ${loneStages.join(', ')}` },
+  });
 
 const isSign = (name: string): name is keyof typeof SIGNS => Object.hasOwn(SIGNS, name);
 
