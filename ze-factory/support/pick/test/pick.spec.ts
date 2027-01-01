@@ -24,14 +24,9 @@ import {
 } from '../src/index.ts';
 import { isConflicted } from '../src/model.ts';
 import { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from '../src/author-trust.ts';
-import {
-  COMMENT_FIELDS,
-  loadBoard,
-  PULL_FIELDS,
-  toPull,
-  trackerDetails,
-  withSignals,
-} from '../src/tracker.ts';
+import { loadBoard, trackerDetails } from '../src/tracker.ts';
+import { COMMENT_FIELDS, PULL_FIELDS, toPull } from '../src/tracker-rows.ts';
+import { withSignals } from '../src/pull-signals.ts';
 import { BOARD_MAX_AGE } from '../src/cache.ts';
 import { PickError } from '../src/gh-support.ts';
 import type {
@@ -515,7 +510,9 @@ describe('pick', () => {
     expect(await readConflict(failed.cache)).toBe(false);
     expect(failed.call.key).toBe(cachedKey);
   });
+});
 
+describe('pick options and tracker reads', () => {
   it('[PK-12] reads a --states list as one comma word or as several words, as Nx passes it', async () => {
     const base = ['--worker', 'worker-1', '--model', 'claude-sonnet-5-5'];
     const listed = [issue(1, ['stage:red']), issue(2, ['stage:green']), issue(3, ['stage:plan'])];
