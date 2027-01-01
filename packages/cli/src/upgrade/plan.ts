@@ -185,27 +185,41 @@ function generatedOf(generated: MigrationReport['generated']): PlanOutput['gener
   return policies === undefined ? paths : { ...paths, policies };
 }
 
-function count(value: unknown, field: string): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-    throw new TypeError(`Invalid report count: ${field}`);
-  }
-  return value;
+function validCount(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function countsOf<T extends string>(
-  source: Readonly<Record<T, number>>,
+  source: unknown,
   fields: readonly T[],
-  label: string,
-): Readonly<Record<T, number>> {
-  const counts = {} as Record<T, number>;
-  for (const field of fields) counts[field] = count(source[field], `${label}.${field}`);
-  return counts;
+): Readonly<Record<T, number>> | undefined {
+  if (!isRecord(source)) return undefined;
+  const counts: Partial<Record<T, number>> = {};
+  for (const field of fields) {
+    const value = validCount(source[field]);
+    if (value === undefined) return undefined;
+    counts[field] = value;
+  }
+  const complete: Record<T, number> = {};
+  for (const field of fields) {
+    const value = counts[field];
+    if (value === undefined) return undefined;
+    complete[field] = value;
+  }
+  return complete;
 }
 
-function groupCountsOf(source: Readonly<Record<string, number>>): Readonly<Record<string, number>> {
+function groupCountsOf(source: unknown): Readonly<Record<string, number>> | undefined {
+  if (!isRecord(source)) return undefined;
   const counts: Record<string, number> = {};
-  for (const [field, value] of Object.entries(source)) {
-    counts[field] = count(value, `groups.${field}`);
+  for (const [field, raw] of Object.entries(source)) {
+    const value = validCount(raw);
+    if (value === undefined) return undefined;
+    counts[field] = value;
   }
   return counts;
 }
@@ -214,11 +228,13 @@ function outputOf(
   files: readonly PlanFile[],
   report: MigrationReport,
   notes: readonly string[],
-): PlanOutput {
+): PlanOutput | PlanResult {
   const summary = report.summary;
-  const total = count(summary.sites, 'sites');
-  const byOutcome = countsOf(summary.byOutcome, OUTCOMES, 'byOutcome');
+  const total = validCount(summary.sites);
+  const byOutcome = countsOf(summary.byOutcome, OUTCOMES);
   const groups = groupCountsOf(summary.byGroup);
+  if (total === undefined || byOutcome === undefined || groups === undefined)
+    return missingReport();
   const generated = generatedOf(report.generated);
   return {
     files,
@@ -231,6 +247,10 @@ function outputOf(
     generated,
     notes,
   };
+}
+
+function isPlanOutput(value: PlanOutput | PlanResult): value is PlanOutput {
+  return !('exitCode' in value);
 }
 
 function changesGitignore(files: readonly PlanFile[]): boolean {
@@ -373,7 +393,9 @@ const previewOf = (
     checkSignal(signal);
     const files = changedRows(before, after, siteCounts(report));
     const notes = planNotes(workspace.notes, files, hasConfig);
-    return { exitCode: ExitCode.OK, text: renderPlan(format, outputOf(files, report, notes)) };
+    const output = outputOf(files, report, notes);
+    if (!isPlanOutput(output)) return output;
+    return { exitCode: ExitCode.OK, text: renderPlan(format, output) };
   });
 
 function missingReport(): PlanResult {
@@ -420,23 +442,37 @@ export const runPlan = (
   context?: RunContext,
 ): Op<PlanResult> =>
   op('runPlan')(async (ctx): Promise<PlanResult> => {
-    let signal: AbortSignal | undefined;
-    const settled = await ctx.use(
+    const snapshot = await ctx.use(
       settle(
-        op('settlePlanWorkspace')(async (inner): Promise<PlanResult> => {
-          signal = context?.signal;
+        op('snapshotPlanInputs')(() => {
+          const signal = context?.signal;
           const clock = context?.clock;
-          const fields: Record<string, unknown> = {};
-          if (context !== undefined) {
-            for (const key of Object.keys(context)) {
-              if (key !== 'signal' && key !== 'clock') fields[key] = Reflect.get(context, key);
-            }
-          }
-          const savedContext =
-            context === undefined ? undefined : ({ ...fields, signal, clock } as RunContext);
+          const savedContext: RunContext | undefined =
+            context === undefined
+              ? undefined
+              : {
+                  signal,
+                  clock,
+                  random: context.random,
+                  attempt: context.attempt,
+                  waitUntil: context.waitUntil,
+                  shutdown: context.shutdown,
+                  detachGraceMs: context.detachGraceMs,
+                  runHook: context.runHook,
+                };
           const snapshot = { ...options };
           const stages = { ...snapshot.stages };
           const saved = { ...snapshot, stages };
+          return { signal, savedContext, saved };
+        }),
+      ),
+    );
+    if (snapshot.kind !== 'ok') return copyFailure(undefined, causeOf(snapshot));
+    const { signal, savedContext, saved } = snapshot.value;
+    checkSignal(signal);
+    const settled = await ctx.use(
+      settle(
+        op('settlePlanWorkspace')(async (inner): Promise<PlanResult> => {
           checkSignal(signal);
           const workspace = await acquirePlanWorkspace(saved.cwd, ports, savedContext);
           await using ownedWorkspace = workspace;
