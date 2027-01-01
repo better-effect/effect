@@ -92,6 +92,25 @@ function totalOf(view: unknown): UnknownRecord {
   return isRecord(total) ? total : {};
 }
 
+function costOnlyTrace(): string {
+  const attributes = [
+    { key: 'session.id', value: { stringValue: 'ses_o2' } },
+    { key: 'gen_ai.request.model', value: { stringValue: 'claude-sonnet-5-5' } },
+    { key: 'opencode.usage.cost_usd', value: { doubleValue: 0.05 } },
+  ];
+  const spans = [
+    {
+      name: 'LLM.stream',
+      startTimeUnixNano: '1797413756000000000',
+      endTimeUnixNano: '1797413760000000000',
+      attributes,
+    },
+  ];
+  const service = { key: 'service.name', value: { stringValue: 'opencode' } };
+  const resourceSpans = [{ resource: { attributes: [service] }, scopeSpans: [{ spans }] }];
+  return `${JSON.stringify({ resourceSpans })}\n`;
+}
+
 describe('[worker-report-cost] the cost view of each issue at the API list price', () => {
   let directory = '';
   const claims = readFileSync(path.join(COST_FIXTURES, 'claims.jsonl'), 'utf8');
@@ -316,6 +335,101 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
     const view = await viewOf();
     expect(isRecord(view) ? view['noTokens'] : undefined).toStrictEqual(['grok']);
     expect((await textOutcome()).text).toContain('no tokens: grok');
+  });
+
+  it('[WRC-17] names a harness whose calls report a cost and no tokens, and keeps its session in its row with no cost', async () => {
+    const traces = path.join(directory, 'traces.jsonl');
+    writeFileSync(traces, costOnlyTrace());
+    utimesSync(traces, NOW / 1000, NOW / 1000);
+    const report = await outcomeOf(runReport(['--json']));
+    expect(report.code).toBe(EXIT_PASS);
+    const view: unknown = JSON.parse(report.text);
+    expect(rowOf(view, 'not linked')).toMatchObject({
+      sessions: 3,
+      harnesses: { claude: 1, codex: 1, opencode: 1 },
+      tokensIn: 5100,
+      tokensCached: 20_000,
+      tokensOut: 150,
+    });
+    expect(rowOf(view, 'not linked')['cost']).toBeCloseTo(0.0054 + 0.00055, 6);
+    expect(isRecord(view) ? view['noTokens'] : undefined).toStrictEqual(['opencode', 'grok']);
+    const text = (await outcomeOf(runReport([]))).text;
+    expect(text).toContain('no tokens: opencode, grok (the total is not complete)');
+  });
+
+  it('[WRC-18] [regression] keeps a harness with a positive input, cached or output count off the list, also beside a call that reports only a cost', () => {
+    const call = { sessionID: 's', time: NOW, model: 'gpt-6-luna', cost: 0.05 };
+    const none = { tokensIn: 0, tokensCached: 0, tokensOut: 0 };
+    const view = costView({
+      harnesses: ['input', 'cached', 'output', 'mixed'],
+      usage: [
+        { ...call, ...none, harness: 'input', tokensIn: 1 },
+        { ...call, ...none, harness: 'cached', tokensCached: 1 },
+        { ...call, ...none, harness: 'output', tokensOut: 1 },
+        { ...call, ...none, harness: 'mixed' },
+        { ...call, ...none, harness: 'mixed', tokensOut: 1 },
+      ],
+      slots: new Map(),
+      windows: [],
+      pulls: new Map(),
+      prices: table(),
+    });
+    expect(view.noTokens).toStrictEqual([]);
+  });
+
+  it('[WRC-19] [regression] takes the total and the warning from the same read of a usage list that changes between reads', () => {
+    const call = {
+      harness: 'opencode',
+      sessionID: 's',
+      time: NOW,
+      model: 'gpt-6-luna',
+      tokensCached: 0,
+      tokensOut: 0,
+      cost: 0.05,
+    };
+    let reads = 0;
+    const view = costView({
+      harnesses: ['opencode'],
+      get usage() {
+        reads += 1;
+        return [{ ...call, tokensIn: reads === 1 ? 1 : 0 }];
+      },
+      slots: new Map(),
+      windows: [],
+      pulls: new Map(),
+      prices: table(),
+    });
+    expect(view.total.tokensIn).toBe(1);
+    expect(view.noTokens).toStrictEqual([]);
+  });
+
+  it('[WRC-21] reads a count that changes between reads once, so that the total, the price and the warning agree', () => {
+    let reads = 0;
+    const view = costView({
+      harnesses: ['opencode'],
+      usage: [
+        {
+          harness: 'opencode',
+          sessionID: 's',
+          time: NOW,
+          model: 'gpt-6-luna',
+          get tokensIn() {
+            reads += 1;
+            return reads === 1 ? 100_000 : 0;
+          },
+          tokensCached: 0,
+          tokensOut: 0,
+          cost: 0,
+        },
+      ],
+      slots: new Map(),
+      windows: [],
+      pulls: new Map(),
+      prices: table(),
+    });
+    expect(view.total.tokensIn).toBe(100_000);
+    expect(view.total.cost).toBeCloseTo(0.01, 9);
+    expect(view.noTokens).toStrictEqual([]);
   });
 
   it('[WRC-06] covers a Claude session that reports a cost and is priced by the table, a Codex session priced by the table, a model with no price and a session with no link', async () => {
