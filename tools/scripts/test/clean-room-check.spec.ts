@@ -101,7 +101,7 @@ describe('clean-room-check', () => {
     const result = await run({ ...layout, upstream });
     expect(result).toStrictEqual({
       code: 2,
-      text: `CleanRoomError: ENAMETOOLONG: name too long, stat '${upstream}'`,
+      text: `CleanRoomError: ENAMETOOLONG: name too long, stat '${path.dirname(upstream)}'`,
     });
   });
 
@@ -126,7 +126,7 @@ describe('clean-room-check', () => {
       const result = await run({ ...layout, upstream });
       expect(result).toStrictEqual({
         code: 2,
-        text: `CleanRoomError: EACCES: permission denied, stat '${upstream}'`,
+        text: `CleanRoomError: EACCES: permission denied, stat '${path.dirname(upstream)}'`,
       });
     } finally {
       chmodSync(ancestor, 0o700);
