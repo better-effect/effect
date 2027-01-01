@@ -1,11 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv, env } from 'node:process';
-import { panic } from '@better-effect/core';
+import { panic, settleSync } from '@better-effect/core';
 import { gitSync } from '@better-effect/tools-io/git';
 import { EXIT_SETUP } from '@better-effect/tools-changed-files/exit-codes';
 import { BASE_FLAG, baseOf, touchedGate } from '@better-effect/tools-changed-files/touched-gate';
-import { checkVocabulary } from './airlocks/vocabulary-io.ts';
 import { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
 import { findBanned, formatFinding } from './vocabulary-match.ts';
 import {
@@ -14,44 +13,13 @@ import {
   G4_ISSUE,
   TABLE_FILE,
   VOCABULARY_FILE,
+  VocabularyError,
   fail,
 } from './vocabulary-model.ts';
 import type { Occurrence, Vocabulary } from './vocabulary-model.ts';
 import { parseVocabulary } from './vocabulary-parse.ts';
 import { specOccurrences, surfaceOccurrences } from './vocabulary-surface.ts';
 import { checkG4, renderTable } from './vocabulary-table.ts';
-
-export {
-  CODE_FENCES,
-  DECISION_ID,
-  DEFAULT_WHERE,
-  G4_FILE,
-  G4_HEADING,
-  G4_ISSUE,
-  G4_SETTINGS,
-  PACKAGE_PREFIX,
-  REVIEW_ONLY,
-  SCOPE_KINDS,
-  SOURCE_CONDITION,
-  SPEC_FOLDER,
-  SURFACE_SOURCE,
-  TABLE_FILE,
-  VOCABULARY_FILE,
-  VocabularyError,
-} from './vocabulary-model.ts';
-export type {
-  Finding,
-  Occurrence,
-  Scope,
-  ScopeKind,
-  Vocabulary,
-  VocabularyEntry,
-} from './vocabulary-model.ts';
-export { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
-export { findBanned, formatFinding } from './vocabulary-match.ts';
-export { parseVocabulary } from './vocabulary-parse.ts';
-export { specOccurrences, surfaceOccurrences } from './vocabulary-surface.ts';
-export { checkG4, renderTable } from './vocabulary-table.ts';
 
 const LLMS_FILE = /(^|\/)llms[^/]*\.txt$/u;
 const DOC_FILE = /^docs\/.*\.md$/u;
@@ -159,13 +127,13 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     console.error(`unknown option: ${unknown.join(' ')}`);
     return Promise.resolve(2);
   }
-  const done = checkVocabulary(() => execute(args, cwd));
-  if (done.kind === 'failure') {
-    console.error(done.error.message);
+  const done = settleSync(() => execute(args, cwd));
+  if (done.kind === 'ok') return Promise.resolve(done.value);
+  if (done.defect instanceof VocabularyError) {
+    console.error(done.defect.message);
     return Promise.resolve(2);
   }
-  if (done.kind === 'defect') return panic(done.defect);
-  return Promise.resolve(done.value);
+  return panic(done.defect);
 }
 
 if (argv[1] === import.meta.filename) {
