@@ -31,6 +31,7 @@ export const CLEAN_ROOM_FORMATS: readonly string[] = Object.freeze([
   'typescript',
   'tsx',
   'javascript',
+  'markdown',
 ]);
 
 const CLEAN_ROOM_EXTENSIONS: readonly string[] = Object.freeze([
@@ -43,6 +44,8 @@ const CLEAN_ROOM_EXTENSIONS: readonly string[] = Object.freeze([
   'mjs',
   'cjs',
 ]);
+
+const CLEAN_ROOM_MARKDOWN_EXTENSIONS: readonly string[] = Object.freeze(['md']);
 
 export const JSCPD_CONFIG = 'clean-room-jscpd.json';
 
@@ -159,8 +162,14 @@ const scanClones = (scan: Scan): Op<readonly CrossClone[], CleanRoomError> =>
       configFile,
       JSON.stringify({
         ...(isRecord(shared.value) ? shared.value : {}),
-        format: [scan.format],
-        formatsExts: { [scan.format]: CLEAN_ROOM_EXTENSIONS },
+        format: scan.format === 'markdown' ? ['markdown', 'typescript'] : [scan.format],
+        formatsExts:
+          scan.format === 'markdown'
+            ? {
+                markdown: CLEAN_ROOM_MARKDOWN_EXTENSIONS,
+                typescript: CLEAN_ROOM_EXTENSIONS,
+              }
+            : { [scan.format]: CLEAN_ROOM_EXTENSIONS },
         minTokens: scan.size.minTokens,
         minLines: scan.size.minLines,
         output: scan.dir,
