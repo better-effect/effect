@@ -74,6 +74,12 @@ function dependencyRow(row: unknown): Readonly<Record<string, unknown>> | undefi
   return { labels, number: row['number'], state: row['state'] };
 }
 
+function blockerRow(row: unknown): Readonly<Record<string, unknown>> | undefined {
+  const fields = dependencyRow(row);
+  if (!fields || !isRecord(row)) return undefined;
+  return { ...fields, closedAt: row['closed_at'] ?? null };
+}
+
 function shapedRows(
   shape: (row: unknown) => Readonly<Record<string, unknown>> | undefined,
 ): Project {
@@ -87,6 +93,7 @@ function shapedRows(
 
 const SHAPED: ReadonlyMap<string, Project> = new Map([
   [COMMENT_ROW, commentRow],
+  [BLOCKER_ROWS, shapedRows(blockerRow)],
   [DEPENDENCY_ROWS, shapedRows(dependencyRow)],
   [EVENT_ROWS, shapedRows(eventRow)],
 ]);

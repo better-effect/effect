@@ -13,10 +13,9 @@ import { BODY_FILE } from './gh-tools.ts';
 import type { GhRun } from './gh-tools.ts';
 import { unreadable } from './tracker-decode.ts';
 
-export { HELD_COMMENTS, heldItemOf, heldItemsOf } from './held-decode.ts';
 export const NODE_IDS_LIMIT = 20_000;
 const ITEM_FIELDS = `number fullDatabaseId url title body createdAt labels(first:50){totalCount nodes{name}} assignees(first:20){totalCount nodes{login}} comments(last:${String(HELD_COMMENTS)}){${COMMENT_FIELDS}}`;
-const BLOCKER_FIELDS = ` blockedBy(first:${String(HELD_BLOCKERS)}){totalCount nodes{number state labels(first:20){totalCount nodes{name}}}}`;
+const BLOCKER_FIELDS = ` blockedBy(first:${String(HELD_BLOCKERS)}){totalCount nodes{number state closedAt labels(first:20){totalCount nodes{name}}}}`;
 const EDIT_MUTATION =
   'mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body}){issueComment{id}}}';
 

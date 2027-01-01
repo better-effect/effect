@@ -1,10 +1,68 @@
-import { notImplemented } from '@better-effect/kernel';
-import type { TrackerComment } from '@better-effect/zf-model';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { JobPassPorts } from '@better-effect/zf-job-contract';
+import { DAY_MS, MINUTE_MS, attempt, isoOf } from '@better-effect/zf-model';
+import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
+import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
+import type { StartLineFields } from '@better-effect/zf-process-rules';
+import { minuteOf } from './queue-body.ts';
+import type { QueueNotice } from './queue-body.ts';
+
+const SILENT_MS = 30 * MINUTE_MS;
+const REMEMBER_MS = 7 * DAY_MS;
+const HEADING = 'A runner is silent';
 export interface SilentMachine {
   readonly machine: string;
   readonly since: number;
 }
-export const silentMachinesOf: (
+
+function newestStarts(comments: readonly TrackerComment[]): ReadonlyMap<string, StartLineFields> {
+  const latest = new Map<string, StartLineFields>();
+  const ended = new Set<string>();
+  for (const c of comments) {
+    if (!c.trusted) continue;
+    const end = parseEndLine(c.body);
+    if (end && end.reason !== 'crash') ended.add(end.startId);
+    const start = parseStartLine(c.body);
+    if (!start) continue;
+    const name = `${start.login}/${start.machine}`;
+    const old = latest.get(name);
+    if (!old || Date.parse(start.at) > Date.parse(old.at)) latest.set(name, start);
+  }
+  for (const [name, start] of latest) if (ended.has(start.startId)) latest.delete(name);
+  return latest;
+}
+export function silentMachinesOf(
   comments: readonly TrackerComment[],
   now: number,
-) => readonly SilentMachine[] = notImplemented;
+): readonly SilentMachine[] {
+  const machines: SilentMachine[] = [];
+  for (const [machine, start] of newestStarts(comments)) {
+    const since = Math.max(Date.parse(start.at), Date.parse(start.beat ?? start.at));
+    if (now - since > SILENT_MS && now - since < REMEMBER_MS) machines.push({ machine, since });
+  }
+  return machines.toSorted((a, b) =>
+    a.since === b.since ? a.machine.localeCompare(b.machine) : a.since - b.since,
+  );
+}
+function logsOf({ tracker, clock }: JobPassPorts): Op<readonly TrackerComment[], TrackerError> {
+  return op<{ errors: TrackerError }>('questions-logs')(async (ctx) => {
+    const since = isoOf(clock.now() - REMEMBER_MS);
+    const logs = await ctx.use(tracker.issuesWithLabel('kind:sweep-log', since));
+    const notes: TrackerComment[] = [];
+    for (const log of logs) notes.push(...(await ctx.use(tracker.comments(log.number, since))));
+    return notes;
+  });
+}
+export function silentNotice(ports: JobPassPorts): Op<QueueNotice> {
+  return op('questions-silent')(async (ctx) => {
+    const logs = await ctx.use(attempt(logsOf(ports)));
+    if (logs.kind !== 'ok')
+      return { heading: HEADING, lines: ['Not read in this pass: sweep log.'] };
+    const lines = silentMachinesOf(logs.value, ports.clock.now()).map(
+      ({ machine, since }) =>
+        `- The runner on \`${machine.replaceAll('`', '')}\` gave its last sign on ${minuteOf(since)} and did not say that it stops. Start it again. While it is off, its workers take no review and no vote.`,
+    );
+    return { heading: HEADING, lines };
+  });
+}

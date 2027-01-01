@@ -1,15 +1,9 @@
+import { blockReason } from './block-rule.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  AUTHOR_STATES,
-  baseState,
-  repairRank,
-  DECISION_LABEL,
-  isModelDecision,
-  OWN_HINT,
-} from './model.ts';
+import { baseState, repairRank, OWN_HINT } from './model.ts';
 import { vendorOf } from './vendors.ts';
-import type { Blocker, Candidate, Details, Pick, PickTrace, Worker } from './model.ts';
+import type { Candidate, Details, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
 import { AUTHOR_MARKERS, approvedOpen, verdictAfter, withdrawnAfter } from './approved-open.ts';
 import { REVIEW_CATEGORIES, stageOf } from './categories.ts';
@@ -122,21 +116,11 @@ export function conflictFirst(
   });
 }
 
-export function blockReason(candidate: Candidate, found: readonly Blocker[]): string | undefined {
-  const open = found.filter((blocker) => blocker.open && !isModelDecision(blocker));
-  if (!AUTHOR_STATES.includes(candidate.state)) {
-    return open.length > 0 ? 'Open dependencies prevent review or decision' : undefined;
-  }
-  return open.some((blocker) => !blocker.labels.includes(DECISION_LABEL))
-    ? 'Open dependency other than a decision'
-    : undefined;
-}
-
 function blockedNow(candidate: Candidate, details: Details): Op<string | undefined> {
   return op('blocked-now')(async (ctx) => {
     if (details.confirmBlockers === undefined) return undefined;
     const found = await ctx.use(details.confirmBlockers(candidate.issue.number));
-    return found === undefined ? undefined : blockReason(candidate, found);
+    return found === undefined ? undefined : blockReason(candidate.state, found);
   });
 }
 

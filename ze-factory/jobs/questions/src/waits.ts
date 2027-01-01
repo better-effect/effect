@@ -143,9 +143,9 @@ function replyTo(facts: QuestionFacts, ask: AskFacts): ReplyFacts | undefined {
 }
 const namedText = ({ id, issue }: NamedQuestion): string => `waits for Q${id} on #${issue}`;
 
-function lineTitle({ title }: Pick<BoardIssue, 'title'>): string {
+export function lineTitle({ title }: Pick<BoardIssue, 'title'>): string {
   const plain = plainText(title, title.length);
-  return plain.length <= TITLE_MAX ? plain : `${plain.slice(0, TITLE_MAX - 3)}...`;
+  return plain.length <= TITLE_MAX ? plain : `${plain.slice(0, TITLE_MAX - 3).toWellFormed()}...`;
 }
 
 function askText(issue: BoardIssue, { kind, title, waitsFor }: AskFacts): string {
