@@ -1,0 +1,3 @@
+packages/cli/test/upgrade-abort.spec.ts:259 be/duplicate-test-id [UPAB-2066-1] also names the case at packages/cli/test/upgrade-abort.spec.ts:241. Give this case [UPAB-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses
+packages/cli/test/upgrade-lint-config-oxlint.spec.ts:111 be/duplicate-test-id [OXP-04] also names the case at packages/cli/test/upgrade-lint-config-oxlint.spec.ts:96. Give this case [OXP-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses
+[ELIFECYCLE] Command failed with exit code 1.

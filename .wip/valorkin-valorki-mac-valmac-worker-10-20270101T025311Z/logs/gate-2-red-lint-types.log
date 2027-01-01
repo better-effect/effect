@@ -1,0 +1,139 @@
+
+ NX   Running targets lint, typecheck, build for 7 projects and 44 tasks they depend on:
+
+- cli
+- lint
+- tools-behaviour-coverage
+- tools-lint-config
+- tools-lint-rules
+- tools-repo-checks
+- tools
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run lint:lint  [existing outputs match the cache, left as is]
+✔  nx run core:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run tools-entry:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run sync:typecheck  [local cache]
+✔  nx run tools-global-changes:typecheck  [local cache]
+✔  nx run tools-lint-parity:typecheck  [local cache]
+✔  nx run tools-test-support:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run test:typecheck  [local cache]
+✔  nx run sql-pg:typecheck  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run schema:typecheck  [local cache]
+✔  nx run tools-io:typecheck  [local cache]
+✔  nx run schedule:typecheck  [local cache]
+✔  nx run cache:typecheck  [local cache]
+✔  nx run sql-pg:build  [local cache]
+✔  nx run zf-model:typecheck  [local cache]
+✔  nx run tools-pick:typecheck  [local cache]
+✔  nx run tools-changed-files:typecheck  [local cache]
+✔  nx run zf-ports:typecheck  [local cache]
+✔  nx run zf-eligibility:typecheck  [local cache]
+✔  nx run tools-process-docs:typecheck  [local cache]
+✔  nx run tools-plan-readers:typecheck  [local cache]
+✔  nx run zf-session-host-contract:typecheck  [local cache]
+✔  nx run zf-testkit:typecheck  [local cache]
+✔  nx run zf-process-rules:typecheck  [local cache]
+✔  nx run zf-state:typecheck  [local cache]
+✔  nx run zf-gates:typecheck  [local cache]
+✔  nx run zf-claims:typecheck  [local cache]
+✔  nx run zf-worktrees:typecheck  [local cache]
+✔  nx run tools-lint-config:typecheck
+✔  nx run tools-hooks:typecheck
+✔  nx run tools-new-package:typecheck
+
+> nx run cli:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/cli --emitDeclarationOnly
+
+packages/cli/test/upgrade-lint-config-presets.spec.ts(303,9): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number | bigint'.
+  Type 'undefined' is not assignable to type 'number | bigint'.
+packages/cli/test/upgrade-lint-config-presets.spec.ts(306,9): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number | bigint'.
+  Type 'undefined' is not assignable to type 'number | bigint'.
+packages/cli/test/upgrade-lint-config-presets.spec.ts(447,31): error TS4111: Property 'dependencies' comes from an index signature, so it must be accessed with ['dependencies'].
+packages/cli/test/upgrade-lint-config-presets.spec.ts(448,31): error TS4111: Property 'dependencies' comes from an index signature, so it must be accessed with ['dependencies'].
+packages/cli/test/upgrade-lint-config-presets.spec.ts(643,37): error TS18048: 'a' is possibly 'undefined'.
+packages/cli/test/upgrade-lint-config-presets.spec.ts(643,53): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+      Type 'undefined' is not assignable to type 'string'.
+Warning: command "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/cli --emitDeclarationOnly" exited with non-zero status code
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run tools-pr-size:typecheck
+✔  nx run tools-lint-rules:typecheck
+✔  nx run zf-work-order:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run tools-preflight:typecheck
+✔  nx run tools-plan-base-check:typecheck
+✔  nx run tools-doc-samples:typecheck
+✔  nx run tools-dependencies-migration:typecheck
+✔  nx run tools-clean-room:typecheck
+✔  nx run tools-package-check:typecheck
+✔  nx run tools-queue-verdict:typecheck
+✔  nx run tools-banned-words:typecheck
+
+> nx run tools-repo-checks:lint
+
+> oxlint packages/tools/repo-checks
+
+packages/tools/repo-checks/src/nx-run-args.ts:14:28: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/repo-checks/src/nx-run-args.ts:15:28: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/repo-checks/src/nx-run-args.ts:15:47: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/repo-checks/src/nx-run-args.ts:16:28: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/repo-checks/test/lint/internal-entry-repo.spec.ts:13:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+packages/tools/repo-checks/test/lint/no-clones-src.spec.ts:30:7: warning local(no-shared-copy): `isJSONObject` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+packages/tools/repo-checks/test/lint-config/repo-scopes.spec.ts:25:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+> eslint packages/tools/repo-checks
+
+Warning: command "eslint packages/tools/repo-checks" exited with non-zero status code
+> nx run tools-behaviour-coverage:lint
+
+> oxlint packages/tools/behaviour-coverage
+
+packages/tools/behaviour-coverage/src/ledger.ts:6:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+> eslint packages/tools/behaviour-coverage
+
+Warning: command "eslint packages/tools/behaviour-coverage" exited with non-zero status code
+> nx run tools:lint
+
+> oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+Warning: command "oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts" exited with non-zero status code
+> nx run cli:lint
+
+> oxlint packages/cli
+
+Warning: command "oxlint packages/cli" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck, build for 7 projects and 44 tasks they depend on failed
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- cli:build
+- tools-behaviour-coverage:typecheck
+- tools-repo-checks:typecheck
+- tools:typecheck
+
+Tasks stopped before they finished:
+
+- tools-repo-checks:lint
+- tools-behaviour-coverage:lint
+- tools:lint
+- cli:lint
+
+Failed tasks:
+
+- cli:typecheck
+
+Output of 49 successful tasks and 4 stopped tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      20.8s
+  Cache:             33/49 hit (67%)
+  Critical path:     11.1s (1 task)
+  Recoverable time:  9.7s (47% of the run)
