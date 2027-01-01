@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_REPOSITORY } from '@better-effect/zf-testkit';
+import { linkedBodyOf, showsClosing } from '../src/link.ts';
 import { factsOfRow, passOf, rig, summaryText, writesOf } from './support/rig.ts';
 import type { PullSeed, Rig } from './support/rig.ts';
 
@@ -247,5 +248,108 @@ describe('the closing line of a PR: unit tests generated from this BDD descripti
     expect(writesOf(r)).toStrictEqual([]);
     expect(factsOfRow(plan, 70)).toStrictEqual(['other-form', 'not-read']);
     expect(summaryText(plan)).toContain('1 not read');
+  });
+});
+describe('comments, example code and line endings in the PR body', () => {
+  it('[PCL-33] [regression] comment fragments around a closing line stay in the body (valid)', () => {
+    for (const body of [
+      'Text\nCloses #5 <!-- x -->',
+      'Text\nCloses #5 <!-- a\nb -->\nEnd',
+      'Text\n<!-- x -->Closes #5',
+      'Text\n<!-- a\nb -->Closes #5',
+      'Closes #5 <!-- x -->\nText',
+    ]) {
+      const moved = `Closes #5\n${body}`;
+      expect(linkedBodyOf(body, 5)).toBe(moved);
+      expect(linkedBodyOf(moved, 5)).toBe(moved);
+    }
+    expect(linkedBodyOf('Closes #5 <!-- a -->\nText\nCloses #5', 5)).toBe(
+      'Closes #5\nCloses #5 <!-- a -->\nText',
+    );
+    expect(linkedBodyOf('Text\nCloses #5\nRED-SHA: a <!--\nb -->', 5)).toBe(
+      'Closes #5\nText\nRED-SHA: a <!--\nb -->',
+    );
+    expect(linkedBodyOf('Text\nCloses #5\nRED-SHA: a <!-- x -->', 5)).toBe(
+      'Closes #5\nRED-SHA: a <!-- x -->\nText',
+    );
+    expect(linkedBodyOf('T\r\nCloses #5 <!-- x -->', 5)).toBe(
+      'Closes #5\r\nT\r\nCloses #5 <!-- x -->',
+    );
+    expect(showsClosing('Closes #5 <!-- x -->', 5)).toBe(true);
+  });
+  it('[PCL-34] a comment opener shown as code leaves the closing line visible (valid)', async () => {
+    for (const text of [
+      '<!--\n```\n-->',
+      'Example `span <!--\nend`\n',
+      'It reads `<!-- red-files` lines.\n',
+      '```\n<!--\n```',
+      '~~~html\n<!--\n~~~',
+      '``a ` <!--``',
+      '    <!--',
+      '\t<!--',
+    ]) {
+      const r = rig({
+        pulls: [{ number: 70, body: `${text}\nCloses #5` }],
+        issues: [{ number: 5 }],
+      });
+      await passOf(r);
+      expect(writesOf(r)).toStrictEqual([
+        { method: 'editPullBody', args: [70, `Closes #5\n${text}`] },
+      ]);
+    }
+  });
+  it('[PCL-35] a hidden example cannot trigger adoption, an update or a conflict return (invalid)', async () => {
+    for (const body of [
+      'intro ` unmatched\n<!-- `\nCloses #5\n-->',
+      'intro ` unmatched\n<!-- `\nCloses #5',
+      'Example `span <!--\nCloses #5\nend`',
+      'Text\n<!--\nCloses #5\n-->',
+      'Text\n<!--\nCloses #5',
+      '`<!--` <!--\nCloses #5\n-->',
+      '<!--\n```\n<!--\n```\nCloses #5\n-->',
+      '```\ncode\n```js\nCloses #5\n```',
+    ]) {
+      expect(showsClosing(body, 5)).toBe(false);
+      for (const labels of [[], ['stage:green'], ['stage:code-review']]) {
+        const r = rig({
+          pulls: [{ number: 70, body, behind: 51, conflict: labels.includes('stage:code-review') }],
+          issues: [{ number: 5, labels }],
+        });
+        await passOf(r);
+        expect(writesOf(r)).toStrictEqual([]);
+      }
+    }
+  });
+  it('[PCL-37] a hidden closing word cannot trigger a request to change the PR body (invalid)', async () => {
+    for (const body of [
+      'Text\n<!-- a template\nFixes #5\n-->',
+      '<!-- Closes #5. -->',
+      '<!--\nCloses #5',
+      'An unmatched ` then <!--\nCloses #5\n-->',
+    ]) {
+      const r = rig({ pulls: [{ number: 70, body }], issues: [{ number: 5, closed: true }] });
+      await passOf(r);
+      expect(writesOf(r)).toStrictEqual([]);
+    }
+  });
+  it('[PCL-36] a mixed body keeps each original separator on the remaining lines (valid)', () => {
+    expect(linkedBodyOf('a\r\nb\nCloses #5\nc\nd', 5)).toBe('Closes #5\na\r\nb\nc\nd');
+    expect(linkedBodyOf('a\nb\r\nc\nCloses #5', 5)).toBe('Closes #5\na\nb\r\nc');
+    expect(linkedBodyOf('a\nb\r\nc\nCloses #5\r\nRED-SHA: f', 5)).toBe(
+      'Closes #5\r\nRED-SHA: f\na\nb\r\nc',
+    );
+  });
+
+  it('[PCL-38] a fence inside a hidden closing example cannot cause a request or a different issue link', async () => {
+    for (const branch of ['topic', 'issue-6']) {
+      for (const body of ['<!--\n```\nCloses #5\n-->', '<!--\n```\n**Closes** #5\n-->']) {
+        const r = rig({
+          pulls: [{ number: 70, body, branch }],
+          issues: [{ number: 5 }, { number: 6 }],
+        });
+        await passOf(r);
+        expect(writesOf(r)).toStrictEqual([]);
+      }
+    }
   });
 });

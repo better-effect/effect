@@ -79,20 +79,31 @@ function swapStage(
   });
 }
 
+type ReturnResult = 'moved' | 'changed' | 'uncertain' | 'marked';
+
+function stillDue(facts: PullFacts, move: Move, fresh: PullFacts | undefined): fresh is PullFacts {
+  return fresh !== undefined && fresh.stage === facts.stage && sameMove(move, moveOf(fresh));
+}
+
 export function returnItem(
   ports: JobPassPorts,
   move: Move,
   facts: PullFacts,
-): Op<'moved' | 'changed', JobFault> {
-  return op<{ errors: JobFault }>('pr-care-return')(async (ctx): Promise<'moved' | 'changed'> => {
+): Op<ReturnResult, JobFault> {
+  return op<{ errors: JobFault }>('pr-care-return')(async (ctx): Promise<ReturnResult> => {
     const fresh = await ctx.use(freshFacts(ports, facts));
     const issue = facts.input.issue?.number;
-    if (fresh === undefined || issue === undefined) return 'changed';
-    if (fresh.stage !== facts.stage || !sameMove(move, moveOf(fresh))) return 'changed';
-    if (markerForHead(fresh, move.marker) === undefined) {
-      await ctx.use(ports.tracker.postComment(issue, markerTextOf(move, fresh)));
+    if (issue === undefined || !stillDue(facts, move, fresh)) return 'changed';
+    const missing = markerForHead(fresh, move.marker) === undefined;
+    if (missing) {
+      const posted = await ctx.use(
+        tried(ports.tracker.postComment(issue, markerTextOf(move, fresh))),
+      );
+      if (!posted.ok) return 'uncertain';
     }
     if (move.from === move.to) return 'moved';
-    return await ctx.use(swapStage(ports, issue, move, fresh));
+    const result = await ctx.use(tried(swapStage(ports, issue, move, fresh)));
+    if (!result.ok) return 'uncertain';
+    return result.value === 'changed' && missing ? 'marked' : result.value;
   });
 }
