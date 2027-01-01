@@ -163,12 +163,17 @@ export function parseStartLine(body: string): StartLineFields | undefined {
   const prefix = fields.get('prefix');
   const slots = slotsOf(fields.get('slots') ?? '');
   if (who === undefined || prefix === undefined || slots === undefined) return undefined;
+  const notes = words.filter(
+    (word) =>
+      word.startsWith('available=') || word.startsWith('allowed=') || word.startsWith('held='),
+  );
   const beat = fields.get('beat');
   const slotLines = parseSlotLines(body);
   return {
     ...who,
     prefix,
     slots,
+    ...(notes.length === 0 ? {} : { notes }),
     ...(beat !== undefined && !Number.isNaN(Date.parse(beat)) ? { beat } : {}),
     ...(slotLines.length > 0 ? { slotLines } : {}),
   };

@@ -48,3 +48,4 @@ export {
 } from './recover.ts';
 export type { PendingPorts, RecoverAction, RecoverPorts } from './recover.ts';
 export { isUncountedCause } from '@better-effect/zf-model';
+export { readySlotsOf } from './seat-room.ts';

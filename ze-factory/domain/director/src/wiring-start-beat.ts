@@ -1,3 +1,6 @@
+import { readySlotsOf } from '@better-effect/zf-claims';
+import { slotStatesOf } from '@better-effect/zf-sessions';
+import { poolPlanOf } from './pool-plan.ts';
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import { beatStartLine, followSweepLog, postStartLine } from '@better-effect/zf-team-log';
@@ -25,7 +28,18 @@ function factsOf(c: WiringContext, now: number): SlotFacts {
   };
 }
 
-function fieldsOf(c: WiringContext): StartLineFields | undefined {
+function stageNote(c: WiringContext, fields: StartLineFields): readonly string[] {
+  const allowed = slotStatesOf(poolPlanOf(c.plan).answer);
+  const global = c.plan.flags.states;
+  const entries = fields.slots.flatMap(({ slot }) => {
+    const own = allowed.get(slot);
+    const states =
+      own === undefined ? global : own.filter((s) => global === undefined || global.includes(s));
+    return states === undefined ? [] : [`${slot}:${states.join('|')}`];
+  });
+  return entries.length === 0 ? [] : [`allowed=${entries.join(',')}`];
+}
+function fieldsOf(c: WiringContext, now: number): StartLineFields | undefined {
   const { fields } = c.memory.startBeat;
   if (fields === undefined) return undefined;
   const { memory } = c;
@@ -35,7 +49,9 @@ function fieldsOf(c: WiringContext): StartLineFields | undefined {
     newerSelf: memory.newerSaidAt !== undefined,
     healFailed: memory.healFailedFor,
   });
-  return { ...fields, notes };
+  const available = readySlotsOf(c.cell.get(), poolPlanOf(c.plan).seats, now, c.plan.flags.once);
+  const capacity = `available=${available.size === 0 ? '-' : [...available].join(',')}`;
+  return { ...fields, notes: [...notes, ...stageNote(c, fields), capacity] };
 }
 
 export function startBeatStepsOf(
@@ -47,7 +63,7 @@ export function startBeatStepsOf(
   return {
     followSweepLog: (input) =>
       followSweepLog(sweep, {
-        fields: fieldsOf(c),
+        fields: fieldsOf(c, input.now),
         lines: linesOf(input.now),
         now: input.now,
       }),
@@ -67,7 +83,7 @@ export function startBeatStepsOf(
         );
         const beaten = await ctx.use(
           beatStartLine(sweep, {
-            fields: fieldsOf(c),
+            fields: fieldsOf(c, input.now),
             lines,
             now: input.now,
             gone: c.memory.startBeat.gone,
