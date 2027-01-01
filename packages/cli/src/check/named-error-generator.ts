@@ -1,7 +1,6 @@
 import { join, relative, sep } from 'node:path';
 import {
   SymbolFlags,
-  SyntaxKind,
   createCompilerHost,
   createProgram,
   createSourceFile,
@@ -9,12 +8,8 @@ import {
   isCallExpression,
   isExternalModule,
   isIdentifier,
-  isImportDeclaration,
-  isImportSpecifier,
-  isNamedImports,
   isNewExpression,
   isSourceFile,
-  isStringLiteral,
   parseConfigFileTextToJson,
   parseJsonConfigFileContent,
   resolveModuleName,
@@ -25,7 +20,6 @@ import type {
   CompilerHost,
   CompilerOptions,
   Declaration,
-  ImportDeclaration,
   NewExpression,
   Node,
   ParsedCommandLine,
@@ -34,6 +28,12 @@ import type {
   Symbol,
   TypeChecker,
 } from 'typescript';
+import {
+  CORE_SOURCES,
+  KIT_CORE_SOURCE,
+  importInsertion,
+  isValueNamedErrorImport,
+} from './named-error-imports.ts';
 import { escapes, isInScope } from './fix-agent-scope.ts';
 import type { FileEdit, FixContext, FixGenerator } from './fix.ts';
 import { fieldsOf, joinFields } from './named-error-fields.ts';
@@ -52,6 +52,8 @@ interface FailContext {
 const FAIL_CONTEXTS: readonly FailContext[] = Object.freeze([
   Object.freeze({ source: NAMED_ERROR_SOURCE, name: 'OpContext' }),
   Object.freeze({ source: '@better-effect/wire', name: 'FactoryContext' }),
+  Object.freeze({ source: KIT_CORE_SOURCE, name: 'OpContext' }),
+  Object.freeze({ source: '@better-effect/kit/wire', name: 'FactoryContext' }),
 ]);
 
 const FAIL_MEMBER = 'fail';
@@ -200,7 +202,6 @@ function failDeclarationsOf(
   file: SourceFile,
   known: Map<string, ReadonlySet<Node>>,
 ): ReadonlySet<Node> {
-  if (moduleFileOf(loaded, file, NAMED_ERROR_SOURCE) === undefined) return new Set<Node>();
   const found = new Set<Node>();
   for (const { source, name } of FAIL_CONTEXTS) {
     const moduleFile = moduleFileOf(loaded, file, source);
@@ -211,6 +212,10 @@ function failDeclarationsOf(
     for (const declaration of declarations) found.add(declaration);
   }
   return found;
+}
+
+function coreSourcesOf(loaded: Loaded, file: SourceFile): readonly string[] {
+  return CORE_SOURCES.filter((source) => moduleFileOf(loaded, file, source) !== undefined);
 }
 
 function siteOf(
@@ -255,46 +260,6 @@ function statementStart(file: SourceFile, node: Node): number {
   return current.getStart(file, true);
 }
 
-function isCoreImport(statement: Node): statement is ImportDeclaration {
-  return (
-    isImportDeclaration(statement) &&
-    isStringLiteral(statement.moduleSpecifier) &&
-    statement.moduleSpecifier.text === NAMED_ERROR_SOURCE
-  );
-}
-
-function isValueNamedErrorImport(declaration: Node | undefined): boolean {
-  if (declaration === undefined || !isImportSpecifier(declaration)) return false;
-  const clause = declaration.parent.parent;
-  return (
-    (declaration.propertyName ?? declaration.name).text === NAMED_ERROR &&
-    !declaration.isTypeOnly &&
-    clause.phaseModifier !== SyntaxKind.TypeKeyword &&
-    isCoreImport(clause.parent)
-  );
-}
-
-function importInsertion(file: SourceFile, eol: string): Insertion {
-  const target = file.statements
-    .filter(isCoreImport)
-    .find(
-      (statement) =>
-        statement.importClause?.phaseModifier !== SyntaxKind.TypeKeyword &&
-        statement.importClause?.namedBindings !== undefined &&
-        isNamedImports(statement.importClause.namedBindings) &&
-        statement.importClause.namedBindings.elements.length > 0,
-    );
-  const bindings = target?.importClause?.namedBindings;
-  const first =
-    bindings !== undefined && isNamedImports(bindings) ? bindings.elements[0] : undefined;
-  if (first !== undefined) return { position: first.getStart(file), text: `${NAMED_ERROR}, ` };
-  const line = `import { ${NAMED_ERROR} } from '${NAMED_ERROR_SOURCE}';`;
-  const last = file.statements.filter(isImportDeclaration).at(-1);
-  if (last !== undefined) return { position: last.getEnd(), text: `${eol}${line}` };
-  const [firstStatement] = file.statements;
-  return { position: firstStatement?.getStart(file, true) ?? 0, text: `${line}${eol}` };
-}
-
 function classText(name: string, fields: readonly string[]): string {
   const base = `class ${name} extends ${NAMED_ERROR}('${name}')`;
   return fields.length === 0 ? `${base} {}` : `${base}<{ ${joinFields(fields)} }> {}`;
@@ -330,14 +295,19 @@ function applyInsertions(text: string, insertions: readonly Insertion[]): string
   return result + text.slice(cursor);
 }
 
-function editedText(loaded: Loaded, file: SourceFile, sites: readonly Site[]): string | undefined {
+function editedText(
+  loaded: Loaded,
+  file: SourceFile,
+  sites: readonly Site[],
+  coreSources: readonly string[],
+): string | undefined {
   const symbol = loaded.checker.resolveName(NAMED_ERROR, file, ANY_MEANING, false);
   const bound = symbol !== undefined;
-  if (bound && !isValueNamedErrorImport(symbol.declarations?.[0])) return undefined;
+  if (bound && !isValueNamedErrorImport(symbol.declarations?.[0], NAMED_ERROR)) return undefined;
   const eol = file.text.includes('\r\n') ? '\r\n' : '\n';
   const classes = classInsertions(loaded, file, sites, eol);
   if (classes.length === 0) return undefined;
-  const imports = bound ? [] : [importInsertion(file, eol)];
+  const imports = bound ? [] : [importInsertion(file, eol, coreSources, NAMED_ERROR)];
   return applyInsertions(file.text, [...imports, ...classes]);
 }
 
@@ -358,9 +328,11 @@ function editsOf(context: FixContext, loaded: Loaded): readonly FileEdit[] {
     .filter((file) => isEditable(context, file))
     .toSorted((left, right) => (left.fileName < right.fileName ? -1 : 1));
   return files.flatMap((file) => {
+    const coreSources = coreSourcesOf(loaded, file);
+    if (coreSources.length === 0) return [];
     const failDeclarations = failDeclarationsOf(loaded, file, known);
     const sites = sitesOf(loaded.checker, failDeclarations, file);
-    const text = sites.length === 0 ? undefined : editedText(loaded, file, sites);
+    const text = sites.length === 0 ? undefined : editedText(loaded, file, sites, coreSources);
     return text === undefined ? [] : [{ file: keyOf(context.cwd, file.fileName), text }];
   });
 }
