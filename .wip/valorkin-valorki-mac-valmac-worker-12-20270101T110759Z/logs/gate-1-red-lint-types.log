@@ -1,0 +1,112 @@
+
+ NX   Running targets lint, typecheck for 12 projects and 66 tasks they depend on:
+
+- tools-behaviour-coverage
+- tools-repo-checks
+- tools-worker-report
+- tools
+- zf-cli
+- zf-director
+- zf-effects
+- zf-job-triage
+- zf-jobs
+- zf-registry
+- zf-tap-bridge
+- zf-work-order
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run tools-entry:typecheck  [local cache]
+✔  nx run tools-test-support:typecheck
+✔  nx run zf-pricing:typecheck
+✔  nx run test:typecheck
+✔  nx run schedule:typecheck  [local cache]
+✔  nx run cache:typecheck  [local cache]
+✔  nx run zf-model:typecheck  [local cache]
+✔  nx run zf-ports:typecheck  [local cache]
+✔  nx run zf-session-host-contract:typecheck  [local cache]
+✔  nx run lint:typecheck
+✔  nx run tools-io:typecheck
+✔  nx run tools-pick:typecheck  [local cache]
+✔  nx run zf-testkit:typecheck  [local cache]
+✔  nx run zf-eligibility:typecheck  [local cache]
+✔  nx run zf-process-rules:typecheck  [local cache]
+✔  nx run zf-state:typecheck  [local cache]
+✔  nx run zf-gates:typecheck  [local cache]
+✔  nx run zf-claims:typecheck  [local cache]
+✔  nx run zf-worktrees:typecheck  [local cache]
+✔  nx run sql-pg:typecheck
+✔  nx run schema:typecheck
+✔  nx run zf-harness-contract:typecheck
+✔  nx run tools-process-docs:typecheck
+✔  nx run zf-job-contract:typecheck
+✔  nx run zf-work-order:typecheck
+✔  nx run zf-sessions:typecheck
+✔  nx run tools-changed-files:typecheck
+✔  nx run zf-harness-claude:typecheck
+✔  nx run tools-lint-config:typecheck
+✔  nx run zf-jobs:typecheck
+✔  nx run zf-harness-opencode:typecheck
+✔  nx run zf-harness-codex:typecheck
+✔  nx run zf-harness-grok:typecheck
+✔  nx run zf-session-host-herdr:typecheck
+✔  nx run tools-hooks:typecheck
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run tools-new-package:typecheck
+✔  nx run zf-host-node:typecheck
+✔  nx run tools-pr-size:typecheck
+✔  nx run tools-lint-rules:typecheck
+✔  nx run zf-git:typecheck
+✔  nx run zf-heavy-queue:typecheck
+✔  nx run zf-tracker-github:typecheck
+✔  nx run tools-otel-report:typecheck
+✔  nx run zf-effects:typecheck
+✔  nx run zf-team-log:typecheck
+✔  nx run sync:typecheck
+✔  nx run zf-job-main-care:typecheck
+✔  nx run zf-job-heal:typecheck
+✔  nx run zf-job-polish:typecheck
+✔  nx run zf-job-pr-care:typecheck
+✔  nx run tools-preflight:typecheck
+✔  nx run tools-plan-readers:typecheck
+✔  nx run zf-job-triage:typecheck
+✔  nx run tools-doc-samples:typecheck
+✔  nx run cli:typecheck
+✔  nx run zf-registry:typecheck
+✔  nx run tools-plan-base-check:typecheck
+✔  nx run tools-global-changes:typecheck
+✔  nx run tools-lint-parity:typecheck
+✔  nx run tools-banned-words:typecheck
+✔  nx run tools-repo-checks:typecheck
+✔  nx run tools-clean-room:typecheck
+✔  nx run tools-queue-verdict:typecheck
+✔  nx run tools-package-check:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run tools-dependencies-migration:typecheck
+✔  nx run zf-run-report:typecheck
+✔  nx run zf-tracing:typecheck
+✔  nx run zf-otel-setup:typecheck
+✔  nx run tools-worker-report:typecheck
+✔  nx run zf-director:typecheck
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run zf-tap-bridge:typecheck
+✔  nx run zf-cli:typecheck
+✔  nx run tools:typecheck
+✔  nx run zf-work-order:lint
+✔  nx run tools:lint
+
+
+
+ NX   Successfully ran targets lint, typecheck for 12 projects and 66 tasks they depend on
+
+Nx read the output from the cache instead of running the command for 16 out of 80 tasks.
+
+Output of 80 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      1m 2s
+  Cache:             16/80 hit (20%)
+  Critical path:     31.5s (1 task)
+  Recoverable time:  29.2s (47% of the run)
+
+  Recommendation: Increase parallelism to recover up to 29.2s → https://nx.dev/docs/concepts/ci-concepts/parallelization-distribution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=parallelization.

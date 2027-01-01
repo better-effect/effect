@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20270101T110759Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Added COL-09. Its only failure is the absent explicit-false retry instruction; the other eight cases pass. The draft PR and RED READY handoff are prepared.",
+  "verification": "I read the approved issue plan and the director's test report. At 7ca9a087d3a2d41c9747136583766b72da85571d, the changed spec reports 9 tests with only COL-09 failing: its exact correction-line list is [], because the current renderer omits that instruction. The other 8 cases passed. The earlier typecheck, lint and changed-lint reports each exit 0; lint lists only existing warnings. The plan identifies the risk as treating the combined finding as proof of a clean run; its recovery is to revert the renderer, docs and spec together, restore the plan-appropriate flag and rerun gates. The reviewer checks both directions and proof; repository owner @valorkin approves the merge, and the plan says to leave it out of the automatic queue.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "7ca9a087d3a2d41c9747136583766b72da85571d",
+    "message": "test(ze-factory): reproduce missing passing repair guidance red"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": true, "bodyFile": "pr.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "ready.md"
+    },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/routes/in-red-by-kind-of-plan.md",
+      "ai-sdlc/responsibilities/red/write-the-backbone.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/responsibilities/red/write-failing-tests.md",
+      "ai-sdlc/repository/steps/red.md",
+      "ai-sdlc/repository/responsibilities/red/convert-a-touched-test-file.md",
+      "ai-sdlc/responsibilities/red/add-the-stubs.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/responsibilities/red/commit-the-tests.md",
+      "ai-sdlc/responsibilities/red/open-the-draft-pr.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/tracker/markers.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/pipeline/system-change.md",
+      "ai-sdlc/common-knowledge/gates/before-every-push.md",
+      "ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}

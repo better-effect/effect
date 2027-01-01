@@ -1,0 +1,102 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-01T11:17:44.961Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5933/ze-factory/domain/work-order"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 9,
+    "failedTests": 1,
+    "passedTests": 8,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 806,
+    "build": 33,
+    "tests": 773
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/code-order-lines.spec.ts :: the lines of a code order: unit tests generated from this BDD description: Given a work order of a state, When its answer part is made, Then a red order asks for one wrong implementation per case (COL-01), a red and a green order say where a run request runs and ask for typecheck and lint before the change (COL-01, COL-02), an order with the session check drops that last line and an order of another state or with no worktree has no line (COL-03), an order that may review shows the exact keys of the review file (COL-04), the gate names are those of the config (COL-05), and the notes on the own issue and on the Base line fit the state (COL-06), and a failure of red-proof names the exit of a forgotten flag while another gate does not (COL-07), and that exit takes the head of the director as the base (COL-08), and a passing review refinement gets a same-head retry with explicit false while preserving its proof (COL-09) > [COL-09] a passing review refinement gets a same-head retry with explicit false while preserving its proof (valid, exceptional)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/code-order-lines.spec.ts' --testNamePattern 'the lines of a code order: unit tests generated from this BDD description: Given a work order of a state, When its answer part is made, Then a red order asks for one wrong implementation per case \(COL-01\), a red and a green order say where a run request runs and ask for typecheck and lint before the change \(COL-01, COL-02\), an order with the session check drops that last line and an order of another state or with no worktree has no line \(COL-03\), an order that may review shows the exact keys of the review file \(COL-04\), the gate names are those of the config \(COL-05\), and the notes on the own issue and on the Base line fit the state \(COL-06\), and a failure of red-proof names the exit of a forgotten flag while another gate does not \(COL-07\), and that exit takes the head of the director as the base \(COL-08\), and a passing review refinement gets a same-head retry with explicit false while preserving its proof \(COL-09\) > \[COL-09\] a passing review refinement gets a same-head retry with explicit false while preserving its proof \(valid, exceptional\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/code-order-lines.spec.ts",
+  "project": "rstest",
+  "fullName": "the lines of a code order: unit tests generated from this BDD description: Given a work order of a state, When its answer part is made, Then a red order asks for one wrong implementation per case (COL-01), a red and a green order say where a run request runs and ask for typecheck and lint before the change (COL-01, COL-02), an order with the session check drops that last line and an order of another state or with no worktree has no line (COL-03), an order that may review shows the exact keys of the review file (COL-04), the gate names are those of the config (COL-05), and the notes on the own issue and on the Base line fit the state (COL-06), and a failure of red-proof names the exit of a forgotten flag while another gate does not (COL-07), and that exit takes the head of the director as the base (COL-08), and a passing review refinement gets a same-head retry with explicit false while preserving its proof (COL-09) > [COL-09] a passing review refinement gets a same-head retry with explicit false while preserving its proof (valid, exceptional)",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/code-order-lines.spec.ts",
+        "line": 109,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/code-order-lines.spec.ts",
+      "line": 109
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "When a review edit strengthens an existing `[regression]` case, the plan expects the repair to pass, and every changed spec passes: when the only problem is that `expectedRedFailures` was `true`, edit no file, and send the same result again with `\"expectedRedFailures\": false`. Keep the same `message`, set `base` to the head that the director named, and send no `patch`. Keep the assertion and evidence against the wrong implementation; an old case that fails still counts as a failure. This correction is exempt from the general rule below about a result with no new change.",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+107 |       .split('\n')
+108 |       .filter((line) => line.includes('"expectedRedFailures": false'));
+109 |     expect(falseCorrection).toStrictEqual([
+    |                             ^
+110 |       'When a review edit strengthens an existing `[regression]` case, the plan expects the repair to pass, and every changed spec passes: when the only problem is that `expectedRedFailures` was `true`, edit no file, and send the same result again with `"expectedRedFailures": false`. Keep the same `message`, set `base` to the head that the director named, and send no `patch`. Keep the assertion and evidence against the wrong implementation; an old case that fails still counts as a failure. This correction is exempt from the general rule below about a result with no new change.',
+111 |     ]);
+```
+
