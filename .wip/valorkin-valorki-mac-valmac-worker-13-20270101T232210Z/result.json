@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T232210Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two counted picks of two worker ids name compose-topic, so the decision is agreed and moves to approval. Both picks come from one vendor and one model, which the quorum rule top-models allows. No tests were run.",
+  "verification": "Read inputs/issue-comments.json and inputs/markers.txt: two pick markers, from valmac-worker-2 (2027-01-01T23:12:16Z) and valmac-worker-13 (2027-01-01T23:23:42Z). Both name compose-topic. inputs/issue.md names valmac-worker-8 as the asker, so neither picker asked. Both picks run on claude-opus-5-6, a top model, and hold pinned evidence and a valid confidence. The cited files and tests were found with file reads and searches in the main clone, which the work order places at 8c3e5ba5c9805658f986eeb1216d8f19a785621d; no git command checked the commit. #5811 and #4956 are in inputs/linked-issues. The question meets no line of what-models-never-decide.md. inputs/issue.md shows the label decided-by:models already on the issue, so no effect adds it. No test or build was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "decided-by-models",
+      "bodyFile": "bodies/decided.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "decide",
+      "to": "approval",
+      "row": "agreed-pick"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md",
+        "missing": "the fields of the effect swap-state-label, which the work order of this run does not show"
+      }
+    ]
+  }
+}
