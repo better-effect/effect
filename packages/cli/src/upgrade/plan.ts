@@ -1,14 +1,14 @@
 import { join } from 'node:path';
 import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op, RunContext } from '@better-effect/core';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { errorMessage, isNonNegativeSafeInteger, isRecord } from '@better-effect/kernel/guards';
 import { hasBundlerConfig } from '../bench/bundle.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { isNotDirectory } from '../node-support.ts';
 import type { Fs, Ports } from '../ports.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { compare, OUTCOMES, REPORT_DIR } from '../report-model.ts';
-import type { MigrationReport, SiteOutcome } from '../report-model.ts';
+import type { MigrationReport } from '../report-model.ts';
 import { DEFAULT_STAGES, upgradeOutcome } from '../upgrade.ts';
 import type { UpgradeOptions, UpgradeOutcome, UpgradeStages } from '../upgrade.ts';
 import { sha256 } from './files.ts';
@@ -26,7 +26,7 @@ export interface PlanOutput {
   readonly files: readonly PlanFile[];
   readonly sites: {
     readonly total: number;
-    readonly byOutcome: Readonly<Record<SiteOutcome, number>>;
+    readonly byOutcome: Readonly<Record<string, number>>;
   };
   readonly groups: Readonly<Record<string, number>>;
   readonly packages: {
@@ -59,6 +59,12 @@ const FIRST_BREAK = Object.freeze(/\r\n|[\n\r\u2028\u2029]/u);
 
 interface CapturedReport {
   report?: MigrationReport;
+}
+
+interface PlanInputsSnapshot {
+  readonly signal: AbortSignal | undefined;
+  readonly savedContext: RunContext | undefined;
+  readonly saved: UpgradeOptions;
 }
 
 const byName = (left: { readonly name: string }, right: { readonly name: string }): number =>
@@ -185,41 +191,27 @@ function generatedOf(generated: MigrationReport['generated']): PlanOutput['gener
   return policies === undefined ? paths : { ...paths, policies };
 }
 
-function validCount(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function countsOf<T extends string>(
   source: unknown,
   fields: readonly T[],
-): Readonly<Record<T, number>> | undefined {
+): Readonly<Record<string, number>> | undefined {
   if (!isRecord(source)) return undefined;
-  const counts: Partial<Record<T, number>> = {};
+  const counts: Record<string, number> = {};
   for (const field of fields) {
-    const value = validCount(source[field]);
-    if (value === undefined) return undefined;
+    const raw = source[field];
+    if (!isNonNegativeSafeInteger(raw)) return undefined;
+    const value = raw;
     counts[field] = value;
   }
-  const complete: Record<T, number> = {};
-  for (const field of fields) {
-    const value = counts[field];
-    if (value === undefined) return undefined;
-    complete[field] = value;
-  }
-  return complete;
+  return counts;
 }
 
 function groupCountsOf(source: unknown): Readonly<Record<string, number>> | undefined {
   if (!isRecord(source)) return undefined;
   const counts: Record<string, number> = {};
   for (const [field, raw] of Object.entries(source)) {
-    const value = validCount(raw);
-    if (value === undefined) return undefined;
-    counts[field] = value;
+    if (!isNonNegativeSafeInteger(raw)) return undefined;
+    counts[field] = raw;
   }
   return counts;
 }
@@ -230,7 +222,8 @@ function outputOf(
   notes: readonly string[],
 ): PlanOutput | PlanResult {
   const summary = report.summary;
-  const total = validCount(summary.sites);
+  const rawTotal = summary.sites;
+  const total = isNonNegativeSafeInteger(rawTotal) ? rawTotal : undefined;
   const byOutcome = countsOf(summary.byOutcome, OUTCOMES);
   const groups = groupCountsOf(summary.byGroup);
   if (total === undefined || byOutcome === undefined || groups === undefined)
@@ -444,7 +437,7 @@ export const runPlan = (
   op('runPlan')(async (ctx): Promise<PlanResult> => {
     const snapshot = await ctx.use(
       settle(
-        op('snapshotPlanInputs')(() => {
+        op('snapshotPlanInputs')((): PlanInputsSnapshot => {
           const signal = context?.signal;
           const clock = context?.clock;
           const savedContext: RunContext | undefined =
@@ -460,9 +453,9 @@ export const runPlan = (
                   detachGraceMs: context.detachGraceMs,
                   runHook: context.runHook,
                 };
-          const snapshot = { ...options };
-          const stages = { ...snapshot.stages };
-          const saved = { ...snapshot, stages };
+          const optionsSnapshot = { ...options };
+          const stages = { ...optionsSnapshot.stages };
+          const saved = { ...optionsSnapshot, stages };
           return { signal, savedContext, saved };
         }),
       ),
