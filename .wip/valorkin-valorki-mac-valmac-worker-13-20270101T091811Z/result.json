@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T091811Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 2: approved, 0 critical findings, 1 note, no follow-up issue. The round 1 finding is fixed: the WP-08 scan now leaves out only the paths that .nxignore ignores. The plan lists one RED spec file and no GREEN file, so the issue goes to red.",
+  "verification": "Request against plan: #2973 asks to handle three findings of #2223. Findings 1 and 2 need no change: I read cache false in packages/tools/repo-checks/project.json, the tools-repo-checks:test step in ci.yml, the prepare script, and HK-13 in husky-hooks.spec.ts. Finding 3 is the planned repair of otherProjectNames in website-project.spec.ts, which I read on the scratch worktree with .nxignore and .gitignore. inputs/plan-base-check.txt: exit code 0, no listed file changed on main since c646fe17. inputs/changed-lint.txt: exit code 0, 1 file, 0 findings. inputs/plan-proof.md: the repaired spec has 11 tests, 0 failed, exit code 0, and inputs/plan-proof.patch has the same edits as the patch in the plan. The commit 1 run, the probe run with five real files, the type check, the lint and the full 1,037-test run are numbers of the plan; their reports are not in my inputs and I asked for no rerun. WP-10 and WP-11 are free on main. The quotes of DL-213, DL-351 and DL-380 are in D1.md.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
