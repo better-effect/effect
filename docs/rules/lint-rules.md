@@ -471,6 +471,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`
 - An op is async and cannot be run synchronously
   - Fix: Make the caller async and write `unwrap(await run(op, {}))`; see `#running`
+- The migration removes the `@effect/vitest` plugin that runs this test
+  - Fix: Write a plain `it` that holds `assertOk(await run(program, deps, { clock }))`; see `#running`
+- This file uses no form of the `@effect/vitest` plugin, only names of the runner
+  - Fix: Import these names from `vitest`; see `#running`
+- The plugin form `{{form}}` has no automatic rewrite
+  - Fix: Write it by hand with `it` and the hooks of `vitest`; see `#running`
 - `run` has no background fork
   - Fix: Run the op inside `scope` with `s.spawn`; see `#running`
 - The operand is still an `Effect.gen`
