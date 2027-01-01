@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T023841Z outcome=blocked off-path=0 tokens=705482 tokens-in=49371 tokens-cached=653344 tokens-out=2767 cost=0.7519 price=2026-12-24 usage=reported issue=3443 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T02:38:53Z ended=2027-01-01T02:43:27Z agent-s=79 gates-s=0 heavy-wait-s=0 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md common-knowledge/pipeline/5w1h.md
+steps: claim-an-item:141,in-plan:134
+self-check: no worktree
+cause: At 7e1dc3c28c4f95122560cb83ed831a71968a5cad, packages/lint/src/compat contains only table.ts. Adding a row cannot register no-legacy-effect-bridge in migrate-from-effect. Open #1471 owns the generator, preset warning, guide output and drift check required by DL-236. Its merge is needed to plan and test AC2 against the actual generated files.
+summary: Add #1471 as a prerequisite for #3443. The bridge already carries the exact marker on both functions. The generated warning required by AC2 needs the compat generator and preset integration in #1471. AC1 supplies the row's reportText, which #347 reads generically.

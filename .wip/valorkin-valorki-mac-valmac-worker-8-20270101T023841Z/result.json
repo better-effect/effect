@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T023841Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Add #1471 as a prerequisite for #3443. The bridge already carries the exact marker on both functions. The generated warning required by AC2 needs the compat generator and preset integration in #1471. AC1 supplies the row's reportText, which #347 reads generically.",
+  "cause": "At 7e1dc3c28c4f95122560cb83ed831a71968a5cad, packages/lint/src/compat contains only table.ts. Adding a row cannot register no-legacy-effect-bridge in migrate-from-effect. Open #1471 owns the generator, preset warning, guide output and drift check required by DL-236. Its merge is needed to plan and test AC2 against the actual generated files.",
+  "verification": "Read inputs/issue-1471.md AC1, AC3 and its generator and output file blocks, inputs/issue-347.md AC4–7, and inputs/search-1.json (empty). packages/cli/src/templates/effect-bridge.ts uses DEPRECATED on effectFromOp and opFromEffect. packages/lint/test/compat/table.spec.ts pins the existing rows. packages/lint/src/presets.ts builds from CATALOGUE and assigns error to migrate-from-effect. No gen:compat script exists in packages/lint/package.json at the measured base. A user checking a bridge needs a warning for each marker under the generated rule. No tests or full check were run for #3443.",
+  "effects": [
+    { "kind": "add-dependency", "blocker": 1471 }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
