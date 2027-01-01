@@ -91,6 +91,7 @@ export interface UpgradeOptions {
   readonly importStyle: ImportStyle;
   readonly allowNodeMismatch: boolean;
   readonly nodeVersion?: string;
+  readonly plan?: 'text' | 'json';
   readonly polish?: UpgradePolish;
   readonly polishUnavailable?: string;
   readonly stages?: Partial<UpgradeStages>;
@@ -135,6 +136,36 @@ const pipedOrFailed = (run: Run, signal: AbortSignal | undefined): Op<ExitCode> 
 async function recordedAbort(run: Run, reason: unknown): Promise<Result<void, never>> {
   return runOp(op('recordedAbort')(async () => promised(recordAbort)(run, reason)));
 }
+
+export interface UpgradeOutcome {
+  readonly exitCode: ExitCode;
+  readonly failure: string | undefined;
+}
+
+export const upgradeOutcome = (
+  options: UpgradeOptions,
+  ports: Ports,
+  context?: RunContext,
+): Op<UpgradeOutcome> =>
+  op('upgradeOutcome')(async (ctx): Promise<UpgradeOutcome> => {
+    const signal = context?.signal;
+    checkSignal(signal);
+    const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+    const run = signal === undefined ? started : abortableRun(started, signal);
+    const finished = await ctx.use(settle(pipedOrFailed(run, signal)));
+    if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
+    const live = settleSync(() => {
+      checkSignal(signal);
+    });
+    if (live.kind !== 'ok') {
+      const reason = causeOf(live);
+      await recordedAbort(run, reason);
+      return panic(reason);
+    }
+    return finished.kind === 'ok'
+      ? { exitCode: finished.value, failure: run.failure }
+      : panic(causeOf(finished));
+  });
 
 export const upgrade = (
   options: UpgradeOptions,

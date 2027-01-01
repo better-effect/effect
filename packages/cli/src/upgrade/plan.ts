@@ -1,8 +1,7 @@
 import { join } from 'node:path';
-import { causeOf, op, panic } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op, RunContext } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { attempt } from '../airlocks/attempt.ts';
 import { hasBundlerConfig } from '../bench/bundle.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { isNotDirectory } from '../node-support.ts';
@@ -108,7 +107,7 @@ const visitEntry = (
   op('visitPlanEntry')(async (): Promise<void> => {
     checkSignal(signal);
     const absolute = relative === '' ? root : join(root, relative);
-    const listed = await attempt(async () => fs.list(absolute));
+    const listed = await ctx.use(settle(op('listPlanEntry')(async () => fs.list(absolute))));
     checkSignal(signal);
     if (listed.kind === 'ok') {
       enqueueChildren(pending, relative, listed.value);
@@ -318,7 +317,7 @@ const readTree = (
   signal: AbortSignal | undefined,
 ): Op<ReadonlyMap<string, string> | PlanResult> =>
   op('readPlanTree')(async (ctx): Promise<ReadonlyMap<string, string> | PlanResult> => {
-    const read = await attempt(async () => ctx.use(scanTree(root, fs, signal)));
+    const read = await ctx.use(settle(scanTree(root, fs, signal)));
     return read.kind === 'ok' ? read.value : copyFailure(signal, causeOf(read));
   });
 
@@ -363,8 +362,8 @@ const planInWorkspace = (
     const before = await ctx.use(readTree(workspace.root, workspace.ports.fs, signal));
     if (!isTree(before)) return before;
     const captured: CapturedReport = {};
-    const finished = await attempt(async () =>
-      ctx.use(
+    const finished = await ctx.use(
+      settle(
         upgradeOutcome(
           copyOptions(options, workspace.root, format, capturingWrite(options, captured)),
           workspace.ports,
@@ -391,12 +390,16 @@ export const runPlan = (
     const signal = context?.signal;
     checkSignal(signal);
     const saved = { ...options };
-    const acquired = await attempt(async () => acquirePlanWorkspace(saved.cwd, ports, context));
+    const acquired = await ctx.use(settle(acquirePlanWorkspace(saved.cwd, ports, context)));
     if (acquired.kind !== 'ok') return copyFailure(signal, causeOf(acquired));
-    const settled = await attempt(async () => {
-      await using workspace = acquired.value;
-      return await ctx.use(planInWorkspace(workspace, saved, format, context));
-    });
+    const settled = await ctx.use(
+      settle(
+        op('settlePlanWorkspace')(async (inner) => {
+          await using workspace = acquired.value;
+          return await inner.use(planInWorkspace(workspace, saved, format, context));
+        }),
+      ),
+    );
     checkSignal(signal);
     if (settled.kind !== 'ok') return panic(causeOf(settled));
     return settled.value;
