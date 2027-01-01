@@ -1,22 +1,20 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, PUSH_CONTENT_REFUSED, timedBy, withBudget } from '@better-effect/zf-model';
-import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
+import { attempt, isoOf, timedBy, withBudget } from '@better-effect/zf-model';
+import type { ResultEffect, StateError, RunRecord } from '@better-effect/zf-model';
 import { checkEarly, checkEffect } from './effect-check.ts';
 import type { CheckEnv, PlannedVerdict, Refusal } from './effect-check.ts';
 import { bodyOf, refsOf, unresolvedEnd } from './effect-body.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
 import { gather } from './effect-gather.ts';
-import type { ThreadRead } from './effect-thread.ts';
 import { extrasOf } from './effect-extras.ts';
 import type { Gathered } from './effect-gather.ts';
 import type { Landed } from './effect-known.ts';
 import { isUnreadable, unreadableEnd } from './effect-unreadable.ts';
 import type { Unreadable } from './effect-unreadable.ts';
-import { entryFor, patchSlot } from '@better-effect/zf-state';
+import { entryFor } from '@better-effect/zf-state';
 import { appendLedger, dropIntent } from './ledger-safe.ts';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
-import { ownershipGate, readOwner, unknownCauseOf } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
 import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
@@ -24,13 +22,25 @@ import { prepare } from './effect-prepare.ts';
 import { detailOf } from './effect-detail.ts';
 import { pairProblem, rerunHeadOf } from './effect-failed-check.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
-import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
+import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { isFinalStale, lookBack, staleOnce } from './effect-look-back.ts';
 import type { Unread } from './effect-look-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { swapLanded } from './effect-write.ts';
+import {
+  record,
+  invalidEnd,
+  failedEnd,
+  detailed,
+  usedUp,
+  contentBlocked,
+} from './effect-step-failure.ts';
+import type { Step } from './effect-step-failure.ts';
+
+export { invalidEnd, failedEnd };
+export type { Step };
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
@@ -39,7 +49,6 @@ const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'tests-ready',
   'implementation-ready',
 ]);
-const BLOCKED: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
 
 export function isGuarded(effect: ResultEffect): boolean {
   if (effect.kind === 'comment') return GUARDED_MARKERS.includes(effect.marker);
@@ -47,46 +56,6 @@ export function isGuarded(effect: ResultEffect): boolean {
 }
 
 export type Stop = { readonly end: EffectEnd } | undefined;
-
-function record(
-  d: EffectDeps,
-  i: EffectInput,
-  index: number,
-  receipt: Receipt,
-): Op<void, StateError> {
-  return op<{ errors: StateError }>('record-effect')(async (ctx) => {
-    const opened = i.result.effects[index]?.kind === 'open-pr';
-    await ctx.use(
-      patchSlot(d.state, i.slot, (slot) =>
-        slot.run === null
-          ? slot
-          : {
-              ...slot,
-              run: {
-                ...slot.run,
-                effectsDone: Math.max(slot.run.effectsDone, index + 1),
-                head: receipt.head ?? slot.run.head,
-                pull: receipt.pull ?? slot.run.pull,
-              },
-            },
-      ),
-    );
-    if (opened) {
-      await ctx.use(
-        d.state.update((state) => ({
-          ...state,
-          counters: { ...state.counters, prsOpened: state.counters.prsOpened + 1 },
-        })),
-      );
-      d.log.event({
-        slot: i.slot,
-        runId: i.run.runId,
-        event: 'pr-opened',
-        detail: { pull: receipt.pull ?? null },
-      });
-    }
-  });
-}
 
 function claimAtOf(g: Gathered, run: RunRecord): string | undefined {
   return g.snapshot.issueComments.find((comment) => comment.id === run.claimCommentId)?.createdAt;
@@ -117,54 +86,14 @@ export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | Unreadabl
   });
 }
 
-export function invalidEnd(
-  d: EffectDeps,
-  run: RunRecord,
-  index: number,
-  why: string,
-  detail?: string,
-): Op<EffectEnd> {
-  return op('effect-invalid-transition')(async (ctx) => {
-    const owner = await ctx.use(attempt(readOwner(d.tracker, run)));
-    if (owner.kind === 'ok' && owner.value.kind === 'lost') {
-      return { kind: 'ownership-lost', index, holderState: owner.value.holderState };
-    }
-    return {
-      kind: 'failed',
-      index,
-      cause: 'invalid-transition',
-      retry: undefined,
-      stop: `stop in transitions: ${why}`,
-      ...detailed(detail),
-    };
-  });
-}
-
 export interface FirstRun {
   guarded: boolean;
   landed?: Landed | undefined;
 }
 
-export interface Step {
-  readonly d: EffectDeps;
-  readonly i: EffectInput;
-  readonly index: number;
-  readonly effect: ResultEffect;
-  readonly ledger: readonly LedgerEntry[];
-  readonly run: RunRecord;
-  readonly threads?: ThreadRead | undefined;
-  readonly known?: Gathered | undefined;
-  readonly backed?: Backed | undefined;
-  readonly swept?: boolean;
-}
-
 export interface Prechecked {
   readonly end: EffectEnd | undefined;
   readonly g: Gathered | undefined;
-}
-
-export function failedEnd(index: number, cause: string, retry?: string): EffectEnd {
-  return { kind: 'failed', index, cause, retry, stop: undefined };
 }
 
 export interface Early {
@@ -213,76 +142,6 @@ export function checkStep(
   });
 }
 
-function detailed(detail: string | undefined): { readonly detail?: string } {
-  return detail === undefined || detail === '' ? {} : { detail };
-}
-
-function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateError> {
-  return op<{ errors: StateError }>('effect-refused-write')(async (ctx) => {
-    await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index, 'all'));
-    await ctx.use(
-      s.d.attempts.clear(s.i.order.issue.number, `${s.effect.kind}-${String(s.index)}`),
-    );
-    const text = detail === undefined || detail === '' ? 'no text' : detail;
-    return {
-      kind: 'refused',
-      index: s.index,
-      why: `the tracker refused the new issue and nothing was written (${text}). Send this effect again with a change that the tracker accepts, for example only labels that exist in the repository`,
-    };
-  });
-}
-
-function usedUp(
-  s: Step,
-  used: {
-    readonly cls: FailureClass;
-    readonly attempts: number;
-    readonly unwritten?: boolean;
-    readonly detail?: string;
-    readonly retryAfterMs?: number | undefined;
-  },
-): Op<EffectEnd, StateError> {
-  const { cls, detail } = used;
-  const retry = retryLine(cls, s.effect.kind, used.attempts, s.d.budgets[cls]);
-  const more = detailed(detail);
-  return op<{ errors: StateError }>('effect-used-up')(async (ctx) => {
-    if (used.unwritten === true) {
-      await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index, 'newest'));
-    }
-    if (BLOCKED.includes(cls))
-      return { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more };
-    if (cls === 'rate-limited')
-      return {
-        kind: 'kept',
-        index: s.index,
-        cause: cls,
-        retry,
-        stop: undefined,
-        retryAfterMs: used.retryAfterMs,
-        ...more,
-      };
-    if (cls === 'invalid-transition' && s.effect.kind === 'file-issue') {
-      return ctx.use(refusedWrite(s, detail));
-    }
-    if (cls === 'invalid-transition')
-      return ctx.use(invalidEnd(s.d, s.run, s.index, `${s.effect.kind} was refused`, detail));
-    if (cls === 'stale') return { ...failedEnd(s.index, cls, retry), ...more };
-    const gate = await ctx.use(ownershipGate(s.d, s.run));
-    if (gate.kind !== 'verified') {
-      return {
-        kind: 'failed-no-write',
-        index: s.index,
-        cause: unknownCauseOf(gate, cls),
-        retry,
-        stop: undefined,
-        ...more,
-      };
-    }
-    const kind = cls === 'outage' ? 'kept' : 'blocked';
-    return { kind, index: s.index, cause: cls, retry, stop: undefined, ...more };
-  });
-}
-
 export function unreadEnd(s: Step, read: Unread): EffectEnd {
   if (isFinalStale(s.effect, read.unreadable)) {
     return { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) };
@@ -302,24 +161,6 @@ function unreadStep(s: Step, read: Unreadable): EffectEnd {
   return isFinalStale(s.effect, read.unreadable)
     ? { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) }
     : unreadableEnd(s.d, s.index, read, true);
-}
-
-function contentBlocked(s: Step, why: string): Op<EffectEnd> {
-  return op('effect-content-blocked')(async (ctx) => {
-    const gate = await ctx.use(ownershipGate(s.d, s.run));
-    if (gate.kind === 'lost') {
-      return { kind: 'ownership-lost', index: s.index, holderState: gate.holderState };
-    }
-    const cause = why === '' ? PUSH_CONTENT_REFUSED : `${PUSH_CONTENT_REFUSED}: ${why}`;
-    if (gate.kind !== 'verified') {
-      return { kind: 'failed-no-write', index: s.index, cause, retry: undefined, stop: undefined };
-    }
-    const issue = s.i.order.issue.number;
-    const text = `NEEDS-HUMAN push-content-refused: the remote refused the push of run ${s.i.run.runId} by a content rule of the repository (${why === '' ? 'GH013 or GH001' : why}). The commits stay in the worktree. A person must remove the secret or the large file from the commits, or allow the push in the repository settings.`;
-    await ctx.use(attempt(s.d.tracker.postComment(issue, text)));
-    await ctx.use(attempt(s.d.tracker.addLabel(issue, 'wait:owner')));
-    return { kind: 'blocked', index: s.index, cause, retry: undefined, stop: undefined };
-  });
 }
 
 function givenOf(s: Step): ResultEffect {
