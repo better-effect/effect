@@ -31,13 +31,15 @@ const SMALL: RuntimeOptions = {
 describe('cli/bench-failure-paths', () => {
   it('[BEX-01] a two-argument runner error keeps its code and message and carries no exit code', () => {
     const error = new BenchError('runner/unknown', 'unknown runner');
-    const prototype: object = Object.getPrototypeOf(error);
+    const prototype: unknown = Object.getPrototypeOf(error);
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('BenchError');
     expect(error.message).toBe('unknown runner');
     expect(error.code).toBe('runner/unknown');
     expect(String(error)).toBe('BenchError: unknown runner');
     expect('exitCode' in error).toBe(false);
+    expect(typeof prototype === 'object' && prototype !== null).toBe(true);
+    if (typeof prototype !== 'object' || prototype === null) return;
     expect('exitCode' in prototype).toBe(false);
     expect(error.toJSON()).toStrictEqual({
       name: 'BenchError',
