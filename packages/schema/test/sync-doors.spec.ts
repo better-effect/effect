@@ -9,7 +9,7 @@ const DRAFT_07 = 'http://json-schema.org/draft-07/schema#';
 const MAX_SHOWN = 80;
 const UNREADABLE = '<unreadable>';
 
-function callJsonSchema(...args: readonly unknown[]): void {
+function callJSONSchema(...args: readonly unknown[]): void {
   Reflect.apply(jsonSchema, undefined, args);
 }
 
@@ -22,7 +22,7 @@ describe('schema/sync-doors', () => {
   it('[regression] [D-33] an unsupported target is a TypeError with the exact message, before the converter runs', () => {
     const person = withConverter(() => ({ type: 'object' }));
     expect(() => {
-      callJsonSchema(person, { target: 'draft-04' });
+      callJSONSchema(person, { target: 'draft-04' });
     }).toThrow(new TypeError("jsonSchema: unsupported target 'draft-04'"));
     expect(person.calls).toHaveLength(0);
   });
@@ -32,7 +32,7 @@ describe('schema/sync-doors', () => {
     const message = "jsonSchema: the 'fixture' validator does not implement Standard JSON Schema";
     for (const options of [undefined, { strict: true }]) {
       expect(() => {
-        callJsonSchema(plain, options);
+        callJSONSchema(plain, options);
       }).toThrow(new TypeError(message));
     }
   });
@@ -105,6 +105,43 @@ describe('schema/sync-doors', () => {
   it('[regression] [D-32] a nested member with no JSON text is left out of the printed object', () => {
     const input = { value: { inner: { toJSON: () => undefined } } };
     expect(gotLine(['value'], input)).toBe('value: m, got {}');
+  });
+
+  it('[SYN-01] a revoked proxy on the issue path prints <unreadable> @D-32', () => {
+    const revocable = Proxy.revocable({}, {});
+    revocable.revoke();
+    const nested = (): string => gotLine(['a', 'b'], { a: revocable.proxy });
+    const root = (): string => gotLine(['a'], revocable.proxy);
+    expect(nested).not.toThrow();
+    expect(root).not.toThrow();
+    expect(nested()).toBe(`a.b: m, got ${UNREADABLE}`);
+    expect(root()).toBe(`a: m, got ${UNREADABLE}`);
+  });
+
+  it('[SYN-02] a proxy whose property lookup throws prints <unreadable> @D-32', () => {
+    const refusing = new Proxy(
+      { b: 1 },
+      { getOwnPropertyDescriptor: () => unreachable('lookup refused') },
+    );
+    const print = (): string => gotLine(['a', 'b'], { a: refusing });
+    expect(print).not.toThrow();
+    expect(print()).toBe(`a.b: m, got ${UNREADABLE}`);
+  });
+
+  it('[regression] [SYN-03] a proxy that reports no such property is printed with no value, and the value is not read @D-32', () => {
+    let reads = 0;
+    const hiding = new Proxy(
+      { b: 1 },
+      {
+        getOwnPropertyDescriptor: () => undefined,
+        get: () => {
+          reads++;
+          return unreachable('the value was read');
+        },
+      },
+    );
+    expect(gotLine(['a', 'b'], { a: hiding })).toBe('a.b: m');
+    expect(reads).toBe(0);
   });
 
   it('[regression] [D-32] values print as plain text, strings in single quotes', () => {
