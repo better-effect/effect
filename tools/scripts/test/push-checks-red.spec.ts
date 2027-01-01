@@ -1,5 +1,5 @@
 import { ok } from '@better-effect/core';
-import { afterAll, describe, expect, it } from '@rstest/core';
+import { afterAll, afterEach, describe, expect, it, rs } from '@rstest/core';
 import { main } from '@better-effect/tools-hooks/push-checks';
 import type { Environment, PushedRef, Tools } from '@better-effect/tools-hooks/push-checks';
 import {
@@ -17,6 +17,7 @@ import {
   removeTempDirs,
 } from '@better-effect/tools-test-support/pr-frozen';
 import type { Repo } from '@better-effect/tools-test-support/pr-frozen';
+import { stubEnvironment } from '@better-effect/tools-test-support/git-environment';
 import { isolatedGitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ZERO = '0'.repeat(40);
@@ -47,6 +48,8 @@ const ORIGIN_URL = 'git@github.com:owner/repo.git';
 const TOKEN_VARIABLE = 'GITHUB_TOKEN';
 
 const FALLBACK_TOKEN_VARIABLE = 'GH_TOKEN';
+
+const SHELL_TOKEN = 'tok-shell';
 
 function pushedRef(remoteRef: string, localSha: string): PushedRef {
   return { localRef: remoteRef, localSha, remoteRef, remoteSha: ZERO };
@@ -85,6 +88,10 @@ function stdinOf(refs: readonly PushedRef[]): string {
 }
 
 afterAll(removeTempDirs);
+
+afterEach(() => {
+  rs.unstubAllEnvs();
+});
 
 describe('[push-checks-red] a RED push runs check-red-scope before the build', () => {
   it('[PC-RED-01] a push of issue-12 whose tip is a RED commit runs the check, then build, affected and changed-lint (valid)', async () => {
@@ -234,5 +241,31 @@ describe('[push-checks-red] a RED push runs check-red-scope before the build', (
     expect(isRedSubject('test: x red')).toBe(false);
     expect(isRedSubject('test!: x red')).toBe(false);
     expect(isRedSubject('test(): x red')).toBe(false);
+  });
+
+  it('[PC-RED-3114-1] a GH_TOKEN of the shell gives no token to a case that sets none (edge)', async () => {
+    const repo = redRepo();
+    stubEnvironment({ [FALLBACK_TOKEN_VARIABLE]: SHELL_TOKEN, [TOKEN_VARIABLE]: undefined });
+    const env = await redScopeEnvironment(repo.cwd, environmentFor(), 12, undefined);
+    expect(env[TOKEN_VARIABLE]).toBeUndefined();
+  });
+
+  it('[PC-RED-3114-2] a GITHUB_TOKEN of the shell does not replace the GH_TOKEN that a case sets (edge)', async () => {
+    const repo = redRepo();
+    stubEnvironment({ [FALLBACK_TOKEN_VARIABLE]: undefined, [TOKEN_VARIABLE]: SHELL_TOKEN });
+    const env = await redScopeEnvironment(
+      repo.cwd,
+      { ...environmentFor(), [FALLBACK_TOKEN_VARIABLE]: 'tok-b' },
+      12,
+      undefined,
+    );
+    expect(env[TOKEN_VARIABLE]).toBe('tok-b');
+  });
+
+  it('[PC-RED-3114-3] the environment of a case holds no other gh variable of the shell and keeps a name that only looks like one (edge)', () => {
+    stubEnvironment({ GH_HOST: 'gh.invalid', GHOST_NAME: 'kept' });
+    const env = environmentFor();
+    expect(env['GH_HOST']).toBeUndefined();
+    expect(env['GHOST_NAME']).toBe('kept');
   });
 });
