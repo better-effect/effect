@@ -76,8 +76,8 @@ describe('runner and work notices', () => {
     const body = await queueWorld({ board, labelTimes }).run();
     expect(body.match(/- P2 /gu)).toHaveLength(10);
     expect(body.indexOf('[#12]')).toBeLessThan(body.indexOf('[#4]'));
-    expect(body).toContain('2 more');
-    expect(await queueWorld({ board: board.slice(0, 10) }).run()).not.toContain(' more');
+    expect(body).toMatch(/^2 more\.$/mu);
+    expect(await queueWorld({ board: board.slice(0, 10) }).run()).not.toMatch(/^\d+ more\.$/mu);
   });
   it('[QJN-05] stable waits stay cached with no edit', async () => {
     const w = queueWorld();
@@ -192,7 +192,7 @@ describe('runner and work notices', () => {
     const board = Array.from({ length: 11 }, (_, i) => red(i + 1, ['priority:P0']));
     const body = await queueWorld({ board: [...board, red(13), red(12, ['priority:P1'])] }).run();
     expect(body.match(/- P0 /gu)).toHaveLength(11);
-    expect(body).toContain('2 more');
+    expect(body).toMatch(/^2 more\.$/mu);
     const other = await queueWorld({
       board: [red(), red(2, ['priority:P1']), red(3, ['priority:hotfix']), red(4, ['priority:P1'])],
     }).run();
