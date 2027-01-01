@@ -107,7 +107,7 @@ async function pickedWith(
   return picks.map((each) => each.number);
 }
 
-describe('markers: unit tests generated from this BDD description: Given marker comments, When the holder, the newest marker or the ref sort is read, Then the rules of the claim holder file hold; Given fields, When a line is printed and parsed, Then the round trip is equal', () => {
+describe('markers', () => {
   it('[ADMK-01] a claim line has the word CLAIM and seven named fields', () => {
     const line = claim('red', RUN_A, LIVE);
     expect(line.split(' ')).toHaveLength(8);
@@ -449,39 +449,36 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
       { createdAt: LATER, body: released('red', RUN_A), trusted: true },
     ];
-    const legacy = (releaseRun: string | undefined): readonly Comment[] => [
+    const legacy = (release: string): readonly Comment[] => [
       {
         createdAt: AT,
         body: `CLAIM stage=red worker=${AGENT} model=claude-sonnet-5-5 lease-until=${LIVE}`,
         trusted: true,
       },
-      { createdAt: LATER, body: released('red', releaseRun), trusted: true },
+      { createdAt: LATER, body: release, trusted: true },
     ];
-    const histories = [sameRun, legacy(undefined), legacy('none')];
+    const noneRelease = released('red', undefined);
+    const histories = [sameRun, legacy(noneRelease.replace(' run=none', '')), legacy(noneRelease)];
     const answers = await Promise.all(
       histories.map(async (comments) => {
         const markers = parsed(
           comments.map((each, index) => [index + 1, each.createdAt, each.body]),
         );
-        return [holderOf(markers, NOW, LEASE)?.run, await pickedWith(comments)];
+        return [holderOf(markers, NOW, LEASE), newestOf(markers)?.id, await pickedWith(comments)];
       }),
     );
     expect(answers).toStrictEqual([
-      [undefined, [1]],
-      [undefined, [1]],
-      [undefined, [1]],
+      [undefined, 2, [1]],
+      [undefined, 2, [1]],
+      [undefined, 2, [1]],
     ]);
   });
 
   it('[ADMK-491] a stray between two claims is skipped in the prefix and full history (valid)', async () => {
     const comments: readonly Comment[] = [
-      { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
-      { createdAt: LATER, body: released('red', RUN_B), trusted: true },
-      {
-        createdAt: '2026-12-18T09:55:00Z',
-        body: claim('red', `${AGENT}@20261218T095500Z`, LIVE),
-        trusted: true,
-      },
+      { createdAt: AT, body: claim('red', RUN_A, PAST), trusted: true },
+      { createdAt: LATER, body: released('red', RUN_B, 'blocked'), trusted: true },
+      { createdAt: '2026-12-18T09:55:00Z', body: claim('red', RUN_B, LIVE), trusted: true },
     ];
     const prefixes = [comments.slice(0, 2), comments];
     const observed = await Promise.all(
@@ -489,11 +486,11 @@ describe('markers: unit tests generated from this BDD description: Given marker 
         const markers = parsed(prefix.map((each, index) => [index + 1, each.createdAt, each.body]));
         const newest = newestOf(markers);
         const holder = holderOf(markers, NOW, LEASE);
-        return [newest?.id, holder?.id, await pickedWith(prefix)];
+        return [newest?.id, holder?.id, await pickedWith(prefix, true)];
       }),
     );
     expect(observed).toStrictEqual([
-      [1, 1, []],
+      [1, undefined, [1]],
       [3, 3, []],
     ]);
   });
@@ -509,7 +506,12 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       },
     ];
     const markers = parsed(comments.map((each, index) => [index + 1, each.createdAt, each.body]));
-    expect([newestOf(markers)?.id, await pickedWith(comments, true)]).toStrictEqual([2, []]);
+    expect([
+      holderOf(markers, NOW, LEASE),
+      newestOf(markers)?.id,
+      await pickedWith(comments),
+      await pickedWith(comments, true),
+    ]).toStrictEqual([undefined, 2, [1], []]);
   });
 
   it('[ADMK-64] itemMarkersOf skips an untrusted VERDICT, RED READY and PLAN READY (invalid)', () => {
@@ -743,7 +745,7 @@ const SAMPLE_TEXT = [
   'SLOT mbp-sweep state=job since=2026-12-21T09:52:30Z item=none runs=3 skips=none',
 ].join('\n');
 
-describe('start comment: unit tests generated from this BDD description: Given a start line with a beat time and one slot line for each slot, When the comment is printed and read, Then the text is exact, a comment of today with no beat parses with the new fields absent, and a bad new field is skipped and never makes the parse refuse the comment', () => {
+describe('start comment', () => {
   it('[ADMK-18] a start comment with a beat and four slot lines prints the exact text and parses back to the same fields (valid)', () => {
     const text = startComment({ ...SAMPLE_START, beat: '2026-12-21T10:04:00Z' }, SAMPLE_LINES);
     expect(text).toBe(SAMPLE_TEXT);
@@ -863,7 +865,7 @@ describe('start comment: unit tests generated from this BDD description: Given a
   });
 });
 
-describe('pausedRoundsOf: unit tests generated from this BDD description: Given the markers of an item with paused TRACE markers of an agent, When the paused runs in a row are counted from the newest marker, Then the count stops at another outcome, another worker or a RELEASED marker, and passes the own claims', () => {
+describe('pausedRoundsOf', () => {
   const trace = (
     id: number,
     outcome: string,

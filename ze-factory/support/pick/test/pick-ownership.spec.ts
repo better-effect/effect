@@ -101,7 +101,7 @@ function claim(trusted: boolean, patch: Partial<Comment> = {}): Comment {
   };
 }
 
-describe('pick ownership: unit tests generated from this BDD description: Given pull requests and claim comments of members and of outsiders, When the pick maps a pull request to an issue and reads a claim, Then one rule maps a pull request, a forged or long unedited claim holds no line, and the newest edit moves the lease cap', () => {
+describe('pick ownership', () => {
   it('[PK-80] two open PRs for one issue: the PR with the branch issue-n wins over a newer PR of a member (valid)', () => {
     const pulls = [
       pull(30, 'Closes #1', 'feature', true),
@@ -227,12 +227,14 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
       body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
     });
     const matchingRun = claim(true, {
+      createdAt: iso(-5 * MIN),
       body: 'RELEASED stage=red worker=worker-3 lease-until=none reason=done run=run-a',
     });
     const legacyClaim = claim(true, {
       body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)}`,
     });
     const legacyRelease = claim(true, {
+      createdAt: iso(-5 * MIN),
       body: 'RELEASED stage=red worker=worker-2 lease-until=none reason=done run=none',
     });
     expect([
@@ -250,41 +252,58 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
       body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)}`,
     });
     const differentWorkerLegacy = claim(true, {
+      createdAt: iso(-5 * MIN),
       body: 'RELEASED stage=red worker=worker-3 lease-until=none reason=done',
     });
     const idRelease = claim(true, {
+      createdAt: iso(-5 * MIN),
       body: 'RELEASED stage=red worker=worker-2 lease-until=none reason=done run=run-a',
     });
     const idClaim = claim(true, {
       body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
     });
     const noneRelease = claim(true, {
+      createdAt: iso(-5 * MIN),
       body: 'RELEASED stage=red worker=worker-2 lease-until=none reason=done run=none',
+    });
+    const omittedRelease = claim(true, {
+      createdAt: iso(-5 * MIN),
+      body: 'RELEASED stage=red worker=worker-2 lease-until=none reason=done',
     });
     expect([
       await numbersOf([legacyClaim, differentWorkerLegacy]),
       await numbersOf([legacyClaim, idRelease]),
       await numbersOf([idClaim, noneRelease]),
-    ]).toStrictEqual([[], [], []]);
+      await numbersOf([idClaim, omittedRelease]),
+    ]).toStrictEqual([[], [], [], []]);
   });
 
-  it('[PK-492] [regression] a fresh live claim after an expired cached claim remains unavailable (valid)', async () => {
+  it('[PK-492] a stray release does not stop the fresh read of a renewed claim (valid)', async () => {
     const expired = claim(true, {
-      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(-MIN)}`,
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(-MIN)} run=run-a`,
+    });
+    const strayB = claim(true, {
+      createdAt: iso(-5 * MIN),
+      body: 'RELEASED stage=red worker=worker-2 lease-until=none reason=done run=run-b',
     });
     const renewed = claim(true, {
-      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)}`,
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
+      updatedAt: iso(-MIN),
     });
+    const reads: boolean[] = [];
     const details: Details = {
-      ...detailsOf([expired]),
-      comments: (_number, _pull, fresh) => resolved(fresh === true ? [renewed] : [expired]),
+      ...detailsOf([]),
+      comments: (_number, _pull, fresh) => {
+        reads.push(fresh === true);
+        return resolved(fresh === true ? [renewed, strayB] : [expired, strayB]);
+      },
     };
     const picks = valueOf(
       await runOp(
         choose(board([issue(1, ['stage:red'])], [], ['claim/red-1']), WORKER, details, 5),
       ),
     );
-    expect(picks.map((each) => each.number)).toStrictEqual([]);
+    expect([picks.map((each) => each.number), reads.includes(true)]).toStrictEqual([[], true]);
   });
 
   it('[PK-493] a stray blocked release does not hide an expired claim from a decision blocker (valid)', async () => {
@@ -292,9 +311,11 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
       body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(-MIN)} run=run-a`,
     });
     const strayBlockedB = claim(true, {
+      createdAt: iso(-5 * MIN),
       body: 'RELEASED stage=red worker=worker-3 lease-until=none reason=blocked run=run-b',
     });
     const liveB = claim(true, {
+      createdAt: iso(-MIN),
       body: `CLAIM stage=red worker=worker-3 model=m lease-until=${iso(20 * MIN)} run=run-b`,
     });
     expect([
