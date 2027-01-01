@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T005341Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan adds the RED block for upgrade-byo-report.spec.ts (round 9 finding), refreshes Base to 46613439 and lets RED redirect the same imports in later CLI specs. Typecheck, changed-lint and the cycle fixtures pass with the patch. cli:test exits 1 both without (1 case) and with the patch (4 cases), all time limits. The cause is not proven, and the plan makes GREEN settle it.",
+  "verification": "Read: the issue, the round 8 and 9 verdicts, inputs/plan-base-check.txt (exit 1 on the old Base: only packages/cli/src/upgrade/report-stage.ts, #5858, whose import line stands once and still fits), inputs/changed-lint.txt (59 files, 2 findings, both with a planned conversion). Importer scan of packages/cli/src and packages/cli/test at 46613439: upgrade-byo-report.spec.ts was the only importer that the plan lacked. Before and after at 46613439, from inputs/target-runs: r1-1 cli:typecheck patched, exit 0. r1-2 tools:changed-lint patched, exit 0, 115 files, 0 findings. r1-3 tools:test-lint-fixtures patched, exit 0, 213 tests. r1-4 cli:test unpatched, exit 1, 2,968 of 2,969 passed. r1-5 cli:test patched, exit 1, 2,965 of 2,969 passed. Same 272 files and 2,969 cases in both. All five failures are the 5,000 ms limit, with no failed assertion. Not settled: SSE-03, SN-10 and a T-1599 case failed only in patched runs, and r1-4 and r1-5 overlapped for about three minutes, so the comparison is not clean. The plan states this and requires a comparison without overlap in GREEN. Public interface: the plan keeps the manifest exports and the internal barrel names, checked by reading and by cli:typecheck. The CLI build, the e2e target and the full check were not run in planning.",
+  "effects": [
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/repository/knowledge/scope.md"],
+    "offPath": []
+  }
+}
