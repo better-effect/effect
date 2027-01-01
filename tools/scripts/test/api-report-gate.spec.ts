@@ -105,6 +105,10 @@ function field(value: unknown, key: string): unknown {
   return isRecordOrArray(value) ? value[key] : undefined;
 }
 
+function keysOf(value: unknown): readonly string[] {
+  return isRecordOrArray(value) ? Object.keys(value) : [];
+}
+
 async function cliReportChecks(manifest: string) {
   const root = tempDir('cli-report-checks');
   writeTree(root, { 'packages/cli/package.json': manifest });
@@ -130,10 +134,6 @@ function projectText(tree: GateTree): string | null {
 function secretManifest(tree: GateTree): string {
   const rootEntry = tree.privateRootEntry === true ? { exports: { '.': './src/index.ts' } } : {};
   return JSON.stringify({ name: '@better-effect/secret', private: true, ...rootEntry });
-}
-
-function keysOf(value: unknown): readonly string[] {
-  return isRecordOrArray(value) ? Object.keys(value) : [];
 }
 
 function gateTree(tree: GateTree = {}): string {
