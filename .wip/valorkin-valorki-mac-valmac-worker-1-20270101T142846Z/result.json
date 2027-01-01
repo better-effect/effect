@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T142846Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "Code review round 1 of PR #5975: approved, no critical finding. Three wording findings go into one follow-up issue. Two notes: the PR body lacks the process PR lines, and no marker of a person approves the process change. The PR changes process paths, so a person merges it.",
+  "verification": "I read the three changed files and inputs/diff.patch on head 1e0fcf064fe86a172004fcecfaff6b6b265a4170 and compared them with the approved plan, publicExportsOf in tools/scripts/changed-lint-public.ts, its RPE cases and tools/scripts/api-report-docs.ts. The three files name publicExportsOf and the exports maps, consider every package and explain bin; no PUBLIC_ENTRIES is left under ai-sdlc/. inputs/pr-checks.json: each check passed except Verdict and CI, which wait for this verdict. The passed Gates job runs tools-repo-checks:test, where PDR-02 and PDR-03 run the process-docs check; I did not see a separate log of the uncached Nx target. Gate logs: clean-room 0 shared lines, changed-lint 0 findings, format-check passed, vocabulary 0 findings in touched files. inputs/pr-threads.json and inputs/pr-reviews.json: 0 threads, 0 reviews. I ran no command.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "exact-text",
+      "title": "docs(process): the public-export rule says no hand list, and where to read the generated list",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 3215
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "success",
+      "description": "APPROVED round 1 by claude-opus-5-6"
+    },
+    {
+      "kind": "rerun-verdict"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/tasks/maintain-the-process-docs.md",
+      "ai-sdlc/common-knowledge/healing/rule-changes.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/claiming/what-you-may-work.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/responsibilities/merge/queue-a-merge.md",
+      "ai-sdlc/common-knowledge/schemas/every-file.md",
+      "ai-sdlc/common-knowledge/schemas/knowledge-file.md",
+      "ai-sdlc/common-knowledge/schemas/responsibility.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+        "missing": "what code review does with a process change that has no approval marker of a person; the run noted it in the verdict and left the approval to the person who merges"
+      }
+    ]
+  }
+}
