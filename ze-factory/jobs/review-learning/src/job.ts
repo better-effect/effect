@@ -84,7 +84,8 @@ function learn(
 
     const fresh = await ctx.use(tracker.comments(tracking));
     if (!pass.mayGoOn()) return quiet('Lease ended before handoff');
-    if (!reported(fresh, header, key)) {
+    const report = reported(fresh, header, key);
+    if (report === undefined) {
       return {
         kind: 'ask-model',
         inputs: [
@@ -101,7 +102,7 @@ function learn(
     await ctx.use(
       sayOnce(ports, {
         item: tracking,
-        firstLine: `LEARNING COVERAGE ${revision} ${since} ${until} ${key}`,
+        firstLine: `LEARNING COVERAGE ${revision} ${since} ${until} ${key} report=${String(report)}`,
         lines: [summary],
       }),
     );

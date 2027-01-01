@@ -101,7 +101,7 @@ describe('durable coverage', () => {
     21,
     `LEARNING REPORT ${key}\nEvidence: compared the source against the original order`,
   );
-  const end = note(22, header.replace('WINDOW', 'COVERAGE'));
+  const end = note(22, `${header.replace('WINDOW', 'COVERAGE')} report=21`);
   it('needs ordered trusted evidence on the exact window before moving past it', () => {
     for (const bad of [
       { ...report, trusted: false },
@@ -116,11 +116,30 @@ describe('durable coverage', () => {
     expect(done.since).toBe(until);
     expect([...done.threads]).toEqual([3, 17, 18]);
   });
+  it('preserves pending thread identities when the filing disappears', () => {
+    const replacement = note(21, header.replace(key, 'c'.repeat(64)));
+    const result = windowOf([begin, replacement], revision, start, SAMPLE_TIME);
+    expect([...result.threads]).toEqual([3, 17, 18]);
+    const context = evidenceOf(
+      [note(8, 'Withdrawn'), note(9, 'CLAIM stage=plan')],
+      SAMPLE_REPOSITORY,
+      result.threads,
+    );
+    expect(context.map((c) => c.kind)).toEqual(['context']);
+    expect(coverage(context)).toContain('0 finding records');
+  });
+  it('binds replacement coverage to the new report after deletion', () => {
+    const replacement = { ...report, id: 23 };
+    const earlier = [begin, end, replacement];
+    expect(windowOf(earlier, revision, start, SAMPLE_TIME).since).toBe(start);
+    const corrected = note(24, end.body.replace('report=21', 'report=23'));
+    expect(windowOf([...earlier, corrected], revision, start, SAMPLE_TIME).since).toBe(until);
+  });
   it('cannot jump over a missing window even if a later report is complete', () => {
     const other = header.replace(until, before).replace(start, until);
     expect(
       windowOf(
-        [note(20, other), report, note(22, other.replace('WINDOW', 'COVERAGE'))],
+        [note(20, other), report, note(22, `${other.replace('WINDOW', 'COVERAGE')} report=21`)],
         revision,
         start,
         SAMPLE_TIME,

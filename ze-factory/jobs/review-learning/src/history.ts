@@ -4,6 +4,7 @@ import type { TrackerComment } from '@better-effect/zf-model';
 
 export interface Evidence {
   readonly source: number;
+  readonly kind: 'filing' | 'finding' | 'context';
   readonly id: number;
   readonly url: string;
   readonly createdAt: string;
@@ -56,9 +57,10 @@ export function evidenceOf(
     const source = sourceOf(c, repository);
     if (source === undefined) continue;
     const targets = targetsOf(c.body.split(/\r?\n/u)[0] ?? '', source);
-    if (targets.length === 0 && !findingLines(c.body) && !threads.has(source)) continue;
+    const kind = kindOf(c, targets, threads.has(source));
+    if (kind === undefined) continue;
     const { id, url, createdAt, updatedAt } = c;
-    rows.push({ source, id, url, createdAt, updatedAt, revision: digest(c.body), targets });
+    rows.push({ kind, source, id, url, createdAt, updatedAt, revision: digest(c.body), targets });
   }
   return rows.toSorted((a, b) => a.id - b.id);
 }
@@ -66,7 +68,7 @@ export function coverage(rows: readonly Evidence[]): string {
   const filings = rows.filter((row) => row.targets.length > 0);
   const targets = new Set(filings.flatMap((row) => row.targets));
   const sources = new Set(filings.map((row) => row.source));
-  return `${String(filings.length)} filing comments, ${String(targets.size)} distinct targets, ${String(sources.size)} source threads, ${String(rows.length - filings.length)} finding records`;
+  return `${String(filings.length)} filing comments, ${String(targets.size)} distinct targets, ${String(sources.size)} source threads, ${String(rows.filter((r) => r.kind === 'finding').length)} finding records`;
 }
 
 function latestOf(comments: readonly TrackerComment[]): Map<number, TrackerComment> {
@@ -76,4 +78,15 @@ function latestOf(comments: readonly TrackerComment[]): Map<number, TrackerComme
     if (!prior || Date.parse(c.updatedAt) >= Date.parse(prior.updatedAt)) latest.set(c.id, c);
   }
   return latest;
+}
+
+function kindOf(
+  c: TrackerComment,
+  targets: readonly number[],
+  known: boolean,
+): Evidence['kind'] | undefined {
+  if (targets.length > 0) return 'filing';
+  if (findingLines(c.body)) return 'finding';
+  if (!known || /^(?:CLAIM|RELEASED|TRACE|JOB LEASE)\b/u.test(c.body)) return undefined;
+  return 'context';
 }
