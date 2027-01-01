@@ -1,6 +1,16 @@
 {
   "jobOptions": {
     "main-care": {
+      "lintRules": {
+        "list": ".oxlintrc.json",
+        "sources": {
+          "@better-effect/": [
+            "packages/lint/src/rules/{rule}.ts",
+            "packages/lint/src/rules/{rule}"
+          ],
+          "local/": ["tools/lint-local/{rule}.ts"]
+        }
+      },
       "personMerges": [
         "^AGENTS\\.md$",
         "^CLAUDE\\.md$",

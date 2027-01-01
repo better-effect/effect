@@ -1,12 +1,14 @@
 import { op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { TrackerError } from '@better-effect/zf-model';
+import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
 import type { JobPassPorts } from './contract.ts';
 
 export interface OnceComment {
   readonly item: number;
   readonly firstLine: string;
-  readonly lines: readonly string[];
+  readonly lines:
+    | readonly string[]
+    | ((comments: readonly TrackerComment[]) => readonly string[] | undefined);
 }
 
 function firstOf(body: string): string {
@@ -26,7 +28,9 @@ export function sayOnce(
     }
     const comments = await ctx.use(ports.tracker.comments(item));
     if (comments.some(({ trusted, body }) => trusted && firstOf(body) === first)) return 'stands';
-    await ctx.use(ports.tracker.postComment(item, [first, ...lines].join('\n')));
+    const body = typeof lines === 'function' ? lines(comments) : lines;
+    if (body === undefined) return 'stands';
+    await ctx.use(ports.tracker.postComment(item, [first, ...body].join('\n')));
     return 'said';
   });
 }

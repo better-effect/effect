@@ -35,7 +35,6 @@ interface Linked extends Waiting {
 interface Session {
   readonly seen: SeenRuns;
   readonly repairs: Map<number, Repair>;
-  fetched?: boolean;
 }
 export function repairedAt(ports: JobPassPorts, cause: number): Op<Repair, TrackerError> {
   return op<{ errors: TrackerError }>('main-care-repaired')(async (ctx): Promise<Repair> => {
@@ -144,14 +143,10 @@ function hasReceipt(comments: readonly TrackerComment[], link: Link): boolean {
     (c) => c.trusted && c.body === body && Date.parse(c.createdAt) >= Date.parse(link.at),
   );
 }
-function hasHead(
-  git: JobPassPorts['git'],
-  session: Session,
-  headSha: string,
-): Op<boolean, JobFault> {
+function hasHead(git: JobPassPorts['git'], headSha: string): Op<boolean, JobFault> {
   return op<{ errors: JobFault }>('main-care-head')(async (ctx) => {
-    session.fetched ??= (await ctx.use(attempt(git.fetch()))).kind === 'ok';
-    if (!session.fetched || (await ctx.use(git.revParse(headSha))) === undefined) return false;
+    await ctx.use(git.fetch());
+    if ((await ctx.use(git.revParse(headSha))) === undefined) return false;
 
     return true;
   });
@@ -168,7 +163,7 @@ function recheck(
     const { personMerges, pass } = check;
     const { headSha } = await ctx.use(tracker.pull(pr));
     if (!SHA.test(headSha)) return 'not read';
-    if (!(await ctx.use(hasHead(git, session, headSha)))) return 'not read';
+    if (!(await ctx.use(hasHead(git, headSha)))) return 'not read';
     const paths = pathsOf(
       await ctx.use(git.diff(setup.mainClone, `origin/main...${headSha}`, false)),
     );

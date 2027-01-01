@@ -151,6 +151,14 @@ The job rereads the head, review, threads, blockers, labels, claims and comments
 
 The separate right `queue-again` defaults off. Without it the summary counts ready pull requests. With it the job calls `queuePull` for the reviewed head, reads the queue, and calls `enqueuePull` only if the first call succeeded and left the same removal with no entry. After a lost reply the queue must confirm the same head. The job records `QUEUE RETRY` on the issue. A later pass skips a spent removal even if that marker failed.
 
+### Lint rules newer than a branch
+
+After the repair step, main-care looks at every trusted, non-draft pull request from the repository whose issue is in merge. Owner waits count. A pass fetches once and pins main by commit. The job compares the enabled rules in the root and overrides of the configured list with those at the proven fork point. A severity change alone does not count. A changed rule also counts when another pull request failed it in changed-lint during the last 24 hours, it remains enabled, and its configured source changed.
+
+Only a diff with a `.ts` file qualifies. The job names each rule once on the pull request and posts at most once per head. The comment history is shared by machines. A later rule on an unchanged head waits for the next push. A fresh read checks the head, target and author before posting. Missing Git data, malformed lists or an unproved fork defer the notice. This step never merges a branch or invokes a linter.
+
+The list is a partial view. At the plan baseline `cab42c01a`, 33 of the 133 changed-lint rules were absent from the list and 17 listed rules ran outside changed-lint. The warning describes a possible queue failure. Absence of a warning does not predict success.
+
 ## The pr-care job
 
 - The job `pr-care` has no model. It runs every 15 minutes. It is off until `answer.json` has the line `{ "job": "pr-care", "harness": "code", "model": "none", "everyMinutes": 15 }`, or the runner starts with `--jobs pr-care`.
