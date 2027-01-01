@@ -142,12 +142,12 @@ export interface UpgradeOutcome {
   readonly failure: string | undefined;
 }
 
-export const upgradeOutcome = (
+const runUpgrade = (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
 ): Op<UpgradeOutcome> =>
-  op('upgradeOutcome')(async (ctx): Promise<UpgradeOutcome> => {
+  op('runUpgrade')(async (ctx): Promise<UpgradeOutcome> => {
     const signal = context?.signal;
     checkSignal(signal);
     const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
@@ -167,25 +167,20 @@ export const upgradeOutcome = (
       : panic(causeOf(finished));
   });
 
+export const upgradeOutcome = (
+  options: UpgradeOptions,
+  ports: Ports,
+  context?: RunContext,
+): Op<UpgradeOutcome> =>
+  op('upgradeOutcome')(async (ctx): Promise<UpgradeOutcome> =>
+    ctx.use(runUpgrade(options, ports, context)),
+  );
+
 export const upgrade = (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
 ): Op<ExitCode> =>
-  op('upgrade')(async (ctx): Promise<ExitCode> => {
-    const signal = context?.signal;
-    checkSignal(signal);
-    const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
-    const run = signal === undefined ? started : abortableRun(started, signal);
-    const finished = await ctx.use(settle(pipedOrFailed(run, signal)));
-    if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
-    const live = settleSync(() => {
-      checkSignal(signal);
-    });
-    if (live.kind !== 'ok') {
-      const reason = causeOf(live);
-      await recordedAbort(run, reason);
-      return panic(reason);
-    }
-    return finished.kind === 'ok' ? finished.value : panic(causeOf(finished));
-  });
+  op('upgrade')(
+    async (ctx): Promise<ExitCode> => (await ctx.use(runUpgrade(options, ports, context))).exitCode,
+  );
