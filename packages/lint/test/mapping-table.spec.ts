@@ -158,6 +158,10 @@ describe('mapping table', () => {
     }
   });
 
+  it('[FM-09] Cache.invalidateAll maps to the memo handle member', () => {
+    expect(lookup('Cache', 'invalidateAll')?.replacement).toBe('`memoised.invalidateAll()`');
+  });
+
   it('[mapping] keys are unique and equal module.member', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     const seen = new Set<string>();
