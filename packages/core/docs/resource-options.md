@@ -1,6 +1,6 @@
 # ResourceOptions
 
-No summary yet.
+The options of `resource`: how long the release may take.
 
 ```dts
 export interface ResourceOptions {

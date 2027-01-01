@@ -8,7 +8,9 @@ import type { FormatIssuesOptions, Issue } from './types.ts';
 export class ParseError extends NamedError('ParseError')<{
   readonly issues: readonly Issue[];
   readonly message: string;
-}> {}
+}> {
+  declare readonly input: unknown;
+}
 
 const MAX_SHOWN = 80;
 const UNREADABLE = '<unreadable>';

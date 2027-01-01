@@ -1,6 +1,6 @@
 # Work
 
-No summary yet.
+The promise of a detached op that a run hands to `waitUntil`.
 
 ```dts
 export type Work = Promise<Result<unknown, unknown>>;

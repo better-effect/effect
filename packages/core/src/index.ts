@@ -49,7 +49,7 @@ export { shield } from './shield.ts';
 export { NamedError, TimeoutLimitError } from '@better-effect/kernel';
 export type { NamedErrorConstructor } from '@better-effect/kernel';
 export { timeout } from './timeout.ts';
-export { panic } from '@better-effect/kernel';
+export { markTraceId, panic } from '@better-effect/kernel';
 export { unreachable } from '@better-effect/kernel';
 export { yieldNow } from '@better-effect/kernel';
 export { map, mapError, tap, orElse } from './transform.ts';

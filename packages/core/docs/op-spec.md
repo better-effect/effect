@@ -1,6 +1,6 @@
 # OpSpec
 
-No summary yet.
+The type parameter of `op` that declares the failures and the deps of the op.
 
 ```dts
 export interface OpSpec {

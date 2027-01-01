@@ -5,12 +5,15 @@ export {
   decodeJSON,
   encode,
   encodeJSON,
+  failureSchema,
   formatIssues,
   jsonSchema,
 } from '@better-effect/schema';
 export type {
   Decoder,
   Encoder,
+  FailureCase,
+  FailureSchema,
   FormatIssuesOptions,
   InferInput,
   InferOutput,
@@ -24,4 +27,5 @@ export type {
   StandardPathSegment,
   StandardResult,
   StandardSchema,
+  WireErrorClass,
 } from '@better-effect/schema';

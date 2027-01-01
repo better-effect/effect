@@ -10,7 +10,7 @@ export declare function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Pr
 
 ## `Scope`
 
-No summary yet.
+The argument of a `scope` body: it starts children and aborts them.
 
 ```dts
 export interface Scope<E, R> {

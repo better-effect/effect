@@ -31,6 +31,7 @@ export {
   isTransient,
   map,
   mapError,
+  markTraceId,
   ok,
   op,
   orElse,

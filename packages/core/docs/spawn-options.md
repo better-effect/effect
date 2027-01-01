@@ -1,6 +1,6 @@
 # SpawnOptions
 
-No summary yet.
+The options of `spawn` in a scope: a key for the child and a signal that aborts it.
 
 ```dts
 export interface SpawnOptions {

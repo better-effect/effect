@@ -1,6 +1,6 @@
 # RunHook
 
-No summary yet.
+A function that runs around every named op and ends with the outcome of `next`.
 
 ```dts
 export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;

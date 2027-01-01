@@ -1,6 +1,6 @@
 # ReturnedError
 
-No summary yet.
+The failure type of what a callback returns: the failures of an op, or `never`.
 
 ```dts
 export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;

@@ -45,6 +45,7 @@ import { MainArgs } from '@better-effect/kernel';
 import { MainContext } from '@better-effect/kernel';
 import { MainOptions } from '@better-effect/kernel';
 import { MainSignal } from '@better-effect/kernel';
+import { markTraceId } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
 import { NamedError } from '@better-effect/kernel';
 import { NamedErrorConstructor } from '@better-effect/kernel';
@@ -227,6 +228,8 @@ export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op
 
 // @public
 export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): NoInfer<Op<A, E2, R>>;
+
+export { markTraceId }
 
 export { MemberOf }
 

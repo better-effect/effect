@@ -234,6 +234,7 @@
             "scope"
           ],
           "packages/kernel/src/settle-sync.ts": ["settleSync"],
+          "packages/kernel/src/trace-id.ts": ["markTraceId"],
           "packages/kernel/src/types.ts": [
             "AllOptions",
             "AnyOp",
@@ -409,6 +410,12 @@
           "packages/schema/src/decode.ts": ["Decoder", "decode"],
           "packages/schema/src/encode-json.ts": ["encodeJSON"],
           "packages/schema/src/encode.ts": ["Encoder", "codec", "encode"],
+          "packages/schema/src/failure-schema.ts": [
+            "FailureCase",
+            "FailureSchema",
+            "WireErrorClass",
+            "failureSchema"
+          ],
           "packages/schema/src/json-schema.ts": ["jsonSchema"],
           "packages/schema/src/parse-error.ts": ["ParseError", "formatIssues"],
           "packages/schema/src/types.ts": [
@@ -848,6 +855,7 @@
                 "scope"
               ],
               "packages/kernel/src/settle-sync.ts": ["settleSync"],
+              "packages/kernel/src/trace-id.ts": ["markTraceId"],
               "packages/kernel/src/types.ts": [
                 "AllOptions",
                 "AnyOp",
@@ -1023,6 +1031,12 @@
               "packages/schema/src/decode.ts": ["Decoder", "decode"],
               "packages/schema/src/encode-json.ts": ["encodeJSON"],
               "packages/schema/src/encode.ts": ["Encoder", "codec", "encode"],
+              "packages/schema/src/failure-schema.ts": [
+                "FailureCase",
+                "FailureSchema",
+                "WireErrorClass",
+                "failureSchema"
+              ],
               "packages/schema/src/json-schema.ts": ["jsonSchema"],
               "packages/schema/src/parse-error.ts": ["ParseError", "formatIssues"],
               "packages/schema/src/types.ts": [

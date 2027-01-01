@@ -1,6 +1,6 @@
 # ResultsOf
 
-No summary yet.
+The results of the ops of a list or a record, in the same shape.
 
 ```dts
 export type ResultsOf<T> = {

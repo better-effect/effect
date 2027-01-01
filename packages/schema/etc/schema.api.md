@@ -4,6 +4,7 @@
 
 ```ts
 
+import type { NamedError } from '@better-effect/kernel';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 
@@ -27,6 +28,15 @@ export function encodeJSON<S extends StandardSchema>(schema: S): (value: InferOu
 
 // @public
 export type Encoder<In, Out> = (value: Out) => Op<In, ParseError>;
+
+// @public
+export type FailureCase = readonly [WireErrorClass, StandardSchema<unknown, unknown>];
+
+// @public
+export type FailureSchema<E> = StandardSchema<unknown, E>;
+
+// @public
+export const failureSchema: <const Cases extends readonly FailureCase[]>(...cases: Cases) => FailureSchema<InstanceType<Cases[number][0]>>;
 
 // @public
 export function formatIssues(issues: readonly Issue[], options?: FormatIssuesOptions): string;
@@ -82,6 +92,8 @@ export class ParseError extends ParseError_base<{
     readonly issues: readonly Issue[];
     readonly message: string;
 }> {
+    // (undocumented)
+    readonly input: unknown;
 }
 
 // @public
@@ -143,6 +155,12 @@ export interface StandardSchema<In = unknown, Out = In> {
         } | undefined;
     };
 }
+
+// @public
+export type WireErrorClass = {
+    readonly prototype: NamedError<string>;
+    new (fields: never): NamedError<string>;
+};
 
 // (No @packageDocumentation comment for this package)
 

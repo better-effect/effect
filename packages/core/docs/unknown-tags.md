@@ -1,6 +1,6 @@
 # UnknownTags
 
-No summary yet.
+A compile error for each handler key that is no error name of the op.
 
 ```dts
 export type UnknownTags<E, H> = [

@@ -1,6 +1,6 @@
 # HookFields
 
-No summary yet.
+The context fields that a `runHook` can change for the op it runs around.
 
 ```dts
 export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;

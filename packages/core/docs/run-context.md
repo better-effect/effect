@@ -1,6 +1,6 @@
 # RunContext
 
-No summary yet.
+The options of one run, which every op passes on to the ops that it uses.
 
 ```dts
 export interface RunContext {
@@ -12,6 +12,9 @@ export interface RunContext {
     readonly shutdown?: AbortSignal;
     readonly detachGraceMs?: number;
     readonly runHook?: RunHook;
+    readonly dev?: {
+        readonly stack?: boolean;
+    };
 }
 ```
 

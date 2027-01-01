@@ -10,7 +10,7 @@ export declare function op<Spec extends OpSpec = {}>(name: string): <A>(body: (c
 
 ## `Op`
 
-No summary yet.
+A lazy async operation with a typed value, typed failures and typed deps.
 
 ```dts
 export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
