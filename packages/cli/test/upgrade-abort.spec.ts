@@ -256,7 +256,7 @@ describe('upgrade abort: entry and record', () => {
     expectAbortRecord(w);
   });
 
-  it('[UPAB-2066-1] an abort after the real lint stage creates its temp file starts no repair', async () => {
+  it('[UPAB-2066-2] an abort after the real lint stage creates its temp file starts no repair', async () => {
     const w = formatterWorld([], []);
     w.files.set(
       `${CWD}/package.json`,

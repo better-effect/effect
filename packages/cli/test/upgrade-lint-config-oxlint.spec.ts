@@ -108,7 +108,7 @@ describe('[upgrade-lint-config] the oxlint config', () => {
 
   for (const [label, text, previous] of APPEND_ROWS) {
     it(
-      `[OXP-04] ${label} gets exactly one strict entry at extends and preserves surrounding bytes`,
+      `[OXP-2066-14] ${label} gets exactly one strict entry at extends and preserves surrounding bytes`,
       async () => {
         const dir = await seed({ [OXLINT_FILE]: text });
         const { notes } = await runUpgrade(dir);
