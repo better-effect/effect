@@ -1,12 +1,4 @@
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,6 +10,7 @@ import {
   readJSON,
   readText,
 } from '../../../kernel/test/support/files.ts';
+import { panic } from '../../../kernel/src/panic.ts';
 import { runNode } from '../../../kernel/test/support/node-child.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -34,18 +27,18 @@ const TEMPORARY_ROOTS: string[] = [];
 
 function object(value: unknown): Readonly<Record<string, unknown>> {
   if (!isRecordOrArray(value) || Array.isArray(value)) {
-    throw new TypeError('expected a JSON object');
+    return panic(new TypeError('expected a JSON object'));
   }
   return value;
 }
 
 function referencePaths(file: string): readonly string[] {
   const references = readJSON(file)['references'];
-  if (!Array.isArray(references)) throw new TypeError('expected a references array');
+  if (!Array.isArray(references)) return panic(new TypeError('expected a references array'));
   return references
     .map((reference) => {
       const value = object(reference)['path'];
-      if (typeof value !== 'string') throw new TypeError('expected a reference path');
+      if (typeof value !== 'string') return panic(new TypeError('expected a reference path'));
       const normalized = path.posix
         .normalize(value.replaceAll('\\', '/'))
         .replace(/\/tsconfig\.json$/u, '');
