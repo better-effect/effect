@@ -33,11 +33,11 @@ const AUTHOR_KEYS: readonly string[] = Object.freeze([
   'implementation-ready',
 ]);
 const WORK: Readonly<RegExp> = Object.freeze(
-  /^(?:### `?[\w.@-]*[\w@-][./][\w./@-]+|- (?:\*\*)?What\b)/mu,
+  /^ {0,3}(?:#{3,6}(?![ \t]+(?:(?:plan )?conclusion:? |this issue is )not needed\b)[ \t]+|[-*+] (?:\*\*)?What\b)/imu,
 );
 const SHORT_FORM: Readonly<RegExp> = Object.freeze(/^not needed:/imu);
 const LONG_FORM: Readonly<RegExp> = Object.freeze(
-  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed\b(?!\s+(?:yet|for|until|if|unless|when|before)\b)/imu,
+  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed(?!\s*[*_`~]*(?:until|when|yet|if|unless|before|for)\b)(?=[ \t]*(?:\n\n|[.!]|any more\b|(?![\s\S])))/imu,
 );
 
 export interface SettledItem {
@@ -79,7 +79,7 @@ function closeOf(
   { url, createdAt }: Pick<ItemMarker, 'url' | 'createdAt'>,
 ): SettledClose | undefined {
   if (author?.key === 'verified') return { word: 'Verified', reason: 'completed', url, createdAt };
-  if (author?.key !== 'plan-ready' || WORK.test(body)) return undefined;
+  if (author?.key !== 'plan-ready' || WORK.test(body) || WORK.test(author.body)) return undefined;
   return isNotNeeded(body) || concludes(clearLinesOf(author.body).join('\n'), LONG_FORM)
     ? { word: 'Not needed', reason: 'not planned', url, createdAt }
     : undefined;

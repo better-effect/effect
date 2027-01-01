@@ -173,6 +173,8 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       'Conclusion: not needed.',
       '# Conclusion: this issue is not needed any more',
       '## Plan conclusion: not needed',
+      '### Conclusion: not needed',
+      '## Conclusion: not needed\n\nMain has already shipped this.',
       'This issue is not needed. Close it.',
     ];
     for (const body of bodies) {
@@ -189,6 +191,8 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       '## Not needed\n\n- a new package\n\n## Plan\n\nChange one line.',
       'Not needed for step 1, needed for step 2.',
       'not needed yet; build it after #12',
+      'Not needed: no new feature.\n\n## How\n### 1. `packages/core/src/a.ts`\nUpdate behavior.',
+      'Not needed: a new file.\n\n### `README`\nUpdate behavior.',
       'Conclusion: not needed for step 1',
       'Conclusion: not needed until #12 lands',
       'a request\n\n```text\nNot needed: a sample\n```',
@@ -202,7 +206,13 @@ describe('settled issues: unit tests generated from this BDD description: Given 
   });
 
   it('keeps conditional conclusions open through line wraps and spaces', () => {
-    for (const suffix of ['\nuntil #12 lands', '  for step 1', '\twhen this lands']) {
+    for (const suffix of [
+      ' **until** #7 lands',
+      ' _if_ #7 lands',
+      '\nuntil #12 lands',
+      '  for step 1',
+      '\twhen this lands',
+    ]) {
       const body = `Conclusion: not needed${suffix}`;
       expect(settledCloseOf(unneeded({ body }))).toBeUndefined();
       const marker = { ...planned, body: `${planned.body}\n\n${body}` };
