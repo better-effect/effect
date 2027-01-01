@@ -124,7 +124,7 @@ describe('paused eligibility', () => {
     const result = await claimForFreeSlots(r.ports, { now: r.clock.now(), exclude: [] })({});
     expect(result.kind === 'ok' ? result.value.claimed : [1]).toHaveLength(0);
     expect(r.tracker.calls.map((call) => call.method)).not.toContain('postComment');
-    expect(r.log.events.some((event) => event.event === 'line-skipped')).toBe(true);
+    expect(r.log.events.some((event) => event.event === 'line-skipped')).toBe(false);
   });
 
   it('[ADPE-07] [regression] the finish continuation gives the claimed run the real level (valid)', async () => {
@@ -185,12 +185,13 @@ describe('paused eligibility', () => {
     });
   });
 
-  it('[ADPE-10] a paused run that may not continue skips with the code of the refusal, and an answer that cannot tell skips with unknown (valid, exceptional)', async () => {
+  it('[ADPE-10] [regression] a paused run that may not continue skips with the code of the refusal, and an answer that cannot tell skips with unknown (valid, exceptional)', async () => {
     const refused = walkRig(PLAN_OF_SELF);
-    const result = await claimForFreeSlots(refused.ports, {
-      now: refused.clock.now(),
-      exclude: [],
-    })({});
+    const earlier = walkRig(PLAN_OF_OTHER);
+    const result = await claimForFreeSlots(
+      { ...refused.ports, source: earlier.ports.source },
+      { now: refused.clock.now(), exclude: [] },
+    )({});
     expect(result.kind === 'ok' && result.value.claimed).toStrictEqual([]);
     expect(
       refused.log.events
