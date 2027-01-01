@@ -11,6 +11,9 @@
       "path": "../wire/tsconfig.lib.json"
     },
     {
+      "path": "../tracing-channel/tsconfig.lib.json"
+    },
+    {
       "path": "../test/tsconfig.lib.json"
     },
     {

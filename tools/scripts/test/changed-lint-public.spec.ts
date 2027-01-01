@@ -18,6 +18,7 @@ const SCHEMA_ENTRY = 'packages/schema/src/index.ts';
 const SQL_PG_ENTRY = 'packages/sql-pg/src/index.ts';
 const SYNC_ENTRY = 'packages/sync/src/index.ts';
 const TEST_ENTRY = 'packages/test/src/index.ts';
+const TRACING_CHANNEL_ENTRY = 'packages/tracing-channel/src/index.ts';
 const WIRE_ENTRY = 'packages/wire/src/index.ts';
 const CLI_FOLDER = 'packages/cli/';
 const SOURCE_CONDITION = '@better-effect/source';
@@ -506,6 +507,7 @@ describe('[changed-lint-public] the public exports of this repository', () => {
       SQL_PG_ENTRY,
       SYNC_ENTRY,
       TEST_ENTRY,
+      TRACING_CHANNEL_ENTRY,
       WIRE_ENTRY,
     ]);
     expect(publicExportsOf(rootWith({ 'unrelated.txt': 'x\n' }))).toEqual({});

@@ -49,6 +49,7 @@ const NO_HANDLE_STATE_PACKAGES: readonly string[] = Object.freeze([
   'schema',
   'sql-pg',
   'test',
+  'tracing-channel',
   'wire',
 ]);
 

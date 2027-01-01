@@ -115,6 +115,7 @@ const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
   'schema',
   'sql-pg',
   'test',
+  'tracing-channel',
   'wire',
 ]);
 

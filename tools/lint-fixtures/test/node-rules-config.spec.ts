@@ -31,6 +31,7 @@ const PACKAGES: readonly string[] = [
   'sql-pg',
   'sync',
   'test',
+  'tracing-channel',
   'wire',
 ];
 

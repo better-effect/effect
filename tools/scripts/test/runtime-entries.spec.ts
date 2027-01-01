@@ -13,6 +13,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 const TARGETS: readonly RuntimeTarget[] = ['browser', 'workers'];
 const LIBRARY_PROJECT = JSON.stringify({ tags: ['scope:lib', 'type:feature'] });
 const TOOLING_PROJECT = JSON.stringify({ tags: ['scope:tooling'] });
+const NODE_PROJECT = JSON.stringify({ tags: ['scope:lib', 'type:package', 'runtime:node'] });
+const KEPT_PROJECT = JSON.stringify({ tags: ['scope:lib', 'type:package'] });
 const EMPTY_ENTRY = 'export {};\n';
 
 const refused = (specifier: string, target: RuntimeTarget): string =>
@@ -100,6 +102,16 @@ describe('tools/runtime-entries', () => {
     const root = createFixtureRoot({ bare: projectOf(LIBRARY_PROJECT) });
     rmSync(path.join(root, 'packages', 'bare', 'package.json'));
     await expect(libraryPackages(root)).rejects.toMatchObject({ code: 'ERR_MODULE_NOT_FOUND' });
+  });
+
+  it('[RB-941-1] a library tagged runtime:node is left out and the others stay', async () => {
+    const root = createFixtureRoot({
+      alpha: projectOf(NODE_PROJECT),
+      zeta: projectOf(KEPT_PROJECT),
+    });
+    await expect(libraryPackages(root)).resolves.toStrictEqual([
+      { folder: path.join(root, 'packages', 'zeta'), name: '@better-effect/zeta', peers: [] },
+    ]);
   });
 
   it('[RB-07] a Node builtin with its prefix fails both targets', async () => {

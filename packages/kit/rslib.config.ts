@@ -14,6 +14,7 @@ export default defineConfig({
       'sql-pg': ['./src/sql-pg.ts'],
       sync: ['./src/sync.ts'],
       test: ['./src/test.ts'],
+      'tracing-channel': ['./src/tracing-channel.ts'],
       wire: ['./src/wire.ts'],
     },
     tsconfigPath: './tsconfig.dts.json',

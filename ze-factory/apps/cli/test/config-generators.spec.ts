@@ -69,6 +69,8 @@ describe('the generators key of the config', () => {
       'pnpm-workspace.yaml',
       'packages/tools/new-tool/package.json',
       'ze-factory/domain/new-domain/package.json',
+      'packages/alpha/project.json',
+      'ze-factory/domain/new-domain/project.json',
       'packages/kernel/src/index.ts',
       'packages/kernel/src/internal/index.ts',
     ];
