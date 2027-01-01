@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20270101T093310Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Updated #361 for review round 2. Render nested sleep operands before scaling and preserve duration callers. Added CLI compile and repeat checks plus tested failure boundaries. All feature cases passed. SSE-03 timed out in the CLI suite and passed in isolation under the planning rule.",
+  "verification": "Read #361, verdict 2, the generator, duration and failure helpers, migration guide and DL-08/111/168/172. inputs/plan-base-check.txt exited 1 on the old plan. Refreshed both #5791 files at c6e682b9a1572593407a706fd75af5a745578a8b. Director reports in inputs/test-report-r2-3.md show 25 lint and 2 CLI RED assertion failures with 6 regression passes. inputs/test-report-r2-9.md and inputs/test-report-r3-5.md show 31/31 lint and 2/2 CLI feature cases, duration 20/20, frozen tables 25/25, spread 24/24, generator 51/51 and 4/4, guide 25/25 and 33/33, semaphore 21/21.\nAC1 Local counter and delay become let, assignments and correctly scaled sleeps with no yield* [MREF-01/31, CREFGEN-01].\nAC2 Repeated updates share one lock, acquire with signal and commit on success [MREF-02/19/25, CREFGEN-02].\nAC3 PR must pass every gate. pnpm check outstanding. inputs/target-runs/r2-1/2 backbone passed, r2-4 changed-lint 7 files 0 findings, r2-5/6 typechecks passed, r2-7 lint 18623 passed, r3-4 repo checks 1036 passed. r3-1 CLI baseline 3112 passed. r4-1-cli-test.log exit 1, 3113 passed, SSE-03 timed out as in r2-8 and r3-3. inputs/test-report-r3-2.md 9/9 patched SSE alone meets the planning gate.\nAC4 Both CLI examples compile before repair and repeat unchanged, existing duration users retain their output.\nAC5 Shared reads in sleeps, escapes and unsafe updates require manual reports without fixes [MREF-04/05/13/20/23].",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/gates/gates.md"
+    ],
+    "offPath": []
+  }
+}
