@@ -217,22 +217,24 @@ export const allLinks = (
     ]),
   );
 
-const mapLines = <A>(
+const lineMessages = (
   text: string,
-  f: (line: string, index: number) => readonly A[],
-): readonly A[] => text.split('\n').flatMap((line, index) => f(line, index));
-
-const lineMessage = (file: string, index: number, verb: string, value: string): string =>
-  `${file}:${String(index + 1)} ${verb} ${value}`;
+  file: string,
+  verb: string,
+  valuesIn: (line: string) => readonly string[],
+): readonly string[] =>
+  text
+    .split('\n')
+    .flatMap((line, index) =>
+      valuesIn(line).map((value) => `${file}:${String(index + 1)} ${verb} ${value}`),
+    );
 
 export function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
   return [...docs.keys()]
     .filter((file) => !file.startsWith(`${p.inbox}/`))
     .flatMap((file) =>
-      mapLines(textOf(docs, file), (line, index) =>
-        linksIn(line, p)
-          .filter((named) => !docs.has(named) && !isPlaceholder(named))
-          .map((named) => lineMessage(file, index, 'names', named)),
+      lineMessages(textOf(docs, file), file, 'names', (line) =>
+        linksIn(line, p).filter((named) => !docs.has(named) && !isPlaceholder(named)),
       ),
     );
 }
@@ -343,8 +345,8 @@ export function productNames(docs: ProcessDocs, p: ProcessPlaces): readonly stri
   return [...docs.keys()]
     .filter((file) => isCore(file, p) || file.startsWith(`${p.setup}/`))
     .flatMap((file) =>
-      mapLines(textOf(docs, file), (line, index) =>
-        line.includes(owner) ? [lineMessage(file, index, 'holds', owner)] : [],
+      lineMessages(textOf(docs, file), file, 'holds', (line) =>
+        line.includes(owner) ? [owner] : [],
       ),
     );
 }
@@ -365,9 +367,7 @@ export function repositoryValues(docs: ProcessDocs, p: ProcessPlaces): readonly 
       const patterns = file.startsWith(`${p.repository}/`)
         ? [anyValue()]
         : [anyValue(), coreValue()];
-      return mapLines(textOf(docs, file), (line, index) =>
-        valuesIn(line, patterns).map((value) => lineMessage(file, index, 'holds', value)),
-      );
+      return lineMessages(textOf(docs, file), file, 'holds', (line) => valuesIn(line, patterns));
     });
 }
 
