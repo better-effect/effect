@@ -51,7 +51,6 @@ export function parseExtendedDiagnostics(text: string): TypecheckStats {
     return panic(
       new BenchError(
         'typecheck/no-diagnostics',
-        7,
         'the compiler output has no --extendedDiagnostics block',
       ),
     );

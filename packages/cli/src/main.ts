@@ -55,6 +55,9 @@ const runCheck = (args: readonly string[], io: Io): Op<ExitCode> =>
     const ask = io.ask;
     const hooks = {
       check: childCheck,
+      warn: (line: string) => {
+        io.err(`${line}\n`);
+      },
       ...(ask === undefined ? {} : { interaction: { interactive: io.interactive === true, ask } }),
     };
     const outcome = await ctx.use(runCheckCommand(args, project, io, hooks));

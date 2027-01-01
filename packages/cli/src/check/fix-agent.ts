@@ -1,7 +1,8 @@
 import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { posix } from 'node:path';
+import { join, posix } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
+import { PNPM_WORKSPACE_FILE } from '../init/workspace-packages.ts';
 import type { HarnessName, PolishHarness } from '../polish.ts';
 import { launcherFor, resolveHarness } from '../polish/launchers.ts';
 import type { DetectEnv } from '../polish/launchers.ts';
@@ -29,6 +30,7 @@ export interface CheckAgentHooks extends CheckFixHooks {
   readonly env?: DetectEnv;
   readonly harness?: PolishHarness;
   readonly check?: typeof check;
+  readonly warn?: (line: string) => void;
 }
 
 export interface StepOne {
@@ -43,6 +45,7 @@ export interface FixSteps {
   readonly scope: readonly string[];
   readonly findings: number;
   readonly afterStepOne: number;
+  readonly scopeDrops?: readonly string[];
 }
 
 export interface FixInput {
@@ -89,6 +92,9 @@ const DIRTY_LINE =
   'check --fix: the working tree is not clean; commit or stash your changes first, because step 2 rolls back with git; nothing was written';
 
 const OUTPUT_FILE_LINE = `check --fix: ${CHECK_REPORT_FILE} is untracked; add it to .gitignore or remove it, because step 2 rolls back with git and needs a clean tree; nothing was written`;
+
+const PNPM_NOTICE =
+  'check --fix: the agent cannot reliably run scoped lint and tests with pnpm in this checkout. Dependencies are linked when present and the sandbox may block direct commands. Stay in scope. Do not install dependencies or change project settings to run checks.';
 
 export function agentNameOf(harness: HarnessName): FixAgentName | undefined {
   return FIX_AGENT_NAMES.find((name) => FIX_AGENTS[name] === harness);
@@ -173,6 +179,29 @@ async function commitStepOne(
     : `check --fix: step 1 wrote files but git could not commit them: ${done.cause}; step 2 did not start`;
 }
 
+async function workspaceNotice(
+  repository: AgentRepository,
+  ports: Ports,
+): Promise<string | undefined> {
+  let folder = repository.prefix === '' ? '.' : repository.prefix;
+  while (!(await ports.fs.exists(join(repository.root, folder, PNPM_WORKSPACE_FILE)))) {
+    if (folder === '.') return undefined;
+    folder = posix.dirname(folder);
+  }
+  return PNPM_NOTICE;
+}
+
+function reportNotice(
+  hooks: CheckAgentHooks | undefined,
+  notice: string | undefined,
+): readonly string[] {
+  if (notice === undefined) return [];
+  const warn = hooks?.warn;
+  if (warn === undefined) return [notice];
+  warn(notice);
+  return [];
+}
+
 export function scopedCount(result: CheckResult, scope: readonly string[]): number {
   return result.findings.filter((entry) => isInScope(entry.file, scope)).length;
 }
@@ -184,7 +213,10 @@ export function dogfoodLine(
 ): string {
   const byTool = steps.findings - steps.afterStepOne;
   const byAgent = steps.afterStepOne - left;
-  return `check --fix: DOGFOOD findings=${String(steps.findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)} presets=${presets.join('+')}`;
+  const dropped = (steps.scopeDrops ?? [])
+    .map((reason) => ` dropped=${JSON.stringify(reason)}`)
+    .join('');
+  return `check --fix: DOGFOOD findings=${String(steps.findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)}${dropped} presets=${presets.join('+')}`;
 }
 
 const refused = (refusal: string): FixSteps => ({
@@ -243,15 +275,28 @@ const agentSteps = (
     const rules = await companionRules(project, ports);
     const companions = companionPaths(first.findings, rules);
     const allowed = await companionsOf(first.findings, project, ports);
-    const lines = await ctx.use(
-      runAgentStep({ ...run, allowed, companions, companionRules: rules }, first),
-    );
+    const notice =
+      first.findings.length === 0 ? undefined : await workspaceNotice(repository, ports);
+    const noticeLines = reportNotice(input.hooks, notice);
+    const scopeDrops: string[] = [];
+    const active: AgentRun = {
+      ...run,
+      allowed,
+      companions,
+      companionRules: rules,
+      checkNotice: notice,
+      onScopeDrop: (reason) => {
+        scopeDrops.push(reason);
+      },
+    };
+    const lines = await ctx.use(runAgentStep(active, first));
     return {
-      lines: [...one.lines, ...lines],
+      lines: [...one.lines, ...noticeLines, ...lines],
       agent: true,
       scope,
       findings,
       afterStepOne: first.findings.length,
+      scopeDrops,
     };
   });
 
