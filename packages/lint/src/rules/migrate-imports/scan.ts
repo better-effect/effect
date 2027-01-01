@@ -1,5 +1,14 @@
 import type { Context, Reference, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isHostNode, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  isHostNode,
+  isRecord,
+  nameOrValueOf,
+  parentOf,
+  rangeOf,
+  stringTextOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -24,6 +33,12 @@ import type { Finding } from './support.ts';
 import { isMigratedByCall } from './bare-calls.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { areaFindings, isAreaSource } from './areas.ts';
+import { planGate } from '../migrate-concurrency/gate.ts';
+import {
+  isLatchMaker,
+  makerOwnsCall,
+  unwrapGateValue,
+} from '../migrate-concurrency/gate-bindings.ts';
 import {
   isTelemetrySource,
   telemetryModuleFindings,
@@ -71,6 +86,11 @@ const REWRITTEN_WITHOUT_CALL: ReadonlySet<string> = new Set([
 ]);
 
 const REWRITTEN_AS_SUPERCLASS: ReadonlySet<string> = new Set(['Data.Error', 'Data.Class']);
+const MEMBER_CALL_WRAPPERS: ReadonlySet<string> = new Set([
+  'TSNonNullExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+]);
 
 const TYPE_POSITION_PARENTS: ReadonlySet<string> = new Set([
   'TSTypeQuery',
@@ -180,7 +200,8 @@ function isUnboundEffectModule(name: string, bindings: Bindings): boolean {
 function isImportableName(identifier: NodeRecord, name: string): boolean {
   return (
     isZodNamespaceUse(identifier, name) ||
-    ((knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
+    (knownFor(name)?.name !== 'gate' &&
+      (knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
       !isNamespaceUse(identifier, name))
   );
 }
@@ -214,6 +235,38 @@ export function scanUnresolved(
     }
   }
   return firstUse;
+}
+
+export function reserveGate(
+  sourceCode: SourceCode,
+  referenceIDs: ReferenceIDs,
+  bindings: Bindings,
+  firstUse: Map<string, NodeRecord>,
+): void {
+  for (const { identifier } of referenceIDs) {
+    const local = reservesGate(sourceCode, identifier, bindings);
+    if (local === undefined) continue;
+    recordFirstUse(firstUse, local, identifier);
+    return;
+  }
+}
+
+function reservesGate(
+  sourceCode: SourceCode,
+  identifier: NodeRecord,
+  bindings: Bindings,
+): string | undefined {
+  const use = useAt(identifier, bindings);
+  if (use?.module !== 'Latch' && use?.module !== 'Effect') return undefined;
+  const parent = makerCallOf(use.node);
+  if (parent === undefined || !isLatchMaker(parent, bindings)) return undefined;
+  const plan = planGate({ sourceCode, bindings }, parent);
+  return plan?.kind === 'pending-import' ? plan.local : undefined;
+}
+
+function makerCallOf(node: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(node);
+  return parent?.['type'] === 'CallExpression' && parent['callee'] === node ? parent : undefined;
 }
 
 function memberMessage(
@@ -275,17 +328,164 @@ function isBareValueUse(
   return !isReportedPipe(context, parent);
 }
 
+function isLatchEntry(entry: MappingEntry | undefined): boolean {
+  if (entry?.rule !== 'migrate-concurrency') return false;
+  return (
+    entry.module === 'Latch' ||
+    entry.key === 'Effect.makeLatch' ||
+    entry.key === 'Effect.unsafeMakeLatch'
+  );
+}
+
 function isLeftToOwner(
   context: Context,
   entry: MappingEntry | undefined,
   node: NodeRecord,
   bindings: Bindings,
 ): boolean {
+  if (isLatchEntry(entry) && isTypeUse(node)) return false;
+  if (isGateCallLeftToOwner(context, node, bindings)) return true;
   if (entry === undefined || entry.fix === 'manual' || entry.rule === 'migrate-imports') {
     return false;
   }
   if (entry.fix !== 'auto' || entry.kind !== 'value') return true;
   return !isBareValueUse(context, node, entry.key, bindings);
+}
+
+function isGateCallLeftToOwner(context: Context, node: NodeRecord, bindings: Bindings): boolean {
+  if (isTypeUse(node)) return false;
+  const call = calledMemberCall(node);
+  if (call === undefined) return false;
+  const env = { sourceCode: context.sourceCode, bindings };
+  return (
+    planGate(env, call) !== undefined || isLatchMaker(call, bindings) || makerOwnsCall(call, env)
+  );
+}
+
+function calledMemberCall(node: NodeRecord): NodeRecord | undefined {
+  let current = node;
+  for (;;) {
+    const parent = parentOf(current);
+    if (parent?.['type'] === 'CallExpression' && parent['callee'] === current) return parent;
+    const unwrapped = memberCallBase(parent, current);
+    if (unwrapped === undefined) return undefined;
+    current = unwrapped;
+  }
+}
+
+function memberCallBase(
+  parent: NodeRecord | undefined,
+  current: NodeRecord,
+): NodeRecord | undefined {
+  if (parent?.['type'] === 'MemberExpression' && parent['object'] === current) return parent;
+  return parent !== undefined &&
+    MEMBER_CALL_WRAPPERS.has(String(parent['type'])) &&
+    parent['expression'] === current
+    ? parent
+    : undefined;
+}
+
+function isTypeUse(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  return parent !== undefined && isTypePosition(node, parent);
+}
+
+function directModuleUse(
+  identifier: NodeRecord,
+  bindings: Bindings,
+): { readonly module: string; readonly node: NodeRecord } | undefined {
+  const binding = bindings.get(String(identifier['name']));
+  if (binding === undefined || !isEffectSource(binding.source)) return undefined;
+  if (binding.module === 'Latch') return directNamedLatchUse(identifier);
+  return directRootNamespaceLatchUse(identifier, binding.module, binding.shape);
+}
+
+function directNamedLatchUse(
+  identifier: NodeRecord,
+): { readonly module: string; readonly node: NodeRecord } | undefined {
+  if (isRepeatedByAssertion(identifier)) return undefined;
+  return { module: 'Latch', node: moduleExpression(identifier) };
+}
+
+function typeQueryExpression(node: NodeRecord): NodeRecord | undefined {
+  const query = parentOf(node);
+  const assertion = query === undefined ? undefined : parentOf(query);
+  if (query?.['type'] !== 'TSTypeQuery' || assertion?.['typeAnnotation'] !== query) {
+    return undefined;
+  }
+  const asserted = assertion['expression'];
+  return isRecord(asserted) ? asserted : undefined;
+}
+
+function isRepeatedByAssertion(identifier: NodeRecord): boolean {
+  const asserted = typeQueryExpression(identifier);
+  if (asserted === undefined) return false;
+  const value = unwrapGateValue(asserted);
+  return value['type'] === 'Identifier' && value['name'] === identifier['name'];
+}
+
+function directRootNamespaceLatchUse(
+  identifier: NodeRecord,
+  module: string,
+  shape: string,
+): { readonly module: string; readonly node: NodeRecord } | undefined {
+  if (module !== '*' || shape !== 'namespace') return undefined;
+  const member = namespaceLatchMember(identifier);
+  if (member === undefined || repeatsNamespaceQuery(member, String(identifier['name']))) {
+    return undefined;
+  }
+  return { module: 'Latch', node: member };
+}
+
+function namespaceLatchMember(identifier: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(identifier);
+  if (parent?.['type'] === 'TSQualifiedName' && parent['left'] === identifier) {
+    const right = parent['right'];
+    return isRecord(right) && nameOrValueOf(right) === 'Latch' ? parent : undefined;
+  }
+  if (parent?.['type'] !== 'MemberExpression' || parent['object'] !== identifier) return undefined;
+  return isStaticLatchProperty(parent) ? parent : undefined;
+}
+
+function isStaticLatchProperty(member: NodeRecord): boolean {
+  const property = member['property'];
+  if (member['computed'] === true) return stringTextOf(property) === 'Latch';
+  return nameOrValueOf(property) === 'Latch';
+}
+
+function repeatsNamespaceQuery(member: NodeRecord, namespace: string): boolean {
+  const asserted = typeQueryExpression(member);
+  if (asserted === undefined) return false;
+  return sameNamespaceLatch(unwrapGateValue(asserted), namespace);
+}
+
+function sameNamespaceLatch(value: NodeRecord, namespace: string): boolean {
+  const object = value['type'] === 'TSQualifiedName' ? value['left'] : value['object'];
+  if (!isRecord(object) || object['type'] !== 'Identifier' || object['name'] !== namespace) {
+    return false;
+  }
+  if (value['type'] === 'TSQualifiedName') {
+    const right = value['right'];
+    return isRecord(right) && nameOrValueOf(right) === 'Latch';
+  }
+  return value['type'] === 'MemberExpression' && isStaticLatchProperty(value);
+}
+
+function moduleExpression(identifier: NodeRecord): NodeRecord {
+  let current = identifier;
+  for (;;) {
+    const parent = parentOf(current);
+    if (
+      parent === undefined ||
+      !(
+        (parent['type'] === 'TSNonNullExpression' && parent['expression'] === current) ||
+        (parent['type'] === 'TSAsExpression' && parent['expression'] === current) ||
+        (parent['type'] === 'TSSatisfiesExpression' && parent['expression'] === current)
+      )
+    )
+      return current;
+    current = parent;
+  }
 }
 
 export function scanManualMembers(
@@ -294,26 +494,58 @@ export function scanManualMembers(
   bindings: Bindings,
   findings: Finding[],
 ): void {
-  for (const { identifier } of referenceIDs) {
-    const use = useAt(identifier, bindings);
-    if (use === undefined) {
-      findings.push(...telemetryModuleFindings(identifier, bindings));
-      continue;
+  for (const { identifier } of referenceIDs)
+    scanManualReference(context, identifier, bindings, findings);
+}
+
+function scanManualReference(
+  context: Context,
+  identifier: NodeRecord,
+  bindings: Bindings,
+  findings: Finding[],
+): void {
+  const use = useAt(identifier, bindings);
+  if (use === undefined) {
+    const moduleUse = directModuleUse(identifier, bindings);
+    if (moduleUse !== undefined) {
+      addModuleFinding(moduleUse, findings);
+      return;
     }
-    const entry = lookup(use.module, use.member);
-    if (isLeftToOwner(context, entry, use.node, bindings)) continue;
-    const fate = fateOf(use.module);
-    const anchor: GuideAnchor = entry?.anchor ?? fate?.anchor ?? 'not-yet-covered';
-    findings.push({
-      node: asNode(use.node),
-      position: rangeOf(use.node)[0],
-      messageId: memberMessage(use.module, use.member, entry, use.node),
-      data: {
-        api: `${use.module}.${use.member}`,
-        anchor,
-        module: use.module,
-        replacement: replacementOf(use.module, use.member),
-      },
-    });
+    findings.push(...telemetryModuleFindings(identifier, bindings));
+    return;
   }
+  const entry = lookup(use.module, use.member);
+  if (isLeftToOwner(context, entry, use.node, bindings)) return;
+  const fate = fateOf(use.module);
+  const anchor: GuideAnchor = entry?.anchor ?? fate?.anchor ?? 'not-yet-covered';
+  findings.push({
+    node: asNode(use.node),
+    position: rangeOf(use.node)[0],
+    messageId: memberMessage(use.module, use.member, entry, use.node),
+    data: {
+      api: `${use.module}.${use.member}`,
+      anchor,
+      module: use.module,
+      replacement: replacementOf(use.module, use.member),
+    },
+  });
+}
+
+function addModuleFinding(
+  moduleUse: { readonly module: string; readonly node: NodeRecord },
+  findings: Finding[],
+): void {
+  const fate = fateOf(moduleUse.module);
+  const anchor: GuideAnchor = fate?.anchor ?? 'not-yet-covered';
+  findings.push({
+    node: asNode(moduleUse.node),
+    position: rangeOf(moduleUse.node)[0],
+    messageId: memberMessage(moduleUse.module, '', undefined, moduleUse.node),
+    data: {
+      api: moduleUse.module,
+      anchor,
+      module: moduleUse.module,
+      replacement: replacementOf(moduleUse.module, ''),
+    },
+  });
 }
