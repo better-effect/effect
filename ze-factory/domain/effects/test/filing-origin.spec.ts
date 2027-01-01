@@ -84,6 +84,13 @@ describe('label provenance when filing a follow-up', () => {
       expect(bench.tracker.calls.some((c) => c.method === 'fileIssue')).toBe(false);
     }
   });
+  it('does not file a prior proposal when the same finding is now critical', async () => {
+    const first = seed.comments[0];
+    const conflict = { ...claimComment(12), body: first.body.replace(' minor |', ' critical |') };
+    const b = seedBench({ ...seed, comments: [...seed.comments, conflict] });
+    expect(await runBench(b, files)).toMatchObject({ kind: 'refused', index: 0 });
+    expect(b.tracker.calls.some((c) => c.method === 'fileIssue')).toBe(false);
+  });
   it('resumes the backlink without creating a second issue after the source comment fails', async () => {
     const b = seedBench(seed);
     for (let n = 0; n < BUDGETS.outage; n += 1) b.tracker.failNext('postComment', 'outage');

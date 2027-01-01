@@ -68,6 +68,22 @@ describe('review history on the source issue and PR', () => {
     expect(read(4).records[0]?.status).toBe('independent');
     expect(read(4).minorPass).toBe(offer.url);
   });
+  it('reopens a conflicting report without losing a sibling proposal or downgrading a critical finding', () => {
+    const minor = REPORT.replace('critical', 'minor');
+    const first = comment(1, `${VERDICT}${minor}\n${minor.replace('F1', 'F2')}`);
+    const offer = comment(
+      2,
+      `${READY}PROPOSE #12/F1 independent | docs\nPROPOSE #12/F2 independent | example`,
+    );
+    const conflict = comment(3, VERDICT + REPORT);
+    const result = findingsOf(itemOf({ issueComments: [offer], pullComments: [first, conflict] }));
+    expect(result.gaps).toEqual([conflict.url]);
+    expect(result.records).toMatchObject([
+      { id: '#12/F1', severity: 'critical', status: 'reopened' },
+      { id: '#12/F2', severity: 'minor', status: 'pending' },
+    ]);
+    expect(result.records[0]?.events.at(-1)?.url).toBe(conflict.url);
+  });
   it('preserves older verdicts as historical evidence without inventing approvals', () => {
     const result = findingsOf(
       itemOf({ pullComments: [comment(1, `${VERDICT}[note] Keep proof\n[fix:bug] Cannot save`)] }),
