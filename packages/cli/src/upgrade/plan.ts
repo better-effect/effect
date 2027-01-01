@@ -230,31 +230,30 @@ function itemsOf<Item>(
 
 const textValue = (value: unknown): string | undefined => (isString(value) ? value : undefined);
 
+function recordsOf<Item>(
+  source: unknown,
+  project: (record: Readonly<Record<string, unknown>>) => Item | undefined,
+): readonly Item[] | undefined {
+  return itemsOf(source, (entry) => (isRecord(entry) ? project(entry) : undefined));
+}
+
 function siteCounts(source: unknown): ReadonlyMap<string, number> | undefined {
-  const rows = itemsOf(source, (entry): readonly [string, number] | undefined => {
-    if (!isRecord(entry)) return undefined;
-    const { file, sites } = entry;
-    return isString(file) && isArray(sites) ? [file, sites.length] : undefined;
-  });
+  const rows = recordsOf(source, ({ file, sites }): readonly [string, number] | undefined =>
+    isString(file) && isArray(sites) ? [file, sites.length] : undefined,
+  );
   return rows === undefined ? undefined : new Map(rows);
 }
 
 function addedPackages(source: unknown): PlanOutput['packages']['added'] | undefined {
-  return itemsOf(source, (entry) => {
-    if (!isRecord(entry)) return undefined;
-    const { name, version, dev } = entry;
-    return isString(name) && isString(version) && isBoolean(dev)
-      ? { name, version, dev }
-      : undefined;
-  })?.toSorted(byName);
+  return recordsOf(source, ({ name, version, dev }) =>
+    isString(name) && isString(version) && isBoolean(dev) ? { name, version, dev } : undefined,
+  )?.toSorted(byName);
 }
 
 function removedPackages(source: unknown): PlanOutput['packages']['removed'] | undefined {
-  return itemsOf(source, (entry) => {
-    if (!isRecord(entry)) return undefined;
-    const { name, version } = entry;
-    return isString(name) && isString(version) ? { name, version } : undefined;
-  })?.toSorted(byName);
+  return recordsOf(source, ({ name, version }) =>
+    isString(name) && isString(version) ? { name, version } : undefined,
+  )?.toSorted(byName);
 }
 
 function packagesOf(source: unknown): PlanOutput['packages'] | undefined {
