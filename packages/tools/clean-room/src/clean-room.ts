@@ -3,7 +3,14 @@ import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 import { op, settle } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import type { ToolMain } from '@better-effect/tools-entry';
-import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
+import {
+  entryKind,
+  pathExists,
+  readJsonFile,
+  realPath,
+  removePath,
+  writeFile,
+} from '@better-effect/tools-io';
 import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
 import { CleanRoomError, CleanRoomFindingsError } from './errors.ts';
 import type { CleanRoomFailure } from './errors.ts';
@@ -182,11 +189,11 @@ function report(clones: readonly CrossClone[]): number {
 }
 
 function resolveRoots(options: Options, cwd: string): readonly string[] | string {
-  const missing = options.paths.find((root) => {
-    const there = pathExists(path.resolve(cwd, root));
-    return there.kind !== 'ok' || !there.value;
-  });
-  if (missing !== undefined) return `path not found: ${missing}`;
+  for (const root of options.paths) {
+    const found = entryKind(path.resolve(cwd, root), true);
+    if (found.kind !== 'ok') return outcomeMessage(found);
+    if (found.value === 'missing') return `path not found: ${root}`;
+  }
   const resolved = options.paths.map((root) => realPath(path.resolve(cwd, root)));
   const failed = resolved.find((entry) => entry.kind !== 'ok');
   if (failed !== undefined) return outcomeMessage(failed);
@@ -231,7 +238,9 @@ export const checkCleanRoom: ToolMain<CleanRoomFailure> = Object.freeze(
     const roots = resolveRoots(options, cwd);
     if (typeof roots === 'string') return ctx.fail(failureOf(roots));
     const upstreamDir = path.resolve(cwd, options.upstream);
-    if (isAbsent(pathExists(upstreamDir))) {
+    const upstream = entryKind(upstreamDir, true);
+    if (upstream.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(upstream)));
+    if (upstream.value === 'missing') {
       console.warn(`warning: upstream not found at ${options.upstream}; clean-room check skipped`);
       return undefined;
     }
