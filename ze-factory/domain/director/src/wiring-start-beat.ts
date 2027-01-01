@@ -1,3 +1,5 @@
+import { slotStatesOf } from '@better-effect/zf-sessions';
+import { poolPlanOf } from './pool-plan.ts';
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import { beatStartLine, followSweepLog, postStartLine } from '@better-effect/zf-team-log';
@@ -25,6 +27,17 @@ function factsOf(c: WiringContext, now: number): SlotFacts {
   };
 }
 
+function stageNote(c: WiringContext, fields: StartLineFields): readonly string[] {
+  const allowed = slotStatesOf(poolPlanOf(c.plan).answer);
+  const global = c.plan.flags.states;
+  const entries = fields.slots.flatMap(({ slot }) => {
+    const own = allowed.get(slot);
+    const states =
+      own === undefined ? global : own.filter((s) => global === undefined || global.includes(s));
+    return states === undefined ? [] : [`${slot}:${states.join('|')}`];
+  });
+  return entries.length === 0 ? [] : [`allowed=${entries.join(',')}`];
+}
 function fieldsOf(c: WiringContext): StartLineFields | undefined {
   const { fields } = c.memory.startBeat;
   if (fields === undefined) return undefined;
@@ -35,7 +48,7 @@ function fieldsOf(c: WiringContext): StartLineFields | undefined {
     newerSelf: memory.newerSaidAt !== undefined,
     healFailed: memory.healFailedFor,
   });
-  return { ...fields, notes };
+  return { ...fields, notes: [...notes, ...stageNote(c, fields)] };
 }
 
 export function startBeatStepsOf(

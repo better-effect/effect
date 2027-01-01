@@ -1,6 +1,6 @@
 import { readIdle } from './idle-read.ts';
 import { idleStoreOf } from './idle-store.ts';
-import { silentNotice } from './silent-machines.ts';
+import { runnerNotices } from './silent-machines.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { sayOnce } from '@better-effect/zf-job-contract';
@@ -97,7 +97,7 @@ function questionsPass(
   pass: JobPass,
 ): Op<{ readonly kind: 'done'; readonly summary: string }, JobFault> {
   return op<{ errors: JobFault }>('questions-pass')(async (ctx) => {
-    const { board } = await ctx.use(ports.board(ports.clock.now()));
+    const { board, details } = await ctx.use(ports.board(ports.clock.now()));
     const raw = await ctx.use(ports.store.read());
     const stored = storeOf(raw);
     const read = await ctx.use(readWaits(ports, pass, board, stored));
@@ -110,7 +110,9 @@ function questionsPass(
     );
     const idle = await ctx.use(readIdle(ports, pass, board, idleStoreOf(raw)));
     await ctx.use(ports.store.write({ version: 1, waits: kept, idle: idle.kept }));
-    const notices = pass.mayGoOn() ? [await ctx.use(silentNotice(ports)), ...idle.notices] : [];
+    const waiting = { board: { ...board, issues: idle.waiting }, details };
+    const runners = pass.mayGoOn() ? await ctx.use(runnerNotices(ports, pass, waiting)) : [];
+    const notices = [...runners, ...idle.notices];
     const written =
       read.complete && pass.mayGoOn()
         ? await ctx.use(writeQueue(ports, pass, waits, notices))

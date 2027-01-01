@@ -1,6 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { JobPassPorts } from '@better-effect/zf-job-contract';
+import { activityNotice } from './runner-activity.ts';
+import type { BoardRead } from '@better-effect/zf-ports';
+import type { JobPass, JobPassPorts } from '@better-effect/zf-job-contract';
 import { DAY_MS, MINUTE_MS, attempt, isoOf } from '@better-effect/zf-model';
 import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
 import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
@@ -36,8 +38,14 @@ export function silentMachinesOf(
   comments: readonly TrackerComment[],
   now: number,
 ): readonly SilentMachine[] {
+  return silentOf(newestStarts(comments), now);
+}
+function silentOf(
+  starts: ReadonlyMap<string, StartLineFields>,
+  now: number,
+): readonly SilentMachine[] {
   const machines: SilentMachine[] = [];
-  for (const [machine, start] of newestStarts(comments)) {
+  for (const [machine, start] of starts) {
     const since = Math.max(Date.parse(start.at), Date.parse(start.beat ?? start.at));
     if (now - since > SILENT_MS && now - since < REMEMBER_MS) machines.push({ machine, since });
   }
@@ -54,15 +62,30 @@ function logsOf({ tracker, clock }: JobPassPorts): Op<readonly TrackerComment[],
     return notes;
   });
 }
-export function silentNotice(ports: JobPassPorts): Op<QueueNotice> {
+export function runnerNotices(
+  ports: JobPassPorts,
+  pass: JobPass,
+  waiting: BoardRead,
+): Op<readonly QueueNotice[]> {
   return op('questions-silent')(async (ctx) => {
     const logs = await ctx.use(attempt(logsOf(ports)));
     if (logs.kind !== 'ok')
-      return { heading: HEADING, lines: ['Not read in this pass: sweep log.'] };
-    const lines = silentMachinesOf(logs.value, ports.clock.now()).map(
+      return [{ heading: HEADING, lines: ['Not read in this pass: sweep log.'] }];
+    const now = ports.clock.now();
+    const starts = newestStarts(logs.value);
+    const lines = silentOf(starts, now).map(
       ({ machine, since }) =>
         `- The runner on \`${machine.replaceAll('`', '')}\` gave its last sign on ${minuteOf(since)} and did not say that it stops. Start it again. While it is off, its workers take no review and no vote.`,
     );
-    return { heading: HEADING, lines };
+    const fresh = new Map(
+      [...starts].filter(
+        ([, s]) =>
+          s.beat !== undefined &&
+          Date.parse(s.beat) <= now &&
+          now - Date.parse(s.beat) <= SILENT_MS,
+      ),
+    );
+    const activity = await ctx.use(activityNotice(ports, pass, waiting, fresh));
+    return [{ heading: HEADING, lines }, activity];
   });
 }

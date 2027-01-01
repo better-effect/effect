@@ -1,5 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import type {
+  Blocker,
   DatedBlocker,
   BodyHistory,
   CreatedIssue,

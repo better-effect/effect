@@ -39,6 +39,7 @@ interface Reported {
   readonly facts: IdleFacts;
 }
 export interface IdleRead {
+  readonly waiting: readonly BoardIssue[];
   readonly kept: IdleStore;
   readonly notices: readonly QueueNotice[];
   readonly unread: readonly number[];
@@ -206,6 +207,9 @@ export function readIdle(
       if (entry.key !== '') kept[key] = entry;
       if (entry.facts && shows(entry.facts, now)) rows.push({ issue, facts: entry.facts });
     }
-    return { kept, unread, notices: noticesOf(rows, unread, ports.setup.repository) };
+    const waiting = rows
+      .filter((r) => !r.facts.held && r.facts.drops === undefined)
+      .map((r) => r.issue);
+    return { waiting, kept, unread, notices: noticesOf(rows, unread, ports.setup.repository) };
   });
 }
