@@ -2191,6 +2191,22 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/jobs/test-care:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
   ze-factory/jobs/triage:
     dependencies:
       '@better-effect/core':
