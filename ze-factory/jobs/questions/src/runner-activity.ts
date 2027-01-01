@@ -12,7 +12,7 @@ import {
 } from '@better-effect/tools-pick';
 import type { Worker, ModelsSetup } from '@better-effect/tools-pick';
 import type { JobPass, JobPassPorts } from '@better-effect/zf-job-contract';
-import { HOUR_MS, attempt, isoOf } from '@better-effect/zf-model';
+import { HOUR_MS, attempt, isoOf, vendorScopeOf } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 import type { BoardRead } from '@better-effect/zf-ports';
 import { parseMarker } from '@better-effect/zf-process-rules';
@@ -97,7 +97,8 @@ function eligible(input: Selection, start: StartLineFields): Op<number | undefin
       if (!input.pass.mayGoOn()) break;
       if (!active(start, slot)) continue;
       const worker = workerOf(start, slot, input);
-      if (held(start, `vendor:${worker.vendor}`)) continue;
+      if (held(start, vendorScopeOf(worker.vendor)) || held(start, vendorScopeOf(slot.harness)))
+        continue;
       const [first] = await ctx.use(choose(board, worker, details, 1));
       if (first) return first.number;
     }

@@ -116,7 +116,7 @@ describe('a runner beats but takes little work', () => {
     expect(body).not.toContain('## A runner is silent');
   });
   it('[QRA-10] a held runner or sole held slot or vendor cannot accept work', async () => {
-    for (const scope of ['runner', 'slot:mac-w', 'vendor:gpt-6-luna']) {
+    for (const scope of ['runner', 'slot:mac-w', 'vendor:gpt-6-luna', 'vendor:codex']) {
       const body = `${active.body} held=${scope}:credentials@${ago(1)}>next${ago(-1)}`;
       expect(await world(0, { ...active, body }).run()).not.toContain(notice);
     }
