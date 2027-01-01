@@ -1,6 +1,6 @@
 import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { panic, run } from '@better-effect/core';
+import { op, panic, run } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { bridgeMajorOf, DEFAULT_BRIDGE_FILE, generateBridge } from '../src/bridge.ts';
 import type { BridgeRequest } from '../src/bridge.ts';
