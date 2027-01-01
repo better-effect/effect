@@ -3,6 +3,8 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { bundleRootEntry, libraryPackages } from '../runtime-entries.ts';
 import type { LibraryPackage, RuntimeTarget } from '../runtime-entries.ts';
+import { discoverKitPackages } from '../kit-reexports.ts';
+import { entriesOk } from './support/lint-api-entries.ts';
 import {
   createFixtureRoot,
   removeFixtureRoots,
@@ -14,6 +16,7 @@ const TARGETS: readonly RuntimeTarget[] = ['browser', 'workers'];
 const LIBRARY_PROJECT = JSON.stringify({ tags: ['scope:lib', 'type:feature'] });
 const TOOLING_PROJECT = JSON.stringify({ tags: ['scope:tooling'] });
 const EMPTY_ENTRY = 'export {};\n';
+const KIT_NAME = '@better-effect/kit';
 
 const refused = (specifier: string, target: RuntimeTarget): string =>
   `Node builtin "${specifier}" is not available in the ${target} target`;
@@ -44,6 +47,18 @@ const expectEveryLibraryToBundle = async (target: RuntimeTarget): Promise<void> 
       bundleRootEntry(library, target),
       path.basename(library.folder),
     ).resolves.toBeDefined();
+  }
+  const subpaths = entriesOk(ROOT)
+    .filter(({ packageName }) => packageName === KIT_NAME)
+    .map(({ subpath }) => subpath)
+    .toSorted();
+  const generated = await discoverKitPackages(ROOT);
+  expect(subpaths).toStrictEqual(generated.map((folder) => `./${folder}`).toSorted());
+  expect(subpaths).toContain('./core');
+  const folder = path.join(ROOT, 'packages', 'kit');
+  for (const subpath of subpaths) {
+    const name = `${KIT_NAME}${subpath.slice(1)}`;
+    await expect(bundleRootEntry({ folder, name, peers: [] }, target), name).resolves.toBeDefined();
   }
 };
 

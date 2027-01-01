@@ -35,6 +35,18 @@
       "dependsOn": ["build", "^build"],
       "inputs": ["production", "^production", "sizeCheckFiles"]
     },
+    "api-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts kit"
+      }
+    },
+    "api-report-write": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts kit --write"
+      }
+    },
     "dist-scan": {
       "executor": "nx:run-commands",
       "options": {
