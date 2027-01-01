@@ -153,7 +153,7 @@ describe('bench tests', () => {
     ]);
   });
 
-  it('[bench-tests] an unknown runner is a usage error', async () => {
+  it('[bench-tests] an unknown runner is runner/unknown', async () => {
     const { ports, cwds } = scripted('echo no tests', [GOOD]);
     const error = await rejectionOf(valueOfOp(runTests(SIDE, 3, ports)));
     expect(error).toBeInstanceOf(BenchError);
@@ -164,7 +164,7 @@ describe('bench tests', () => {
     expect(cwds).toStrictEqual([]);
   });
 
-  it('[bench-tests] a missing package.json or test script is a usage error', async () => {
+  it('[bench-tests] a missing package.json or test script is script/missing', async () => {
     const error = await rejectionOf(
       valueOfOp(runTests(SIDE, 1, scripted(undefined, [GOOD]).ports)),
     );

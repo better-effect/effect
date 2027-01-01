@@ -175,10 +175,13 @@ describe('[upgrade]', () => {
     const f = fakes({ harnessError: foreign });
     expect(await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports))).toBe(7);
     expect(record(w).exitCode).toBe(7);
+    expect(
+      fieldOf(fieldOf(worldJSON(w, 'be-migration/report.json'), 'harness'), 'entryError'),
+    ).toBe(undefined);
   });
 
-  it('[BEX-04] an error that inherits BenchError toString and has no own code returns 7', async () => {
-    const malformed = new Error('inherited bench shape');
+  it('[BEX-04] a malformed bench error with the inherited key toString returns 7', async () => {
+    const malformed = Object.assign(new Error('inherited object key'), { code: 'toString' });
     Object.setPrototypeOf(malformed, BenchError.prototype);
     const w = world();
     const f = fakes({ harnessError: malformed });
