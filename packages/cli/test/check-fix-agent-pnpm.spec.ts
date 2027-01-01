@@ -87,7 +87,7 @@ describe('check --fix in a pnpm workspace', { timeout: AGENT_TEST_TIMEOUT_MS }, 
     });
     expect(events).toStrictEqual([NOTICE, 'agent', 'linked']);
     expect(requests).toHaveLength(1);
-    expect(requests[0]?.batch?.split('\n')[0]).toBe(NOTICE);
+    expect(requests[0]?.batch.split('\n')[0]).toBe(NOTICE);
     expect(outcome.lines.at(-1)).toBe(dogfoodLine([1, 0, 1, 0], STRICT_ONLY));
   });
 
@@ -117,7 +117,7 @@ describe('check --fix in a pnpm workspace', { timeout: AGENT_TEST_TIMEOUT_MS }, 
       await agentHooks(harness),
     );
     expect(requests).toHaveLength(1);
-    expect(requests[0]?.batch?.split('\n')[0]).toBe(NOTICE);
+    expect(requests[0]?.batch.split('\n')[0]).toBe(NOTICE);
     expect(outcome.lines.filter((line) => line === NOTICE)).toStrictEqual([NOTICE]);
     expect(outcome.exitCode).toBe(0);
   });
