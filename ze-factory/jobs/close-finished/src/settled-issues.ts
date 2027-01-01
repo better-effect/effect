@@ -32,10 +32,12 @@ const AUTHOR_KEYS: readonly string[] = Object.freeze([
   'tests-ready',
   'implementation-ready',
 ]);
-const WORK: Readonly<RegExp> = Object.freeze(/^ {0,3}(?:#{3,6}[ \t]+|[-*+] (?:\*\*)?What\b)/mu);
+const WORK: Readonly<RegExp> = Object.freeze(
+  /^ {0,3}(?:#{3,6}(?![ \t]+(?:(?:plan )?conclusion:? |this issue is )not needed\b)[ \t]+|[-*+] (?:\*\*)?What\b)/imu,
+);
 const SHORT_FORM: Readonly<RegExp> = Object.freeze(/^not needed:/imu);
 const LONG_FORM: Readonly<RegExp> = Object.freeze(
-  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed(?=\s*(?:(?![\s\S])|[.!]|any more\b))/imu,
+  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed(?!\s*[*_`~]*(?:until|when|yet|if|unless|before|for)\b)(?=[ \t]*(?:\n\n|[.!]|any more\b|(?![\s\S])))/imu,
 );
 
 export interface SettledItem {
