@@ -12,6 +12,17 @@ const BATCH_ROW: Pick<
   anchor: 'cache-memo',
 });
 
+const GATE_ROW: Pick<
+  Parameters<typeof build>[2],
+  'target' | 'introduces' | 'fix' | 'rule' | 'anchor'
+> = Object.freeze({
+  target: '@better-effect/sync',
+  introduces: Object.freeze(['gate']),
+  fix: 'auto',
+  rule: 'migrate-concurrency',
+  anchor: 'concurrency',
+});
+
 function moduleEntries(): readonly MappingEntry[] {
   return [
     build('Fiber', '', {
@@ -21,6 +32,57 @@ function moduleEntries(): readonly MappingEntry[] {
       rule: 'migrate-concurrency',
       anchor: 'concurrency',
       source: 'C09:209',
+    }),
+    build('Latch', 'makeUnsafe', {
+      ...GATE_ROW,
+      replacement: '`gate({ startOpen })`',
+      source: 'C09:1850',
+    }),
+    build('Latch', 'make', {
+      ...GATE_ROW,
+      replacement: '`gate({ startOpen })`',
+      source: 'C09:1852',
+    }),
+    build('Latch', 'open', {
+      ...GATE_ROW,
+      replacement: '`g.open()`',
+      source: 'C09:1853-1854',
+    }),
+    build('Latch', 'openUnsafe', {
+      ...GATE_ROW,
+      replacement: '`g.open()`',
+      source: 'C09:1853-1854',
+    }),
+    build('Latch', 'release', {
+      ...GATE_ROW,
+      replacement: '`if (g.closed) g.pulse()`',
+      source: 'C09:1855',
+    }),
+    build('Latch', 'await', {
+      ...GATE_ROW,
+      replacement: '`await g.wait({ signal })`',
+      source: 'C09:1856',
+    }),
+    build('Latch', 'close', {
+      ...GATE_ROW,
+      replacement: '`g.close()`',
+      source: 'C09:1857-1858',
+    }),
+    build('Latch', 'closeUnsafe', {
+      ...GATE_ROW,
+      replacement: '`g.close()`',
+      source: 'C09:1857-1858',
+    }),
+    build('Latch', 'isOpen', { ...GATE_ROW, replacement: '`!g.closed`', source: 'C09:1860' }),
+    build('Effect', 'makeLatch', {
+      ...GATE_ROW,
+      replacement: '`gate({ startOpen })`',
+      source: 'C09',
+    }),
+    build('Effect', 'unsafeMakeLatch', {
+      ...GATE_ROW,
+      replacement: '`gate({ startOpen })`',
+      source: 'C09',
     }),
     build(E, 'sleep', {
       replacement: 'ctx.sleep(ms)',

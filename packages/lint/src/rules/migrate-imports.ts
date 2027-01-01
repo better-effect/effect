@@ -13,13 +13,19 @@ import {
   removalFindings,
 } from './migrate-imports/edits.ts';
 import { planAdditions } from './migrate-imports/plan.ts';
-import { scanDeclarations, scanManualMembers, scanUnresolved } from './migrate-imports/scan.ts';
+import {
+  reserveGate,
+  scanDeclarations,
+  scanManualMembers,
+  scanUnresolved,
+} from './migrate-imports/scan.ts';
 import type { ReferenceIDs } from './migrate-imports/scan.ts';
 import {
   DEFAULT_IMPORT_STYLE,
   PACKAGE_ORDER,
   lineEnding,
   reexportFindings,
+  styleForMaker,
 } from './migrate-imports/support.ts';
 import type { Finding, ImportStyle } from './migrate-imports/support.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
@@ -41,11 +47,12 @@ function collectFindings(
 
   const deadDeclarations = scanDeclarations(sourceCode, body, findings, referenceIDs);
   const firstUse = scanUnresolved(sourceCode, bindings, findings, referenceIDs);
+  reserveGate(sourceCode, referenceIDs, bindings, firstUse);
   scanManualMembers(context, referenceIDs, bindings, findings);
   reexportFindings(program, findings);
 
   const declarations = body.filter((statement) => statement['type'] === 'ImportDeclaration');
-  const plan = planAdditions(context, declarations, firstUse, style);
+  const plan = planAdditions(context, declarations, firstUse, styleForMaker(declarations) ?? style);
   const block = importBlock(plan, PACKAGE_ORDER, eol);
   const placed =
     block === '' ? undefined : deadDeclarations.find((entry) => entry.full)?.declaration;

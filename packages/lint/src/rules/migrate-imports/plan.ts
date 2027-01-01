@@ -60,7 +60,7 @@ function addGenerated(
   });
 }
 
-function isMergeTarget(
+export function isMergeTarget(
   declaration: NodeRecord,
   spellings: readonly string[],
   kind: 'type' | 'value',

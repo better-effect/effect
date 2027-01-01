@@ -33,6 +33,7 @@ import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import { serviceMember, serviceOperand } from './yield-shapes.ts';
 import { childOf, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
+import { isLatchRead } from '../migrate-concurrency/gate-bindings.ts';
 
 type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string | undefined;
 
@@ -365,6 +366,7 @@ export class Renderer {
   }
 
   private query(operand: NodeRecord, target: unknown): string | undefined {
+    if (isLatchRead(operand, this.env.bindings)) return this.use(operand, '', undefined);
     const path = entityPath(target);
     if (path === undefined) return undefined;
     const subject = inScopeAt(`typeof ${path}`, this.body, this.hoisted);

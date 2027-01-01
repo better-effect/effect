@@ -1847,17 +1847,17 @@ Package fate: see package summary
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `Latch` | interface | `new-in-be` | `@better-effect/sync` `Gate` | N-C09-03 |
-| `makeUnsafe` | const | `new-in-be` | `gate({ open })` | N-C09-03; construction is synchronous, so one constructor |
+| `makeUnsafe` | const | `new-in-be` | `gate({ startOpen })` | N-C09-03; construction is synchronous, so one constructor |
 | `isLatch` | const | `not-needed` | No check needed: `const g = gate()` is typed at the call | No brand |
-| `make` | const | `new-in-be` | `gate({ open })` | N-C09-03 |
+| `make` | const | `new-in-be` | `gate({ startOpen })` | N-C09-03 |
 | `open` | const | `new-in-be` | `g.open()` | N-C09-03 |
 | `openUnsafe` | const | `new-in-be` | `g.open()` | N-C09-03; one synchronous method |
-| `release` | const | `new-in-be` | `g.pulse()` | N-C09-03; name avoids confusion with semaphore release |
-| `await` | re-export | `new-in-be` | `await g.wait(signal)` | N-C09-03; abortable |
+| `release` | const | `new-in-be` | `if (g.closed) g.pulse()` | N-C09-03; name avoids confusion with semaphore release |
+| `await` | re-export | `new-in-be` | `await g.wait({ signal })` | N-C09-03; abortable |
 | `close` | const | `new-in-be` | `g.close()` | N-C09-03 |
 | `closeUnsafe` | const | `new-in-be` | `g.close()` | N-C09-03; one synchronous method |
 | `whenOpen` | const | `new-in-be` | `await g.wait(signal)` followed by the code or `use(op)` | N-C09-03; no combinator form |
-| `isOpen` | const | `new-in-be` | `g.isOpen` | N-C09-03 |
+| `isOpen` | const | `new-in-be` | `!g.closed` | N-C09-03 |
 
 ## You already have this
 
@@ -1870,7 +1870,7 @@ A door that opens and closes. Worth having; not worth twelve exports.
 ## Notes and gaps
 
 - Gap: `@better-effect/sync` in G2 lists `semaphore` and `channel` (`deferred` was dropped, DL-34: use `Promise.withResolvers()`). A `Promise.withResolvers()` handle resolves once; pausing and resuming workers (maintenance mode, back-pressure from a circuit breaker, "wait until config is loaded, and again after reload") needs a gate that can close again. It can be built from `Promise.withResolvers()` by swapping in a fresh handle on each close, which is exactly the kind of small, easy-to-get-wrong helper worth shipping once.
-- Proposal N-C09-03: `const g = gate({ open: false })` with `g.open()`, `g.close()`, `g.pulse()` (let current waiters through, stay closed), `g.isOpen`, and `g.wait(signal): Promise<void>` that rejects with the abort reason when the signal fires (CC-02). All methods are synchronous except `wait`; there are no sync/effect pairs.
+- Proposal N-C09-03: `const g = gate({ startOpen: false })` with `g.open()`, `g.close()`, `g.pulse()` (let current waiters through, stay closed), `g.closed`, and `g.wait({ signal }): Promise<void>` that rejects with the abort reason when the signal fires (CC-02). All methods are synchronous except `wait`; there are no sync/effect pairs.
 - Sketch (example only): `await g.wait(signal); const row = await use(loadNext());`
 - Alternative if the proposal is rejected: document the `Promise.withResolvers()`-swap recipe in the `@better-effect/sync` guide.
 

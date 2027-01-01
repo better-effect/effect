@@ -24,6 +24,8 @@ import type { Finding } from './support.ts';
 import { isMigratedByCall } from './bare-calls.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { areaFindings, isAreaSource } from './areas.ts';
+import { planGate } from '../migrate-concurrency/gate.ts';
+import { isLatchMaker } from '../migrate-concurrency/gate-bindings.ts';
 import {
   isTelemetrySource,
   telemetryModuleFindings,
@@ -180,7 +182,8 @@ function isUnboundEffectModule(name: string, bindings: Bindings): boolean {
 function isImportableName(identifier: NodeRecord, name: string): boolean {
   return (
     isZodNamespaceUse(identifier, name) ||
-    ((knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
+    (knownFor(name)?.name !== 'gate' &&
+      (knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
       !isNamespaceUse(identifier, name))
   );
 }
@@ -214,6 +217,29 @@ export function scanUnresolved(
     }
   }
   return firstUse;
+}
+
+export function reserveGate(
+  sourceCode: SourceCode,
+  referenceIDs: ReferenceIDs,
+  bindings: Bindings,
+  firstUse: Map<string, NodeRecord>,
+): void {
+  for (const { identifier } of referenceIDs) {
+    if (!reservesGate(sourceCode, identifier, bindings)) continue;
+    recordFirstUse(firstUse, 'gate', identifier);
+    return;
+  }
+}
+
+function reservesGate(sourceCode: SourceCode, identifier: NodeRecord, bindings: Bindings): boolean {
+  const use = useAt(identifier, bindings);
+  if (use?.module !== 'Latch' && use?.module !== 'Effect') return false;
+  const parent = parentOf(use.node);
+  if (parent?.['type'] !== 'CallExpression' || parent['callee'] !== use.node) return false;
+  if (!isLatchMaker(parent, bindings)) return false;
+  const plan = planGate({ sourceCode, bindings }, parent);
+  return plan?.kind === 'auto' || plan?.kind === 'pending-import';
 }
 
 function memberMessage(
