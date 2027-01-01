@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import type { JobPassPorts } from '@better-effect/zf-job-contract';
 import type { BoardIssue } from '@better-effect/zf-model';
 import { classifyFrom, isEventTitle, labelCatalog } from '@better-effect/zf-process-rules';
+import type { LabelDefinition } from '@better-effect/zf-process-rules';
 import { additionsOf } from './classification.ts';
 import { digestOf } from './intake-memory.ts';
 import { deferReasonOf, unstaged } from './intake-take.ts';
@@ -12,17 +13,32 @@ interface Classification {
   readonly ambiguous: readonly BoardIssue[];
 }
 
-function actionable(issue: BoardIssue, start: number): boolean {
+export interface IntakePolicy {
+  readonly start: number;
+  readonly catalog: readonly LabelDefinition[];
+}
+
+export function classificationOf(
+  issue: BoardIssue,
+  policy: IntakePolicy,
+): readonly string[] | 'held' | 'ambiguous' {
+  if (Date.parse(issue.createdAt) < policy.start) return [];
   if (
-    !(Date.parse(issue.createdAt) >= start) ||
-    !unstaged(issue.labels) ||
-    issue.labels.includes('wait:batch')
+    !Number.isFinite(Date.parse(issue.createdAt)) ||
+    policy.catalog.length === 0 ||
+    !unstaged(issue.labels)
   )
-    return false;
-  if (isEventTitle(issue.title) || issue.labels.some((name) => name.startsWith('kind:')))
-    return false;
-  const reason = deferReasonOf({ ...issue, labels: [...issue.labels, 'priority:P2'] });
-  return reason === undefined;
+    return 'held';
+  if (
+    isEventTitle(issue.title) ||
+    issue.labels.some(
+      (name) => name.startsWith('wait:') || (name.startsWith('kind:') && name !== 'kind:batch'),
+    )
+  )
+    return 'held';
+  if (deferReasonOf({ ...issue, labels: [...issue.labels, 'priority:P2'] }) !== undefined)
+    return 'held';
+  return additionsOf(policy.catalog, issue) ?? 'ambiguous';
 }
 
 function applyLabels(
@@ -59,8 +75,10 @@ function failed(ports: JobPassPorts, number: number): void {
   ports.log.event({ event: 'triage-label-conflict', detail: { issue: number } });
 }
 
-function readCatalog(ports: JobPassPorts) {
+export function readPolicy(ports: JobPassPorts): Op<IntakePolicy | undefined> {
   return op('triage-label-catalog')(async (ctx) => {
+    const start = classifyFrom(ports.setup.options);
+    if (start === undefined) return undefined;
     const file = ports.setup.config.labelsFile;
     const read =
       file === undefined
@@ -69,7 +87,7 @@ function readCatalog(ports: JobPassPorts) {
     const catalog = labelCatalog(read?.kind === 'ok' ? (read.value ?? '') : '');
     if (catalog.length === 0)
       ports.log.event({ event: 'triage-label-catalog-missing', detail: {} });
-    return catalog;
+    return { start, catalog };
   });
 }
 
@@ -79,20 +97,15 @@ export function classifyIssues(
   mayGoOn: () => boolean,
 ): Op<Classification> {
   return op('triage-classify')(async (ctx) => {
-    const start = classifyFrom(ports.setup.options);
-    if (start === undefined) return { issues: pool, ambiguous: [] };
-    const catalog = await ctx.use(readCatalog(ports));
+    const policy = await ctx.use(readPolicy(ports));
+    if (policy === undefined) return { issues: pool, ambiguous: [] };
     const issues: BoardIssue[] = [];
     const ambiguous: BoardIssue[] = [];
 
     for (const issue of pool) {
-      if (!actionable(issue, start)) {
-        issues.push(issue);
-        continue;
-      }
-      if (catalog.length === 0 || !mayGoOn()) continue;
-      const additions = additionsOf(catalog, issue);
-      if (additions === undefined) {
+      const additions = classificationOf(issue, policy);
+      if (additions === 'held' || !mayGoOn()) continue;
+      if (additions === 'ambiguous') {
         ambiguous.push(issue);
         continue;
       }

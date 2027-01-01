@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { BetweenPasses, UnheldPorts } from '@better-effect/zf-job-contract';
 import { DEFAULT_UNBLOCK } from '@better-effect/zf-model';
-import { classifyFrom } from '@better-effect/zf-process-rules';
+import { readPolicy } from './classify-issues.ts';
 import { logUnblock, unblockPass } from './unblock-pass.ts';
 
 export const UNBLOCK_RETRY_MS = 300_000;
@@ -38,7 +38,7 @@ export function unblockBetween(): BetweenPasses {
               unblockPass(ports, {
                 now,
                 perPass: due.perPass,
-                classifyFrom: classifyFrom(ports.setup.options),
+                policy: await ctx.use(readPolicy(ports)),
               }),
             )) === 'unread'
           )

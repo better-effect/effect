@@ -11,6 +11,8 @@ import { ATTEMPT_FACTOR, FAILED_EVENT, deferReasonOf, takeOne, unstaged } from '
 import type { TakePorts } from './intake-take.ts';
 import type { DeferReason, SkipReason } from './intake-types.ts';
 import { READ_LIMIT_MS } from './job-intake.ts';
+import { classificationOf } from './classify-issues.ts';
+import type { IntakePolicy } from './classify-issues.ts';
 import { readBlockerRoots } from './unblock-roots.ts';
 
 export const UNBLOCK_TAKE_EVENT = 'unblock-take';
@@ -73,7 +75,7 @@ function hasClaimRef(board: Board, issue: number): boolean {
 function sortRoots(
   board: Board,
   roots: readonly ChainRoot[],
-  classifyFrom: number | undefined,
+  policy: IntakePolicy | undefined,
 ): { readonly chosen: readonly Chosen[]; readonly left: readonly LeftRoot[] } {
   const pulls = pullsByIssue(board.pulls);
   const issues = new Map(board.issues.map((issue) => [issue.number, issue]));
@@ -83,14 +85,10 @@ function sortRoots(
     if (pulls.has(root.issue)) return 'open-pr';
     if (hasClaimRef(board, root.issue)) return 'claim-ref';
     if (!unstaged(issue.labels) || isEventTitle(issue.title)) return 'excluded-kind';
-    if (
-      classifyFrom !== undefined &&
-      Date.parse(issue.createdAt) >= classifyFrom &&
-      ['type:', 'from:', 'scope:'].some(
-        (prefix) => !issue.labels.some((label) => label.startsWith(prefix)),
-      )
-    )
-      return 'classification';
+    if (policy !== undefined) {
+      const result = classificationOf(issue, policy);
+      if (result === 'held' || result === 'ambiguous' || result.length > 0) return 'classification';
+    }
     return deferReasonOf(issue);
   };
   for (const root of roots) {
@@ -153,7 +151,7 @@ export function unblockPass(
   input: {
     readonly now: number;
     readonly perPass: number;
-    readonly classifyFrom?: number | undefined;
+    readonly policy?: IntakePolicy | undefined;
   },
 ): Op<'done' | 'unread'> {
   return op('unblock-pass')(async (ctx): Promise<'done' | 'unread'> => {
@@ -163,8 +161,8 @@ export function unblockPass(
       return 'unread';
     }
     const { board, roots } = read.value;
-    const { chosen, left } = sortRoots(board, roots, input.classifyFrom);
-    const done = await ctx.use(takeRoots(ports, chosen, input.perPass, input.classifyFrom));
+    const { chosen, left } = sortRoots(board, roots, input.policy);
+    const done = await ctx.use(takeRoots(ports, chosen, input.perPass, input.policy?.start));
     logUnblock(ports.log, {
       roots: roots.length,
       taken: done.taken,

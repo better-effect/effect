@@ -31,14 +31,14 @@ const PASS = {
   endsAt: '2026-12-18T10:30:00Z',
   mayGoOn: () => true,
 };
-function rigOf(issues: readonly BoardIssue[], catalog = CATALOG) {
+function rigOf(issues: readonly BoardIssue[], catalog = CATALOG, runnerTakes = true) {
   const world = jobWorld({ issues: issues.map((i) => sampleIssue(i)) });
   const node = jobNode(world, jobSlot('triage'));
   const rig = triageRig(node, {
     director: {
       labelsFile: 'labels.md',
       jobOptions: { triage: { classifyFrom: START } },
-      intake: { runnerTakes: true, skipIdlePass: true, readsOnce: true },
+      intake: { runnerTakes, skipIdlePass: runnerTakes, readsOnce: runnerTakes },
     },
   });
   rig.sim.board.issues = issues;
@@ -52,14 +52,17 @@ function rigOf(issues: readonly BoardIssue[], catalog = CATALOG) {
     pass: async () => value(triageJob.prepare({ ...ports, git }, PASS)),
   };
 }
-const BODY = 'Finding: #41/F3\nOrigin: red-review\nChanged `one/f.ts` and `two/g.ts`.';
+const BODY = 'Finding: #41/F3\nOrigin: red-review\nFiles: `one/f.ts`, `two/g.ts`';
 
 describe('label classification in triage', () => {
   it('classifies a new finding, parks non-defects and preserves an existing source', async () => {
     const r = rigOf([
-      boardIssue(1, [], { title: 'cleanup(one): remove unused fast path', body: BODY }),
+      boardIssue(1, ['from:red-review'], {
+        title: 'cleanup(one): remove unused fast path',
+        body: BODY,
+      }),
       boardIssue(2, ['from:green'], { title: 'fix(one): capture failures', body: BODY }),
-      boardIssue(3, [], { title: 'fix(two): missing error', body: 'Origin: person' }),
+      boardIssue(3, ['from:person'], { title: 'fix(two): missing error', body: 'Origin: person' }),
     ]);
     expect(await r.pass()).toMatchObject({ kind: 'done' });
     expect(r.tracker.labelsOf(1).toSorted()).toEqual([
@@ -122,18 +125,21 @@ describe('label classification in triage', () => {
     expect(r.tracker.labelsOf(8)).toEqual(['wait:owner', 'priority:P2']);
   });
   it('does not stage on missing catalog, stale read or failed label write', async () => {
-    const issue = boardIssue(9, ['priority:P2'], { title: 'fix(one): preserve', body: BODY });
+    const issue = boardIssue(9, ['priority:P2', 'from:person'], {
+      title: 'fix(one): preserve',
+      body: BODY,
+    });
     const missing = rigOf([issue], '');
     await missing.pass();
-    expect(missing.tracker.labelsOf(9)).toEqual(['priority:P2']);
+    expect(missing.tracker.labelsOf(9)).toEqual(['priority:P2', 'from:person']);
     const stale = rigOf([issue]);
     await value(stale.tracker.addLabel(9, 'wait:owner'));
     await stale.pass();
-    expect(stale.tracker.labelsOf(9)).toEqual(['priority:P2', 'wait:owner']);
+    expect(stale.tracker.labelsOf(9)).toEqual(['priority:P2', 'from:person', 'wait:owner']);
     const failed = rigOf([issue]);
     failed.tracker.failNext('addLabel', 'outage');
     await failed.pass();
-    expect(failed.tracker.labelsOf(9)).toEqual(['priority:P2']);
+    expect(failed.tracker.labelsOf(9)).toEqual(['priority:P2', 'from:person']);
   });
   it('resumes an interrupted multi-scope issue and skips conflicting priorities', async () => {
     const r = rigOf([
@@ -153,6 +159,69 @@ describe('label classification in triage', () => {
       'type:fix',
     ]);
     expect(r.tracker.labelsOf(11)).toEqual(['priority:P3', 'priority:P2']);
+  });
+  it('ignores pasted provenance and example files, and retries unresolved classifications', async () => {
+    const r = rigOf([
+      boardIssue(12, ['priority:P2'], { title: 'fix(one): source unclear', body: BODY }),
+      boardIssue(13, ['from:person'], {
+        title: 'fix: no paths',
+        body: '```md\nOrigin: audit\nFiles: `two/d.ts`\n```',
+      }),
+      boardIssue(14, ['from:audit'], {
+        title: 'fix(one): example',
+        body: '> Files: `two/file.ts`',
+      }),
+    ]);
+    const result = {
+      kind: 'ask-model',
+      inputs: [
+        {
+          value: {
+            deferred: [
+              { number: 12, why: 'classification' },
+              { number: 13, why: 'classification' },
+            ],
+          },
+        },
+      ],
+    };
+    expect(await r.pass()).toMatchObject(result);
+    expect(await r.pass()).toMatchObject(result);
+    expect(r.tracker.labelsOf(12)).toEqual(['priority:P2']);
+    expect(r.tracker.labelsOf(13)).toEqual(['from:person']);
+    expect(r.tracker.labelsOf(14).toSorted()).toEqual([
+      'from:audit',
+      'priority:P2',
+      'scope:one',
+      'stage:plan',
+      'type:fix',
+    ]);
+  });
+  it('excludes held, owner-built and conflicting issues from model candidates', async () => {
+    const r = rigOf(
+      [
+        boardIssue(15, ['wait:batch', 'priority:P2']),
+        boardIssue(16, ['priority:P2'], { body: 'A person builds this.' }),
+        boardIssue(17, ['from:person', 'from:audit', 'priority:P2'], {
+          title: 'fix(one): duplicate',
+        }),
+        boardIssue(18, ['kind:tracking', 'priority:P2']),
+      ],
+      CATALOG,
+      false,
+    );
+    expect(await r.pass()).toMatchObject({
+      kind: 'ask-model',
+      inputs: [
+        {
+          value: {
+            candidates: [],
+            unprioritized: [],
+            deferred: [{ number: 17, why: 'classification' }],
+          },
+        },
+      ],
+    });
   });
   it('accepts a UTC rollout time and refuses invalid dates and unknown options', () => {
     expect(triageJob.optionProblems?.({ classifyFrom: START })).toEqual([]);
