@@ -48,7 +48,13 @@ function callMember(
   call: NodeRecord,
   bindings: Bindings,
 ): { module: string; member: string } | undefined {
-  const callee = call['callee'];
+  return resolveCalleeMember(call['callee'], bindings);
+}
+
+function resolveCalleeMember(
+  callee: unknown,
+  bindings: Bindings,
+): { module: string; member: string } | undefined {
   if (!isRecord(callee)) return undefined;
   return resolveEffectMember(asNode(callee), bindings);
 }
