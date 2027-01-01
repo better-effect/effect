@@ -1,6 +1,5 @@
-import { causeOf } from '@better-effect/core';
+import { causeOf, op, run } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { WorktreeError, addBeforeWorktree, removeWorktree } from '../src/worktree.ts';
 import type { ExecResult } from '../src/ports.ts';
 import type { ExecCall } from './support/fake-ports.ts';
@@ -26,7 +25,9 @@ async function rejectionOfBefore(
   exec: (call: ExecCall) => ExecResult,
 ): Promise<{ readonly error: WorktreeError | undefined; readonly calls: readonly ExecCall[] }> {
   const w = fakeWorld({ exec });
-  const caught = await attempt(async () => valueOfOp(addBeforeWorktree(PROJECT, w.ports)));
+  const caught = await run(
+    op('rejectionOfBefore')(async () => valueOfOp(addBeforeWorktree(PROJECT, w.ports))),
+  );
   const cause = caught.kind === 'ok' ? undefined : causeOf(caught);
   const error = cause instanceof WorktreeError ? cause : undefined;
   return { error, calls: w.execCalls };

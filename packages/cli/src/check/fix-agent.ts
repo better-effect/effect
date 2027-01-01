@@ -1,4 +1,4 @@
-import { op } from '@better-effect/core';
+import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join, posix } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
@@ -20,7 +20,8 @@ import {
   companionRules,
   companionsOf,
 } from './fix-agent-companions.ts';
-import { NO_REALPATH_LINE, isInScope, resolveScope } from './fix-agent-scope.ts';
+import { NO_REALPATH_LINE, isInScope } from './fix-agent-scope.ts';
+import { selectedScope } from './fix-selected-scope.ts';
 import { CHECK_REPORT_FILE } from './output.ts';
 
 export type FixAgentName = 'claude' | 'codex';
@@ -302,20 +303,21 @@ const agentSteps = (
 export const runFixSteps = (input: FixInput): Op<FixSteps> =>
   op('runFixSteps')(async (ctx): Promise<FixSteps> => {
     const { options, project, ports, hooks } = input;
-    const scoped = await ctx.use(resolveScope(project, ports, options.files ?? []));
-    if (!scoped.ok) return refused(scoped.line);
+    const scoped = await ctx.use(selectedScope(project, ports, options.files ?? []));
+    if (scoped.kind === 'failure') return refused(scoped.error);
+    if (scoped.kind !== 'ok') return panic(causeOf(scoped));
     const choice = await ctx.use(chooseAgent(options.fixAgent, ports, hooks));
     if (choice.agent === undefined || choice.harness === undefined) {
-      const one = await ctx.use(input.stepOne(scoped.scope));
+      const one = await ctx.use(input.stepOne(scoped.value));
       return {
         lines: [...choice.lines, ...one.lines],
         agent: false,
-        scope: scoped.scope,
+        scope: scoped.value,
         findings: 0,
         afterStepOne: 0,
       };
     }
     return ctx.use(
-      agentSteps(input, scoped.scope, { agent: choice.agent, harness: choice.harness }),
+      agentSteps(input, scoped.value, { agent: choice.agent, harness: choice.harness }),
     );
   });

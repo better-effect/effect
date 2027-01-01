@@ -1,8 +1,7 @@
 import { matchesGlob, resolve } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
-import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
 import {
   callsBefore,
@@ -19,7 +18,6 @@ import {
   draftOf,
   hintEntries,
   isPlugin,
-  isRecord,
   offsetOf,
   quotedToken,
   readFactoryHints,
@@ -35,7 +33,7 @@ import type { MissingOptionCounts } from './report-model.ts';
 import { followSites } from './site-positions.ts';
 import type { FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { errorMessage, isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 export interface CodemodOptions {
   readonly cwd: string;
@@ -219,14 +217,19 @@ const residualOf = (run: CodemodRun, file: string, result: ESLint.LintResult) =>
 
 const writeFixed = (run: CodemodRun, file: string, output: string) =>
   op('writeFixed')(async (ctx): Promise<boolean> => {
-    const write = await attempt(async () => {
-      const path = resolve(run.cwd, file);
-      const current = await run.ports.fs.readText(path);
-      if (output !== current) {
-        await ctx.use(writeAtomic(run.ports, path, output));
-        run.changed.add(file);
-      }
-    });
+    const write = await ctx.use(
+      settle(
+        op('writeOutput')(async (inner) => {
+          const path = resolve(run.cwd, file);
+          const current = await run.ports.fs.readText(path);
+          if (output !== current) {
+            await inner.use(writeAtomic(run.ports, path, output));
+            run.changed.add(file);
+          }
+        }),
+      ),
+    );
+    if (write.kind === 'aborted') return panic(write.reason);
     if (write.kind !== 'ok') failFile(run, file, causeOf(write));
     return write.kind === 'ok';
   });

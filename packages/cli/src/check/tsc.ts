@@ -1,5 +1,5 @@
-import { causeOf, op, panic } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
+import { causeOf, op, panic, run, settle } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import { errorMessage, isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import { dirname, join, resolve, win32 } from 'node:path';
 import { parseConfigFileTextToJson } from 'typescript';
@@ -20,6 +20,22 @@ export const TSC_OUTPUT_MESSAGE = 'exec.run gave no text for the output of tsc';
 export interface TscRun {
   readonly config: string;
   readonly result: ExecResult;
+}
+
+async function compiled(
+  exec: Ports['exec'],
+  [command, args, cwd]: readonly [string, readonly string[], string],
+  signal: AbortSignal,
+): Promise<Result<ExecResult, never>> {
+  return run(
+    op('compileConfig')(async () =>
+      exec.run(command, args, cwd, {
+        signal,
+        timeout: DEFAULT_LANE_TIMEOUT,
+        maxBuffer: TSC_OUTPUT_LIMIT,
+      }),
+    ),
+  );
 }
 
 export const tscLane: CheckLane = Object.freeze({
@@ -44,12 +60,10 @@ export const tscLane: CheckLane = Object.freeze({
       const command = await tscCommand(cwd);
       const flags = await checkCompilerFlags(command.args[0]);
       for (const config of configs.configs) {
-        const result = await attempt(async () =>
-          exec.run(command.command, [...command.args, ...flags, '-p', config], cwd, {
-            signal: ctx.signal,
-            timeout: DEFAULT_LANE_TIMEOUT,
-            maxBuffer: TSC_OUTPUT_LIMIT,
-          }),
+        const result = await compiled(
+          exec,
+          [command.command, [...command.args, ...flags, '-p', config], cwd],
+          ctx.signal,
         );
         if (result.kind === 'ok') {
           runs.push({ config, result: result.value });
@@ -103,8 +117,9 @@ const referencesOf = (
 };
 
 const configRead = (path: string, printed: string, fs: Ports['fs']) =>
-  op('configRead')(async (): Promise<ConfigRead> => {
-    const text = await attempt(async () => fs.readText(path));
+  op('configRead')(async (ctx): Promise<ConfigRead> => {
+    const text = await ctx.use(settle(op('readConfigText')(async () => fs.readText(path))));
+    if (text.kind === 'aborted') return panic(text.reason);
     const value: unknown = text.kind === 'ok' ? text.value : undefined;
     if (text.kind !== 'ok' || !isString(value)) {
       const cause = text.kind === 'ok' ? 'readText gave no text' : errorMessage(causeOf(text));

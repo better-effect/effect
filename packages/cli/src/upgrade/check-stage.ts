@@ -1,10 +1,10 @@
-import { causeOf, op, panic } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { UPGRADE_PRESETS } from '../check/presets.ts';
 import { ExitCode } from '../exit-codes.ts';
-import { batchOf, PolishHarnessVersionError } from '../polish.ts';
+import { batchOf } from '../polish.ts';
 import type { PolishOutcome } from '../polish.ts';
+import { PolishHarnessVersionError } from '../polish/errors.ts';
 import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { abortablePolish } from './abort.ts';
@@ -21,8 +21,9 @@ const startPolish = (
   run: Run,
   call: () => ReturnType<UpgradeStages['polish']>,
 ): Op<PolishOutcome | undefined> =>
-  op('startPolish')(async (): Promise<PolishOutcome | undefined> => {
-    const outcome = await attempt(call);
+  op('startPolish')(async (ctx): Promise<PolishOutcome | undefined> => {
+    const outcome = await ctx.use(settle(op('polishCall')(call)));
+    if (outcome.kind === 'aborted') return panic(outcome.reason);
     if (outcome.kind === 'ok') return outcome.value;
     const failure = causeOf(outcome);
     if (!(failure instanceof PolishHarnessVersionError)) panic(failure);

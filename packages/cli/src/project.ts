@@ -1,5 +1,5 @@
 import { join, posix } from 'node:path';
-import { op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import {
   ScriptTarget,
@@ -15,7 +15,6 @@ import {
   isStringLiteralLike,
 } from 'typescript';
 import type { Node } from 'typescript';
-import { attempt } from './airlocks/attempt.ts';
 import { readEntries } from './bench/bundle.ts';
 import { PROBE_SUFFIX } from './check/probe-suffix.ts';
 import type { Ports } from './ports.ts';
@@ -37,18 +36,22 @@ const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 const LINT_IGNORED_DIRECTORY = 'out-tsc';
 
 export const readPackageJSON = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
-  op('readPackageJSON')(async (): Promise<Readonly<Record<string, unknown>>> => {
-    const parsed = await attempt(async (): Promise<unknown> =>
-      JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
+  op('readPackageJSON')(async (ctx): Promise<Readonly<Record<string, unknown>>> => {
+    const parsed = await ctx.use(
+      settle(
+        op('parseManifest')(async (): Promise<unknown> =>
+          JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
+        ),
+      ),
     );
+    if (parsed.kind === 'aborted') return panic(parsed.reason);
     return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
   });
 
 export const bundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
   op('bundlerEntriesOf')(async (ctx): Promise<readonly string[]> => {
-    const entries = await attempt(async () =>
-      ctx.use(readEntries({ path: cwd, gitSha: '' }, ports)),
-    );
+    const entries = await ctx.use(settle(readEntries({ path: cwd, gitSha: '' }, ports)));
+    if (entries.kind === 'aborted') return panic(entries.reason);
     return entries.kind === 'ok' ? Object.values(entries.value) : [];
   });
 
@@ -77,6 +80,18 @@ function isLintFile(name: string): boolean {
   return LINT_FILE.test(name) && !DECLARATION_FILE.test(name) && !name.endsWith(PROBE_SUFFIX);
 }
 
+interface ChildEntry {
+  readonly name: string;
+  readonly path: string;
+}
+
+export function childEntriesOf(relative: string, names: readonly string[]): readonly ChildEntry[] {
+  return [...names]
+    .toSorted()
+    .filter((name) => !name.startsWith('.') && !SKIPPED_DIRECTORIES.has(name))
+    .map((name) => ({ name, path: relative === '' ? name : posix.join(relative, name) }));
+}
+
 const walk = (
   dir: string,
   relative: string,
@@ -85,11 +100,10 @@ const walk = (
   into: string[],
 ) =>
   op('walk')(async (ctx): Promise<void> => {
-    const listed = await attempt(async () => ports.fs.list(dir));
+    const listed = await ctx.use(settle(op('listFolder')(async () => ports.fs.list(dir))));
+    if (listed.kind === 'aborted') return panic(listed.reason);
     if (listed.kind !== 'ok') return;
-    for (const name of [...listed.value].toSorted()) {
-      if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
-      const path = relative === '' ? name : posix.join(relative, name);
+    for (const { name, path } of childEntriesOf(relative, listed.value)) {
       if (accepts(name)) {
         into.push(path);
       } else if (!name.includes('.')) {
@@ -119,10 +133,24 @@ export const listMarkdownFiles = (cwd: string, ports: Ports): Op<readonly string
     return found;
   });
 
-const readOrEmpty = (ports: Ports, path: string) =>
-  op('readOrEmpty')(async (): Promise<string> => {
-    const read = await attempt(async () => ports.fs.readText(path));
-    return read.kind === 'ok' ? read.value : '';
+interface TextRead {
+  readonly text: string | undefined;
+  readonly cause: unknown;
+}
+
+export const textReadOf = (ports: Ports, path: string): Op<TextRead> =>
+  op('textReadOf')(async (ctx): Promise<TextRead> => {
+    const read = await ctx.use(settle(op('readProjectText')(async () => ports.fs.readText(path))));
+    if (read.kind === 'aborted') return panic(read.reason);
+    return read.kind === 'ok'
+      ? { text: read.value, cause: undefined }
+      : { text: undefined, cause: causeOf(read) };
+  });
+
+export const readOrEmpty = (ports: Ports, path: string): Op<string> =>
+  op('readOrEmpty')(async (ctx): Promise<string> => {
+    const { text } = await ctx.use(textReadOf(ports, path));
+    return text ?? '';
   });
 
 function effectImports(): RegExp {

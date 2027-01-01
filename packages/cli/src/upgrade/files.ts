@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import { op, panic } from '@better-effect/core';
+import { op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import ts from 'typescript';
-import { attempt } from '../airlocks/attempt.ts';
 import type { DepSource, UsedImport } from '../deps-types.ts';
 import type { Ports } from '../ports.ts';
 import { assertDestination } from '../generate.ts';
+import { readOrEmpty } from '../project.ts';
 import { policiesTemplate } from '../templates/policies.ts';
 import type { ProjectInfo } from '../types.ts';
 import type { UpgradeOptions } from '../upgrade.ts';
@@ -15,12 +15,6 @@ import type { UpgradeOptions } from '../upgrade.ts';
 export function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
-
-const readOr = (ports: Ports, path: string, fallback: string): Op<string> =>
-  op('readOr')(async (): Promise<string> => {
-    const read = await attempt(async () => ports.fs.readText(path));
-    return read.kind === 'ok' ? read.value : fallback;
-  });
 
 const TEST_FILE = Object.freeze(
   /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/,
@@ -45,8 +39,8 @@ export const usedImports = (
   op('usedImports')(async (ctx): Promise<readonly UsedImport[]> => {
     const production = new Map<string, boolean>();
     for (const file of files) {
-      const text = await ctx.use(readOr(ports, join(cwd, file), ''));
-      for (const specifier of specifiersOf(text, file)) {
+      const source = await ctx.use(readOrEmpty(ports, join(cwd, file)));
+      for (const specifier of specifiersOf(source, file)) {
         if (!TRACKED_SPECIFIER.test(specifier)) continue;
         production.set(specifier, (production.get(specifier) ?? false) || !TEST_FILE.test(file));
       }
@@ -121,7 +115,7 @@ export const textsOf = (
 ): Op<ReadonlyMap<string, string>> =>
   op('textsOf')(async (ctx): Promise<ReadonlyMap<string, string>> => {
     const texts = new Map<string, string>();
-    for (const file of files) texts.set(file, await ctx.use(readOr(ports, join(cwd, file), '')));
+    for (const file of files) texts.set(file, await ctx.use(readOrEmpty(ports, join(cwd, file))));
     return texts;
   });
 
@@ -133,16 +127,17 @@ export const hashes = (
   op('hashes')(async (ctx): Promise<ReadonlyMap<string, string>> => {
     const found = new Map<string, string>();
     for (const file of files) {
-      found.set(file, sha256(await ctx.use(readOr(ports, join(cwd, file), ''))));
+      found.set(file, sha256(await ctx.use(readOrEmpty(ports, join(cwd, file)))));
     }
     return found;
   });
 
 export const depSource = (options: UpgradeOptions, ports: Ports): Op<DepSource> =>
-  op('depSource')(async (): Promise<DepSource> => {
+  op('depSource')(async (ctx): Promise<DepSource> => {
     if (options.depsFrom === undefined) return { kind: 'registry' };
     const dir = resolve(options.cwd, options.depsFrom);
-    const listed = await attempt(async () => ports.fs.list(dir));
+    const listed = await ctx.use(settle(op('listTarballs')(async () => ports.fs.list(dir))));
+    if (listed.kind === 'aborted') return panic(listed.reason);
     const names = listed.kind === 'ok' ? listed.value : [];
     return { kind: 'tarballs', dir, files: names.filter((name) => name.endsWith('.tgz')) };
   });

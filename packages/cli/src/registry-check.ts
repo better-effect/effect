@@ -1,7 +1,6 @@
-import { op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { errorMessage, isRecord } from '@better-effect/kernel/guards';
-import { attempt } from './airlocks/attempt.ts';
 import { isEffectPackage } from './check/package-json.ts';
 import { THIRD_PARTY_ADDITIONS } from './deps.ts';
 import { satisfiesRange } from './preflight.ts';
@@ -85,7 +84,7 @@ function readPackument(
   answer: Result<unknown, unknown>,
 ): Packument | RegistryFinding {
   if (answer.kind !== 'ok') {
-    const cause = answer.kind === 'failure' ? errorMessage(answer.error) : answer.kind;
+    const cause = errorMessage(causeOf(answer));
     return registryFinding(name, `could not read ${name} from the registry: ${cause}`);
   }
   const document = answer.value;
@@ -186,7 +185,7 @@ export const checkAddList = (
   client: RegistryClient,
   options: RegistryCheckOptions,
 ): Op<readonly RegistryFinding[]> =>
-  op('checkAddList')(async (): Promise<readonly RegistryFinding[]> => {
+  op('checkAddList')(async (ctx): Promise<readonly RegistryFinding[]> => {
     const {
       now,
       additions = THIRD_PARTY_ADDITIONS,
@@ -197,7 +196,8 @@ export const checkAddList = (
     );
     const findings: RegistryFinding[] = [];
     for (const [name, spec] of ordered) {
-      const answer = await attempt(async () => client.packument(name));
+      const answer = await ctx.use(settle(op('askRegistry')(async () => client.packument(name))));
+      if (answer.kind === 'aborted') return panic(answer.reason);
       findings.push(...judgeAnswer({ name, spec, now, maintainedWithin }, answer));
     }
     return findings;
