@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { AUTO_SIZE } from '@better-effect/zf-model';
 import { decodeConfig } from '../src/cli-config.ts';
@@ -28,20 +28,19 @@ function messageOf(result: ReturnType<typeof decodeConfig>): string {
 }
 
 function configOf(result: ReturnType<typeof decodeConfig>) {
-  if (result.kind === 'ok') return result.value;
-  throw result.error;
+  return result.kind === 'ok' ? result.value : undefined;
 }
 
 function tableKeyNames(value: unknown): string[] {
-  if (!isRecord(value) || !isRecord(value.keys)) return [];
-  return Object.keys(value.keys);
+  const keys = propertyOf(value, 'keys', isRecord);
+  return keys === undefined ? [] : Object.keys(keys);
 }
 
 function nestedTableKeyNames(value: unknown, child: string): string[] {
-  if (!isRecord(value) || !isRecord(value.keys)) return [];
-  const nested = value.keys[child];
-  if (!isRecord(nested) || !isRecord(nested.keys)) return [];
-  return Object.keys(nested.keys);
+  const keys = propertyOf(value, 'keys', isRecord);
+  const nested = propertyOf(keys, child, isRecord);
+  const nestedKeys = propertyOf(nested, 'keys', isRecord);
+  return nestedKeys === undefined ? [] : Object.keys(nestedKeys);
 }
 
 function cpuMemoryMessage(sample: ReturnType<typeof sampleConfig>, minFreeMemoryPercent: number) {
@@ -343,14 +342,15 @@ describe('the shared section reader and the section tables of the config', () =>
       const root = roots.find(([key]) => key === name)?.[1];
       expect(tableKeyNames(root), name).toStrictEqual(keys);
     }
-    expect(tableKeyNames(knownKeys().heavyQueue)).toStrictEqual(expected.heavyQueue);
-    expect(nestedTableKeyNames(knownKeys().heavyQueue, 'shortByCores')).toStrictEqual([
+    const heavyQueue = propertyOf(knownKeys(), 'heavyQueue', isRecord);
+    expect(tableKeyNames(heavyQueue)).toStrictEqual(expected.heavyQueue);
+    expect(nestedTableKeyNames(heavyQueue, 'shortByCores')).toStrictEqual([
       'loadPerCore',
       'minFreeMemoryPercent',
       'ownJobLanes',
       'widthEverySeconds',
     ]);
-    expect(nestedTableKeyNames(knownKeys().heavyQueue, 'cpuTarget')).toStrictEqual([
+    expect(nestedTableKeyNames(heavyQueue, 'cpuTarget')).toStrictEqual([
       'busyShare',
       'band',
       'everySeconds',
@@ -498,7 +498,8 @@ describe('the shared section reader and the section tables of the config', () =>
       }),
     );
     const config = configOf(found);
-    expect(Object.keys(config.heavyQueue.cpuTarget)).toStrictEqual([
+    const cpuTarget = propertyOf(config?.heavyQueue, 'cpuTarget', isRecord);
+    expect(Object.keys(cpuTarget ?? {})).toStrictEqual([
       'busyShare',
       'band',
       'everySeconds',
@@ -507,19 +508,23 @@ describe('the shared section reader and the section tables of the config', () =>
       'maxLanes',
     ]);
     expect([
-      config.heavyQueue.cpuTarget.maxLanes,
-      config.heavyQueue.cpuTarget.minFreeMemoryPercent,
-      config.heavyQueue.shortByCores?.minFreeMemoryPercent,
-      config.roomPool?.minFreeMemoryPercent,
-      config.roomPool?.maxSize,
-      config.finish?.poolSize,
-      config.finish?.carryFacts,
-      config.heavyQueue.sharedLook,
-      config.heavyQueue.prepareStepsApart,
-      config.orderSpeed?.nextQuestionWaitMs,
-      config.orderSpeed?.upfrontScratch,
-      config.orderSpeed?.parallelRuns,
-      config.orderSpeed?.keepUntouchedBuild,
+      propertyOf(cpuTarget, 'maxLanes', isNumber),
+      propertyOf(cpuTarget, 'minFreeMemoryPercent', isNumber),
+      propertyOf(
+        propertyOf(config?.heavyQueue, 'shortByCores', isRecord),
+        'minFreeMemoryPercent',
+        isNumber,
+      ),
+      propertyOf(config?.roomPool, 'minFreeMemoryPercent', isNumber),
+      propertyOf(config?.roomPool, 'maxSize', isNumber),
+      propertyOf(config?.finish, 'poolSize', isNumber),
+      propertyOf(config?.finish, 'carryFacts', isBoolean),
+      propertyOf(config?.heavyQueue, 'sharedLook', isBoolean),
+      propertyOf(config?.heavyQueue, 'prepareStepsApart', isBoolean),
+      propertyOf(config?.orderSpeed, 'nextQuestionWaitMs', isNumber),
+      propertyOf(config?.orderSpeed, 'upfrontScratch', isBoolean),
+      propertyOf(config?.orderSpeed, 'parallelRuns', isBoolean),
+      propertyOf(config?.orderSpeed, 'keepUntouchedBuild', isBoolean),
     ]).toStrictEqual([256, 99, 99.5, 100, 0, 64, false, false, false, 0, false, false, false]);
     expect([cpuMemoryMessage(sample, 99.5), cpuMemoryMessage(sample, 100)]).toStrictEqual([
       'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent',
