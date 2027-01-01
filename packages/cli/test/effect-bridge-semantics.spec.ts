@@ -266,25 +266,77 @@ describe('cli/effect-bridge-semantics', () => {
     },
   );
 
-  it.each([3, 4] as const)('[EBR-22] a defect remains a defect for major %s', async (major) => {
-    const dir = await bridgeFixture(major);
-    expect(
-      runProbe(
-        dir,
-        `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst result = await opFromEffect(Effect.die('broken'), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
-      ),
-    ).toContain('defect');
-  });
+  it.each([3, 4] as const)(
+    '[EBR-22] [regression] a defect remains a defect for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          [
+            `import assert from 'node:assert/strict';`,
+            `import { Effect } from 'effect';`,
+            `import { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';`,
+            `const result = await opFromEffect(Effect.die('broken'), { errors: [] })(`,
+            `  {},`,
+            `  undefined,`,
+            `);`,
+            `assert.deepStrictEqual(result, { kind: 'defect', defect: 'broken' });`,
+            `process.stdout.write('ok');`,
+          ].join('\n'),
+        ),
+      ).toBe('ok');
+    },
+  );
 
   it.each([3, 4] as const)(
-    '[EBR-23] aborting an op interrupts the effect and waits for it for major %s',
+    '[EBR-23] [regression] aborting an op interrupts the effect and waits for it for major %s',
     async (major) => {
       const dir = await bridgeFixture(major);
       const callback = STAND_IN_NAMES[major].callback;
       expect(
         runProbe(
           dir,
-          `import assert from 'node:assert/strict';\nimport { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\nlet finalized = false;\nconst effect = Effect[${JSON.stringify(callback)}]((resume) => { controller.signal.addEventListener('abort', () => resume(Effect.interrupt), { once: true }); return Effect[${JSON.stringify(callback)}]((finish) => { setTimeout(() => { finalized = true; finish(Effect.succeed(undefined)); }, 5); }); });\nconst pending = opFromEffect(effect, { errors: [] })({}, { signal: controller.signal });\ncontroller.abort('stop');\nconst result = await pending;\nassert.equal(result.kind, 'aborted');\nassert.equal(finalized, true);\nprocess.stdout.write('ok');`,
+          [
+            `import assert from 'node:assert/strict';`,
+            `import { Effect } from 'effect';`,
+            `import { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';`,
+            `const controller = new AbortController();`,
+            `let interrupted = false;`,
+            `let finalized = false;`,
+            `let markReady;`,
+            `const ready = new Promise((resolve) => {`,
+            `  markReady = resolve;`,
+            `});`,
+            `const effect = Effect[${JSON.stringify(callback)}]((resume, signal) => {`,
+            `  signal.addEventListener(`,
+            `    'abort',`,
+            `    () => {`,
+            `      interrupted = true;`,
+            `      resume(Effect.interrupt);`,
+            `    },`,
+            `    { once: true },`,
+            `  );`,
+            `  markReady();`,
+            `  return Effect[${JSON.stringify(callback)}]((finish) => {`,
+            `    setTimeout(() => {`,
+            `      finalized = true;`,
+            `      finish(Effect.succeed(undefined));`,
+            `    }, 5);`,
+            `  });`,
+            `});`,
+            `const pending = opFromEffect(effect, { errors: [] })(`,
+            `  {},`,
+            `  { signal: controller.signal },`,
+            `);`,
+            `await ready;`,
+            `controller.abort('stop');`,
+            `assert.equal(interrupted, true);`,
+            `const result = await pending;`,
+            `assert.equal(result.kind, 'aborted');`,
+            `assert.equal(finalized, true);`,
+            `process.stdout.write('ok');`,
+          ].join('\n'),
         ),
       ).toBe('ok');
     },
