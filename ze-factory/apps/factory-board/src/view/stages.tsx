@@ -6,7 +6,7 @@ import type { Events, RowRule } from '@better-effect/zf-process-rules';
 import { Canvas } from './canvas.tsx';
 import type { Point, Link } from './canvas.tsx';
 import { list } from './ui.tsx';
-import type { Flow } from '../model/workflow.ts';
+import type { Flow } from '@better-effect/tools-pick/workflows';
 
 const repairs: Readonly<Record<string, string>> = Object.freeze({
   'lint-gap-files': 'Add missing plan files',

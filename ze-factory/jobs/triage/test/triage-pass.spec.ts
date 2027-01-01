@@ -145,3 +145,15 @@ describe('the triage answers as a plugin', () => {
     expect(await planners({ states: ['red'] })).toMatchObject(holds(0));
   });
 });
+
+it('filters stale P3 blockers before model intake', async () => {
+  const r = rigOf({
+    director: { intake: { runnerTakes: false, skipIdlePass: false } },
+    issues: { 1: ['priority:P3'], 2: P1 },
+  });
+  r.rig.sim.board.issues = [boardIssue(1, ['priority:P3'], { blocking: 1 }), boardIssue(2, P1)];
+  expect(await r.plan()).toMatchObject({
+    kind: 'ask-model',
+    inputs: [{ value: { candidates: [{ number: 2 }] } }],
+  });
+});

@@ -54,16 +54,8 @@ export interface Workspace {
   readonly catalog?: Catalog;
   readonly catalogError?: boolean;
 }
-import { workflow, kindMatch } from '@better-effect/tools-pick/workflows';
+import { workflow, kindMatch, parkedP3 } from '@better-effect/tools-pick/workflows';
 import type { Flow, WorkKind } from '@better-effect/tools-pick/workflows';
-export {
-  FLOWS,
-  DELIVERY,
-  KINDS,
-  workflow,
-  mentionsDebt,
-} from '@better-effect/tools-pick/workflows';
-export type { Flow, WorkKind } from '@better-effect/tools-pick/workflows';
 export function stageOf(issue: WorkItem): string {
   const labels = issue.labels.filter((l) => l.startsWith('stage:'));
   if (labels.length > 1) return 'conflicting stages';
@@ -82,6 +74,9 @@ export interface WorkRow {
   readonly flow: Flow;
   readonly reasons: readonly string[];
 }
+function parkingReasons(issue: WorkItem | undefined): readonly string[] {
+  return issue && (parkedP3(issue) || issue.skip === 'Parked P3') ? ['Parked P3'] : [];
+}
 function row(issue: WorkItem | undefined, pulls: readonly PullRow[]): WorkRow {
   const labels = issue?.labels ?? [];
   const stage = issue ? stageOf(issue) : safeStage(pulls[0]?.stage ?? 'no stage');
@@ -90,7 +85,7 @@ function row(issue: WorkItem | undefined, pulls: readonly PullRow[]): WorkRow {
     pulls,
     stage,
     flow: workflow(issue ? labels : [`stage:${stage}`]),
-    reasons: reasonsOf(labels, pulls, stage, issue?.blockedBy ?? 0),
+    reasons: [...reasonsOf(labels, pulls, stage, issue?.blockedBy ?? 0), ...parkingReasons(issue)],
   };
 }
 function routingReasons(stage: string, labels: readonly string[]): string[] {

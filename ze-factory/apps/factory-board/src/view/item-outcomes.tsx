@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { RecordItem } from '../model/history.ts';
-import { workflow } from '../model/workflow.ts';
+import { workflow } from '@better-effect/tools-pick/workflows';
 import { Canvas } from './canvas.tsx';
 import type { Link, Point } from './canvas.tsx';
 

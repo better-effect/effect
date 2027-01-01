@@ -1,5 +1,6 @@
 export type DeferReason = 'no-priority' | 'body-says-person' | 'body-says-kind';
 export type SkipReason =
+  | 'parked'
   | 'changed'
   | 'stage-history'
   | 'open-dependency'

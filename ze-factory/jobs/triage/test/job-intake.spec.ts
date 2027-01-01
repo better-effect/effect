@@ -117,7 +117,8 @@ describe('job intake: unit tests generated from this BDD description: Given the 
   it('[JIN-05] the candidates are the issues with no stage label, sorted hotfix, P0, P1, P2, P3, none, and the oldest first inside a priority (valid)', () => {
     const issues = [
       boardIssue(1, [], { createdAt: '2026-01-01T00:00:00Z' }),
-      boardIssue(2, ['priority:P3'], { createdAt: '2026-01-02T00:00:00Z' }),
+      boardIssue(9, ['priority:P3']),
+      boardIssue(2, ['priority:P3'], { blocking: 1, createdAt: '2026-01-02T00:00:00Z' }),
       boardIssue(3, ['priority:P2'], { createdAt: '2026-03-01T00:00:00Z' }),
       boardIssue(4, ['priority:P2'], { createdAt: '2026-02-01T00:00:00Z' }),
       boardIssue(5, ['priority:P1'], { createdAt: '2026-05-01T00:00:00Z' }),
@@ -300,7 +301,7 @@ describe('job intake: unit tests generated from this BDD description: Given the 
       boardIssue(1, ['priority:P1'], { blocking: 0 }),
       boardIssue(2, ['priority:P1'], { blocking: 3 }),
       boardIssue(3, ['priority:P0'], { blocking: 0 }),
-      ...many(60, 10, ['priority:P3']),
+      ...many(60, 10, ['priority:P2']),
     ]);
     const found = await read(kit);
     expect(found.kind).toBe('file');

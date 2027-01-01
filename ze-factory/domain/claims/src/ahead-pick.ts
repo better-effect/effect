@@ -1,17 +1,9 @@
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { chooseWhole, claimRef } from '@better-effect/tools-pick';
+import { PICK_LIMIT, chooseWhole, claimRef } from '@better-effect/tools-pick';
 import type { Board, Details, Pick, PullRequest } from '@better-effect/tools-pick';
 import type { SlotRecord } from '@better-effect/zf-model';
-import {
-  PICK_LIMIT,
-  cheapSkip,
-  heldLimitsOf,
-  holdOf,
-  orderLines,
-  windowOf,
-  wipOf,
-} from './candidate-order.ts';
+import { cheapSkip, heldLimitsOf, holdOf, orderLines, windowOf, wipOf } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { workerOf } from './candidate-worker.ts';
 import { flowStateOf, flowWalk } from './flow-cap.ts';

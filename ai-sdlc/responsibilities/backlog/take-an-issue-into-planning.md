@@ -16,7 +16,10 @@
 - Take issues by priority, then by dependency order, then oldest first. The `candidates` list of the intake input is in this order.
 - The runner alone has one exception. During a stall, its unblock pass takes the root blockers first, also ahead of a higher priority. `ai-sdlc/common-knowledge/claiming/pick-order.md` says what a stall and a root blocker are.
 - Take only an issue with no state, no open dependency, and no wait on a person.
-- Move each one to plan. Give it the default priority when it has none. This is the row `take-into-plan`.
+- Give each candidate a priority first. Give it the default priority when it has none.
+- For every source of work, including a sweep, a candidate and a deferred issue, read the issue and its dependencies again just before moving it to plan. Skip it when a read fails, it is closed, it has a stage or a wait, it has an open blocker or it meets an exclusion above or below.
+- For <fact>tracker.labels:priority-p3</fact> read <action>tracker:list-dependents</action> at that point. Keep it parked unless the read succeeds and at least one open issue waits on it. Its own blockers and a cached count do not prove this. Keep its priority and every other hold.
+- Move the remaining issues to plan with the row `take-into-plan`.
 
 </do>
 
@@ -42,5 +45,6 @@
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 - `ai-sdlc/common-knowledge/claiming/pick-order.md`
 - `ai-sdlc/common-knowledge/states/backlog.md`
+- `ai-sdlc/common-knowledge/states/priority.md`
 
 </knowledge>

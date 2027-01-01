@@ -1,6 +1,7 @@
-import { claimRef, isModelDecision, pullsByIssue } from '@better-effect/tools-pick';
+import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
+import { WAIT_LABEL, claimRef, isModelDecision, pullsByIssue } from '@better-effect/tools-pick';
 import type { Blocker, Board, Issue } from '@better-effect/tools-pick';
-import { DECISION_LABEL, WAIT_LABEL } from './candidate-check.ts';
+import { DECISION_LABEL } from './candidate-check.ts';
 
 export type RootCode =
   | 'wait-owner'
@@ -38,10 +39,8 @@ type Hold =
   | { readonly kind: 'root'; readonly code: RootCode }
   | { readonly kind: 'blocked'; readonly by: readonly Blocker[] };
 
-const STAGE = 'stage:';
-
 function stageIn(item: Labelled): string | undefined {
-  return item.labels.find((label) => label.startsWith(STAGE))?.slice(STAGE.length);
+  return item.labels.find((label) => label.startsWith(STAGE_PREFIX))?.slice(STAGE_PREFIX.length);
 }
 
 function ownCode(input: ChainInput, item: Labelled): RootCode | undefined {

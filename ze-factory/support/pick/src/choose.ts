@@ -99,6 +99,12 @@ function claimIsNewest(candidate: Candidate, markers: readonly Marker[]): boolea
 
 export function blockedFor(candidate: Candidate, details: Details): Op<string | undefined> {
   return op('blocked-for')(async (ctx) => {
+    if (
+      candidate.issue.labels.includes('priority:P3') &&
+      details.blocksOpen !== undefined &&
+      !(await ctx.use(details.blocksOpen(candidate.issue.number)))
+    )
+      return 'Parked P3';
     if (candidate.issue.blockedBy === 0) return undefined;
     const found = await ctx.use(details.blockers(candidate.issue.number));
     if (found.length === 0) return 'Dependency details unavailable';

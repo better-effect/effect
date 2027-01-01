@@ -1,3 +1,4 @@
+import { staysParked } from '@better-effect/zf-claims';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { JobPass, JobPassPorts, PassPlan } from '@better-effect/zf-job-contract';
@@ -56,6 +57,20 @@ function signedOf(
   });
 }
 
+function modelIntakeIssues(
+  ports: JobPassPorts,
+  issues: readonly BoardIssue[],
+): Op<readonly BoardIssue[]> {
+  return op('intake-confirm-p3')(async (ctx) => {
+    const parked = new Set<number>();
+    for (const item of candidatePoolOf(issues)) {
+      if (item.labels.includes('priority:P3') && (await ctx.use(staysParked(ports.tracker, item))))
+        parked.add(item.number);
+    }
+    return issues.filter((item) => !parked.has(item.number));
+  });
+}
+
 function finishIntake(
   ports: JobPassPorts,
   pass: JobPass,
@@ -66,8 +81,11 @@ function finishIntake(
     const { startedAt: now, mayGoOn } = pass;
     const signed = await ctx.use(signedOf(ports, policy, { board: read.board, now, mayGoOn }));
     const issues = read.build.issues.filter((issue) => !signed.has(issue.number));
+    if (!policy.runnerTakes) {
+      const confirmed = await ctx.use(modelIntakeIssues(ports, issues));
+      return { file: intakeFileOf({ ...read.build, issues: confirmed }), idle: false };
+    }
     const shown = intakeFileOf({ ...read.build, issues });
-    if (!policy.runnerTakes) return { file: shown, idle: false };
     const pool = candidatePoolOf(issues);
     const reads = policy.readsOnce === true ? await ctx.use(readsOf(ports, pool)) : undefined;
     const take = await ctx.use(

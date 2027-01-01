@@ -1,4 +1,4 @@
-import { WORKFLOWS, workflowCheck } from '@better-effect/tools-pick/workflows';
+import { WORKFLOWS, workflowCheck, KINDS, FLOWS } from '@better-effect/tools-pick/workflows';
 import { detailLevels, detailOf } from './detail.ts';
 import { workflowHome, workflowTrail, processExplorer } from './explorer.tsx';
 import { Sequence } from './canvas.tsx';
@@ -13,8 +13,9 @@ import { link, table, sinceAt } from './ui.tsx';
 import { journeyLink, issueLink, cardKey } from './runners.tsx';
 import { levelBadge } from './diagnostics.tsx';
 import { ruleTodo } from '../model/rules.ts';
-import { KINDS, matchesKind, pressureOf, priorityOf, workRows, FLOWS } from '../model/workflow.ts';
-import type { Catalog, WorkKind, Flow, Workspace, WorkRow } from '../model/workflow.ts';
+import { matchesKind, pressureOf, priorityOf, workRows } from '../model/workflow.ts';
+import type { WorkKind, Flow } from '@better-effect/tools-pick/workflows';
+import type { Catalog, Workspace, WorkRow } from '../model/workflow.ts';
 import type { FactoryBoardState } from '../model/types.ts';
 import type { BoardView } from './route.ts';
 

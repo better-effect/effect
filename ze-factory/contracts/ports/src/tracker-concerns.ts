@@ -13,6 +13,7 @@ export const ISSUE_TRACKER_METHODS: Readonly<Record<keyof IssueTrackerPort, true
   comments: true,
   newestQuestion: true,
   dependencies: true,
+  dependents: true,
   bodyHistory: true,
   postComment: true,
   editComment: true,

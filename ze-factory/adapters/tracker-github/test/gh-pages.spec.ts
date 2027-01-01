@@ -131,3 +131,15 @@ describe('the pages of a comments read: unit tests generated from this BDD descr
     }
   });
 });
+
+it('reads dependents using the reverse dependency endpoint, preserving open and closed states', async () => {
+  const { context, sent } = contextOf(
+    () => '{"number":17,"state":"closed","labels":[]}\n{"number":18,"state":"open","labels":[]}',
+  );
+  const found = await value(githubIssues(context).dependents(12));
+  expect(pathsOf(sent)).toEqual(['repos/o/r/issues/12/dependencies/blocking?per_page=100']);
+  expect(found).toEqual([
+    { number: 17, open: false, labels: [] },
+    { number: 18, open: true, labels: [] },
+  ]);
+});

@@ -165,6 +165,14 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       inv('groupRuns', [pr, removedAt], () =>
         withPull(pr, false, (): readonly GroupRun[] => seed.groupRuns?.[pr] ?? []),
       ),
+    dependents: (n) =>
+      inv('dependents', [n], () =>
+        ok(
+          [...issues.values()]
+            .filter((issue) => blockers.get(issue.number)?.some((link) => link.number === n))
+            .map(({ number, state, labels }) => ({ number, open: state === 'open', labels })),
+        ),
+      ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok(refs.claims())),
     questionRefs: () => inv('questionRefs', [], () => ok(refs.questions())),

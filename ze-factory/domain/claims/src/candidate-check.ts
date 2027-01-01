@@ -1,6 +1,8 @@
+import { staysParked } from './parking.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
+  WAIT_LABEL,
   AUTHOR_STATES,
   OWN_HINT,
   REVIEW_STATES,
@@ -28,6 +30,7 @@ import type {
 import { mayWork } from '@better-effect/zf-eligibility';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
 import {
+  STAGE_PREFIX,
   holderOf,
   itemMarkersOf,
   liveUntilOf,
@@ -40,8 +43,6 @@ import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 export const NOT_FRESH = 'not pickable on fresh data';
 export const HANDOFF_WAIT_MS = 60_000;
 export const RELEASED_REF_WAIT_MS = 60_000;
-export const STAGE_PREFIX = 'stage:';
-export const WAIT_LABEL = 'wait:owner';
 export const POLISH_LABEL = 'kind:process-polish';
 export const DECISION_LABEL = 'kind:decision';
 export const NO_CHECKS_WHY = 'checks pending: the head has no check yet';
@@ -332,6 +333,8 @@ export function checkLine(ports: ClaimPorts, input: CheckInput): Op<LineCheck> {
     if (state === undefined) return { kind: 'skip', code: 'unknown', why: 'unknown state' };
     const early = earlyOf(input, markers, state);
     if (early !== undefined) return early;
+    if (await ctx.use(staysParked(ports.tracker, input.snapshot.issue)))
+      return { kind: 'skip', code: 'not-pickable', why: 'Parked P3' };
     const repaired = await ctx.use(
       repairDependencyGap(
         ports,

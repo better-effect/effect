@@ -1,4 +1,4 @@
-import { workflow } from '../model/workflow.ts';
+import { workflow } from '@better-effect/tools-pick/workflows';
 import type { RecordItem } from '../model/history.ts';
 
 export interface NextInput {

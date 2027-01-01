@@ -1,7 +1,12 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { PRIORITY_ORDER } from '@better-effect/tools-pick';
-import { PERSON_BUILT, STAGE_EVENT_KEYS, UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
+import { PRIORITY_ORDER, parkedP3 } from '@better-effect/tools-pick';
+import {
+  staysParked,
+  PERSON_BUILT,
+  STAGE_EVENT_KEYS,
+  UNSTAGED_EXCLUDED_LABELS,
+} from '@better-effect/zf-claims';
 import { tried } from '@better-effect/zf-model';
 import type { BoardIssue } from '@better-effect/zf-model';
 import { STAGE_PREFIX, isEventTitle, markerKeyOfLine } from '@better-effect/zf-process-rules';
@@ -40,7 +45,10 @@ const BODY_KIND = Object.freeze(
 );
 
 export interface TakePorts {
-  readonly tracker: Pick<IssueTrackerPort, 'issue' | 'comments' | 'dependencies' | 'addLabel'> &
+  readonly tracker: Pick<
+    IssueTrackerPort,
+    'issue' | 'comments' | 'dependencies' | 'dependents' | 'addLabel'
+  > &
     Pick<TrackerPacing, 'heldItems' | 'budget'>;
   readonly log: Log;
 }
@@ -112,9 +120,10 @@ function recheck(
     const fresh = read.value;
     const event = skipsEvents && isEventTitle(fresh.title);
     const same = fresh.state === 'open' && unstaged(fresh.labels) && !event;
-    return same && deferReasonOf(fresh) === undefined
-      ? undefined
-      : { kind: 'skipped', why: 'changed' };
+    if (!same || deferReasonOf(fresh) !== undefined) return { kind: 'skipped', why: 'changed' };
+    return (await ctx.use(staysParked(ports.tracker, fresh)))
+      ? { kind: 'skipped', why: 'parked' }
+      : undefined;
   });
 }
 
@@ -223,13 +232,13 @@ function unblocks(issue: BoardIssue): boolean {
 }
 
 function hasRoom(issue: BoardIssue, walk: Walk, { room, mayGoOn }: TakeInput): boolean {
-  if (mayGoOn?.() === false) return false;
+  if (parkedP3(issue) || mayGoOn?.() === false) return false;
   if (unblocks(issue)) return true;
   return walk.counted < room && walk.attempts < room * ATTEMPT_FACTOR;
 }
 
 function noteTried(walk: Walk, issue: BoardIssue, verdict: Verdict): void {
-  if (unblocks(issue)) return;
+  if (unblocks(issue) || (verdict.kind === 'skipped' && verdict.why === 'parked')) return;
   walk.attempts += 1;
   if (verdict.kind === 'taken') walk.counted += 1;
 }
@@ -261,7 +270,7 @@ function knownItems(ports: TakePorts, { pool, batch = 0 }: TakeInput): KnownOf {
       if (!asked.has(issue.number)) {
         const numbers = pool
           .slice(pool.indexOf(issue))
-          .filter((each) => deferReasonOf(each) === undefined)
+          .filter((each) => !parkedP3(each) && deferReasonOf(each) === undefined)
           .slice(0, batch)
           .map((each) => each.number);
         for (const number of numbers) asked.add(number);
@@ -286,6 +295,13 @@ function failuresOf(
   };
 }
 
+function shouldDefer(ports: TakePorts, input: TakeInput, issue: BoardIssue): Op<boolean> {
+  return op('intake-defer')(
+    async (ctx) =>
+      input.isRead?.(issue) !== true && !(await ctx.use(staysParked(ports.tracker, issue))),
+  );
+}
+
 export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
   return op('intake-take')(async (ctx): Promise<IntakeTake> => {
     const walk: Walk = { taken: [], deferred: [], skipped: [], attempts: 0, counted: 0 };
@@ -295,7 +311,8 @@ export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
       if (!hasRoom(issue, walk, input)) continue;
       const why = deferReasonOf(issue);
       if (why !== undefined) {
-        if (input.isRead?.(issue) !== true) walk.deferred.push(deferredOf(issue, why));
+        if (await ctx.use(shouldDefer(ports, input, issue)))
+          walk.deferred.push(deferredOf(issue, why));
         continue;
       }
       const verdict = await ctx.use(takeOne(ports, issue, await ctx.use(knownOf(issue)), input));
