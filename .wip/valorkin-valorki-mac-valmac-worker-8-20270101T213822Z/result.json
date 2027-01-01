@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T213822Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #5351 for review. Mark converted factory literals, verify each spread and visible import binding, and report unsafe operand moves without an edit. The director-tested patch covers 33 files and 88 counted additions. No tracker dependency is required.",
+  "verification": "Read issue #5351, linked #2090/#5330/#5343, factory-deps.ts, provide-calls.ts, layer and logger producers, CLI import scanner and readers. inputs/plan-base-check.txt exited 1 solely for missing Base, now supplied from inputs/measurements.md. On 6e87c68553bc00c85d601fc95de11a7fad9d254a, inputs/test-report-r1.md reproduced 28 lint failures and both CLI failures with six passing controls. Running work with { now: () => 37 } via run or provide printed 37 before migration. After migration both had TS2345 and TypeError: deps.now is not a function. Shadowed imports and outer yield/await got fixes. inputs/test-report-r4.md shows 118/142 lint and 3/3 CLI failures with tests alone. inputs/test-report-r5-6.md shows 460/460 passing with the complete patch on that same base, including preserved text, clean tsc, output 37, and one report without edits for unsafe moves. inputs/target-runs/r4-2 through r4-5 show both projects passed RED typecheck and lint. r5-1-tools-changed-lint.log shows 33 files and 0 findings on f256fdeb324509d0732a8c98ca37e25c28a719d0. r5-2 through r5-5 show lint typecheck and 19031 lint, 3211 cli and 1112 tools-repo-checks tests passed on c79c7b4d112cac162239f4724276e0a4b7ee4928. Full pnpm check remains for the PR.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
