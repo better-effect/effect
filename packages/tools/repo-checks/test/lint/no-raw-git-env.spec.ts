@@ -11,15 +11,15 @@ const SHARED_MESSAGE = `${RISK} Replace the spread with \`...isolatedGitEnvironm
 const RUNNER_MESSAGE = `${RISK} Replace the spread with \`...GIT_ENVIRONMENT\` from \`./support/git-fixture.ts\`. The shared test helper is \`isolatedGitEnvironment(home)\`.`;
 
 const shared = (line: number, column: number) =>
-  [RULE_ID, 'rawGitEnv', SHARED_MESSAGE, line, column, undefined] as const;
+  [RULE_ID, 'rawGitEnv', SHARED_MESSAGE, line, column, undefined, undefined] as const;
 
 const runner = (line: number, column: number) =>
-  [RULE_ID, 'runnerGitEnv', RUNNER_MESSAGE, line, column, undefined] as const;
+  [RULE_ID, 'runnerGitEnv', RUNNER_MESSAGE, line, column, undefined, undefined] as const;
 
 const findingsIn = (code: string, filename = SPEC, cwd?: string) =>
   lintRule(RULE, code, filename, [], cwd).map(
-    ({ ruleId, messageId, message, line, column, fix }) =>
-      [ruleId, messageId, message, line, column, fix] as const,
+    ({ ruleId, messageId, message, line, column, fix, suggestions }) =>
+      [ruleId, messageId, message, line, column, fix, suggestions] as const,
   );
 
 function expectReports(
@@ -48,11 +48,13 @@ describe('[no-raw-git-env] a test does not build a git environment from the vari
       'ze-factory/apps/cli/test/deep/nested.spec.ts',
       'ze-factory/domain/sample/test/sample.spec.ts',
       'packages/cli/test/sample.spec.ts',
+      'ze-factory/apps/cli/src/example.spec.ts',
     ];
 
     expect(files.map((file) => findingsIn(code, file))).toStrictEqual([
       [runner(1, 29)],
       [runner(1, 29)],
+      [shared(1, 29)],
       [shared(1, 29)],
       [shared(1, 29)],
     ]);
@@ -135,8 +137,24 @@ describe('[no-raw-git-env] a test does not build a git environment from the vari
         `namespace process {\n  export const env = {};\n}\nconst a = { ...process.env, GIT_DIR: dir };`,
         `import { env } from 'node:process';\nfunction build(env) {\n  return { ...env, GIT_DIR: dir };\n}`,
         `import { env } from 'node:process';\nfunction build(env) {\n  return { ...env, GIT_DIR: dir };\n}\nconst a = { ...env, GIT_DIR: dir };`,
+        `function build() {\n  return { ...process.env, GIT_DIR: dir };\n}`,
+        `items.map(() => {\n  return { ...process.env, GIT_DIR: dir };\n});`,
+        `import host from 'node:process';\nfunction build() {\n  return { ...host.env, GIT_DIR: dir };\n}`,
+        `import { env as inherited } from 'node:process';\nfunction build() {\n  return { ...inherited, GIT_DIR: dir };\n}`,
       ],
-      [[], [], [], [], [], [], [shared(5, 13)]],
+      [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [shared(5, 13)],
+        [shared(2, 12)],
+        [shared(2, 12)],
+        [shared(3, 12)],
+        [shared(3, 12)],
+      ],
     );
   });
 
@@ -213,8 +231,16 @@ describe('[no-raw-git-env] a test does not build a git environment from the vari
         `wrap(Object.freeze({ env: { ...process.env, GIT_DIR: dir } }));`,
         `const a = { ...process.env, ...process.env, GIT_DIR: dir };`,
         `const a = { ...process.env, GIT_DIR: dir, GIT_WORK_TREE: tree };`,
+        `const a = { ...isolatedGitEnvironment(home), ...process.env, GIT_DIR: dir };`,
+        `const a = { ...process.env, ...isolatedGitEnvironment(home), GIT_DIR: dir };`,
       ],
-      [[shared(1, 29)], [shared(1, 13), shared(1, 29)], [shared(1, 13)]],
+      [
+        [shared(1, 29)],
+        [shared(1, 13), shared(1, 29)],
+        [shared(1, 13)],
+        [shared(1, 46)],
+        [shared(1, 13)],
+      ],
     );
     expectSilent([
       `const a = { ...process.env, nested: { GIT_DIR: dir } };`,
