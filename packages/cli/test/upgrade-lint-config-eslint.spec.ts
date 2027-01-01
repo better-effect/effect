@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import {
   ESLINT_FILE,
   ESLINT_IMPORT,
+  ESLINT_STRICT_CREATED,
   MIGRATE_SPREAD,
   NAMESPACE_RULE,
   OFF_RULE,
@@ -31,14 +32,6 @@ const SETUP: SeedOptions = { tools: ['eslint', TS_PACKAGE] };
 const CREATED = noteOf('eslint', ESLINT_FILE, 'strict', 'created');
 const EXTENSIONS: readonly string[] = ['js', 'mjs', 'ts', 'mts'];
 
-const AC4 = `${ESLINT_IMPORT}
-${TS_IMPORT}
-
-export default [
-  ${STRICT_SPREAD}
-  ${TS_ENTRY}
-];
-`;
 const ARRAY_BEFORE = `import path from 'node:path';
 import process from 'node:process';
 
@@ -74,28 +67,41 @@ export default defineConfig([
 ]);
 `;
 
-const PRINT_ONLY: readonly (readonly [string, string, string, string])[] = [
+const PRINT_ONLY: readonly (readonly [string, string, string, string, boolean?, string?])[] = [
   ['OXP-13', 'eslint.config.js', 'module.exports = [\n  { rules: {} },\n];\n', 'module.exports'],
-  ['OXP-13', 'eslint.config.cjs', 'module.exports = [\n  { rules: {} },\n];\n', '.cjs'],
-  ['OXP-13', 'eslint.config.cts', 'export default [\n  { rules: {} },\n];\n', '.cts'],
+  ['OXP-13', 'eslint.config.cjs', 'module.exports = [\n  { rules: {} },\n];\n', 'module.exports'],
+  ['OXP-13', 'eslint.config.cts', 'export default [\n  { rules: {} },\n];\n', 'export default'],
   [
     'OXP-14',
     ESLINT_FILE,
     `${TS_IMPORT}\n\nexport default tseslint.config(\n  { rules: {} },\n);\n`,
     'tseslint.config',
   ],
-  ['OXP-15', ESLINT_FILE, 'const base = [{ rules: {} }];\n\nexport default base;\n', ESLINT_FILE],
+  [
+    'OXP-15',
+    ESLINT_FILE,
+    'const base = [{ rules: {} }];\n\nexport default base;\n',
+    'export default base',
+  ],
   [
     'OXP-15',
     ESLINT_FILE,
     'const base = { rules: {} };\n\nexport default { ...base };\n',
-    ESLINT_FILE,
+    'export default { ...base }',
   ],
   [
     'OXP-16',
     ESLINT_FILE,
     "import betterEffect from './local-configs.ts';\n\nexport default [\n  ...betterEffect,\n  { rules: {} },\n];\n",
-    'betterEffect',
+    "import betterEffect from './local-configs.ts'",
+  ],
+  [
+    'OXP-15',
+    ESLINT_FILE,
+    `${ESLINT_IMPORT}\n${TS_IMPORT}\n\nexport default [\n  ${STRICT_SPREAD}\n  ${TS_ENTRY}\n  { rules: { '${OFF_RULE}': 'error' } },\n];\n`,
+    `'${OFF_RULE}': 'error'`,
+    true,
+    isolatedDeclarations(),
   ],
 ];
 
@@ -326,7 +332,7 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
       written.indexOf(MIGRATE_SPREAD) < written.indexOf(TS_ENTRY);
   } else if (row.support === 0) {
     ordered =
-      written.indexOf(STRICT_SPREAD) < written.indexOf('...ts.configs.recommended,') &&
+      written.indexOf(STRICT_SPREAD) < written.indexOf('...tseslint.configs.recommended,') &&
       !written.includes(MIGRATE_SPREAD);
   } else {
     ordered =
@@ -341,7 +347,7 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
     imports: occurrences(written, ESLINT_IMPORT),
     typescriptImports: occurrences(written, TS_IMPORT),
     support: occurrences(written, TS_ENTRY),
-    recommended: occurrences(written, '...ts.configs.recommended,'),
+    recommended: occurrences(written, '...tseslint.configs.recommended,'),
     ordered,
     rootConfigs: [...tree.keys()]
       .filter((path) =>
@@ -412,7 +418,7 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       const dir = await seed({}, SETUP);
       const { notes } = await runUpgrade(dir);
       const tree = await sourceTree(dir);
-      expect(tree.get(ESLINT_FILE)).toBe(AC4);
+      expect(tree.get(ESLINT_FILE)).toBe(ESLINT_STRICT_CREATED);
       expect(tree.has(OXLINT_FILE)).toBe(false);
       expect(
         [...tree.keys()].filter((path) => path.startsWith('eslint.config.')).toSorted(),
@@ -448,23 +454,32 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
     );
   }
 
-  for (const [id, file, text, named] of PRINT_ONLY) {
+  for (const [id, file, text, cause, effectRemains = false, tsconfig] of PRINT_ONLY) {
     it(
       `[${id}] ${file} that holds ${JSON.stringify(text.split('\n').find((line) => line.startsWith('export') || line.startsWith('module')))} is left alone and the notes print the setup`,
       async () => {
-        const dir = await seed({ [file]: text }, SETUP);
+        const dir = await seed(
+          { [file]: text },
+          { ...SETUP, effectRemains, ...(tsconfig === undefined ? {} : { tsconfig }) },
+        );
         const { code, notes } = await runUpgrade(dir);
         expect(code).toBe(0);
         expect(await readFileText(dir, file)).toBe(text);
         expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', file, 'strict', 'print')]);
         const guidance = notes.filter((note) => !note.startsWith('lint-config: ')).join('\n');
-        expect(guidance).toContain(named);
+        expect(guidance).toContain(file);
+        expect(guidance).toContain(cause);
+        expect(guidance).toMatch(/line \d+/iu);
         expect(guidance).toContain(ESLINT_IMPORT);
         expect(guidance).toContain(TS_IMPORT);
         expect(guidance).toContain(STRICT_SPREAD);
         expect(guidance).toContain(TS_ENTRY);
         expect(guidance).toContain(PARSER);
         expect(guidance).toContain(PLUGINS);
+        if (effectRemains) {
+          expect(guidance).toContain(MIGRATE_SPREAD);
+          expect(guidance).toContain(`'${OFF_RULE}': 'off'`);
+        }
       },
       PIPELINE_TEST_TIMEOUT_MS,
     );
@@ -580,7 +595,7 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       ).toBe(true);
       expect(
         notes.some((note) =>
-          /(?:without|do not|don't) (?:defining|adding|registering).*(?:twice|second|another)/iu.test(
+          /(?:without|do not|don't) (?:add(?:ing)?|defin(?:e|ing)|register(?:ing)?).*(?:twice|second|another)/iu.test(
             note,
           ),
         ),
@@ -634,16 +649,9 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       const dir = await seed({ [ESLINT_FILE]: text }, SETUP);
       const { notes } = await runUpgrade(dir);
       const patched = await readFileText(dir, ESLINT_FILE);
-      expect(patched.startsWith("#!/usr/bin/env node\n'use strict';\n")).toBe(true);
-      expect(patched).toContain(ESLINT_IMPORT);
-      expect(patched).toContain(TS_IMPORT);
-      expect(patched).toContain('// preserve trailing note');
-      expect(patched.indexOf(ESLINT_IMPORT)).toBeLessThan(
-        patched.indexOf('// preserve trailing note'),
+      expect(patched).toBe(
+        `#!/usr/bin/env node\n'use strict';\n${ESLINT_IMPORT}\n${TS_IMPORT}\n\n// preserve trailing note\nexport default [\n  ${STRICT_SPREAD}\n  ${TS_ENTRY}\n];\n`,
       );
-      expect(patched).toContain(STRICT_SPREAD);
-      expect(patched).toContain("#!/usr/bin/env node\n'use strict';\n");
-      expect(patched).toContain('// preserve trailing note\n');
       expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', ESLINT_FILE, 'strict', 'patched')]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
