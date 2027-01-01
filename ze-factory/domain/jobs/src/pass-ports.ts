@@ -59,6 +59,7 @@ export function passPortsOf(
   input: {
     readonly self: Pick<LeaseSelf, 'slot' | 'job' | 'agentId'>;
     readonly completed: JobPassPorts['completed'];
+    readonly comparison?: JobPassPorts['comparison'];
     readonly initialOrders?: JobPassPorts['initialOrders'];
   },
 ): JobPassPorts {
@@ -75,6 +76,7 @@ export function passPortsOf(
     store: storeOf(ports, job),
     completed: input.completed,
     initialOrders: input.initialOrders,
+    comparison: input.comparison,
     signals: ports.signals,
     setup: {
       ...ports.facts,

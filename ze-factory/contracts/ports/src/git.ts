@@ -166,6 +166,7 @@ export interface GitPort {
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;
   mergeBase: (cwd: string, ref: string) => Op<string | undefined, GitError>;
+  archiveSnapshot: (revision: string, target: string) => Op<string, GitError>;
   showFile: (ref: string, path: string) => Op<string | undefined, GitError>;
   changedFiles: (
     from: string,

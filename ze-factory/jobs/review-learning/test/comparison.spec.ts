@@ -153,7 +153,7 @@ describe('historical comparisons', () => {
 describe('comparison receipts', () => {
   it('reuses durable results across retries and ignores untrusted proposals', async () => {
     const { port, calls } = rig(false);
-    const { ports, pass, tracker } = jobPortsKit({
+    const { ports, pass, tracker, stored } = jobPortsKit({
       job: 'review-learning',
       issues: [sampleIssue({ number: 5 })],
     });
@@ -175,18 +175,35 @@ describe('comparison receipts', () => {
       orders: [order],
       sources: [source],
     };
-    const run = async (trusted: boolean) =>
-      comparisons({ ...ports, comparison: port }, pass, {
-        ...data,
-        notes: [
-          note,
-          { ...note, id: 2, body: `${proposal}\n${proposal.split('\n').at(-1) ?? ''}`, trusted },
-          ...tracker.commentsOf(5),
-        ],
-      })({});
+    const run = async (trusted: boolean, until = Infinity, held = true) =>
+      comparisons(
+        { ...ports, comparison: port },
+        {
+          ...pass,
+          stillHeld: () => async () => Promise.resolve(ok(held)),
+          mayGoOn: () => calls.length < until,
+        },
+        {
+          ...data,
+          notes: [
+            note,
+            { ...note, id: 2, body: `${proposal}\n${proposal.split('\n').at(-1) ?? ''}`, trusted },
+            ...tracker.commentsOf(5),
+          ],
+        },
+      )({});
     expect(await run(false)).toMatchObject({ value: [] });
     expect(calls).toHaveLength(0);
+    for (const limit of [1, 2]) {
+      expect(await run(true, limit)).toMatchObject({ kind: 'ok', value: undefined });
+      expect(calls).toHaveLength(limit);
+    }
+    const pending = stored.value;
+    expect(await run(true, 3)).toMatchObject({ kind: 'ok', value: undefined });
+    expect(tracker.commentsOf(5)[0]?.body).toContain('Outcome: improved');
+    stored.value = pending;
     const result = await run(true);
+    expect(stored.value).toEqual({});
     expect(result).toMatchObject({
       kind: 'ok',
       value: [{ edit, comparisons: [{ incident: item.incident }] }],
@@ -195,6 +212,8 @@ describe('comparison receipts', () => {
     expect(await run(true)).toEqual(result);
     expect(calls).toHaveLength(3);
     data.sources.push({ ...source, url: 'earlier', createdAt: new Date(5).toISOString() });
+    await run(true, Infinity, false);
+    expect(tracker.commentsOf(5)).toHaveLength(1);
     await run(true);
     expect(tracker.commentsOf(5).at(-1)?.body).toContain('Outcome: excluded');
     expect(calls).toHaveLength(3);

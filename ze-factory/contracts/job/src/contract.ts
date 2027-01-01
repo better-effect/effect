@@ -32,6 +32,7 @@ export type PassPlan =
 export type JobFault = StateError | TrackerError | GitError | BoardFailure;
 
 export interface JobPass {
+  readonly stillHeld?: () => Op<boolean>;
   readonly runId: string;
   readonly startedAt: number;
   readonly endsAt: string;
