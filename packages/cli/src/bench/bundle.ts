@@ -163,16 +163,8 @@ export const configEntries = (side: Worktree, ports: Ports): Op<EntryMap | undef
       : await ctx.use(entriesOfConfig(join(side.path, config)));
   });
 
-export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
-  op('readEntries')(async (ctx): Promise<EntryMap> => {
-    const root = side.path;
-    const { fs } = ports;
-    const exists = fs.exists.bind(fs);
-    const config = await configName(root, exists);
-    if (config !== undefined) {
-      const fromConfig = await ctx.use(entriesOfConfig(join(root, config)));
-      if (fromConfig !== undefined) return fromConfig;
-    }
+const entriesOfSources = (root: string, fs: Fs, exists: Fs['exists']): Op<EntryMap> =>
+  op('entriesOfSources')(async (ctx): Promise<EntryMap> => {
     const sources = await ctx.use(sourcesIn(root, fs, exists));
     for (const source of sources) {
       if (await exists(join(root, source))) return { [basename(source, '.ts')]: source };
@@ -186,20 +178,23 @@ export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
     );
   });
 
+export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
+  op('readEntries')(async (ctx): Promise<EntryMap> => {
+    const root = side.path;
+    const { fs } = ports;
+    const exists = fs.exists.bind(fs);
+    const config = await configName(root, exists);
+    if (config !== undefined) {
+      const fromConfig = await ctx.use(entriesOfConfig(join(root, config)));
+      if (fromConfig !== undefined) return fromConfig;
+    }
+    return ctx.use(entriesOfSources(root, fs, exists));
+  });
+
 const manifestEntries = (root: string, fs: Fs): Op<EntryMap> =>
   op('manifestEntries')(async (ctx): Promise<EntryMap> => {
     const exists = fs.exists.bind(fs);
-    const sources = await ctx.use(sourcesIn(root, fs, exists));
-    for (const source of sources) {
-      if (await exists(join(root, source))) return { [basename(source, '.ts')]: source };
-    }
-    return panic(
-      new BenchError(
-        'entry/missing',
-        2,
-        `no entry found to bundle (tried the rslib config, package.json exports/module/main, ${sources.join(', ')})`,
-      ),
-    );
+    return ctx.use(entriesOfSources(root, fs, exists));
   });
 
 export const manifestBundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
