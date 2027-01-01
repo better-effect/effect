@@ -1,3 +1,7 @@
+import { optionProblems } from './options.ts';
+import { askModel, localGatesOf } from './model-pass.ts';
+import { afterModelPass, stuckNotice } from './model-tries.ts';
+import type { PassPlan } from '@better-effect/zf-job-contract';
 import { readIdle } from './idle-read.ts';
 import { idleStoreOf } from './idle-store.ts';
 import { runnerNotices } from './silent-machines.ts';
@@ -76,8 +80,8 @@ function writeQueue(
   notices: readonly QueueNotice[],
 ): Op<string, TrackerError> {
   return op<{ errors: TrackerError }>('questions-queue')(async (ctx): Promise<string> => {
-    const { questionQueue, localGates } = ports.setup.config;
-    const gates = [...new Set([...(localGates?.red ?? []), ...(localGates?.green ?? [])])];
+    const { questionQueue } = ports.setup.config;
+    const gates = localGatesOf(ports);
     const { body: old } = await ctx.use(ports.tracker.issue(questionQueue));
     const build = (at: string): string => queueBodyOf({ at, waits, gates, old, notices });
     if (sameQueue(old, build)) return 'queue unchanged';
@@ -93,10 +97,7 @@ function summaryOf(waits: readonly WaitFacts[], freed: number, written: string):
   const count = (part: QueuePart) => String(waits.filter((w) => w.part === part).length);
   return `${String(waits.length)} wait: ${count('Questions')} questions, ${count('A person acts')} acts, ${count('Merges')} merges; ${String(freed)} freed; ${written}`;
 }
-function questionsPass(
-  ports: JobPassPorts,
-  pass: JobPass,
-): Op<{ readonly kind: 'done'; readonly summary: string }, JobFault> {
+function questionsPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
   return op<{ errors: JobFault }>('questions-pass')(async (ctx) => {
     const { board, details } = await ctx.use(ports.board(ports.clock.now()));
     const raw = await ctx.use(ports.store.read());
@@ -110,10 +111,17 @@ function questionsPass(
       Object.entries(read.kept).filter(([n]) => !freed.has(Number(n))),
     );
     const idle = await ctx.use(readIdle(ports, pass, board, idleStoreOf(raw)));
-    await ctx.use(ports.store.write({ ...stored, waits: kept, idle: idle.kept }));
+    const completed =
+      stored.sent !== undefined && (await ctx.use(ports.completed(stored.sent.runId)));
+    const currentStore = afterModelPass(stored, completed, waits, board.issues);
+    await ctx.use(ports.store.write({ ...currentStore, waits: kept, idle: idle.kept }));
     const waiting = { board: { ...board, issues: idle.waiting }, details };
     const runners = pass.mayGoOn() ? await ctx.use(runnerNotices(ports, pass, waiting)) : [];
-    const notices = [...runners, ...idle.notices];
+    const notices = [
+      ...runners,
+      ...idle.notices,
+      ...stuckNotice(currentStore, ports.setup.repository),
+    ];
     const written =
       read.complete && pass.mayGoOn()
         ? await ctx.use(writeQueue(ports, pass, waits, notices))
@@ -122,11 +130,17 @@ function questionsPass(
     const count = decisions.closed.length;
     const suffix =
       count === 0 ? '' : `; ${String(count)} ${count === 1 ? 'decision' : 'decisions'} closed`;
-    return { kind: 'done', summary: summaryOf(waits, freed.size, written) + suffix } as const;
+    const summary = summaryOf(waits, freed.size, written) + suffix;
+    if (!read.complete) return { kind: 'done', summary } as const;
+    return ctx.use(
+      askModel(ports, pass, { waits, issues: board.issues, answers: decisions.answers, summary }),
+    );
   });
 }
 export const questionsJob: JobPlugin = Object.freeze({
   name: 'questions',
   fallbackMinutes: 15,
+  model: Object.freeze({ phrase: 'route the open questions' }),
+  optionProblems,
   prepare: questionsPass,
 });

@@ -1,3 +1,4 @@
+import { modelFactsOf } from './model-facts.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_PRIORITY, PRIORITY_ORDER, STAGE_ORDER } from '@better-effect/tools-pick';
@@ -33,7 +34,7 @@ import { OWNER_LABEL, REST_MS, freeVerdictOf } from './free-verdict.ts';
 import type { FreeInput, FreeVerdict, StayReason } from './free-verdict.ts';
 import { plainText } from './queue-body.ts';
 import type { QueuePart } from './queue-body.ts';
-export interface WaitFacts {
+export interface WaitFacts extends Pick<KeptFacts, 'model' | 'cause'> {
   readonly number: number;
   readonly url: string;
   readonly blocking: number;
@@ -174,7 +175,7 @@ function partOf(seen: Seen): QueuePart {
 function settledSaid(replies: readonly ReplyFacts[]): string {
   const last = replies.findLast((r) => r.kind === 'settled');
   const rule = last?.body.split(':')[0]?.slice(0, 60) ?? 'SETTLED';
-  const said = `${rule}, but only an owner answer can free it`;
+  const said = `${rule}, but only an owner answer can free it; it waits for you`;
   const answer = replies.findLast((r) => r.kind === 'answer');
   return answer === undefined ? said : `${said}; your answer\n${answer.url}`;
 }
@@ -267,7 +268,10 @@ function readOne(ports: JobPassPorts, issue: BoardIssue): Op<KeptFacts, TrackerE
     const verdict = freeVerdictOf(inputOf(issue, comments, times, ports));
     const open = asksLeftOf(comments, off);
     const ended = newestEndOf(comments);
-    const line = factsOf({ issue, asks, open, facts, times, verdict, ended });
+    const line = {
+      ...factsOf({ issue, asks, open, facts, times, verdict, ended }),
+      ...modelFactsOf({ issue, comments, facts, asks, open, off }),
+    };
     if (asks.length !== 0 || open.length !== 0) return line;
     const reason = reasonOf(comments, times.on);
     return reason === undefined ? line : { ...line, said: `${line.said}\n${reason}` };
@@ -279,7 +283,7 @@ function keptFacts(
   issue: BoardIssue,
   held: KeptWait | undefined,
 ): KeptFacts | undefined {
-  if (held === undefined || issue.updatedAt !== held.u) return undefined;
+  if (held?.facts.model === undefined || issue.updatedAt !== held.u) return undefined;
   const { again } = held.facts;
   if (again === 'free' && ports.setup.may('take-wait-off')) return undefined;
   if (again === 'right' && ports.setup.may('take-settled-wait-off')) return undefined;
@@ -396,6 +400,12 @@ function keptAfter(
   return updatedAt === undefined ? undefined : { u: updatedAt, facts };
 }
 
+function extra({ isRead, facts }: ReadFacts): Pick<WaitFacts, 'model' | 'cause'> {
+  return {
+    ...(isRead && facts.model !== undefined ? { model: facts.model } : {}),
+    ...(facts.cause === undefined ? {} : { cause: facts.cause }),
+  };
+}
 export function readWaits(
   ports: JobPassPorts,
   pass: JobPass,
@@ -429,7 +439,14 @@ export function readWaits(
       const line = await ctx.use(lineFacts(ports, board, issue, facts));
       const url = `https://github.com/${repository}/issues/${key}`;
       const unread = !isRead && facts !== UNREAD;
-      waits.push({ number: issue.number, url, blocking: issue.blocking, ...line, unread });
+      waits.push({
+        number: issue.number,
+        url,
+        blocking: issue.blocking,
+        ...line,
+        unread,
+        ...extra(read),
+      });
     }
     return { waits, ready, kept, complete };
   });

@@ -1,0 +1,84 @@
+import {
+  asksInBody,
+  endedQuestionOf,
+  needsAct,
+  neverOf,
+  numbersIn,
+  questionProse,
+  unansweredOf,
+  touchedAt,
+} from '@better-effect/zf-process-rules';
+import type { AskFacts, QuestionFacts } from '@better-effect/zf-process-rules';
+import type { BoardIssue, TrackerComment } from '@better-effect/zf-model';
+import { causeOf } from './cause.ts';
+export const OWN_ASK = 'Asked by the job `questions`.';
+export interface OpenQuestion {
+  readonly id: string;
+  readonly at: string;
+  readonly never: string | null;
+  readonly off: number;
+  readonly wasEnded: boolean;
+  readonly isOwn: boolean;
+}
+export interface ModelFacts {
+  readonly hasAsk: boolean;
+  readonly needsPerson: boolean;
+  readonly questions: readonly OpenQuestion[];
+}
+interface Seen {
+  readonly off: number;
+  readonly issue: BoardIssue;
+  readonly facts: QuestionFacts;
+  readonly comments: readonly TrackerComment[];
+  readonly asks: readonly AskFacts[];
+  readonly open: readonly AskFacts[];
+}
+export function protectedText(
+  issue: BoardIssue,
+  comments: readonly TrackerComment[],
+  asks: readonly AskFacts[],
+): boolean {
+  return (
+    neverOf(issue.body) !== undefined ||
+    needsAct(issue, comments) ||
+    asks.some((a) => a.never !== undefined || a.kind !== 'question')
+  );
+}
+function hasAsk({ issue, comments, asks, open }: Seen): boolean {
+  if (asks.length !== 0 || open.length !== 0 || asksInBody(issue)) return true;
+  if (/\b(?:NEEDS-HUMAN|READY FOR OWNER|MODELS DISAGREE)\b/iu.test(issue.title)) return true;
+  const ids = [...numbersIn(issue.title), ...numbersIn(issue.body)];
+  if (ids.length === 0) return issue.title.includes('?') || /^QUESTION\b/u.test(issue.title);
+  return unansweredOf(ids, comments).length > 0;
+}
+function own(ask: AskFacts, comments: readonly TrackerComment[]): boolean {
+  const source = comments.find((c) => c.trusted && c.url === ask.url && touchedAt(c) === ask.at);
+  return (
+    source === undefined ||
+    questionProse(source.body)
+      .split(/\r?\n/u)
+      .some((line) => line.trim() === OWN_ASK)
+  );
+}
+export function modelFactsOf(seen: Seen): { readonly model: ModelFacts; readonly cause?: string } {
+  const { issue, comments, facts, asks, open } = seen;
+  const newest = new Map<string, AskFacts>();
+  for (const ask of open) if (ask.id !== undefined) newest.set(ask.id, ask);
+  const ended = new Set(facts.replies.map(endedQuestionOf));
+  const questions = [...newest].map(([id, ask]) => ({
+    id,
+    at: ask.at,
+    off: Number.isFinite(seen.off) ? seen.off : 0,
+    never: ask.never ?? null,
+    wasEnded: ended.has(id),
+    isOwn: own(ask, comments),
+  }));
+  const first = [...newest.values()][0];
+  const cause = first === undefined ? undefined : causeOf(comments, first);
+  const needsPerson =
+    protectedText(issue, comments, asks) || facts.asks.some((a) => a.never !== undefined);
+  return {
+    model: { questions, hasAsk: hasAsk(seen), needsPerson },
+    ...(cause === undefined ? {} : { cause }),
+  };
+}

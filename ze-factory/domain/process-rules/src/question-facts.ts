@@ -71,7 +71,7 @@ export function questionProse(body: string): string {
     })
     .join('\n');
 }
-function neverOf(body: string): string | undefined {
+export function neverOf(body: string): string | undefined {
   let first: string | undefined;
   let person = false;
   for (const line of plainLinesOf(body)) {
@@ -221,16 +221,31 @@ export function endedQuestionOf({
 function endedBy({ body }: TrackerComment): string | undefined {
   return endedQuestionOf({ kind: isSettled(body) ? 'settled' : 'answer', body });
 }
+function openAfter(
+  comments: readonly TrackerComment[],
+  replies: readonly ReplyFacts[],
+  id: string,
+  at: number,
+): boolean {
+  const pattern = new RegExp(String.raw`\b(?:Q${id} stays open|reopen Q${id})\b`, 'iu');
+  const last = comments.findLast((c) => pattern.test(c.body));
+  const since = Math.max(at, last === undefined ? 0 : Date.parse(touchedAt(last)));
+  return !replies.some((r) => endedQuestionOf(r) === id && Date.parse(r.at) > since);
+}
+export function unansweredOf(
+  ids: readonly string[],
+  comments: readonly TrackerComment[],
+): readonly string[] {
+  const trusted = trustedOf(comments);
+  const { replies } = questionFactsOf(comments);
+  return ids.filter((id) => openAfter(trusted, replies, id, 0));
+}
 export function openQuestionsOf(comments: readonly TrackerComment[]): readonly AskFacts[] {
   const { asks, replies } = questionFactsOf(comments);
   const trusted = trustedOf(comments);
-  return asks.filter(({ id, at }) => {
-    if (id === undefined) return false;
-    const pattern = new RegExp(String.raw`\b(?:Q${id} stays open|reopen Q${id})\b`, 'iu');
-    const last = trusted.findLast((c) => pattern.test(c.body));
-    const since = Math.max(Date.parse(at), last === undefined ? 0 : Date.parse(touchedAt(last)));
-    return !replies.some((r) => endedQuestionOf(r) === id && Date.parse(r.at) > since);
-  });
+  return asks.filter(
+    ({ id, at }) => id !== undefined && openAfter(trusted, replies, id, Date.parse(at)),
+  );
 }
 interface End {
   readonly at: string;

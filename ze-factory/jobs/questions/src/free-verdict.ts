@@ -1,3 +1,4 @@
+import { isCauseLine } from './cause.ts';
 import {
   endedQuestionOf,
   openQuestionsOf,
@@ -45,7 +46,7 @@ export interface FreeInput {
   readonly settledFrees: boolean;
 }
 
-const PROTECTED = Object.freeze([
+export const PROTECTED = Object.freeze([
   'system-change',
   'epic',
   'kind:decision',
@@ -93,6 +94,7 @@ function laterWord(comments: readonly TrackerComment[], proof: Proof): boolean {
       c.trusted &&
       laterThan(c, newest) &&
       !ordinaryRun(c.body) &&
+      !isCauseLine(c.body) &&
       c.body.split(/\r?\n/u)[0] !== own,
   );
 }

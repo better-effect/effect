@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { gateNamedIn } from '@better-effect/zf-process-rules';
+import { groupKey } from './cause.ts';
 import type { WaitFacts } from './waits.ts';
 export const QUEUE_PARTS = Object.freeze([
   'Questions',
@@ -134,15 +134,18 @@ function entriesOf(
   old: Kept,
 ): readonly Entry[] {
   const done = new Set<string>();
-  const gateOf = (w: WaitFacts) =>
-    w.part === 'Questions' ? gateNamedIn(w.title, names) : undefined;
+  const gateOf = (w: WaitFacts) => groupKey(w, names);
   return waits.flatMap((wait) => {
     const gate = gateOf(wait);
     const group = gate === undefined ? [] : waits.filter((m) => gateOf(m) === gate);
     if (gate === undefined || group.length < 2) return [{ text: lineOf(wait, old), issues: 1 }];
     if (done.has(gate)) return [];
     done.add(gate);
-    const head = `- Gate \`${gate}\`: ${String(group.length)} questions.`;
+    const count = String(group.length);
+    const head =
+      gate.startsWith('gate-') && names.includes(gate.slice(5))
+        ? `- Gate \`${gate.slice(5)}\`: ${count} questions.`
+        : `- Cause \`${gate}\`: ${count} questions. One answer can fit several.`;
     const lines = group.map((member) => `  ${lineOf(member, old).replaceAll('\n', '\n  ')}`);
     return [{ text: [head, ...lines].join('\n'), issues: group.length }];
   });

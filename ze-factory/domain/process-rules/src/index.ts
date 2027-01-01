@@ -142,6 +142,8 @@ export {
   needsAct,
   questionFactsOf,
   questionProse,
+  neverOf,
+  unansweredOf,
   endedQuestionOf,
   openQuestionsOf,
   asksLeftOf,
