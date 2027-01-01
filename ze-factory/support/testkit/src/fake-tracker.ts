@@ -124,6 +124,12 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     login: () => inv('login', [], () => ok(seed.login)),
     canWrite: () => inv('canWrite', [], () => ok(seed.canWrite ?? true)),
     issue: (n) => inv('issue', [n], () => withIssue(n, false, (issue) => issue)),
+    changedComments: (since) =>
+      inv('changedComments', [since], () =>
+        ok(
+          [...comments.values()].flat().filter((c) => Date.parse(c.updatedAt) >= Date.parse(since)),
+        ),
+      ),
     comments: (n, since) =>
       inv('comments', since === undefined ? [n] : [n, since], () =>
         ok((comments.get(n) ?? []).filter((c) => since === undefined || c.updatedAt >= since)),

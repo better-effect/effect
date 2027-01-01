@@ -87,6 +87,7 @@
     { "path": "./ze-factory/jobs/main-care" },
     { "path": "./ze-factory/jobs/polish" },
     { "path": "./ze-factory/jobs/pr-care" },
+    { "path": "./ze-factory/jobs/review-learning" },
     { "path": "./ze-factory/jobs/triage" },
     { "path": "./ze-factory/support/dependency-audit" },
     { "path": "./ze-factory/support/pick" },

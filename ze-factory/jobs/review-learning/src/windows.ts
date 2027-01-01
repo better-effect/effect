@@ -1,0 +1,94 @@
+import { isoOf } from '@better-effect/zf-model';
+import type { TrackerComment } from '@better-effect/zf-model';
+
+export interface Window {
+  readonly since: string;
+  readonly until: string;
+  readonly threads: ReadonlySet<number>;
+  readonly pending: boolean;
+}
+interface Started {
+  readonly id: number;
+  readonly until: string;
+  readonly key: string;
+  readonly threads: readonly number[];
+  readonly report: number | undefined;
+}
+function marker(c: TrackerComment, revision: string, since: string) {
+  const parts = c.body.split(/\r?\n/u);
+  const fields =
+    /^LEARNING (COVERAGE|WINDOW) ([a-f0-9]{64}) (\S+) (\S+) ([a-f0-9]{64})(?: report=([1-9]\d*))?$/u.exec(
+      parts[0] ?? '',
+    );
+  if (fields?.[2] !== revision || fields[3] !== since) return undefined;
+  const until = String(fields[4]);
+  if (!(Date.parse(until) > Date.parse(since) && Date.parse(until) <= Date.parse(c.createdAt)))
+    return undefined;
+  const threads = parts
+    .filter((s) => s.startsWith('Threads '))
+    .flatMap((s) => s.slice(8).split(' ').map(Number).filter(Number.isSafeInteger));
+  return {
+    kind: fields[1],
+    until,
+    key: String(fields[5]),
+    id: c.id,
+    threads,
+    report: fields[6] === undefined ? undefined : Number(fields[6]),
+  };
+}
+function receipt(c: TrackerComment, key: string): boolean {
+  const lines = c.body.split(/\r?\n/u);
+  return (
+    c.trusted &&
+    lines[0] === `LEARNING REPORT ${key}` &&
+    lines.some((l) => /^(?:Evidence|Excluded): \S/u.test(l))
+  );
+}
+export function reported(
+  comments: readonly TrackerComment[],
+  header: string,
+  key: string,
+): number | undefined {
+  const start = comments.find((c) => c.trusted && c.body.startsWith(`${header}\n`));
+  return start === undefined
+    ? undefined
+    : comments.find((c) => c.id > start.id && receipt(c, key))?.id;
+}
+function confirmed(
+  notes: readonly TrackerComment[],
+  begin: Started | undefined,
+  end: Started,
+): boolean {
+  if (begin?.key !== end.key || begin.until !== end.until) return false;
+  return notes.some(
+    (c) => c.id === end.report && c.id > begin.id && c.id < end.id && receipt(c, end.key),
+  );
+}
+export function windowOf(
+  comments: readonly TrackerComment[],
+  revision: string,
+  start: string,
+  now: number,
+): Window {
+  let since = start;
+  const pending = new Map<string, Started>();
+  const threads = new Set<number>();
+  for (const c of comments.filter((row) => row.trusted).toSorted((a, b) => a.id - b.id)) {
+    const fields = marker(c, revision, since);
+    if (!fields) continue;
+    if (fields.kind === 'WINDOW') {
+      pending.set(fields.key, fields);
+      for (const n of fields.threads) threads.add(n);
+    } else if (confirmed(comments, pending.get(fields.key), fields)) {
+      since = fields.until;
+
+      pending.clear();
+    }
+  }
+  return {
+    since,
+    until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
+    threads,
+    pending: pending.size > 0,
+  };
+}

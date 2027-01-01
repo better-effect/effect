@@ -119,6 +119,7 @@
   "prLines": { "everyMinutes": 15 },
   "stageViews": { "perPass": 0 },
   "jobTasks": {
+    "review-learning": "ze-factory/jobs/review-learning/docs/task.md",
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
     "polish": "ai-sdlc/tasks/polish-the-process.md",
