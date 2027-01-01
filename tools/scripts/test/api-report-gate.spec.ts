@@ -61,6 +61,19 @@ const ROOTLESS_DEMO_MANIFEST = JSON.stringify({
   publishConfig: { exports: { './package.json': './package.json' } },
 });
 
+const KIT_MANIFEST = 'packages/kit/package.json';
+
+const ROOTLESS_KIT_EXPORTS = {
+  './demo': { types: './dist/demo.d.ts', import: './dist/demo.js' },
+  './package.json': './package.json',
+};
+
+const ROOTLESS_KIT_MANIFEST = JSON.stringify({
+  name: '@better-effect/kit',
+  exports: ROOTLESS_KIT_EXPORTS,
+  publishConfig: { exports: ROOTLESS_KIT_EXPORTS },
+});
+
 const WRITE_TARGET: Target = {
   executor: 'nx:run-commands',
   options: { command: `${CHECK_COMMAND} --write` },
@@ -89,6 +102,10 @@ const WRITE_NAMED = /api-report-write/;
 
 function field(value: unknown, key: string): unknown {
   return isRecordOrArray(value) ? value[key] : undefined;
+}
+
+function keysOf(value: unknown): readonly string[] {
+  return isRecordOrArray(value) ? Object.keys(value) : [];
 }
 
 function git(root: string, ...args: readonly string[]): void {
@@ -155,7 +172,47 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     const reported = assertOk(await reportedPackages(REPOSITORY_ROOT));
     expect(reported).toStrictEqual(reportableFolders());
     expect(reported).toContain('kernel');
+    expect(reported).toContain('kit');
     expect(assertOk(await reportProblems(REPOSITORY_ROOT))).toEqual([]);
+
+    const manifest: unknown = JSON.parse(read(REPOSITORY_ROOT, KIT_MANIFEST));
+    expect(field(manifest, 'name')).toBe('@better-effect/kit');
+    const exports = field(manifest, 'exports');
+    const published = field(field(manifest, 'publishConfig'), 'exports');
+    const keys = keysOf(exports);
+    expect(keysOf(published)).toStrictEqual(keys);
+    expect(keys).toEqual(expect.arrayContaining(['./core', './schedule', './package.json']));
+    for (const key of keys.filter((name) => name !== './package.json')) {
+      expect(key).toMatch(/^\.\/[a-z][a-z0-9-]*$/);
+      const folder = key.slice(2);
+      const dist = {
+        types: `./dist/${folder}.d.ts`,
+        import: `./dist/${folder}.js`,
+        default: `./dist/${folder}.js`,
+      };
+      expect(reported).toContain(folder);
+      expect(field(field(manifest, 'dependencies'), `@better-effect/${folder}`)).toBe(
+        'workspace:^',
+      );
+      expect(field(exports, key)).toStrictEqual({
+        '@better-effect/source': `./src/${folder}.ts`,
+        ...dist,
+      });
+      expect(field(published, key)).toStrictEqual(dist);
+    }
+  });
+
+  it('[AR-2142-1] [regression] a public rootless kit needs both report targets and a tracked report (invalid)', async () => {
+    const root = gateTree();
+    writeTree(root, { [KIT_MANIFEST]: ROOTLESS_KIT_MANIFEST });
+    const command = `node ${SOURCE_CONDITION} tools/scripts/api-report.ts kit`;
+    const noTarget = '@better-effect/kit: packages/kit/project.json has no';
+    expect(assertOk(await reportedPackages(root))).toStrictEqual(['demo', 'kit']);
+    expect(assertOk(await reportProblems(root))).toStrictEqual([
+      `${noTarget} "api-report" target: add it with the command "${command}"`,
+      `${noTarget} "api-report-write" target: add it with the command "${command} --write"`,
+      '@better-effect/kit: packages/kit/etc/kit.api.md is not in git: run pnpm nx run kit:api-report-write and add the report',
+    ]);
   });
 
   for (const [what, tree, named] of [
@@ -266,7 +323,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     expect(assertOk(await reportProblems(root))).toStrictEqual([]);
   });
 
-  it('[AR-19] the kernel is published and the kit package stays private (valid)', () => {
+  it('[AR-19] the kernel and the kit package are published (valid)', () => {
     const privacy = ['kernel', 'kit'].map((folder) => {
       const manifest: unknown = JSON.parse(
         read(REPOSITORY_ROOT, `packages/${folder}/package.json`),
@@ -275,7 +332,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     });
     expect(privacy).toStrictEqual([
       ['kernel', undefined],
-      ['kit', true],
+      ['kit', false],
     ]);
   });
 
