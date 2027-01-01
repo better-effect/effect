@@ -3,7 +3,8 @@ import type { SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { unreachable } from '@better-effect/core';
+import { settleSync, unreachable } from '@better-effect/core';
+import { isNonNegativeInteger, isRecord } from '@better-effect/kernel/guards';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { SLICE_SCAN, STRICT_ONLY_FIELDS } from '../support/clone-pairs.ts';
 import { PIPELINE_TEST_TIMEOUT_MS } from '../../../../cli/test/support/project.ts';
@@ -24,10 +25,6 @@ function temporaryDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   tempDirs.push(dir);
   return dir;
-}
-
-function isRecord(value: unknown): value is JSONObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function readConfig(root: string): JSONObject {
@@ -57,11 +54,10 @@ function failure(cause: string, run: SpawnSyncReturns<string>): never {
 
 function parsedReport(file: string, run: SpawnSyncReturns<string>): unknown {
   if (!existsSync(file)) return failure('jscpd wrote no report', run);
-  return JSON.parse(readFileSync(file, 'utf8'));
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+  const text = readFileSync(file, 'utf8');
+  const parsed = settleSync((): unknown => JSON.parse(text));
+  if (parsed.kind !== 'ok') return failure('jscpd wrote a malformed report', run);
+  return parsed.value;
 }
 
 function side(value: unknown): string {
@@ -77,7 +73,7 @@ function pairsOf(run: SpawnSyncReturns<string>, reportFile: string): readonly st
   const total = isRecord(statistics) ? statistics['total'] : undefined;
   const sources = isRecord(total) ? total['sources'] : undefined;
   const duplicates: unknown = isRecord(report) ? report['duplicates'] : undefined;
-  if (!isCount(sources) || !Array.isArray(duplicates)) {
+  if (!isNonNegativeInteger(sources) || !Array.isArray(duplicates)) {
     return failure('jscpd wrote a malformed report', run);
   }
   if (sources === 0) return failure(`jscpd analysed no file for ${CLI_PATTERN}`, run);
@@ -133,6 +129,23 @@ describe('no clones in the CLI sources', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
+
+  it('[JCRD-01] malformed jscpd JSON keeps the process output in its failure', () => {
+    const dir = temporaryDir('cl-invalid-');
+    const report = join(dir, REPORT_FILE);
+    writeFileSync(report, '{');
+    const run = {
+      pid: 1,
+      output: [],
+      stdout: 'scan output',
+      stderr: 'scan warning',
+      status: 0,
+      signal: null,
+    } satisfies SpawnSyncReturns<string>;
+    expect(() => pairsOf(run, report)).toThrow(
+      'jscpd wrote a malformed report\njscpd exit 0\nscan output\nscan warning',
+    );
+  });
 
   it('[CL-02] [regression] the scan depends on no git ref', () => {
     const pairs = clonePairs(treeWithOneClone());

@@ -59,6 +59,7 @@ describe('cli/bench-failure-paths', () => {
     const dir = await makeProject({
       'rslib.config.ts': 'export default {;',
       'package.json': JSON.stringify({ name: 'x', main: 'dist/lambda.js' }),
+      'src/lambda.ts': 'export const lambda = 1;\n',
     });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
     expect(await valueOfOp(readEntries(side, realPorts))).toStrictEqual({
@@ -67,7 +68,10 @@ describe('cli/bench-failure-paths', () => {
   });
 
   it('[regression] a package.json that is not valid JSON falls back to the default entry', async () => {
-    const dir = await makeProject({ 'package.json': '{ not json' });
+    const dir = await makeProject({
+      'package.json': '{ not json',
+      'src/index.ts': 'export const index = 1;\n',
+    });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
     expect(await valueOfOp(readEntries(side, realPorts))).toStrictEqual({
       index: 'src/index.ts',
