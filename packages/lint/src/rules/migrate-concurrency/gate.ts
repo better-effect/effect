@@ -49,7 +49,8 @@ function callMember(
   bindings: Bindings,
 ): { module: string; member: string } | undefined {
   const callee = call['callee'];
-  return isRecord(callee) ? resolveEffectMember(asNode(callee), bindings) : undefined;
+  if (!isRecord(callee)) return undefined;
+  return resolveEffectMember(asNode(callee), bindings);
 }
 
 function variableOf(env: GateEnv, declaration: NodeRecord, name: string) {
@@ -237,9 +238,9 @@ function referenceReason(
   env: GateEnv,
   reference: { readonly identifier: unknown; isWrite: () => boolean },
 ): string | undefined {
-  if (!isRecord(reference.identifier)) return 'it is used as a value';
-  const identifier = reference.identifier;
-  const owner = parentOf(identifier);
+  const use = referenceUse(reference);
+  if (use === undefined) return 'it is used as a value';
+  const { identifier, owner } = use;
   if (owner?.['type'] === 'MemberExpression' && owner['object'] === identifier) {
     return memberReferenceReason(env, owner);
   }
@@ -337,15 +338,23 @@ function referenceEdit(
   reference: { readonly identifier: unknown; isWrite: () => boolean },
   variableName: string,
 ): readonly GateEdit[] | undefined {
-  if (reference.isWrite() || !isRecord(reference.identifier)) return undefined;
-  const identifier = reference.identifier;
-  const owner = parentOf(identifier);
+  const use = referenceUse(reference);
+  if (reference.isWrite() || use === undefined) return undefined;
+  const { identifier, owner } = use;
   if (owner?.['type'] === 'MemberExpression' && owner['object'] === identifier) {
     return memberReferenceEdit(env, owner, variableName);
   }
   return owner?.['type'] === 'CallExpression'
     ? callReferenceEdit(env, owner, variableName)
     : undefined;
+}
+
+function referenceUse(reference: {
+  readonly identifier: unknown;
+  isWrite: () => boolean;
+}): { readonly identifier: NodeRecord; readonly owner: NodeRecord | undefined } | undefined {
+  if (!isRecord(reference.identifier)) return undefined;
+  return { identifier: reference.identifier, owner: parentOf(reference.identifier) };
 }
 
 function memberReferenceEdit(

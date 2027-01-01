@@ -31,9 +31,7 @@ const LATCH_READS: ReadonlySet<string> = new Set([
 ]);
 
 export function isLatchMaker(call: NodeRecord, bindings: GateBindings): boolean {
-  const callee = call['callee'];
-  if (!isRecord(callee)) return false;
-  const member = resolveEffectMember(asNode(callee), bindings);
+  const member = resolvedCallMember(call, bindings);
   return (
     member !== undefined &&
     MAKERS.has(member.member) &&
@@ -99,14 +97,20 @@ function containsLatchMaker(value: unknown, bindings: GateBindings): boolean {
 }
 
 export function makerOwnsCall(call: NodeRecord, env: GateEnv): boolean {
-  const callee = call['callee'];
-  if (!isRecord(callee)) return false;
-  const member = resolveEffectMember(asNode(callee), env.bindings);
+  const member = resolvedCallMember(call, env.bindings);
   if (member?.module !== 'Latch' || !LATCH_READS.has(member.member)) {
     return false;
   }
   const first = nodesOf(call['arguments'])[0];
   return first !== undefined && makerOwnsArgument(first, env);
+}
+
+function resolvedCallMember(
+  call: NodeRecord,
+  bindings: GateBindings,
+): ReturnType<typeof resolveEffectMember> {
+  const callee = call['callee'];
+  return isRecord(callee) ? resolveEffectMember(asNode(callee), bindings) : undefined;
 }
 
 export function initialState(sourceCode: SourceCode, call: NodeRecord): string | undefined {

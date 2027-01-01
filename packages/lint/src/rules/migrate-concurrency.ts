@@ -353,12 +353,15 @@ const createMigrateConcurrencyRule = (): YagniRule =>
           node: asNode(record),
           messageId: 'autoGate',
           fix: (fixer: Fixer) =>
-            plan.edits.map((edit) =>
-              fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
-            ),
+            plan.edits.map((edit) => fixer.replaceTextRange(toFixRange(edit.range), edit.text)),
         });
         return true;
       };
+
+      const toFixRange = (range: readonly [number, number]): [number, number] => [
+        range[0],
+        range[1],
+      ];
 
       const check = (node: Node): void => {
         const record = asRecord(node);
