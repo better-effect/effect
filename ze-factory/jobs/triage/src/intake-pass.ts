@@ -28,11 +28,13 @@ export const INTAKE_MISSING =
 
 type FileRead = Extract<IntakeRead, { readonly kind: 'file' }>;
 
-function sentOf(file: IntakeFile, pool: readonly BoardIssue[]): Digests {
+function sentOf(file: IntakeFile, pool: readonly BoardIssue[], signatures: Digests): Digests {
   const wanted = new Set(file.deferred.map((entry) => entry.number));
   return Object.fromEntries(
     pool.flatMap((issue) =>
-      wanted.has(issue.number) ? [[String(issue.number), digestOf(issue)]] : [],
+      wanted.has(issue.number)
+        ? [[String(issue.number), signatures[String(issue.number)] ?? digestOf(issue)]]
+        : [],
     ),
   );
 }
@@ -87,7 +89,7 @@ function finishIntake(
     const { startedAt: now, mayGoOn } = pass;
     const signed = await ctx.use(signedOf(ports, policy, { board: read.board, now, mayGoOn }));
     const pending = read.build.issues.filter((issue) => !signed.has(issue.number));
-    const { issues, ambiguous } = await ctx.use(classifyIssues(ports, pending, mayGoOn));
+    const { issues, ambiguous, evidence } = await ctx.use(classifyIssues(ports, pending, mayGoOn));
     if (!policy.runnerTakes) {
       const confirmed = await ctx.use(modelIntakeIssues(ports, issues));
       return {
@@ -97,7 +99,14 @@ function finishIntake(
     }
     const shown = intakeFileOf({ ...read.build, issues });
     const pool = candidatePoolOf(issues);
-    const reads = policy.readsOnce === true ? await ctx.use(readsOf(ports, pool)) : undefined;
+    const measured = [...pool, ...ambiguous];
+    const reads = policy.readsOnce === true ? await ctx.use(readsOf(ports, measured)) : undefined;
+    const signatures: Digests = Object.fromEntries(
+      ambiguous.map((issue) => [String(issue.number), digestOf(issue, evidence)]),
+    );
+    const unread = ambiguous.filter(
+      ({ number }) => reads?.[String(number)] !== signatures[String(number)],
+    );
     const take = await ctx.use(
       takeIntake(ports, {
         pool,
@@ -109,9 +118,9 @@ function finishIntake(
         isRead: (issue) => reads?.[String(issue.number)] === digestOf(issue),
       }),
     );
-    const file = withAmbiguous(applyTake(shown, take), ambiguous);
+    const file = withAmbiguous(applyTake(shown, take), unread);
     if (reads !== undefined) {
-      const items = sentOf(file, pool);
+      const items = sentOf(file, measured, signatures);
       const sent = Object.keys(items).length === 0 ? null : { runId: pass.runId, items };
       await ctx.use(ports.store.write({ version: 1, read: reads, sent }));
     }

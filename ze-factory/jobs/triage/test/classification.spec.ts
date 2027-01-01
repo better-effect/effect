@@ -42,13 +42,25 @@ function rigOf(issues: readonly BoardIssue[], catalog = CATALOG, runnerTakes = t
     },
   });
   rig.sim.board.issues = issues;
+  let completed = false;
   const ports = passPortsOf(rig.ports, {
     self: { slot: 'mbp-triage', job: 'triage', agentId: 'octo/mbp/mbp-triage' },
-    completed: () => async () => Promise.resolve({ kind: 'ok', value: false } as const),
+    completed: () => async () => Promise.resolve({ kind: 'ok', value: completed } as const),
   });
   const git = fakeGit({ files: { 'origin/main:labels.md': catalog } });
   return {
     tracker: world.tracker,
+    board: rig.sim.board,
+    complete: () => {
+      completed = true;
+    },
+    replaceCatalog: async (text: string) =>
+      value(
+        triageJob.prepare(
+          { ...ports, git: fakeGit({ files: { 'origin/main:labels.md': text } }) },
+          PASS,
+        ),
+      ),
     pass: async () => value(triageJob.prepare({ ...ports, git }, PASS)),
   };
 }
@@ -218,6 +230,43 @@ describe('label classification in triage', () => {
             candidates: [],
             unprioritized: [],
             deferred: [{ number: 17, why: 'classification' }],
+          },
+        },
+      ],
+    });
+  });
+  it('remembers completed classification until a reply or catalog change and retries interrupted work', async () => {
+    const issue = boardIssue(22, ['priority:P2'], {
+      title: 'fix(one): unknown provenance',
+      comments: 0,
+    });
+    const r = rigOf([issue]);
+    expect(await r.pass()).toMatchObject({ kind: 'ask-model' });
+    expect(await r.pass()).toMatchObject({ kind: 'ask-model' });
+    r.complete();
+    expect(await r.pass()).toMatchObject({ kind: 'done' });
+    r.board.issues = [{ ...issue, comments: 1 }];
+    expect(await r.pass()).toMatchObject({ kind: 'ask-model' });
+    expect(await r.pass()).toMatchObject({ kind: 'done' });
+    expect(await r.replaceCatalog(CATALOG.replace('Normal', 'Routine'))).toMatchObject({
+      kind: 'ask-model',
+    });
+  });
+  it('leaves references to related decisions or epics for judgment after label validation', async () => {
+    const labels = ['type:fix', 'from:person', 'scope:one', 'priority:P2'];
+    const r = rigOf([
+      boardIssue(23, labels, { body: 'See the decision issue for details.' }),
+      boardIssue(24, labels, { body: 'Related work under this epic.' }),
+    ]);
+    expect(await r.pass()).toMatchObject({
+      kind: 'ask-model',
+      inputs: [
+        {
+          value: {
+            deferred: [
+              { number: 23, why: 'body-says-kind' },
+              { number: 24, why: 'body-says-kind' },
+            ],
           },
         },
       ],

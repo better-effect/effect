@@ -24,8 +24,14 @@ export const EMPTY_MEMORY: TriageMemory = Object.freeze({
   sent: null,
 });
 
-export function digestOf(issue: Pick<BoardIssue, 'title' | 'body' | 'labels'>): string {
-  const parts = JSON.stringify([issue.title, issue.body, issue.labels.toSorted()]);
+export function digestOf(
+  issue: Pick<BoardIssue, 'title' | 'body' | 'labels' | 'comments' | 'updatedAt'>,
+  evidence?: string,
+): string {
+  const values = [issue.title, issue.body, issue.labels.toSorted()];
+  if (evidence !== undefined)
+    values.push(JSON.stringify([issue.comments, issue.updatedAt, evidence]));
+  const parts = JSON.stringify(values);
   return createHash('sha256').update(parts).digest('hex').slice(0, DIGEST_LENGTH);
 }
 

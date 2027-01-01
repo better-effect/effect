@@ -1,4 +1,4 @@
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { staysParked, UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
@@ -6,7 +6,12 @@ import { sayOnce } from '@better-effect/zf-job-contract';
 import type { JobFault, JobPassPorts } from '@better-effect/zf-job-contract';
 import { HOUR_MS, firstLineOf, tried } from '@better-effect/zf-model';
 import type { IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
-import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
+import {
+  STAGE_PREFIX,
+  classifyFrom,
+  labelCatalog,
+  workLabelAdditions,
+} from '@better-effect/zf-process-rules';
 import { freshPullStands, mayWriteOn, showsClosing } from './link.ts';
 import { stageOf } from './pull-facts.ts';
 import type { PullFacts } from './pull-facts.ts';
@@ -65,12 +70,27 @@ function isForAPerson(ports: JobPassPorts, issue: IssueSnapshot, asked: Asked) {
   });
 }
 
+function readyForPlan(ports: JobPassPorts, issue: IssueSnapshot): Op<boolean> {
+  return op('pr-care-check-work-labels')(async (ctx) => {
+    const { config } = ports.setup;
+    const start = classifyFrom(config.jobOptions?.['triage']);
+    if (start === undefined || Date.parse(issue.createdAt) < start) return true;
+    if (config.labelsFile === undefined || !Number.isFinite(Date.parse(issue.createdAt)))
+      return false;
+    const read = await ctx.use(settle(ports.git.showFile('origin/main', config.labelsFile)));
+    if (read.kind !== 'ok') return false;
+    const additions = workLabelAdditions(labelCatalog(read.value ?? ''), issue);
+    return additions !== 'held' && additions?.length === 0;
+  });
+}
+
 export function adoptIssue(ports: JobPassPorts, facts: PullFacts): Op<Adopted, JobFault> {
   return op<{ errors: JobFault }>('pr-care-adopt')(async (ctx): Promise<Adopted> => {
     const number = dueIssue(facts);
     if (number === undefined || !(await ctx.use(freshPullStands(ports, facts)))) return 'changed';
     const issue = await ctx.use(ports.tracker.issue(number));
     if (issue.state !== 'open' || hasStage(issue.labels)) return 'changed';
+    if (!(await ctx.use(readyForPlan(ports, issue)))) return 'changed';
     const pull = facts.number;
     const firstLine = `ADOPTED PR #${String(pull)}`;
     const labelled = labelledOf(await ctx.use(ports.store.read()));

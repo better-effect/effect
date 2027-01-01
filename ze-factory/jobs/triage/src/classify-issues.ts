@@ -2,15 +2,15 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { JobPassPorts } from '@better-effect/zf-job-contract';
 import type { BoardIssue } from '@better-effect/zf-model';
-import { classifyFrom, isEventTitle, labelCatalog } from '@better-effect/zf-process-rules';
+import { classifyFrom, workLabelAdditions, labelCatalog } from '@better-effect/zf-process-rules';
 import type { LabelDefinition } from '@better-effect/zf-process-rules';
-import { additionsOf } from './classification.ts';
 import { digestOf } from './intake-memory.ts';
 import { deferReasonOf, unstaged } from './intake-take.ts';
 
 interface Classification {
   readonly issues: readonly BoardIssue[];
   readonly ambiguous: readonly BoardIssue[];
+  readonly evidence: string;
 }
 
 export interface IntakePolicy {
@@ -29,16 +29,9 @@ export function classificationOf(
     !unstaged(issue.labels)
   )
     return 'held';
-  if (
-    isEventTitle(issue.title) ||
-    issue.labels.some(
-      (name) => name.startsWith('wait:') || (name.startsWith('kind:') && name !== 'kind:batch'),
-    )
-  )
+  if (deferReasonOf({ ...issue, labels: [...issue.labels, 'priority:P2'] }) === 'body-says-person')
     return 'held';
-  if (deferReasonOf({ ...issue, labels: [...issue.labels, 'priority:P2'] }) !== undefined)
-    return 'held';
-  return additionsOf(policy.catalog, issue) ?? 'ambiguous';
+  return workLabelAdditions(policy.catalog, issue) ?? 'ambiguous';
 }
 
 function applyLabels(
@@ -98,7 +91,7 @@ export function classifyIssues(
 ): Op<Classification> {
   return op('triage-classify')(async (ctx) => {
     const policy = await ctx.use(readPolicy(ports));
-    if (policy === undefined) return { issues: pool, ambiguous: [] };
+    if (policy === undefined) return { issues: pool, ambiguous: [], evidence: '' };
     const issues: BoardIssue[] = [];
     const ambiguous: BoardIssue[] = [];
 
@@ -116,6 +109,6 @@ export function classifyIssues(
       if (current === undefined) failed(ports, issue.number);
       else issues.push(current);
     }
-    return { issues, ambiguous };
+    return { issues, ambiguous, evidence: JSON.stringify(policy.catalog) };
   });
 }
