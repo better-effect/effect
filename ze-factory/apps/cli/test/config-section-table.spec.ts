@@ -27,6 +27,37 @@ function messageOf(result: ReturnType<typeof decodeConfig>): string {
   return result.kind === 'failure' ? result.error.message : 'ok';
 }
 
+function configOf(result: ReturnType<typeof decodeConfig>) {
+  if (result.kind === 'ok') return result.value;
+  throw result.error;
+}
+
+function tableKeyNames(value: unknown): string[] {
+  if (!isRecord(value) || !isRecord(value.keys)) return [];
+  return Object.keys(value.keys);
+}
+
+function nestedTableKeyNames(value: unknown, child: string): string[] {
+  if (!isRecord(value) || !isRecord(value.keys)) return [];
+  const nested = value.keys[child];
+  if (!isRecord(nested) || !isRecord(nested.keys)) return [];
+  return Object.keys(nested.keys);
+}
+
+function cpuMemoryMessage(sample: ReturnType<typeof sampleConfig>, minFreeMemoryPercent: number) {
+  return messageOf(
+    decodeConfig(
+      JSON.stringify({
+        ...sample,
+        heavyQueue: {
+          ...sample.heavyQueue,
+          cpuTarget: { ...sample.heavyQueue.cpuTarget, minFreeMemoryPercent },
+        },
+      }),
+    ),
+  );
+}
+
 describe('the shared section reader and the section tables of the config', () => {
   it('[CSTBL-01] a whole number at its minimum is taken, one below is refused, and a missing key gives the fallback (valid, invalid)', () => {
     expect([
@@ -310,29 +341,16 @@ describe('the shared section reader and the section tables of the config', () =>
     );
     for (const [name, keys] of Object.entries(expected)) {
       const root = roots.find(([key]) => key === name)?.[1];
-      const tableKeys = isRecord(root) && isRecord(root['keys']) ? Object.keys(root['keys']) : [];
-      expect(tableKeys, name).toStrictEqual(keys);
+      expect(tableKeyNames(root), name).toStrictEqual(keys);
     }
-    const queueEntry = knownKeys().heavyQueue;
-    expect(isRecord(queueEntry)).toBe(true);
-    if (!isRecord(queueEntry)) return;
-    const queueKeys = queueEntry['keys'];
-    expect(isRecord(queueKeys)).toBe(true);
-    if (!isRecord(queueKeys)) return;
-    expect(Object.keys(queueKeys)).toStrictEqual(expected.heavyQueue);
-    const short = queueKeys['shortByCores'];
-    expect(isRecord(short) && isRecord(short['keys'])).toBe(true);
-    if (!isRecord(short) || !isRecord(short['keys'])) return;
-    expect(Object.keys(short['keys'])).toStrictEqual([
+    expect(tableKeyNames(knownKeys().heavyQueue)).toStrictEqual(expected.heavyQueue);
+    expect(nestedTableKeyNames(knownKeys().heavyQueue, 'shortByCores')).toStrictEqual([
       'loadPerCore',
       'minFreeMemoryPercent',
       'ownJobLanes',
       'widthEverySeconds',
     ]);
-    const cpu = queueKeys['cpuTarget'];
-    expect(isRecord(cpu) && isRecord(cpu['keys'])).toBe(true);
-    if (!isRecord(cpu) || !isRecord(cpu['keys'])) return;
-    expect(Object.keys(cpu['keys'])).toStrictEqual([
+    expect(nestedTableKeyNames(knownKeys().heavyQueue, 'cpuTarget')).toStrictEqual([
       'busyShare',
       'band',
       'everySeconds',
@@ -479,9 +497,8 @@ describe('the shared section reader and the section tables of the config', () =>
         },
       }),
     );
-    expect(found.kind).toBe('ok');
-    if (found.kind !== 'ok') return;
-    expect(Object.keys(found.value.heavyQueue.cpuTarget)).toStrictEqual([
+    const config = configOf(found);
+    expect(Object.keys(config.heavyQueue.cpuTarget)).toStrictEqual([
       'busyShare',
       'band',
       'everySeconds',
@@ -490,34 +507,24 @@ describe('the shared section reader and the section tables of the config', () =>
       'maxLanes',
     ]);
     expect([
-      found.value.heavyQueue.cpuTarget.maxLanes,
-      found.value.heavyQueue.cpuTarget.minFreeMemoryPercent,
-      found.value.heavyQueue.shortByCores?.minFreeMemoryPercent,
-      found.value.roomPool?.minFreeMemoryPercent,
-      found.value.roomPool?.maxSize,
-      found.value.finish?.poolSize,
-      found.value.finish?.carryFacts,
-      found.value.heavyQueue.sharedLook,
-      found.value.heavyQueue.prepareStepsApart,
-      found.value.orderSpeed?.nextQuestionWaitMs,
-      found.value.orderSpeed?.upfrontScratch,
-      found.value.orderSpeed?.parallelRuns,
-      found.value.orderSpeed?.keepUntouchedBuild,
+      config.heavyQueue.cpuTarget.maxLanes,
+      config.heavyQueue.cpuTarget.minFreeMemoryPercent,
+      config.heavyQueue.shortByCores?.minFreeMemoryPercent,
+      config.roomPool?.minFreeMemoryPercent,
+      config.roomPool?.maxSize,
+      config.finish?.poolSize,
+      config.finish?.carryFacts,
+      config.heavyQueue.sharedLook,
+      config.heavyQueue.prepareStepsApart,
+      config.orderSpeed?.nextQuestionWaitMs,
+      config.orderSpeed?.upfrontScratch,
+      config.orderSpeed?.parallelRuns,
+      config.orderSpeed?.keepUntouchedBuild,
     ]).toStrictEqual([256, 99, 99.5, 100, 0, 64, false, false, false, 0, false, false, false]);
-    for (const minFreeMemoryPercent of [99.5, 100]) {
-      const bad = decodeConfig(
-        JSON.stringify({
-          ...sample,
-          heavyQueue: {
-            ...sample.heavyQueue,
-            cpuTarget: { ...sample.heavyQueue.cpuTarget, minFreeMemoryPercent },
-          },
-        }),
-      );
-      expect(messageOf(bad)).toBe(
-        'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent',
-      );
-    }
+    expect([cpuMemoryMessage(sample, 99.5), cpuMemoryMessage(sample, 100)]).toStrictEqual([
+      'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent',
+      'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent',
+    ]);
   });
 
   it('[CSTBL-17] [regression] the committed config decodes every converted section and root start flag (valid)', () => {
