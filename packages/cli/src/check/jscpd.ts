@@ -1,10 +1,10 @@
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
-import { op, settleSync } from '@better-effect/core';
+import { op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
+import { removePath } from '../path-removal.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
@@ -100,8 +100,9 @@ const unavailable = (reason: string): JscpdOutcome => ({
 });
 
 const rootsOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
-  op('rootsOf')(async (): Promise<readonly string[]> => {
-    const real = await attempt(async () => ports.fs.realpath?.(cwd));
+  op('rootsOf')(async (ctx): Promise<readonly string[]> => {
+    const real = await ctx.use(settle(op('realPathOfRoot')(async () => ports.fs.realpath?.(cwd))));
+    if (real.kind === 'aborted') return panic(real.reason);
     return real.kind === 'ok' && real.value !== undefined ? [cwd, real.value] : [cwd];
   });
 
@@ -144,7 +145,10 @@ export const checkDuplicates = (project: ProjectInfo, ports: Ports): Op<JscpdOut
         { signal: ctx.signal },
       );
       if (result.code === 127) return unavailable('jscpd not found');
-      const report = await attempt(async () => ports.fs.readText(reportPath));
+      const report = await ctx.use(
+        settle(op('readCloneReport')(async () => ports.fs.readText(reportPath))),
+      );
+      if (report.kind === 'aborted') return panic(report.reason);
       if (report.kind !== 'ok') {
         return unavailable(`jscpd exited with code ${String(result.code)} and wrote no report`);
       }
@@ -156,6 +160,6 @@ export const checkDuplicates = (project: ProjectInfo, ports: Ports): Op<JscpdOut
         ? unavailable('the jscpd report has an unknown shape')
         : { duplicates, unavailable: [] };
     } finally {
-      await attempt(async () => ports.fs.remove(output));
+      await removePath(ports, output);
     }
   });

@@ -7,8 +7,8 @@ import type { HarnessResult } from '../harness.ts';
 import type { PolishOutcome } from '../polish.ts';
 import type { Ports } from '../ports.ts';
 import type { BeforeWorktree } from '../worktree.ts';
-import { portableOf } from './portable.ts';
-import type { Portable } from './portable.ts';
+import { portablePathsOf } from './portable-paths.ts';
+import type { PortablePaths } from './portable-paths.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../upgrade.ts';
 
 export function wallNow(context: RunContext | undefined): number {
@@ -133,9 +133,9 @@ export function recordBefore(run: Run, before: BeforeWorktree): void {
   run.before = before;
 }
 
-export const portableFor = (run: Run): Op<Portable> =>
-  op('portableFor')(async (ctx): Promise<Portable> =>
-    ctx.use(portableOf(run.cwd, run.ports, run.before)),
+export const portableFor = (run: Run): Op<PortablePaths> =>
+  op('portableFor')(async (ctx): Promise<PortablePaths> =>
+    ctx.use(portablePathsOf(run.cwd, run.ports, run.before)),
   );
 
 const RESTORE_NOTE =
@@ -162,7 +162,7 @@ export const writeRecord = (
       writeAtomic(
         run.ports,
         join(run.reportRoot, 'upgrade.json'),
-        `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
+        `${portable.scrubJSON(JSON.stringify(record, null, 2))}\n`,
       ),
     );
     if (run.harness === undefined) return;
@@ -170,7 +170,7 @@ export const writeRecord = (
       writeAtomic(
         run.ports,
         join(run.reportRoot, 'harness.json'),
-        `${portable.scrubJson(JSON.stringify(run.harness, null, 2))}\n`,
+        `${portable.scrubJSON(JSON.stringify(run.harness, null, 2))}\n`,
       ),
     );
   });

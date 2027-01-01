@@ -1,8 +1,7 @@
-import { causeOf, op, panic, run } from '@better-effect/core';
+import { causeOf, op, panic, run, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
-import { attempt } from './airlocks/attempt.ts';
 import { agentBatch } from './check/finding-order.ts';
 import { formatFinding } from './check/output.ts';
 import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
@@ -16,8 +15,6 @@ export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }>
 });
 
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
-
-export { PolishGitError, PolishHarnessVersionError, PolishLaunchError } from './polish/errors.ts';
 
 export interface PolishRequest {
   readonly batch: string;
@@ -152,8 +149,10 @@ async function committedText(ports: Ports, cwd: string, file: string): Promise<s
 }
 
 const workingText = (ports: Ports, cwd: string, file: string): Op<string | undefined> =>
-  op('workingText')(async (): Promise<string | undefined> => {
-    const read = await attempt(async () => ports.fs.readText(join(cwd, file)));
+  op('workingText')(async (ctx): Promise<string | undefined> => {
+    const read = await ctx.use(
+      settle(op('readWorkingText')(async () => ports.fs.readText(join(cwd, file)))),
+    );
     return read.kind === 'ok' ? read.value : undefined;
   });
 
@@ -287,14 +286,19 @@ function applyRound(state: LoopState, result: RoundResult): LoopState {
 }
 
 const runRound = (round: number, ctx: LoopContext, batch: PolishBatch): Op<RoundResult> =>
-  op('runRound')(async ({ signal }): Promise<RoundResult> => {
+  op('runRound')(async (opCtx): Promise<RoundResult> => {
     const { harness, git, markedTests } = ctx.deps;
     const { cwd } = ctx.options;
-    const fixed = await attempt(async () =>
-      harness.fix({ batch: batch.text, repo: cwd, round, signal }),
+    const fixed = await opCtx.use(
+      settle(
+        op('harnessFix')(async (inner) =>
+          harness.fix({ batch: batch.text, repo: cwd, round, signal: inner.signal }),
+        ),
+      ),
     );
     if (fixed.kind !== 'ok') {
       await git.discard(cwd);
+      if (fixed.kind === 'aborted') return panic(fixed.reason);
       return { kind: 'harness-failed' };
     }
     const changes = await git.changes(cwd);
@@ -339,7 +343,8 @@ export const runPolish = (
     const ctx: LoopContext = { options, deps, reportDir: options.reportDir ?? 'be-migration' };
     const { harness, git } = deps;
     const gitBeforePolish = await git.head(options.cwd);
-    const probed = await attempt(async () => harness.version());
+    const probed = await context.use(settle(op('probeVersion')(async () => harness.version())));
+    if (probed.kind === 'aborted') return panic(probed.reason);
     if (probed.kind !== 'ok') {
       return panic(
         new PolishHarnessVersionError({
