@@ -1,10 +1,8 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, identifierName, isRecord } from '../kit/ast.ts';
-import type { NodeRecord } from '../kit/ast.ts';
-import { calledDeclarator, effectMemberOf, isMember } from '../kit/call-shapes.ts';
+import { asRecord, isRecord } from '../kit/ast.ts';
+import { effectMemberOf } from '../kit/call-shapes.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { guideURL } from '../mapping.ts';
@@ -13,24 +11,8 @@ import { runnerChecks } from './migrate-run/run-calls.ts';
 import { createRunEnv, emptyRunState } from './migrate-run/run-env.ts';
 import { countRunMaps } from './migrate-run/wire-hoist.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
-import { descendantsOf } from './migrate-services/edits.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
-
-function fakeClockNames(
-  program: NodeRecord,
-  fakeClockName: string,
-  isClockLayer: (callee: NodeRecord) => boolean,
-): ReadonlySet<string> {
-  const names = new Set<string>();
-  for (const node of descendantsOf(program)) {
-    const bound = calledDeclarator(node);
-    if (bound === undefined) continue;
-    if (identifierName(bound.callee) === fakeClockName || isClockLayer(bound.callee)) {
-      names.add(bound.name);
-    }
-  }
-  return names;
-}
+import { reportPluginTests } from './migrate-run/plugin-tests.ts';
 
 type Options = readonly [
   { readonly factoryMapImports: readonly string[]; readonly opImports: readonly string[] },
@@ -89,11 +71,7 @@ export const migrateRunRule: YagniRule = Object.freeze(
             program,
           );
           state.runMaps = countRunMaps(asRecord(program), env.runName());
-          state.clockNames = fakeClockNames(
-            asRecord(program),
-            emittedName(context.sourceCode, 'fakeClock'),
-            (callee) => isMember(effectMemberOf(callee, state.bindings), 'TestClock', 'layer'),
-          );
+          reportPluginTests(context, asRecord(program));
         },
         CallExpression: checkCall,
       };

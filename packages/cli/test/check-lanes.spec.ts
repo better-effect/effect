@@ -284,6 +284,27 @@ describe('the lane runner', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
+  it(
+    '[LN-4454-1] an abort during the compiler run ends the command as aborted',
+    async () => {
+      const dir = await makeProject({ 'package.json': PLAIN_PACKAGE, 'src/a.ts': LATE_SOURCE });
+      const controller = cancellation();
+      const exec: Exec = {
+        run: async (_command, args) => {
+          if (!args.includes('--noEmit')) return Promise.resolve(NO_DUPLICATE_SCAN);
+          controller.abort(STOP);
+          return Promise.reject(STOP);
+        },
+      };
+      const command = runCheckCommand([], await projectInfo(dir), { ...realPorts, exec });
+
+      const ended = await ending(command, controller.signal);
+
+      expect(ended).toStrictEqual(['aborted', STOP]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
   it('[LN-11] a check that is aborted before it starts runs no lane', async () => {
     const controller = cancellation();
     controller.abort(STOP);
