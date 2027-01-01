@@ -5,7 +5,6 @@ import {
   decisionHolds,
   isModelDecision,
   DEFAULT_LEASE_MS,
-  stateOf,
   priorityOf,
   PRIORITY_ORDER,
   SKIPPED_KINDS,
@@ -41,8 +40,7 @@ export function idleCandidates(issues: readonly BoardIssue[]): readonly BoardIss
       (issue) =>
         !parkedP3(issue) &&
         !issue.labels.some((l) => SKIP.includes(l)) &&
-        stateOf(issue) !== 'plan' &&
-        STAGES.includes(stateOf(issue) ?? ''),
+        STAGES.some((stage) => stage !== 'plan' && issue.labels.includes(`stage:${stage}`)),
     )
     .toSorted((a, b) => {
       const rank = priority(a) - priority(b);
@@ -94,29 +92,27 @@ function heldFacts(input: IdleInput, since: number): IdleFacts | undefined {
 function personBuilds(stage: string, issue: BoardIssue): boolean {
   return (stage === 'red' || stage === 'green') && issue.labels.includes('kind:person-built');
 }
-function lastWork(comments: readonly TrackerComment[]): {
-  readonly last: Last;
-  readonly ended: number;
-} {
+function lastWork(comments: readonly TrackerComment[]): Last {
   let claim: ClaimMarker | undefined;
-  let release: ReleasedMarker | undefined;
+  let last: Last;
   for (const comment of comments) {
     const marker = parseMarker(comment);
-    if (marker?.kind === 'claim') claim = marker;
-    if (marker?.kind === 'released') {
-      release = marker;
-      if (claim && releaseMatchesClaim(claim, marker)) claim = undefined;
+    if (marker?.kind === 'claim') {
+      claim = marker;
+      last = marker;
     }
+    if (marker?.kind === 'released' && (!claim || releaseMatchesClaim(claim, marker)))
+      last = marker;
   }
-  return { last: claim ?? release, ended: Math.max(latestTime(claim), latestTime(release)) };
+  return last;
 }
 export function idleFactsOf(input: IdleInput): IdleFacts | undefined {
   const { issue, stage, blockers } = input;
   const comments = inOrder(input.comments);
-  const { last, ended } = lastWork(comments);
+  const last = lastWork(comments);
   const closed = blockers.filter((b) => !b.open).map((b) => Date.parse(b.closedAt ?? ''));
   const from = Math.max(input.labelled, input.freed, ...closed);
-  const since = Math.max(from, ended);
+  const since = Math.max(from, latestTime(last));
   const reason = last?.kind === 'released' ? last.reason : undefined;
   if (blockReason(stage, blockers) !== undefined || decisionHolds(stage, reason, blockers))
     return heldFacts(input, since);
