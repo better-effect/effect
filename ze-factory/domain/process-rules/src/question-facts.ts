@@ -267,18 +267,18 @@ export interface IssueText {
   readonly title: string;
   readonly body: string;
 }
-export const numbersIn: (text: string) => readonly string[] = () => notImplemented();
-export const recordIn: (body: string) => string | undefined = () => notImplemented();
-export const asksInBody: (issue: IssueText) => boolean = () => notImplemented();
-export const plainLinesOf: (body: string) => readonly string[] = () => notImplemented();
+export const numbersIn: (text: string) => readonly string[] = notImplemented;
+export const recordIn: (body: string) => string | undefined = notImplemented;
+export const asksInBody: (issue: IssueText) => boolean = notImplemented;
+export const plainLinesOf: (body: string) => readonly string[] = notImplemented;
 export const openNumbersOf: (
   issue: IssueText,
   comments: readonly TrackerComment[],
   recorded?: string,
-) => readonly string[] = () => notImplemented();
+) => readonly string[] = notImplemented;
 export const openActsOf: (
   issue: IssueText,
   comments: readonly TrackerComment[],
-) => readonly string[] = () => notImplemented();
-export const needsAct: (issue: IssueText, comments: readonly TrackerComment[]) => boolean = () =>
-  notImplemented();
+) => readonly string[] = notImplemented;
+export const needsAct: (issue: IssueText, comments: readonly TrackerComment[]) => boolean =
+  notImplemented;

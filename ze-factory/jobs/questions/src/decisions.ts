@@ -23,10 +23,9 @@ export interface DecisionsDone {
   readonly unread: readonly number[];
   readonly missing: ReadonlyMap<number, MissingPart>;
 }
-export const missingPartOf: (input: DecisionInput) => MissingPart | undefined = () =>
-  notImplemented();
+export const missingPartOf: (input: DecisionInput) => MissingPart | undefined = notImplemented;
 export const closeDecisions: (
   ports: JobPassPorts,
   pass: JobPass,
   board: { readonly issues: readonly BoardIssue[] },
-) => Op<DecisionsDone, JobFault> = () => notImplemented();
+) => Op<DecisionsDone, JobFault> = notImplemented;
