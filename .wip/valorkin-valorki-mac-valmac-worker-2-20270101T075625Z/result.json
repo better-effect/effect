@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T075625Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Refreshed the existing plan to origin/main d48409060c and handed it off. One BORDER_FOLDER string and one frozen DEFAULT_EDGE_DIRS list in the lint kit replace the six 'airlocks' literals, across one spec and eight source files. The zero-clones criterion stays with #5909.",
+  "verification": "Request to plan: the 'one constant' part is AC 1 to 3; the 'jscpd scans both trees with 0 clones' part is in #5909, filed by the earlier run. Read in this run: the issue, its comment and markers, the linked issue states, packages/lint/src/kit/edges.ts, packages/lint/test/kit/edges.spec.ts and .jscpd.json at d48409060c. inputs/plan-base-check.txt: exit 0, no listed file changed since 39521340. Searches at d48409060c: the six literals stand, the seven decision quotes stand in D1.md, the cited AB, SAF and JG ids exist, EDG-15 is free, no spec imports AIRLOCK_DIR or BORDER_FOLDER. inputs/changed-lint.txt: exit 1, nine files, one finding, no-constant-restatement on EDG-01, which the plan repairs. Not repeated in this run: the patch runs of valmac-worker-9@20270101T063036Z, whose reports I read. At 395213402c: RED alone fails only EDG-15 on identity (16 tests, 1 failed), and the full patch passes 376 tests in nine specs. At 4a149b33e0: changed-lint, nine files, 0 findings. At b09104cef7: lint 18,393, cli 3,065 and tools-repo-checks 1,026 passed, lint:typecheck exit 0. The patch is in result-2.json of that run; this run sent no patch. The full pnpm check did not run.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/plan/hand-off-a-plan.md",
+        "missing": "Whether a refresh with no changed file must send the patch of the earlier run again, so that plan review gets it. I named the place of the patch in the plan."
+      }
+    ]
+  }
+}
