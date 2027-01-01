@@ -33,7 +33,9 @@ import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import { serviceMember, serviceOperand } from './yield-shapes.ts';
 import { childOf, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
-import { isLatchRead } from '../migrate-concurrency/gate-bindings.ts';
+import { withTestingBindings } from '../migrate-time/testing-bindings.ts';
+
+const CLOCK_MOVERS: ReadonlySet<string> = new Set(['adjust', 'setTime']);
 
 type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string | undefined;
 
@@ -104,10 +106,18 @@ export class Renderer {
       : { range: statement, text: `return ${written}` };
   }
 
+  private isClockMover(operand: NodeRecord): boolean {
+    const { bindings, sourceCode } = this.env;
+    const callee = operand['type'] === 'CallExpression' ? operand['callee'] : undefined;
+    const used = effectMemberOf(callee, withTestingBindings(bindings, sourceCode.ast));
+    return used?.module === 'TestClock' && CLOCK_MOVERS.has(used.member);
+  }
+
   private use(operand: NodeRecord, error: string, deps: string | undefined): string {
     const text = this.node(operand);
     this.state.context.add('use');
-    this.state.refs.push({ error, deps, operand });
+    const types = this.isClockMover(operand) ? { error: '', deps: undefined } : { error, deps };
+    this.state.refs.push({ ...types, operand });
     return `await ${this.m('use')}(${text})`;
   }
 
@@ -366,7 +376,6 @@ export class Renderer {
   }
 
   private query(operand: NodeRecord, target: unknown): string | undefined {
-    if (isLatchRead(operand, this.env.bindings)) return this.use(operand, '', undefined);
     const path = entityPath(target);
     if (path === undefined) return undefined;
     const subject = inScopeAt(`typeof ${path}`, this.body, this.hoisted);
