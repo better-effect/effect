@@ -58,9 +58,10 @@ describe('bench bundling with the CLI rslib', () => {
     const error = await failureOf(
       valueOfOp(measureBundles(SIDE, entries, world.ports, { rslibScript: OWN })),
     );
+    expect(error).toBeInstanceOf(BenchError);
     expect(error?.code).toBe('build/failed');
-    expect(error?.exitCode).toBe(7);
     expect(error?.message).toBe('the build exited with code 1: boom');
+    expect(error !== undefined && 'exitCode' in error).toBe(false);
   });
 
   it("[T-1282] the CLI's rslib script exists", async () => {
