@@ -12,6 +12,8 @@ export const RECIPE_LIBRARIES: Readonly<Record<string, GeneratedModuleId>> = Obj
   mysql2: 'airlocks/mysql.ts',
   'better-sqlite3': 'airlocks/sqlite.ts',
   '@libsql/client': 'airlocks/sqlite.ts',
+  kysely: 'airlocks/kysely.ts',
+  'drizzle-orm': 'airlocks/drizzle.ts',
 });
 
 export interface RecipeMatch {

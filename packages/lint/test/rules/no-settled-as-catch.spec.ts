@@ -130,8 +130,55 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[NSC-29] a call through another name of the global Promise is not followed',
-    code: lines('const Own = Promise;', 'await Own.allSettled([work()]);'),
+    name: '[NSC-36] [regression] a const that holds another value is accepted',
+    code: lines('const Own = other;', 'await Own.allSettled([work()]);'),
+  },
+  {
+    name: '[NSC-37] [regression] a let that is assigned again is accepted',
+    code: lines('let Own = Promise;', 'Own = other;', 'await Own.allSettled([work()]);'),
+  },
+  {
+    name: '[NSC-38] [regression] a const bound to a local Promise is accepted',
+    code: lines(
+      'export function read(Promise) {',
+      '  const Own = Promise;',
+      '  return Own.allSettled([work()]);',
+      '}',
+    ),
+  },
+  {
+    name: '[NSC-39] [regression] a let, a var, a written const, a pattern, a call and a conditional are no stable name of Promise',
+    code: lines(
+      'let Loose = Promise;',
+      'await Loose.allSettled([work()]);',
+      'var Old = Promise;',
+      'await Old.allSettled([work()]);',
+      'const Written = Promise;',
+      'Written = other;',
+      'await Written.allSettled([work()]);',
+      'const { Picked } = Promise;',
+      'await Picked.allSettled([work()]);',
+      'const [First] = Promise;',
+      'await First.allSettled([work()]);',
+      'const Wrapped = wrap(Promise);',
+      'await Wrapped.allSettled([work()]);',
+      'const Chosen = ready ? Promise : other;',
+      'await Chosen.allSettled([work()]);',
+    ),
+  },
+  {
+    name: '[NSC-40] [regression] another method, an extracted method, a dynamic key and a list without one item are accepted through a const',
+    code: lines(
+      'const Own = Promise;',
+      'await Own.all([work()]);',
+      'const settle = Own.allSettled;',
+      'await settle([work()]);',
+      'await Own[key]([work()]);',
+      'await Own.allSettled();',
+      'await Own.allSettled([]);',
+      'await Own.allSettled([...tasks]);',
+      'await Own.allSettled([first(), second()]);',
+    ),
   },
 ];
 
@@ -340,6 +387,49 @@ const invalid: InvalidCase[] = [
     code: inOp("const each = async () => Promise['allSettled']([work()]);"),
     errors: [reportAt('settledCallInOp', 3, 28)],
   },
+  {
+    name: '[NSC-29] a call through a const bound to the global Promise is reported',
+    code: lines('const Own = Promise;', 'await Own.allSettled([work()]);'),
+    errors: [reportAt('settledAsCatch', 2, 7)],
+    output: null,
+  },
+  {
+    name: '[NSC-41] a chain of const names with wrappers is followed to the call',
+    code: lines(
+      'const First = Promise as PromiseConstructor;',
+      'const Own = (First)!;',
+      "await (Own?.['allSettled']!)([work()]);",
+    ),
+    errors: [reportAt('settledAsCatch', 3, 7)],
+    output: null,
+  },
+  {
+    name: '[NSC-42] a const bound to a global holder or to its Promise is followed, also with a spread in JSON.parse',
+    code: lines(
+      'const Holder = globalThis;',
+      'const Own = Holder.Promise;',
+      'await Own.allSettled([work()]);',
+      "await Holder['Promise'].allSettled([new Promise((resolve) => resolve(JSON.parse(...parts)))]);",
+    ),
+    errors: [reportAt('settledAsCatch', 3, 7), reportAt('settledAsCatch', 4, 7)],
+    output: null,
+  },
+  {
+    name: '[NSC-43] only the captured outer const is reported, not a name that hides it',
+    code: lines(
+      'const Own = Promise;',
+      'export function first(Own) { return Own.allSettled([work()]); }',
+      'export async function second() {',
+      '  await Own.allSettled([work()]);',
+      '}',
+      'export function third() {',
+      '  const Own = other;',
+      '  return Own.allSettled([work()]);',
+      '}',
+    ),
+    errors: [reportAt('settledAsCatch', 4, 9)],
+    output: null,
+  },
 ];
 
 runRuleCases(
@@ -401,6 +491,14 @@ describe('no-settled-as-catch with no-promise-all-in-op', () => {
   it('[NSC-24] a call in an airlock callback inside an op body gets one message, from no-settled-as-catch', () => {
     expect(reportsOfBothRules(AIRLOCK_IN_OP)).toStrictEqual([
       report('no-settled-as-catch', 'settledInAirlock', 4, 48),
+    ]);
+  });
+
+  it('[NSC-44] a call through a const name in an op body gets one message, from no-settled-as-catch', () => {
+    const code = inOp('const Own = Promise;', 'await Own.allSettled([use(read)]);');
+
+    expect(reportsOfBothRules(code)).toStrictEqual([
+      report('no-settled-as-catch', 'settledUse', 4, 9),
     ]);
   });
 });

@@ -67,7 +67,6 @@ const GROUP_C: readonly string[] = Object.freeze([
 
 const GROUP_D: readonly string[] = Object.freeze([
   'kernel-boundary',
-  'no-comments',
   'suggest-extract',
   'no-generic-airlock',
 ]);
@@ -253,7 +252,6 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
       files: ['kernel'],
     });
     expect(REPO_SCOPES.kernel).toStrictEqual(['packages/kernel/**']);
-    expect(changedSettingsOf('no-comments')).toContainEqual({ gate: 'changed', level: 'error' });
     expect(changedSettingsOf('suggest-extract')).toContainEqual({
       gate: 'changed',
       level: 'error',

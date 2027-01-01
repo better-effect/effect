@@ -297,4 +297,19 @@ describe('test-id map of lint rule specs', () => {
       'other-rule harness true',
     ]);
   });
+
+  it('[TM-3127-1] [regression] an only call on a namespace or renamed import leaves the file without proof only when the runner is imported', () => {
+    const sources = [
+      "import * as runner from '@rstest/core';\nif (flag) { runner.only('x', fn); }\nit('[sibling-rule] y', fn);",
+      "import { it as runner } from '@rstest/core';\nif (flag) { runner.only('x', fn); }\nit('[sibling-rule] y', fn);",
+      "import * as runner from './runner.ts';\nif (flag) { runner.only('x', fn); }\nit('[sibling-rule] y', fn);",
+      "import { it as runner } from './runner.ts';\nif (flag) { runner.only('x', fn); }\nit('[sibling-rule] y', fn);",
+    ];
+    const actual = sources.map((source) =>
+      mentionsOf(source)
+        .filter((mention) => mention.id === 'sibling-rule')
+        .map((mention) => mention.proves),
+    );
+    expect(actual).toStrictEqual([[false], [false], [true], [true]]);
+  });
 });

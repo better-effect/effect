@@ -11,6 +11,7 @@ import {
 import {
   LIBRARIES,
   PAGE,
+  guardText,
   project,
   repositoryText,
   scenariosOf,
@@ -182,7 +183,7 @@ for (const library of LIBRARIES) {
       `[TX-25] [regression] ${library}: the retry fields come from database and no retry constants are inlined (valid)`,
       TIMEOUT,
       () => {
-        const text = textOf(library);
+        const text = `${textOf(library)}\n${guardText()}`;
         const numbers = [...text.matchAll(/\b\d[\d_]*\b/gu)].map((match) => match[0]);
 
         expect(RETRY_FIELDS.filter((name) => !text.includes(name))).toStrictEqual([]);
@@ -196,6 +197,7 @@ for (const library of LIBRARIES) {
       TIMEOUT,
       async () => {
         expect(await findings(textOf(library))).toStrictEqual([]);
+        expect(await findings(guardText())).toStrictEqual([]);
         expect(await findings(WEAK_SET_CONTROL)).toStrictEqual([
           '@better-effect/no-weakmap-side-table',
         ]);

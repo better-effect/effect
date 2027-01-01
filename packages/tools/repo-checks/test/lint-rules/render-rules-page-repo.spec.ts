@@ -22,7 +22,6 @@ const EARLIER_WARNINGS: readonly string[] = [
   `| \`kernel-boundary\` | ${ENFORCED} |`,
   `| \`max-lines-per-function\` | ${ENFORCED}; in \`ts\` |`,
   `| \`naming-convention\` | ${ENFORCED}; in \`ts\` |`,
-  `| \`no-comments\` | ${ENFORCED} |`,
   `| \`suggest-extract\` | ${ENFORCED} |`,
 ];
 
@@ -94,6 +93,11 @@ afterEach(() => {
 });
 
 describe('render-rules-page command', () => {
+  it('[RP-3127-1] the committed page does not list no-comments as a root warning', () => {
+    const rows = tableLinesOf(committedPage()).filter((line) => line.startsWith('| `no-comments`'));
+    expect(rows).toStrictEqual([]);
+  });
+
   it('[RP-06] the committed page is the page of the real catalogue', async () => {
     const run = runScript(['--check'], temporaryFolder());
     expect(run.status, run.stderr).toBe(0);
@@ -188,6 +192,13 @@ describe('render-rules-page command', () => {
     expect(lines).toEqual(expect.arrayContaining([...EARLIER_WARNINGS]));
     expect(lines.filter((line) => line.includes('no-loop-only-expect'))).toStrictEqual([
       `| \`local/no-loop-only-expect\` | ${ENFORCED}; in \`spec-files\` |`,
+    ]);
+  });
+
+  it('[RP-4605-1] the committed page lists local/no-raw-git-env once as a warning at the root for the spec files', () => {
+    const lines = tableLinesOf(committedPage()).map((line) => line.replaceAll(/ +/g, ' '));
+    expect(lines.filter((line) => line.includes('no-raw-git-env'))).toStrictEqual([
+      `| \`local/no-raw-git-env\` | ${ENFORCED}; in \`spec-files\` |`,
     ]);
   });
 
