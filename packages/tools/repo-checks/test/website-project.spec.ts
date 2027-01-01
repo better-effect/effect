@@ -196,7 +196,7 @@ describe('website project', () => {
     expect(
       otherProjectFiles([
         ...projects,
-        ...projects,
+        ...projects.toReversed(),
         'apps/website/project.json',
         'tools/fixtures/sample/not-project.json',
       ]),
