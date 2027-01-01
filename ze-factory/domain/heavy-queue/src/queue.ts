@@ -1,9 +1,8 @@
-import { map, recover } from '@better-effect/core';
-import { op, run, scope, settleSync } from '@better-effect/kernel';
-import type { Clock, Op, Result } from '@better-effect/kernel';
+import { op, run, settleSync } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
-import type { CpuTargetConfig, CpuTimes, JSONValue, UpkeepLane } from '@better-effect/zf-model';
-import type { HeavyKind, HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
+import type { JSONValue } from '@better-effect/zf-model';
+import type { HeavyLanes, LaneTaken } from '@better-effect/zf-ports';
 import {
   aheadOf,
   claim,
@@ -40,121 +39,40 @@ import { widthNote } from './queue-width-note.ts';
 import type { WidthView } from './queue-width-note.ts';
 import { cpuLanes } from './cpu-lanes.ts';
 import { placeBook, placesOf } from './queue-places.ts';
-import type { QueuePlace } from './queue-places.ts';
 import { GROUPS } from './group-share.ts';
 import { expectedWaitOf, runTimes } from './expected-wait.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
+import {
+  DEFAULT_POLL_MS,
+  DEFAULT_BEAT_MS,
+  DEFAULT_LONG_GATES,
+  LIFE_RADIX,
+  DROPPED,
+  attemptTake,
+  laneGroups,
+  loadIsLow,
+  holderOf,
+  withBeat,
+} from './queue-lanes.ts';
+import type {
+  HeavyQueueDeps,
+  HeavyQueueOptions,
+  Queued,
+  GroupDepth,
+  HeavyQueue,
+  Turn,
+  Ask,
+} from './queue-lanes.ts';
 
-export const DEFAULT_POLL_MS = 500;
-export const DEFAULT_BEAT_MS = 30_000;
-const DEFAULT_SHORT_WIDTH = 1;
-const DEFAULT_LONG_GATES: readonly string[] = Object.freeze(['preflight']);
+export { DEFAULT_POLL_MS, DEFAULT_BEAT_MS };
+export type { HeavyQueueDeps, HeavyQueueOptions, Queued, GroupDepth, HeavyQueue };
+
 export const NO_LANE = -1;
-const LIFE_RADIX = 36;
-
-export interface HeavyQueueDeps {
-  readonly clock: Clock;
-  readonly log: Log;
-  readonly lanes: HeavyLanes;
-  readonly shortLanes: HeavyLanes;
-  readonly prepareLanes?: HeavyLanes;
-  readonly pid: number;
-  readonly home: string;
-  readonly load?: () => number;
-  readonly cores?: number;
-  readonly freeMemory?: () => number;
-  readonly cpuTimes?: () => CpuTimes;
-}
-export interface HeavyQueueOptions {
-  readonly width: number;
-  readonly shortWidth?: number;
-  readonly prepareWidth?: number;
-  readonly longGates?: readonly string[];
-  readonly slowWaitMs: number;
-  readonly pollMs?: number;
-  readonly beatMs?: number;
-  readonly loadLimit?: number;
-  readonly staggerMs?: number;
-  readonly followWindowMs?: number;
-  readonly maxPassed?: number;
-  readonly shortByCores?: {
-    readonly loadPerCore: number;
-    readonly minFreeMemoryPercent: number;
-    readonly ownJobLanes?: number;
-    readonly widthEverySeconds?: number;
-  };
-  readonly cpuTarget?: CpuTargetConfig;
-  readonly backgroundAgeMs?: number;
-  readonly sharedLook?: boolean;
-  readonly upkeepLane?: UpkeepLane;
-  readonly keepPlacesMs?: number;
-}
-export type Queued<A> =
-  | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
-  | { readonly kind: 'dropped' };
-export interface GroupDepth {
-  readonly group: HeavyGroup;
-  readonly width: number;
-  readonly running: number;
-  readonly waiting: number;
-  readonly oldestMs: number;
-}
-export interface HeavyQueue {
-  readonly run: <A, E>(
-    request: HeavyRequest,
-    cancelled: () => boolean,
-    work: Op<A, E>,
-  ) => Op<Queued<A>, E>;
-  readonly waitingSince: (slot: string) => number | undefined;
-  readonly spare?: (group: HeavyGroup) => boolean;
-  readonly depths?: () => readonly GroupDepth[];
-  readonly places?: (isLost: (kind: HeavyKind) => boolean) => readonly QueuePlace[];
-  readonly restore?: (places: readonly QueuePlace[]) => number;
-  readonly expectedWaitMs?: (request: Pick<HeavyRequest, 'gate' | 'kind'>) => number;
-}
-
-type Take =
-  | { readonly kind: 'taken'; readonly taken: LaneTaken }
-  | { readonly kind: 'busy' }
-  | { readonly kind: 'broken'; readonly text: string };
-type Turn = { readonly kind: 'turn'; readonly taken: LaneTaken } | { readonly kind: 'dropped' };
-
-interface Ask {
-  readonly job: HeavyJob;
-  readonly cancelled: () => boolean;
-}
-
-const DROPPED: { readonly kind: 'dropped' } = Object.freeze({ kind: 'dropped' });
 
 function withoutLane(): LaneTaken {
   return { lane: NO_LANE, release: () => valueOp(undefined), refresh: () => valueOp(undefined) };
-}
-
-function attemptTake(lanes: HeavyLanes, holder: LaneHolder): Op<Take> {
-  return recover(
-    map(lanes.take(holder), (taken): Take =>
-      taken === undefined ? { kind: 'busy' } : { kind: 'taken', taken },
-    ),
-    { StateError: (error): Take => ({ kind: 'broken', text: error.message }) },
-  );
-}
-
-interface LaneGroups {
-  readonly prepareGroup: HeavyGroup;
-  readonly lanes: Readonly<Record<HeavyGroup, HeavyLanes>>;
-  readonly widths: Readonly<Record<HeavyGroup, number>>;
-}
-
-function laneGroups(deps: HeavyQueueDeps, options: HeavyQueueOptions): LaneGroups {
-  const { lanes, shortLanes, prepareLanes } = deps;
-  const { width, shortWidth = DEFAULT_SHORT_WIDTH, prepareWidth = 0 } = options;
-  return {
-    prepareGroup: prepareLanes !== undefined && prepareWidth > 0 ? 'prepare' : 'short',
-    lanes: { long: lanes, short: shortLanes, prepare: prepareLanes ?? shortLanes },
-    widths: { long: width, short: shortWidth, prepare: prepareWidth },
-  };
 }
 
 export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): HeavyQueue {
@@ -231,27 +149,9 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return width;
   };
 
-  const loadIsLow = (): boolean => {
-    const { load, loadLimit } = rule;
-    if (loadLimit <= 0 || load === undefined) return true;
-    const read = settleSync(load);
-    return read.kind === 'ok' && read.value < loadLimit;
-  };
-
   const emit = (job: HeavyJob, event: string, detail: Record<string, JSONValue>): void => {
     log.event({ slot: job.slot, event, detail });
   };
-
-  const holderOf = (job: HeavyJob, now: number): LaneHolder => ({
-    pid: deps.pid,
-    home: deps.home,
-    kind: job.kind,
-    slot: job.slot,
-    issue: job.issue,
-    label: job.label,
-    since: now,
-    ...(job.follows === true ? { follows: true } : {}),
-  });
 
   const sinceOf = (request: HeavyRequest, now: number): number | undefined => {
     const since = chains.enter(request.sequence, now);
@@ -313,7 +213,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const attempt = (job: HeavyJob, now: number): Op<Turn | undefined> =>
     op('heavy-take')(async (ctx) => {
       try {
-        const found = await ctx.use(attemptTake(lanesOf(job.group), holderOf(job, now)));
+        const found = await ctx.use(attemptTake(lanesOf(job.group), holderOf(deps, job, now)));
         if (found.kind === 'taken') return begin(job, found.taken, now);
         if (found.kind === 'busy') return undefined;
         if (!warned) {
@@ -436,25 +336,6 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       }
     });
 
-  const beatLoop = (taken: LaneTaken): Op<never> =>
-    op('heavy-beat')(async (ctx) => {
-      for (;;) {
-        await clock.sleep(beat, { signal: ctx.signal });
-        await ctx.use(taken.refresh());
-      }
-    });
-
-  const withBeat = <A, E>(taken: LaneTaken, work: Op<A, E>): Op<A, E> => {
-    const beaten = scope<Result<A, E>, E>(async (group) => {
-      group.spawn(beatLoop(taken));
-      return group.spawn(work).done;
-    });
-    return async (given, ctx) => {
-      const outer = await beaten(given, ctx);
-      return outer.kind === 'ok' ? outer.value : outer;
-    };
-  };
-
   const finish = async (
     job: HeavyJob,
     taken: LaneTaken,
@@ -495,7 +376,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       return (
         !hasWaiting(state, group) &&
         busyIn(group) + windows.count(group, clock.now()) < widthOf(group) &&
-        loadIsLow()
+        loadIsLow(rule)
       );
     },
     places: (isLost) => {
@@ -520,7 +401,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         const from = clock.now();
         let result: HeavyResult = 'failed';
         try {
-          const value = await ctx.use(withBeat(turn.taken, work));
+          const value = await ctx.use(withBeat(clock, beat, turn.taken, work));
           result = 'ok';
           return {
             kind: 'ran',
