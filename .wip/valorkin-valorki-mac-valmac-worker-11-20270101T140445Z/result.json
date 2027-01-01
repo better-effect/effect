@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20270101T140445Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Updated the three planned process docs to define public exports from package exports maps and publicExportsOf(root).",
+  "verification": "Issue #3215's approved plan lists only these three process files and requires the publicExportsOf(root) wording now present in each. Linked issue inputs show #1158 and #4014 closed. Pre-edit reports r1-1 and r1-2 exited 0; r1-3 reported 0 files and 0 findings. The current-worktree report r4-1 exited 0 and reports 79 passed, 0 failed across 5 files; Nx served the result from cache. The three overlap searches found no match for planning.md or document-a-new-export.md. The code.md search returned PR #5113; its body describes edits in tools/lint-local, so it does not overlap the planned files. Candidate gates have not run yet.",
+  "change": {
+    "base": "60da31dd5218aa9d7650e017b07f0c530b7fae5d",
+    "message": "docs(process): clarify public export source"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": false, "bodyFile": "bodies/pr.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/common-knowledge/schemas/every-file.md",
+      "ai-sdlc/common-knowledge/schemas/knowledge-file.md",
+      "ai-sdlc/common-knowledge/schemas/responsibility.md"
+    ],
+    "offPath": []
+  }
+}
