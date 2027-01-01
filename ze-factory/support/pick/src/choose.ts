@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   AUTHOR_STATES,
+  baseState,
   BLOCKED_REASON,
   candidates,
   exclusion,
@@ -20,7 +21,16 @@ import {
 import { decideFirst } from './choose-decide.ts';
 import { startedOrder } from './choose-started.ts';
 import type { StartedOrder } from './choose-started.ts';
-import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
+import type {
+  Board,
+  Candidate,
+  Comment,
+  Details,
+  HeldLimits,
+  Pick,
+  PickTrace,
+  Worker,
+} from './model.ts';
 import { approvedHint, approvedOpen, withdrawnAfter } from './approved-open.ts';
 import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
 import { warmDetails } from './choose-warm.ts';
@@ -29,6 +39,8 @@ import { markersOf, newest, pickMarkersOf } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 import {
   sameWorker,
+  contributed,
+  VERDICT_STATES,
   reviewedBefore,
   reviewReason,
   reviewDone,
@@ -130,14 +142,20 @@ function markersAndClaim(
   details: Details,
 ): Op<Read> {
   return op('markers-and-claim')(async (ctx) => {
-    const read = async (fresh: boolean): Promise<readonly Marker[]> =>
-      markersOf(
-        await ctx.use(details.comments(candidate.issue.number, candidate.pull?.number, fresh)),
-      );
+    const read = async (fresh: boolean): Promise<readonly Comment[]> =>
+      ctx.use(details.comments(candidate.issue.number, candidate.pull?.number, fresh));
     const cached = await read(false);
-    const claim = claimState(candidate, cached, board, worker);
-    if (claim !== 'stale' || !claimIsNewest(candidate, cached)) return { markers: cached, claim };
-    const markers = await read(true);
+    const cachedMarkers = markersOf(cached);
+    const review = VERDICT_STATES.includes(baseState(candidate.state));
+    const incomplete = (comments: readonly Comment[]): boolean =>
+      'incomplete' in comments && comments.incomplete === true;
+    if (review && incomplete(cached)) return { markers: cachedMarkers, claim: 'unknown' };
+    const claim = claimState(candidate, cachedMarkers, board, worker);
+    if (claim !== 'stale' || !claimIsNewest(candidate, cachedMarkers))
+      return { markers: cachedMarkers, claim };
+    const comments = await read(true);
+    const markers = markersOf(comments);
+    if (review && incomplete(comments)) return { markers, claim: 'unknown' };
     return { markers, claim: claimState(candidate, markers, board, worker) };
   });
 }
@@ -204,6 +222,24 @@ const DONE_REASON = 'Verdict already recorded after the latest handoff';
 const HELD_REASON = 'Another worker holds the claim';
 const LATE_REASON = 'Repeat reviewer in a late round';
 const PROFILE_REASON = 'Stage outside worker profile';
+
+function claimRefusal(
+  candidate: Candidate,
+  markers: readonly Marker[],
+  claim: string,
+  worker: Worker | undefined,
+): string | undefined {
+  if (VERDICT_STATES.includes(baseState(candidate.state)) && claim === 'unknown')
+    return 'Review history unavailable';
+  if (claim === 'live') return HELD_REASON;
+  if (
+    worker !== undefined &&
+    VERDICT_STATES.includes(baseState(candidate.state)) &&
+    contributed(baseState(candidate.state), markers, worker)
+  )
+    return 'Worker authored this change';
+  return undefined;
+}
 
 function countedVerdicts(
   markers: readonly Marker[],
@@ -293,7 +329,8 @@ function picksOf(
     const blocked = await ctx.use(blockedFor(candidate, details));
     if (blocked !== undefined) return skip(blocked);
     const { markers, claim } = await ctx.use(markersAndClaim(candidate, board, worker, details));
-    if (claim === 'live') return skip(HELD_REASON);
+    const refusal = claimRefusal(candidate, markers, claim, worker);
+    if (refusal !== undefined) return skip(refusal);
     if (claim === 'mine') return [pickFrom(candidate, OWN_HINT)];
     if (await ctx.use(waitsForDecision(candidate, markers, details)))
       return skip('Released pending an open decision');
