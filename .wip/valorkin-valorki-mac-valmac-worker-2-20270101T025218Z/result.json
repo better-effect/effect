@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T025218Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 4 answers the one finding of plan review round 3: the match-edge comment check exempts only the exact text that markCompat writes, attached to its piece. The five failing inputs are CMC-06, MED-22 to MED-25 are new, the Syntax shapes table is added, and the Base is 7e1dc3c28.",
+  "verification": "Read: the issue, all comments, the round 3 verdict, and the named sources in the scratch worktree at 7e1dc3c2. inputs/plan-base-check.txt: exit code 1 on the old Base, four cli files changed by #5858; I read the three sources and the README part around the planned section, and the planned edits fit. inputs/test-report-r1.md, GREEN shape on 7e1dc3c2: codemod-compat-marks 10 cases, 0 failed (criteria 1 and 10, with the five inputs of the verdict); match-edge-shapes 71, 0 failed; match-edge 32, 0 failed; internal-entry 8, 0 failed (criterion 8); report-idempotent-marks 8 and upgrade-benchmark-miss 8, 0 failed; report 1 of 17, upgrade-bundle-size 1 of 2, upgrade-report-spans-note 1 of 14 and compose 2 of 9 failed, all on old expected text that RED edits (criteria 3, 4, 5). inputs/target-runs/r1-2-tools-changed-lint.log on c8f9e999: 3 files, 0 findings. Each criterion has a user scenario, an expected result and its evidence in the plan; criteria 2, 6, 7 and 9 rest on planned cases that are not written yet. Not run: whole lint:test and cli:test with the new check, MED-25, CMK, CMR, changed-lint on the codemod spec, pnpm check.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
