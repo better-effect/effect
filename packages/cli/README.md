@@ -33,6 +33,8 @@ pnpm exec better-effect upgrade
 
 It starts only with a clean git tree, a `package.json`, a lockfile and a Node version that `engines.node` allows. Otherwise it stops with exit code 6 and changes no file.
 
+A project can bring its own package without a flag. When the migrated code imports `zod/mini` and the project already declares `zod`, for example at `^3.25.0`, `upgrade` keeps that range and adds no second copy. The report then has the mode `byo`, and its dependencies section has the line `Bring your own: validator zod ^3.25.0`.
+
 ### `--only <glob>`
 
 The rewrite step changes only the files whose path matches the glob. The path starts at the project root, for example `src/orders/load.ts`. The other steps still work on the whole project: they can change an entry file or repair a type error outside the glob, and the check also reports Effect code there.
