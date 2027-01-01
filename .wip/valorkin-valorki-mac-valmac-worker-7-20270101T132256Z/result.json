@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T132256Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "CHANGES_REQUESTED for #3199 on PR #5960. Three coverage gaps let a wrong implementation pass all 14 committed cases. RED needs to cover changed models for the same worker, the last of multiple plan claimants before VERIFIED, and failed comment reads with nonempty partial history or on refresh.",
+  "verification": "Reviewed the approved issue body, RED READY 46d44fbf05d1b40a1032fba2d2c41189ade36388, the branch diff, the four changed specs and the planned patch. In inputs/test-report.md, both the RED head and its scratch merge with origin/main passed 13 tools-test-groups, 4 pick-board and 57 pick cases. review-history.spec.ts had 11 expected AssertionError failures out of 14 and three passing regressions on each. inputs/failed-logs/53144196773.log identifies precisely PHR-01 through PHR-11 in tools-pick:test and a missing code-review verdict. The director's inputs/test-report-r1.md shows 19 of 22 failed on RED with eight additional rows. inputs/test-report-r1-2.md shows 22 of 22 passed with planned GREEN. inputs/test-report-r1-3.md shows only the eight added cases failed with AssertionError under incorrect model matching, first-claim attribution and incomplete-history handling. These cover criteria 1, 4 and 5 in an existing RED path. The original issue text did not change after plan approval.",
+  "effects": [
+    {"kind": "comment", "on": "pr", "marker": "verdict-changes-requested", "bodyFile": "bodies/verdict.md"},
+    {"kind": "swap-state-label", "from": "red-review", "to": "red", "row": "tests-changes"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
