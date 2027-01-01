@@ -62,6 +62,33 @@ function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
 }
 
+function contributed(state: string, markers: readonly Marker[], worker: Worker): boolean {
+  const author = AUTHOR_MARKERS.get(state);
+  return markers.some(
+    (marker) =>
+      (author !== undefined &&
+        marker.word === author[0] &&
+        sameWorker(marker.fields.get(author[1]), worker)) ||
+      (state === 'red-review' &&
+        marker.word === 'DISPUTE ACCEPTED' &&
+        sameWorker(marker.fields.get('worker'), worker)),
+  );
+}
+
+function claimRefusal(
+  claim: string,
+  candidate: Candidate,
+  markers: readonly Marker[],
+  worker: Worker | undefined,
+): string | undefined {
+  const state = baseState(candidate.state);
+  if (claim === 'unknown' && VERDICT_STATES.includes(state)) return 'Review history unavailable';
+  if (claim === 'live') return HELD_REASON;
+  if (worker !== undefined && contributed(state, markers, worker))
+    return 'Worker authored this change';
+  return undefined;
+}
+
 function isLive(claim: Marker, now: number, worker: Worker | undefined): boolean {
   const end = leaseEndOf({
     leaseUntil: claim.fields.get('lease-until') ?? '',
@@ -142,7 +169,7 @@ function reviewReason(
   const author = AUTHOR_MARKERS.get(state);
   if (author === undefined) return undefined;
   const ready = newest(markers, author[0]);
-  if (sameWorker(ready?.fields.get(author[1]), worker)) return 'Worker authored this change';
+  if (contributed(state, markers, worker)) return 'Worker authored this change';
   const waived =
     worker.sameVendorReviewer === true ||
     (worker.sameVendorAllowed === true && VERDICT_STATES.includes(state));
@@ -267,15 +294,29 @@ function markersAndClaim(
   details: Details,
 ): Op<Read> {
   return op('markers-and-claim')(async (ctx) => {
-    const read = async (fresh: boolean): Promise<readonly Marker[]> =>
-      markersOf(
-        await ctx.use(details.comments(candidate.issue.number, candidate.pull?.number, fresh)),
+    const read = async (
+      fresh: boolean,
+    ): Promise<{ readonly markers: readonly Marker[]; readonly incomplete: boolean }> => {
+      const comments = await ctx.use(
+        details.comments(candidate.issue.number, candidate.pull?.number, fresh),
       );
+      const history = comments as typeof comments & { readonly incomplete?: boolean };
+      return { markers: markersOf(comments), incomplete: history.incomplete === true };
+    };
     const cached = await read(false);
-    const claim = claimState(candidate, cached, board, worker);
-    if (claim !== 'stale' || !claimIsNewest(candidate, cached)) return { markers: cached, claim };
-    const markers = await read(true);
-    return { markers, claim: claimState(candidate, markers, board, worker) };
+    if (cached.incomplete && VERDICT_STATES.includes(baseState(candidate.state)))
+      return { markers: cached.markers, claim: 'unknown' };
+    const { markers: cachedMarkers } = cached;
+    const claim = claimState(candidate, cachedMarkers, board, worker);
+    if (claim !== 'stale' || !claimIsNewest(candidate, cachedMarkers))
+      return { markers: cachedMarkers, claim };
+    const refreshed = await read(true);
+    return {
+      markers: refreshed.markers,
+      claim: refreshed.incomplete
+        ? 'unknown'
+        : claimState(candidate, refreshed.markers, board, worker),
+    };
   });
 }
 
@@ -430,7 +471,8 @@ function picksOf(
     const blocked = await ctx.use(blockedFor(candidate, details));
     if (blocked !== undefined) return skip(blocked);
     const { markers, claim } = await ctx.use(markersAndClaim(candidate, board, worker, details));
-    if (claim === 'live') return skip(HELD_REASON);
+    const refusal = claimRefusal(claim, candidate, markers, worker);
+    if (refusal !== undefined) return skip(refusal);
     if (claim === 'mine') return [pickFrom(candidate, OWN_HINT)];
     if (await ctx.use(waitsForDecision(candidate, markers, details)))
       return skip('Released pending an open decision');
