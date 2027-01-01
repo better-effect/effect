@@ -393,6 +393,11 @@ export const runPlan = (
     const saved = { ...options };
     const acquired = await attempt(async () => acquirePlanWorkspace(saved.cwd, ports, context));
     if (acquired.kind !== 'ok') return copyFailure(signal, causeOf(acquired));
-    await using workspace = acquired.value;
-    return await ctx.use(planInWorkspace(workspace, saved, format, context));
+    const settled = await attempt(async () => {
+      await using workspace = acquired.value;
+      return await ctx.use(planInWorkspace(workspace, saved, format, context));
+    });
+    checkSignal(signal);
+    if (settled.kind !== 'ok') return panic(causeOf(settled));
+    return settled.value;
   });

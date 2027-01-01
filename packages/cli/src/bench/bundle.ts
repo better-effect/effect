@@ -1,4 +1,4 @@
-import { op, panic, settleSync } from '@better-effect/core';
+import { causeOf, op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
@@ -184,9 +184,13 @@ export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
   });
 
 export const manifestBundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
-  op('manifestBundlerEntriesOf')(async (ctx): Promise<readonly string[]> =>
-    Object.values(await ctx.use(manifestEntries(cwd, ports.fs))),
-  );
+  op('manifestBundlerEntriesOf')(async (ctx): Promise<readonly string[]> => {
+    const entries = await attempt(async () => ctx.use(manifestEntries(cwd, ports.fs)));
+    if (entries.kind === 'ok') return Object.values(entries.value);
+    const cause = causeOf(entries);
+    if (cause instanceof BenchError && cause.code === 'entry/missing') return [];
+    return panic(cause);
+  });
 
 export const hasBundlerConfig = (cwd: string, ports: Ports): Op<boolean> =>
   op('hasBundlerConfig')(async (): Promise<boolean> => {
