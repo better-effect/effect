@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { reportProblems, reportedPackages } from '../api-report-inventory.ts';
+import { hasRootExport, rootlessCliReport } from '../api-report-settings.ts';
 import { messageOf } from '@better-effect/tools-test-support/results';
 import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import {
@@ -106,6 +107,17 @@ function field(value: unknown, key: string): unknown {
 
 function keysOf(value: unknown): readonly string[] {
   return isRecordOrArray(value) ? Object.keys(value) : [];
+}
+
+async function cliReportChecks(manifest: string) {
+  const root = tempDir('cli-report-checks');
+  writeTree(root, { 'packages/cli/package.json': manifest });
+  const parsed: unknown = JSON.parse(manifest);
+  return {
+    hasRoot: hasRootExport(parsed),
+    folders: assertOk(await reportedPackages(root)),
+    shortcut: await rootlessCliReport(root, 'cli', 'check'),
+  };
 }
 
 function git(root: string, ...args: readonly string[]): void {
@@ -315,6 +327,63 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
       writeTree(root, { [manifest]: otherLikeCli });
       expect(assertOk(await reportedPackages(root))).toStrictEqual([folder]);
     }
+  });
+
+  it('[AR-3400-1] [regression] a local root export participates and skips the CLI shortcut', async () => {
+    const checks = await cliReportChecks(
+      JSON.stringify({
+        name: '@better-effect/cli',
+        exports: { '.': './index.js' },
+      }),
+    );
+    expect(checks).toStrictEqual({ hasRoot: true, folders: ['cli'], shortcut: undefined });
+  });
+
+  it('[AR-3400-2] [regression] a published root export participates and skips the CLI shortcut', async () => {
+    const checks = await cliReportChecks(
+      JSON.stringify({
+        name: '@better-effect/cli',
+        exports: { './package.json': './package.json' },
+        publishConfig: { exports: { '.': './index.js' } },
+      }),
+    );
+    expect(checks).toStrictEqual({ hasRoot: true, folders: ['cli'], shortcut: undefined });
+  });
+
+  it('[AR-3400-3] [regression] a null root entry counts in either export map', async () => {
+    const local = await cliReportChecks(
+      JSON.stringify({
+        name: '@better-effect/cli',
+        exports: { '.': null },
+      }),
+    );
+    const published = await cliReportChecks(
+      JSON.stringify({
+        name: '@better-effect/cli',
+        exports: { './package.json': './package.json' },
+        publishConfig: { exports: { '.': null } },
+      }),
+    );
+    expect(local).toStrictEqual({ hasRoot: true, folders: ['cli'], shortcut: undefined });
+    expect(published).toStrictEqual({ hasRoot: true, folders: ['cli'], shortcut: undefined });
+  });
+
+  it('[AR-3400-4] [regression] package subpaths without a root leave the CLI shortcut active', async () => {
+    const checks = await cliReportChecks(CLI_ROOTLESS_MANIFEST);
+    expect(checks).toStrictEqual({
+      hasRoot: false,
+      folders: [],
+      shortcut: {
+        kind: 'ok',
+        value: {
+          packageName: '@better-effect/cli',
+          reportPath: 'packages/cli/etc/cli.api.md',
+          status: 'unchanged',
+          diff: [],
+          messages: [],
+        },
+      },
+    });
   });
 
   it('[AR-26] [regression] a rootless CLI package stays out of the report gate (valid)', async () => {
