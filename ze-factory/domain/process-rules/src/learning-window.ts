@@ -14,6 +14,7 @@ interface Started {
   readonly key: string;
   readonly threads: readonly number[];
   readonly report: number | undefined;
+  readonly stamps: readonly string[];
 }
 function marker(c: TrackerComment, revision: string, since: string) {
   const parts = c.body.split(/\r?\n/u);
@@ -29,6 +30,9 @@ function marker(c: TrackerComment, revision: string, since: string) {
     .filter((s) => s.startsWith('Threads '))
     .flatMap((s) => s.slice(8).split(' ').map(Number).filter(Number.isSafeInteger));
   return {
+    stamps: parts
+      .filter((line) => line.startsWith('Targets '))
+      .flatMap((line) => line.slice(8).split(' ')),
     kind: fields[1],
     until,
     key: String(fields[5]),
@@ -65,12 +69,22 @@ function confirmed(
     (c) => c.id === end.report && c.id > begin.id && c.id < end.id && receipt(c, end.key),
   );
 }
+function remember(targets: Map<number, string>, begin: Started | undefined): void {
+  for (const row of begin?.stamps ?? []) {
+    const n = Number(row.split('=')[0]);
+    if (Number.isSafeInteger(n) && n > 0) targets.set(n, row);
+  }
+}
 export function windowOf(
   comments: readonly TrackerComment[],
   revision: string,
   start: string,
   now: number,
-): Window & { readonly reports: ReadonlyMap<string, number> } {
+): Window & {
+  readonly targets: ReadonlyMap<number, string>;
+  readonly reports: ReadonlyMap<string, number>;
+} {
+  const targets = new Map<number, string>();
   const reports = new Map<string, number>();
   let since = start;
   const pending = new Map<string, Started>();
@@ -82,6 +96,7 @@ export function windowOf(
       pending.set(fields.key, fields);
       for (const n of fields.threads) threads.add(n);
     } else if (confirmed(comments, pending.get(fields.key), fields)) {
+      remember(targets, pending.get(fields.key));
       if (fields.report !== undefined) reports.set(fields.key, fields.report);
       since = fields.until;
 
@@ -92,6 +107,7 @@ export function windowOf(
     since,
     until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
     threads,
+    targets,
     reports,
     pending: pending.size > 0,
   };

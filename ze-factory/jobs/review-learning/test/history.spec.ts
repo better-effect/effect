@@ -1,3 +1,5 @@
+import type { ChangeFeedPort } from '@better-effect/zf-ports';
+import { ok } from '@better-effect/kernel';
 import { inWindow, earlierOrders } from '../src/selection.ts';
 import { learningWindowOf as windowOf } from '@better-effect/zf-process-rules';
 import { describe, it, expect } from '@rstest/core';
@@ -205,5 +207,64 @@ describe('selecting historical evidence', () => {
         evidenceOf([first], SAMPLE_REPOSITORY),
       ),
     ).toEqual([order]);
+  });
+});
+
+describe('target-only changes', () => {
+  it('revisits a closed target with no new comments once and then sleeps', async () => {
+    const kit = jobPortsKit({
+      job: 'review-learning',
+      options: { since: isoOf(SAMPLE_TIME - 120000), tracking: 5, prompts: ['author.md'] },
+      issues: [sampleIssue({ number: 5 })],
+      comments: { 3: [first] },
+    });
+    const { ports, pass, tracker } = kit;
+    let closed = false;
+    const git = fakeGit({
+      files: { [`${ports.state().baseRef}:${ports.setup.config.processFolder}/author.md`]: 'old' },
+    });
+    const changes: ChangeFeedPort = {
+      itemsSince: () => async () => Promise.resolve(ok({ rows: [], whole: true })),
+      newestEvents: () => async () => Promise.resolve(ok({ ids: [], edges: [] })),
+      threadStates: (numbers) => async () =>
+        Promise.resolve(
+          ok(
+            numbers.map((number) => ({
+              number,
+              kind: number === 17 ? ('Issue' as const) : ('PullRequest' as const),
+              state: closed && number === 17 ? ('CLOSED' as const) : ('OPEN' as const),
+              updatedAt: before,
+            })),
+          ),
+        ),
+    };
+    const prepare = async (seconds: number) =>
+      reviewLearningJob.prepare(
+        { ...ports, git, tracker: { ...ports.tracker, changes } },
+        { ...pass, startedAt: pass.startedAt + seconds * 1000 },
+      )({});
+    const report = async () => {
+      const header =
+        tracker
+          .commentsOf(5)
+          .filter((c) => c.body.startsWith('LEARNING WINDOW '))
+          .at(-1)
+          ?.body.split('\n')[0] ?? '';
+      await tracker.postComment(
+        5,
+        `LEARNING REPORT ${String(header.split(' ').at(-1))}\nEvidence: reviewed historical targets`,
+      )({});
+    };
+    const seed = await prepare(0);
+    expect(JSON.stringify(seed)).toContain('1 confirmed issue targets, 1 pull references');
+    await report();
+    expect(await prepare(0)).toMatchObject({ value: { kind: 'done' } });
+    expect(await prepare(1)).toMatchObject({ value: { kind: 'done' } });
+    closed = true;
+    await kit.clock.advance(2000);
+    expect(await prepare(2)).toMatchObject({ value: { kind: 'ask-model' } });
+    await report();
+    expect(await prepare(2)).toMatchObject({ value: { kind: 'done' } });
+    expect(await prepare(3)).toMatchObject({ value: { kind: 'done' } });
   });
 });
