@@ -193,3 +193,25 @@ describe('question routing eligibility', () => {
     expect(r.items.map((item) => item['number'])).toEqual([2, 3, 4]);
   });
 });
+
+it('reserves reopened decisions, previously settled questions and body-only owner requests at quorum', async () => {
+  const w = modelWorld({
+    issues: [
+      decide(1),
+      decide(2),
+      decide(3, { body: 'NEEDS-HUMAN: this waits for Q46 on #9' }),
+      decide(4, { body: 'READY FOR OWNER MERGE sha=abc' }),
+      decide(5),
+    ],
+    reopened: [1],
+    comments: {
+      2: [
+        ask(),
+        comment(3, 'SETTLED by DL-1: Q46 is done.', 7),
+        comment(4, 'CORRECTION: Q46 stays open', 6),
+      ],
+    },
+  });
+  expect((await w.run()).items).toMatchObject([{ number: 5, kind: 'quorum' }]);
+  expect((await w.run()).items).toStrictEqual([]);
+});

@@ -35,6 +35,7 @@ export const decide = (n = 1, over: Partial<BoardIssue> = {}): BoardIssue =>
   wait(n, { labels: ['kind:decision', 'stage:decide'], createdAt: ago(24), ...over });
 
 interface Setup {
+  readonly reopened?: readonly number[];
   readonly issues?: readonly BoardIssue[];
   readonly comments?: Readonly<Record<number, readonly TrackerComment[]>>;
   readonly rights?: readonly string[];
@@ -94,6 +95,7 @@ export function modelWorld(over: Setup = {}): ModelWorld {
   const tracker = fakeTracker(
     {
       login: 'octo',
+      reopened: [...(over.reopened ?? [])],
       repository: SAMPLE_REPOSITORY,
       comments,
       labelTimes,
