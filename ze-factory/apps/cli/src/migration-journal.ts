@@ -28,6 +28,25 @@ interface Progress {
 const PLAN = 'changes.ndjson';
 const CURSOR = 'progress.json';
 
+function bindResolutions(j: Journal) {
+  return op<{ errors: ContributeExit }>('migration-resolutions')(async (ctx) => {
+    if (j.policy.resolutions === undefined) return;
+    const name = 'resolved.md';
+    const old = await ctx.use(mapError(j.files.read(j.dir, name), toExit));
+    const text = [...j.policy.resolutions]
+      .map(
+        ([id, row]) =>
+          `- #${String(id)} ${row.fingerprint} ${row.labels.join(' ')} | ${row.reason}`,
+      )
+      .join('\n');
+    if (old === undefined) await ctx.use(mapError(j.files.write(j.dir, name, text), toExit));
+    else if (old !== text)
+      return ctx.fail(
+        migrationFailure('Reviewed resolutions changed. Use a new name for a separate migration.'),
+      );
+  });
+}
+
 function editsOf(row: MigrationRow): Edit[] {
   const labels = new Set(row.before);
   const added = new Set(row.add);
@@ -90,6 +109,7 @@ function edits(j: Journal, undo: boolean) {
       const rows = await ctx.use(preview(j.policy, j.out));
       if (!rows.every((row) => permitted(j, row, false)))
         return ctx.fail(migrationFailure('Unrecognized migration edit. No changes written.'));
+      await ctx.use(bindResolutions(j));
       await ctx.use(
         mapError(
           j.files.write(j.dir, PLAN, rows.map((row) => JSON.stringify(row)).join('\n')),
@@ -98,6 +118,7 @@ function edits(j: Journal, undo: boolean) {
       );
       return rows.flatMap(editsOf);
     }
+    if (!undo) await ctx.use(bindResolutions(j));
     const result: Edit[] = [];
     for (const line of old.split('\n').filter(Boolean)) {
       const row = rowOf(line);

@@ -46,7 +46,7 @@ function command(runtime: MainRuntime): Op<number, ContributeExit> {
     }
     if (isMigration(mode)) {
       const { migrateLabels } = await import('./label-migration.ts');
-      return ctx.use(migrateLabels(flags, runtime, mode));
+      return ctx.use(migrateLabels(flags, runtime, mode, parsed.value.resolutions));
     }
     const request = { ...parsed.value, mode };
     if (mode !== 'start') {

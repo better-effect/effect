@@ -133,11 +133,27 @@ The runner reads the team state before it writes a job order, and it writes it t
 
 Use `pnpm contribute --migrate-labels` to preview the open issue inventory. This command only reads GitHub and prints the proposed additions, removals and issues left for triage. The runner leaves claims, assignments, owner and batch holds, tracking records, decisions, dependencies and parent links alone. It leaves work beyond planning alone. Unknown flags are preserved.
 
-A matching title prefix, a folder scope and an established origin are required. The runner also recognizes explicit test coverage, title maintenance and dead-code removal requests. For historical review follow-ups it checks the trusted author, the review stage and the filing reference on the linked source. Non-defect follow-ups move from P2 to P3. Higher priorities and existing origins stay in place. Resolve ambiguous items through triage. Check possible plan notes against the source before deciding whether any separate work is needed.
+A matching title prefix, a folder scope and an established origin are required. The runner also recognizes explicit test coverage, title maintenance and dead-code removal requests. For historical review follow-ups it checks the trusted author, the review stage and the filing reference on the linked source. Non-defect follow-ups move from P2 to P3. Higher priorities and existing origins stay in place. The preview prints an issue number and fingerprint for ambiguous legacy issues, including work at `stage:plan`. Earlier issues do not enter new-work classification. Check possible plan notes against the source before deciding whether any separate work is needed.
 
 Only after separate owner authorization, sync the catalog and run `pnpm contribute --apply-label-migration` as a configured maintainer. The first apply reads the inventory again and freezes the eligible changes in `label-migration/<owner>/<repository>/changes.ndjson` under the director home. Keep this journal and `progress.json` together. The catalog names the labels the migration can replace. Each edit checks the current issue and claims, saves the intended step atomically, modifies one label and verifies the result. A conflicting change stops the migration.
 
 Repeat the apply command from the same home to resume after an interruption or rate limit. A completed apply does nothing on a second invocation. To reverse the changes with owner authorization, keep the old labels available and run `pnpm contribute --undo-label-migration` from that home. Undo reconciles the last interrupted write and steps backward through the applied changes. Repeat undo if interrupted. An undone migration cannot be applied again from that journal.
+
+#### Resolve ambiguous legacy issues
+
+Use this optional path only for unresolved issues from the read-only preview. Inspect the original discovery and the intended files. For example, a plan review cited as supporting evidence does not establish where a defect was discovered. Include only issues you have resolved in a Markdown file such as `label-migration/better-effect/effect/round-2.md` under the director home. Replace the placeholder with the fingerprint from the preview.
+
+```md
+# Reviewed issues
+
+- #3781 <fingerprint> type:fix from:plan scope:lint priority:P2 | The answer on #1273 records discovery while planning.
+```
+
+Supply one complete set of type, origin, folder scopes and priority per line, followed by a reason. Keep existing origins, types, current scopes and elevated priorities. Only configured legacy scopes and the documented priority replacement may be removed. Claims, assignments, owner holds and later workflow stages remain protected. A changed fingerprint, duplicate issue, invalid label or issue that no longer needs resolution stops the named run.
+
+1. Preview only these entries with `pnpm contribute --migrate-labels --resolutions round-2`.
+2. After owner authorization, apply or resume with `pnpm contribute --apply-label-migration --resolutions round-2`. The first run freezes the reviewed list in `resolutions-round-2/resolved.md` alongside its own journal. Reuse the same list on retry.
+3. For a later independent set, use a new name. Undo a named set with `pnpm contribute --undo-label-migration --resolutions round-2`. It reads the saved journal and does not need the input Markdown. Routine migration commands without a name use their original journal.
 
 ## The main-care job
 

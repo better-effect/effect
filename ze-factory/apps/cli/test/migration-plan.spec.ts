@@ -44,6 +44,17 @@ describe('migration of open issue labels', () => {
       { labels: [...issue.labels, 'from:red'] },
       { title: 'test(core): revisit cases' },
       { title: 'docs(tools): clarify rules' },
+      {
+        body: 'Follow-up of the plan review of #123. The planner writes the file list after the decision.',
+      },
+      { body: 'Follow-up of the code review of #123. The plan verdict of #123 noted this.' },
+      { body: 'Found while planning #1273. This follow-up compares a plan review of #1273.' },
+      {
+        body: 'Follow-up from the plan review of #3983.\n## 🛠️ How\nClarify `ai-sdlc/responsibilities/green/commit-generator-output.md:11-12` and refer to `ze-factory/apps/cli/src/cli-config.ts:168-172`.',
+      },
+      {
+        body: 'Follow-up from the code review of #1238. Items 2 and 3 were named in its plan review.',
+      },
       { title: 'docs(wire): correct Wiring plan checks and criteria' },
       { body: 'Acceptance criteria of #82. Follow-up from the plan review of #82.' },
     ])

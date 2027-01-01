@@ -13,27 +13,44 @@ import { isAlive, NO_SCRATCH } from './main-runtime.ts';
 import type { MainRuntime } from './main-runtime.ts';
 import { toExit } from './main-wiring.ts';
 import { migrationFailure, preview } from './migration-github.ts';
+import { parseResolutions } from './migration-resolutions.ts';
 import { replayMigration } from './migration-journal.ts';
 
 type Mode = 'migrate-labels' | 'apply-label-migration' | 'undo-label-migration';
+
+function scopeOf(flags: Flags, runtime: MainRuntime, mode: Mode, name: string | undefined) {
+  return op<{ errors: ContributeExit }>('migration-scope')(async (ctx) => {
+    const policy = await ctx.use(labelSource(flags, runtime));
+    const root = path.join(homeOf(process.env, homedir()), 'label-migration', policy.repository);
+    if (name === undefined) return { policy, root, dir: root };
+    const dir = path.join(root, `resolutions-${name}`);
+    if (mode === 'undo-label-migration') return { policy, root, dir };
+    const file = path.join(root, `${name}.md`);
+    const text = await ctx.use(mapError(runtime.ownFiles.readText(file), toExit));
+    const resolutions = parseResolutions(text ?? '');
+    if (!resolutions)
+      return ctx.fail(migrationFailure(`Missing or invalid resolution list in ${file}`));
+    return { policy: { ...policy, resolutions }, root, dir };
+  });
+}
 
 export function migrateLabels(
   flags: Flags,
   runtime: MainRuntime,
   mode: Mode,
+  name?: string,
 ): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('migrate-labels')(async (ctx) => {
-    const policy = await ctx.use(labelSource(flags, runtime));
+    const { policy, dir, root } = await ctx.use(scopeOf(flags, runtime, mode, name));
     const out = runtime.terminal.out;
     if (mode === 'migrate-labels') {
       await ctx.use(preview(policy, out));
       return 0;
     }
     const user = await ctx.use(maintainer(policy.maintainers));
-    const dir = path.join(homeOf(process.env, homedir()), 'label-migration', policy.repository);
     const files = directorFiles({
-      home: dir,
-      commonDir: dir,
+      home: root,
+      commonDir: root,
       scratchFolder: NO_SCRATCH,
       pid: process.pid,
       isAlive,

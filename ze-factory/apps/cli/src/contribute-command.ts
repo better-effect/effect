@@ -10,6 +10,7 @@ import type { Tool } from './tool-names.ts';
 
 interface Command {
   readonly mode: (typeof MODES)[keyof typeof MODES] | 'start';
+  readonly resolutions?: string;
   readonly targets: readonly Tool[];
   readonly flags: Flags;
 }
@@ -51,6 +52,7 @@ function maintenance(
       strict: true,
       options: {
         config: { type: 'string' },
+        resolutions: { type: 'string', multiple: true },
         'migrate-labels': { type: 'boolean' },
         'apply-label-migration': { type: 'boolean' },
         'undo-label-migration': { type: 'boolean' },
@@ -76,7 +78,24 @@ function maintenance(
   if (selected.kind !== 'ok') return selected;
   const parsed = parseFlags(values.config === undefined ? [] : [`--config=${values.config}`]);
   if (parsed.kind !== 'ok') return parsed;
-  return ok({ mode: MODES[mode], targets: selected.value, flags: parsed.value });
+  const command = { mode: MODES[mode], targets: selected.value, flags: parsed.value };
+  return resolvedCommand(command, values.resolutions);
+}
+
+function resolvedCommand(
+  command: Command,
+  names: readonly string[] | undefined,
+): OpResult<Command, UsageError> {
+  if (names === undefined) return ok(command);
+  const name = names[0];
+  const migration = ['migrate-labels', 'apply-label-migration', 'undo-label-migration'].includes(
+    command.mode,
+  );
+  if (!migration || names.length !== 1 || name === undefined || !/^[a-z0-9][a-z0-9-]*$/u.test(name))
+    return refuse(
+      'choose one migration resolution name using lowercase letters, digits and hyphens',
+    );
+  return ok({ ...command, resolutions: name });
 }
 
 function toolsOf(list: string | undefined): OpResult<readonly Tool[], UsageError> {

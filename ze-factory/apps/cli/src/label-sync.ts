@@ -3,7 +3,7 @@ import { mapError } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ghCall } from '@better-effect/tools-pick';
-import { labelCatalog, labelDrift } from '@better-effect/zf-process-rules';
+import { classifyFrom, labelCatalog, labelDrift } from '@better-effect/zf-process-rules';
 import type { LabelChange, RemoteLabel } from '@better-effect/zf-process-rules';
 import type { Flags } from '@better-effect/zf-model';
 import { repositoryOf } from '@better-effect/zf-eligibility';
@@ -54,6 +54,7 @@ function authors(acts: Readonly<Record<string, string>> = {}) {
 }
 
 export interface LabelSource {
+  readonly classifyFrom?: number | undefined;
   readonly repository: string;
   readonly endpoint: string;
   readonly catalog: ReturnType<typeof labelCatalog>;
@@ -78,6 +79,7 @@ export function labelSource(flags: Flags, runtime: MainRuntime): Op<LabelSource,
     const endpoint = `repos/${repository}/labels`;
     return {
       repository,
+      classifyFrom: classifyFrom(config.jobOptions?.['triage']),
       catalog,
       endpoint,
       replacements: replacements(text),

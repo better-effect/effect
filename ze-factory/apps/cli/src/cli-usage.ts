@@ -12,6 +12,7 @@ export const USAGE: string = Object.freeze(
     '  Omit tools for the full inventory or list names separated by commas, e.g. hc,codex.',
     `  Tools: ${TOOLS.join(', ')}`,
     '',
+    '  --resolutions <name>         target a named set of reviewed ambiguous issues for preview, apply or undo',
     '  --migrate-labels              preview issue label migration without writes',
     '  --apply-label-migration       apply or resume the owner-approved migration',
     '  --undo-label-migration        undo the journaled issue label changes',

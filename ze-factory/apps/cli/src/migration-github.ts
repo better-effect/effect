@@ -1,5 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import { op } from '@better-effect/kernel';
+import { fingerprint, resolvedRow, sameResolution } from './migration-resolutions.ts';
 import { recordOfJSON } from '@better-effect/tools-io';
 import { request } from './label-sync.ts';
 import { ContributeExit } from './exit-report.ts';
@@ -7,7 +8,7 @@ import { evidence, available, reviewSource, migrationRow, parseIssue } from './m
 import type { MigrationPolicy, MigrationRow, OpenIssue } from './migration-plan.ts';
 
 const ISSUE =
-  'select(.pull_request == null) | {number,title,body:(.body // ""),labels:[.labels[].name],author:.user.login,available:(.state=="open" and (.assignees | length)==0)} | @json';
+  'select(.pull_request == null) | {number,title,body:(.body // ""),labels:[.labels[].name],author:.user.login,createdAt:.created_at,available:(.state=="open" and (.assignees | length)==0)} | @json';
 const REFS = '.[] | .ref';
 
 export function migrationFailure(line: string): ContributeExit {
@@ -76,6 +77,7 @@ function corroborated(
   cache: References,
 ) {
   return op<{ errors: ContributeExit }>('migration-source')(async (ctx) => {
+    if (policy.resolutions !== undefined) return sameResolution(policy, issue, row);
     if (!row.add.some((name) => name.startsWith('from:') || name === 'priority:P3')) return true;
     const source = reviewSource(policy, issue);
     if (!source) return false;
@@ -83,28 +85,78 @@ function corroborated(
   });
 }
 
+function issueRows(policy: MigrationPolicy) {
+  return op<{ errors: ContributeExit }>('migration-inventory')(async (ctx) => {
+    if (policy.resolutions !== undefined) {
+      const lines: string[] = [];
+      for (const number of policy.resolutions.keys()) {
+        const raw = await ctx.use(
+          request([`repos/${policy.repository}/issues/${String(number)}`, '--jq', ISSUE]),
+        );
+        const issue = parseIssue(raw);
+        if (issue?.number !== number)
+          return ctx.fail(migrationFailure(`Missing issue #${String(number)}`));
+        lines.push(raw);
+      }
+      return lines;
+    }
+    const path = `repos/${policy.repository}/issues?state=open&per_page=100&sort=created&direction=asc`;
+    const lines = await ctx.use(request(['--paginate', path, '--jq', `.[] | ${ISSUE}`]));
+    return lines.split('\n').filter(Boolean);
+  });
+}
+
+function proposed(
+  policy: MigrationPolicy,
+  issue: OpenIssue,
+  claimed: ReadonlySet<number>,
+  cache: References,
+) {
+  return op<{ errors: ContributeExit }>('migration-proposal')(
+    async (ctx): Promise<MigrationRow | 'held' | 'unchanged' | 'ambiguous'> => {
+      const row = claimed.has(issue.number) ? 'held' : migrationRow(policy, issue);
+      const result =
+        typeof row === 'string' ||
+        (await ctx.use(corroborated({ ...policy, resolutions: undefined }, issue, row, cache)))
+          ? row
+          : 'ambiguous';
+      if (policy.resolutions === undefined) return result;
+      const target = result === 'ambiguous' ? resolvedRow(policy, issue) : undefined;
+      if (!target)
+        return ctx.fail(
+          migrationFailure(
+            `#${String(issue.number)} must be ambiguous, unchanged since preview, eligible and correctly classified`,
+          ),
+        );
+      return target;
+    },
+  );
+}
+
 export function preview(
   policy: MigrationPolicy,
   out: (line: string) => void,
 ): Op<readonly MigrationRow[], ContributeExit> {
   return op<{ errors: ContributeExit }>('migration-preview')(async (ctx) => {
-    const path = `repos/${policy.repository}/issues?state=open&per_page=100&sort=created&direction=asc`;
-    const lines = await ctx.use(request(['--paginate', path, '--jq', `.[] | ${ISSUE}`]));
+    const lines = await ctx.use(issueRows(policy));
     const claimed = await ctx.use(claims(policy.repository));
     const rows: MigrationRow[] = [];
     const seen = new Set<number>();
     const cache: References = new Map();
-    for (const line of lines.split('\n').filter(Boolean)) {
+    for (const line of lines) {
       const issue = parseIssue(line);
       if (!issue || seen.has(issue.number))
         return ctx.fail(migrationFailure('Unreadable or duplicate issue in migration inventory'));
       seen.add(issue.number);
-      const row = claimed.has(issue.number) ? 'held' : migrationRow(policy, issue);
-      if (typeof row === 'string') out(`#${String(issue.number)} ${row}`);
-      else if (await ctx.use(corroborated(policy, issue, row, cache))) {
+      const row = await ctx.use(proposed(policy, issue, claimed, cache));
+      if (typeof row === 'string')
+        out(
+          `#${String(issue.number)} ${row}${row === 'ambiguous' ? ` ${fingerprint(issue)}` : ''}`,
+        );
+      else {
         out(`#${String(row.number)} add [${row.add.join(', ')}] remove [${row.remove.join(', ')}]`);
         rows.push(row);
-      } else out(`#${String(issue.number)} ambiguous source`);
+      }
     }
     out(
       `${String(rows.length)} changes across ${String(seen.size)} open issues in ${policy.repository}`,

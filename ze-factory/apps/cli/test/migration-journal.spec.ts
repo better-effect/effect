@@ -5,6 +5,7 @@ import { fakeFiles } from '@better-effect/zf-testkit';
 import { labelCatalog } from '@better-effect/zf-process-rules';
 import { request } from '../src/label-sync.ts';
 import { migrationFailure, preview } from '../src/migration-github.ts';
+import { fingerprint, parseResolutions } from '../src/migration-resolutions.ts';
 import { replayMigration } from '../src/migration-journal.ts';
 
 rs.mock('../src/label-sync.ts', () => ({ request: rs.fn() }));
@@ -68,6 +69,46 @@ function fixture(person = false) {
 }
 
 describe('one-time issue migration', () => {
+  it('targets a reviewed staged ambiguity in an isolated journal and undoes it after a lost response', async () => {
+    const { journal, flags, writes, labels, local } = fixture();
+    labels.add('stage:plan');
+    const before = [...labels];
+    const digest = fingerprint({ ...issue, labels: before });
+    const line = `- #77 ${digest} from:plan type:docs scope:factory priority:P2 | Discovery recorded in #70`;
+    const resolutions = parseResolutions(line);
+    expect(resolutions?.size).toBe(1);
+    expect(parseResolutions(`${line}\n${line}`)).toBeUndefined();
+    expect(parseResolutions(line.replace('type:docs', 'stage:green'))).toBeUndefined();
+    const reviewed = { ...journal, policy: { ...policy, resolutions } };
+    const apply = async () => run(replayMigration(reviewed, false));
+    expect((await apply()).kind).toBe('failure');
+    flags.confirmed = false;
+    flags.claimed = true;
+    expect((await apply()).kind).toBe('failure');
+    flags.claimed = false;
+    labels.add('changed');
+    expect((await apply()).kind).toBe('failure');
+    labels.delete('changed');
+    expect(writes).toEqual([]);
+    flags.lost = true;
+    expect((await apply()).kind).toBe('failure');
+    flags.lost = false;
+    expect((await apply()).kind).toBe('ok');
+    expect((await apply()).kind).toBe('ok');
+    expect(labels.has('stage:plan')).toBe(true);
+    expect(labels.has('from:plan')).toBe(true);
+    expect(local.runFiles()['/home/resolved.md']).toBe(line);
+    const changed = parseResolutions(line.replace('from:plan ', 'from:red '));
+    expect(
+      (
+        await run(
+          replayMigration({ ...journal, policy: { ...policy, resolutions: changed } }, false),
+        )
+      ).kind,
+    ).toBe('failure');
+    expect((await run(replayMigration(journal, true))).kind).toBe('ok');
+    expect(labels).toEqual(new Set(before));
+  });
   it('only previews confirmed sources without local or remote writes', async () => {
     const { journal, flags, writes, local } = fixture();
     const dry = async () => run(preview(policy, journal.out));
