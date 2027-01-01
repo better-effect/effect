@@ -91,6 +91,7 @@ export interface UpgradeOptions {
   readonly importStyle: ImportStyle;
   readonly allowNodeMismatch: boolean;
   readonly nodeVersion?: string;
+  readonly plan?: 'text' | 'json';
   readonly polish?: UpgradePolish;
   readonly polishUnavailable?: string;
   readonly stages?: Partial<UpgradeStages>;
@@ -136,12 +137,17 @@ async function recordedAbort(run: Run, reason: unknown): Promise<Result<void, ne
   return runOp(op('recordedAbort')(async () => promised(recordAbort)(run, reason)));
 }
 
-export const upgrade = (
+export interface UpgradeOutcome {
+  readonly exitCode: ExitCode;
+  readonly failure: string | undefined;
+}
+
+const runUpgrade = (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
-): Op<ExitCode> =>
-  op('upgrade')(async (ctx): Promise<ExitCode> => {
+): Op<UpgradeOutcome> =>
+  op('runUpgrade')(async (ctx): Promise<UpgradeOutcome> => {
     const signal = context?.signal;
     checkSignal(signal);
     const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
@@ -156,5 +162,25 @@ export const upgrade = (
       await recordedAbort(run, reason);
       return panic(reason);
     }
-    return finished.kind === 'ok' ? finished.value : panic(causeOf(finished));
+    return finished.kind === 'ok'
+      ? { exitCode: finished.value, failure: run.failure }
+      : panic(causeOf(finished));
   });
+
+export const upgradeOutcome = (
+  options: UpgradeOptions,
+  ports: Ports,
+  context?: RunContext,
+): Op<UpgradeOutcome> =>
+  op('upgradeOutcome')(async (ctx): Promise<UpgradeOutcome> =>
+    ctx.use(runUpgrade(options, ports, context)),
+  );
+
+export const upgrade = (
+  options: UpgradeOptions,
+  ports: Ports,
+  context?: RunContext,
+): Op<ExitCode> =>
+  op('upgrade')(
+    async (ctx): Promise<ExitCode> => (await ctx.use(runUpgrade(options, ports, context))).exitCode,
+  );
