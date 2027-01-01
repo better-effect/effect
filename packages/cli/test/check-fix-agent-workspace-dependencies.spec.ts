@@ -10,7 +10,6 @@ import {
   ROOT_PACKAGE,
   driveIn,
   expectUntouched,
-  failingLink,
   packageIn,
   stoppedLines,
 } from './support/fix-agent-workspace-fixtures.ts';
