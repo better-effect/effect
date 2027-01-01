@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T002701Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved in round 4 at 68e223fc. The six critical findings of round 3 are fixed. Only WF-07, WF-08 and IK-08 fail, and they pass with the planned generator edit. Three findings that are not critical go into one follow-up issue. The cause of the red CI check Gates is not known: its log was not available.",
+  "verification": "Read: the diff of every changed test file and fixture, inputs/test-report.md, inputs/test-report-r1.md, and the cli:test and lint:test logs. At 68e223fc and on the merge with main only WF-07, WF-08 and IK-08 fail, each an AssertionError that receives an empty map. At bff9095b, with no GREEN commit, the cases with a changed import fail on the old import. With the planned generator edit on the merge with main: wire 13, CLI kit 14, named-error 30, shapes 7, scope 5, parity 15, all pass. Full lint suite: 18,430 of 18,430. Full CLI suite without the edit: 2,966 of 2,970, the three expected failures and a 5000 ms timeout of SSE-03, a spec that the branch does not change.\n\nScenario, expected result, evidence:\nAC1 an effect-only file is migrated: kit subpaths, no root. KI-376-2, T-3744, CRND-01/02, parity.\nAC2 the option packages: separate packages. KI-02.\nAC3 every gate passes: open until GREEN. The log of the failed Gates check was not available.\nAC4 a file with one style gets a new import: it keeps its style. KI-03, KI-376-4, IK-376-1 to IK-376-4.\nAC5 each written subpath is a kit export. KI-05, IK-01.\nAC6 kit files give the same lint, repair and fix results. WF-07, WF-08, IK-08 (fail before GREEN), KI-07 to KI-10, IK-06, IK-07.\nAC7 upgrade with no flags adds the kit and each separate package still imported. IK-03, upgrade-args, the real pipeline.\nAC8 an explicit packages style keeps its output. IK-02, IK-09, KI-02.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "frozen-spec-cleanup",
+      "title": "test(lint): unique KI-07 id, regression tags and one helper name in the kit import specs",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 376
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
