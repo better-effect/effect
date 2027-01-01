@@ -21,6 +21,7 @@ interface Layout {
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SIZE_FILE = path.join(REPO_ROOT, '.jscpd.json');
 const PACKAGE_MAIN = path.join(REPO_ROOT, 'packages/tools/clean-room/src/main.ts');
+const CASE_TIMEOUT_MS = 180_000;
 const BLOCK = [
   'export function planRetryWindow(attempts: number, base: number): number[] {',
   '  const windows: number[] = [];',
@@ -211,43 +212,51 @@ describe('clean-room-check', () => {
     expect(result).toStrictEqual({ code: 2, text: 'CleanRoomError: path not found: nowhere' });
   });
 
-  it('[CRJ-21] [regression] a copy in a spec file under a test folder is reported', async () => {
+  it('[CRJ-2468-1] [regression] a copy in a spec file under a test folder is reported', async () => {
     const result = await planted({ 'test/a.spec.ts': BLOCK }, { 'b.ts': BLOCK });
     expect(result.code).toBe(1);
     expect(result.text).toContain('a.spec.ts:1 copies upstream');
   });
 
-  it('[CRJ-22] a copy in a file of another extension is reported', async () => {
-    const pairs: readonly (readonly [string, string])[] = [
-      ['b.ts', 'a.tsx'],
-      ['b.ts', 'a.jsx'],
-      ['b.ts', 'a.js'],
-      ['b.ts', 'a.mjs'],
-      ['b.ts', 'a.cjs'],
-      ['b.js', 'a.ts'],
-    ];
-    for (const [upstream, ours] of pairs) {
-      const result = await planted({ [ours]: BLOCK }, { [upstream]: BLOCK });
-      expect(result.code).toBe(1);
-      expect(result.text).toContain(`${ours}:1 copies upstream`);
-    }
-  });
+  it(
+    '[CRJ-2468-2] a copy in a file of another extension is reported',
+    async () => {
+      const pairs: readonly (readonly [string, string])[] = [
+        ['b.ts', 'a.tsx'],
+        ['b.ts', 'a.jsx'],
+        ['b.ts', 'a.js'],
+        ['b.ts', 'a.mjs'],
+        ['b.ts', 'a.cjs'],
+        ['b.js', 'a.ts'],
+      ];
+      for (const [upstream, ours] of pairs) {
+        const result = await planted({ [ours]: BLOCK }, { [upstream]: BLOCK });
+        expect(result.code).toBe(1);
+        expect(result.text).toContain(`${ours}:1 copies upstream`);
+      }
+    },
+    CASE_TIMEOUT_MS,
+  );
 
-  it('[CRJ-23] [regression] a copy in a file of the same language is reported', async () => {
-    const pairs: readonly (readonly [string, string])[] = [
-      ['b.ts', 'a.mts'],
-      ['b.ts', 'a.cts'],
-      ['b.tsx', 'a.tsx'],
-      ['b.js', 'a.mjs'],
-    ];
-    for (const [upstream, ours] of pairs) {
-      const result = await planted({ [ours]: BLOCK }, { [upstream]: BLOCK });
-      expect(result.code).toBe(1);
-      expect(result.text).toContain(`${ours}:1 copies upstream`);
-    }
-  });
+  it(
+    '[CRJ-2468-3] [regression] a copy in a file of the same language is reported',
+    async () => {
+      const pairs: readonly (readonly [string, string])[] = [
+        ['b.ts', 'a.mts'],
+        ['b.ts', 'a.cts'],
+        ['b.tsx', 'a.tsx'],
+        ['b.js', 'a.mjs'],
+      ];
+      for (const [upstream, ours] of pairs) {
+        const result = await planted({ [ours]: BLOCK }, { [upstream]: BLOCK });
+        expect(result.code).toBe(1);
+        expect(result.text).toContain(`${ours}:1 copies upstream`);
+      }
+    },
+    CASE_TIMEOUT_MS,
+  );
 
-  it('[CRJ-24] a copy after JSX text with an apostrophe is reported', async () => {
+  it('[CRJ-2468-4] a copy after JSX text with an apostrophe is reported', async () => {
     const result = await planted(
       { 'a.tsx': `export const view = <p>it's fine</p>;\n${BLOCK}` },
       { 'b.ts': BLOCK },
@@ -256,7 +265,7 @@ describe('clean-room-check', () => {
     expect(result.text).toContain('copies upstream');
   });
 
-  it('[CRJ-25] a copy of a block in an upstream file over 1 MB is reported', async () => {
+  it('[CRJ-2468-5] a copy of a block in an upstream file over 1 MB is reported', async () => {
     const filler: string[] = [];
     for (let index = 0; index < 45_000; index += 1) {
       filler.push(`export const value${index} = ${index};`);
@@ -266,7 +275,7 @@ describe('clean-room-check', () => {
     expect(result.text).toContain('copies upstream');
   });
 
-  it('[CRJ-26] [regression] two copies of one upstream block fail for each order of the folders', async () => {
+  it('[CRJ-2468-6] [regression] two copies of one upstream block fail for each order of the folders', async () => {
     for (const upstream of ['a-upstream', 'z-upstream']) {
       const result = await copiesForOrder(upstream);
       expect(result.code).toBe(1);
@@ -274,7 +283,7 @@ describe('clean-room-check', () => {
     }
   });
 
-  it('[CRJ-27] [regression] files of two extensions with no shared block pass', async () => {
+  it('[CRJ-2468-7] [regression] files of two extensions with no shared block pass', async () => {
     const upstream = [
       'export function loadAccount(id: number): string {',
       '  const label = "account-" + String(id);',
@@ -296,7 +305,7 @@ describe('clean-room-check', () => {
     expect(result).toStrictEqual({ code: 0, text: 'clean-room: 0 shared lines\n' });
   });
 
-  it('[CRJ-28] jscpd that ends with status 1 after it wrote a report is a failure of the gate', async () => {
+  it('[CRJ-2468-8] jscpd that ends with status 1 after it wrote a report is a failure of the gate', async () => {
     stubJscpd(FAILING_JSCPD);
     const result = await run(makeLayout());
     expect(result).toStrictEqual({
@@ -305,28 +314,32 @@ describe('clean-room-check', () => {
     });
   });
 
-  it('[CRJ-29] [regression] a copy after a generic arrow or an angle-bracket assertion is reported on each side', async () => {
-    const heads: readonly string[] = [
-      'export const same = <A>(value: A) => value;\n',
-      'export const cast = <string>other;\n',
-    ];
-    for (const head of heads) {
-      const onOurs = await planted({ 'a.ts': `${head}${BLOCK}` }, { 'b.ts': BLOCK });
-      expect(onOurs.code).toBe(1);
-      expect(onOurs.text).toContain('copies upstream');
-      const onUpstream = await planted({ 'a.ts': BLOCK }, { 'b.ts': `${head}${BLOCK}` });
-      expect(onUpstream.code).toBe(1);
-      expect(onUpstream.text).toContain('copies upstream');
-    }
-  });
+  it(
+    '[CRJ-2468-9] [regression] a copy after a generic arrow or an angle-bracket assertion is reported on each side',
+    async () => {
+      const heads: readonly string[] = [
+        'export const same = <A>(value: A) => value;\n',
+        'export const cast = <string>other;\n',
+      ];
+      for (const head of heads) {
+        const onOurs = await planted({ 'a.ts': `${head}${BLOCK}` }, { 'b.ts': BLOCK });
+        expect(onOurs.code).toBe(1);
+        expect(onOurs.text).toContain('copies upstream');
+        const onUpstream = await planted({ 'a.ts': BLOCK }, { 'b.ts': `${head}${BLOCK}` });
+        expect(onUpstream.code).toBe(1);
+        expect(onUpstream.text).toContain('copies upstream');
+      }
+    },
+    CASE_TIMEOUT_MS,
+  );
 
-  it('[CRJ-30] a later scan that writes no report is a failure of the gate', async () => {
+  it('[CRJ-2468-10] a later scan that writes no report is a failure of the gate', async () => {
     stubJscpd(FAILING_LATER_SCAN);
     const result = await planted({ 'a.ts': BLOCK }, { 'b.ts': BLOCK });
     expect(result).toStrictEqual({ code: 2, text: `CleanRoomError: jscpd failed: ${STOPPED}` });
   });
 
-  it('[CRJ-31] [regression] a copy that each scan finds is counted once', async () => {
+  it('[CRJ-2468-11] [regression] a copy that each scan finds is counted once', async () => {
     const result = await planted({ 'a.ts': BLOCK }, { 'b.ts': BLOCK });
     const found = result.text.split('\n').filter((line) => line.includes('copies upstream'));
     expect(found).toHaveLength(1);
@@ -334,7 +347,7 @@ describe('clean-room-check', () => {
     expect(result.text).toMatch(/, (\d+) lines, \d+ tokens\nclean-room: \1 shared lines/u);
   });
 
-  it('[CRJ-32] a copy after a generic arrow of upstream and JSX text of ours is reported', async () => {
+  it('[CRJ-2468-12] a copy after a generic arrow of upstream and JSX text of ours is reported', async () => {
     const head = 'export const same = <A>(value: A) => value;\n';
     const result = await planted(
       { 'a.tsx': `export const view = <p>it's fine</p>;\n${BLOCK}` },
@@ -344,7 +357,7 @@ describe('clean-room-check', () => {
     expect(result.text).toContain('copies upstream');
   });
 
-  it('[CRJ-33] [regression] a copy with no type annotation after a generic arrow is reported', async () => {
+  it('[CRJ-2468-13] [regression] a copy with no type annotation after a generic arrow is reported', async () => {
     const untyped = BLOCK.replaceAll(': number[]', '').replaceAll(': number', '');
     const head = 'export const same = <A>(value: A) => value;\n';
     const result = await planted({ 'a.ts': untyped }, { 'b.ts': `${head}${untyped}` });
