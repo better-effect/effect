@@ -835,7 +835,30 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
     ]);
     expect(result.changedFiles).toStrictEqual([OXLINT_FILE]);
     expect(await readFileText(dir, ESLINT_FILE)).toBe(PLAIN_ESLINT);
+    expect(
+      readJson(await readFileText(dir, OXLINT_FILE), isOxlintConfig, OXLINT_FILE).extends,
+    ).toStrictEqual([STRICT_PATH]);
     expect(commandsOf(result.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
+    expect(result.notes).toContain(ESLINT_IMPORT);
+    expect(result.notes).toContain(TS_IMPORT);
+    expect(result.notes).toContain(STRICT_SPREAD);
+    expect(result.notes).toContain(TS_ENTRY);
+
+    const mixedUpgrade = await seed({ [ESLINT_FILE]: PLAIN_ESLINT }, { tools: ['oxlint'] });
+    const upgradedMixed = await runUpgrade(mixedUpgrade);
+    expect(await readFileText(mixedUpgrade, ESLINT_FILE)).toBe(PLAIN_ESLINT);
+    expect(
+      readJson(await readFileText(mixedUpgrade, OXLINT_FILE), isOxlintConfig, OXLINT_FILE).extends,
+    ).toStrictEqual([STRICT_PATH]);
+    expect(lintNotes(upgradedMixed.notes).toSorted()).toStrictEqual([
+      noteOf('eslint', ESLINT_FILE, 'strict', 'print'),
+      noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
+    ]);
+    expect(commandsOf(upgradedMixed.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
+    expect(upgradedMixed.notes).toContain(ESLINT_IMPORT);
+    expect(upgradedMixed.notes).toContain(TS_IMPORT);
+    expect(upgradedMixed.notes).toContain(STRICT_SPREAD);
+    expect(upgradedMixed.notes).toContain(TS_ENTRY);
 
     const isolated = await makeProject({
       'package.json': JSON.stringify({
