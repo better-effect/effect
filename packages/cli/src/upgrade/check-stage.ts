@@ -41,9 +41,6 @@ const polishStage = (
     const { cwd, options } = run;
     beginStage(run, 'polish');
     const { harness, git } = abortablePolish(run, polish);
-    if ((await git.changes(cwd)).length > 0) {
-      await git.commit(cwd, 'better-effect: deterministic migration');
-    }
     const polished = await ctx.use(
       startPolish(run, async () =>
         run.stages.polish(
@@ -51,6 +48,7 @@ const polishStage = (
             cwd,
             harness: harness.name,
             reportDir: options.reportDir,
+            commitMigration: true,
           },
           {
             harness,

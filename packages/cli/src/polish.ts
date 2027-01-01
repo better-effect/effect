@@ -343,7 +343,7 @@ export const runPolish = (
     if (options.harness === undefined || options.harness === 'off') return undefined;
     const ctx: LoopContext = { options, deps, reportDir: options.reportDir ?? 'be-migration' };
     const { harness, git } = deps;
-    const gitBeforePolish = await git.head(options.cwd);
+    let gitBeforePolish = await git.head(options.cwd);
     const probed = await context.use(settle(op('probeVersion')(async () => harness.version())));
     if (probed.kind === 'aborted') return panic(probed.reason);
     if (probed.kind !== 'ok') {
@@ -355,6 +355,9 @@ export const runPolish = (
       );
     }
     const harnessVersion = probed.value;
+    if (options.commitMigration === true && (await git.changes(options.cwd)).length > 0) {
+      gitBeforePolish = await git.commit(options.cwd, 'better-effect: deterministic migration');
+    }
     let state: LoopState = {
       rounds: [],
       testsRewritten: [],
