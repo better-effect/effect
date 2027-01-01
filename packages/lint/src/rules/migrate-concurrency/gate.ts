@@ -1,12 +1,29 @@
-import { asNode, enclosing, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  enclosing,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { contextAccessOf, coreNames, isFunctionNode, opBodyAt } from '../../kit/core-ops.ts';
+import { contextAccessOf, isFunctionNode } from '../../kit/core-ops.ts';
 import { declaredVariablesAt, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
-import { isEmitted } from '../../kit/emitted-names.ts';
+import { isEmittedCallee } from '../../kit/emitted-names.ts';
+import { isMergeTarget } from '../migrate-imports/plan.ts';
 import { lineEnding, sourceFor, styleForMaker } from '../migrate-imports/support.ts';
-import { gateImport, initialState, isLatchMaker, makerOwnsCall } from './gate-bindings.ts';
+import {
+  freshGateLocal,
+  freshSignalLocal,
+  importedGateLocals,
+  initialState,
+  isEffectfulMaker,
+  isLatchMaker,
+  makerOwnsCall,
+} from './gate-bindings.ts';
 import type { GateEnv } from './gate-bindings.ts';
 
 export interface GateEdit {
@@ -22,21 +39,28 @@ export type GatePlan =
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-const METHOD_TEXT: Readonly<Record<string, string>> = Object.freeze({
-  open: 'open',
-  openUnsafe: 'open',
-  unsafeOpen: 'open',
-  close: 'close',
-  closeUnsafe: 'close',
-  unsafeClose: 'close',
-});
+type Operation = { readonly edits: readonly GateEdit[] } | { readonly reason: string };
+
+interface Reference {
+  readonly identifier: unknown;
+  isWrite: () => boolean;
+}
+
+interface GateMethod {
+  readonly method: 'open' | 'close';
+  readonly isUnsafe: boolean;
+}
+
+const METHODS: ReadonlyMap<string, GateMethod> = new Map<string, GateMethod>([
+  ['open', { method: 'open', isUnsafe: false }],
+  ['openUnsafe', { method: 'open', isUnsafe: true }],
+  ['unsafeOpen', { method: 'open', isUnsafe: true }],
+  ['close', { method: 'close', isUnsafe: false }],
+  ['closeUnsafe', { method: 'close', isUnsafe: true }],
+  ['unsafeClose', { method: 'close', isUnsafe: true }],
+]);
 const LATCH_READ_NAMES: ReadonlySet<string> = new Set([
-  'open',
-  'openUnsafe',
-  'unsafeOpen',
-  'close',
-  'closeUnsafe',
-  'unsafeClose',
+  ...METHODS.keys(),
   'release',
   'await',
   'isOpen',
@@ -50,6 +74,27 @@ const MAKER_VALUE_WRAPPERS: ReadonlySet<string> = new Set([
   'LogicalExpression',
   'SequenceExpression',
 ]);
+const STATEMENT_BODY_OWNERS: ReadonlySet<string> = new Set([
+  'WhileStatement',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+  'LabeledStatement',
+  'WithStatement',
+]);
+const SYNC_SOURCES: readonly string[] = Object.freeze([
+  '@better-effect/sync',
+  '@better-effect/kit/sync',
+]);
+
+const AS_VALUE = 'it is used as a value';
+const NO_CONST = 'no plain `const` holds it';
+const NOT_SIGNAL = '`signal` is not the signal of the op at its wait';
+
+const needsUse = (member: string): string =>
+  `\`${member}\` needs the \`await use(...)\` of an op body around it`;
+const resultRead = (member: string): string => `the result of \`${member}\` is read`;
+const noRewrite = (member: string): string => `\`${member}\` has no automatic rewrite`;
 
 function nameOf(node: NodeRecord): string {
   if (node['type'] === 'Identifier' && typeof node['name'] === 'string') return node['name'];
@@ -70,15 +115,8 @@ function callMember(
   call: NodeRecord,
   bindings: Bindings,
 ): { module: string; member: string } | undefined {
-  return resolveCalleeMember(call['callee'], bindings);
-}
-
-function resolveCalleeMember(
-  callee: unknown,
-  bindings: Bindings,
-): { module: string; member: string } | undefined {
-  if (!isRecord(callee)) return undefined;
-  return resolveEffectMember(asNode(callee), bindings);
+  const callee = call['callee'];
+  return isRecord(callee) ? resolveEffectMember(asNode(callee), bindings) : undefined;
 }
 
 function variableOf(env: GateEnv, declaration: NodeRecord, name: string) {
@@ -110,67 +148,49 @@ function sameNode(left: unknown, right: NodeRecord): boolean {
   return left === right || (isRecord(left) && sameRange(left, right));
 }
 
+function sameRange(left: unknown, right: unknown): boolean {
+  if (!isRecord(left) || !isRecord(right)) return false;
+  const leftRange = rangeOf(left);
+  const rightRange = rangeOf(right);
+  return leftRange[0] === rightRange[0] && leftRange[1] === rightRange[1];
+}
+
 function holderOf(call: NodeRecord): NodeRecord | undefined {
   return variableHolder(call) ?? awaitedHolder(call);
 }
 
-function awaitedUseOf(
-  env: GateEnv,
-  node: NodeRecord,
-):
-  | {
-      readonly range: readonly [number, number];
-      readonly body: NodeRecord;
-      readonly local: string;
-      readonly awaited: NodeRecord;
-    }
-  | undefined {
+interface AwaitedUse {
+  readonly range: readonly [number, number];
+  readonly body: NodeRecord;
+  readonly awaited: NodeRecord;
+}
+
+function awaitedUseOf(env: GateEnv, node: NodeRecord): AwaitedUse | undefined {
   const call = parentOf(node);
   if (call?.['type'] !== 'CallExpression') return undefined;
   if (!isSoleAwaitedArgument(node, call)) return undefined;
-  const names = coreNames(env.sourceCode.ast);
-  const body = opBodyFor(env, call, names);
-  if (body === undefined) return undefined;
-  const access = validUseParameter(env, body, call);
-  if (access === undefined) return undefined;
+  const body = opBodyFor(env, call);
+  if (body === undefined || !isOwnUse(env, body, call)) return undefined;
   const awaited = parentOf(call);
-  if (awaited?.['type'] !== 'AwaitExpression') return undefined;
-  return { range: rangeOf(awaited), body, local: access, awaited };
+  if (awaited === undefined) return undefined;
+  return { range: rangeOf(awaited), body, awaited };
 }
 
-function opBodyFor(env: GateEnv, call: NodeRecord, names: ReturnType<typeof coreNames>) {
-  const imported = opBodyAt(call, names);
-  if (imported !== undefined) return imported;
-  return generatedOpBodyAt(env, call);
+function opBodyFor(env: GateEnv, node: NodeRecord): NodeRecord | undefined {
+  return enclosing(node, (ancestor) => isFunctionNode(ancestor) && isOpCallback(env, ancestor));
 }
 
-function generatedOpBodyAt(env: GateEnv, node: NodeRecord): NodeRecord | undefined {
-  return enclosing(
-    node,
-    (ancestor) => isFunctionNode(ancestor) && isGeneratedOpBody(env, ancestor),
-  );
-}
-
-function isGeneratedOpBody(env: GateEnv, body: NodeRecord): boolean {
+function isOpCallback(env: GateEnv, body: NodeRecord): boolean {
   const call = parentOf(body);
   if (call?.['type'] !== 'CallExpression' || !sameNode(nodesOf(call['arguments'])[0], body))
     return false;
-  return isGeneratedOpFactory(env, call['callee']);
-}
-
-function isGeneratedOpFactory(env: GateEnv, factory: unknown): boolean {
-  if (!isRecord(factory) || factory['type'] !== 'CallExpression') return false;
-  const callee = factory['callee'];
+  const factory = call['callee'];
   return (
-    isRecord(callee) &&
-    callee['type'] === 'Identifier' &&
-    typeof callee['name'] === 'string' &&
-    isEmitted(callee['name'], 'op') &&
-    visibleVariable(scopeAt(env.sourceCode, callee), callee['name']) === undefined
+    isRecord(factory) &&
+    factory['type'] === 'CallExpression' &&
+    isEmittedCallee(env.sourceCode, factory['callee'], 'op')
   );
 }
-
-type AwaitedUse = NonNullable<ReturnType<typeof awaitedUseOf>>;
 
 function isSoleAwaitedArgument(node: NodeRecord, call: NodeRecord): boolean {
   const args = nodesOf(call['arguments']);
@@ -183,7 +203,7 @@ function isSoleAwaitedArgument(node: NodeRecord, call: NodeRecord): boolean {
   );
 }
 
-function validUseParameter(env: GateEnv, body: NodeRecord, call: NodeRecord): string | undefined {
+function isOwnUse(env: GateEnv, body: NodeRecord, call: NodeRecord): boolean {
   const access = contextAccessOf(body, 'use');
   const callee = call['callee'];
   if (
@@ -192,27 +212,26 @@ function validUseParameter(env: GateEnv, body: NodeRecord, call: NodeRecord): st
     !isBindingIdentifier(callee) ||
     callee['name'] !== access.name
   ) {
-    return undefined;
+    return false;
   }
-  const variable = visibleVariable(scopeAt(env.sourceCode, callee), access.name);
-  const parameterId = useParameterId(body, access.name);
-  if (
-    variable === undefined ||
-    !variable.defs.some((definition) => definition.type === 'Parameter') ||
-    !isUseParameter(variable.identifiers, parameterId) ||
-    hasUseWrite(variable.references, parameterId)
-  ) {
-    return undefined;
-  }
-  return access.name;
+  const parameter = useParameterId(body, access.name);
+  return (
+    parameter !== undefined &&
+    isUnwrittenParameter(visibleVariable(scopeAt(env.sourceCode, callee), access.name), parameter)
+  );
 }
 
-function isUseParameter(
-  identifiers: readonly unknown[],
-  parameter: NodeRecord | undefined,
+function isUnwrittenParameter(
+  variable: ReturnType<typeof visibleVariable>,
+  parameter: NodeRecord,
 ): boolean {
+  if (variable?.identifiers.length !== 1) return false;
   return (
-    parameter !== undefined && identifiers.some((identifier) => sameRange(identifier, parameter))
+    variable.defs.some((definition) => definition.type === 'Parameter') &&
+    sameRange(variable.identifiers[0], parameter) &&
+    !variable.references.some(
+      (reference) => reference.isWrite() && !sameRange(reference.identifier, parameter),
+    )
   );
 }
 
@@ -238,90 +257,97 @@ function isBindingIdentifier(node: NodeRecord): boolean {
   return node['type'] === 'Identifier' || node['type'] === 'BindingIdentifier';
 }
 
-function hasUseWrite(
-  references: readonly { readonly identifier: unknown; isWrite: () => boolean }[],
-  parameter: NodeRecord | undefined,
-): boolean {
-  return references.some(
-    (reference) =>
-      reference.isWrite() &&
-      (parameter === undefined || !sameRange(reference.identifier, parameter)),
+type SignalBinding =
+  | { readonly name: string; readonly edit?: GateEdit }
+  | { readonly reason: string };
+
+function signalEdit(env: GateEnv, wrapped: AwaitedUse): SignalBinding {
+  const param = nodesOf(wrapped.body['params'])[0];
+  if (!isRecord(param) || param['type'] !== 'ObjectPattern' || isRecord(param['typeAnnotation'])) {
+    return { reason: 'the context at its wait has a type' };
+  }
+  const existing = nodesOf(param['properties']).filter(isSignalProperty);
+  const [first] = existing;
+  if (first === undefined) return addedSignal(env, wrapped, param);
+  if (existing.length > 1) return { reason: NOT_SIGNAL };
+  return existingSignal(env, first, wrapped.awaited);
+}
+
+function isSignalProperty(property: NodeRecord): boolean {
+  const key = property['key'];
+  return (
+    property['type'] === 'Property' &&
+    property['computed'] !== true &&
+    isRecord(key) &&
+    (key['name'] ?? key['value']) === 'signal'
   );
 }
 
-function signalEdit(
-  env: GateEnv,
-  body: NodeRecord,
-): { readonly name: string; readonly edit?: GateEdit; readonly reason?: string } {
-  const param = nodesOf(body['params'])[0];
-  if (!isRecord(param) || param['type'] !== 'ObjectPattern' || isRecord(param['typeAnnotation'])) {
-    return { name: '', reason: 'the context at its wait has a type' };
+function existingSignal(env: GateEnv, property: NodeRecord, site: NodeRecord): SignalBinding {
+  const value = property['value'];
+  if (!isRecord(value) || value['type'] !== 'Identifier' || typeof value['name'] !== 'string') {
+    return { reason: NOT_SIGNAL };
   }
-  const existing = existingSignal(param);
-  if (existing !== undefined) return existing;
-  if (restIsRead(env, param))
-    return { name: '', reason: 'the rest of the context at its wait is read' };
-  return addedSignal(env, body, param);
+  const variable = visibleVariable(scopeAt(env.sourceCode, site), value['name']);
+  return isUnwrittenParameter(variable, value) ? { name: value['name'] } : { reason: NOT_SIGNAL };
 }
 
-function existingSignal(
-  param: NodeRecord,
-): { readonly name: string; readonly reason?: string } | undefined {
-  for (const property of nodesOf(param['properties'])) {
-    if (
-      property['type'] !== 'Property' ||
-      !isRecord(property['key']) ||
-      property['key']['name'] !== 'signal'
-    ) {
-      continue;
-    }
-    const value = property['value'];
-    if (isRecord(value) && value['type'] === 'AssignmentPattern') {
-      return { name: '', reason: '`signal` is not the signal of the op at its wait' };
-    }
-    const local =
-      isRecord(value) && value['type'] === 'Identifier' && typeof value['name'] === 'string'
-        ? value['name']
-        : 'signal';
-    return { name: local };
-  }
-  return undefined;
-}
-
-function restIsRead(env: GateEnv, param: NodeRecord): boolean {
-  const rest = nodesOf(param['properties']).find((property) => property['type'] === 'RestElement');
-  if (rest === undefined || !isRecord(rest['argument'])) return false;
-  const argumentName = rest['argument']['name'];
-  if (typeof argumentName !== 'string') return false;
+function restReason(env: GateEnv, param: NodeRecord, rest: NodeRecord): string | undefined {
+  const argument = rest['argument'];
+  if (!isRecord(argument) || typeof argument['name'] !== 'string') return NOT_SIGNAL;
+  const name = argument['name'];
   const variable =
-    visibleVariable(scopeAt(env.sourceCode, rest['argument']), argumentName) ??
-    declaredVariablesAt(env.sourceCode, param).find((candidate) => candidate.name === argumentName);
-  return variable?.references.some((reference) => !reference.isWrite()) ?? false;
+    visibleVariable(scopeAt(env.sourceCode, argument), name) ??
+    declaredVariablesAt(env.sourceCode, param).find((candidate) => candidate.name === name);
+  return variable?.references.some((reference) => !reference.isWrite()) === true
+    ? 'the rest of the context at its wait is read'
+    : undefined;
 }
 
-function addedSignal(
-  env: GateEnv,
-  body: NodeRecord,
-  param: NodeRecord,
-): { readonly name: string; readonly edit?: GateEdit; readonly reason?: string } {
-  const scope = scopeAt(env.sourceCode, body);
-  const hasFreeSignal =
-    scope?.through.some((reference) => reference.identifier.name === 'signal') ?? false;
-  const bodyText = env.sourceCode.getText(asNode(body));
-  if (/\b(?:const|let|var)\s+signal\b/u.test(bodyText)) {
-    return { name: '', reason: '`signal` is not the signal of the op at its wait' };
+function addedSignal(env: GateEnv, wrapped: AwaitedUse, param: NodeRecord): SignalBinding {
+  const rest = nodesOf(param['properties']).find((property) => property['type'] === 'RestElement');
+  const reason = rest === undefined ? undefined : restReason(env, param, rest);
+  if (reason !== undefined) return { reason };
+  if (isDeclaredWithin(env, wrapped, 'signal')) return { reason: NOT_SIGNAL };
+  const isCaptured =
+    scopeAt(env.sourceCode, wrapped.body)?.through.some(
+      (reference) => reference.identifier.name === 'signal',
+    ) ?? false;
+  const name = isCaptured ? freshSignalLocal(env.sourceCode) : 'signal';
+  return { name, edit: signalPropertyEdit(env, param, rest, name) };
+}
+
+function isDeclaredWithin(env: GateEnv, wrapped: AwaitedUse, name: string): boolean {
+  const [start, end] = rangeOf(wrapped.body);
+  let scope = scopeAt(env.sourceCode, wrapped.awaited);
+  while (scope !== null) {
+    const [from, to] = rangeOf(asRecord(scope.block));
+    if (from < start || to > end) return false;
+    if (scope.set.has(name)) return true;
+    scope = scope.upper;
   }
-  const local = hasFreeSignal ? 'gateSignal' : 'signal';
-  const properties = nodesOf(param['properties']);
-  const rest = properties.find((property) => property['type'] === 'RestElement');
-  const rawPoint = rest === undefined ? rangeOf(param)[1] - 1 : rangeOf(rest)[0];
-  const start = rangeOf(param)[0];
+  return false;
+}
+
+function signalPropertyEdit(
+  env: GateEnv,
+  param: NodeRecord,
+  rest: NodeRecord | undefined,
+  local: string,
+): GateEdit {
+  const [start, end] = rangeOf(param);
+  const rawPoint = rest === undefined ? end - 1 : rangeOf(rest)[0];
   const point = signalInsertionPoint(env, start, rawPoint);
-  const before = env.sourceCode.text.slice(start, point).trimEnd();
-  const separator = signalSeparator(before);
-  const suffix = rest === undefined ? '' : ',';
-  const text = `${separator}signal${local === 'signal' ? '' : `: ${local}`}${suffix}`;
-  return { name: local, edit: { range: [point, point], text } };
+  const previous = env.sourceCode
+    .getTokens(asNode(param))
+    .findLast((token) => token.range[1] <= rawPoint);
+  const binding = local === 'signal' ? 'signal' : `signal: ${local}`;
+  const text = `${binding}${rest === undefined ? '' : ','}`;
+  if (previous === undefined || previous.value === ',') {
+    return { range: [point, point], text: ` ${text}` };
+  }
+  const from = previous.range[1];
+  return { range: [from, point], text: `,${env.sourceCode.text.slice(from, point)} ${text}` };
 }
 
 function signalInsertionPoint(env: GateEnv, start: number, rawPoint: number): number {
@@ -343,59 +369,76 @@ function signalInsertionPoint(env: GateEnv, start: number, rawPoint: number): nu
   return point;
 }
 
-function signalSeparator(before: string): string {
-  if (before.endsWith('{')) return '';
-  return before.endsWith(',') ? ' ' : ', ';
+function absorbsElse(statement: NodeRecord): boolean {
+  let current = statement;
+  for (;;) {
+    const parent = parentOf(current);
+    if (parent?.['type'] === 'IfStatement') {
+      if (sameNode(parent['consequent'], current)) return isRecord(parent['alternate']);
+    } else if (
+      parent === undefined ||
+      !STATEMENT_BODY_OWNERS.has(String(parent['type'])) ||
+      !sameNode(parent['body'], current)
+    ) {
+      return false;
+    }
+    current = parent;
+  }
 }
 
-function releaseUseEdit(env: GateEnv, awaited: NodeRecord, receiver: string): GateEdit | undefined {
-  const statement = parentOf(awaited);
-  if (statement?.['type'] !== 'ExpressionStatement' || statement['expression'] !== awaited) {
-    return undefined;
-  }
-  const text = preserveComments(
-    env,
-    rangeOf(statement),
-    `if (${receiver}.closed) ${receiver}.pulse();`,
-  );
-  const branch = parentOf(statement);
-  if (
-    branch?.['type'] === 'IfStatement' &&
-    branch['consequent'] === statement &&
-    isRecord(branch['alternate'])
-  ) {
-    return { range: rangeOf(statement), text: `{ ${text} }` };
-  }
-  return { range: rangeOf(statement), text };
+function releaseOperation(env: GateEnv, statement: NodeRecord, receiver: string): Operation {
+  const range = rangeOf(statement);
+  const text = preserveComments(env, range, `if (${receiver}.closed) ${receiver}.pulse();`);
+  return { edits: [{ range, text: absorbsElse(statement) ? `{ ${text} }` : text }] };
 }
 
-function referenceReason(
-  env: GateEnv,
-  reference: { readonly identifier: unknown; isWrite: () => boolean },
-): string | undefined {
-  const use = referenceUse(reference);
-  if (use === undefined) return 'it is used as a value';
-  const member = memberReferenceOf(use);
-  if (member !== undefined) {
-    return memberReferenceReason(env, member);
+function waitText(env: GateEnv, wrapped: AwaitedUse, wait: string): string {
+  if (parentOf(wrapped.awaited)?.['type'] === 'ExpressionStatement') {
+    return preserveComments(env, wrapped.range, `await ${wait}`);
   }
-  const { owner } = use;
-  return owner?.['type'] === 'CallExpression'
-    ? callReferenceReason(env, owner)
-    : 'it is used as a value';
+  return `await ${preserveComments(env, wrapped.range, wait)}`;
 }
 
-function memberReferenceReason(env: GateEnv, owner: NodeRecord): string | undefined {
-  if (owner['computed'] === true) return 'it is used as a value';
-  const name = memberName(owner);
-  const call = parentOf(owner);
-  if (name === 'whenOpen') return '`whenOpen` has no automatic rewrite';
-  if (name === 'await' || name === 'release' || METHOD_TEXT[name] !== undefined) {
-    const wrapped = awaitedUseOf(env, owner);
-    if (wrapped !== undefined) return calledMemberReason(env, call ?? owner, owner, name);
-  }
-  if (!isMemberCall(call, owner)) return standaloneMemberReason(name);
-  return calledMemberReason(env, call, owner, name);
+function waitOperation(env: GateEnv, wrapped: AwaitedUse, receiver: string): Operation {
+  const signal = signalEdit(env, wrapped);
+  if ('reason' in signal) return signal;
+  const property = signal.name === 'signal' ? 'signal' : `signal: ${signal.name}`;
+  const text = waitText(env, wrapped, `${receiver}.wait({ ${property} })`);
+  const edit = { range: wrapped.range, text };
+  return { edits: signal.edit === undefined ? [edit] : [edit, signal.edit] };
+}
+
+interface EffectfulSite {
+  readonly node: NodeRecord;
+  readonly call: NodeRecord | undefined;
+  readonly name: string;
+  readonly receiver: string;
+}
+
+function unwrappedReason(call: NodeRecord | undefined, name: string): string {
+  return call !== undefined && parentOf(call)?.['type'] !== 'ExpressionStatement'
+    ? resultRead(name)
+    : needsUse(name);
+}
+
+function effectfulOperation(env: GateEnv, site: EffectfulSite): Operation {
+  const { name, receiver } = site;
+  const wrapped = awaitedUseOf(env, site.node);
+  if (wrapped === undefined) return { reason: unwrappedReason(site.call, name) };
+  if (name === 'await') return waitOperation(env, wrapped, receiver);
+  const statement = parentOf(wrapped.awaited);
+  if (statement?.['type'] !== 'ExpressionStatement') return { reason: resultRead(name) };
+  if (name === 'release') return releaseOperation(env, statement, receiver);
+  const method = METHODS.get(name);
+  return method === undefined
+    ? { reason: AS_VALUE }
+    : { edits: [{ range: wrapped.range, text: `${receiver}.${method.method}()` }] };
+}
+
+function unsafeOperation(call: NodeRecord, name: string, text: string): Operation {
+  return parentOf(call)?.['type'] === 'ExpressionStatement'
+    ? { edits: [{ range: rangeOf(call), text }] }
+    : { reason: resultRead(name) };
 }
 
 function memberName(owner: NodeRecord): string {
@@ -407,53 +450,24 @@ function isMemberCall(call: NodeRecord | undefined, owner: NodeRecord): call is 
   return call?.['type'] === 'CallExpression' && sameNode(call['callee'], owner);
 }
 
-function standaloneMemberReason(name: string): string {
-  if (name === 'await' || name === 'release' || METHOD_TEXT[name] !== undefined) {
-    return `\`${name}\` needs the \`await use(...)\` of an op body around it`;
-  }
-  return 'it is used as a value';
+function unsafeMemberOperation(owner: NodeRecord, method: GateMethod, receiver: string): Operation {
+  const call = parentOf(owner);
+  const name = memberName(owner);
+  if (!isMemberCall(call, owner)) return { reason: needsUse(name) };
+  if (nodesOf(call['arguments']).length > 0) return { reason: AS_VALUE };
+  return unsafeOperation(call, name, `${receiver}.${method.method}()`);
 }
 
-function calledMemberReason(
-  env: GateEnv,
-  call: NodeRecord,
-  owner: NodeRecord,
-  name: string,
-): string | undefined {
-  const wrapped = awaitedUseOf(env, owner);
-  if (wrapped !== undefined && name === 'await') return signalEdit(env, wrapped.body).reason;
-  return statementResultReason(wrapped, call, `the result of \`${name}\` is read`);
-}
-
-function callReferenceReason(env: GateEnv, call: NodeRecord): string | undefined {
-  const member = callMember(call, env.bindings);
-  if (member?.module !== 'Latch') return 'it is used as a value';
-  return latchCallReason(env, call, member.member);
-}
-
-function latchCallReason(env: GateEnv, call: NodeRecord, member: string): string | undefined {
-  if (member === 'isLatch') return '`isLatch` has no automatic rewrite';
-  if (member === 'whenOpen') return '`whenOpen` has no automatic rewrite';
-  const wrapped = awaitedUseOf(env, call);
-  if (member === 'await') return awaitCallReason(env, wrapped);
-  if (member === 'release') return releaseCallReason(call, wrapped);
-  if (member === 'isOpen') return isOpenCallReason(call);
-  if (METHOD_TEXT[member] !== undefined) return methodCallReason(call, member, wrapped);
-  return 'it is used as a value';
-}
-
-function releaseCallReason(call: NodeRecord, wrapped: AwaitedUse | undefined): string | undefined {
-  const resultReason = statementResultReason(wrapped, call, 'the result of `release` is read');
-  return (
-    resultReason ??
-    (wrapped === undefined
-      ? '`release` needs the `await use(...)` of an op body around it'
-      : undefined)
-  );
-}
-
-function isOpenCallReason(call: NodeRecord): string | undefined {
-  return startsExpressionStatement(call) ? 'the result of `isOpen` starts a statement' : undefined;
+function memberOperation(env: GateEnv, owner: NodeRecord, receiver: string): Operation {
+  if (owner['computed'] === true) return { reason: AS_VALUE };
+  const name = memberName(owner);
+  if (name === 'whenOpen') return { reason: noRewrite(name) };
+  const method = METHODS.get(name);
+  if (method?.isUnsafe === true) return unsafeMemberOperation(owner, method, receiver);
+  if (method === undefined && name !== 'await' && name !== 'release') return { reason: AS_VALUE };
+  const parent = parentOf(owner);
+  const call = isMemberCall(parent, owner) ? parent : undefined;
+  return effectfulOperation(env, { node: owner, call, name, receiver });
 }
 
 function startsExpressionStatement(node: NodeRecord): boolean {
@@ -472,104 +486,9 @@ function startsExpressionStatement(node: NodeRecord): boolean {
   }
 }
 
-function methodCallReason(
-  call: NodeRecord,
-  member: string,
-  wrapped: AwaitedUse | undefined,
-): string | undefined {
-  const resultReason = statementResultReason(wrapped, call, `the result of \`${member}\` is read`);
-  if (resultReason !== undefined) return resultReason;
-  if ((member === 'open' || member === 'close') && wrapped === undefined) {
-    return `\`${member}\` needs the \`await use(...)\` of an op body around it`;
-  }
-  return undefined;
-}
-
-function awaitCallReason(env: GateEnv, wrapped: AwaitedUse | undefined): string | undefined {
-  return wrapped === undefined
-    ? '`await` needs the `await use(...)` of an op body around it'
-    : signalEdit(env, wrapped.body).reason;
-}
-
-function statementResultReason(
-  wrapped: AwaitedUse | undefined,
-  call: NodeRecord,
-  reason: string,
-): string | undefined {
-  const statement = wrapped === undefined ? parentOf(call) : parentOf(wrapped.awaited);
-  return statement?.['type'] === 'ExpressionStatement' ? undefined : reason;
-}
-
-function simpleMakerEdit(env: GateEnv, maker: NodeRecord, gateName: string): GateEdit {
-  const start = initialState(env.sourceCode, maker);
-  const text = start === undefined ? `${gateName}()` : `${gateName}({ startOpen: ${start} })`;
-  const holder = holderOf(maker);
-  const value = holder?.['init'];
-  return { range: isRecord(value) ? rangeOf(value) : rangeOf(maker), text };
-}
-
-function referenceEdit(
-  env: GateEnv,
-  reference: { readonly identifier: unknown; isWrite: () => boolean },
-  variableName: string,
-): readonly GateEdit[] | undefined {
-  const use = referenceUse(reference);
-  if (reference.isWrite() || use === undefined) return undefined;
-  const member = memberReferenceOf(use);
-  if (member !== undefined) {
-    return memberReferenceEdit(env, member, variableName);
-  }
-  const { owner } = use;
-  return owner?.['type'] === 'CallExpression'
-    ? callReferenceEdit(env, owner, variableName)
-    : undefined;
-}
-
-function referenceUse(reference: {
-  readonly identifier: unknown;
-  isWrite: () => boolean;
-}): { readonly identifier: NodeRecord; readonly owner: NodeRecord | undefined } | undefined {
-  if (!isRecord(reference.identifier)) return undefined;
-  return { identifier: reference.identifier, owner: parentOf(reference.identifier) };
-}
-
-function memberReferenceOf(
-  use: NonNullable<ReturnType<typeof referenceUse>>,
-): NodeRecord | undefined {
-  const { identifier, owner } = use;
-  return owner?.['type'] === 'MemberExpression' && sameNode(owner['object'], identifier)
-    ? owner
-    : undefined;
-}
-
-function memberReferenceEdit(
-  env: GateEnv,
-  owner: NodeRecord,
-  variableName: string,
-): readonly GateEdit[] | undefined {
-  const name = memberName(owner);
-  const parent = parentOf(owner);
-  const direct = directMemberEdit(parent, owner, name, variableName);
-  if (direct !== undefined) return direct;
-  return wrappedMemberEdit(env, owner, name, variableName);
-}
-
-function directMemberEdit(
-  parent: NodeRecord | undefined,
-  owner: NodeRecord,
-  name: string,
-  variableName: string,
-): readonly GateEdit[] | undefined {
-  if (owner['computed'] === true) return undefined;
-  if (isMemberCall(parent, owner)) {
-    const method = METHOD_TEXT[name];
-    return method === undefined
-      ? undefined
-      : [{ range: rangeOf(parent), text: `${variableName}.${method}()` }];
-  }
-  return name === 'isOpen'
-    ? [{ range: rangeOf(owner), text: isOpenText(owner, variableName) }]
-    : undefined;
+function sharesStatementStart(node: NodeRecord): boolean {
+  const statement = enclosing(node, (ancestor) => ancestor['type'] === 'ExpressionStatement');
+  return statement !== undefined && rangeOf(statement)[0] === rangeOf(node)[0];
 }
 
 function isReadAsMember(node: NodeRecord): boolean {
@@ -580,90 +499,70 @@ function isReadAsMember(node: NodeRecord): boolean {
   );
 }
 
-function isOpenText(node: NodeRecord, variableName: string): string {
-  const text = `!${variableName}.closed`;
-  return isReadAsMember(node) ? `(${text})` : text;
-}
-
-function wrappedMemberEdit(
-  env: GateEnv,
-  owner: NodeRecord,
-  name: string,
-  variableName: string,
-): readonly GateEdit[] | undefined {
-  const wrapped = awaitedUseOf(env, owner);
-  if (wrapped === undefined) return undefined;
-  if (name === 'await') return waitEdits(env, wrapped, variableName);
-  if (name === 'release') {
-    const edit = releaseUseEdit(env, wrapped.awaited, variableName);
-    return edit === undefined ? undefined : [edit];
+function isOpenOperation(call: NodeRecord, receiver: string): Operation {
+  const isWrapped = isReadAsMember(call);
+  if (startsExpressionStatement(call) || (isWrapped && sharesStatementStart(call))) {
+    return { reason: 'the result of `isOpen` starts a statement' };
   }
-  const method = METHOD_TEXT[name];
-  return method === undefined
-    ? undefined
-    : [{ range: wrapped.range, text: `${variableName}.${method}()` }];
+  const text = `!${receiver}.closed`;
+  return { edits: [{ range: rangeOf(call), text: isWrapped ? `(${text})` : text }] };
 }
 
-function callReferenceEdit(
+interface LatchCall {
+  readonly call: NodeRecord;
+  readonly member: string;
+  readonly receiver: string;
+}
+
+function latchCallOperation(env: GateEnv, site: LatchCall): Operation {
+  const { call, member: name, receiver } = site;
+  if (name === 'isOpen') return isOpenOperation(call, receiver);
+  const method = METHODS.get(name);
+  if (method?.isUnsafe === true) {
+    return unsafeOperation(call, name, `${receiver}.${method.method}()`);
+  }
+  if (method === undefined && name !== 'await' && name !== 'release') return { reason: AS_VALUE };
+  return effectfulOperation(env, {
+    node: call,
+    call: name === 'await' ? undefined : call,
+    name,
+    receiver,
+  });
+}
+
+function callOperation(
   env: GateEnv,
   call: NodeRecord,
-  variableName: string,
-): readonly GateEdit[] | undefined {
+  identifier: NodeRecord,
+  receiver: string,
+): Operation {
   const member = callMember(call, env.bindings);
-  if (member?.module !== 'Latch') return undefined;
-  return latchCallEdit(env, call, member.member, variableName);
+  if (member?.module !== 'Latch') return { reason: AS_VALUE };
+  const name = member.member;
+  if (name === 'isLatch' || name === 'whenOpen') return { reason: noRewrite(name) };
+  const args = nodesOf(call['arguments']);
+  if (args.length !== 1 || !sameNode(args[0], identifier)) return { reason: AS_VALUE };
+  return latchCallOperation(env, { call, member: name, receiver });
 }
 
-function latchCallEdit(
-  env: GateEnv,
-  call: NodeRecord,
-  member: string,
-  variableName: string,
-): readonly GateEdit[] | undefined {
-  if (member === 'isLatch') return [];
-  if (member === 'isOpen') return [{ range: rangeOf(call), text: isOpenText(call, variableName) }];
-  const wrapped = awaitedUseOf(env, call);
-  if (member === 'await') return awaitCallEdit(env, wrapped, variableName);
-  if (member === 'release') return releaseCallEdit(env, wrapped, variableName);
-  const method = METHOD_TEXT[member];
-  const range = wrapped?.range ?? rangeOf(call);
-  return method === undefined ? undefined : [{ range, text: `${variableName}.${method}()` }];
+function referenceOperation(env: GateEnv, reference: Reference, receiver: string): Operation {
+  const identifier = reference.identifier;
+  if (reference.isWrite() || !isRecord(identifier)) return { reason: AS_VALUE };
+  const owner = parentOf(identifier);
+  if (owner?.['type'] === 'MemberExpression' && sameNode(owner['object'], identifier)) {
+    return memberOperation(env, owner, receiver);
+  }
+  return owner?.['type'] === 'CallExpression'
+    ? callOperation(env, owner, identifier, receiver)
+    : { reason: AS_VALUE };
 }
 
-function awaitCallEdit(
-  env: GateEnv,
-  wrapped: AwaitedUse | undefined,
-  variableName: string,
-): readonly GateEdit[] | undefined {
-  return wrapped === undefined ? undefined : waitEdits(env, wrapped, variableName);
-}
-
-function releaseCallEdit(
-  env: GateEnv,
-  wrapped: AwaitedUse | undefined,
-  variableName: string,
-): readonly GateEdit[] | undefined {
-  if (wrapped === undefined) return undefined;
-  const edit = releaseUseEdit(env, wrapped.awaited, variableName);
-  return edit === undefined ? undefined : [edit];
-}
-
-function waitEdits(
-  env: GateEnv,
-  wrapped: AwaitedUse,
-  variableName: string,
-): readonly GateEdit[] | undefined {
-  const signal = signalEdit(env, wrapped.body);
-  if (signal.reason !== undefined) return undefined;
-  const property = signal.name === 'signal' ? 'signal' : `signal: ${signal.name}`;
-  const edits: GateEdit[] = [
-    {
-      range: wrapped.range,
-      text: preserveComments(env, wrapped.range, `await ${variableName}.wait({ ${property} })`),
-    },
-  ];
-  if (signal.edit !== undefined) edits.push(signal.edit);
-  return edits;
+function simpleMakerEdit(env: GateEnv, maker: NodeRecord, gateName: string): GateEdit {
+  const start = initialState(env.sourceCode, maker);
+  const text = start === undefined ? `${gateName}()` : `${gateName}({ startOpen: ${start} })`;
+  const holder = holderOf(maker);
+  const value = holder?.['init'];
+  return { range: isRecord(value) ? rangeOf(value) : rangeOf(maker), text };
 }
 
 function preserveComments(env: GateEnv, range: readonly [number, number], text: string): string {
@@ -688,23 +587,12 @@ export function planGate(env: GateEnv, call: NodeRecord): GatePlan | undefined {
 
 function otherLatchPlan(env: GateEnv, call: NodeRecord): GatePlan | undefined {
   const member = callMember(call, env.bindings);
-  if (member?.module !== 'Latch' || !isLatchReadName(member.member)) return undefined;
+  if (member?.module !== 'Latch' || !LATCH_READ_NAMES.has(member.member)) return undefined;
   if (makerOwnsCall(call, env)) return undefined;
   const argument = nodesOf(call['arguments'])[0];
   const argumentName = argument === undefined ? '' : nameOf(argument);
   const name = argumentName !== '' ? argumentName : 'latch';
-  const reason = otherLatchReason(member.member);
-  return { kind: 'manual', name, reason };
-}
-
-function otherLatchReason(member: string): string {
-  if (member === 'isLatch') return '`isLatch` has no automatic rewrite';
-  if (member === 'whenOpen') return '`whenOpen` has no automatic rewrite';
-  return 'the call that makes it cannot be followed';
-}
-
-function isLatchReadName(member: string): boolean {
-  return LATCH_READ_NAMES.has(member);
+  return { kind: 'manual', name, reason: 'the call that makes it cannot be followed' };
 }
 
 interface MakerHolder {
@@ -716,26 +604,28 @@ interface MakerHolder {
 }
 
 function makerPlan(env: GateEnv, call: NodeRecord): GatePlan {
+  if (isInsideEffectGenerator(asNode(call), env.bindings)) {
+    return { kind: 'pending', name: 'latch' };
+  }
+  const reason = makerReason(env, call);
+  if (reason !== undefined) return { kind: 'manual', name: makerName(call), reason };
+  const held = makerHolder(env, call);
+  if ('kind' in held) return held;
+  return rewriteHolder(env, call, held);
+}
+
+function makerReason(env: GateEnv, call: NodeRecord): string | undefined {
   const argumentsList = nodesOf(call['arguments']);
   if (
     argumentsList.length > 1 ||
     argumentsList.some((argument) => argument['type'] === 'SpreadElement')
   ) {
-    return { kind: 'manual', name: makerName(call), reason: 'its arguments are spread' };
+    return 'its arguments are spread';
   }
-  if (awaitedHolder(call) !== undefined && awaitedUseOf(env, call) === undefined) {
-    return {
-      kind: 'manual',
-      name: makerName(call),
-      reason: '`make` needs the `await use(...)` of an op body around it',
-    };
+  if (!isEffectfulMaker(call, env.bindings) || awaitedUseOf(env, call) !== undefined) {
+    return undefined;
   }
-  if (isInsideEffectGenerator(asNode(call), env.bindings)) {
-    return { kind: 'pending', name: 'latch' };
-  }
-  const held = makerHolder(env, call);
-  if ('kind' in held) return held;
-  return rewriteHolder(env, call, held);
+  return needsUse(callMember(call, env.bindings)?.member ?? 'make');
 }
 
 function makerName(call: NodeRecord): string {
@@ -775,27 +665,24 @@ function unwrapMakerValue(call: NodeRecord): NodeRecord {
 }
 
 function makerHolder(env: GateEnv, call: NodeRecord): MakerHolder | GatePlan {
-  const holder = holderOf(call);
+  const holder = isEffectfulMaker(call, env.bindings) ? awaitedHolder(call) : variableHolder(call);
   const id = holder?.['id'];
   if (!isPlainConstHolder(holder, id) || !isRecord(id)) {
-    return { kind: 'manual', name: makerName(call), reason: 'no plain `const` holds it' };
+    return { kind: 'manual', name: makerName(call), reason: NO_CONST };
   }
   const declaration = parentOf(holder);
-  if (declaration === undefined)
-    return { kind: 'manual', name: makerName(call), reason: 'no plain `const` holds it' };
-  const idNode = id;
-  const name = String(idNode['name']);
+  if (declaration === undefined) return { kind: 'manual', name: makerName(call), reason: NO_CONST };
+  const name = String(id['name']);
   if (isExported(declaration)) {
     return { kind: 'manual', name, reason: 'it is exported' };
   }
-  if (holder['definite'] === true)
-    return { kind: 'manual', name, reason: 'no plain `const` holds it' };
+  if (holder['definite'] === true) return { kind: 'manual', name, reason: NO_CONST };
   const variable = variableOf(env, holder, name);
-  if (variable === undefined) return { kind: 'manual', name, reason: 'no plain `const` holds it' };
-  if (hasExtraWrite(variable, idNode)) {
-    return { kind: 'manual', name, reason: 'it is used as a value' };
+  if (variable === undefined) return { kind: 'manual', name, reason: NO_CONST };
+  if (hasExtraWrite(variable, id)) {
+    return { kind: 'manual', name, reason: AS_VALUE };
   }
-  return { holder, id: idNode, declaration, name, variable };
+  return { holder, id, declaration, name, variable };
 }
 
 function isPlainConstHolder(holder: NodeRecord | undefined, id: unknown): holder is NodeRecord {
@@ -822,29 +709,22 @@ function hasExtraWrite(
   );
 }
 
-function sameRange(left: unknown, right: unknown): boolean {
-  if (!isRecord(left) || !isRecord(right)) return false;
-  const leftRange = rangeOf(left);
-  const rightRange = rangeOf(right);
-  return leftRange[0] === rightRange[0] && leftRange[1] === rightRange[1];
-}
-
 function rewriteHolder(env: GateEnv, call: NodeRecord, held: MakerHolder): GatePlan {
   const { id, name, variable } = held;
-  const edits: GateEdit[] = [];
-  for (const reference of variable.references) {
-    if (sameRange(reference.identifier, id)) continue;
-    if (
+  const references = variable.references.filter(
+    (reference) => !sameRange(reference.identifier, id),
+  );
+  const isPending = references.some(
+    (reference) =>
       isRecord(reference.identifier) &&
-      isInsideEffectGenerator(asNode(reference.identifier), env.bindings)
-    ) {
-      return { kind: 'pending', name };
-    }
-    const reason = referenceReason(env, reference);
-    if (reason !== undefined) return { kind: 'manual', name, reason };
-    const edit = referenceEdit(env, reference, name);
-    if (edit === undefined) return { kind: 'manual', name, reason: 'it is used as a value' };
-    for (const candidate of edit) addUniqueEdit(edits, candidate);
+      isInsideEffectGenerator(asNode(reference.identifier), env.bindings),
+  );
+  if (isPending) return { kind: 'pending', name };
+  const edits: GateEdit[] = [];
+  for (const reference of references) {
+    const operation = referenceOperation(env, reference, name);
+    if ('reason' in operation) return { kind: 'manual', name, reason: operation.reason };
+    for (const candidate of operation.edits) addUniqueEdit(edits, candidate);
   }
   const importPlan = gateImportPlan(env, call, name);
   if (importPlan.kind !== 'ready') return importPlan;
@@ -872,64 +752,35 @@ type GateImportPlan =
   | Extract<GatePlan, { kind: 'manual' }>;
 
 function gateImportPlan(env: GateEnv, call: NodeRecord, name: string): GateImportPlan {
-  const binding = gateImport(env.sourceCode);
-  const gateName = binding.local;
-  if (binding.source !== '') {
-    const visible = visibleVariable(scopeAt(env.sourceCode, call), gateName);
-    if (visible?.defs.some((definition) => definition.type === 'ImportBinding') !== true) {
-      return { kind: 'manual', name, reason: `the name \`${gateName}\` is hidden` };
-    }
-    return { kind: 'ready', local: gateName, edits: [] };
-  }
-  const declarations = importDeclarations(env);
-  const style = styleForMaker(declarations);
-  if (style === undefined) return { kind: 'pending-import', name, local: gateName };
-  const source = sourceFor('@better-effect/sync', style);
-  return { kind: 'ready', local: gateName, edits: importEdit(env, declarations, source, gateName) };
+  const imported = importedGateLocals(env.sourceCode);
+  const [first] = imported;
+  if (first === undefined) return addedImportPlan(env, name);
+  const scope = scopeAt(env.sourceCode, call);
+  const visible = imported.find((local) =>
+    visibleVariable(scope, local)?.defs.some((definition) => definition.type === 'ImportBinding'),
+  );
+  return visible === undefined
+    ? { kind: 'manual', name, reason: `the name \`${first}\` is hidden` }
+    : { kind: 'ready', local: visible, edits: [] };
 }
 
-function importDeclarations(env: GateEnv): NodeRecord[] {
-  return nodesOf(env.sourceCode.ast.body).filter(
+function addedImportPlan(env: GateEnv, name: string): GateImportPlan {
+  const local = freshGateLocal(env.sourceCode);
+  const specifier = local === 'gate' ? 'gate' : `gate as ${local}`;
+  const declarations = nodesOf(env.sourceCode.ast.body).filter(
     (statement) => statement['type'] === 'ImportDeclaration',
   );
-}
-
-function importEdit(
-  env: GateEnv,
-  declarations: readonly NodeRecord[],
-  source: string,
-  local: string,
-): readonly GateEdit[] {
-  const existing = declarations.find((statement) => importSource(statement) === source);
-  const specifier = local === 'gate' ? 'gate' : `gate as ${local}`;
-  if (existing !== undefined && existing['importKind'] !== 'type') {
-    const named = nodesOf(existing['specifiers']).filter(
-      (item) => item['type'] === 'ImportSpecifier',
-    );
-    if (named.length === nodesOf(existing['specifiers']).length && named.at(-1) !== undefined) {
-      const last = named.at(-1);
-      if (last !== undefined)
-        return [{ range: [rangeOf(last)[1], rangeOf(last)[1]], text: `, ${specifier}` }];
-    }
-    const end = rangeOf(existing)[1];
-    return [
-      {
-        range: [end, end],
-        text: `${lineEnding(env.sourceCode.text)}import { ${specifier} } from '${source}';`,
-      },
-    ];
+  const target = declarations.find((statement) => isMergeTarget(statement, SYNC_SOURCES, 'value'));
+  const named = target === undefined ? undefined : nodesOf(target['specifiers']).at(-1);
+  if (named !== undefined) {
+    const end = rangeOf(named)[1];
+    return { kind: 'ready', local, edits: [{ range: [end, end], text: `, ${specifier}` }] };
   }
+  const style = styleForMaker(declarations);
   const last = declarations.at(-1);
-  const end = last === undefined ? 0 : rangeOf(last)[1];
-  const prefix = end === 0 ? '' : lineEnding(env.sourceCode.text);
-  return [{ range: [end, end], text: `${prefix}import { ${specifier} } from '${source}';` }];
-}
-
-function importSource(statement: NodeRecord): string | undefined {
-  const source = statement['source'];
-  return statement['type'] === 'ImportDeclaration' &&
-    isRecord(source) &&
-    typeof source['value'] === 'string'
-    ? source['value']
-    : undefined;
+  if (style === undefined || last === undefined) return { kind: 'pending-import', name, local };
+  const end = rangeOf(last)[1];
+  const source = sourceFor('@better-effect/sync', style);
+  const text = `${lineEnding(env.sourceCode.text)}import { ${specifier} } from '${source}';`;
+  return { kind: 'ready', local, edits: [{ range: [end, end], text }] };
 }

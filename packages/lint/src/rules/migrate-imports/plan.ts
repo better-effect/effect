@@ -14,6 +14,7 @@ import {
   sourceFor,
   specifiersOf,
   stringValue,
+  styleForMaker,
 } from './support.ts';
 import type { ImportGroup, ImportStyle } from './support.ts';
 import type { GeneratedName, KnownName } from '../../mapping/entry-types.ts';
@@ -130,7 +131,8 @@ export function planAdditions(
     }
     const known = knownFor(name) ?? (isEmitted(name, 'gate') ? knownFor('gate') : undefined);
     if (known !== undefined) {
-      addKnown(plan, declarations, identifier, known, name, style);
+      const chosen = known.name === 'gate' ? (styleForMaker(declarations) ?? style) : style;
+      addKnown(plan, declarations, identifier, known, name, chosen);
       continue;
     }
     const generated = GENERATED_BY_NAME.get(name);

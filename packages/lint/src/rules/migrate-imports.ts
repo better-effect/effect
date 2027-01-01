@@ -25,7 +25,6 @@ import {
   PACKAGE_ORDER,
   lineEnding,
   reexportFindings,
-  styleForMaker,
 } from './migrate-imports/support.ts';
 import type { Finding, ImportStyle } from './migrate-imports/support.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
@@ -52,7 +51,7 @@ function collectFindings(
   reexportFindings(program, findings);
 
   const declarations = body.filter((statement) => statement['type'] === 'ImportDeclaration');
-  const plan = planAdditions(context, declarations, firstUse, styleForMaker(declarations) ?? style);
+  const plan = planAdditions(context, declarations, firstUse, style);
   const block = importBlock(plan, PACKAGE_ORDER, eol);
   const placed =
     block === '' ? undefined : deadDeclarations.find((entry) => entry.full)?.declaration;

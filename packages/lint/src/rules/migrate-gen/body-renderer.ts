@@ -377,7 +377,7 @@ export class Renderer {
   }
 
   private query(operand: NodeRecord, target: unknown): string | undefined {
-    if (isLatchRead(operand, this.env.bindings)) return this.use(operand, '', undefined);
+    if (isLatchRead(operand, this.env)) return this.use(operand, '', undefined);
     const path = entityPath(target);
     if (path === undefined) return undefined;
     const subject = inScopeAt(`typeof ${path}`, this.body, this.hoisted);

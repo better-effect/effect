@@ -19,7 +19,8 @@ interface MakerVariable {
   readonly references: readonly { readonly identifier: unknown; isWrite: () => boolean }[];
 }
 
-const MAKERS: ReadonlySet<string> = new Set(['make', 'makeUnsafe', 'makeLatch', 'unsafeMakeLatch']);
+const SYNC_MAKERS: ReadonlySet<string> = new Set(['Latch.makeUnsafe', 'Effect.unsafeMakeLatch']);
+const EFFECTFUL_MAKERS: ReadonlySet<string> = new Set(['Latch.make', 'Effect.makeLatch']);
 
 const LATCH_READS: ReadonlySet<string> = new Set([
   'open',
@@ -35,13 +36,16 @@ const LATCH_READS: ReadonlySet<string> = new Set([
   'isLatch',
 ]);
 
+export function isEffectfulMaker(call: NodeRecord, bindings: GateBindings): boolean {
+  const member = resolvedCallMember(call, bindings);
+  return member !== undefined && EFFECTFUL_MAKERS.has(`${member.module}.${member.member}`);
+}
+
 export function isLatchMaker(call: NodeRecord, bindings: GateBindings): boolean {
   const member = resolvedCallMember(call, bindings);
-  return (
-    member !== undefined &&
-    MAKERS.has(member.member) &&
-    (member.module === 'Latch' || member.module === 'Effect')
-  );
+  if (member === undefined) return false;
+  const key = `${member.module}.${member.member}`;
+  return SYNC_MAKERS.has(key) || EFFECTFUL_MAKERS.has(key);
 }
 
 function memberOf(node: NodeRecord, bindings: GateBindings): string | undefined {
@@ -53,9 +57,15 @@ function memberOf(node: NodeRecord, bindings: GateBindings): string | undefined 
   return isRecord(property) && typeof property['name'] === 'string' ? property['name'] : undefined;
 }
 
-export function isLatchRead(node: NodeRecord, bindings: GateBindings): boolean {
-  const member = memberOf(node, bindings);
-  return member !== undefined && LATCH_READS.has(member);
+export function isLatchRead(node: NodeRecord, env: GateEnv): boolean {
+  const member = memberOf(node, env.bindings);
+  const receiver = node['object'];
+  return (
+    member !== undefined &&
+    LATCH_READS.has(member) &&
+    isRecord(receiver) &&
+    makerOwnsArgument(receiver, env)
+  );
 }
 
 export function unwrapGateValue(node: NodeRecord): NodeRecord {
@@ -70,13 +80,10 @@ export function unwrapGateValue(node: NodeRecord): NodeRecord {
 
 export function makerOwnsArgument(argument: NodeRecord, env: GateEnv): boolean {
   const value = unwrapGateValue(argument);
-  if (value['type'] === 'CallExpression' && isLatchMaker(value, env.bindings)) return true;
-  if (value['type'] === 'Identifier') {
-    const scope = scopeAt(env.sourceCode, value);
-    const variable = visibleVariable(scope, String(value['name']));
-    return variable !== undefined && variableHasMaker(variable, env.bindings);
-  }
-  return false;
+  if (value['type'] !== 'Identifier') return containsLatchMaker(value, env.bindings);
+  const scope = scopeAt(env.sourceCode, value);
+  const variable = visibleVariable(scope, String(value['name']));
+  return variable !== undefined && variableHasMaker(variable, env.bindings);
 }
 
 function variableHasMaker(variable: MakerVariable, bindings: GateBindings): boolean {
@@ -110,7 +117,11 @@ function containsLatchMaker(value: unknown, bindings: GateBindings): boolean {
     const args = nodesOf(value['arguments']);
     return args.length === 1 && containsLatchMaker(args[0], bindings);
   }
-  if (ERASED_WRAPPERS.has(String(value['type'])) || value['type'] === 'AwaitExpression') {
+  if (
+    ERASED_WRAPPERS.has(String(value['type'])) ||
+    value['type'] === 'AwaitExpression' ||
+    value['type'] === 'YieldExpression'
+  ) {
     return containsLatchMaker(value['expression'] ?? value['argument'], bindings);
   }
   return containsMakerInBranches(value, bindings);
@@ -139,8 +150,7 @@ export function makerOwnsCall(call: NodeRecord, env: GateEnv): boolean {
   if (member?.module !== 'Latch' || !LATCH_READS.has(member.member)) {
     return false;
   }
-  const first = nodesOf(call['arguments'])[0];
-  return first !== undefined && makerOwnsArgument(first, env);
+  return nodesOf(call['arguments']).some((argument) => makerOwnsArgument(argument, env));
 }
 
 function resolvedCallMember(
@@ -172,54 +182,52 @@ function initialValue(sourceCode: SourceCode, first: NodeRecord): string | undef
 }
 
 function initialUndefinedValue(sourceCode: SourceCode, first: NodeRecord): string | undefined {
-  const scope = scopeAt(sourceCode, first);
-  return scope?.set.get('undefined') === undefined ? undefined : '(undefined) === true';
+  const variable = visibleVariable(scopeAt(sourceCode, first), 'undefined');
+  return (variable?.defs.length ?? 0) > 0 ? '(undefined) === true' : undefined;
 }
 
-export function gateImport(sourceCode: SourceCode): {
-  readonly local: string;
-  readonly source: string;
-} {
-  const imported = importedGate(sourceCode);
-  if (imported !== undefined) return imported;
-  return { local: freshGateLocal(sourceCode), source: '' };
+export function importedGateLocals(sourceCode: SourceCode): readonly string[] {
+  return nodesOf(sourceCode.ast.body)
+    .filter(isSyncValueImport)
+    .flatMap((statement) => nodesOf(statement['specifiers']))
+    .flatMap((specifier) => gateLocalOf(specifier) ?? []);
 }
 
-function importedGate(
-  sourceCode: SourceCode,
-): { readonly local: string; readonly source: string } | undefined {
-  for (const statement of nodesOf(sourceCode.ast.body)) {
-    const source = valueImportSource(statement);
-    if (source === undefined) continue;
-    for (const specifier of nodesOf(statement['specifiers'])) {
-      if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type') continue;
-      if (nameOrValueOf(specifier['imported']) !== 'gate') continue;
-      const local = nameOrValueOf(specifier['local']);
-      if (local !== undefined) return { local, source };
-    }
-  }
-  return undefined;
-}
-
-function valueImportSource(statement: NodeRecord): string | undefined {
-  if (statement['type'] !== 'ImportDeclaration' || statement['importKind'] === 'type')
+function gateLocalOf(specifier: NodeRecord): string | undefined {
+  if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type')
     return undefined;
-  const source = nameOrValueOf(statement['source']);
-  return source === '@better-effect/sync' || source === '@better-effect/kit/sync'
-    ? source
+  return nameOrValueOf(specifier['imported']) === 'gate'
+    ? nameOrValueOf(specifier['local'])
     : undefined;
 }
 
-function freshGateLocal(sourceCode: SourceCode): string {
+function isSyncValueImport(statement: NodeRecord): boolean {
+  if (statement['type'] !== 'ImportDeclaration' || statement['importKind'] === 'type') return false;
+  const source = nameOrValueOf(statement['source']);
+  return source === '@better-effect/sync' || source === '@better-effect/kit/sync';
+}
+
+function freshName(sourceCode: SourceCode, nameAt: (attempt: number) => string): string {
   const names = declaredNames(sourceCode);
   const unresolved = new Set(
     (sourceCode.scopeManager.globalScope?.through ?? []).map(
       (reference) => reference.identifier.name,
     ),
   );
-  let local = 'gate';
-  for (let suffix = 1; names.has(local) || unresolved.has(local); suffix += 1) {
-    local = suffix === 1 ? 'gateOp' : `gateOp${String(suffix)}`;
-  }
-  return local;
+  let attempt = 0;
+  while (names.has(nameAt(attempt)) || unresolved.has(nameAt(attempt))) attempt += 1;
+  return nameAt(attempt);
+}
+
+export function freshGateLocal(sourceCode: SourceCode): string {
+  return freshName(sourceCode, (attempt) => {
+    if (attempt === 0) return 'gate';
+    return attempt === 1 ? 'gateOp' : `gateOp${String(attempt)}`;
+  });
+}
+
+export function freshSignalLocal(sourceCode: SourceCode): string {
+  return freshName(sourceCode, (attempt) =>
+    attempt === 0 ? 'gateSignal' : `gateSignal${String(attempt + 1)}`,
+  );
 }

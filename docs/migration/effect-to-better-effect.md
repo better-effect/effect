@@ -972,7 +972,7 @@ export async function scenario(): Promise<readonly string[]> {
 
 The run of `scenario()` gives this log: `race:fast`, `any:second`, `losers-aborted:true`
 
-For `Latch`, create a gate with `gate({ startOpen })`, call `open()` and `close()` directly, and use `if (g.closed) g.pulse()` for the old `release` behavior. Replace `await` with `await g.wait({ signal })` inside an op body. If the file has no established import style, run `migrate-imports` with `migrate-concurrency` to add `gate` before applying the latch rewrite.
+For `Latch`, create a gate with `gate({ startOpen })`, call `open()` and `close()` directly, and use `if (g.closed) g.pulse()` for the old `release` behavior. Replace `await` with `await g.wait({ signal })` inside an op body. For `whenOpen`, wait with `await g.wait({ signal })` and then run the work, for example with `await use(work)`; a gate has no method that does both. If the file has no established import style, run `migrate-imports` with `migrate-concurrency` to add `gate` before applying the latch rewrite.
 
 ## timeout
 

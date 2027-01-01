@@ -173,7 +173,7 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [JsonPatch](effect/JsonPatch.md) | 4 | 0 | 4 | 0 | 0 | 0 | standard → RFC 6902 JSON Patch through a JSON Patch library chosen by the application |
 | [JsonPointer](effect/JsonPointer.md) | 6 | 0 | 6 | 0 | 0 | 0 | standard → RFC 6901 JSON Pointer; two `replaceAll` calls or the JSON Patch / JSON Schema library's pointer helper |
 | [JsonSchema](effect/JsonSchema.md) | 23 | 0 | 8 | 0 | 15 | 0 | standard → JSON Schema Draft 2020-12 emitted by the Standard Schema validator; dialect conversion is out of scope |
-| [Latch](effect/Latch.md) | 12 | 11 | 0 | 1 | 0 | 0 | new-in-be → `@better-effect/sync` `gate({ open })` (proposal N-C09-03) |
+| [Latch](effect/Latch.md) | 12 | 11 | 0 | 1 | 0 | 0 | new-in-be → `@better-effect/sync` `gate({ startOpen })` (proposal N-C09-03) |
 | [Layer](effect/Layer.md) | 55 | 18 | 14 | 18 | 0 | 5 | package → `@better-effect/wire` `wire({ name: (deps) => service, … })` plus `lazy()`; fakes via `@better-effect/test` |
 | [LayerMap](effect/LayerMap.md) | 6 | 3 | 0 | 3 | 0 | 0 | new-in-be → `@better-effect/wire` `keyed((key) => wire({…}), { idleTtl, capacity })` (proposal N-C09-04) |
 | [LayerRef](effect/LayerRef.md) | 4 | 2 | 0 | 2 | 0 | 0 | new-in-be → `@better-effect/wire` `lazy()` handle with `refresh()` and `invalidate()` (proposal N-C09-05) |

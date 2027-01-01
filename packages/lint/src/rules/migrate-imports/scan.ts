@@ -33,7 +33,11 @@ import { isMigratedByCall } from './bare-calls.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { areaFindings, isAreaSource } from './areas.ts';
 import { planGate } from '../migrate-concurrency/gate.ts';
-import { isLatchMaker, makerOwnsCall } from '../migrate-concurrency/gate-bindings.ts';
+import {
+  isLatchMaker,
+  makerOwnsCall,
+  unwrapGateValue,
+} from '../migrate-concurrency/gate-bindings.ts';
 import {
   isTelemetrySource,
   telemetryModuleFindings,
@@ -325,13 +329,22 @@ function isBareValueUse(
   return !isReportedPipe(context, parent);
 }
 
+function isLatchEntry(entry: MappingEntry | undefined): boolean {
+  if (entry?.rule !== 'migrate-concurrency') return false;
+  return (
+    entry.module === 'Latch' ||
+    entry.key === 'Effect.makeLatch' ||
+    entry.key === 'Effect.unsafeMakeLatch'
+  );
+}
+
 function isLeftToOwner(
   context: Context,
   entry: MappingEntry | undefined,
   node: NodeRecord,
   bindings: Bindings,
 ): boolean {
-  if (entry?.rule === 'migrate-concurrency' && isTypeUse(node)) return false;
+  if (isLatchEntry(entry) && isTypeUse(node)) return false;
   if (isGateCallLeftToOwner(context, node, bindings)) return true;
   if (entry === undefined || entry.fix === 'manual' || entry.rule === 'migrate-imports') {
     return false;
@@ -391,31 +404,18 @@ function directModuleUse(
 function directNamedLatchUse(
   identifier: NodeRecord,
 ): { readonly module: string; readonly node: NodeRecord } | undefined {
-  if (isTypeQueryInsideAssertion(identifier)) return undefined;
-  const node = moduleExpression(identifier);
-  if (node === identifier && isCalledMember(identifier)) return undefined;
-  return { module: 'Latch', node };
+  if (isRepeatedByAssertion(identifier)) return undefined;
+  return { module: 'Latch', node: moduleExpression(identifier) };
 }
 
-function isTypeQueryInsideAssertion(identifier: NodeRecord): boolean {
+function isRepeatedByAssertion(identifier: NodeRecord): boolean {
   const query = parentOf(identifier);
   const assertion = query === undefined ? undefined : parentOf(query);
-  return (
-    query?.['type'] === 'TSTypeQuery' &&
-    assertion?.['type'] === 'TSAsExpression' &&
-    assertion['typeAnnotation'] === query
-  );
-}
-
-function isCalledMember(identifier: NodeRecord): boolean {
-  const member = parentOf(identifier);
-  const call = member === undefined ? undefined : parentOf(member);
-  return (
-    member?.['type'] === 'MemberExpression' &&
-    member['object'] === identifier &&
-    call?.['type'] === 'CallExpression' &&
-    call['callee'] === member
-  );
+  if (query?.['type'] !== 'TSTypeQuery' || assertion?.['typeAnnotation'] !== query) return false;
+  const asserted = assertion['expression'];
+  if (!isRecord(asserted)) return false;
+  const value = unwrapGateValue(asserted);
+  return value['type'] === 'Identifier' && value['name'] === identifier['name'];
 }
 
 function directRootNamespaceLatchUse(
