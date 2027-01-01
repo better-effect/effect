@@ -2,6 +2,7 @@ import {
   chmodSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -13,7 +14,30 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { replaceText, rotateLog, SETUP_SYSTEM } from '../src/airlocks/setup-system.ts';
+import { SetupError } from '@better-effect/zf-harness-contract/otel';
+import type { SyncResult } from '@better-effect/kernel';
+import { FOLDER_SYSTEM } from '../src/airlocks/telemetry-files.ts';
+import {
+  folderState,
+  linkLook,
+  makePrivateFolder,
+  pointLink,
+} from '../src/airlocks/profile-folder.ts';
+import {
+  copyFile,
+  effectiveUser,
+  executableState,
+  fileState,
+  readTail,
+  replaceText,
+  rotateLog,
+  sha256Of,
+  spawnCommand,
+  tempFolder,
+  SETUP_SYSTEM,
+} from '../src/airlocks/setup-system.ts';
+import { ranOf } from '../src/setup-probes.ts';
+import type { LoginLink } from '../src/login-link.ts';
 
 const homes: string[] = [];
 
@@ -106,5 +130,176 @@ describe('setup system log rotation: unit tests generated from this BDD descript
     expect(replaceText(link, 'new').kind).toBe('ok');
     expect(lstatSync(link).isFile()).toBe(true);
     expect([readFileSync(link, 'utf8'), readFileSync(file, 'utf8')]).toStrictEqual(['new', 'old']);
+  });
+});
+
+function checkSetupFailure(answer: SyncResult<unknown, SetupError>, reason: string): void {
+  expect(answer.kind).toBe('failure');
+  if (answer.kind !== 'failure') return;
+  expect(answer.error).toBeInstanceOf(SetupError);
+  expect(answer.error.code).toBe(1);
+  expect(answer.error.message).toBe(reason);
+}
+
+function noEntry(operation: string, file: string): string {
+  return `ENOENT: no such file or directory, ${operation} '${file}'`;
+}
+
+function invalidPath(pathname: string, name = 'path'): string {
+  return `The argument '${name}' must be a string, Uint8Array, or URL without null bytes. Received '${pathname.replace('\0', '\\x00')}'`;
+}
+
+describe('setup system failures', () => {
+  it('[OSF-01] the system border does not export a generic attempt function', async () => {
+    const system = await import('../src/airlocks/setup-system.ts');
+    expect(Object.hasOwn(system, 'attempt')).toBe(false);
+  });
+
+  it('[OSF-02] missing probes stay empty while reads, hashes, resolves and copies report their exact failure (regression)', () => {
+    const base = home();
+    const missing = path.join(base, 'missing.txt');
+    const canonicalMissing = path.join(realpathSync(base), 'missing.txt');
+    expect(fileState(missing)).toStrictEqual({ kind: 'ok', value: 'missing' });
+    checkSetupFailure(executableState(missing), noEntry('access', missing));
+    checkSetupFailure(SETUP_SYSTEM.readText(missing), noEntry('open', missing));
+    checkSetupFailure(SETUP_SYSTEM.realPath(missing), noEntry('lstat', canonicalMissing));
+    checkSetupFailure(sha256Of(missing), noEntry('open', missing));
+    expect(SETUP_SYSTEM.removePath(missing)).toStrictEqual({ kind: 'ok', value: undefined });
+    const copied = path.join(base, 'nested', 'copy.txt');
+    checkSetupFailure(
+      copyFile(missing, copied),
+      `ENOENT: no such file or directory, copyfile '${missing}' -> '${copied}'`,
+    );
+    expect(existsSync(path.dirname(copied))).toBe(true);
+    expect(existsSync(copied)).toBe(false);
+  });
+
+  it('[OSF-03] invalid path probes and mutations return failures with the same stat diagnostic (regression)', () => {
+    const invalid = `${home()}\0bad`;
+    const stat = fileState(invalid);
+    expect(stat.kind).toBe('failure');
+    if (stat.kind !== 'failure') return;
+    checkSetupFailure(stat, invalidPath(invalid));
+    const tail = readTail(invalid, 11);
+    checkSetupFailure(tail, invalidPath(invalid));
+    checkSetupFailure(rotateLog(invalid, 0), invalidPath(invalid));
+    checkSetupFailure(SETUP_SYSTEM.removePath(invalid), invalidPath(invalid));
+    const temp = tempFolder('\0bad');
+    checkSetupFailure(temp, invalidPath(path.join(tmpdir(), '\0bad'), 'prefix'));
+    checkSetupFailure(SETUP_SYSTEM.writeText(invalid, 'x'), invalidPath(invalid));
+  });
+
+  it('[OSF-04] replacing a path that is a nonempty directory fails and leaves its contents intact (regression)', () => {
+    const base = home();
+    const folder = path.join(base, 'target');
+    mkdirSync(folder);
+    const kept = path.join(folder, 'kept.txt');
+    writeFileSync(kept, 'keep this');
+    const answer = replaceText(folder, 'replacement');
+    const temporary = `${folder}.tmp-otel`;
+    const reason = `EISDIR: illegal operation on a directory, rename '${temporary}' -> '${folder}'`;
+    checkSetupFailure(answer, reason);
+    expect(readFileSync(kept, 'utf8')).toBe('keep this');
+  });
+
+  it('[OSF-05] invalid spawn arguments fail while a missing executable returns an ok spawn result (regression)', () => {
+    const invalid = spawnCommand('node', ['\0bad']);
+    checkSetupFailure(
+      invalid,
+      "The argument 'args[0]' must be a string without null bytes. Received '\\x00bad'",
+    );
+    const missing = spawnCommand(path.join(home(), 'no-command'), []);
+    expect(missing.kind).toBe('ok');
+    if (missing.kind === 'ok') expect(missing.value.error).toBeInstanceOf(Error);
+  });
+
+  it('[OSF-06] thrown and returned process errors both map to status 127 with distinct stderr (regression)', () => {
+    const thrown = spawnCommand('node', ['\0bad']);
+    const missing = spawnCommand(path.join(home(), 'no-command'), []);
+    if (thrown.kind !== 'failure' || missing.kind !== 'ok')
+      throw new Error('unexpected spawn result');
+    expect(ranOf(thrown)).toStrictEqual({ status: 127, stdout: '', stderr: thrown.error.message });
+    expect(ranOf(missing)).toStrictEqual({ status: 127, stdout: '', stderr: '' });
+  });
+
+  it('[OSF-07] a failing UID probe is called once and its failure is retained (regression)', () => {
+    const original = process.getuid;
+    let calls = 0;
+    try {
+      process.getuid = (() => {
+        calls += 1;
+        throw new Error('uid unavailable');
+      }) as typeof process.getuid;
+      const answer = effectiveUser();
+      checkSetupFailure(answer, 'uid unavailable');
+      expect(calls).toBe(1);
+    } finally {
+      process.getuid = original;
+    }
+  });
+
+  it('[OSF-08] profile probes distinguish missing folders, invalid folders, failed creation and dangling login links (regression)', () => {
+    const base = home();
+    const missing = path.join(base, 'missing');
+    expect(folderState(missing)).toStrictEqual({ kind: 'ok', value: 'missing' });
+    const file = path.join(base, 'file');
+    writeFileSync(file, 'x');
+    expect(folderState(file)).toStrictEqual({ kind: 'ok', value: 'no-folder' });
+    checkSetupFailure(makePrivateFolder(file), `EEXIST: file already exists, mkdir '${file}'`);
+    const login: LoginLink = {
+      link: path.join(base, 'link'),
+      goal: path.join(base, 'login'),
+      record: path.join(base, '.agent-director', 'login-link'),
+    };
+    symlinkSync(path.join(base, 'absent'), login.link);
+    expect(linkLook(login)).toStrictEqual({ kind: 'ok', value: 'foreign' });
+  });
+
+  it('[OSF-09] failed record removal preserves the login and leaves the link absent (regression)', () => {
+    const base = home();
+    const login = path.join(base, 'login.json');
+    const link = path.join(base, 'auth.json');
+    const records = path.join(base, 'records');
+    const record = path.join(records, 'login-link');
+    writeFileSync(login, 'person');
+    mkdirSync(records);
+    writeFileSync(record, path.join(base, 'old-login.json'));
+    symlinkSync(path.join(base, 'old-login.json'), link);
+    chmodSync(records, 0o500);
+    try {
+      const answer = pointLink({ link, goal: login, record });
+      checkSetupFailure(answer, `EACCES, Permission denied: ${record} '${record}'`);
+      expect(readFileSync(login, 'utf8')).toBe('person');
+      expect(existsSync(link)).toBe(false);
+    } finally {
+      chmodSync(records, 0o700);
+    }
+  });
+
+  it('[OSF-10] telemetry entries can be absent, while invalid names and failed removals keep exact failures (regression)', () => {
+    const base = home();
+    expect(FOLDER_SYSTEM.names(path.join(base, 'missing'))).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
+    expect(FOLDER_SYSTEM.look(base, 'missing.jsonl')).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
+    const invalid = path.join(base, '\0bad');
+    const stat = fileState(invalid);
+    if (stat.kind !== 'failure') throw new Error('invalid path unexpectedly succeeded');
+    checkSetupFailure(FOLDER_SYSTEM.look(base, '\0bad'), invalidPath(invalid));
+    const file = path.join(base, 'entry.jsonl');
+    writeFileSync(file, 'keep');
+    const remove = FOLDER_SYSTEM.remove(base, 'entry.jsonl');
+    expect(remove).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(existsSync(file)).toBe(false);
+    const directory = path.join(base, 'directory');
+    mkdirSync(directory);
+    checkSetupFailure(
+      FOLDER_SYSTEM.remove(base, 'directory'),
+      `EPERM: operation not permitted, unlink '${directory}'`,
+    );
   });
 });
