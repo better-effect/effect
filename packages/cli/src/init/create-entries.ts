@@ -1,4 +1,4 @@
-import { NamedError, causeOf, op, panic } from '@better-effect/core';
+import { NamedError, causeOf, op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import {
   isArray,
@@ -6,7 +6,6 @@ import {
   isString,
   propertyOf,
 } from '@better-effect/kernel/guards';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Fs } from '../ports.ts';
 
 export interface Creator {
@@ -60,37 +59,39 @@ export const namesIn = (folder: string, fs: Fs): Op<readonly string[]> =>
 const UNAVAILABLE = Object.freeze(['ENOENT', 'ENOTDIR', 'ELOOP']);
 const TAKEN = Object.freeze(['EEXIST']);
 
-const requireFailureCode = (cause: unknown, allowed: readonly string[]): Op<void> =>
-  op('requireFailureCode')(async (): Promise<void> => {
-    const read = await attempt(() =>
-      cause instanceof Error ? propertyOf(cause, 'code', isString) : undefined,
-    );
-    if (read.kind === 'ok' && read.value !== undefined && allowed.includes(read.value)) return;
-    return panic(cause);
-  });
+function requireFailureCode(cause: unknown, allowed: readonly string[]): void {
+  const read = settleSync(() =>
+    cause instanceof Error ? propertyOf(cause, 'code', isString) : undefined,
+  );
+  if (read.kind === 'ok' && read.value !== undefined && allowed.includes(read.value)) return;
+  return panic(cause);
+}
 
 export const candidateExists = (at: string, fs: Fs): Op<boolean> =>
   op('candidateExists')(async (ctx): Promise<boolean> => {
     const { exists } = fs;
-    const found = await attempt(async () => exists.call(fs, at));
+    const found = await ctx.use(settle(op('probeCandidate')(async () => exists.call(fs, at))));
+    if (found.kind === 'aborted') return panic(found.reason);
     if (found.kind === 'ok') return found.value;
-    await ctx.use(requireFailureCode(causeOf(found), UNAVAILABLE));
+    requireFailureCode(causeOf(found), UNAVAILABLE);
     return false;
   });
 
 export const folderNames = (at: string, fs: Fs): Op<readonly string[] | undefined> =>
   op('folderNames')(async (ctx): Promise<readonly string[] | undefined> => {
     const { list } = fs;
-    const listed = await attempt(async () => list.call(fs, at));
+    const listed = await ctx.use(settle(op('listFolderNames')(async () => list.call(fs, at))));
+    if (listed.kind === 'aborted') return panic(listed.reason);
     if (listed.kind === 'ok') return checkedNames(at, listed.value);
-    await ctx.use(requireFailureCode(causeOf(listed), UNAVAILABLE));
+    requireFailureCode(causeOf(listed), UNAVAILABLE);
     return undefined;
   });
 
 export const createFile = (at: string, text: string, creator: Creator): Op<boolean> =>
   op('createFile')(async (ctx): Promise<boolean> => {
-    const made = await attempt(async () => creator.createText(at, text));
+    const made = await ctx.use(settle(op('createEntry')(async () => creator.createText(at, text))));
+    if (made.kind === 'aborted') return panic(made.reason);
     if (made.kind === 'ok') return true;
-    await ctx.use(requireFailureCode(causeOf(made), TAKEN));
+    requireFailureCode(causeOf(made), TAKEN);
     return false;
   });

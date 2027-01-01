@@ -527,7 +527,9 @@ const answer = Effect.tryPromise({ try: () => request(), catch: () => new Unavai
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/airlock-no-retry/after.ts`):
 
 ```ts
-import { NamedError, airlock, run } from '@better-effect/core';
+import { NamedError, airlock, panic, run } from '@better-effect/core';
+
+class ServiceDown extends NamedError('ServiceDown')<{ readonly message: string }> {}
 
 class Unavailable extends NamedError('Unavailable') {
   readonly transient = true;
@@ -541,7 +543,7 @@ export async function scenario(): Promise<readonly string[]> {
   const outcome = await run(
     once(async () => {
       calls += 1;
-      throw new Error('down');
+      panic(new ServiceDown({ message: 'down' }));
     }),
   );
   return [`outcome:${outcome.kind}`, `calls:${String(calls)}`];
@@ -1014,7 +1016,9 @@ const job = Effect.scoped(Effect.flatMap(conn, (c) => c.query('select 1')));
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/fork-scope/after.ts`):
 
 ```ts
-import { op, resource, run } from '@better-effect/core';
+import { NamedError, op, panic, resource, run } from '@better-effect/core';
+
+class QueryError extends NamedError('QueryError')<{ readonly message: string }> {}
 
 interface Connection {
   query(sql: string): string;
@@ -1044,7 +1048,7 @@ export async function scenario(): Promise<readonly string[]> {
   try {
     await job(() => {
       log.push('use-failed');
-      throw new Error('boom');
+      panic(new QueryError({ message: 'boom' }));
     });
   } catch {
     // the failure is expected; the release already ran
@@ -1219,15 +1223,17 @@ const outcome = await Effect.runPromise(Effect.exit(risky));
 After (real code, type-checked and run by the test suite; the example is `docs/migration/examples/cause-settle/after.ts`):
 
 ```ts
-import { NamedError, op, run, settle } from '@better-effect/core';
+import { NamedError, op, panic, run, settle } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+
+class BrokenOperation extends NamedError('BrokenOperation')<{ readonly message: string }> {}
 
 class Bad extends NamedError('bad') {}
 
 const failing = op<{ errors: Bad }>('failing')(async (c) => c.fail(new Bad()));
 const fine = op('fine')(async () => 1);
 const broken = op('broken')(async (): Promise<number> => {
-  throw new Error('defect');
+  panic(new BrokenOperation({ message: 'defect' }));
 });
 
 // settle turns every ending of an op into a value; the settled op itself cannot fail.

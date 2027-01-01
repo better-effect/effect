@@ -1,4 +1,6 @@
-import { NamedError, airlock, run } from '@better-effect/core';
+import { NamedError, airlock, panic, run } from '@better-effect/core';
+
+class ServiceDown extends NamedError('ServiceDown')<{ readonly message: string }> {}
 
 class Unavailable extends NamedError('Unavailable') {
   readonly transient = true;
@@ -12,7 +14,7 @@ export async function scenario(): Promise<readonly string[]> {
   const outcome = await run(
     once(async () => {
       calls += 1;
-      throw new Error('down');
+      panic(new ServiceDown({ message: 'down' }));
     }),
   );
   return [`outcome:${outcome.kind}`, `calls:${String(calls)}`];
