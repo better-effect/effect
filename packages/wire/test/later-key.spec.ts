@@ -19,8 +19,8 @@ describe('wire/later-key', () => {
         return 'c';
       },
     });
-    expect(assertOk(await run(app))).toEqual({ router: 'r', config: 'c' });
-    expect(log).toEqual(['config', 'router sees c']);
+    expect(assertOk(await run(app))).toStrictEqual({ router: 'r', config: 'c' });
+    expect(log).toStrictEqual(['config', 'router sees c']);
   });
 
   it('[WLK-02] [regression] a cycle of three keys is a defect that names its path', async () => {
@@ -59,6 +59,6 @@ describe('wire/later-key', () => {
     await flushAll();
     await clock.advance(50);
     expect(assertOk(await pending).reader).toBe('AB');
-    expect(log).toEqual(['a start 0', 'b start 0', 'reader start 50']);
+    expect(log).toStrictEqual(['a start 0', 'b start 0', 'reader start 50']);
   });
 });
