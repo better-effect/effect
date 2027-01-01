@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T021606Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "list-the-files",
+  "summary": "The director confirmed that key is a function in BatchOptions and MemoOptions and a value in SpawnOptions and BreakerOptions. Asked the owner to choose a separate cache rename to keyOf or approve local exceptions. The issue stays in plan.",
+  "cause": "#670 requires a fix or owner-approved exception for every existing collision. Public renames are outside its scope, and only the owner can authorize inline exceptions. No matching decision or open question was found for key.",
+  "verification": "DL-289 and the owner comment on #670 leave option shapes here. inputs/test-report-r1.md shows five RED option failures and four directive failures. The preliminary comparison in inputs/test-report-r1-6.md failed OMN-05 with 18 sites, including false positives. At 7e1dc3c28c4f95122560cb83ed831a71968a5cad, inputs/test-report-r2.md and inputs/test-runs/r2-1-lint-api-one-meaning.spec.ts.log show two passing controls and OMN-14 failing with four direct fields. Confirmed the functions in packages/cache/src/batch.ts and packages/cache/src/memo.ts and the values in packages/kernel/src/types.ts and packages/schedule/src/breaker.ts. DL-171 covers breaker storage. DL-621 and the tracker searches in inputs/search-2*.json do not resolve this conflict.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 670,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
