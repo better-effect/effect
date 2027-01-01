@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20270101T124325Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review of #5002 requests changes for two correctness findings. Assignment and await still permit unsafe bridge fixes. The symbol check accepts enum primitives and blocks safe tuple and intersection rewrites. One note covers duplicate diagnostics. Criterion 2 rewording agreed.",
+  "verification": "Read the original and revised criteria, SP-07, DL-56, the migrate-option rule, representation, bridges, rewrites, AST helpers, existing specs and readers. Compared all five paths in inputs/plan-proof.patch (changeset, lint and CLI yield specs, delegated-yield.ts, migrate-option.ts) with the plan. inputs/plan-base-check.txt exited 0 with no listed changes since f72b99e8. inputs/changed-lint.txt exited 0 for 1 file with 0 findings. On a9dfb8ac the director ran the planned specs without source changes. inputs/test-report-r1.md shows 26/44 lint failures and 1/1 CLI failure. OY-01 offered autoBridge for yield* Option.fromNullishOr(s) instead of fallbackShape with no fix. inputs/test-runs/r1-2-codemod-option-yield.spec.ts.log shows OY-30 rewrote it to yield* s ?? undefined. With the full patch inputs/plan-proof.md shows 44/44 lint and 1/1 CLI passing on f72b99e8. I added a throwaway typed spec to compare sibling forms. inputs/test-report-r1.md and inputs/test-report-r1-2.md show 19/28 failures before and 18/28 after the source edits on a9dfb8ac. Six missed value paths, ten type misclassifications and two duplicate reports remain. inputs/target-runs/r1-3-tools-changed-lint.log exited 0 for 4 files with 0 findings on the proof patch. No full check was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/criterion.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/migration.md"
+    ],
+    "offPath": []
+  }
+}
