@@ -67,51 +67,18 @@ interface PlanInputsSnapshot {
   readonly saved: UpgradeOptions;
 }
 
-interface ContextFields {
-  readonly signal: RunContext['signal'];
-  readonly clock: RunContext['clock'];
-  readonly random: RunContext['random'];
-  readonly attempt: RunContext['attempt'];
-  readonly waitUntil: RunContext['waitUntil'];
-  readonly shutdown: RunContext['shutdown'];
-  readonly detachGraceMs: RunContext['detachGraceMs'];
-  readonly runHook: RunContext['runHook'];
-}
-
-function savedContextOf(fields: ContextFields): RunContext {
-  let saved: RunContext = {};
-  if (fields.signal !== undefined) saved = { ...saved, signal: fields.signal };
-  if (fields.clock !== undefined) saved = { ...saved, clock: fields.clock };
-  if (fields.random !== undefined) saved = { ...saved, random: fields.random };
-  if (fields.attempt !== undefined) saved = { ...saved, attempt: fields.attempt };
-  if (fields.waitUntil !== undefined) saved = { ...saved, waitUntil: fields.waitUntil };
-  if (fields.shutdown !== undefined) saved = { ...saved, shutdown: fields.shutdown };
-  if (fields.detachGraceMs !== undefined) saved = { ...saved, detachGraceMs: fields.detachGraceMs };
-  if (fields.runHook !== undefined) saved = { ...saved, runHook: fields.runHook };
-  return saved;
-}
-
 function clockContextOf(context: RunContext | undefined): RunContext | undefined {
   const clock = context?.clock;
   return clock === undefined ? undefined : { clock };
 }
 
 function snapshotPlanInputs(options: UpgradeOptions, context?: RunContext): PlanInputsSnapshot {
-  const fields: ContextFields = {
-    signal: context?.signal,
-    clock: context?.clock,
-    random: context?.random,
-    attempt: context?.attempt,
-    waitUntil: context?.waitUntil,
-    shutdown: context?.shutdown,
-    detachGraceMs: context?.detachGraceMs,
-    runHook: context?.runHook,
-  };
+  const savedContext = context === undefined ? undefined : { ...context };
   const optionsSnapshot = { ...options };
   const stages = { ...optionsSnapshot.stages };
   return {
-    signal: fields.signal,
-    savedContext: context === undefined ? undefined : savedContextOf(fields),
+    signal: savedContext?.signal,
+    savedContext,
     saved: { ...optionsSnapshot, stages },
   };
 }
