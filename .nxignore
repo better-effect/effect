@@ -4,3 +4,4 @@ tools/lint-fixtures/violations/fail-without-return.ts
 tools/lint-fixtures/violations/duration-string.ts
 tools/lint-fixtures/violations/raw-library-call.ts
 packages/lint/test/fixtures/
+.claude/worktrees/
