@@ -495,10 +495,10 @@
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
           "packages/wire/src/background.ts": ["BackgroundOptions"],
           "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
+          "packages/wire/src/start-build.ts": ["FactoryContext"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
-            "FactoryContext",
             "FactoryError",
             "FactoryRecord",
             "InputOf",
@@ -1110,10 +1110,10 @@
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
               "packages/wire/src/background.ts": ["BackgroundOptions"],
               "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
+              "packages/wire/src/start-build.ts": ["FactoryContext"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
-                "FactoryContext",
                 "FactoryError",
                 "FactoryRecord",
                 "InputOf",

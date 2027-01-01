@@ -1,15 +1,14 @@
 import type { CreateOnceRule, ESTree, SourceCode, Variable } from '@oxlint/plugins';
 import {
-  bare,
   constDeclarator,
   definitionOf,
   importOf,
-  isFixedList,
   isUnbound,
-  keyOf,
   variableOf,
-} from './fixed-list.ts';
-import type { IdentifierNode } from './fixed-list.ts';
+} from './fixed-list-bindings.ts';
+import type { IdentifierNode } from './fixed-list-bindings.ts';
+import { bare, keyOf } from './fixed-list-syntax.ts';
+import { isFixedList } from './fixed-list.ts';
 
 export const LOOP_ONLY_TEXT: string = [
   'Every expect of this test is in a loop over a computed list. The test passes when the list is empty.',
