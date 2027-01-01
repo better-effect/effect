@@ -57,7 +57,7 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[NR-07] an op that does not await its sleep is no sleeper',
+    name: '[NR-5318-01] [regression] an op that does not await its sleep is no sleeper',
     code: source(
       "const loose = op('loose')(async (ctx) => { ctx.sleep(1); });",
       'export const out = race([loadUser, loose]);',
@@ -83,11 +83,11 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[NR-11] `Promise.race` is not the core race',
+    name: '[NR-5318-02] [regression] `Promise.race` is not the core race',
     code: source(NAP, 'export const out = Promise.race([loadUser, nap]);'),
   },
   {
-    name: '[NR-11] `race` of another library is not the core race',
+    name: '[NR-5318-03] [regression] `race` of another library is not the core race',
     code: lines(
       "import { op } from '@better-effect/core';",
       "import { race } from 'some-async-lib';",
@@ -101,11 +101,11 @@ const valid: ValidCase[] = [
     code: source(NAP, 'const racers = [loadUser, nap];', 'export const out = race(racers);'),
   },
   {
-    name: '[NR-12] an array with a spread is kept',
+    name: '[NR-5318-04] [regression] an array with a spread is kept',
     code: source(NAP, 'const rest = [loadUser];', 'export const out = race([nap, ...rest]);'),
   },
   {
-    name: '[NR-12] a race of one racer is kept',
+    name: '[NR-5318-05] [regression] a race of one racer is kept',
     code: source(NAP, 'export const out = race([nap]);'),
   },
   {
@@ -145,7 +145,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-01] aliased imports of `race` and `op` are followed',
+    name: '[NR-5318-06] [regression] aliased imports of `race` and `op` are followed',
     code: lines(
       "import { op as build, race as first } from '@better-effect/core';",
       "const loadUser = build('loadUser')(async () => 'ann');",
@@ -164,7 +164,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-01] a namespace import of `race` is followed',
+    name: '[NR-5318-07] [regression] a namespace import of `race` is followed',
     code: lines(
       "import { op } from '@better-effect/core';",
       "import * as core from '@better-effect/core';",
@@ -203,9 +203,23 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-02] the sleeper is the first racer',
-    code: source(SLEEP_OP, 'export const out = race([sleepOp(5_000), loadUser]);'),
-    errors: [hit(4, 20, 'sleepOp(5_000), loadUser', '5_000')],
+    name: '[NR-02] [regression] the sleeper is the first racer',
+    code: lines(
+      "import { op, race } from '@better-effect/core';",
+      SLEEP_OP,
+      "const fetchUser = (id: string) => op('fetchUser')(async () => id);",
+      "const id = 'ann';",
+      'export const out = race([sleepOp(5_000), fetchUser(id)]);',
+    ),
+    errors: [
+      {
+        ...reportAt('raceWithSleep', 5, 20, {
+          race: 'race([sleepOp(5_000), fetchUser(id)])',
+          replacement: 'timeout(fetchUser(id), 5_000)',
+        }),
+        suggestions: [],
+      },
+    ],
     output: null,
   },
   {
@@ -265,7 +279,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-17] a parameter with a default is not mapped to a passed argument',
+    name: '[NR-5318-08] [regression] a parameter with a default is not mapped to a passed argument',
     code: source(
       "const nap = (ms = 100) => op('nap')(async (ctx) => ctx.sleep(ms));",
       'export const out = race([loadUser, nap(5)]);',
@@ -391,12 +405,12 @@ runRuleCases(
 );
 
 describe('no-race-with-sleep report', () => {
-  it('[NR-01] the message names the race, the `timeout` call and the error to declare', () => {
+  it('[NR-5318-09] [regression] the message names the race, the `timeout` call and the error to declare', () => {
     const found = lintWith(noRaceWithSleepRule, HELPER_RACE);
     expect(found.map((message) => message.message)).toStrictEqual([HELPER_RACE_MESSAGE]);
   });
 
-  it('[NR-20] the message of an unnamed delay asks for the same delay', () => {
+  it('[NR-5318-10] [regression] the message of an unnamed delay asks for the same delay', () => {
     const found = lintWith(noRaceWithSleepRule, COMPUTED_RACE);
     expect(found.map((message) => message.message)).toStrictEqual([COMPUTED_RACE_MESSAGE]);
   });

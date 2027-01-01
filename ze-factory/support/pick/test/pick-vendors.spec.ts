@@ -108,6 +108,10 @@ describe('pick vendors: unit tests generated from this BDD description: Given th
     expect(vendorNamed('Gemini', rules)).toBeUndefined();
   });
 
+  it('[PK-3423-1] [regression] vendorOf names Z.ai for a model id that starts with glm- (valid) @DL-491', () => {
+    expect(vendorOf('glm-5', vendorRulesOf(TEXT))).toBe('Z.ai');
+  });
+
   it('[PK-100] vendorRulesFromFile reads a models file and gives no rule for a file that is missing (valid, exceptional)', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'pick-vendors-'));
     try {

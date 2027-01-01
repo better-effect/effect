@@ -67,9 +67,17 @@ function planBoard(
   };
 }
 
-async function codePicks(comments: readonly Comment[]): Promise<readonly Pick[]> {
+async function codePicks(
+  comments: readonly Comment[],
+  worker: Worker = LUNA,
+): Promise<readonly Pick[]> {
   const issues = [issue(8, ['stage:code-review'])];
-  return await chosen(board(issues, [pull(80, 8)]), LUNA, details(new Map([[8, comments]])));
+  return await chosen(board(issues, [pull(80, 8)]), worker, details(new Map([[8, comments]])));
+}
+
+function by(comment: Comment, reviewer?: string): Comment {
+  const named = reviewer === undefined ? '' : `reviewer=${reviewer} `;
+  return { ...comment, body: comment.body.replace('reviewer=worker-9 ', named) };
 }
 
 function approvals(createdAt: string, categories: readonly string[]): readonly Comment[] {
@@ -335,6 +343,85 @@ describe('pick categories: unit tests generated from this BDD description: Given
       ['PLAN READY', undefined],
       ['VERDICT', 'plan-review'],
     ]);
+  });
+
+  it('[PKC-3423-1] from round three a worker that reviewed one plan category gets no other category, and a new worker gets the open ones (valid, invalid)', async () => {
+    const items = planBoard([
+      said(T1, PLAN_READY),
+      by(verdict(T2, 'APPROVED', 'plan-review:facts'), 'worker-1'),
+      by(verdict(T2, 'APPROVED', 'plan-review:criteria'), 'worker-2'),
+    ]);
+    expect(stagesOf(await items.picked({ ...LUNA, id: 'worker-3' }))).toStrictEqual(
+      PLAN_CATEGORIES.slice(2),
+    );
+    expect(await items.picked()).toStrictEqual([]);
+  });
+
+  it('[PKC-3423-2] a request for changes in one code category before a new handoff counts for the late round of every code category (valid, invalid)', async () => {
+    const comments = [
+      said(T1, GREEN_READY),
+      by(verdict(T2, 'CHANGES_REQUESTED', 'code-review:bugs'), 'worker-1'),
+      said(T3, 'GREEN READY round=2 worker=worker-4 model=claude-opus-5-5 sha=def'),
+      by(verdict(T4, 'APPROVED', 'code-review:tests'), 'worker-2'),
+    ];
+    expect(stagesOf(await codePicks(comments, { ...LUNA, id: 'worker-3' }))).toStrictEqual([
+      'code-review:mechanics',
+      'code-review:bugs',
+      'code-review:standards',
+    ]);
+    expect(await codePicks(comments)).toStrictEqual([]);
+  });
+
+  it('[PKC-3423-3] [regression] one verdict of the plan review leaves its other categories to the same worker, also with a code review verdict or an expired claim (valid)', async () => {
+    const first = [
+      said(T1, PLAN_READY),
+      by(verdict(T2, 'APPROVED', 'plan-review:facts'), 'worker-1'),
+    ];
+    for (const comments of [
+      first,
+      [...first, verdict(T3, 'APPROVED', 'code-review:bugs')],
+      [...first, claim(T2, 'plan-review:criteria', PAST)],
+    ]) {
+      expect(stagesOf(await planBoard(comments).picked())).toStrictEqual(PLAN_CATEGORIES.slice(1));
+    }
+  });
+
+  it('[PKC-3423-4] a whole plan verdict of an earlier handoff and one category verdict of the worker give it no category (invalid, valid)', async () => {
+    const items = planBoard([
+      said(T1, PLAN_READY),
+      verdict(T2, 'CHANGES_REQUESTED', 'plan-review'),
+      said(T3, PLAN_READY_2),
+      by(verdict(T4, 'APPROVED', 'plan-review:facts'), 'worker-1'),
+    ]);
+    expect(stagesOf(await items.picked({ ...LUNA, id: 'worker-3' }))).toStrictEqual(
+      PLAN_CATEGORIES.slice(1),
+    );
+    expect(await items.picked()).toStrictEqual([]);
+  });
+
+  it('[PKC-3423-5] a waived category verdict counts for the late round only in a waiver run (valid, invalid)', async () => {
+    const items = planBoard([
+      said(T1, PLAN_READY),
+      by(verdict(T2, 'APPROVED', 'plan-review:facts'), 'worker-1'),
+      by(verdict(T2, 'APPROVED', 'plan-review:criteria', 'independence=waived'), 'worker-2'),
+    ]);
+    expect(stagesOf(await items.picked())).toStrictEqual(PLAN_CATEGORIES.slice(1));
+    expect(await items.picked({ ...LUNA, sameVendorAllowed: true })).toStrictEqual([]);
+  });
+
+  it('[PKC-3423-6] an expired claim is no verdict, and it names the reviewer of a later verdict of its category that has none (valid, exceptional)', async () => {
+    const claimed = [
+      said(T1, PLAN_READY),
+      claim(T2, 'plan-review:facts', PAST),
+      ...approvals(T2, ['criteria', 'design']),
+    ];
+    const worker = { ...LUNA, id: 'worker-5' };
+    expect(stagesOf(await planBoard(claimed).picked(worker))).toStrictEqual([
+      'plan-review:facts',
+      'plan-review:standards',
+    ]);
+    const unsigned = by(verdict(T4, 'APPROVED', 'plan-review:facts'));
+    expect(await planBoard([...claimed, unsigned]).picked(worker)).toStrictEqual([]);
   });
 
   it('[PKC-24] the whole choice gives one line of the whole state for an item with open categories, inside the limit, and no line when every category of the round has its verdict (valid, invalid)', async () => {
