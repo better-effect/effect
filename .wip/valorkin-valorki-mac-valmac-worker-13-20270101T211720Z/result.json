@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T211720Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "queue-a-merge",
+  "summary": "PR #6016 is approved and green at f792647b41, but not queued. The approving review asks for a corrected PR title before the queue, and inputs/pr.json still shows the old title, which claims the workerCall work of #6006. No effect edits a title, so a person must do it.",
+  "cause": "The title of PR #6016 still says \"and workerCall is no generic door\", which moved to #6006. The code review verdict asks for the correction before the PR enters the queue, so condition 5 of merge-ready.md does not hold. No effect of a worker edits a title.",
+  "verification": "Read, not run by me. inputs/pr-comments.json: VERDICT: APPROVED of the code review names sha f792647b41b33cc839d3fd25179e5354376d8478, the head in inputs/pr.json. inputs/pr-checks.json: all 13 checks are success, with Verdict, CI and review/verdict. inputs/pr-threads.json: 0 threads, error null. inputs/pr-reviews.json: 0 reviews. inputs/queue-state.json: no queue entry and no events. Reproduction: src/airlocks/store.ts with door(function () { return call(...arguments); }) expects one genericAirlock. The red review records 2 failures of GBD-90 (ESLint and oxlint) in 46 tests at 88ee5e9832. GREEN READY reports 46 tests with 0 failed, and Unit tests is success on the head. inputs/diff.patch changes only the lint rule and its spec: no process path, and nothing in the list of PRs that a person merges in review.md. Open point: inputs/pr.json still holds the old title that the verdict asks to correct before the queue.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/commands/queue-a-pr.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/how-to-ask.md",
+      "ai-sdlc/common-knowledge/questions/settle-without-a-person.md",
+      "ai-sdlc/common-knowledge/questions/self-settle-first.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/responsibilities/code-review/check-the-mechanics.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/merge/queue-a-merge.md",
+        "missing": "what to do when the approving verdict asks for a corrected PR title before the queue: no effect edits the title of a PR or an issue"
+      }
+    ]
+  }
+}
