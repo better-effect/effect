@@ -387,4 +387,22 @@ describe('pack-offline', () => {
       'demo: package.json "exports" has no "." entry',
     ]);
   });
+
+  it('[PK-164] a kernel tarball needs no page of a name that core documents (valid, invalid)', () => {
+    const root = path.join(temporaryFolder(), 'packages');
+    const core = path.join(root, 'core');
+    const kernel = path.join(root, 'kernel');
+    for (const dir of [core, kernel]) {
+      const name = path.basename(dir);
+      write(dir, 'package.json', JSON.stringify({ ...docsManifest(LISTED), name }));
+      write(dir, 'src/index.ts', SOURCE);
+    }
+    write(core, 'docs/memo.md', '# memo\n\n## `memo`\n\n## `Memo`\n\n## Examples\n');
+    const manifest = docsManifest(LISTED);
+    const packed = ['package.json', 'docs/limit.md'];
+    expect(packedDocsProblems(kernel, manifest, packed)).toStrictEqual([]);
+    expect(packedDocsProblems(kernel, manifest, [...packed, 'docs/memo.md'])).toStrictEqual([
+      'docs/memo.md is no page of a public export; delete it or export its name again',
+    ]);
+  });
 });
