@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T212602Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan approved in round 1 with no critical finding and three notes. The case map of all 57 specs matches origin/main: 167 specs and 8 helpers. No split patch was run, so line counts, tests after the split, lint and PR size stay for RED to measure.",
+  "verification": "Request against plan: each of the 57 specs is split by whole cases into parts aimed at 400 counted lines. By reading the scratch worktree at 6e87c685, I compared the first and last case and the expected count of every part with the case registrations of all 57 originals: each case is in one part and the counts agree. inputs/plan-base-check.txt: exit code 0, no listed file changed since 22e65c1c, every reader of 176 changed files listed. inputs/changed-lint.txt: exit code 1, 57 files, 14 findings, the same 14 that the plan allocates to seven files. inputs/plan-proof.md: the line probe failed on the unsplit files, 57 findings, which is the before measurement; its patch lists the same 57 files as the plan. I read the cited decisions in D1.md, the lint scopes and settings, the spec config of zf-director, the ADAD and RVD cases to convert, the setup of the eight planned helpers and the proof references in the runner guide. Not run: any split patch, tests, typecheck, lint or size check of the change.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
