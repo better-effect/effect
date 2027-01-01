@@ -41,7 +41,7 @@ export function linkOf(comments: readonly TrackerComment[]): Link | undefined {
   return undefined;
 }
 
-export function ejection(queue: QueueState) {
+export function ejection(queue: QueueState): string | undefined {
   if (queue.entry !== null || queue.state !== 'OPEN') return undefined;
   const [last, previous] = queue.events.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at));
   if (
