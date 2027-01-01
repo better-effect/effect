@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261231T234843Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 9 adds the missing GREEN block for templates/sse.ts and a RED block for the new polish-launcher-args.spec.ts, and sets Base to 01ff40ae. Typecheck, changed-lint and the lint fixtures pass with the full patch. The patched cli:test is not green: 4 of 2,954 cases reached the 5 s limit. Each passed in another patched run. The plan states this and asks GREEN for a comparison with the unpatched merge base.",
+  "verification": "Read: the round 8 verdict, the issue body, inputs/plan-base-check.txt (exit 1, 5 changed files, each checked on main), and the importers of every moved type in packages/cli/src and packages/cli/test on the newest scratch tree. Reports with the patch at 01ff40ae: cli:typecheck exit 0 (r3-1), tools:changed-lint 114 files and 0 findings (r3-2), tools:test-lint-fixtures 213 passed (r3-3), cli:test exit 1 with 2950 of 2954 passed and 4 cases over the 5000 ms limit (r3-4). Behavior before and after: unpatched cli:test at 6db8c9d1 passed 2950 of 2950 (r1-7); patched at f74500d5 passed 2949 of 2950, SSE-03 over the limit (r1-6). SSE-03 passed alone with the patch twice (r1-3, r2); the other three passed with the patch in r1-6. No unpatched run exists at 01ff40ae, so load as the cause is not proven. Ten specs passed one by one with the patch at 6db8c9d1, with IC-12 and IC-07 (r1-3). tools:typecheck and cli:lint exit 0 at f74500d5 (r1-2, r1-5). Public interface: the plan changes no manifest and no export map, and the internal barrel keeps its names; cli:typecheck compiles all importers. Not run: pnpm check, the e2e target, the build and help smoke test, and RED with the new spec. The patch is my edited copy of inputs/plan-proof.patch: three imports added, two hunks with new context.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/team-tools/work-order.md",
+        "missing": "How to run the stored plan-proof.patch with a small addition: the file allows the whole diff as text or the path of the input, so I edited the copy in the run folder"
+      }
+    ]
+  }
+}
