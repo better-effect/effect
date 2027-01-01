@@ -11,6 +11,7 @@ import {
   WRITE_FLAG,
   WRITE_TARGET,
   field,
+  hasRootExport,
   posix,
   projectRootOf,
   readJSONFile,
@@ -36,11 +37,7 @@ function trackedFiles(root: string): Result<ReadonlySet<string>, ApiReportUsageE
 }
 
 function isReportable(manifest: unknown): boolean {
-  const exports = field(manifest, 'exports');
-  const publishedExports = field(field(manifest, 'publishConfig'), 'exports');
-  const hasRootEntry =
-    field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
-  if (hasRootEntry) return true;
+  if (hasRootExport(manifest)) return true;
   if (field(manifest, 'private') === true) return false;
   return field(manifest, 'name') !== '@better-effect/cli';
 }
