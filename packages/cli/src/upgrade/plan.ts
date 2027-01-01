@@ -104,7 +104,7 @@ const visitEntry = (
   hashed: Map<string, string>,
   signal: AbortSignal | undefined,
 ): Op<void> =>
-  op('visitPlanEntry')(async (): Promise<void> => {
+  op('visitPlanEntry')(async (ctx): Promise<void> => {
     checkSignal(signal);
     const absolute = relative === '' ? root : join(root, relative);
     const listed = await ctx.use(settle(op('listPlanEntry')(async () => fs.list(absolute))));
@@ -390,7 +390,11 @@ export const runPlan = (
     const signal = context?.signal;
     checkSignal(signal);
     const saved = { ...options };
-    const acquired = await ctx.use(settle(acquirePlanWorkspace(saved.cwd, ports, context)));
+    const acquired = await ctx.use(
+      settle(
+        op('acquirePlanWorkspace')(async () => acquirePlanWorkspace(saved.cwd, ports, context)),
+      ),
+    );
     if (acquired.kind !== 'ok') return copyFailure(signal, causeOf(acquired));
     const settled = await ctx.use(
       settle(
