@@ -1,6 +1,6 @@
 # WireOptions
 
-The options of `wire`: a signal that aborts the build, what happens after a failed build, an eager start, a reporter for errors no run receives, and the options for detached work.
+The options of `wire` control cancellation, failed builds, `eager` (default: `false`), unhandled errors and detached work.
 
 ```dts
 export interface WireOptions {
