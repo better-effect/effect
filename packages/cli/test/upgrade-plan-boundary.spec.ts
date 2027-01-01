@@ -445,9 +445,10 @@ describe('codemod format option', () => {
         'none',
         [
           "import { airlock } from '@better-effect/core';",
+          "import { panic } from '@better-effect/core';",
           "import { Effect } from 'effect';",
-          'export const load = (url: string) => Effect.tryPromise(() => fetch(url));',
-          'export const kept = airlock;',
+          'export const plain = () => Effect.runPromise(Effect.succeed(1));',
+          'export const kept = [airlock, panic];',
           '',
         ].join('\n'),
       );
@@ -461,6 +462,7 @@ describe('codemod format option', () => {
         .filter((line) => line.startsWith('import ') && line.includes("'@better-effect/core'"));
       expect(coreImports).toHaveLength(1);
       expect(coreImports[0]).toMatch(/\bairlock\b/u);
+      expect(coreImports[0]).toMatch(/\bpanic\b/u);
       expect(coreImports[0]).toMatch(/\bop\b/u);
       expect(coreImports[0]).toMatch(/\brun\b/u);
     },
