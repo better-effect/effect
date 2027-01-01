@@ -25,6 +25,7 @@ rslint --max-warnings 0 .
 | `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
 | `local/no-loop-only-expect`    | warn for the repository; enforced on touched files; in `spec-files`                                            |
 | `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`               |
+| `local/no-raw-git-env`         | warn for the repository; enforced on touched files; in `spec-files`                                            |
 | `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
 | `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
 | `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |

@@ -289,6 +289,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     {
+      id: 'local/no-raw-git-env',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: SPEC_FILES, reason: WARN_REASON },
+        { ...CHANGED_ON, files: SPEC_FILES },
+      ],
+    },
+    {
       id: 'local/no-constant-restatement',
       host: OXLINT,
       internal: [
