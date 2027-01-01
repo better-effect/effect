@@ -1,9 +1,14 @@
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
-import { lines, reported, READ_FILE, PATH, ROOT } from '../support/unchecked-path-cases.ts';
+import {
+  lines,
+  PARAMS_NAME,
+  reported,
+  READ_FILE,
+  PATH,
+  ROOT,
+} from '../support/unchecked-path-cases.ts';
 import { noUncheckedPathRule } from '../../src/rules/no-unchecked-path.ts';
-
-const PARAMS_NAME = { source: 'req.params', argument: 'req.params.name' };
 
 const ONE_PATH_CALLS: readonly string[] = [
   'access',
