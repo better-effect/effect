@@ -289,6 +289,12 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
   };
 }
 
+function withoutSpreads(text: string, lines: readonly string[]): string {
+  let rest = text;
+  for (const line of lines) rest = withoutSpread(rest, line);
+  return rest;
+}
+
 async function completionOutcome(row: Completion): Promise<unknown> {
   const dir = await seed(
     { [ESLINT_FILE]: row.text },
@@ -301,7 +307,7 @@ async function completionOutcome(row: Completion): Promise<unknown> {
     label: row.label,
     notes: lintNotes(first.notes),
     added: row.added.map((line) => occurrences(written, line)),
-    rest: row.added.reduce((rest, line) => withoutSpread(rest, line), written),
+    rest: withoutSpreads(written, row.added),
     stable: (await readFileText(dir, ESLINT_FILE)) === written,
   };
 }
