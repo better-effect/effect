@@ -1,0 +1,115 @@
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-5v18vG/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-5v18vG/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-5v18vG/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+(node:2285) ESLintCircularFixesWarning: Circular fixes detected while fixing /var/folders/gp/qg6klrjn26134mh7_9658ns00000gn/T/be-cli-shPhDX/src/m.ts. It is likely that you have conflicting rules in your configuration. For more information, visit https://eslint.org/docs/latest/use/troubleshooting/circular-fixes
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-01T01:03:11.182Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-376/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 16,
+    "failedFiles": 0,
+    "tests": 158,
+    "failedTests": 0,
+    "passedTests": 158,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 12824,
+    "build": 262,
+    "tests": 12562
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-01] a destructured fail gets the class and the core import
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-01] fail read from the context gets the class and the core import
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-01] a renamed fail gets the class and the core import
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-01] a fail bound to a name gets the class and the core import
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-02] a context imported through another module gets the class
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-03] an op and a factory in one file each get their class
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-04] a local interface with the same name edits nothing [regression]
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-04] a logger called in a factory edits nothing [regression]
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-05] [regression] a project that cannot resolve core gets no edit
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-06] a factory gets each class when core and wire resolve to one module @DL-165
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-06] an op and a factory gets each class when core and wire resolve to one module @DL-165
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-07] a kit-only wire factory gets its class and kit/core import
+- test/check-fix-named-error-wire.spec.ts :: check --fix missing named error generator in a wire factory > [WF-08] kit/core supplies NamedError when only wire and kit are linked
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC1] --help prints the usage of the two commands and exits 0
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC2] the removed command bench is an unknown command
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC2] the removed command report is an unknown command
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC2][regression] the command init that does not exist is an unknown command
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC2][regression] the command eject that does not exist is an unknown command
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC2][regression] the command adopt that does not exist is an unknown command
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC3] upgrade ["--deps-from","/tarballs"] exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC3] upgrade ["--import-style","kit"] exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC3] upgrade ["--semantics","timeout=deadline"] exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC3] upgrade ["--no-install"] exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC3] upgrade ["--gate"] exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC3] upgrade ["--allow-node-mismatch"] exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC3] upgrade ["--explain"] exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC3] upgrade ["--write-config"] exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC4] check --strict exits 2 and lists the valid flags
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC8] migration docs omit exit code 5
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC9] upgrade with no flags keeps the options its defaults gave
+- test/cli-surface.spec.ts :: the public surface of the cli > [AC11] the README holds the usage text and names no other command or flag
+- test/codemod-call-marks.spec.ts :: full codemod and a bundler annotation before a call > [T-3744] [regression] leaves the annotated pipeline to the user and rewrites the plain one
+- test/codemod-clock-import.spec.ts :: codemod clock import > [T-1320] a clock read with no import of Clock becomes now() and Clock is never imported
+- test/codemod-clock-import.spec.ts :: codemod clock import > [T-1320] the same read with Clock and Effect imported from effect leaves no import of Clock
+- test/codemod-clock-import.spec.ts :: codemod clock import > [T-1320] a file that uses Clock as a type keeps a Clock type import (exceptional)
+- test/codemod-keys.spec.ts :: codemod > [codemod] a retry over a deadline gets the idempotent mark (T-1177)
+- test/codemod-keys.spec.ts :: codemod > [codemod] [regression] a cache built in a generator is created once outside the op it becomes (T-1317)
+- test/codemod-keys.spec.ts :: codemod > [codemod] a failure's tag read becomes name and its site keeps the Data.TaggedError key (T-1172)
+- test/codemod-keys.spec.ts :: codemod > [codemod] a fixture clock layer derived from the real clock becomes fakeClock and stays put (T-1315)
+- test/codemod-keys.spec.ts :: codemod > [codemod] a diagnostic that names no mapping row keeps no invented mapping key (T-1002)
+- test/codemod-keys.spec.ts :: codemod > [codemod] a malformed diagnostic becomes a draft with no key and never throws (T-1002)
+- test/codemod-keys.spec.ts :: codemod > [codemod] a missing file is reported and the other files are still processed
+- test/codemod-keys.spec.ts :: codemod > [codemod] no TODO comment is ever written to a rewritten tree
+- test/codemod-random.spec.ts :: codemod random > [CRND-01] [regression] Random.withSeed(roll, 42) becomes a fakeRandom run option and compiles
+- test/codemod-random.spec.ts :: codemod random > [CRND-02] [regression] roll.pipe(Random.withSeed(42)) becomes a fakeRandom run option and compiles
+- test/codemod-report-shield.spec.ts :: the report of an uninterruptible region rewrite > [SH-13] both region forms are applied migrate-combinators sites keyed Effect.uninterruptible
+- test/codemod-report-shield.spec.ts :: the report of an uninterruptible region rewrite > [SH-13] report.json carries the mapping key, SP-10 and D-38 for both forms and no unmapped group
+- test/codemod-report-shield.spec.ts :: the report of an uninterruptible region rewrite > [SH-13] each rewritten file calls shield, imports it from the core package and drops the effect imports
+- test/codemod-report-shield.spec.ts :: the report of an uninterruptible region rewrite > [SH-13] a second run changes nothing (idempotent)
+- test/codemod.spec.ts :: codemod > [codemod] pipe, gen, tryPromise and runPromise reach the expected tree in at most 4 passes
+
+Note: list truncated (showing 50 of 158).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

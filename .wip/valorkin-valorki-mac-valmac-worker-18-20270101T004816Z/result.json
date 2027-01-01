@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-18@20270101T004816Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "The repository gate found duplicate code in a touched planned file; resolving it requires work beyond the approved per-file instructions.",
+  "verification": "Read logs/gate-1-green-repository.log. Its tools:jscpd output reports 752 clones with 1 new clone and identifies two pairs in packages/cli/src/check/fix-airlock.ts at lines 368–372, paired with fix-json-assertion.ts and fix-require-await.ts. The plan in inputs/issue.md lists fix-airlock.ts only for its kit/core allow-list and removal of the pass-through re-export. No source change was made in this follow-up.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    { "kind": "convert-pr-to-draft" },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "plan",
+      "row": "green-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
