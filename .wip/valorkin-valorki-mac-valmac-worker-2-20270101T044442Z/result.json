@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T044442Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan now counts a clock that a pipe provides as a run, so an unsafe shared clock keeps its setup before and after the pipe is unfolded. A stored Effect.provide(clock) is reported too. Two new specs hold [LFK-111] to [LFK-117].",
+  "verification": "Read: the issue, the round 5 verdict, the plan proof, and the clock, pipe and run rules in the scratch worktree at acae63cbb2. inputs/plan-base-check.txt: exit 0, no listed file changed since the old Base. inputs/changed-lint.txt: 5 findings, all pass-through exports that the plan removes. Scenario of the finding (criterion 4): two piped runs and inspect(clock) keep TestClock.layer(); [LFK-111] and [LFK-115] passed with the patch and failed without it. Criterion 2: two piped runs each get a fakeClock option and compile, [LFK-116]. Criterion 5: [LFK-112] passes on main and with the patch. Criterion 6: the codemod cases run twice. inputs/test-report-r1.md, with the patch: migrate-piped-clocks 26 tests, 0 failed; codemod-piped-clocks 6, 0 failed; migrate-time 92, 0 failed; codemod-clock-to-run 4, 0 failed; codemod-clock-fixture 3, 0 failed; migrate-time-characterization 92, 2 failed: the two-clock case that [LFK-74] replaces. inputs/test-report-r1-2.md, specs alone: 14 of 26 and 6 of 6 failed. Scenarios and evidence for criteria 1 to 6 stand in the table of the plan. Not run: this patch together with the round 5 layer patch, changed-lint or a type check on it, and pnpm check (criterion 3), which stays a gate of the PR.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
