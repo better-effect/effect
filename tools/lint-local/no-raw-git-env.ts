@@ -56,44 +56,52 @@ function definitionOf(identifier: ESTree.Node, scope: Scope): Definition | undef
   );
 }
 
+function importDeclaration(definition: Definition): ESTree.ImportDeclaration | undefined {
+  const declaration = definition.parent;
+  return declaration?.type === 'ImportDeclaration' ? declaration : undefined;
+}
+
+function namedImportMatches(definition: Definition, name: string): boolean {
+  if (definition.node.type !== 'ImportSpecifier') return false;
+  const declaration = importDeclaration(definition);
+  return (
+    declaration !== undefined &&
+    declaration.importKind !== 'type' &&
+    definition.node.importKind !== 'type' &&
+    declaration.source.value === PROCESS_MODULE &&
+    importedAsName(definition.node.imported) === name
+  );
+}
+
+function positionalImportMatches(definition: Definition, name: string): boolean {
+  const declaration = importDeclaration(definition);
+  if (declaration === undefined || declaration.importKind === 'type') return false;
+  if (declaration.source.value !== PROCESS_MODULE) return false;
+  return (
+    (name === 'process' && definition.node.type === 'ImportDefaultSpecifier') ||
+    (name === 'namespace' && definition.node.type === 'ImportNamespaceSpecifier')
+  );
+}
+
 function importedAs(identifier: ESTree.Node, scope: Scope, name: string): boolean {
   if (identifier.type !== 'Identifier') return false;
   const definition = definitionOf(identifier, scope);
-  if (definition === undefined || definition.node.type === 'ImportSpecifier') {
-    if (definition?.node.type !== 'ImportSpecifier') return false;
-    const declaration = definition.parent;
-    const imported = definition.node.imported;
-    return (
-      declaration?.type === 'ImportDeclaration' &&
-      declaration.importKind !== 'type' &&
-      definition.node.importKind !== 'type' &&
-      declaration.source.value === PROCESS_MODULE &&
-      importedAsName(imported) === name
-    );
-  }
-  const declaration = definition.parent;
-  return (
-    declaration?.type === 'ImportDeclaration' &&
-    declaration.importKind !== 'type' &&
-    declaration.source.value === PROCESS_MODULE &&
-    ((name === 'process' && definition.node.type === 'ImportDefaultSpecifier') ||
-      (name === 'namespace' && definition.node.type === 'ImportNamespaceSpecifier'))
-  );
+  if (definition === undefined) return false;
+  return definition.node.type === 'ImportSpecifier'
+    ? namedImportMatches(definition, name)
+    : positionalImportMatches(definition, name);
 }
 
 function importedAsName(node: ESTree.Node): string | undefined {
   if (node.type !== 'Identifier' && node.type !== 'Literal') return undefined;
-  return node.type === 'Identifier'
-    ? node.name
-    : typeof node.value === 'string'
-      ? node.value
-      : undefined;
+  if (node.type === 'Identifier') return node.name;
+  return typeof node.value === 'string' ? node.value : undefined;
 }
 
 function isGlobal(identifier: ESTree.Node, scope: Scope): boolean {
   if (identifier.type !== 'Identifier' || identifier.name !== 'process') return false;
   const reference = referenceOf(identifier, scope);
-  return reference !== undefined && reference.resolved === null;
+  return reference?.resolved === null;
 }
 
 function processEnvironment(node: ESTree.Node, context: Context): boolean {
@@ -153,14 +161,18 @@ export const noRawGitEnv: CreateOnceRule = {
     },
   },
   createOnce(context) {
-    const relative = path
-      .relative(context.cwd, path.resolve(context.cwd, context.filename))
-      .replaceAll('\\', '/');
-    if (!inTestFile(context.cwd, context.filename)) return {};
-    const messageId = runnerFile(relative) ? 'runnerGitEnv' : 'rawGitEnv';
+    let messageId: 'runnerGitEnv' | 'rawGitEnv' | undefined;
     return {
+      before(): void {
+        messageId = undefined;
+        const cwd = context.cwd;
+        const filename = context.filename;
+        if (!inTestFile(cwd, filename)) return;
+        const relative = path.relative(cwd, path.resolve(cwd, filename)).replaceAll('\\', '/');
+        messageId = runnerFile(relative) ? 'runnerGitEnv' : 'rawGitEnv';
+      },
       ObjectExpression(node): void {
-        if (!hasGitKey(node)) return;
+        if (messageId === undefined || !hasGitKey(node)) return;
         for (const property of node.properties) {
           if (property.type === 'SpreadElement' && rawEnvironment(property.argument, context)) {
             context.report({ node: property, messageId });
