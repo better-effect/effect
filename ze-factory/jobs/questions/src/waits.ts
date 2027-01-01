@@ -281,6 +281,7 @@ function keptFacts(
 ): KeptFacts | undefined {
   if (held === undefined || issue.updatedAt !== held.u) return undefined;
   const { again } = held.facts;
+  if (again === 'free' && ports.setup.may('take-wait-off')) return undefined;
   if (again === 'right' && ports.setup.may('take-settled-wait-off')) return undefined;
   if (typeof again === 'number' && ports.clock.now() >= again) return undefined;
   return held.facts;
