@@ -136,7 +136,7 @@ const FIND_FIXED = FIND_SOURCE.replace(
 afterAll(cleanupProjects);
 
 describe('kit subpaths as import sources in the cli', () => {
-  it('[IK-01] each template in kit style imports only subpaths that the kit exports', async () => {
+  it('[IK-01] [regression] each template in kit style imports only subpaths that the kit exports', async () => {
     const exported = await kitExports();
     const sources = templateSources('kit');
 
@@ -157,7 +157,7 @@ describe('kit subpaths as import sources in the cli', () => {
     expect(sources.filter((source) => source.startsWith('@better-effect/kit'))).toStrictEqual([]);
   });
 
-  it('[IK-03] the style kit adds the kit and each separate package that a file imports', async () => {
+  it('[IK-03] [regression] the style kit adds the kit and each separate package that a file imports', async () => {
     expect(await addedPackages('kit')).toStrictEqual([
       '@better-effect/kit',
       '@better-effect/schedule',
@@ -165,7 +165,7 @@ describe('kit subpaths as import sources in the cli', () => {
   });
 
   it(
-    '[IK-04] compose in kit style takes Factories from kit/wire',
+    '[IK-04] [regression] compose in kit style takes Factories from kit/wire',
     async () => {
       expect(await composedEntry('@better-effect/kit/wire')).toContain(
         "import type { Factories } from '@better-effect/kit/wire';",
@@ -175,7 +175,7 @@ describe('kit subpaths as import sources in the cli', () => {
   );
 
   it(
-    '[IK-376-1] compose in kit style keeps the separate wire package of an entry that imports it',
+    '[IK-376-1] [regression] compose in kit style keeps the separate wire package of an entry that imports it',
     async () => {
       expect(await composedEntry('@better-effect/wire')).toContain(
         "import type { Factories } from '@better-effect/wire';",
@@ -185,7 +185,7 @@ describe('kit subpaths as import sources in the cli', () => {
   );
 
   it(
-    '[IK-376-2] compose in packages style keeps kit imports of an entry',
+    '[IK-376-2] [regression] compose in packages style keeps kit imports of an entry',
     async () => {
       expect(await composedEntry('@better-effect/kit/wire', 'packages')).toContain(
         "import type { Factories } from '@better-effect/kit/wire';",
@@ -194,25 +194,25 @@ describe('kit subpaths as import sources in the cli', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[IK-05] repair in kit style takes a type from kit/core', () => {
+  it('[IK-05] [regression] repair in kit style takes a type from kit/core', () => {
     expect(widened('@better-effect/kit/core')).toContain(
       "import type { ErrorOf } from '@better-effect/kit/core';",
     );
   });
 
-  it('[IK-376-3] repair in kit style keeps the core package of a file that imports it', () => {
+  it('[IK-376-3] [regression] repair in kit style keeps the core package of a file that imports it', () => {
     expect(widened('@better-effect/core')).toContain(
       "import type { ErrorOf } from '@better-effect/core';",
     );
   });
 
-  it('[IK-376-4] repair in packages style keeps kit imports of a file', () => {
+  it('[IK-376-4] [regression] repair in packages style keeps kit imports of a file', () => {
     expect(widened('@better-effect/kit/core', 'packages')).toContain(
       "import type { ErrorOf } from '@better-effect/kit/core';",
     );
   });
 
-  it('[IK-06] definesOp reads op from kit/core', () => {
+  it('[IK-06] [regression] definesOp reads op from kit/core', () => {
     const text = lines(
       "import { op } from '@better-effect/kit/core';",
       "export const load = op('load')(async () => 1);",
@@ -221,14 +221,14 @@ describe('kit subpaths as import sources in the cli', () => {
     expect(definesOp(text, 'src/a.ts')).toBe(true);
   });
 
-  it('[IK-376-5] coreCalleeOfFile reads a core callee from kit/core', () => {
+  it('[IK-376-5] [regression] coreCalleeOfFile reads a core callee from kit/core', () => {
     const coreOf = coreCalleeOfFile(parseSource("import { all } from '@better-effect/kit/core';"));
 
     expect(coreOf({ type: 'Identifier', name: 'all' })).toBe('all');
   });
 
   it(
-    '[IK-07] the airlock fix rewrites a construction whose airlock comes from kit/core',
+    '[IK-07] [regression] the airlock fix rewrites a construction whose airlock comes from kit/core',
     async () => {
       const dir = await fixtureProject({ [AIRLOCK_FILE]: AIRLOCK_SOURCE });
 

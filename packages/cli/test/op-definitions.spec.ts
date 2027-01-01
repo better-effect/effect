@@ -28,11 +28,11 @@ describe('definesOp', () => {
     expect(defines(text)).toBe(true);
   });
 
-  it('[SN-03] the core subpath of the kit package counts', () => {
+  it('[SN-03] [regression] the core subpath of the kit package counts', () => {
     expect(defines(`import { op } from '@better-effect/kit/core';\n${LOAD}`)).toBe(true);
   });
 
-  it('[SN-03] the root of the kit package is not a source of op', () => {
+  it('[SN-03] [regression] the root of the kit package is not a source of op', () => {
     expect(defines(`import { op } from '@better-effect/kit';\n${LOAD}`)).toBe(false);
   });
 

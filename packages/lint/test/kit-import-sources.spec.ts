@@ -366,7 +366,7 @@ function reportsOf(twin: Twin, from: Spelling): readonly unknown[] {
 }
 
 describe('kit subpaths as import sources', () => {
-  it('[KI-05] each subpath that the rule writes is a key of exports in the kit manifest', () => {
+  it('[KI-05] [regression] each subpath that the rule writes is a key of exports in the kit manifest', () => {
     const output = new Linter().verifyAndFix(
       EVERY_PACKAGE,
       configOf('migrate-imports', []),
@@ -391,7 +391,7 @@ describe('kit subpaths as import sources', () => {
     });
   }
 
-  it('[KI-07] no-floating-op reports a dropped typed op behind NoInfer from kit/core', () => {
+  it('[KI-07] [regression] no-floating-op reports a dropped typed op behind NoInfer from kit/core', () => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'kit-import-sources-')));
     try {
       writeTypedKitProject(root, kit);
