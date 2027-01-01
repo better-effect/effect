@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20270101T015143Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "The approved test only plan says all 11 new cases pass on current code, while RED proof requires every new case to fail on a stub or a named current bug. Asked the owner how to proceed.",
+  "cause": "The approved plan and the required RED proof step contradict each other, so the planned tests cannot be handed off under the red rules.",
+  "verification": "Read inputs/issue.md, inputs/issue-comments.json, inputs/markers.txt and inputs/plan-changes.md. The approved plan lists 11 cases and explicitly says all passed at its base and no implementation change is needed. The copied red proof rule requires each new case to fail on a stub or a specific current bug. The issue has no prior RED READY marker.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/routes/when-you-need-a-decision.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/responsibilities/any-stage/settle-with-a-written-rule.md",
+      "ai-sdlc/common-knowledge/tracing/trace-note.md",
+      "ai-sdlc/responsibilities/decide/file-a-model-decision.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md"
+    ],
+    "offPath": []
+  }
+}
