@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { isRecordOrArray as isEvent } from '@better-effect/kernel/guards';
 import { runNode } from './node-child.ts';
 
 const CHILD_PATH = join(import.meta.dirname, 'run-main-child.ts');
@@ -11,10 +12,6 @@ export interface MainRun {
   readonly names: readonly string[];
   readonly printed: readonly string[];
   readonly stderr: string;
-}
-
-function isEvent(value: unknown): value is MainEvent {
-  return typeof value === 'object' && value !== null;
 }
 
 function printedOf(events: readonly MainEvent[]): readonly string[] {

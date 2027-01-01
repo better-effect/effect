@@ -11,7 +11,7 @@ function executorOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.gateExecutor : 'refused';
 }
 
-function messageOf(section: unknown): string | undefined {
+function configMessageOf(section: unknown): string | undefined {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), gateExecutor: section }));
   return found.kind === 'failure' ? found.error.message : undefined;
 }
@@ -40,7 +40,7 @@ describe('config key gateExecutor: unit tests generated from this BDD descriptio
   });
 
   it('[CGEX-03] a section that is no object and each bad value are refused with the name of the key (invalid)', () => {
-    expect(messageOf('ci')).toBe('the config file has no valid gateExecutor');
+    expect(configMessageOf('ci')).toBe('the config file has no valid gateExecutor');
     const bad: Readonly<Record<string, unknown>> = {
       kind: 'remote',
       ciGates: 'lint-types',
@@ -51,7 +51,9 @@ describe('config key gateExecutor: unit tests generated from this BDD descriptio
       shareReads: 'yes',
     };
     for (const [key, value] of Object.entries(bad)) {
-      expect(messageOf({ [key]: value })).toBe(`the config file has no valid gateExecutor.${key}`);
+      expect(configMessageOf({ [key]: value })).toBe(
+        `the config file has no valid gateExecutor.${key}`,
+      );
     }
   });
 
@@ -89,7 +91,9 @@ describe('config key gateExecutor: unit tests generated from this BDD descriptio
       ['alwaysCi', ['red-proof']],
       ['alwaysCi', 'lint-types'],
     ] as const) {
-      expect(messageOf({ [key]: value })).toBe(`the config file has no valid gateExecutor.${key}`);
+      expect(configMessageOf({ [key]: value })).toBe(
+        `the config file has no valid gateExecutor.${key}`,
+      );
     }
   });
 
@@ -106,7 +110,9 @@ describe('config key gateExecutor: unit tests generated from this BDD descriptio
       ['backOffMinutes', 2.5],
       ['backOffMinutes', '30'],
     ] as const) {
-      expect(messageOf({ [key]: value })).toBe(`the config file has no valid gateExecutor.${key}`);
+      expect(configMessageOf({ [key]: value })).toBe(
+        `the config file has no valid gateExecutor.${key}`,
+      );
     }
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));

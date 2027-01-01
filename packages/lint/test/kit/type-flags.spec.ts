@@ -2,6 +2,7 @@ import { ok } from 'node:assert';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import {
   createCompilerHost,
@@ -280,7 +281,7 @@ function isType(value: unknown): value is Type {
 }
 
 function isChecker(value: unknown): value is TypeChecker {
-  return typeof value === 'object' && value !== null;
+  return isRecordOrArray(value);
 }
 
 function stubsFor(table: FlagTable, hidden: readonly string[] = []): Stubs {

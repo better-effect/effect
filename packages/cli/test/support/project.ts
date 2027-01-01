@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isArray as isList } from '@better-effect/kernel/guards';
 import type { ESLint } from 'eslint';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { NamedError, op, panic, run } from '@better-effect/core';
@@ -248,8 +249,6 @@ const isCompatInput = (value: unknown): value is Parameters<typeof eslintCompatP
 
 const isPlugin = (value: unknown): value is ESLint.Plugin =>
   isRecord(value) && isRecord(value['rules']);
-
-const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
 export async function loadRealPlugin(): Promise<ESLint.Plugin> {
   const url = pathToFileURL(join(PACKAGES_DIR, 'lint', 'src', 'rules', 'index.ts')).href;

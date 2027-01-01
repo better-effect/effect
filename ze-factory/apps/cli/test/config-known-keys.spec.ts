@@ -32,7 +32,7 @@ function messageIn(text: string): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-function messageOf(root: unknown): string | undefined {
+function configMessageOf(root: unknown): string | undefined {
   return messageIn(JSON.stringify(root));
 }
 
@@ -63,13 +63,13 @@ async function settingsFor(root: unknown): Promise<unknown> {
 describe('unknown keys of the config file: a key that no reader knows is refused and named by its dotted path', () => {
   it('[CKNK-01] [regression] the committed file is accepted, and so are other names in its open maps (valid)', () => {
     const root = committed();
-    expect(messageOf(root)).toBeUndefined();
+    expect(configMessageOf(root)).toBeUndefined();
     const open = {
       gates: { 'my gate': { limitMinutes: 5 } },
       gateReuse: { ignores: { vocabulary: ['^docs/'] } },
       github: { actsFor: { 'other-app[bot]': 'octo' } },
     };
-    expect(messageOf({ ...root, ...open })).toBeUndefined();
+    expect(configMessageOf({ ...root, ...open })).toBeUndefined();
   });
 
   it('[CKNK-02] one odd key on the root or in any section of the committed file is named by its path (invalid)', () => {
@@ -77,7 +77,7 @@ describe('unknown keys of the config file: a key that no reader knows is refused
     const sections = sectionsIn(root, []);
     expect(sections.length).toBeGreaterThan(50);
     for (const at of sections) {
-      expect(messageOf(withOddKey(root, at))).toBe(
+      expect(configMessageOf(withOddKey(root, at))).toBe(
         `${NO_VALID} ${[...at, 'zzOdd'].join('.')} (an unknown key)`,
       );
     }
@@ -85,22 +85,24 @@ describe('unknown keys of the config file: a key that no reader knows is refused
 
   it('[CKNK-03] two unknown keys and one wrong value are named in one message (invalid)', () => {
     const root = { ...committed(), measureMinutes: 0, roomPool: { maxSzie: 3 }, roomPoool: {} };
-    expect(messageOf(root)).toBe(
+    expect(configMessageOf(root)).toBe(
       `${NO_VALID} measureMinutes, roomPool.maxSzie (an unknown key), roomPoool (an unknown key)`,
     );
   });
 
   it('[CKNK-04] a wrong key in the entry of a gate and a unit that gateReuse.ignores does not know are named (invalid)', () => {
     const gates = { 'my gate': { limitMinutes: 5, hangMinute: 1 } };
-    expect(messageOf({ ...committed(), gates })).toBe(
+    expect(configMessageOf({ ...committed(), gates })).toBe(
       `${NO_VALID} gates.my gate.hangMinute (an unknown key)`,
     );
     const gateReuse = { ignores: { zzOdd: [] } };
-    expect(messageOf({ ...committed(), gateReuse })).toBe(`${NO_VALID} gateReuse.ignores.zzOdd`);
+    expect(configMessageOf({ ...committed(), gateReuse })).toBe(
+      `${NO_VALID} gateReuse.ignores.zzOdd`,
+    );
   });
 
   it('[CKNK-05] [regression] the runner leaves the keys of chatBridge to the bridge (valid)', () => {
-    expect(messageOf({ ...committed(), chatBridge: { zzOdd: 1 } })).toBeUndefined();
+    expect(configMessageOf({ ...committed(), chatBridge: { zzOdd: 1 } })).toBeUndefined();
   });
 
   it('[CKNK-06] own keys with the names __proto__ and constructor are unknown keys (exceptional)', () => {

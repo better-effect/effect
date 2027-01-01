@@ -202,7 +202,7 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 - The second command of `lint-types` (`nx affected -t lint,typecheck`) has a pass of its own, with the name `lint-types-affected`. It is kept also when the first command fails. A command over its time limit keeps no pass.
 - The digest is trusted only when the index hides nothing. A file with the mark assume-unchanged or skip-worktree, an unmerged entry, an index that cannot be read or an empty list turns the reuse off for that gate, and the gate runs.
 - A failed gate is never a pass. With `inputs`, a gate that failed in this run and whose key is the same in a later round on another commit runs once more, because the failure can be a chance. When it fails again, it does not run a third time for that key: the worker gets the same findings, with the first finding `The same result after a failed gate: change a file that this gate reads, or end blocked.` The event is `gate-failure-repeated`.
-- The proofs are GIN-01 to GIN-14 in `ze-factory/domain/gates/test/gate-inputs.spec.ts` and CGRU-01 to CGRU-05 in `ze-factory/apps/cli/test/config-gate-reuse.spec.ts`.
+- The proofs are GIN-01 to GIN-14 in `ze-factory/domain/gates/test/gate-inputs.spec.ts` and CGRU-01 to CGRU-06 in `ze-factory/apps/cli/test/config-gate-reuse.spec.ts`.
 
 ## Lanes of gates
 

@@ -120,7 +120,7 @@
     "local/exact-message-assertion": "1acb7687339c639f",
     "local/no-constant-copy": "dd3ca894b0694215",
     "local/no-constant-restatement": "1acb7687339c639f",
-    "local/no-guard-copy": "3c63f8458cbb2267",
+    "local/no-guard-copy": "ed69d1d594309d2d",
     "local/no-literal-expect": "1acb7687339c639f",
     "local/no-loop-only-expect": "1acb7687339c639f",
     "local/no-module-state": "dd3ca894b0694215",
