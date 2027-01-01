@@ -1,3 +1,4 @@
+import { threadStates } from './thread-states.ts';
 import { op } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import type { TrackerError } from '@better-effect/zf-model';
@@ -65,6 +66,7 @@ export function githubChanges(context: GhContext): ChangeFeedPort {
   const { api, owner, name, read, rows } = ghTools(context);
   const args = ['api', 'graphql', '-f', `query=${CHANGE_QUERY}`, '-f', `o=${owner}`];
   return {
+    threadStates: (numbers) => threadStates(context, numbers),
     itemsSince: (since) =>
       op<{ errors: TrackerError }>('changed-items')(async (ctx) => {
         const output = await ctx.use(read([...args, '-f', `r=${name}`]));

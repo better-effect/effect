@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { ok, run } from '@better-effect/kernel';
+import { ok, run, panic } from '@better-effect/kernel';
 import {
   CHANGE_QUERY,
   CHANGED_ISSUES,
@@ -116,5 +116,57 @@ describe('the change feed of GitHub: unit tests generated from this BDD descript
     expect(await eventsOf([{ id: 4, event: 'blocked_by_added' }])).toBe('failure');
     expect(await eventsOf([{ event: 'labeled', number: 7 }])).toBe('failure');
     expect(await eventsOf([{ id: 4, number: 7 }])).toBe('failure');
+  });
+});
+
+describe('thread states', () => {
+  it('decodes an issue, a merged PR and an unavailable target in request order', async () => {
+    const { port, seen } = portOf(
+      JSON.stringify({
+        data: {
+          repository: {
+            n42: { __typename: 'Issue', number: 42, status: 'CLOSED', updatedAt: AT },
+            n7: { __typename: 'PullRequest', number: 7, pullStatus: 'MERGED', updatedAt: AT },
+            n8: null,
+          },
+        },
+      }),
+    );
+    const read = port.threadStates;
+    if (!read) panic(new Error('thread lookup missing'));
+    expect(await run(read([7, 42, 8, 7]))).toMatchObject({
+      kind: 'ok',
+      value: [
+        { number: 7, state: 'MERGED' },
+        { number: 42, state: 'CLOSED' },
+        { number: 8, state: 'missing' },
+      ],
+    });
+    expect(seen).toHaveLength(1);
+  });
+  it('does not silently convert a partial response to missing targets', async () => {
+    const read = portOf(graph([], [])).port.threadStates;
+    if (!read) panic(new Error('thread lookup missing'));
+    expect((await run(read([7]))).kind).toBe('failure');
+  });
+  it('isolates missing and oversized numbers without consuming an unrelated failure', async () => {
+    const repository = {
+      n7: { __typename: 'Issue', number: 7, status: 'OPEN', updatedAt: AT },
+      n8: null,
+    };
+    const fixture = (type: string) =>
+      portOf(
+        JSON.stringify({ data: { repository }, errors: [{ type, path: ['repository', 'n8'] }] }),
+      );
+    const { port, seen } = fixture('NOT_FOUND');
+    const read = port.threadStates;
+    const unavailable = fixture('INTERNAL').port.threadStates;
+    if (!read || !unavailable) panic(new Error('missing lookup'));
+    expect(await run(read([2147483648, 7, 8]))).toMatchObject({
+      kind: 'ok',
+      value: [{ state: 'missing' }, { state: 'OPEN' }, { state: 'missing' }],
+    });
+    expect(seen.join(' ')).not.toContain('2147483648');
+    expect((await run(unavailable([7, 8]))).kind).toBe('failure');
   });
 });

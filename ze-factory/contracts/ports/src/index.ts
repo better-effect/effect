@@ -1,5 +1,6 @@
 export type {
   ChangeFeedPort,
+  ThreadState,
   EdgeEvent,
   ItemChange,
   ItemChanges,

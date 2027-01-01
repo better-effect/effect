@@ -21,7 +21,7 @@ export function inWindow(
 
 export function earlierOrders(
   orders: readonly InitialOrder[],
-  rows: readonly Evidence[],
+  rows: readonly Pick<Evidence, 'source' | 'createdAt'>[],
 ): readonly InitialOrder[] {
   const cutoff = new Map<number, number>();
   for (const row of rows) {
