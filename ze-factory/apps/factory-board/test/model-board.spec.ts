@@ -579,3 +579,144 @@ describe('factory board state and filter: unit tests generated from this BDD des
     expect(factoryBoardState(inputOf([], [waiting])).pulls.at(0)).not.toHaveProperty('markerAt');
   });
 });
+
+describe('review analytics', () => {
+  const make = (id: number, body: string, pr = false): BoardComment => {
+    const at = new Date(NOW - (10 - id) * 60000).toISOString();
+    const entry = comment(id, pr ? 55 : 12, 'owner', body, at);
+    return {
+      ...entry,
+      trusted: true,
+      url: pr ? entry.url.replace('/issues/', '/pull/') : entry.url,
+    };
+  };
+  const verdict =
+    'VERDICT: CHANGES_REQUESTED\nROUND: 1\nstage=code-review reviewer=one sha=abc\nReview source: #12\n';
+  it('connects a closed pull to the original stage, records the first miss and links the proof', () => {
+    const review = make(2, `${verdict}FINDING #12/F1 critical | src/a.ts | avoid data loss`, true);
+    const ready = make(1, 'GREEN READY round=1 worker=two model=x sha=abc\nAuthor prompt: base');
+    const fix = make(
+      3,
+      'GREEN READY round=2 worker=two model=x sha=def\nPROPOSE #12/F1 repair | changed the write',
+    );
+    const pass = make(
+      4,
+      `${verdict
+        .replace('CHANGES_REQUESTED', 'APPROVED')
+        .replace('ROUND: 1', 'ROUND: 2')}VERIFY #12/F1 resolved | reproduced`,
+      true,
+    );
+    const { reviewAnalytics: a } = factoryBoardState(inputOf([pass, fix, review, ready]));
+    expect(a?.findings).toMatchObject([{ id: '#12/F1', status: 'resolved' }]);
+    expect(a?.cohorts).toMatchObject([
+      {
+        stage: 'code-review',
+        revision: 'base',
+        first: 0,
+        firstSeen: 1,
+        approved: 1,
+        rounds: 2,
+        minutes: 3,
+        timed: 1,
+      },
+    ]);
+  });
+  it('joins historical handoffs by unique revision only and counts trusted verdicts hourly', () => {
+    const sha = 'a'.repeat(40);
+    const ready = make(1, `GREEN READY round=1 worker=x sha=${sha}\nAuthor prompt: base`);
+    const review = make(2, verdict.split('Review source')[0]?.replace('abc', sha) ?? '', true);
+    const stats = (notes: BoardComment[]) =>
+      factoryBoardState(inputOf([...notes, review])).reviewAnalytics;
+    expect(stats([ready])?.cohorts).toMatchObject([{ revision: 'base' }]);
+    expect(stats([ready, { ...ready, issue: 98 }])?.cohorts).toMatchObject([
+      { revision: 'unknown' },
+    ]);
+    expect(stats([ready, { ...review, trusted: false }])?.hourly.at(-1)).toEqual({
+      approved: 0,
+      requested: 1,
+    });
+  });
+  it('keeps a review separate when a PR body conflicts with the trusted source', () => {
+    const ready = {
+      ...make(1, 'GREEN READY round=1 worker=x sha=abc\nAuthor prompt: base'),
+      issue: 48,
+    };
+    const pr = { ...pull(55, 'someone'), body: 'Closes #48' };
+    const a = factoryBoardState(inputOf([ready, make(2, verdict, true)], [pr])).reviewAnalytics;
+    expect(a?.cohorts).toMatchObject([{ revision: 'unknown' }]);
+  });
+  it('joins plan handoffs without a commit', () => {
+    const ready = make(1, 'PLAN READY round=1 planner=x\nAuthor prompt: base');
+    const review = make(2, 'VERDICT: APPROVED\nROUND: 1\nstage=plan-review reviewer=y sha=-');
+    expect(factoryBoardState(inputOf([ready, review])).reviewAnalytics?.cohorts).toMatchObject([
+      { minutes: 1, revision: 'base' },
+    ]);
+  });
+  it('attributes the reviewed revision only and ignores fenced examples', () => {
+    const old = make(1, 'GREEN READY round=1 worker=x sha=def\nAuthor prompt: base');
+    const fresh = make(2, 'GREEN READY round=1 worker=x sha=abc\n~~~\nAuthor prompt: base\n~~~');
+    const review = make(3, verdict.replace('CHANGES_REQUESTED', 'APPROVED'), true);
+    expect(factoryBoardState(inputOf([old, fresh, review])).reviewAnalytics?.cohorts).toMatchObject(
+      [{ minutes: 1, revision: 'unknown' }],
+    );
+  });
+  it('counts distinct regression issues from visible reports', () => {
+    const header = `LEARNING REPORT ${'a'.repeat(64)}\n~~~\nEvidence: sample\n~~~\n`;
+    const report = make(
+      2,
+      `${header}Evidence: actual\nPost-merge regression: #12 proof\nPost-merge regression: #13 proof\nPost-merge regression: #12 proof`,
+    );
+    const a = factoryBoardState({
+      ...inputOf([make(1, header), report]),
+      truncated: true,
+    }).reviewAnalytics;
+    expect(a?.reports).toMatchObject([{ evidence: 'Evidence: actual' }]);
+    expect(a?.regressions).toHaveLength(2);
+    expect(a?.truncated).toBe(true);
+  });
+  it('attributes each trace to its trusted thread even on a shared run', () => {
+    const trace =
+      'TRACE worker=valorkin/mac/hd-worker-1 model=gpt-6-luna run=valorkin/mac/hd-worker-1@20261221T150000Z outcome=handed-off off-path=0 tokens=100 cost=1\nread: ';
+    const fake = { ...make(1, trace), trusted: false, issue: 99 };
+    const flow = {
+      opened: 1,
+      closed: 1,
+      p3: 0,
+      oldest: undefined,
+      since: START_AT,
+      completed: [12],
+      totalCompleted: 1,
+    };
+    const a = factoryBoardState({ ...inputOf([fake, make(2, trace)]), flow }).reviewAnalytics;
+    expect(a?.tokens).toBe(100);
+  });
+  it('keeps untrusted and incomplete reviews outside first round totals and shows missing telemetry', () => {
+    const prior = make(1, verdict.replace('ROUND: 1', 'ROUND: 3'), true);
+    const report = make(
+      2,
+      `LEARNING REPORT ${'a'.repeat(64)}\nEvidence: prior cases\nCause: missing assertion\n~~~\nCause: example\n~~~`,
+    );
+    const flow = {
+      opened: 5,
+      closed: 3,
+      p3: 2,
+      oldest: START_AT,
+      since: START_AT,
+      completed: [12],
+      totalCompleted: 1,
+    };
+    const { reviewAnalytics: a } = factoryBoardState({
+      ...inputOf([
+        prior,
+        { ...make(3, verdict, true), trusted: false },
+        report,
+        make(4, 'Follow-up filed: #56 (related to #88)'),
+      ]),
+      flow,
+    });
+    expect(a?.cohorts).toMatchObject([{ revision: 'unknown', firstSeen: 0, incomplete: 1 }]);
+    expect(a?.causes).toEqual([['missing assertion', 1]]);
+    expect(a?.filings).toBe(1);
+    expect(a?.metered).toBe(0);
+  });
+});

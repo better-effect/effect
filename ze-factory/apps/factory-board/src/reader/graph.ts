@@ -1,5 +1,5 @@
 import { closedIssueOf } from '@better-effect/zf-process-rules';
-import { BOARD_CONFIG } from '../config.ts';
+import { BOARD_CONFIG, DAY_MS } from '../config.ts';
 import type { PullFacts } from '../model/types.ts';
 import { graphOf, issuesOf, rateLimited } from './answers.ts';
 import type { GraphAnswer } from './answers.ts';
@@ -12,7 +12,7 @@ function aliasOf(number: number): string {
   return `i${id}: issue(number: ${id}) { number title labels(first: 20) { nodes { name } } }`;
 }
 
-function queryOf(numbers: readonly number[]): string {
+function queryOf(numbers: readonly number[], since: string): string {
   return [
     'query($owner: String!, $name: String!, $search: String!) {',
     'repository(owner: $owner, name: $name) {',
@@ -20,6 +20,10 @@ function queryOf(numbers: readonly number[]): string {
     `sweepLog: issues(labels: ["${BOARD_CONFIG.sweepLogLabel}"], states: OPEN, first: 1) { nodes { number } }`,
     ...numbers.map(aliasOf),
     '}',
+    `opened:search(query:"repo:${BOARD_CONFIG.repo} is:issue created:>=${since}",type:ISSUE,first:1){issueCount}`,
+    `closed:search(query:"repo:${BOARD_CONFIG.repo} is:issue is:closed closed:>=${since}",type:ISSUE,first:1){issueCount}`,
+    `done:search(query:"repo:${BOARD_CONFIG.repo} is:issue is:closed reason:completed closed:>=${since}",type:ISSUE,first:100){issueCount nodes{... on Issue{number}}}`,
+    `parked:search(query:"repo:${BOARD_CONFIG.repo} is:issue is:open label:priority:P3 sort:created-asc",type:ISSUE,first:1){issueCount nodes{... on Issue{createdAt}}}`,
     'waiting: search(query: $search, type: ISSUE, first: 1) { issueCount }',
     '}',
   ].join('\n');
@@ -62,9 +66,10 @@ async function graphRead(
   const { repo, waitLabel } = BOARD_CONFIG;
   const [owner, name] = repo.split('/');
   const search = `repo:${repo} is:issue is:open label:"${waitLabel}"`;
-  const posted = await postGraph(wire, queryOf(numbers), { owner, name, search }, now);
+  const since = new Date(now - DAY_MS).toISOString().replace('.000Z', 'Z');
+  const posted = await postGraph(wire, queryOf(numbers, since), { owner, name, search }, now);
   if (posted.kind !== 'ok') return posted;
-  const answer = graphOf(posted.body, numbers);
+  const answer = graphOf(posted.body, numbers, since);
   return typeof answer === 'string' ? { kind: 'answer', message: answer } : answer;
 }
 

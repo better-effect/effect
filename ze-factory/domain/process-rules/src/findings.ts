@@ -222,16 +222,21 @@ function dispatch(
 }
 
 export function findingsOf(snapshot: ItemSnapshot): FindingHistory {
-  const ledger: Ledger = { records: new Map(), minorPass: undefined, gaps: [], legacy: [] };
-  const ordered = orderedComments(snapshot);
-  for (const comment of ordered) collect(ledger, comment, `#${String(snapshot.issue.number)}/F`);
+  const history = threadFindings(snapshot.issue.number, snapshot);
+  const legacy = [...history.legacy];
   for (const review of snapshot.pull?.reviews ?? []) {
-    if (review.trusted && review.body.startsWith('VERDICT:')) ledger.legacy.push(review.url);
+    if (review.trusted && review.body.startsWith('VERDICT:')) legacy.push(review.url);
   }
+  return { ...history, legacy };
+}
+type Conversations = Pick<ItemSnapshot, 'issueComments' | 'pullComments'>;
+export function threadFindings(issue: number, snapshot: Conversations): FindingHistory {
+  const ledger: Ledger = { records: new Map(), minorPass: undefined, gaps: [], legacy: [] };
+  for (const comment of orderedComments(snapshot)) collect(ledger, comment, `#${String(issue)}/F`);
   return { ...ledger, records: [...ledger.records.values()] };
 }
 
-function orderedComments(snapshot: ItemSnapshot) {
+function orderedComments(snapshot: Conversations) {
   const comments = new Map<number, Located>();
   const issue = snapshot.issueComments.map((comment) => ({ ...comment, onPull: false }));
   const pull = snapshot.pullComments.map((comment) => ({ ...comment, onPull: true }));

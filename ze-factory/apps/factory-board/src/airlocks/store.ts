@@ -37,7 +37,7 @@ export interface IdbHost {
   readonly indexedDB: { open: (name: string, version: number) => IdbRequest<IdbDatabase> };
 }
 
-const DATABASE = 'factory-board';
+const DATABASE = 'factory-board-provenance';
 const COMMENTS = 'comments';
 const READS = 'reads';
 const READS_KEY = 'times';
@@ -107,6 +107,7 @@ export function indexedDBStore(host: IdbHost): SyncResult<CommentStore, BoardErr
             ]);
             return {
               comments: storedComments(rows),
+              ...(storedTime(times, 'truncated') === 1 ? { truncated: true } : {}),
               lastFullAt: storedTime(times, 'lastFullAt'),
               lastOkAt: storedTime(times, 'lastOkAt'),
             };
@@ -114,13 +115,18 @@ export function indexedDBStore(host: IdbHost): SyncResult<CommentStore, BoardErr
           const result = await read({});
           return result.kind === 'ok' ? result.value : EMPTY_STORED;
         },
-        save: async ({ comments, lastFullAt, lastOkAt }) => {
+        save: async ({ comments, lastFullAt, lastOkAt, truncated }) => {
           const write = access(async () => {
             const transaction = (await database()).transaction(BOTH, 'readwrite');
             const store = transaction.objectStore(COMMENTS);
             store.clear();
             for (const comment of comments) store.put(comment);
-            transaction.objectStore(READS).put({ lastFullAt, lastOkAt }, READS_KEY);
+            transaction
+              .objectStore(READS)
+              .put(
+                { lastFullAt, lastOkAt, ...(truncated === true ? { truncated: 1 } : {}) },
+                READS_KEY,
+              );
             await completed(transaction);
           });
           await write({});

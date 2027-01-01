@@ -191,6 +191,22 @@ function oldDisk(): Disk {
 }
 
 describe('factory board IndexedDB store: unit tests generated from this BDD description: Given a small fake IndexedDB factory that counts its open calls and can fail an open or abort a write, with a disk that is empty, of an old version or of the current version, When the store loads and saves comments with the time of the last full read and the time of the last good read, Then one load and five saves open the database one time (IDB-01); a failed open answers with nothing and does not stay cached, so that the next call opens again and works, also after two failures in a row (IDB-02); the records are checked one by one and only the valid comments and numbers stay (IDB-03); a save and a load round trip the comments and the two times, a later save replaces the earlier comments, and a missing time stays missing (IDB-04); an old database with comments and no times is upgraded with its comments kept, an empty disk gets both stores, and a current database is not upgraded (IDB-05); a write that aborts is no failure of the caller and the next save works (IDB-06)', () => {
+  it('rechecks author association and retains the partial-history warning across reloads', async () => {
+    const store = storeOf(rigOf());
+    const provenance = { login: 'valorkin', association: 'MEMBER' };
+    await store.save({
+      ...TIMES,
+      truncated: true,
+      comments: [
+        { ...C1, provenance },
+        { ...C2, trusted: true },
+      ],
+    });
+    const result = await store.load();
+    expect(result.truncated).toBe(true);
+    expect(result.comments.at(0)?.trusted).toBe(true);
+    expect(result.comments.at(1)?.trusted).toBeUndefined();
+  });
   it('[IDB-01] one load and five saves call open one time, also when the calls start together (valid)', async () => {
     const rig = rigOf();
     const store = storeOf(rig);
