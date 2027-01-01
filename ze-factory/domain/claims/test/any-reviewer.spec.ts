@@ -101,7 +101,7 @@ async function checked(stage: Stage, workerID: string, anyReviewer: boolean): Pr
   return result.value;
 }
 
-describe('any-reviewer at the claims level: unit tests generated from this BDD description: Given an item whose plan, red tests or code was written by one worker in round 1 and by another worker of the same vendor in round 2, and a policy that allows unknown authors as --any-reviewer does, When checkLine reads the review state for the first author, the second author and a third worker of the same vendor, Then the author of round 1 is skipped as a contributor, the author of round 2 is skipped as the author of its own work, the third worker passes, and without the waiver the same vendor is skipped', () => {
+describe('any-reviewer at the claims level', () => {
   for (const [index, stage] of STAGES.entries()) {
     const number = 50 + index * 3;
     it(`[ADCA-${String(number)}] ${stage.state}: the author of round 1 is refused when another worker of the same vendor wrote round 2 (invalid)`, async () => {
@@ -109,7 +109,7 @@ describe('any-reviewer at the claims level: unit tests generated from this BDD d
         kind: 'skip',
         scope: 'worker',
         code: 'not-pickable',
-        why: 'contributor',
+        why: 'not pickable on fresh data',
       });
     });
 
