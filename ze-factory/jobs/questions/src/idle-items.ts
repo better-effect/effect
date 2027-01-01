@@ -1,3 +1,4 @@
+import { releaseMatchesClaim } from '@better-effect/tools-pick/lease';
 import {
   blockReason,
   decisionHolds,
@@ -30,7 +31,7 @@ export interface IdleFacts {
   readonly held: boolean;
   readonly drops?: Drops;
 }
-const SKIP = Object.freeze(['wait:owner', 'epic', ...SKIPPED_KINDS]);
+const SKIP = Object.freeze(['wait:owner', 'wait:batch', 'epic', ...SKIPPED_KINDS]);
 const STAGES = Object.freeze([...STAGE_ORDER, 'decide']);
 const priority = (issue: BoardIssue): number => PRIORITY_ORDER.indexOf(priorityOf(issue));
 export function idleCandidates(issues: readonly BoardIssue[]): readonly BoardIssue[] {
@@ -91,15 +92,29 @@ function heldFacts(input: IdleInput, since: number): IdleFacts | undefined {
 function personBuilds(stage: string, issue: BoardIssue): boolean {
   return (stage === 'red' || stage === 'green') && issue.labels.includes('kind:person-built');
 }
+function lastWork(comments: readonly TrackerComment[]): {
+  readonly last: Last;
+  readonly ended: number;
+} {
+  let claim: ClaimMarker | undefined;
+  let release: ReleasedMarker | undefined;
+  for (const comment of comments) {
+    const marker = parseMarker(comment);
+    if (marker?.kind === 'claim') claim = marker;
+    if (marker?.kind === 'released') {
+      release = marker;
+      if (claim && releaseMatchesClaim(claim, marker)) claim = undefined;
+    }
+  }
+  return { last: claim ?? release, ended: Math.max(latestTime(claim), latestTime(release)) };
+}
 export function idleFactsOf(input: IdleInput): IdleFacts | undefined {
   const { issue, stage, blockers } = input;
   const comments = inOrder(input.comments);
-  const last = comments
-    .map(parseMarker)
-    .findLast((m) => m?.kind === 'claim' || m?.kind === 'released');
+  const { last, ended } = lastWork(comments);
   const closed = blockers.filter((b) => !b.open).map((b) => Date.parse(b.closedAt ?? ''));
   const from = Math.max(input.labelled, input.freed, ...closed);
-  const since = Math.max(from, latestTime(last));
+  const since = Math.max(from, ended);
   const reason = last?.kind === 'released' ? last.reason : undefined;
   if (blockReason(stage, blockers) !== undefined || decisionHolds(stage, reason, blockers))
     return heldFacts(input, since);
