@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T164914Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested in round 2 with one critical finding. The planned blocked exit for a GREEN-only conflict is refused by the question check of the runner, and an answered decision leads back to blocked. Round 1 findings 2, 3 and 4 are fixed; finding 1 is fixed for case B only.",
+  "verification": "Read the plan (inputs/issue.md), the round 1 verdict and the planner answers (inputs/issue-comments.json), and inputs/plan-proof.patch against the four listed process files. inputs/plan-base-check.txt: exit code 0, no listed file changed since 566c272b, every reader of 4 files listed. inputs/plan-proof.md: tools:changed-lint exit code 0, 0 files, 0 findings. inputs/changed-lint.txt: not run, no file that the lint reads. Checked DL-520, DL-531, DL-534, DL-537, DL-543 and DL-283 in docs/architecture/arc42/D1.md. The finding rests on reading question-check.ts, main-in-run.ts, gate-remote.ts, question-check.spec.ts (QCK-07) and ze-factory.json (checkQuestions and mergeMainInRun true). No test or target ran in this review; the 203 and 79 passed cases are the statement of the planner.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/responsibilities/red/finish-a-missed-hand-off.md",
+      "ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md",
+      "ai-sdlc/responsibilities/red/repair-a-test.md",
+      "ai-sdlc/responsibilities/red/clean-up-tests.md",
+      "ai-sdlc/responsibilities/red/open-the-draft-pr.md",
+      "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/responsibilities/red/commit-the-tests.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/responsibilities/red/reject-a-test-dispute.md",
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md",
+      "ai-sdlc/routes/in-red.md",
+      "ai-sdlc/common-knowledge/states/transition-table.md",
+      "ai-sdlc/responsibilities/red-review/review-tests.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/responsibilities/green/carry-a-test-repair.md",
+      "ai-sdlc/common-knowledge/commands/red-scope-check.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/green-carries-red-commits.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/routes/in-red-after-a-dispute.md"
+    ],
+    "offPath": []
+  }
+}
