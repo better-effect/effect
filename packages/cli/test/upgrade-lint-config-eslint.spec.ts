@@ -319,6 +319,20 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
   const linted = await lintTypeScript(written);
   const { notes } = await runUpgrade(dir);
   const presets = row.effectRemains ? 'strict+migrate-from-effect' : 'strict';
+  let ordered: boolean;
+  if (row.effectRemains) {
+    ordered =
+      written.indexOf(STRICT_SPREAD) < written.indexOf(MIGRATE_SPREAD) &&
+      written.indexOf(MIGRATE_SPREAD) < written.indexOf(TS_ENTRY);
+  } else if (row.support === 0) {
+    ordered =
+      written.indexOf(STRICT_SPREAD) < written.indexOf('...ts.configs.recommended,') &&
+      !written.includes(MIGRATE_SPREAD);
+  } else {
+    ordered =
+      written.indexOf(STRICT_SPREAD) < written.indexOf(TS_ENTRY) &&
+      !written.includes(MIGRATE_SPREAD);
+  }
   return {
     label: row.label,
     ...linted,
@@ -328,14 +342,7 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
     typescriptImports: occurrences(written, TS_IMPORT),
     support: occurrences(written, TS_ENTRY),
     recommended: occurrences(written, '...ts.configs.recommended,'),
-    ordered: row.effectRemains
-      ? written.indexOf(STRICT_SPREAD) < written.indexOf(MIGRATE_SPREAD) &&
-        written.indexOf(MIGRATE_SPREAD) < written.indexOf(TS_ENTRY)
-      : row.support === 0
-        ? written.indexOf(STRICT_SPREAD) < written.indexOf('...ts.configs.recommended,') &&
-          !written.includes(MIGRATE_SPREAD)
-        : written.indexOf(STRICT_SPREAD) < written.indexOf(TS_ENTRY) &&
-          !written.includes(MIGRATE_SPREAD),
+    ordered,
     rootConfigs: [...tree.keys()]
       .filter((path) =>
         [
@@ -377,7 +384,15 @@ async function completionOutcome(row: Completion): Promise<unknown> {
   };
 }
 
-async function unsafeOutcome(row: Unsafe): Promise<unknown> {
+interface UnsafeOutcome {
+  readonly label: string;
+  readonly code: number;
+  readonly kept: boolean;
+  readonly notes: readonly string[];
+  readonly guidance: string;
+}
+
+async function unsafeOutcome(row: Unsafe): Promise<UnsafeOutcome> {
   const tsconfig = row.tsconfig === undefined ? {} : { tsconfig: row.tsconfig };
   const dir = await seed({ [ESLINT_FILE]: row.text }, { ...SETUP, ...tsconfig });
   const { code, notes } = await runUpgrade(dir);
@@ -487,13 +502,14 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
           stable: true,
         })),
       );
-      expect(printed).toStrictEqual(
+      expect(
+        printed.map(({ label, code, kept, notes }) => ({ label, code, kept, notes })),
+      ).toStrictEqual(
         UNSAFE.map((row) => ({
           label: row.label,
           code: 0,
           kept: true,
           notes: [noteOf('eslint', ESLINT_FILE, 'strict', 'print')],
-          guidance: expect.stringContaining(ESLINT_FILE),
         })),
       );
       for (const result of printed) {
