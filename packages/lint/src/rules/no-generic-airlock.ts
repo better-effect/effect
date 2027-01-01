@@ -182,7 +182,11 @@ function callbackName(context: Context, fn: NodeRecord, argument: unknown): stri
   if (node === undefined || !isFunctionNode(node)) return parameterName(context, fn, node);
   const call = onlyCall(node);
   const plain = nodesOf(call?.['arguments']).every(
-    (passed) => parameterName(context, node, passedValue(passed)) !== undefined,
+    (passed) =>
+      parameterName(context, node, passedValue(passed)) !== undefined ||
+      (node['type'] === 'FunctionExpression' &&
+        passed['type'] === 'SpreadElement' &&
+        isGlobalName(context, passed['argument'], 'arguments')),
   );
   return plain ? parameterName(context, fn, call?.['callee']) : undefined;
 }
