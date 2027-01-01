@@ -67,6 +67,50 @@ interface PlanInputsSnapshot {
   readonly saved: UpgradeOptions;
 }
 
+interface ContextFields {
+  readonly signal: RunContext['signal'];
+  readonly clock: RunContext['clock'];
+  readonly random: RunContext['random'];
+  readonly attempt: RunContext['attempt'];
+  readonly waitUntil: RunContext['waitUntil'];
+  readonly shutdown: RunContext['shutdown'];
+  readonly detachGraceMs: RunContext['detachGraceMs'];
+  readonly runHook: RunContext['runHook'];
+}
+
+function savedContextOf(fields: ContextFields): RunContext {
+  let saved: RunContext = {};
+  if (fields.signal !== undefined) saved = { ...saved, signal: fields.signal };
+  if (fields.clock !== undefined) saved = { ...saved, clock: fields.clock };
+  if (fields.random !== undefined) saved = { ...saved, random: fields.random };
+  if (fields.attempt !== undefined) saved = { ...saved, attempt: fields.attempt };
+  if (fields.waitUntil !== undefined) saved = { ...saved, waitUntil: fields.waitUntil };
+  if (fields.shutdown !== undefined) saved = { ...saved, shutdown: fields.shutdown };
+  if (fields.detachGraceMs !== undefined) saved = { ...saved, detachGraceMs: fields.detachGraceMs };
+  if (fields.runHook !== undefined) saved = { ...saved, runHook: fields.runHook };
+  return saved;
+}
+
+function snapshotPlanInputs(options: UpgradeOptions, context?: RunContext): PlanInputsSnapshot {
+  const fields: ContextFields = {
+    signal: context?.signal,
+    clock: context?.clock,
+    random: context?.random,
+    attempt: context?.attempt,
+    waitUntil: context?.waitUntil,
+    shutdown: context?.shutdown,
+    detachGraceMs: context?.detachGraceMs,
+    runHook: context?.runHook,
+  };
+  const optionsSnapshot = { ...options };
+  const stages = { ...optionsSnapshot.stages };
+  return {
+    signal: fields.signal,
+    savedContext: context === undefined ? undefined : savedContextOf(fields),
+    saved: { ...optionsSnapshot, stages },
+  };
+}
+
 const byName = (left: { readonly name: string }, right: { readonly name: string }): number =>
   compare(left.name, right.name);
 
@@ -436,35 +480,7 @@ export const runPlan = (
 ): Op<PlanResult> =>
   op('runPlan')(async (ctx): Promise<PlanResult> => {
     const snapshot = await ctx.use(
-      settle(
-        op('snapshotPlanInputs')(async (): Promise<PlanInputsSnapshot> => {
-          const signal = context?.signal;
-          const clock = context?.clock;
-          const random = context?.random;
-          const attempt = context?.attempt;
-          const waitUntil = context?.waitUntil;
-          const shutdown = context?.shutdown;
-          const detachGraceMs = context?.detachGraceMs;
-          const runHook = context?.runHook;
-          const savedContext: RunContext | undefined =
-            context === undefined
-              ? undefined
-              : {
-                  ...(signal === undefined ? {} : { signal }),
-                  ...(clock === undefined ? {} : { clock }),
-                  ...(random === undefined ? {} : { random }),
-                  ...(attempt === undefined ? {} : { attempt }),
-                  ...(waitUntil === undefined ? {} : { waitUntil }),
-                  ...(shutdown === undefined ? {} : { shutdown }),
-                  ...(detachGraceMs === undefined ? {} : { detachGraceMs }),
-                  ...(runHook === undefined ? {} : { runHook }),
-                };
-          const optionsSnapshot = { ...options };
-          const stages = { ...optionsSnapshot.stages };
-          const saved = { ...optionsSnapshot, stages };
-          return { signal, savedContext, saved };
-        }),
-      ),
+      settle(op('snapshotPlanInputs')(() => Promise.resolve(snapshotPlanInputs(options, context)))),
     );
     if (snapshot.kind !== 'ok') return copyFailure(undefined, causeOf(snapshot));
     const { signal, savedContext, saved } = snapshot.value;
