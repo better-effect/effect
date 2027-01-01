@@ -391,7 +391,11 @@ describe('decision answers and records', () => {
     expect(replies.filter((c) => openNumbersOf(issue, [mark, c]).length === 0)).toEqual([]);
     expect(
       held.flatMap((body) => openNumbersOf(issue, [mark, said(body, true, 12), last])),
-    ).toEqual(['441']);
+    ).toEqual([]);
+    const cited = said('ANSWER Q441 (owner, x): see Q440', true, 12);
+    expect(openNumbersOf(issue, [mark, cited])).toEqual(['440']);
+    expect(openNumbersOf(issue, [mark, cited, last])).toEqual([]);
+    expect(recordIn(cited.body)).toBeUndefined();
     expect(openNumbersOf(issue, [{ ...mark, trusted: false }])).toEqual(['440']);
     expect(openNumbersOf(issue, [said('ANSWER (owner, x): A')])).toEqual(['440']);
     const gone = '`wait:owner` is removed';

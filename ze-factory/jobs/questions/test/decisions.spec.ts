@@ -285,6 +285,9 @@ describe('decision eligibility', () => {
     }
     expect(judge([enforced], { ...title, body: 'Q130: x' })).toBe('answer');
     expect(judge(valid, { title: 'Q440 and Q441' })).toBe('answer');
+    const cited = note(21, 'ANSWER Q441 (owner, x): see Q440');
+    expect(judge([answer, cited, enforced])).toBe('answer');
+    expect(judge([answer, cited, note(22, ANSWER), enforced])).toBe('record');
     expect(judge([note(20, `${ANSWER} Date stays open.`), enforced], title)).toBe('answer');
   });
   it('[QDC-22] requires an explicit answer to a body ask and a person for their acts', () => {
