@@ -59,6 +59,13 @@ export interface KyselyDatabase<Handle> {
   };
 }
 
+interface KyselyDeps<Handle> {
+  readonly db: KyselyDatabase<Handle>;
+}
+
+type KyselyBody<A, E, R> = Op<A, E, R> & Partial<Idempotent>;
+type KyselyResult<A, E, R> = NoInfer<Op<A, E | DatabaseFailure, R>>;
+
 /** Runs the body once: a deadlock comes back as a failure, so the body needs no mark. */
 export interface TransactionWithoutRetry {
   readonly retryOnError: false;
@@ -215,18 +222,18 @@ async function runNested<A, E, R extends { readonly db: KyselyDatabase<R['db']> 
 }
 
 /** Runs one body in one Kysely transaction, or in a savepoint when it is nested. */
-export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
+export function transaction<A, E, R extends KyselyDeps<R['db']>>(
   body: Op<A, E, R> & Idempotent,
-): NoInfer<Op<A, E | DatabaseFailure, R>>;
+): KyselyResult<A, E, R>;
 /** Runs one body once in one Kysely transaction, or in a savepoint when it is nested. */
-export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
+export function transaction<A, E, R extends KyselyDeps<R['db']>>(
   body: Op<A, E, R>,
   options: TransactionWithoutRetry,
-): NoInfer<Op<A, E | DatabaseFailure, R>>;
-export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
-  body: Op<A, E, R> & Partial<Idempotent>,
+): KyselyResult<A, E, R>;
+export function transaction<A, E, R extends KyselyDeps<R['db']>>(
+  body: KyselyBody<A, E, R>,
   options?: TransactionWithoutRetry,
-): NoInfer<Op<A, E | DatabaseFailure, R>> {
+): KyselyResult<A, E, R> {
   return runTransaction<A, E, R>(
     async (run, parent, attempt) => runNested(body, run, parent, attempt),
     (db) => {
