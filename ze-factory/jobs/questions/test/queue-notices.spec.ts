@@ -373,4 +373,11 @@ describe('runner and work notices', () => {
   it('[QJN-33] a batch member waits intentionally', async () => {
     expect(await queueWorld({ board: [red(1, ['wait:batch'])] }).run()).not.toContain(idle);
   });
+  it('[QJN-34] excludes parked P3 work except for blockers', async () => {
+    const body = await queueWorld({
+      board: [red(1, ['priority:P3']), red(2, ['priority:P3'], { blocking: 1 })],
+    }).run();
+    expect(body).not.toContain('[#1]');
+    expect(body).toContain('[#2]');
+  });
 });

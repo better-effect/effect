@@ -1,5 +1,6 @@
 import { releaseMatchesClaim } from '@better-effect/tools-pick/lease';
 import {
+  parkedP3,
   blockReason,
   decisionHolds,
   isModelDecision,
@@ -38,6 +39,7 @@ export function idleCandidates(issues: readonly BoardIssue[]): readonly BoardIss
   return issues
     .filter(
       (issue) =>
+        !parkedP3(issue) &&
         !issue.labels.some((l) => SKIP.includes(l)) &&
         stateOf(issue) !== 'plan' &&
         STAGES.includes(stateOf(issue) ?? ''),

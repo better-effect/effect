@@ -120,7 +120,7 @@ describe('work without a taker', () => {
   it('[QIT-16] prioritizes hotfix and P0 and defaults to P2', () => {
     const issues = [
       red(3),
-      red(4, ['priority:P3']),
+      red(4, ['priority:P3'], { blocking: 1 }),
       red(2, ['priority:P0']),
       red(1, ['priority:hotfix']),
     ];
