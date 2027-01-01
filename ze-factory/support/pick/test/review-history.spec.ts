@@ -21,7 +21,7 @@ import { valueOf } from './support/results.ts';
 const AUTHOR = { ...LUNA, id: 'worker-4' };
 const EARLY = '2026-12-12T16:00:00Z';
 const LATE = '2026-12-12T18:00:00Z';
-const FIRST = 'PLAN READY round=2 planner=worker-4 model=gpt-6-luna';
+const FIRST = 'PLAN READY round=2 planner=worker-4 model=grok-4.6';
 const LAST = 'PLAN READY round=3 planner=worker-3 model=claude-opus-5-5';
 const PLAN = board([issue(2811, ['stage:plan-review'])]);
 const FRESH_LINE = '#2811 plan-review:facts priority:P2 no-pr example';
@@ -59,14 +59,29 @@ async function fromPages(state: string, first: string, last: string): Promise<re
   return chosen(found, AUTHOR, { ...details(), comments: from.comments });
 }
 
-async function failedSide(item: number): Promise<readonly Pick[]> {
-  const found = board(PLAN.issues, [pull(3100, 2811)]);
+async function failedSide(
+  item: number,
+  goodHistory = '',
+  refresh = false,
+): Promise<{ readonly picks: readonly Pick[]; readonly selectedReads: number }> {
+  const found = board(PLAN.issues, [pull(3100, 2811)], refresh ? ['claim/plan-review-2811'] : []);
+  let selectedReads = 0;
+  const expiredClaim = row(
+    '2026-12-12T17:00:00Z',
+    `CLAIM stage=plan-review worker=${LUNA.id} lease-until=2026-12-12T17:30:00Z`,
+  );
   const send: GhSend = (args) => async () => {
-    const missing = args.some((part) => part.includes(`/${String(item)}/comments?`));
-    return Promise.resolve(missing ? err(new PickError({ message: 'unreadable' })) : ok(''));
+    const selected = args.some((part) => part.includes(`/${String(item)}/comments?`));
+    if (!selected) return Promise.resolve(ok(goodHistory));
+    selectedReads += 1;
+    if (refresh && selectedReads === 1) return Promise.resolve(ok(expiredClaim));
+    return Promise.resolve(err(new PickError({ message: 'unreadable' })));
   };
   const from = trackerDetails('o/r', CACHE, { send }, found, NO_TRUSTED_LOGINS);
-  return chosen(found, LUNA, { ...details(), comments: from.comments });
+  return {
+    picks: await chosen(found, LUNA, { ...details(), comments: from.comments }),
+    selectedReads,
+  };
 }
 
 describe('review history', () => {
@@ -75,13 +90,13 @@ describe('review history', () => {
   });
 
   it('[PHR-02] skips the earlier test writer across pages (invalid)', async () => {
-    const first = 'RED READY round=2 worker=worker-4 model=gpt-6-luna sha=a';
+    const first = 'RED READY round=2 worker=worker-4 model=grok-4.6 sha=a';
     const last = 'RED READY round=3 worker=worker-3 model=claude-opus-5-5 sha=b';
     expect(await fromPages('red-review', first, last)).toStrictEqual([]);
   });
 
   it('[PHR-03] skips the earlier code writer across heads and pages (invalid)', async () => {
-    const first = 'GREEN READY round=2 worker=worker-4 model=gpt-6-luna sha=a';
+    const first = 'GREEN READY round=2 worker=worker-4 model=grok-4.6 sha=a';
     const last = 'GREEN READY round=3 worker=worker-3 model=claude-opus-5-5 sha=b';
     expect(await fromPages('code-review', first, last)).toStrictEqual([]);
   });
@@ -128,9 +143,13 @@ describe('review history', () => {
   });
 
   it('[PHR-08] attributes VERIFIED to the preceding plan claimant (invalid)', async () => {
-    const claim = said(EARLY, 'CLAIM stage=plan worker=worker-4 model=gpt-6-luna');
+    const firstClaim = said(EARLY, 'CLAIM stage=plan worker=worker-9 model=gpt-6-luna');
+    const lastClaim = said(
+      '2026-12-12T16:30:00Z',
+      'CLAIM stage=plan worker=worker-4 model=gpt-6-luna',
+    );
     const checked = said('2026-12-12T17:00:00Z', 'VERIFIED sha=a files=1 command="x" findings=0');
-    const from = history([claim, checked, said(LATE, LAST)]);
+    const from = history([firstClaim, lastClaim, checked, said(LATE, LAST)]);
     expect(await chosen(PLAN, AUTHOR, from)).toStrictEqual([]);
   });
 
@@ -141,11 +160,15 @@ describe('review history', () => {
   });
 
   it('[PHR-10] a failed issue read cannot clear a reviewer (exceptional)', async () => {
-    expect(await failedSide(2811)).toStrictEqual([]);
+    const partial = await failedSide(2811, FIRST);
+    const refreshed = await failedSide(2811, '', true);
+    expect([partial.picks, refreshed.picks, refreshed.selectedReads]).toStrictEqual([[], [], 2]);
   });
 
   it('[PHR-11] a failed linked pull read cannot clear a reviewer (exceptional)', async () => {
-    expect(await failedSide(3100)).toStrictEqual([]);
+    const partial = await failedSide(3100, FIRST);
+    const refreshed = await failedSide(3100, '', true);
+    expect([partial.picks, refreshed.picks, refreshed.selectedReads]).toStrictEqual([[], [], 2]);
   });
 
   it('[PHR-12][regression] only the latest vendor matters for a non-author (valid)', async () => {
@@ -169,6 +192,6 @@ describe('review history', () => {
   });
 
   it('[PHR-14][regression] a successful empty history stays distinct from a failed read (valid)', async () => {
-    expect((await failedSide(9999))[0]?.state).toBe('plan-review:facts');
+    expect((await failedSide(9999)).picks[0]?.state).toBe('plan-review:facts');
   });
 });
