@@ -65,6 +65,21 @@ describe('git config check: unit tests generated from this BDD description: Give
     LAB_TEST_MS,
   );
 
+  it(
+    'pins historical snapshots and refuses a local checkout filter before archiving',
+    async () => {
+      const { git, main } = build(lab);
+      const target = path.join(lab.root, 'snapshot.tar');
+      const revision = sh(lab, main, 'rev-parse', 'HEAD').trim();
+      expect((await run(git.archiveSnapshot(revision, target))).kind).toBe('ok');
+      sh(lab, main, 'config', 'filter.local.smudge', 'untrusted');
+      expect(refusal(await run(git.archiveSnapshot(revision, target)))).toContain(
+        'filter.local.smudge',
+      );
+    },
+    LAB_TEST_MS,
+  );
+
   const CASES: readonly (readonly [string, string])[] = [
     ['filter.x.clean', 'program'],
     ['filter.x.smudge', 'program'],

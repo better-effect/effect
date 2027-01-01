@@ -1,3 +1,5 @@
+import { gitPort } from '@better-effect/zf-git';
+import { offlineExec } from './offline-exec.ts';
 import { writeSync } from 'node:fs';
 import { availableParallelism, cpus, homedir, hostname, loadavg, totalmem } from 'node:os';
 import path from 'node:path';
@@ -181,6 +183,9 @@ export function directorRun(
           {
             clock: DEFAULT_CLOCK,
             exec: tooling.exec,
+            offlineExec: offlineExec(),
+            archiveSnapshot: gitPort({ mainClone: end.plan.mainClone, exec: offlineExec() })
+              .archiveSnapshot,
             files: loopFiles,
             signals,
             watchFile,

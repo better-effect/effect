@@ -2,8 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
 import { isoOf } from '@better-effect/zf-model';
 import { SAMPLE_SWEEP_LOG } from '@better-effect/zf-testkit';
-import { beatLease, releaseLease } from '../src/job-beat.ts';
-import { LEASE_BEAT_MS, REF_CHECK_MS, jobRef, slotMemory } from '../src/job-lease.ts';
+import { beatLease, releaseLease, stillHeld } from '../src/job-beat.ts';
+import { LEASE_BEAT_MS, REF_CHECK_MS, jobRef, slotMemory, setRun } from '../src/job-lease.ts';
 import { takeLease } from '../src/job-take.ts';
 import {
   LEASE_READ_TTL_MS,
@@ -215,4 +215,18 @@ describe('lease-read: unit tests generated from this BDD description: Feature: t
     await beat(node, true);
     expect(node.world.tracker.refs()).toContain(jobRef('sweep'));
   });
+});
+
+it('checks the actual lease and active run again before publishing a delayed result', async () => {
+  const node = sweepNode();
+  const { ports, self, memory } = node;
+  const run = `${self.agentId}@20260101T000000Z`;
+  expect(await value(stillHeld(ports, self, run))).toBe(false);
+  await take(node);
+  await value(beatLease(ports, { self, memory, now: now(node), force: true, run }));
+  await value(setRun(ports, self.slot, (held) => (held === null ? null : { ...held, runId: run })));
+  expect(await value(stillHeld(ports, self, run))).toBe(true);
+  expect(await value(stillHeld(ports, self, `${run}-old`))).toBe(false);
+  await node.world.clock.advance(31 * MINUTE);
+  expect(await value(stillHeld(ports, self, run))).toBe(false);
 });

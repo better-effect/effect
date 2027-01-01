@@ -234,6 +234,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         const fork = seed.mergeBases?.[`${cwd}|${ref}`] ?? shaOf(ref);
         return fork === undefined ? refused('unknown revision', [ref]) : ok(fork);
       }),
+    archiveSnapshot: (revision, target) => inv('archiveSnapshot', [revision, target], () => ok('')),
     showFile: (ref, path) => inv('showFile', [ref, path], () => ok(seed.files?.[`${ref}:${path}`])),
     changedFiles: (from, to, paths) =>
       inv('changedFiles', [from, to, paths], () =>

@@ -1,3 +1,4 @@
+import { resumePair, clearPair } from './checkpoint.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
@@ -92,10 +93,14 @@ function one(
     if (!port || !pass.mayGoOn()) return undefined;
     const prefix = prefixOf(port.revision, data, item, edit);
     const prior = receipt(data.notes, prefix, item.url);
-    if (prior) return prior;
+    if (prior) {
+      await ctx.use(clearPair(ports.store, prefix));
+      return prior;
+    }
+    const resumed = await ctx.use(resumePair(port, ports.store, prefix));
     const result = await ctx.use(
       compareCase({
-        port,
+        port: resumed,
         item,
         edit,
         orders: data.orders,
@@ -103,13 +108,16 @@ function one(
         mayGoOn: pass.mayGoOn,
       }),
     );
-    if (result.outcome === 'interrupted' || !pass.mayGoOn()) return undefined;
+    if (result.outcome === 'interrupted' || !(ports.clock.now() < Date.parse(pass.endsAt)))
+      return undefined;
+    if (!pass.stillHeld || !(await ctx.use(pass.stillHeld()))) return undefined;
     const lines = describe(safeResult(result), item);
     const previous = data.notes.filter((n) => n.trusted && n.body.startsWith(prefix)).length;
     const firstLine = `${prefix} ${digest(lines)} ${String(previous)}`;
     await ctx.use(sayOnce(ports, { item: data.tracking, firstLine, lines }));
-    if (!pass.mayGoOn()) return undefined;
-    return receipt(await ctx.use(ports.tracker.comments(data.tracking)), prefix, item.url);
+    const proof = receipt(await ctx.use(ports.tracker.comments(data.tracking)), prefix, item.url);
+    if (proof) await ctx.use(clearPair(ports.store, prefix));
+    return proof;
   });
 }
 

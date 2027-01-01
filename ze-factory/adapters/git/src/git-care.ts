@@ -34,9 +34,13 @@ function freeIn(line: string, before: number, kept: readonly string[]): readonly
   return tree.trim() === '' && isOld && !kept.includes(branch) ? [{ branch, sha }] : [];
 }
 
-export function careMethods(input: CareInput): Pick<GitPort, 'maintain' | 'removeMergedBranches'> {
+export function careMethods(
+  input: CareInput,
+): Pick<GitPort, 'archiveSnapshot' | 'maintain' | 'removeMergedBranches'> {
   const kept = [...PROTECTED, ...(input.defaultBranch === undefined ? [] : [input.defaultBranch])];
   return {
+    archiveSnapshot: (revision, target) =>
+      input.checked(['archive', '--format=tar', `--output=${target}`, revision]),
     maintain: () =>
       op<{ errors: GitError }>('git-maintain')(async (ctx) => {
         for (const tasks of MAINTAIN_ROUNDS) {
