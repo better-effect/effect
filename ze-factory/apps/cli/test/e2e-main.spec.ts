@@ -72,7 +72,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
       writeFileSync(labels, '| type:fix | triage | abcdef | Correct behavior | - |');
       writeFileSync(
         config,
-        readFileSync(CONFIG, 'utf8').replace('ai-sdlc/repository/config/labels.md', labels),
+        readFileSync(CONFIG, 'utf8').replace('ze-factory/config/labels.md', labels),
       );
       const denied = await started(
         ['--sync-labels'],

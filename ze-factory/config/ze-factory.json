@@ -1,6 +1,6 @@
 {
   "modelsFile": "ai-sdlc/repository/config/models.md",
-  "labelsFile": "ai-sdlc/repository/config/labels.md",
+  "labelsFile": "ze-factory/config/labels.md",
   "repositoryFile": "ai-sdlc/repository/config/repository.md",
   "workOrderTask": "ai-sdlc/tasks/work-a-work-order.md",
   "telemetryCheck": [

@@ -4,10 +4,7 @@ import { labelCatalog, labelDrift, scopesOf, workLabelProblems } from '../src/la
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 const LABEL_CATALOG = labelCatalog(
-  readFileSync(
-    path.join(import.meta.dirname, '../../../../ai-sdlc/repository/config/labels.md'),
-    'utf8',
-  ),
+  readFileSync(path.join(import.meta.dirname, '../../../../ze-factory/config/labels.md'), 'utf8'),
 );
 describe('repository label catalog', () => {
   it('specifies the owner and GitHub description once for every label', () => {

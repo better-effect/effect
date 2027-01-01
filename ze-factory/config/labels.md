@@ -99,3 +99,7 @@ Each prefix names one axis. A name without a prefix is a flag. Paths ending in a
 | picked-by:deepseek  | runner              | c5def5 | A pick from this vendor                                                                     | -                                                             |
 | picked-by:openai    | runner              | c5def5 | A pick from this vendor                                                                     | -                                                             |
 | picked-by:xai       | runner              | c5def5 | A pick from this vendor                                                                     | -                                                             |
+
+## Maintenance
+
+Run `pnpm contribute --labels` to report drift. Run `pnpm contribute --sync-labels` as a configured maintainer to create missing labels and update the listed definitions using the GitHub CLI. Both commands name unknown labels and leave them for migration. Any remaining difference gives a nonzero exit.
