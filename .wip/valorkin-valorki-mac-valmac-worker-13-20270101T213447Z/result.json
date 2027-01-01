@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T213447Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan for the first slice of #5968: a pure test move of the nine support, job and contract specs (285 cases) into parts of at most 400 counted lines. The other 32 specs become four new issues, because the shared helper files of all 41 suites would pass the hard limit of 2,000 added lines. #1805 must wait for those four too.",
+  "verification": "Read: the issue, #1805, #5965, and at 6e87c68553 the nine specs of the slice. The cases of director-fault.spec.ts were read by outline and name search, not in full. Reports of the director at that commit: each of the 41 original specs exits 0 with 0 failed (test-report-r1-3 to r1-7), and the nine of the slice hold 285 cases. tools:changed-lint with one empty line in each of the 41 files: 41 files, 8 findings in 6 files, one of them in this slice (pick.spec.ts, max-lines-per-function), which the split repairs. inputs/plan-base-check.txt: exit 1 on the saved body, only for the missing Base line, which the new body has. Criterion 1: each block gives the estimated counted lines of its file, all below 400, and the plan holds the probe to run. Criterion 2: each block lists its case ids, and the parts add up to the case count of each original. Criterion 3: the plan names the targets and the preflight. Criterion 4: the shared helper files pick-board.ts, rig.ts and triage-kit.ts stay unchanged. Searches on that commit: the new file names are free, and no reader of a listed path needs an edit. Not shown: no patch was made, so no test, typecheck, lint or changed-lint ran on the planned files. The ESLint line counts at Base were lost in the reporter, so the plan uses the counts of the issue. The size of about 800 added lines and the sizes of the parts are estimates.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "adapters",
+      "title": "test(ze-factory): split the adapter specs at 400 counted lines",
+      "bodyFile": "bodies/adapters.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 5968
+    },
+    {
+      "kind": "file-issue",
+      "id": "cli-reports",
+      "title": "test(ze-factory): split the CLI, worker-report and tap-bridge specs at 400 counted lines",
+      "bodyFile": "bodies/cli-reports.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 5968
+    },
+    {
+      "kind": "file-issue",
+      "id": "board-runtime",
+      "title": "test(ze-factory): split the DOM, proxy, reader and store specs of the factory board at 400 counted lines",
+      "bodyFile": "bodies/board-runtime.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 5968
+    },
+    {
+      "kind": "file-issue",
+      "id": "board-views",
+      "title": "test(ze-factory): split the model and view specs of the factory board at 400 counted lines",
+      "bodyFile": "bodies/board-views.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 5968
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/responsibilities/red-review/check-a-test-move.md",
+      "ai-sdlc/repository/setup/build.md"
+    ],
+    "offPath": []
+  }
+}
