@@ -1,3 +1,4 @@
+import type { Op } from '@better-effect/kernel';
 import { op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
@@ -88,7 +89,11 @@ export function reconcileError(message: string): TrackerError {
   });
 }
 
-export function checkOtherClaims(tracker: IssueTrackerPort, body: string, issue: number) {
+export function checkOtherClaims(
+  tracker: IssueTrackerPort,
+  body: string,
+  issue: number,
+): Op<void, TrackerError> {
   return op<{ errors: TrackerError }>('existing-finding')(async (ctx) => {
     const id = findingId(body, issue);
     if (id === undefined) return;
