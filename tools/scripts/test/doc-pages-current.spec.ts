@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { readPackages, resolveMainEntry } from '../package-exports.ts';
-import { checkPages, planPages } from '../doc-pages.ts';
+import { checkPages, pagesOfEntry, planPages } from '../doc-pages.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const DOCUMENTED: readonly string[] = ['cache', 'schedule', 'schema', 'sync', 'test', 'wire'];
@@ -106,5 +106,18 @@ describe('tools/doc-pages-current', () => {
         ).length,
     );
     expect(pageCounts.map((count) => count > 0)).toEqual(DOCUMENTED.map(() => true));
+  });
+
+  it('[DP-33] the kernel plan holds only the names that no other package documents', () => {
+    const entry = pagesOfEntry('kernel', path.join(REPOSITORY, 'packages', 'kernel'));
+    const titles = [
+      'INVALID_ABANDON_AFTER_MESSAGE',
+      'INVALID_ON_EXIT_MESSAGE',
+      'notImplemented',
+      'OpResult',
+      'RunnableOp',
+      'ValueHandlers',
+    ];
+    expect(entry).toMatchObject({ value: titles.map((title) => ({ title })) });
   });
 });

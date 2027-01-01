@@ -1,12 +1,13 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { isFunction } from '@better-effect/kernel/guards';
 
 type Collector = (options: {
   readonly type: 'major';
   readonly execution: 'async';
 }) => Promise<void>;
 
-const isCollector = (value: unknown): value is Collector => typeof value === 'function';
+const isCollector = (value: unknown): value is Collector => isFunction(value);
 
 export async function collectGarbage(): Promise<void> {
   setFlagsFromString('--expose-gc');

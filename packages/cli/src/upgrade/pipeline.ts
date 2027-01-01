@@ -6,6 +6,7 @@ import type { UsedImport } from '../deps-types.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { generateAtPath, generateModules } from '../generate.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
+import { manifestBundlerEntriesOf } from '../bench/bundle.ts';
 import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from '../project.ts';
 import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradeStages } from '../upgrade.ts';
@@ -25,6 +26,7 @@ import {
   recordBefore,
   recordEntryError,
   recordHarness,
+  recordFailure,
   recordNode,
   recordStart,
   stageFailureExit,
@@ -47,14 +49,19 @@ const preflightStage = (
       { readonly stop: ExitCode } | { readonly project: ProjectInfo; readonly gitSha: string }
     > => {
       const { options, ports, cwd } = run;
-      const project = await ctx.use(
-        loadProject(cwd, options.importStyle, ports, await ctx.use(bundlerEntriesOf(cwd, ports))),
-      );
+      const entries =
+        options.plan === undefined
+          ? await ctx.use(bundlerEntriesOf(cwd, ports))
+          : await ctx.use(manifestBundlerEntriesOf(cwd, ports));
+      const project = await ctx.use(loadProject(cwd, options.importStyle, ports, entries));
       const refusal = await run.stages.preflight(project, ports, {
         allowNodeMismatch: options.allowNodeMismatch,
         ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
       });
-      if (!refusal.ok) return { stop: refusal.exitCode };
+      if (!refusal.ok) {
+        recordFailure(run, refusal.problems.join(' '));
+        return { stop: refusal.exitCode };
+      }
       run.ran.push('preflight');
       recordStart(run, refusal.gitSha);
       recordNode(run, nodeOf(refusal));
@@ -78,7 +85,12 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Codemod
   beginStage(run, 'codemod');
   const { only } = run.options;
   const codemod = await run.stages.codemod(
-    { cwd: run.cwd, files, ...(only === undefined ? {} : { only }) },
+    {
+      cwd: run.cwd,
+      files,
+      ...(only === undefined ? {} : { only }),
+      ...(run.options.plan === undefined ? {} : { format: 'none' as const }),
+    },
     run.ports,
   );
   for (const file of codemod.changedFiles) run.changed.add(file);
@@ -212,6 +224,20 @@ async function repairStage(
   return repaired;
 }
 
+const BENCH_ERROR_EXIT = Object.freeze({
+  'entry/missing': ExitCode.USAGE,
+  'package/unreadable': ExitCode.USAGE,
+  'script/missing': ExitCode.USAGE,
+  'runner/unknown': ExitCode.USAGE,
+  'build/failed': ExitCode.INTERNAL,
+  'output/unreadable': ExitCode.INTERNAL,
+  'typecheck/no-diagnostics': ExitCode.INTERNAL,
+} satisfies Record<BenchError['code'], ExitCode>);
+
+function isBenchErrorCode(code: unknown): code is BenchError['code'] {
+  return typeof code === 'string' && Object.hasOwn(BENCH_ERROR_EXIT, code);
+}
+
 const harnessStage = (run: Run): Op<void> =>
   op('harnessStage')(async (ctx): Promise<void> => {
     const { before } = run;
@@ -239,9 +265,10 @@ const harnessStage = (run: Run): Op<void> =>
       return;
     }
     const cause = causeOf(outcome);
-    run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
+    const code: unknown = cause instanceof BenchError ? cause.code : undefined;
+    run.results.push(isBenchErrorCode(code) ? BENCH_ERROR_EXIT[code] : ExitCode.INTERNAL);
     const message = errorMessage(cause);
-    if (cause instanceof BenchError && cause.code === 'entry/missing') {
+    if (code === 'entry/missing') {
       recordEntryError(run, message);
     }
     run.notes.push(`harness: ${message}`);
@@ -326,11 +353,13 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
 
 export const failRun = (run: Run, cause: unknown): Op<ExitCode> =>
   op('failRun')(async (ctx): Promise<ExitCode> => {
+    const message = errorMessage(cause);
     const code = exitCodeOf([
       ...run.results,
       cause instanceof StageFailure ? stageFailureExit(cause) : ExitCode.INTERNAL,
     ]);
-    run.notes.push(errorMessage(cause));
+    recordFailure(run, message);
+    run.notes.push(message);
     const formatted = await ctx.use(settle(formatChanged(run)));
     if (formatted.kind === 'aborted') return panic(formatted.reason);
     const written = await ctx.use(settle(writeRecord(run, code)));

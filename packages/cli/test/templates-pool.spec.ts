@@ -5,7 +5,7 @@ import { planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import { generateModules } from '../src/generate.ts';
 import type { ExecResult } from '../src/ports.ts';
 import type { ImportStyle } from '../src/types.ts';
-import { isRecord, readJson } from './support/json-read.ts';
+import { isRecord, readJSON } from './support/json-read.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -76,7 +76,7 @@ async function shared(): Promise<Shared> {
 async function played(scenario: string): Promise<unknown> {
   const { probe } = await shared();
   expect(probe.code, probe.stderr).toBe(0);
-  return readJson(probe.stdout, isRecord, 'the probe output')[scenario];
+  return readJSON(probe.stdout, isRecord, 'the probe output')[scenario];
 }
 
 async function importLinesOf(importStyle: ImportStyle): Promise<readonly string[]> {

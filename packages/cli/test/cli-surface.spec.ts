@@ -13,7 +13,7 @@ const USAGE_TEXT = [
   '',
   'Commands:',
   '  upgrade   migrate Effect code to better-effect',
-  '              [--only <glob>] [--no-bench] [--report-dir <dir>]',
+  '              [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]',
   '  check     verify a migrated tree',
   '              [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]',
   '',
@@ -23,7 +23,7 @@ const USAGE_TEXT = [
 ].join('\n');
 
 const UPGRADE_USAGE =
-  'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]';
+  'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]';
 const CHECK_USAGE_START =
   'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]';
 const ALLOWED_COMMANDS: readonly string[] = ['upgrade', 'check'];
@@ -32,6 +32,8 @@ const ALLOWED_FLAGS: readonly string[] = [
   '--only',
   '--no-bench',
   '--report-dir',
+  '--plan',
+  '--json',
   '--format',
   '--batch-size',
   '--fix',

@@ -1,4 +1,4 @@
-import { op, panic, settle, settleSync } from '@better-effect/core';
+import { causeOf, op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
@@ -163,6 +163,20 @@ export const configEntries = (side: Worktree, ports: Ports): Op<EntryMap | undef
       : await ctx.use(entriesOfConfig(join(side.path, config)));
   });
 
+const entriesOfSources = (root: string, fs: Fs, exists: Fs['exists']): Op<EntryMap> =>
+  op('entriesOfSources')(async (ctx): Promise<EntryMap> => {
+    const sources = await ctx.use(sourcesIn(root, fs, exists));
+    for (const source of sources) {
+      if (await exists(join(root, source))) return { [basename(source, '.ts')]: source };
+    }
+    return panic(
+      new BenchError(
+        'entry/missing',
+        `no entry found to bundle (tried the rslib config, package.json exports/module/main, ${sources.join(', ')})`,
+      ),
+    );
+  });
+
 export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
   op('readEntries')(async (ctx): Promise<EntryMap> => {
     const root = side.path;
@@ -173,21 +187,33 @@ export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
       const fromConfig = await ctx.use(entriesOfConfig(join(root, config)));
       if (fromConfig !== undefined) return fromConfig;
     }
-    const sources = await ctx.use(sourcesIn(root, fs, exists));
-    for (const source of sources) {
-      if (await exists(join(root, source))) return { [basename(source, '.ts')]: source };
-    }
-    return panic(
-      new BenchError(
-        'entry/missing',
-        2,
-        `no entry found to bundle (tried the rslib config, package.json exports/module/main, ${sources.join(', ')})`,
-      ),
-    );
+    return ctx.use(entriesOfSources(root, fs, exists));
+  });
+
+const manifestEntries = (root: string, fs: Fs): Op<EntryMap> =>
+  op('manifestEntries')(async (ctx): Promise<EntryMap> => {
+    const exists = fs.exists.bind(fs);
+    return ctx.use(entriesOfSources(root, fs, exists));
+  });
+
+export const manifestBundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
+  op('manifestBundlerEntriesOf')(async (ctx): Promise<readonly string[]> => {
+    const entries = await ctx.use(settle(manifestEntries(cwd, ports.fs)));
+    if (entries.kind === 'aborted') return panic(entries.reason);
+    if (entries.kind === 'ok') return Object.values(entries.value);
+    const cause = causeOf(entries);
+    if (cause instanceof BenchError && cause.code === 'entry/missing') return [];
+    return panic(cause);
+  });
+
+export const hasBundlerConfig = (cwd: string, ports: Ports): Op<boolean> =>
+  op('hasBundlerConfig')(async (): Promise<boolean> => {
+    const found = await configName(cwd, ports.fs.exists.bind(ports.fs));
+    return found !== undefined;
   });
 
 function failure(message: string): BenchError {
-  return new BenchError('build/failed', 7, message);
+  return new BenchError('build/failed', message);
 }
 
 export interface BundleOptions {

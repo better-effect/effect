@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic, run } from '@better-effect/kernel';
 import { cancellation } from '@better-effect/kernel/internal';
+import { isArray } from '@better-effect/kernel/guards';
 import type { BoardIssue, BoardPull, IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
 import type { PassPlan } from '@better-effect/zf-job-contract';
 import { boardPull, jobPortsKit } from '@better-effect/zf-job-contract/testkit';
@@ -200,7 +201,7 @@ interface Row {
   readonly facts: readonly string[];
 }
 
-const isRows = (value: unknown): value is readonly Row[] => Array.isArray(value);
+const isRows = (value: unknown): value is readonly Row[] => isArray(value);
 
 function rowsOf(plan: PassPlan): readonly Row[] {
   if (plan.kind !== 'done') return panic(plan);
