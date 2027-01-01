@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { AUTO_SIZE } from '@better-effect/zf-model';
 import { decodeConfig } from '../src/cli-config.ts';
@@ -21,6 +22,10 @@ import {
 } from '../src/cli-config-section.ts';
 import { readSection, ROOT_SECTIONS } from '../src/cli-config-sections.ts';
 import { knownKeys } from '../src/cli-config-known-table.ts';
+
+function messageOf(result: ReturnType<typeof decodeConfig>): string {
+  return result.kind === 'failure' ? result.error.message : 'ok';
+}
 
 describe('the shared section reader and the section tables of the config', () => {
   it('[CSTBL-01] a whole number at its minimum is taken, one below is refused, and a missing key gives the fallback (valid, invalid)', () => {
@@ -299,24 +304,35 @@ describe('the shared section reader and the section tables of the config', () =>
       cloneCare: ['everyHours', 'mergedBranches', 'mergedBranchDays'],
       lintParts: ['beside', 'alone'],
     };
-    const roots = ROOT_SECTIONS as unknown as Record<string, { readonly keys: object }>;
-    expect(Object.keys(roots).filter((key) => key in expected)).toStrictEqual(
+    const roots = Object.entries(ROOT_SECTIONS);
+    expect(roots.filter(([key]) => key in expected).map(([key]) => key)).toStrictEqual(
       Object.keys(expected),
     );
     for (const [name, keys] of Object.entries(expected)) {
-      expect(Object.keys(roots[name]?.keys ?? {}), name).toStrictEqual(keys);
+      const root = roots.find(([key]) => key === name)?.[1];
+      const tableKeys = isRecord(root) && isRecord(root['keys']) ? Object.keys(root['keys']) : [];
+      expect(tableKeys, name).toStrictEqual(keys);
     }
-    const queueKeys = (knownKeys() as unknown as Record<string, { readonly keys: object }>)
-      .heavyQueue.keys;
-    const nested = queueKeys as Record<string, { readonly keys: object }>;
+    const queueEntry = knownKeys().heavyQueue;
+    expect(isRecord(queueEntry)).toBe(true);
+    if (!isRecord(queueEntry)) return;
+    const queueKeys = queueEntry['keys'];
+    expect(isRecord(queueKeys)).toBe(true);
+    if (!isRecord(queueKeys)) return;
     expect(Object.keys(queueKeys)).toStrictEqual(expected.heavyQueue);
-    expect(Object.keys(nested.shortByCores.keys)).toStrictEqual([
+    const short = queueKeys['shortByCores'];
+    expect(isRecord(short) && isRecord(short['keys'])).toBe(true);
+    if (!isRecord(short) || !isRecord(short['keys'])) return;
+    expect(Object.keys(short['keys'])).toStrictEqual([
       'loadPerCore',
       'minFreeMemoryPercent',
       'ownJobLanes',
       'widthEverySeconds',
     ]);
-    expect(Object.keys(nested.cpuTarget.keys)).toStrictEqual([
+    const cpu = queueKeys['cpuTarget'];
+    expect(isRecord(cpu) && isRecord(cpu['keys'])).toBe(true);
+    if (!isRecord(cpu) || !isRecord(cpu['keys'])) return;
+    expect(Object.keys(cpu['keys'])).toStrictEqual([
       'busyShare',
       'band',
       'everySeconds',
@@ -435,7 +451,7 @@ describe('the shared section reader and the section tables of the config', () =>
         orderSpeed: { ...sample.orderSpeed, prepareSteps: { green: [] }, parallelRuns: 'yes' },
       }),
     );
-    expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
+    expect(messageOf(found)).toBe(
       'the config file has no valid heavyQueue.shortByCores.loadPerCore, heavyQueue.shortByCores.minFreeMemoryPercent, heavyQueue.cpuTarget.maxLanes, heavyQueue.cpuTarget.busyShare, heavyQueue.cpuTarget.band, heavyQueue.cpuTarget.everySeconds, heavyQueue.cpuTarget.minFreeMemoryPercent, heavyQueue.cpuTarget.eventEverySeconds, orderSpeed.prepareSteps.green (an unknown key), orderSpeed.parallelRuns, heavyQueue.cpuTarget.zzCpu (an unknown key)',
     );
   });
@@ -498,7 +514,7 @@ describe('the shared section reader and the section tables of the config', () =>
           },
         }),
       );
-      expect(bad.kind === 'failure' ? bad.error.message : 'ok').toBe(
+      expect(messageOf(bad)).toBe(
         'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent',
       );
     }
