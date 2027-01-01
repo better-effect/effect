@@ -5,7 +5,6 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { nodeFs } from '../src/node-host.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
-  AGENT_TEST_TIMEOUT_MS,
   APP,
   MEMBER_PACKAGE,
   ROOT_PACKAGE,
@@ -16,6 +15,7 @@ import {
   stoppedLines,
 } from './support/fix-agent-workspace-fixtures.ts';
 import {
+  AGENT_TEST_TIMEOUT_MS,
   committedFiles,
   expectBytes,
   expectNoCheckout,
