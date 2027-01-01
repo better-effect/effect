@@ -1,0 +1,88 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { holdLifted, holdPolicyOf, isoOf, startedHold } from '@better-effect/zf-model';
+import type {
+  DirectorState,
+  HoldKey,
+  HoldRecord,
+  RunnerHoldCause,
+  StateError,
+} from '@better-effect/zf-model';
+import { holdsOf, updateHolds } from '@better-effect/zf-state';
+import type { StateCell } from '@better-effect/zf-state';
+import { countersCleared, failedRunsPassed } from './breakers.ts';
+import type { HoldStart } from './breakers.ts';
+import { heldMinutes, holdEvent } from './hold-report.ts';
+import type { LoopContext } from './loop-context.ts';
+
+export function withStarts(
+  state: DirectorState,
+  starts: readonly HoldStart[],
+  context: LoopContext,
+  now: number,
+): DirectorState {
+  const { breakers } = context.plan.config;
+  let holds = holdsOf(state);
+  for (const start of starts) {
+    holds = startedHold(holds, {
+      scope: start.scope,
+      cause: start.cause,
+      evidence: start.evidence,
+      now,
+      policy: holdPolicyOf(breakers, start.scope, start.cause),
+      ...(start.notBefore === undefined ? {} : { notBefore: start.notBefore }),
+    });
+  }
+  return { ...state, holds, counters: countersCleared(state.counters, starts) };
+}
+
+function failedRunsRecord(holds: readonly HoldRecord[]): HoldRecord | undefined {
+  return holds.find((record) => record.scope === 'runner' && record.cause === 'failed-runs');
+}
+
+export function failedRunsLift(context: LoopContext, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-failed-runs-lift')(async (task) => {
+    const state = context.cell.get();
+    const record = failedRunsRecord(holdsOf(state));
+    if (record === undefined || !failedRunsPassed(state, now, context.knowledge.limits)) return;
+    await task.use(updateHolds(context.cell, (holds) => holdLifted(holds, keyOf(record))));
+    holdEvent(context.deps.log, 'hold-lifted', record, {
+      minutes: heldMinutes(record, now),
+      window: true,
+    });
+  });
+}
+
+export function failedRunsCleared(
+  cell: StateCell,
+  before: readonly HoldRecord[],
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-failed-runs-clear')(async (task) => {
+    const wasHeld = failedRunsRecord(before) !== undefined;
+    if (!wasHeld || failedRunsRecord(holdsOf(cell.get())) !== undefined) return;
+    await task.use(
+      cell.update((state) => ({ ...state, counters: { ...state.counters, failedAt: [] } })),
+    );
+  });
+}
+
+export function keyOf(record: HoldRecord): HoldKey {
+  return { scope: record.scope, cause: record.cause };
+}
+
+export function temporaryRecord(cause: RunnerHoldCause, now: number): HoldRecord {
+  return {
+    scope: 'runner',
+    cause,
+    since: isoOf(now),
+    attempt: 1,
+    nextProbeAt: isoOf(now),
+    probing: false,
+    evidence: '',
+    escalatedAt: null,
+  };
+}
+
+export function coreDownHeld(state: DirectorState): boolean {
+  return holdsOf(state).some((record) => record.scope === 'runner' && record.cause === 'core-down');
+}

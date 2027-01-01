@@ -84,7 +84,7 @@ const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: 
       readonly findings: readonly CheckFinding[];
       readonly notes: readonly CheckFinding[];
     }> => {
-      const removed = await removedExportFindings(project.cwd, files, ports);
+      const removed = await ctx.use(removedExportFindings(project.cwd, files, ports));
       const report = await ctx.use(readReport(project.cwd, ports));
       const sources = { cwd: project.cwd, files, ports };
       const unlisted = await ctx.use(

@@ -6,7 +6,6 @@ import type {
   ItemSnapshot,
   FailureClass,
   Independence,
-  Outcome,
   WorkState,
 } from '@better-effect/zf-model';
 
@@ -47,20 +46,6 @@ export interface BeatHandle {
   readonly standing?: () => OwnerStanding;
   readonly stop: () => void;
 }
-export type RecoverAction =
-  | {
-      readonly kind: 'continue';
-      readonly slot: string;
-      readonly phase: 'claimed' | 'ordered' | 'launched' | 'running';
-    }
-  | {
-      readonly kind: 'finish';
-      readonly slot: string;
-      readonly outcome: Outcome | undefined;
-      readonly cause: string;
-    }
-  | { readonly kind: 'drop' | 'wait'; readonly slot: string; readonly why: string }
-  | { readonly kind: 'clear'; readonly slot: string };
 
 export interface MainHeadMemory {
   at: number;

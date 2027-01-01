@@ -76,7 +76,7 @@ export const CHANGES: readonly Row[] = [
 ];
 
 export const byFile = (rows: readonly Row[]): readonly Row[] =>
-  rows.toSorted((a, b) => (a.file < b.file ? -1 : 1));
+  rows.toSorted((leftRow, rightRow) => (leftRow.file < rightRow.file ? -1 : 1));
 
 export const BY_OUTCOME = { exact: 0, inferred: 1, defaulted: 0, fallback: 0 };
 
