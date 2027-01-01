@@ -2,7 +2,7 @@
 
 <when>
 
-- Your change adds a public export: a name that an entry of `PUBLIC_ENTRIES` exports, as `ai-sdlc/repository/knowledge/code.md` says. An export of a package that has no entry in that list is not public for this file: write no doc block.
+- Your change adds a name that `publicExportsOf(root)` lists under its declaring file, as `ai-sdlc/repository/knowledge/code.md` explains. The list comes from the `exports` maps in `packages/*/package.json`. The generator considers every package and excludes none by name. Packages with `bin` contribute no public declarations.
 
 </when>
 
