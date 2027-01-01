@@ -100,10 +100,9 @@ describe('vocabulary check edges', () => {
     );
     writeUnder(root, VOCABULARY, text);
     expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
-    expect(output.errors).toHaveLength(1);
-    expect(output.errors[0]).toMatch(
-      /^entry 0: "bannedPattern" is not a valid regular expression: /u,
-    );
+    expect(output.errors).toStrictEqual([
+      'entry 0: "bannedPattern" is not a valid regular expression: Invalid regular expression: /(/u: Unterminated group',
+    ]);
   });
 
   it('[V-37] [regression] parseVocabulary throws a VocabularyError, an Error named VocabularyError, synchronously (exceptional)', () => {
@@ -133,6 +132,7 @@ describe('vocabulary check edges', () => {
 
   it('[V-41] [regression] a console.log panic during --write rejects main with that same error (exceptional)', async () => {
     const thrown = new RangeError('write log');
+    thrown.name = 'VocabularyError';
     writeUnder(root, VOCABULARY, vocabularyText());
     rs.spyOn(console, 'log').mockImplementation(() => panic(thrown));
     await expect(main(['--write'], root)).rejects.toBe(thrown);
