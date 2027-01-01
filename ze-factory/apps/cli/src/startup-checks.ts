@@ -13,7 +13,7 @@ import type { DirectorFiles } from '@better-effect/zf-ports';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 
 function constant<A>(name: string, value: A): Op<A> {
-  return op(name)(async () => Promise.resolve(value));
+  return op(name)(async () => value);
 }
 
 export function coreGaps(
