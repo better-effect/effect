@@ -155,10 +155,8 @@ export const configEntries = (side: Worktree, ports: Ports): Op<EntryMap | undef
       : await ctx.use(entriesOfConfig(join(side.path, config)));
   });
 
-const manifestEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
+const manifestEntries = (root: string, fs: Fs): Op<EntryMap> =>
   op('manifestEntries')(async (ctx): Promise<EntryMap> => {
-    const root = side.path;
-    const { fs } = ports;
     const exists = fs.exists.bind(fs);
     const sources = await ctx.use(sourcesIn(root, fs, exists));
     for (const source of sources) {
@@ -175,18 +173,19 @@ const manifestEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
 
 export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
   op('readEntries')(async (ctx): Promise<EntryMap> => {
-    const exists = ports.fs.exists.bind(ports.fs);
-    const config = await findConfig(side.path, exists);
+    const root = side.path;
+    const { fs } = ports;
+    const config = await findConfig(root, fs.exists.bind(fs));
     if (config !== undefined) {
-      const fromConfig = await ctx.use(entriesOfConfig(join(side.path, config)));
+      const fromConfig = await ctx.use(entriesOfConfig(join(root, config)));
       if (fromConfig !== undefined) return fromConfig;
     }
-    return ctx.use(manifestEntries(side, ports));
+    return ctx.use(manifestEntries(root, fs));
   });
 
 export const manifestBundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
   op('manifestBundlerEntriesOf')(async (ctx): Promise<readonly string[]> =>
-    Object.values(await ctx.use(manifestEntries({ path: cwd, gitSha: '' }, ports))),
+    Object.values(await ctx.use(manifestEntries(cwd, ports.fs))),
   );
 
 export const hasBundlerConfig = (cwd: string, ports: Ports): Op<boolean> =>

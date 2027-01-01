@@ -66,7 +66,7 @@ const byName = (left: { readonly name: string }, right: { readonly name: string 
   compare(left.name, right.name);
 
 function joinedReason(failure: string): string {
-  return failure.split(LINE_BREAK).join(PLAN_REASON_JOINER).trim();
+  return failure.trim().split(LINE_BREAK).join(PLAN_REASON_JOINER);
 }
 
 export function planFailureLine(exitCode: ExitCode, failure: string | undefined): string {
