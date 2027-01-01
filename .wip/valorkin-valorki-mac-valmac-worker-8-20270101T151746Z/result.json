@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T151746Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #3393 for the owner-requested process change in DL-528. The shared priority step skips issues labelled kind:process-polish and leaves the existing polish cleanup rule intact.",
+  "verification": "Read inputs/issue.md, inputs/issue-comments.json (owner Q431 A), inputs/linked-issues/3070.md and DL-528 in docs/architecture/arc42/D1.md. The shared priority instruction checks only for missing priority. Verified the label fact, polish cleanup rule, three job callers, ADDOC-18/19 and the existing intake exclusion. inputs/plan-base-check.txt exited 1 on the original issue because it lacked Base. The new body uses 96be7ef2a55466b80d0c8aa1b4b9f34f1d62074e per inputs/measurements.md. inputs/changed-lint.txt was initially skipped. With the proposed substitution, inputs/target-runs/r1-1-tools-repo-checks-test.log reports exit 0 at Base, 1055 tests passed across 142 files with 0 failed or skipped. inputs/target-runs/r1-2-tools-changed-lint.log reports exit 0 at 66df68c5e13075b6a1de3969f677d64c02b071cc with 0 files and 0 findings. The plan includes manual criteria for the instruction and repeated cleanup. The director will recheck the new body.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md",
+      "ai-sdlc/common-knowledge/tracing/polish.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/repository/steps/plan.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/responsibilities/plan/plan-the-migration.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/tasks/triage-the-backlog.md",
+      "ai-sdlc/tasks/run-a-sweep.md",
+      "ai-sdlc/tasks/watch-the-team.md"
+    ],
+    "offPath": []
+  }
+}
