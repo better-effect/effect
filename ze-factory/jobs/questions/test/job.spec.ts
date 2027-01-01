@@ -464,15 +464,23 @@ describe('questions pass', () => {
     await w.run();
     expect(writesOf(w.tracker)).toEqual(['postComment', 'removeLabel', 'editIssueBody']);
   });
-  it('[QJB-34] a failed final read replaces the stale release claim and is retried', async () => {
-    const w = worldOf({ updatedAt: ON });
+  it('[QJB-34] a failed final read retains the tick and last known text and is retried', async () => {
+    const previous = worldOf({ rights: [] });
+    await previous.run();
+    const old = (await previous.queue()).replace('- [ ] [#1]', '- [x] [#1]');
+    const w = worldOf({ old, updatedAt: ON });
     w.tracker.before('postComment', () => {
       down(w.tracker, 'labelTimes');
     });
     await w.run();
     const queue = await w.queue();
     expect(queue).toContain('not read in this pass');
-    expect(queue).not.toContain('ready to be freed');
+    expect(queue).toContain('- [x] [#1]');
+    expect(queue).toContain('ready to be freed (not read in this pass)');
+    down(w.tracker, 'comments');
+    await w.run();
+    expect(await w.queue()).toContain('ready to be freed (not read in this pass)');
+    expect(await w.queue()).toContain('- [x] [#1]');
     expect(w.tracker.labelsOf(1)).toContain(WAIT);
     await w.run();
     expect(w.tracker.labelsOf(1)).not.toContain(WAIT);

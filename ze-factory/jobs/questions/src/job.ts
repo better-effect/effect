@@ -99,9 +99,9 @@ function questionsPass(
     const { freed, retry } = await ctx.use(freeReady(ports, pass, read.complete ? read.ready : []));
     const waits = read.waits
       .filter((w) => !freed.has(w.number))
-      .map((w) => (retry.has(w.number) ? { ...w, said: 'release not verified', unread: true } : w));
+      .map((w) => (retry.has(w.number) ? { ...w, unread: true } : w));
     const kept = Object.fromEntries(
-      Object.entries(read.kept).filter(([n]) => !freed.has(Number(n)) && !retry.has(Number(n))),
+      Object.entries(read.kept).filter(([n]) => !freed.has(Number(n))),
     );
     await ctx.use(ports.store.write({ version: 1, waits: kept }));
     const written =
