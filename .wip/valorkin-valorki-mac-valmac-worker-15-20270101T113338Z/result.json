@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270101T113338Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "The red-proof follow-up and the runner docs now explain the same-head retry with explicit expectedRedFailures false for a passing review refinement of a regression case. No gate decision changes.",
+  "verification": "Read reports on the worktree at 83a10096 with the edits: code-order-lines.spec.ts 9 tests 0 failed (with COL-09), flag-only-change.spec.ts 7/0, gate-red-only.spec.ts 15/0; zf-work-order typecheck and lint exit 0; tools changed-lint 2 files, 0 findings. The full test suites were not run in this round. Risk: false set too early or wrongly. Recovery: revert renderer, docs and spec, rerun gates. Human responsible for merge: @valorkin.",
+  "change": {
+    "base": "83a10096e02ae13a3733339575e4e3cf31f1d495",
+    "message": "fix(ze-factory): explain the passing regression retry"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
