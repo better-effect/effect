@@ -28,6 +28,6 @@ describe('the cli package manifest', () => {
 
   it('[PE-1538-3] [regression] the bin field maps better-effect to the CLI entry', () => {
     const manifest: unknown = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
-    expect(field(field(manifest, 'bin'), 'better-effect')).toBeDefined();
+    expect(field(field(manifest, 'bin'), 'better-effect')).toBe('./dist/main.js');
   });
 });
