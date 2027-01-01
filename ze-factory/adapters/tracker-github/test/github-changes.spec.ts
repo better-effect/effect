@@ -149,4 +149,24 @@ describe('thread states', () => {
     if (!read) panic(new Error('thread lookup missing'));
     expect((await run(read([7]))).kind).toBe('failure');
   });
+  it('isolates missing and oversized numbers without consuming an unrelated failure', async () => {
+    const repository = {
+      n7: { __typename: 'Issue', number: 7, status: 'OPEN', updatedAt: AT },
+      n8: null,
+    };
+    const fixture = (type: string) =>
+      portOf(
+        JSON.stringify({ data: { repository }, errors: [{ type, path: ['repository', 'n8'] }] }),
+      );
+    const { port, seen } = fixture('NOT_FOUND');
+    const read = port.threadStates;
+    const unavailable = fixture('INTERNAL').port.threadStates;
+    if (!read || !unavailable) panic(new Error('missing lookup'));
+    expect(await run(read([2147483648, 7, 8]))).toMatchObject({
+      kind: 'ok',
+      value: [{ state: 'missing' }, { state: 'OPEN' }, { state: 'missing' }],
+    });
+    expect(seen.join(' ')).not.toContain('2147483648');
+    expect((await run(unavailable([7, 8]))).kind).toBe('failure');
+  });
 });

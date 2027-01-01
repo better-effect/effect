@@ -3,7 +3,9 @@ import type { Op } from '@better-effect/kernel';
 import type { ThreadState } from '@better-effect/zf-ports';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { GhContext } from './gh-tools.ts';
-import { repositoryOf, errorPathsOf } from './graph-ids.ts';
+import { isRecord } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
+import { repositoryOf } from './graph-ids.ts';
 import { recordField, textField } from './row-fields.ts';
 import type { Row } from './row-fields.ts';
 import { unreadable } from './tracker-decode.ts';
@@ -28,9 +30,21 @@ function decode(data: Row, n: number): ThreadState | undefined {
   if (!knownState(kind, state)) return undefined;
   return { number: n, kind, state, updatedAt };
 }
+function missingAlias(error: unknown, root: Row, numbers: readonly number[]): boolean {
+  if (!isRecord(error) || error['type'] !== 'NOT_FOUND') return false;
+  const path = error['path'];
+  if (!Array.isArray(path) || path.length !== 2 || path[0] !== 'repository') return false;
+  return numbers.some((n) => path[1] === `n${String(n)}` && root[`n${String(n)}`] === null);
+}
 function decoded(output: string, numbers: readonly number[]): readonly ThreadState[] | undefined {
   const root = repositoryOf(output);
-  if (!root || errorPathsOf(output).length > 0) return undefined;
+  if (!root) return undefined;
+  const errors = recordOfJSON(output)?.['errors'];
+  if (
+    errors !== undefined &&
+    (!Array.isArray(errors) || !errors.every((e: unknown) => missingAlias(e, root, numbers)))
+  )
+    return undefined;
   const found: ThreadState[] = [];
   for (const n of numbers) {
     const row = decode(root, n);
@@ -39,16 +53,21 @@ function decoded(output: string, numbers: readonly number[]): readonly ThreadSta
   }
   return found;
 }
+const MAX_GRAPHQL_INT = 2147483647;
 export function threadStates(
   context: GhContext,
   numbers: readonly number[],
 ): Op<readonly ThreadState[], TrackerError> {
   return op<{ errors: TrackerError }>('thread-states')(async (ctx) => {
     const [owner = '', repo = ''] = context.repository.split('/');
-    const unique = [...new Set(numbers)];
-    if (unique.some((n) => !Number.isSafeInteger(n) || n <= 0))
+    const requested = [...new Set(numbers)];
+    const unique = requested.filter((n) => n <= MAX_GRAPHQL_INT);
+    const missing: ThreadState[] = requested
+      .filter((n) => n > MAX_GRAPHQL_INT)
+      .map((number) => ({ number, kind: 'missing', state: 'missing', updatedAt: '' }));
+    if (requested.some((n) => !Number.isSafeInteger(n) || n <= 0))
       return ctx.fail(unreadable('thread number', false));
-    if (unique.length === 0) return [];
+    if (unique.length === 0) return missing;
     const fields = unique.map(
       (n) =>
         `n${String(n)}:issueOrPullRequest(number:${String(n)}){__typename ... on Issue{number status:state updatedAt} ... on PullRequest{number pullStatus:state updatedAt}}`,
@@ -57,9 +76,12 @@ export function threadStates(
     const output = await ctx.use(
       context.run(
         ['api', 'graphql', '-f', `query=${query}`, '-f', `o=${owner}`, '-f', `r=${repo}`],
-        { write: false },
+        { write: false, partial: true },
       ),
     );
-    return decoded(output, unique) ?? ctx.fail(unreadable('thread states', false));
+    const rows = decoded(output, unique) ?? ctx.fail(unreadable('thread states', false));
+    return [...rows, ...missing].toSorted(
+      (a, b) => requested.indexOf(a.number) - requested.indexOf(b.number),
+    );
   });
 }
