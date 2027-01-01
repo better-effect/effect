@@ -975,7 +975,7 @@ Package fate: see package summary
 | `getSuccess` | const | `platform` | `r.kind === 'ok' ? r.value : undefined` | `Result` from `@better-effect/core` is a plain union |
 | `getFailure` | const | `platform` | `r.kind === 'ok' ? undefined : r.error` | Same |
 | `getOrElse` | const | `platform` | `x ?? fallback` | Nullish coalescing; lazy on the right-hand side already |
-| `orElse` | const | `platform` | `x ?? other()` | Same operator |
+| `orElse` | const | `platform` | `value !== undefined ? value : other()` | With plain absence, calls other once only for `undefined` and keeps a present null. Use this form only when a present payload cannot be `undefined`; use `??` only when present null is also impossible. With tags, use `value.kind === 'some' ? value : other()` so only `none` calls the fallback. |
 | `orElseSome` | const | `platform` | `x ?? fallback` | Same operator |
 | `orElseResult` | const | `platform` | `x !== undefined ? { from: 'first', value: x } : y !== undefined ? { from: 'second', value: y } : undefined` | Say which source won with a field you name |
 | `firstSomeOf` | const | `platform` | `xs.find((x) => x !== undefined)`, or `a ?? b ?? c` | `find` |
@@ -993,13 +993,13 @@ Package fate: see package summary
 | `asVoid` | const | `platform` | `x !== undefined` if presence matters, else nothing | No unit value to produce |
 | `void` | re-export | `platform` | `undefined` | There is no "some of nothing"; use `true` if you need a present marker |
 | `flatMap` | const | `platform` | `x === undefined ? undefined : f(x)` | Same as `map`: `T \| undefined` does not nest |
-| `andThen` | const | `platform` | `x === undefined ? undefined : f(x)` | Same |
+| `andThen` | const | `platform` | `value === undefined ? undefined : next(value)` | With plain absence, an Option callback forwards its result (flatMap); a value callback wraps it (map). Evaluate a direct argument once after the subject and before checking for absence; on presence, forward the saved Option or wrap the saved value. With tags, skip callbacks on `none`; on `some`, pass `value.value` and forward an Option result or wrap a plain result as `{ kind: 'some' as const, value: result }`, including `undefined`. |
 | `flatMapNullishOr` | const | `platform` | `x?.address?.city ?? undefined` | Optional chaining |
 | `flatten` | const | `platform` | `x` | `T \| undefined \| undefined` is `T \| undefined` |
 | `zipRight` | const | `platform` | `a === undefined ? undefined : b` | Conditional |
 | `zipLeft` | const | `platform` | `b === undefined ? undefined : a` | Conditional |
 | `composeK` | const | `platform` | `(a: A) => { const b = f(a); return b === undefined ? undefined : g(b); }` | Function composition with a check |
-| `tap` | const | `platform` | `if (x !== undefined) log(x);` | Statement |
+| `tap` | const | `platform` | `value === undefined \|\| check(value) === undefined ? undefined : value` | With plain absence, calls check once only when present; callback absence propagates, while false or zero keeps value. With tags, skip check on `none`; on `some`, pass `value.value`, return `none` if the callback result is `none`, and otherwise keep the input. |
 | `product` | const | `platform` | `a !== undefined && b !== undefined ? ([a, b] as const) : undefined` | Both or nothing |
 | `productMany` | const | `platform` | `xs.every((x) => x !== undefined) ? xs : undefined` | `every` narrows with a type guard predicate |
 | `all` | const | `platform` | `xs.includes(undefined) ? undefined : (xs as T[])`; for a struct: check each field, then build the object | All or nothing |
@@ -1045,7 +1045,7 @@ Package fate: see package summary
 - `Option.getSuccess` → `r.kind === 'ok' ? r.value : undefined`
 - `Option.getFailure` → `r.kind === 'ok' ? undefined : r.error`
 - `Option.getOrElse` → `x ?? fallback`
-- `Option.orElse` → `x ?? other()`
+- `Option.orElse` → `value !== undefined ? value : other()` (plain absence: keeps a present `null` and calls the fallback only for `undefined`; use only when present `undefined` is impossible. With tags, use `value.kind === 'some' ? value : other()`)
 - `Option.orElseSome` → `x ?? fallback`
 - `Option.orElseResult` → `x !== undefined ? { from: 'first', value: x } : y !== undefined ? { from: 'second', value: y } : undefined`
 - `Option.firstSomeOf` → `xs.find((x) => x !== undefined)`, or `a ?? b ?? c`
@@ -1063,13 +1063,13 @@ Package fate: see package summary
 - `Option.asVoid` → `x !== undefined` if presence matters, else nothing
 - `Option.void` → `undefined`
 - `Option.flatMap` → `x === undefined ? undefined : f(x)`
-- `Option.andThen` → `x === undefined ? undefined : f(x)`
+- `Option.andThen` → `value === undefined ? undefined : next(value)` (with plain absence, forward an Option result or wrap a plain value as present; use only when present `undefined` is impossible. A direct argument is evaluated once after the subject and before the absence check; on presence, forward the saved Option or wrap the saved value. With tags, skip callbacks on `none`; on `some`, pass `value.value` and forward an Option result or wrap a plain result as `{ kind: 'some' as const, value: result }`, including `undefined`)
 - `Option.flatMapNullishOr` → `x?.address?.city ?? undefined`
 - `Option.flatten` → `x`
 - `Option.zipRight` → `a === undefined ? undefined : b`
 - `Option.zipLeft` → `b === undefined ? undefined : a`
 - `Option.composeK` → `(a: A) => { const b = f(a); return b === undefined ? undefined : g(b); }`
-- `Option.tap` → `if (x !== undefined) log(x);`
+- `Option.tap` → `value === undefined || check(value) === undefined ? undefined : value` (with plain absence, propagates callback absence and keeps a present false or zero; use only when present `undefined` is impossible. With tags, skip check on `none`; on `some`, pass `value.value`, return `none` if the callback result is `none`, and otherwise keep the input)
 - `Option.product` → `a !== undefined && b !== undefined ? ([a, b] as const) : undefined`
 - `Option.productMany` → `xs.every((x) => x !== undefined) ? xs : undefined`
 - `Option.all` → `xs.includes(undefined) ? undefined : (xs as T[])`; for a struct: check each field, then build the object
