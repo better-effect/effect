@@ -1,9 +1,9 @@
-import { causeOf, op } from '@better-effect/core';
+import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
+import { notImplemented } from '@better-effect/kernel';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { ESLint } from 'eslint';
 import { join, relative, resolve, sep } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { listLintableFiles } from '../project.ts';
 import type { CheckPreset } from '../types.ts';
@@ -93,17 +93,7 @@ const oxlintRules = (cwd: string, ports: Ports) =>
     };
   });
 
-const readRules = (config: string, read: Op<ConfigRules>) =>
-  op('readRules')(async (ctx): Promise<ConfigRules> => {
-    const result = await attempt(async () => ctx.use(read));
-    if (result.kind === 'ok') return result.value;
-    const message = errorMessage(causeOf(result)).replaceAll(/[\r\n]+/g, ' ');
-    return {
-      configs: [],
-      ids: [],
-      warnings: [`warning: check could not read ${config}: ${message}`],
-    };
-  });
+const readRules: (config: string, read: Op<ConfigRules>) => Op<ConfigRules> = notImplemented;
 
 export const rulesNotRunLines = (
   cwd: string,
