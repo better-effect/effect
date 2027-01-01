@@ -14,6 +14,7 @@ export interface CountedRun {
   readonly cost: number | 'unknown' | 'unpriced';
   readonly run: string;
   readonly cause: string;
+  readonly note?: string;
 }
 
 export const WINDOW_MS = WINDOW_HOURS * HOUR_MS;
