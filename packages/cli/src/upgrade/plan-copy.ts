@@ -4,14 +4,13 @@ import type { Op, RunContext } from '@better-effect/core';
 import { isArray, isString } from '@better-effect/kernel/guards';
 import { isNotDirectory } from '../node-support.ts';
 import type { Fs, Ports } from '../ports.ts';
-import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { REPORT_DIR } from '../report-model.ts';
 import type { MigrationReport } from '../report-model.ts';
 import { DEFAULT_STAGES } from '../upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../upgrade.ts';
 import { sha256 } from './files.ts';
 import { checkSignal } from './run.ts';
-import { PLAN_FOLDER_PREFIX } from './workspace.ts';
+import { isLeftOut } from './workspace.ts';
 
 export interface CapturedReport {
   report?: MigrationReport;
@@ -55,9 +54,7 @@ export function snapshotPlanInputs(
 
 function enqueueChildren(pending: string[], parent: string, names: readonly string[]): void {
   for (const name of names) {
-    const kept =
-      name !== '.git' && !name.startsWith(PLAN_FOLDER_PREFIX) && !SKIPPED_DIRECTORIES.has(name);
-    if (kept) pending.push(parent === '' ? name : `${parent}/${name}`);
+    if (!isLeftOut(name)) pending.push(parent === '' ? name : `${parent}/${name}`);
   }
 }
 
