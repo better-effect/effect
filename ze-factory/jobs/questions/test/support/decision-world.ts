@@ -1,3 +1,6 @@
+import type { JobPortsKit } from '@better-effect/zf-job-contract/testkit';
+import type { PassPlan } from '@better-effect/zf-job-contract';
+import type { DecisionsDone } from '../../src/decisions.ts';
 import { ok, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { boardIssue, jobPortsKit } from '@better-effect/zf-job-contract/testkit';
@@ -49,7 +52,14 @@ interface Setup {
   readonly cached?: boolean;
   readonly reopened?: boolean;
 }
-export function decisionWorld(over: Setup = {}) {
+interface DecisionWorld {
+  readonly kit: JobPortsKit;
+  readonly tracker: JobPortsKit['tracker'];
+  readonly run: (mayGoOn?: () => boolean) => Promise<DecisionsDone>;
+  readonly whole: () => Promise<PassPlan>;
+  readonly writes: () => readonly string[];
+}
+export function decisionWorld(over: Setup = {}): DecisionWorld {
   const row = { ...issue, ...over.board };
   const labels = [LABEL];
   const target = sampleIssue({
