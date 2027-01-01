@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T084250Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 1: changes requested. One critical [decision] finding: the plan edits two ai-sdlc files, and no person approved that process change, so GREEN could not carry it out. A question to a person (process-rules) is asked and the item waits for the answer. Four notes on wording and readers.",
+  "verification": "Read the plan in inputs/issue.md, its edit history, inputs/markers.txt (only CLAIM, PLAN READY and RELEASED markers, no approval of a person) and the section Process changes of roles-and-permissions.md. Read both planned files, tools/scripts/check-red-scope.ts, check-red-scope-one-line.spec.ts, tools-test-groups.spec.ts, [ADDOC-3908-1] of agent-director-docs.spec.ts, the targets of tools/project.json, and DL-288, DL-322, DL-423, DL-537 and DL-580 in D1.md. inputs/plan-base-check.txt: exit code 0, no listed file changed since the Base; it ran on main at 02ed5bf6, not on the newer 824057b9 of the order. inputs/changed-lint.txt: not run, no lintable file in the plan. No test or target was run or requested in this review.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/responsibilities/heal/ask-a-person-to-approve-a-process-change.md",
+      "ai-sdlc/responsibilities/heal/propose-a-process-change.md",
+      "ai-sdlc/common-knowledge/claiming/pickable.md",
+      "ai-sdlc/responsibilities/merge/queue-a-merge.md",
+      "ai-sdlc/responsibilities/green/open-the-pr-without-tests.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/how-to-ask.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/responsibilities/green/implement-a-change.md",
+      "ai-sdlc/responsibilities/plan/answer-plan-findings.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/any-stage/request-changes.md",
+        "missing": "It sends a question for a person to ask-a-question.md, which ends the run as blocked, but it ends the run as handed-off itself. It does not say which outcome holds. I used handed-off with the question, the label wait:owner and the swap to plan."
+      },
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+        "missing": "It does not say at which stage the approval of a person for a process change must exist when the issue goes through plan, plan review and green. I asked for it before the plan approval."
+      }
+    ]
+  }
+}
