@@ -155,3 +155,10 @@ describe('review history feed', () => {
     expect(sent[0]?.args).toContain('--paginate');
   });
 });
+
+it('distinguishes a missing parent from an existing epic without moving the issue', async () => {
+  for (const parent of [null, { number: 5259 }]) {
+    const { context } = contextOf(() => JSON.stringify({ number: 6010, parent }));
+    expect(await value(githubIssues(context).parentIssue(6010))).toBe(parent?.number ?? null);
+  }
+});

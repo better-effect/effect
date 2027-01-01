@@ -41,6 +41,7 @@ export interface PullCheck {
   readonly source?: 'job' | 'status';
 }
 export interface PullSnapshot {
+  readonly baseBranch?: string;
   readonly number: number;
   readonly title: string;
   readonly url: string;

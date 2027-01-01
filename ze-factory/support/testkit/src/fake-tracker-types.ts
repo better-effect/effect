@@ -23,6 +23,7 @@ export interface TrackerSeed extends ReviewSeed {
   readonly repository: string;
   readonly canWrite?: boolean;
   readonly labelTimes?: Readonly<Record<number, Readonly<Record<string, LabelTimes>>>>;
+  readonly parents?: Readonly<Record<number, number>>;
   readonly issues?: readonly IssueSnapshot[];
   readonly pulls?: readonly PullSnapshot[];
   readonly refs?: readonly string[];
