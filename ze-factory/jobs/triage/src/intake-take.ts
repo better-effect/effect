@@ -27,6 +27,7 @@ import type {
   IntakeTaken,
   SkipReason,
 } from './intake-types.ts';
+import { digestOf } from './intake-memory.ts';
 
 export const PLAN_LABEL = `${STAGE_PREFIX}plan`;
 export const ATTEMPT_FACTOR = 2;
@@ -54,6 +55,7 @@ export interface TakePorts {
 }
 export interface TakeGuard {
   readonly skipsEvents?: boolean;
+  readonly classifyFrom?: number | undefined;
 }
 export interface TakeInput extends TakeGuard {
   readonly pool: readonly BoardIssue[];
@@ -90,7 +92,7 @@ export function unstaged(labels: readonly string[]): boolean {
   );
 }
 
-function deferredOf(issue: BoardIssue, why: DeferReason): IntakeDeferred {
+export function deferredOf(issue: BoardIssue, why: DeferReason): IntakeDeferred {
   return {
     number: issue.number,
     title: oneLineOf(issue.title, DEFER_TITLE_MAX),
@@ -105,11 +107,19 @@ function errorOf(message: string): string {
   return firstLineOf(message, ERROR_MAX);
 }
 
+function sameClassification(issue: BoardIssue, fresh: Facts, start: number | undefined): boolean {
+  return (
+    start === undefined ||
+    Date.parse(issue.createdAt) < start ||
+    digestOf(issue) === digestOf(fresh)
+  );
+}
+
 function recheck(
   ports: TakePorts,
   issue: BoardIssue,
   known: HeldItem | undefined,
-  { skipsEvents = false }: TakeGuard,
+  { skipsEvents = false, classifyFrom }: TakeGuard,
 ): Op<Verdict | undefined> {
   return op('intake-recheck')(async (ctx): Promise<Verdict | undefined> => {
     const read =
@@ -119,7 +129,11 @@ function recheck(
     if (!read.ok) return { kind: 'failed', why: errorOf(read.error.message) };
     const fresh = read.value;
     const event = skipsEvents && isEventTitle(fresh.title);
-    const same = fresh.state === 'open' && unstaged(fresh.labels) && !event;
+    const same =
+      fresh.state === 'open' &&
+      unstaged(fresh.labels) &&
+      !event &&
+      sameClassification(issue, fresh, classifyFrom);
     if (!same || deferReasonOf(fresh) !== undefined) return { kind: 'skipped', why: 'changed' };
     return (await ctx.use(staysParked(ports.tracker, fresh)))
       ? { kind: 'skipped', why: 'parked' }

@@ -1,3 +1,16 @@
+import { isRecord, isString } from '@better-effect/kernel/guards';
+import { isoOf } from '@better-effect/zf-model';
+import type { JSONValue } from '@better-effect/zf-model';
+
+export function classifyFrom(value: JSONValue | undefined): number | undefined {
+  const start = isRecord(value) ? value['classifyFrom'] : undefined;
+  if (!isString(start)) return undefined;
+  const time = Date.parse(start);
+  if (!Number.isFinite(time)) return undefined;
+  const iso = isoOf(time);
+  return start === iso || start === iso.replace('.000Z', 'Z') ? time : undefined;
+}
+
 export interface RemoteLabel {
   readonly name: string;
   readonly description: string;
@@ -111,7 +124,7 @@ export function workLabelProblems(
   return problems;
 }
 
-function scopeProblems(
+export function scopeProblems(
   catalog: readonly LabelDefinition[],
   labels: readonly string[],
   files: readonly string[],

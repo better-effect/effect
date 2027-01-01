@@ -1,4 +1,4 @@
-export type DeferReason = 'no-priority' | 'body-says-person' | 'body-says-kind';
+export type DeferReason = 'classification' | 'no-priority' | 'body-says-person' | 'body-says-kind';
 export type SkipReason =
   | 'parked'
   | 'changed'

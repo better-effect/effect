@@ -40,6 +40,7 @@ export interface TransitionRowView extends TransitionRow {
   readonly text?: string;
 }
 export interface InputFile {
+  readonly issueLabels?: readonly string[];
   readonly name: string;
   readonly path: string;
   readonly what: string;
@@ -97,11 +98,14 @@ export function issueText(issue: IssueSnapshot): string {
 }
 
 function issueFile(snapshot: ItemSnapshot): InputFile {
-  return file(
-    'issue.md',
-    'The title, state, labels and body of the issue.',
-    issueText(snapshot.issue),
-  );
+  return {
+    issueLabels: snapshot.issue.labels,
+    ...file(
+      'issue.md',
+      'The title, state, labels and body of the issue.',
+      issueText(snapshot.issue),
+    ),
+  };
 }
 
 function trustedSource(snapshot: ItemSnapshot, marker: Marker): boolean {

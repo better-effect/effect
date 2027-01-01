@@ -31,6 +31,7 @@ import type { MeasureReport } from './measure-kit.ts';
 import { fromKit } from './order-kit.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import { UNBUILT_TEXT } from './follow-up-text.ts';
+import { scopeRows } from './plan-scopes.ts';
 import { publicDutyIn } from './public-packages.ts';
 import { input } from './request-kinds.ts';
 import { roomScratchOf, wantsPrepare } from './room-scratch.ts';
@@ -301,7 +302,9 @@ export function measureInputs(
   written: readonly InputFile[],
 ): Op<Measured, StateError> {
   const issueFile = `${target.runDir}/inputs/${ISSUE_FILE}`;
-  const issueText = written.find((item) => item.name === ISSUE_FILE)?.text ?? '';
+  const saved = written.find((item) => item.name === ISSUE_FILE);
+  const issueText = saved?.text ?? '';
+  const labels = saved?.issueLabels ?? [];
   return op<{ errors: StateError }>('measure-inputs')(async (ctx) => {
     const { slot } = target;
     const scratch = await ctx.use(
@@ -323,12 +326,16 @@ export function measureInputs(
       if (lint.kind === 'stopped') return { kind: 'stopped' };
       steps = { base, lint };
     }
+    const scopes = await ctx.use(scopeRows(context, labels, issueText));
     const duty = await ctx.use(publicDutyIn(context, path ?? context.mainClone, issueText));
     const refs = await ctx.use(
       writeInputs(
         context.files,
         target.runDir,
-        filesOf({ path, prepared, sha: scratch.info?.sha }, why, { ...steps, duty }),
+        filesOf({ path, prepared, sha: scratch.info?.sha }, why, {
+          ...steps,
+          duty: [...scopes, ...duty],
+        }),
       ),
     );
     return { kind: 'measured', refs };

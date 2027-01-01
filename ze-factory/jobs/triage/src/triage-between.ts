@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { BetweenPasses, UnheldPorts } from '@better-effect/zf-job-contract';
 import { DEFAULT_UNBLOCK } from '@better-effect/zf-model';
+import { classifyFrom } from '@better-effect/zf-process-rules';
 import { logUnblock, unblockPass } from './unblock-pass.ts';
 
 export const UNBLOCK_RETRY_MS = 300_000;
@@ -32,7 +33,15 @@ export function unblockBetween(): BetweenPasses {
       memory.retryAt = now + UNBLOCK_RETRY_MS;
       return () =>
         op('triage-unblock')(async (ctx) => {
-          if ((await ctx.use(unblockPass(ports, { now, perPass: due.perPass }))) === 'unread')
+          if (
+            (await ctx.use(
+              unblockPass(ports, {
+                now,
+                perPass: due.perPass,
+                classifyFrom: classifyFrom(ports.setup.options),
+              }),
+            )) === 'unread'
+          )
             return;
           memory.doneAt = due.at;
           memory.retryAt = now;
