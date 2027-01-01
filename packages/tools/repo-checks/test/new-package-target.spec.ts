@@ -33,6 +33,14 @@ function child(value: unknown, key: string): Readonly<Record<string, unknown>> {
     : {};
 }
 
+function parseObject(text: string): Readonly<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return unreachable('expected a JSON object');
+  }
+  return Object.fromEntries(Object.entries(parsed));
+}
+
 function lineCount(file: string): number {
   return readFileSync(file, 'utf8').trimEnd().split('\n').length;
 }
@@ -62,10 +70,8 @@ describe('[new-package-target] the generator of new packages in this repository'
   });
 
   it('[NPL-03] the shared size input matches the workspace defaults and the committed kit target', () => {
-    const nx = JSON.parse(readFileSync(inRepository('nx.json'), 'utf8')) as unknown;
-    const kit = JSON.parse(
-      readFileSync(inRepository('packages/kit/project.json'), 'utf8'),
-    ) as unknown;
+    const nx = parseObject(readFileSync(inRepository('nx.json'), 'utf8'));
+    const kit = parseObject(readFileSync(inRepository('packages/kit/project.json'), 'utf8'));
     const namedInputs = child(nx, 'namedInputs');
     const sizeDefaults = child(child(nx, 'targetDefaults'), 'size');
     const kitSize = child(child(kit, 'targets'), 'size');
