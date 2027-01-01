@@ -10,6 +10,7 @@ const direct = 'Effect.provide(program, [one, two])';
 const fallback = report('fallbackLayerList');
 
 function tagged(name: string): string {
+  if (name.includes('[regression]')) return name;
   const close = name.indexOf(']');
   return `${name.slice(0, close + 1)} [regression]${name.slice(close + 1)}`;
 }
@@ -40,7 +41,7 @@ const valid: ValidCase[] = [
     '[LPL-24] namespace',
     `namespace Outer { namespace Effect { export const provide = f; } export const x = ${direct}; }`,
   ),
-  ignored('[LPL-25] other module', direct, "import { Effect } from 'another';\n"),
+  ignored('[LPL-25] [regression] other module', direct, "import { Effect } from 'another';\n"),
   ignored(
     '[LPL-26] type positions',
     'type F = typeof Effect.provide; interface A extends Effect.X {} class B implements Effect.X {} export type T = Effect.X | A;',
