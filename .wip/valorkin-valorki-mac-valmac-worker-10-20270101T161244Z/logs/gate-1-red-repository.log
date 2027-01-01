@@ -1,0 +1,39 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 183ms on 7505 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/kernel/src/types.ts:61:1 @better-effect/see-link-resolves This @see link points to a doc page that does not exist: https://better-effect.dev/api/kernel/RunnableOp. Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
+packages/kernel/src/types.ts:181:1 @better-effect/see-link-resolves This @see link points to a doc page that does not exist: https://better-effect.dev/api/kernel/ValueHandlers. Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
+packages/schema/src/failure-schema.ts:2:1 import/no-extraneous-dependencies '@better-effect/kernel' should be listed in the project's dependencies, not devDependencies.
+packages/schema/src/failure-schema.ts:2:33 node/no-unpublished-import "@better-effect/kernel" is not published.
+packages/schema/src/failure-schema.ts:9:13 @typescript-eslint/consistent-type-definitions Use an `interface` instead of a `type`.
+changed-lint: 9 files, 5 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      11.5s
+  Cache:             0/1 hit (0%)
+  Critical path:     11.5s (1 task)
+  Recoverable time:  <1ms

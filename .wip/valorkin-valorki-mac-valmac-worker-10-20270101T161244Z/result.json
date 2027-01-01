@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20270101T161244Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "The vocabulary gate rejects the existing RunContext and detachGraceMs names in the touched kernel types file. The approved plan does not authorize either public API rename, so the plan needs amendment.",
+  "verification": "The round 4 vocabulary report names packages/kernel/src/types.ts:37 RunContext and :44 detachGraceMs. The approved plan in inputs/issue.md requires adding dev to RunContext and does not change detachGraceMs. Renaming either value would expand the API and reader changes beyond the approved RED file block. The plan-gap comment records the current unpushed commit.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "plan",
+      "row": "red-to-plan"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "inputs/issue.md",
+        "missing": "The exact changeset text; used the package minor entries and a concise summary for the public API change."
+      }
+    ]
+  }
+}
