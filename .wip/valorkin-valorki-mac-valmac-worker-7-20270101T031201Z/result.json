@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T031201Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 4 of #347 requests changes for three measured problems. The match rewrite moves comments attached to handler values, marker lines disagree with TypeScript for four line-ending forms, and buildReport reads compatUnread twice. The original CMC cases passed, as did all 73 shapes and changed-lint.",
+  "verification": "Read the original request, issue plan, all three earlier verdicts and replies, #1471 AC1–4, D1 including DL-121/236/482, the table, emitters, match-edge, compose, report model, builder and upgrade stage. inputs/plan-base-check.txt exited 0 with no listed change. Compared inputs/plan-proof.patch with the plan and used inputs/plan-proof.md (five expected failures in four listed RED files). On 612c73f6 the director ran the extended proof in inputs/test-report-r1.md and inputs/test-runs/r1-1 through r1-4. AC1 default calls get one mark per option, CMC-01–04 passed. AC2 explicit options skip marks by the planProperties and airlockCall branches, CMK-04 planned. AC3 wire(layer) shares marked WIRE_OPTIONS, two old compose assertions failed. AC4 sorted JSON and Markdown use table text and marker lines, but four location probes failed. AC5 no marks gives [] and a dash, unknown ids filtered in the proof, CMR-03/05 planned. AC6 repeated markers need TypeScript lines, 2/6 passed, CR, LS, PS and mixed failed. AC7 exact table text for #1471 passed CMC-01/02. AC8 unchanged callers and gates, internal entry, idempotent and benchmark-miss each 8/8, inputs/target-runs/r1-2-tools-changed-lint.log exited 0 with 47 files and 0 findings. Full check not run. AC9 unread files should be listed without changing exit status, 2/6 getter probes passed, second read lost or changed the file or threw, CMR-06 planned. AC10 generated options allow switches and user comments stay, shapes 73/73, codemod 10/20 with all ten additional handler cases moving the comment. Proposed fixes not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
