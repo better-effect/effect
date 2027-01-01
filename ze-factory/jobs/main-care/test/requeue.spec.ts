@@ -140,6 +140,16 @@ describe('the conditions to queue a pull request again: unit tests generated fro
         ),
       );
     expect(after(1000)).toBe(HANDED);
+    expect(
+      problem(
+        said(
+          [claimText('merge', NOW + MINUTE, 'r1'), NOW - 40000],
+          [releasedText('merge', 'handoff', 'r1'), NOW - 25000],
+          [claimText('merge', NOW + MINUTE, 'r2'), NOW - 20000],
+          [releasedText('merge', 'blocked', 'r2'), NOW - 11000],
+        ),
+      ),
+    ).toBe(HANDED);
     expect(after(MINUTE - 1000)).toBe(HANDED);
     expect(after(MINUTE)).toBeUndefined();
     expect(after(1000, 'code-review')).toBeUndefined();
@@ -226,6 +236,9 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     for (const over of [
       checks(undefined),
       checks('failure'),
+      checks('success', 'cancelled'),
+      checks('success', 'timed_out'),
+      checks('success', 'startup_failure'),
       checks('skipped'),
       checks('success', 'failure'),
     ]) {
@@ -239,6 +252,7 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     ]) {
       expect(problem(over)).toBe(NOT_KNOWN);
     }
+    expect(problem(checks('success', 'neutral'))).toBeUndefined();
     expect(problem(checks('success', 'skipped'))).toBeUndefined();
     for (const name of ['review/verdict-old', 'verdict', 'Review/Verdict']) {
       expect(problem(pull({ checks: [check(name, 'success')] }))).toBe(NOT_GREEN);
