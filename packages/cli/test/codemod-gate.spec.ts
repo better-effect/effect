@@ -307,25 +307,19 @@ describe('codemod over latches', () => {
         MADE,
         "export const work = op('work')(async ({ use }) => {",
         '  await use(g.await);',
-        '  return ok([gate().toUpperCase(), gateOp().toUpperCase(), signal.toUpperCase()]);',
+        '  return ok([gate().toUpperCase(), signal.toUpperCase()]);',
         '});',
       );
-      const ambient = lines(
-        'declare const gate: () => string;',
-        'declare const gateOp: () => string;',
-        'declare const signal: string;',
-      );
-      const { rows, text } = await expectConverted(source, /gate as|gateOp\(|wait\(/, {
+      const ambient = lines('declare const gate: () => string;', 'declare const signal: string;');
+      const { rows, text } = await expectConverted(source, /^import .*\bgate\b|gateOp\(|wait\(/, {
         files: { 'ambient.d.ts': ambient },
       });
       expect(rows).toStrictEqual([
-        "import { gate as gateOp2 } from '@better-effect/sync';",
-        'const g = gateOp2();',
+        "import { gate as gateOp } from '@better-effect/sync';",
+        'const g = gateOp();',
         'await g.wait({ signal: gateSignal });',
       ]);
-      expect(text).toContain(
-        'return ok([gate().toUpperCase(), gateOp().toUpperCase(), signal.toUpperCase()]);',
-      );
+      expect(text).toContain('return ok([gate().toUpperCase(), signal.toUpperCase()]);');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -382,7 +376,7 @@ describe('codemod over latches', () => {
         'export const use = (): string => gate().toUpperCase() + gateOp().toUpperCase();',
       ),
       'gate as gateOp2',
-      ['const g = gateOp2();', 'g.open();'],
+      ['const g = gateOp2();', 'g.open();', 'gate().toUpperCase() + gateOp().toUpperCase()'],
     ],
   ];
 
@@ -400,9 +394,6 @@ describe('codemod over latches', () => {
       });
       expect(rows).toStrictEqual([`import { ${specifier} } from '@better-effect/kit/sync';`]);
       for (const row of expectedRows) expect(text).toContain(row);
-      if (_name.startsWith('[LTG-138]')) {
-        expect(text).toContain('gate().toUpperCase() + gateOp().toUpperCase()');
-      }
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
