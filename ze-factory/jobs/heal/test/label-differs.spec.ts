@@ -360,3 +360,13 @@ it('rotates failed reads behind issues never inspected and recovers after the ou
   await r.pass();
   expect(JSON.stringify(await r.pass())).toContain('label-differs: 31');
 });
+
+it('stops excusing a transition after a newer owner answer sets a stage', () => {
+  for (const [text, label] of [
+    ['PLAN FILES ADDED: patch', 'green'],
+    ['SYNC x: news', 'plan'],
+  ] as const) {
+    const notes = [said(GREEN, 4), said(text, 3), said('ANSWER (owner): stage=red', 2)];
+    expect(check(label, notes)).toBe(true);
+  }
+});
