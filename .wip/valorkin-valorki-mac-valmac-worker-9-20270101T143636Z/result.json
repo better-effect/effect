@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T143636Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "queue-a-merge",
+  "summary": "PR #5975 at 1e0fcf064fe86a172004fcecfaff6b6b265a4170 is ready for owner merge. All three files are process paths under ai-sdlc/, so a person must queue the PR.",
+  "verification": "The trusted approval in inputs/pr-comments.json (comment 8283257560) names 1e0fcf064fe86a172004fcecfaff6b6b265a4170, matching the latest head in inputs/pr.json and inputs/branch.md. The PR is open, clean and ready. All 13 checks in inputs/pr-checks.json succeeded, including Gates, Verdict, review/verdict and CI. inputs/pr-threads.json reports zero threads with no error or truncation. inputs/pr-reviews.json and inputs/pr-review-comments.json are empty. No PR question or change request remains unanswered. The review tracks wording refinements in #5978. For #3215, inputs/diff.patch shows that the coding, planning and GREEN guides replace PUBLIC_ENTRIES with publicExportsOf(root) and package exports maps. They cover every package, explain the bin exclusion and identify public names by declaring file. Only documentation changed. The approving review identifies Gates as covering the process schema and link checks. All three paths fall under the person-only merge rule in roles-and-permissions.md. inputs/queue-state.json shows no queue entry.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "ready-for-owner-merge",
+      "bodyFile": "bodies/ready-for-owner-merge.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 3215,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/repository/knowledge/review.md"
+    ],
+    "offPath": []
+  }
+}
