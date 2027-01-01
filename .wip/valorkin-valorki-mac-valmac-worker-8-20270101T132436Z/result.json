@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T132436Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "Q429 A settles the repair. Only heal reaches the named step, and the watch lists issues by stage. The question proposes two ways to connect watch to the shared check and discover unstaged issues. #452 is closed.",
+  "cause": "The watch needs a process path outside the files declared in #3391. The process change rule in ai-sdlc/common-knowledge/permissions/roles-and-permissions.md reserves that additional scope to a person. The approved repair itself is unchanged.",
+  "verification": "inputs/issue-comments.json and docs/architecture/arc42/D1.md agree on DL-522. inputs/body-history.json shows the declared files at the answer. ai-sdlc/tasks/heal-the-process.md calls the detection step, which still forbids applying proposals. ai-sdlc/tasks/watch-the-team.md has no such call. ai-sdlc/common-knowledge/tracker/reading-the-state.md lists by stage and ze-factory/jobs/heal/src/walk.ts filters out unstaged issues. ze-factory/domain/jobs/src/job-order-text.ts permits named tracker actions. The separate claim pass in ze-factory/domain/claims/src/restore-stage.ts adds a label and logs the event without the required comment. inputs/linked-issues.json shows #452 closed with stage:merge. inputs/plan-base-check.txt exited 1 because the original request has no Base line. inputs/changed-lint.txt reports no lintable How files. No tests or builds run by this worker.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 3391,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/responsibilities/heal/detect-an-item-in-an-unknown-state.md",
+      "ai-sdlc/responsibilities/any-stage/stop-an-inconsistent-item.md",
+      "ai-sdlc/common-knowledge/healing/signs.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/repository/steps/plan.md",
+      "ai-sdlc/repository/responsibilities/plan/plan-the-migration.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/tasks/watch-the-team.md",
+      "ai-sdlc/tasks/heal-the-process.md",
+      "ai-sdlc/common-knowledge/tracker/stage-record.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/tasks/work-a-job-order.md",
+      "ai-sdlc/common-knowledge/team-tools/runner.md",
+      "ai-sdlc/responsibilities/sessions/keep-the-flow.md",
+      "ai-sdlc/common-knowledge/tracker/derived-views.md",
+      "ai-sdlc/common-knowledge/tracker/precedence-on-conflict.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/tracker/authorities.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/responsibilities/sessions/collect-the-state.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/setup/tracker.md",
+      "ai-sdlc/tasks/maintain-the-process-docs.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/tracker/inputs-before-execution.md",
+      "ai-sdlc/routes/process-docs-by-request.md",
+      "ai-sdlc/common-knowledge/schemas/responsibility.md",
+      "ai-sdlc/responsibilities/sessions/write-the-watch-note.md",
+      "ai-sdlc/responsibilities/heal/propose-a-process-change.md",
+      "ai-sdlc/responsibilities/heal/ask-a-person-to-approve-a-process-change.md",
+      "ai-sdlc/common-knowledge/questions/how-to-ask.md",
+      "ai-sdlc/common-knowledge/tracker/reading-the-state.md",
+      "ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md",
+      "ai-sdlc/responsibilities/README.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/repository/knowledge/planning.md",
+        "missing": "The process planning rule names work-order effects. Watch and heal instead use job orders. Found the allowed tracker actions in ze-factory/domain/jobs/src/job-order-text.ts."
+      },
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/tasks/watch-the-team.md",
+        "missing": "No watch step reaches the missing-label repair in a file declared by #3391. An additional process path requires an owner decision."
+      }
+    ]
+  }
+}
