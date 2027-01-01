@@ -1,3 +1,4 @@
+import type { ByoKept } from './deps-types.ts';
 import type { PolishResult, TestRewrite } from './polish.ts';
 import type { CheckResult, IdempotentMark, ToolingChange } from './types.ts';
 
@@ -125,6 +126,7 @@ export interface MigrationReport {
       readonly to: string;
     }[];
     readonly kept?: readonly string[];
+    readonly byo?: readonly ByoKept[];
     readonly tooling?: readonly ToolingChange[];
   };
   readonly generated: {

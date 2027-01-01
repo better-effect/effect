@@ -1,9 +1,16 @@
 import { join, posix, relative, sep } from 'node:path';
 import { NamedError, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { byoAreaOf } from './byo-packages.ts';
 import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
 import { isEffectPackage } from './check/package-json.ts';
-import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
+import type {
+  ByoKept,
+  DependencyOutcome,
+  DependencyPlan,
+  DepSource,
+  UsedImport,
+} from './deps-types.ts';
 import { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, TOOLING_BINARIES } from './tooling-cleanup.ts';
@@ -181,7 +188,11 @@ function majorOf(spec: string): number | undefined {
 function planZod(
   project: ProjectInfo,
   usedImports: readonly UsedImport[],
-): { readonly changes: DependencyChange[]; readonly notes: string[] } {
+): {
+  readonly changes: DependencyChange[];
+  readonly notes: string[];
+  readonly byo?: readonly ByoKept[];
+} {
   const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
   if (zodImports.length === 0) return { changes: [], notes: [] };
   const existing = ZOD_DECLARING_FIELDS.flatMap((field) =>
@@ -196,7 +207,12 @@ function planZod(
             `deps: zod ${first[1]} is kept, but the migrated schemas need zod ^4.1.0 (the peer range of \`@better-effect/schema\`); upgrade zod`,
           ]
         : [];
-    return { changes: [], notes };
+    const area = byoAreaOf('zod');
+    return {
+      changes: [],
+      notes,
+      ...(area === undefined ? {} : { byo: [{ area, name: 'zod', version: first[1] }] }),
+    };
   }
   const field = zodImports.some((used) => used.production) ? 'dependencies' : 'devDependencies';
   return { changes: [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }], notes: [] };
@@ -240,6 +256,7 @@ export function planDependencies(
     ...(kept.size === 0 ? {} : { kept: [...kept].toSorted() }),
     ...cleanup,
     ...(zod.notes.length === 0 ? {} : { notes: zod.notes }),
+    ...(zod.byo === undefined ? {} : { byo: zod.byo }),
   };
 }
 
