@@ -5,9 +5,13 @@ import type { ItemSnapshot, TrackerComment } from '@better-effect/zf-model';
 import { ok } from '@better-effect/kernel';
 import { labelDiffers } from '../src/label-differs.ts';
 import { optionProblems, optionsOf } from '../src/options.ts';
+import type { RecordEntry } from '../src/store.ts';
 import { storeOf, EMPTY_STORE } from '../src/store.ts';
 import { fileOf, rig, hoursAgo, HOUR, said, SESSION_GAP, traces } from './support/rig.ts';
 import type { Item } from './support/rig.ts';
+function recordsOf(records: Readonly<Record<string, RecordEntry>> | undefined) {
+  return records ?? {};
+}
 const GREEN = 'GREEN READY round=1 worker=w model=m sha=abc';
 const enabled = { sendsLabelDiffers: true };
 const closed = { number: 99, open: false, labels: ['kind:decision'] };
@@ -92,8 +96,12 @@ describe('heal compares the label with trusted stage history', () => {
     for (const fail of ['pull', 'comments'] as const) {
       const r = on();
       r.board.pulls = [{ ...boardPull(12, 7), headSha: 'abc' }];
-      if (fail === 'comments') r.tracker.pull = () => async () => Promise.resolve(ok(approved(28)));
-      r.tracker.failNext(fail, 'ambiguous-write');
+      if (fail === 'comments')
+        r.tracker.pull = () => async () => {
+          r.tracker.failNext('comments', 'ambiguous-write');
+          return Promise.resolve(ok(approved(28)));
+        };
+      else r.tracker.failNext('pull', 'ambiguous-write');
       const { plan } = await r.pass();
       expect(plan.kind).toBe('done');
       expect(JSON.stringify(plan)).toContain('1 record');
@@ -110,9 +118,9 @@ describe('heal compares the label with trusted stage history', () => {
   it('[HRN-08] scans 30 then the remaining issue', async () => {
     const r = rig({ items: list(31) });
     await r.pass();
-    expect(Object.keys(storeOf(r.stored.value).records ?? {})).toHaveLength(30);
+    expect(Object.keys(recordsOf(storeOf(r.stored.value).records))).toHaveLength(30);
     await r.pass();
-    expect(Object.keys(storeOf(r.stored.value).records ?? {})).toHaveLength(31);
+    expect(Object.keys(recordsOf(storeOf(r.stored.value).records))).toHaveLength(31);
   });
   it('[HRN-09] reads records without tracker writes', async () => {
     const r = on();
@@ -202,7 +210,7 @@ describe('the record cache and the label-differs mark', () => {
     r.board.claimRefs = [];
     r.set([{ ...item(), labels: ['stage:code-review'] }]);
     expect(JSON.stringify(await r.pass())).not.toContain('label-differs: 1');
-    expect(storeOf(r.stored.value).records?.['7']?.stage).toBe('code-review');
+    expect(recordsOf(storeOf(r.stored.value).records)['7']?.stage).toBe('code-review');
   });
   it('[HRN-18] spends a mark once and forgets it on agreement', async () => {
     const r = on();
@@ -224,7 +232,7 @@ describe('the record cache and the label-differs mark', () => {
     await r.pass();
     r.set(list(31).map((i) => ({ ...i, updatedAt: hoursAgo(0.1) })));
     await r.pass();
-    expect(Object.keys(storeOf(r.stored.value).records ?? {})).toHaveLength(31);
+    expect(Object.keys(recordsOf(storeOf(r.stored.value).records))).toHaveLength(31);
   });
   it('[HRN-21] requires a boolean switch and rejects malformed records', () => {
     expect(optionProblems({ sendsLabelDiffers: 'yes' })).not.toHaveLength(0);
@@ -244,9 +252,9 @@ describe('the record cache and the label-differs mark', () => {
   it('[HRN-23] starts with the most recently touched unread issue', async () => {
     const r = rig({ items: list(31).map((i) => ({ ...i, updatedAt: hoursAgo(32 - i.number) })) });
     await r.pass();
-    const records = storeOf(r.stored.value).records;
-    expect(records?.['31']).toBeDefined();
-    expect(records?.['1']).toBeUndefined();
+    const records = recordsOf(storeOf(r.stored.value).records);
+    expect(records['31']).toBeDefined();
+    expect(records['1']).toBeUndefined();
   });
   it('[HRN-24] [regression] an open dependency prevents hotfix intake', () => {
     const issue = sampleIssue({
