@@ -330,3 +330,15 @@ it('processes a changed record before refreshing unchanged hotfixes', async () =
   await r.pass();
   expect(recordsOf(storeOf(r.stored.value).records)['31']?.updatedAt).toBe(hoursAgo(3));
 });
+
+it('does not let thirty markerless pulls starve an older issue', async () => {
+  const items = list(30).map((i) => item(i.number, []));
+  const r = rig({ items: [...items, { ...item(31), updatedAt: hoursAgo(5) }] });
+  r.board.pulls = items.map((i) => ({
+    ...boardPull(100 + i.number, i.number),
+    updatedAt: hoursAgo(2),
+  }));
+  await r.pass();
+  expect(JSON.stringify(await r.pass())).toContain('label-differs: 1 (#31)');
+  expect(r.tracker.calls.some((c) => c.method === 'pull')).toBe(false);
+});
