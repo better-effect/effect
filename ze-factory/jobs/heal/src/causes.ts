@@ -9,4 +9,4 @@ export const NEWER_NOT_READ = 'of an older run, a newer cause was not read: ';
 export const withCauses: (
   ports: Pick<JobPassPorts, 'git'>,
   hits: readonly Hit[],
-) => Op<readonly Hit[]> = () => notImplemented();
+) => Op<readonly Hit[]> = notImplemented;
