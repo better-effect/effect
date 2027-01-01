@@ -59,15 +59,21 @@ function quorumOf(
       hasOwnQuestion(comments, issue.number, store.read),
   };
 }
-function mayVote(ports: JobPassPorts, issue: BoardIssue): Op<boolean> {
+function freshQuorum(
+  ports: JobPassPorts,
+  pass: JobPass,
+  issue: BoardIssue,
+  store: QuestionsStore,
+): Op<Quorum | undefined> {
   return op('quorum-standing')(async (ctx) => {
-    const standing = await ctx.use(attempt(mayOf(ports.tracker).issueStanding(issue.number)));
-    return (
-      standing.kind === 'ok' &&
-      standing.value.open &&
-      !standing.value.reopened &&
-      standing.value.trusted
-    );
+    const tracker = mayOf(ports.tracker);
+    const standing = await ctx.use(attempt(tracker.issueStanding(issue.number)));
+    if (standing.kind !== 'ok') return undefined;
+    if (!standing.value.open || standing.value.reopened || !standing.value.trusted)
+      return { u: issue.updatedAt ?? '', id: 0, at: 0, needsPerson: true };
+    if (!pass.mayGoOn()) return undefined;
+    const read = await ctx.use(attempt(tracker.comments(issue.number)));
+    return read.kind === 'ok' ? quorumOf(issue, read.value, store) : undefined;
   });
 }
 function readQuorum(
@@ -84,9 +90,8 @@ function readQuorum(
       if (saved !== undefined && saved.u === issue.updatedAt) result.set(issue.number, saved);
       else {
         if (!pass.mayGoOn()) break;
-        if (!(await ctx.use(mayVote(ports, issue))) || !pass.mayGoOn()) continue;
-        const read = await ctx.use(attempt(mayOf(ports.tracker).comments(issue.number)));
-        if (read.kind === 'ok') result.set(issue.number, quorumOf(issue, read.value, store));
+        const current = await ctx.use(freshQuorum(ports, pass, issue, store));
+        if (current) result.set(issue.number, current);
       }
     }
     return result;
