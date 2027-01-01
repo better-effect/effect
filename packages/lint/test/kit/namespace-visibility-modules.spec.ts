@@ -34,6 +34,7 @@ const READER_EXPORTS: readonly string[] = [
   'isWriteOnly',
   'memberOn',
   'unwrapped',
+  'withConstAliases',
 ];
 
 const KIT_NAMES: readonly string[] = [AST_NAME, MODULE_NAME, READER_NAME];
@@ -110,7 +111,7 @@ describe('lint/namespace-visibility-modules', () => {
     expect(Object.keys(loaded).toSorted()).toStrictEqual([...MODULE_EXPORTS].toSorted());
   });
 
-  it('[NV-02] the reader keeps only the global reading and the member helpers, and nodesOf moves to the AST module (valid)', async () => {
+  it('[NV-02] [regression] the reader keeps only the global reading, the member helpers and the alias helper, and nodesOf moves to the AST module (valid)', async () => {
     const reader = await load(READER_NAME);
     expect(Object.keys(reader).toSorted()).toStrictEqual([...READER_EXPORTS].toSorted());
     const ast = await load(AST_NAME);
