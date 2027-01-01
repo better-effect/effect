@@ -1,4 +1,5 @@
-import type { Context } from '@oxlint/plugins';
+import { notImplemented } from '@better-effect/kernel';
+import type { Context, SourceCode } from '@oxlint/plugins';
 import { asRecord, isHostNode, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { keyName } from './failure-provenance.ts';
@@ -123,6 +124,9 @@ export function unwrapped(member: NodeRecord): NodeRecord {
   }
   return current;
 }
+
+export const withConstAliases: (sourceCode: SourceCode, node: NodeRecord) => readonly NodeRecord[] =
+  notImplemented;
 
 export function memberOn(root: NodeRecord): NodeRecord | undefined {
   const holder = unwrapped(root);
