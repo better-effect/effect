@@ -12,6 +12,7 @@ export { generatorRunsForTasks, generatorRunsOf, outputPathsOf } from './generat
 export type { GeneratorConfig, GeneratorOutput, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
+  DatedBlocker,
   Board,
   BoardComment,
   BoardFailure,

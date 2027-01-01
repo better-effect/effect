@@ -27,7 +27,10 @@ const REFUSED = verdict(LATER, 'CHANGES_REQUESTED', 'plan-review');
 const TRIED = [said(AT, CLAIM), said(LATER, RELEASED)];
 
 function line(number: number, stage: string, priority: string, comments?: number): Issue {
-  const made = issue(number, [`stage:${stage}`, `priority:${priority}`]);
+  const made = {
+    ...issue(number, [`stage:${stage}`, `priority:${priority}`]),
+    blocking: priority === 'P3' ? 1 : 0,
+  };
   return comments === undefined ? made : { ...made, comments };
 }
 

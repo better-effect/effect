@@ -1,3 +1,5 @@
+import { BLOCKER_ROWS } from './gh-project.ts';
+import { labelTimesOf } from './label-time.ts';
 import { err, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -6,6 +8,7 @@ import { botsOf } from '@better-effect/tools-pick';
 import { attempt, TrackerError } from '@better-effect/zf-model';
 import type { CreatedIssue } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
+import { toIssueStanding } from './author-decode.ts';
 import {
   BODY_FILE,
   COMMENT_PAGE,
@@ -16,6 +19,7 @@ import {
   trimmed,
 } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
+import { toComment } from './author-decode.ts';
 import { labelledIssuesOf } from './github-labelled-issues.ts';
 import { newestQuestionOf } from './newest-question.ts';
 import { searchArgsOf } from './search-args.ts';
@@ -256,6 +260,10 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         async (ctx) =>
           trimmed(await ctx.use(read(['api', api, '--jq', '.permissions.push']))) === 'true',
       ),
+    issueStanding: (n) =>
+      decoded('issue standing', ['api', `${api}/issues/${String(n)}`], (row) =>
+        toIssueStanding(row, context.trust),
+      ),
     issue: (n) => decoded('issue', ['api', `${api}/issues/${String(n)}`], toIssue),
     comments: commentsOf,
     bodyHistory: (n) =>
@@ -277,15 +285,30 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         ],
         toBodyHistory,
       ),
+    dependents: (n) =>
+      pagedRows(
+        'dependents',
+        `${api}/issues/${String(n)}/dependencies/blocking?per_page=${String(COMMENT_PAGE)}`,
+        (lines) => decodeAll(lines, toBlocker),
+        '.[] | {number, state, labels: [.labels[].name]}',
+        COMMENT_PAGE,
+      ),
     dependencies: (n) =>
       pagedRows(
         'dependencies',
         `${api}/issues/${String(n)}/dependencies/blocked_by?per_page=${String(COMMENT_PAGE)}`,
         (lines) => decodeAll(lines, toBlocker),
-        '.[] | {number, state, labels: [.labels[].name]}',
+        BLOCKER_ROWS,
         COMMENT_PAGE,
       ),
     issuesWithLabel: labelledIssuesOf(context),
+    labelTimes: labelTimesOf(ghTools(context)),
+    changedComments: (since) =>
+      pagedRows(
+        'changed-comments',
+        `${api}/issues/comments?sort=updated&direction=desc&since=${encodeURIComponent(since)}&per_page=${String(COMMENT_PAGE)}`,
+        (lines) => decodeAll(lines, (row) => toComment(row, context.trust)),
+      ),
     issuesCreatedBy: (login, since) =>
       op<{ errors: TrackerError }>('issues-created-by')(async (ctx) => {
         const found: CreatedIssue[] = [];

@@ -1,3 +1,4 @@
+import { HELD_COMMENTS, heldItemsOf } from '../src/held-decode.ts';
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -6,7 +7,7 @@ import { BODY_FILE } from '../src/gh-tools.ts';
 import type { GhRun, GhRunOptions } from '../src/gh-tools.ts';
 import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import { trackerPort } from '../src/tracker-port.ts';
-import { HELD_COMMENTS, graphEdit, heldItemsOf, heldQuery, heldReader } from '../src/held-items.ts';
+import { graphEdit, heldQuery, heldReader } from '../src/held-items.ts';
 
 const TRUST = { trustedLogins: [] };
 
@@ -329,4 +330,19 @@ describe('the held items read in one GraphQL query: unit tests generated from th
     expect(item?.issue.number).toBe(12);
     expect(item?.blockers).toBeUndefined();
   });
+});
+
+it('[GQH-11] the batch asks for the dependency close time and retains it', () => {
+  const closedAt = '2026-12-29T04:05:06Z';
+  const row = {
+    ...issueRow(12, []),
+    blockedBy: {
+      totalCount: 1,
+      nodes: [{ number: 5, state: 'CLOSED', closedAt, labels: { totalCount: 0, nodes: [] } }],
+    },
+  };
+  expect(heldQuery([12], [12])).toContain('closedAt');
+  expect(
+    heldItemsOf(answer({ i12: row }), [12], TRUST, () => undefined)?.get(12)?.blockers,
+  ).toEqual([{ number: 5, open: false, closedAt, labels: [] }]);
 });

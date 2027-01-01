@@ -11,7 +11,7 @@
 <do>
 
 - Read the PR in the input files. When it is a draft, add the effect `mark-pr-ready` first. A draft cannot enter the merge queue, and the pick tool does not move a draft first.
-- Add the effect `comment` with the marker <fact>tracker.markers:implementation-ready</fact>, after the effect `push` of the same list.
+- Add the effect `comment` with the marker <fact>tracker.markers:implementation-ready</fact> after the push. Include the PROPOSE lines and, when completing the one minor repair pass, the MINOR PASS line as `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md` describes.
 - The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`).
 - Add the effect `swap-state-label` from `green` to `code-review`, with the row `green-handoff`.
 

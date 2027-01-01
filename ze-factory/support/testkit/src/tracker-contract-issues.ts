@@ -73,6 +73,25 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
         same(await failureOfOp(port.issuesWithLabel('priority:P0', 'no time')), 'tracker-error'),
     },
     {
+      id: 'ADTK-5265-1',
+      title: 'issueStanding answers an open issue with the login of its author',
+      kind: 'valid',
+      run: async ({ port, known }) => {
+        const standing = await valueOfOp(port.issueStanding(known.issue));
+        return same(
+          [standing.open, standing.reopened, standing.author.length > 0],
+          [true, false, true],
+        );
+      },
+    },
+    {
+      id: 'ADTK-5265-2',
+      title: 'issueStanding of an issue that is not there is a tracker error',
+      kind: 'invalid',
+      run: async ({ port, known }) =>
+        same(await failureOfOp(port.issueStanding(known.missing)), 'tracker-error'),
+    },
+    {
       id: 'ADTK-12',
       title: 'a posted comment is listed with the id and the body that postComment answered',
       kind: 'valid',
@@ -81,6 +100,31 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
         const listed = await valueOfOp(port.comments(known.issue));
         const found = listed.find((comment) => comment.id === posted.id);
         return same(found?.body ?? null, 'contract body');
+      },
+    },
+    {
+      id: 'ADTK-66',
+      title: 'labelTimes tracks each addition and removal and leaves unseen labels empty',
+      kind: 'valid',
+      run: async ({ port, known }) => {
+        const n = known.issue;
+        const label = 'contract:waiting';
+        const read = async () => {
+          const times = await valueOfOp(port.labelTimes(n, label));
+          return [times.on !== undefined, times.off !== undefined];
+        };
+        const empty = await read();
+        await valueOfOp(port.addLabel(n, label));
+        const added = await read();
+        await valueOfOp(port.removeLabel(n, label));
+        return same(
+          [empty, added, await read()],
+          [
+            [false, false],
+            [true, false],
+            [true, true],
+          ],
+        );
       },
     },
     {

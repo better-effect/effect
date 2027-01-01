@@ -8,7 +8,8 @@ import { pickerFlow } from './picker-flow.tsx';
 import { needsPerson, workspacePage, workflowReference } from './workspace.tsx';
 import type { Workspace } from '../model/workflow.ts';
 import { Director } from './canvas.tsx';
-import { workRows, FLOWS } from '../model/workflow.ts';
+import { FLOWS } from '@better-effect/tools-pick/workflows';
+import { workRows } from '../model/workflow.ts';
 import { forecast } from '../model/forecast.ts';
 
 import type { BoardHead, FactoryBoardState } from '../model/types.ts';

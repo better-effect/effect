@@ -1,5 +1,5 @@
-import type { Blocker } from '@better-effect/tools-pick';
 import type {
+  DatedBlocker,
   GroupRun,
   IssueSnapshot,
   PullCheck,
@@ -9,24 +9,26 @@ import type {
   TrackerComment,
   FailureClass,
 } from '@better-effect/zf-model';
-import type { MergeGroupRun, TrackerPort } from '@better-effect/zf-ports';
+import type { LabelTimes, MergeGroupRun, TrackerPort } from '@better-effect/zf-ports';
 import type { Call, Hook } from './fake-bench.ts';
 import type { ReviewSeed } from './fake-review-methods.ts';
 
 export interface TrackerSeed extends ReviewSeed {
   readonly repository: string;
   readonly canWrite?: boolean;
+  readonly labelTimes?: Readonly<Record<number, Readonly<Record<string, LabelTimes>>>>;
   readonly issues?: readonly IssueSnapshot[];
   readonly pulls?: readonly PullSnapshot[];
   readonly refs?: readonly string[];
   readonly sweepLog?: number;
   readonly comments?: Readonly<Record<number, readonly TrackerComment[]>>;
-  readonly blockers?: Readonly<Record<number, readonly Blocker[]>>;
+  readonly blockers?: Readonly<Record<number, readonly DatedBlocker[]>>;
   readonly queues?: Readonly<Record<number, QueueState>>;
   readonly groupRuns?: Readonly<Record<number, readonly GroupRun[]>>;
   readonly mergeGroupRuns?: readonly MergeGroupRun[];
   readonly closedAt?: Readonly<Record<number, string>>;
   readonly untrustedAuthors?: readonly string[];
+  readonly reopened?: readonly number[];
   readonly pullLabels?: Readonly<Record<number, readonly string[]>> | undefined;
   readonly commitStatuses?: Readonly<Record<number, readonly PullCheck[]>>;
   readonly threads?: Readonly<Record<number, number>> | undefined;

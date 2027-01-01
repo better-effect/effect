@@ -14,6 +14,7 @@ describe('excluded labels of an issue with no stage: unit tests generated from t
       'kind:release',
       'release',
       'wait:owner',
+      'wait:batch',
       'blocked',
     ]) {
       expect(UNSTAGED_EXCLUDED_LABELS).toContain(label);

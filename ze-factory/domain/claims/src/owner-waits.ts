@@ -1,14 +1,14 @@
+import { HOUR_MS } from '@better-effect/zf-model';
 import type { Board } from '@better-effect/tools-pick';
 import type { JSONValue } from '@better-effect/zf-model';
-import { WAIT_LABEL } from './candidate-check.ts';
+import { WAIT_LABEL } from '@better-effect/tools-pick';
 import { cooldownSkip, windowOf } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import type { Shared } from './candidate-walk.ts';
 import { flowChainOf } from './flow-chain.ts';
 import type { ChainRoot } from './flow-chain.ts';
 
-export const OWNER_REPEAT_MS = 3_600_000;
-const HOUR_MS = 3_600_000;
+export const OWNER_REPEAT_MS = HOUR_MS;
 
 export interface OwnerWait {
   readonly issue: number;

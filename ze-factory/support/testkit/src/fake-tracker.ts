@@ -1,7 +1,7 @@
 import { err, ok } from '@better-effect/kernel';
 import type { Clock, OpResult } from '@better-effect/kernel';
-import type { Blocker } from '@better-effect/tools-pick';
 import type {
+  DatedBlocker,
   GroupRun,
   IssueSnapshot,
   PullSnapshot,
@@ -24,6 +24,7 @@ import {
   ownComment,
   ownReview,
   pullLabelBook,
+  labelBook,
   conversationOf,
   listReads,
 } from './fake-tracker-parts.ts';
@@ -39,7 +40,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   );
   const comments = new Map<number, TrackerComment[]>();
   for (const [n, list] of Object.entries(seed.comments ?? {})) comments.set(Number(n), [...list]);
-  const blockers = new Map<number, Blocker[]>();
+  const blockers = new Map<number, DatedBlocker[]>();
   for (const [n, list] of Object.entries(seed.blockers ?? {})) blockers.set(Number(n), [...list]);
   const book = pullLabelBook(seed.pullLabels);
   const refs = refBook(seed.refs ?? []);
@@ -48,6 +49,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   let numberCount = Math.max(0, ...issues.keys(), ...pulls.keys());
   const now = (): string => isoOf(clock.now());
   const missing = notFound;
+  const labelsBook = labelBook(seed, now);
   const withIssue = <A>(
     n: number,
     write: boolean,
@@ -58,6 +60,8 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   };
   const patchIssue = (n: number, patch: Partial<IssueSnapshot>): void => {
     const found = issues.get(n);
+    if (found !== undefined && patch.labels !== undefined)
+      labelsBook.patch(n, found.labels, patch.labels);
     if (found !== undefined) issues.set(n, { ...found, ...patch });
   };
   const withPull = <A>(
@@ -124,6 +128,14 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     login: () => inv('login', [], () => ok(seed.login)),
     canWrite: () => inv('canWrite', [], () => ok(seed.canWrite ?? true)),
     issue: (n) => inv('issue', [n], () => withIssue(n, false, (issue) => issue)),
+    labelTimes: (n, label) =>
+      inv('labelTimes', [n, label], () => withIssue(n, false, () => labelsBook.read(n, label))),
+    changedComments: (since) =>
+      inv('changedComments', [since], () =>
+        ok(
+          [...comments.values()].flat().filter((c) => Date.parse(c.updatedAt) >= Date.parse(since)),
+        ),
+      ),
     comments: (n, since) =>
       inv('comments', since === undefined ? [n] : [n, since], () =>
         ok((comments.get(n) ?? []).filter((c) => since === undefined || c.updatedAt >= since)),
@@ -164,6 +176,14 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     groupRuns: (pr, removedAt) =>
       inv('groupRuns', [pr, removedAt], () =>
         withPull(pr, false, (): readonly GroupRun[] => seed.groupRuns?.[pr] ?? []),
+      ),
+    dependents: (n) =>
+      inv('dependents', [n], () =>
+        ok(
+          [...issues.values()]
+            .filter((issue) => blockers.get(issue.number)?.some((link) => link.number === n))
+            .map(({ number, state, labels }) => ({ number, open: state === 'open', labels })),
+        ),
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok(refs.claims())),
@@ -294,6 +314,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       inv('fileIssue', [{ title: input.title, body: input.body, labels: input.labels }], () => {
         numberCount += 1;
         authors.set(numberCount, seed.login);
+        labelsBook.patch(numberCount, [], input.labels);
         issues.set(numberCount, {
           number: numberCount,
           restId: 100_000 + numberCount,

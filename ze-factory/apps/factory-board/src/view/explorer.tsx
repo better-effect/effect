@@ -2,8 +2,10 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { lifecycle } from '../model/lifecycle.ts';
 import type { ProcessEntry } from '../model/lifecycle.ts';
-import { FLOWS, KINDS, matchesKind } from '../model/workflow.ts';
-import type { Flow, WorkRow } from '../model/workflow.ts';
+import { FLOWS, KINDS } from '@better-effect/tools-pick/workflows';
+import { matchesKind } from '../model/workflow.ts';
+import type { Flow } from '@better-effect/tools-pick/workflows';
+import type { WorkRow } from '../model/workflow.ts';
 import { entryLink, isBranch, url } from './process-diagram.tsx';
 
 export { processExplorer, workflowTrail } from './process-diagram.tsx';

@@ -13,6 +13,9 @@ const LISTED_JOBS: readonly JobName[] = Object.freeze([
   'triage',
   'main-care',
   'pr-care',
+  'close-finished',
+  'questions',
+  'review-learning',
 ]);
 
 export interface LeaseEntry {

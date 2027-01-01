@@ -24,14 +24,9 @@ import {
 } from '../src/index.ts';
 import { isConflicted } from '../src/model.ts';
 import { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from '../src/author-trust.ts';
-import {
-  COMMENT_FIELDS,
-  loadBoard,
-  PULL_FIELDS,
-  toPull,
-  trackerDetails,
-  withSignals,
-} from '../src/tracker.ts';
+import { loadBoard, trackerDetails } from '../src/tracker.ts';
+import { COMMENT_FIELDS, PULL_FIELDS, toPull } from '../src/tracker-rows.ts';
+import { withSignals } from '../src/pull-signals.ts';
 import { BOARD_MAX_AGE } from '../src/cache.ts';
 import { PickError } from '../src/gh-support.ts';
 import type {
@@ -158,7 +153,7 @@ describe('pick', () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P2'], '2026-11-01'),
       issue(2, ['stage:plan', 'priority:P0'], '2026-12-05'),
-      issue(3, ['stage:red', 'priority:P3']),
+      issue(3, ['stage:red', 'priority:P3'], undefined, 0, 1),
       issue(4, ['stage:plan', 'priority:P0'], '2026-12-01'),
     ];
     expect(numbers(await chosen(board(issues, [pull(30, 3)]), LUNA, details()))).toStrictEqual([
@@ -347,7 +342,7 @@ describe('pick', () => {
   it('[PK-10] lists the live claim of the worker first, with a hint to continue it', async () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P0']),
-      issue(2, ['stage:plan', 'priority:P3']),
+      issue(2, ['stage:plan', 'priority:P3'], undefined, 0, 1),
     ];
     const comments = new Map([
       [
@@ -408,7 +403,7 @@ describe('pick', () => {
 
   it('[PK-27] holds new work behind every other line while the stages after it are full for the limits of the caller, but never P0 or hotfix', async () => {
     const reviews = Array.from({ length: WIP.plan }, (_unused, index) =>
-      issue(100 + index, ['stage:plan-review', 'priority:P3']),
+      issue(100 + index, ['stage:plan-review', 'priority:P3'], undefined, 0, 1),
     );
     const full = [
       issue(1, ['stage:plan', 'priority:P1'], '2026-11-01'),
@@ -424,7 +419,7 @@ describe('pick', () => {
     expect(numbers(await chosen(board(under), planner, details(), EVERY_LINE, WIP))[0]).toBe(1);
 
     const queue = Array.from({ length: WIP.code }, (_unused, index) =>
-      issue(200 + index, ['stage:green', 'priority:P3']),
+      issue(200 + index, ['stage:green', 'priority:P3'], undefined, 0, 1),
     );
     const coder: Worker = { ...LUNA, states: ['red', 'green'] };
     const code = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...queue];
@@ -450,7 +445,7 @@ describe('pick', () => {
   it('[PK-29] lists a ready PR that conflicts with main before every other line, but not a draft', async () => {
     const issues = [
       issue(1, ['stage:green', 'priority:hotfix'], '2026-11-01'),
-      issue(2, ['stage:red', 'priority:P3'], '2026-11-02'),
+      issue(2, ['stage:red', 'priority:P3'], '2026-11-02', 0, 1),
       issue(3, ['stage:green', 'priority:P2'], '2026-11-03'),
       issue(4, ['stage:plan', 'priority:hotfix'], '2026-11-04'),
     ];
@@ -467,7 +462,9 @@ describe('pick', () => {
       1, 3, 2, 4,
     ]);
   });
+});
 
+describe('pick commands, tracker reads and reviewer eligibility', () => {
   it('[PK-30] reads only the merge state dirty as a conflict', () => {
     expect(isConflicted('dirty')).toBe(true);
     expect(isConflicted('dirty\n')).toBe(true);
@@ -1291,11 +1288,11 @@ describe('author-trust: unit tests generated from this BDD description: Given th
 
   it('[PK-102] a plan-review limit of 3 holds new plans behind the other lines when 3 reviews wait (valid)', async () => {
     const reviews = Array.from({ length: 3 }, (_unused, index) =>
-      issue(100 + index, ['stage:plan-review', 'priority:P3']),
+      issue(100 + index, ['stage:plan-review', 'priority:P3'], undefined, 0, 1),
     );
     const full = [
       issue(1, ['stage:plan', 'priority:P1'], '2026-11-01'),
-      issue(2, ['stage:plan-review', 'priority:P3'], '2026-11-02'),
+      issue(2, ['stage:plan-review', 'priority:P3'], '2026-11-02', 0, 1),
       ...reviews,
     ];
     const planner: Worker = { ...LUNA, states: ['plan', 'plan-review'] };
@@ -1307,7 +1304,7 @@ describe('author-trust: unit tests generated from this BDD description: Given th
 
   it('[PK-103] a code limit of 2 holds new red work behind the queue, and a limit left out keeps 10 (valid)', async () => {
     const queue = Array.from({ length: 2 }, (_unused, index) =>
-      issue(200 + index, ['stage:green', 'priority:P3']),
+      issue(200 + index, ['stage:green', 'priority:P3'], undefined, 0, 1),
     );
     const coder: Worker = { ...LUNA, states: ['red', 'green'] };
     const code = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...queue];
@@ -1321,7 +1318,7 @@ describe('author-trust: unit tests generated from this BDD description: Given th
 
   it('[PK-104] an undefined limit holds nothing, a P0 line is never held, and a limit of 15 holds (exceptional)', async () => {
     const reviews = Array.from({ length: WIP.plan }, (_unused, index) =>
-      issue(100 + index, ['stage:plan-review', 'priority:P3']),
+      issue(100 + index, ['stage:plan-review', 'priority:P3'], undefined, 0, 1),
     );
     const planner: Worker = { ...LUNA, states: ['plan', 'plan-review'] };
     const issues = [
@@ -1343,7 +1340,7 @@ describe('limits of the pick command: unit tests generated from this BDD descrip
   it('[PK-120] the limits of the named file hold new work, and no reader and a file with no limit hold nothing (valid, exceptional)', async () => {
     const issues = [
       issue(1, ['stage:red', 'priority:P1'], '2026-11-01'),
-      issue(2, ['stage:green', 'priority:P3'], '2026-11-02'),
+      issue(2, ['stage:green', 'priority:P3'], '2026-11-02', 0, 1),
     ];
     const asked: (string | undefined)[] = [];
     const base: Sources = {
@@ -1430,7 +1427,7 @@ describe('current-head CI order', () => {
       [
         issue(1, ['stage:green', 'priority:hotfix']),
         issue(2, ['stage:code-review', 'priority:P2']),
-        issue(3, ['stage:merge', 'priority:P3']),
+        issue(3, ['stage:merge', 'priority:P3'], undefined, 0, 1),
         issue(4, ['stage:code-review', 'priority:P1']),
         issue(5, ['stage:red', 'priority:P0']),
       ],
@@ -1520,4 +1517,19 @@ describe('picker report', () => {
     expect(report.at(-1)?.checked).toBe(false);
     expect(report.at(-1)?.skip).toBeUndefined();
   });
+});
+
+it('parks P3 even with open PRs, skips held blockers, and makes room for a runnable blocker', async () => {
+  const items = [
+    issue(1, ['stage:red', 'priority:P3']),
+    issue(2, ['stage:red', 'priority:P3', 'wait:owner'], undefined, 0, 1),
+    issue(3, ['stage:red', 'priority:P3'], undefined, 0, 1),
+  ];
+  expect(numbers(await chosen(board(items, [pull(11, 1)]), LUNA, details(), 1))).toEqual([3]);
+});
+
+it('skips a stale reverse count before the pick limit', async () => {
+  const items = [1, 2].map((n) => issue(n, ['stage:plan', 'priority:P3'], undefined, 0, 1));
+  const read = { ...details(), blocksOpen: (n: number) => resolved(n === 2) };
+  expect(numbers(await chosen(board(items), LUNA, read, 1))).toEqual([2]);
 });

@@ -131,3 +131,27 @@ describe('the pages of a comments read: unit tests generated from this BDD descr
     }
   });
 });
+
+it('reads dependents using the reverse dependency endpoint, preserving open and closed states', async () => {
+  const { context, sent } = contextOf(
+    () => '{"number":17,"state":"closed","labels":[]}\n{"number":18,"state":"open","labels":[]}',
+  );
+  const found = await value(githubIssues(context).dependents(12));
+  expect(pathsOf(sent)).toEqual(['repos/o/r/issues/12/dependencies/blocking?per_page=100']);
+  expect(found).toEqual([
+    { number: 17, open: false, labels: [] },
+    { number: 18, open: true, labels: [] },
+  ]);
+});
+
+describe('review history feed', () => {
+  it('queries by edit time across pages and preserves the comment identity', async () => {
+    const { context, sent } = contextOf(() => linesOf(7, 2));
+    const rows = await value(githubIssues(context).changedComments('2026-12-18T08:00:00Z'));
+    expect(rows.map((row) => row.id)).toEqual([7, 8]);
+    expect(pathsOf(sent)).toEqual([
+      'repos/o/r/issues/comments?sort=updated&direction=desc&since=2026-12-18T08%3A00%3A00Z&per_page=100',
+    ]);
+    expect(sent[0]?.args).toContain('--paginate');
+  });
+});

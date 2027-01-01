@@ -241,7 +241,7 @@ describe('factory board totals, jobs and events: unit tests generated from this 
     expect(totalsOf([])).toStrictEqual({ rows: [], byModel: [], stops: [] });
   });
 
-  it('[FBM-17] each job shows the newest live lease as its holder with model, vendor, lease and run, a job with no live lease shows no holder and the lease of its newest lease, a lease line that is not valid is ignored, and the rows keep the order sweep, watch, polish, heal, triage, main-care, pr-care (valid, invalid and exceptional)', () => {
+  it('[FBM-17] each job shows the newest live lease as its holder with model, vendor, lease and run, a job with no live lease shows no holder and the lease of its newest lease, a lease line that is not valid is ignored, and the rows keep the order sweep, watch, polish, heal, triage, main-care, pr-care, close-finished, questions, review-learning (valid, invalid and exceptional)', () => {
     const rows = jobsOf([
       lease(1, 'sweep', 'a/mac/hd-sweep', '2026-12-21T19:30:00Z', '2026-12-21T18:00:00Z'),
       lease(
@@ -290,6 +290,9 @@ describe('factory board totals, jobs and events: unit tests generated from this 
       },
       { job: 'main-care' },
       { job: 'pr-care' },
+      { job: 'close-finished' },
+      { job: 'questions' },
+      { job: 'review-learning' },
     ]);
     expect(jobsOf([]).map((row) => row.job)).toStrictEqual([
       'sweep',
@@ -299,6 +302,9 @@ describe('factory board totals, jobs and events: unit tests generated from this 
       'triage',
       'main-care',
       'pr-care',
+      'close-finished',
+      'questions',
+      'review-learning',
     ]);
   });
 
@@ -333,7 +339,7 @@ describe('factory board totals, jobs and events: unit tests generated from this 
     const ended = jobsOf([
       lease(41, 'later-job', 'a/mac/hd-later-job', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
     ]);
-    expect(ended).toHaveLength(7);
+    expect(ended).toHaveLength(10);
   });
 
   it('[FBM-18] the events list CLAIM at its first write only, RELEASED, TRACE, START and END of the last 24 hours with their fields, newest creation time first, and leave out an event older than 24 hours (valid and exceptional)', () => {

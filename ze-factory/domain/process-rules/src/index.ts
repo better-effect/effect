@@ -1,5 +1,7 @@
 export { EVENT_LABEL, EVENT_TITLE_PREFIX, isEventTitle } from './event-issue.ts';
 export { grantLinkOf } from './grant-url.ts';
+export { isRunLine, touchedAt, withoutFooter } from './run-line.ts';
+export { concludesNotNeeded, isMarkerOf } from './not-needed.ts';
 export {
   STAGE_PREFIX,
   closedIssueOf,
@@ -130,3 +132,40 @@ export {
   tableOf,
 } from './transition-rows.ts';
 export type { Events, RowRule, Stage, Target, TransitionTable } from './transition-rows.ts';
+export {
+  numbersIn,
+  recordIn,
+  openNumbersOf,
+  openActsOf,
+  asksInBody,
+  plainLinesOf,
+  needsAct,
+  questionFactsOf,
+  questionProse,
+  neverOf,
+  unansweredOf,
+  endedQuestionOf,
+  openQuestionsOf,
+  asksLeftOf,
+  newestEndOf,
+  gateNamedIn,
+} from './question-facts.ts';
+export {
+  classifyFrom,
+  labelCatalog,
+  labelDrift,
+  scopesOf,
+  scopeProblems,
+  workLabelProblems,
+} from './label-catalog.ts';
+export type { LabelChange, LabelDefinition, RemoteLabel } from './label-catalog.ts';
+export { findingsOf, visibleLines as visibleFindingLines } from './findings.ts';
+export type { Finding, FindingEvent, FindingHistory } from './findings.ts';
+export { workLabelAdditions } from './work-labels.ts';
+export type {
+  IssueText,
+  AskFacts,
+  ReplyFacts,
+  NamedQuestion,
+  QuestionFacts,
+} from './question-facts.ts';

@@ -1,8 +1,9 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { actingLogin } from '@better-effect/tools-pick';
-import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
+import type { AuthorTrust } from '@better-effect/tools-pick';
 import type {
+  DatedBlocker,
   BodyEdit,
   BodyHistory,
   CreatedIssue,
@@ -335,14 +336,16 @@ export function toBodyHistory(value: unknown): BodyHistory | undefined {
     : { totalCount: numberField(value, 'totalCount') ?? edits.length, edits };
 }
 
-export function toBlocker(row: unknown): Blocker | undefined {
+export function toBlocker(row: unknown): DatedBlocker | undefined {
   if (!isRecord(row)) return undefined;
-  const number = numberField(row, 'number');
-  if (number === undefined) return undefined;
+  const ref = toIssueRef(row);
+  if (ref === undefined) return undefined;
+  const closedAt = textField(row, 'closedAt');
   return {
-    number,
-    open: row['state'] === 'open',
-    labels: namesOf(row, 'labels', 'name'),
+    number: ref.number,
+    open: ref.state === 'open',
+    labels: ref.labels,
+    ...(closedAt === undefined ? {} : { closedAt }),
   };
 }
 

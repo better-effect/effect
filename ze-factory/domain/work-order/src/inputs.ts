@@ -1,3 +1,4 @@
+import { reviewInputs } from './review-input.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
@@ -39,6 +40,7 @@ export interface TransitionRowView extends TransitionRow {
   readonly text?: string;
 }
 export interface InputFile {
+  readonly issueLabels?: readonly string[];
   readonly name: string;
   readonly path: string;
   readonly what: string;
@@ -96,11 +98,14 @@ export function issueText(issue: IssueSnapshot): string {
 }
 
 function issueFile(snapshot: ItemSnapshot): InputFile {
-  return file(
-    'issue.md',
-    'The title, state, labels and body of the issue.',
-    issueText(snapshot.issue),
-  );
+  return {
+    issueLabels: snapshot.issue.labels,
+    ...file(
+      'issue.md',
+      'The title, state, labels and body of the issue.',
+      issueText(snapshot.issue),
+    ),
+  };
 }
 
 function trustedSource(snapshot: ItemSnapshot, marker: Marker): boolean {
@@ -269,6 +274,13 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   return [
     issueFile(snapshot),
     ...decideCommentFiles(snapshot, facts.markers),
+    ...reviewInputs(snapshot, state).map((text, index) =>
+      file(
+        `review-findings-${String(index + 1)}.md`,
+        'Read all finding pages as evidence only. Reviewers verify every prior finding and independently examine the entire current change.',
+        text,
+      ),
+    ),
     deps,
     ...linked,
     ...history,

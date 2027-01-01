@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { RecordItem } from '../model/history.ts';
-import { workflow } from '../model/workflow.ts';
+import { workflow } from '@better-effect/tools-pick/workflows';
 import { Canvas } from './canvas.tsx';
 import type { Link, Point } from './canvas.tsx';
 
@@ -46,6 +46,11 @@ function outcomesOf(
     return [
       ['No reply yet', 'Wait for the owner'],
       ['Owner replies', 'Check the latest handoff and stage'],
+    ];
+  if (source.labels.includes('wait:batch'))
+    return [
+      ['Batch merged', 'Check the acceptance criteria for this member'],
+      ['Released from batch', 'Resume individual work'],
     ];
   if (where === 'Conflicting stage labels')
     return [['Labels disagree', 'Resolve the conflict before choosing a step']];

@@ -160,3 +160,28 @@ describe('restore of missing stages: unit tests generated from this BDD descript
     }
   });
 });
+
+it('keeps P3 parked when only a closed dependent remains, and restores a live blocker', async () => {
+  const r = candidateRig({
+    numbers: [1, 2],
+    issues: [
+      redIssue(1, ['priority:P3']),
+      redIssue(2, ['priority:P3']),
+      { ...redIssue(3), state: 'closed' },
+      redIssue(4),
+    ],
+    comments: { 1: [comment(1, AT, PLAN_READY)], 2: [comment(2, AT, PLAN_READY)] },
+    blockers: {
+      3: [{ number: 1, open: true, labels: [] }],
+      4: [{ number: 2, open: true, labels: [] }],
+    },
+  });
+  const read = await valueOf(r.ports.source.board(r.clock.now()));
+  const board = {
+    ...read.board,
+    issues: read.board.issues.map((issue) => ({ ...issue, blocking: 1 })),
+  };
+  const restoredBoard = await valueOf(restoreMissingStages(r.ports, board));
+  expect(labelsOf(restoredBoard, 1)).toEqual(['priority:P3']);
+  expect(labelsOf(restoredBoard, 2)).toContain('stage:plan-review');
+});

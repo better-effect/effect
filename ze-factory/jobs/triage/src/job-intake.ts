@@ -1,7 +1,7 @@
 import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { PRIORITY_ORDER, pickableIn } from '@better-effect/tools-pick';
+import { PRIORITY_ORDER, pickableIn, parkedP3 } from '@better-effect/tools-pick';
 import { UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
 import { NO_LIMIT, isoOf } from '@better-effect/zf-model';
 import type {
@@ -117,6 +117,7 @@ function byAge(left: BoardIssue, right: BoardIssue): number {
 
 function isCandidate(issue: BoardIssue): boolean {
   return (
+    !parkedP3(issue) &&
     issue.blockedBy === 0 &&
     !issue.labels.some(
       (label) => label.startsWith(STAGE_PREFIX) || UNSTAGED_EXCLUDED_LABELS.includes(label),

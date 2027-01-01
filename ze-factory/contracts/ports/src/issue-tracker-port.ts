@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   Blocker,
+  DatedBlocker,
   BodyHistory,
   CreatedIssue,
   IssueRef,
@@ -24,13 +25,29 @@ export interface LabelledIssue {
   readonly closedAt?: string;
   readonly trusted: boolean;
 }
+
+export interface IssueStanding {
+  readonly open: boolean;
+  readonly reopened: boolean;
+  readonly author: string;
+  readonly trusted: boolean;
+}
+
+export interface LabelTimes {
+  readonly on: string | undefined;
+  readonly off: string | undefined;
+}
 export interface IssueTrackerPort {
+  labelTimes: (n: number, label: string) => Op<LabelTimes, TrackerError>;
+  issueStanding: (n: number) => Op<IssueStanding, TrackerError>;
   login: () => Op<string, TrackerError>;
   canWrite: () => Op<boolean, TrackerError>;
   issue: (n: number) => Op<IssueSnapshot, TrackerError>;
+  changedComments: (since: string) => Op<readonly TrackerComment[], TrackerError>;
   comments: (n: number, since?: string) => Op<readonly TrackerComment[], TrackerError>;
   newestQuestion: (queue: number) => Op<number, TrackerError>;
-  dependencies: (n: number) => Op<readonly Blocker[], TrackerError>;
+  dependents: (n: number) => Op<readonly Blocker[], TrackerError>;
+  dependencies: (n: number) => Op<readonly DatedBlocker[], TrackerError>;
   bodyHistory: (n: number) => Op<BodyHistory, TrackerError>;
   postComment: (
     n: number,

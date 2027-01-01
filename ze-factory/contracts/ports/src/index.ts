@@ -80,7 +80,13 @@ export type {
   WorktreeAdd,
   WorktreeEntry,
 } from './git.ts';
-export type { IssueTrackerPort, LabelledIssue, NewIssue } from './issue-tracker-port.ts';
+export type {
+  IssueStanding,
+  LabelTimes,
+  IssueTrackerPort,
+  LabelledIssue,
+  NewIssue,
+} from './issue-tracker-port.ts';
 export type { Log, LogEvent } from './log.ts';
 export type { MergeGroupRun, MergeQueuePort } from './merge-queue-port.ts';
 export type { Prompter } from './prompter.ts';

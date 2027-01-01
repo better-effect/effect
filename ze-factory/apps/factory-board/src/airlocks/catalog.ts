@@ -26,7 +26,7 @@ import {
 import type { ModelsSetup } from '@better-effect/tools-pick';
 import { BOARD_CONFIG, SNAPSHOT_FAILED_MS, SNAPSHOT_KEEP_MS } from '../config.ts';
 import { snapshotCache } from '../server/snapshot-cache.ts';
-import { mentionsDebt } from '../model/workflow.ts';
+import { mentionsDebt } from '@better-effect/tools-pick/workflows';
 import type { Catalog, Queue, ReadWorkspace, LocalTimer, Profile } from '../model/workflow.ts';
 
 const stages = Object.freeze(['decide', ...STAGE_ORDER]);

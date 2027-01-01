@@ -1,7 +1,7 @@
 import { causeOf, op, panic, run, settle } from '@better-effect/kernel';
 import type { Op, Result, RunContext, SleepOptions } from '@better-effect/kernel';
 import type {
-  Blocker,
+  DatedBlocker,
   IssueSnapshot,
   PullSnapshot,
   TrackerComment,
@@ -16,7 +16,7 @@ export const COMMENT_IDS_LIMIT = 50_000;
 export interface Shelves {
   readonly issue: Shelf<IssueSnapshot>;
   readonly comments: Shelf<readonly TrackerComment[]>;
-  readonly dependencies: Shelf<readonly Blocker[]>;
+  readonly dependencies: Shelf<readonly DatedBlocker[]>;
   readonly pull: Shelf<PullSnapshot>;
   readonly pullComments: Shelf<readonly TrackerComment[]>;
   readonly pullLabels: Shelf<PullLabels>;

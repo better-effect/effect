@@ -43,11 +43,13 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     attemptsFolder: 'attempts',
     questionQueue: 730,
     jobTasks: {
+      questions: 'process/tasks/questions.md',
       sweep: 'process/tasks/sweep.md',
       watch: 'process/tasks/watch.md',
       polish: 'process/tasks/polish.md',
       heal: 'process/tasks/heal.md',
       triage: 'process/tasks/triage.md',
+      'review-learning': 'process/tasks/review-learning.md',
     },
     selfPaths: ['agent-director', 'pick'],
     heavyQueue: DEFAULT_HEAVY_QUEUE,
