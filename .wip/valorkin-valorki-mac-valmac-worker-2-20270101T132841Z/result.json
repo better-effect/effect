@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T132841Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 10 answers the seven findings of round 9 on Base 60da31dd. The dev stack mark moves to settle and follows the current run, both copies write own data properties, the helper messages are fixed texts, and the function is markTraceId. Measured patches added three config edits for #dev-stack and a schema stub form without the kernel.",
+  "verification": "Scenario: a server op fails with a marked NotFound, the client parses the body and decodes it. Expected: a real NotFound, a traceId, no stack. Evidence per criterion: AC 1-6 NERRWIRE-01 to 11, AC 7 DEVSTK-01 to 10, AC 8-9 FAILSCH-01 to 14, AC 10-13 existing specs and gates. Read: the issue, the round 9 verdict, inputs/plan-base-check.txt (exit 1, 10 files, old Base 733a826b), inputs/changed-lint.txt (exit 1, 2 findings, both planned). Reports: test-report-r1-2 on 8958ca9e: wire 10/10, dev-stack 12/12, timeout 2/2, failure-schema 10/11 (the one failure was a wrong key order in the test, corrected in the plan, not run again), kernel-publish did not load. r1-1, r1-3 and r1-4 failed and led to the config edits and the stub form. r2-2 changed-lint: 0 findings. test-report-r2-3: 9 specs, all passed, with the built kernel 4/4 (no stack by default). r2-1 changed-lint: 0 findings. r2-4 build: kernel and core built, the schema stub failed to typecheck. r3-1: 1 finding, r3-3 build: exit 0. r4-1 changed-lint on 60da31dd: exit 0, 0 findings. r4-2 schema:build on 60da31dd: exit 0. test-report-r4-3: 1/1. The source and test anchors were searched again in the worktree at 60da31dd. Not measured: api-report, doc-pages, doc-samples, size, dist-scan, test-ids, pack:offline, the build of core and schema with the GREEN code, and the cases that the plan lists. The entry check and the verification of the plan cover them.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/ac-reword.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/repository/knowledge/stubs.md",
+        "missing": "the stub form for a published package whose manifest may not list the kernel as a runtime dependency (BK-07 pins packages/schema/package.json)"
+      }
+    ]
+  }
+}
