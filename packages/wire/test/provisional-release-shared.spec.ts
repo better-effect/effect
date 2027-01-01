@@ -32,9 +32,9 @@ describe('wire/provisional-release', () => {
     assertOk(await pending);
     expect(runs).toBe(2);
     expect(shared.live).toBe(true);
-    expect(log).toEqual(['acquire shared', 'outcome']);
+    expect(log).toStrictEqual(['acquire shared', 'outcome']);
     await app[Symbol.asyncDispose]();
-    expect(log.slice(2)).toEqual(['release shared']);
+    expect(log.slice(2)).toStrictEqual(['release shared']);
   });
 
   it('[PA-10] [regression] the same disposable returned on three attempts is kept and released once', async () => {
@@ -63,9 +63,9 @@ describe('wire/provisional-release', () => {
     secondGate.resolve();
     assertOk(await pending);
     expect(runs).toBe(3);
-    expect(log).toEqual(['acquire shared', 'outcome']);
+    expect(log).toStrictEqual(['acquire shared', 'outcome']);
     await app[Symbol.asyncDispose]();
-    expect(log.slice(2)).toEqual(['release shared']);
+    expect(log.slice(2)).toStrictEqual(['release shared']);
   });
 
   it('[PA-11] [regression] a sibling closes the build while a provisional attempt runs, and its throwing disposal keeps the sibling outcome', async () => {
@@ -224,6 +224,6 @@ describe('wire/provisional-release', () => {
     await flushAll();
     laterGate.resolve();
     assertOk(await pending);
-    expect(log).toEqual(['acquire shared', 'release shared', 'outcome']);
+    expect(log).toStrictEqual(['acquire shared', 'release shared', 'outcome']);
   });
 });

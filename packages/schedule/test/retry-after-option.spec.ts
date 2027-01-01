@@ -67,20 +67,20 @@ const callable = (retryAfter: number): (() => undefined) =>
 describe('retry with the retryAfter option', () => {
   it('[RO-01] false turns the hint off', async () => {
     const withDelay = await firstWait(throttled(700), { times: 1, delay: 250, retryAfter: false });
-    expect(withDelay.waits).toEqual([250]);
+    expect(withDelay.waits).toStrictEqual([250]);
     const without = await firstWait(throttled(700), { times: 1, retryAfter: false });
-    expect(without).toEqual({ waits: [], runs: 2, outcome: { kind: 'ok', value: VALUE } });
+    expect(without).toStrictEqual({ waits: [], runs: 2, outcome: { kind: 'ok', value: VALUE } });
   });
 
   it('[RO-02] a reader replaces the own field of the failure', async () => {
     const plain = await firstWait({ name: 'Throttled' }, { times: 1, retryAfter: () => 700 });
-    expect(plain.waits).toEqual([700]);
+    expect(plain.waits).toStrictEqual([700]);
     const rounded = await firstWait(throttled(900), {
       times: 1,
       delay: 50,
       retryAfter: () => 100.2,
     });
-    expect(rounded.waits).toEqual([101]);
+    expect(rounded.waits).toStrictEqual([101]);
   });
 
   it('[RO-03] an answer that is not a finite number of 0 or more is no hint', async () => {
@@ -90,8 +90,8 @@ describe('retry with the retryAfter option', () => {
         delay: 250,
         retryAfter: () => answer,
       });
-      expect(seen.waits).toEqual([250]);
-      expect(seen.outcome).toEqual({ kind: 'ok', value: VALUE });
+      expect(seen.waits).toStrictEqual([250]);
+      expect(seen.outcome).toStrictEqual({ kind: 'ok', value: VALUE });
     }
   });
 
@@ -105,7 +105,7 @@ describe('retry with the retryAfter option', () => {
       { clock },
     );
     await flush();
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     expect(target.runs()).toBe(1);
     const settled = await outcome;
     expect(settled.kind).toBe('defect');
@@ -116,7 +116,7 @@ describe('retry with the retryAfter option', () => {
     const failure = throttled(10);
     const once = recorder(100);
     await firstWait(failure, { times: 1, retryAfter: once.reader });
-    expect(once.asked).toEqual([failure]);
+    expect(once.asked).toStrictEqual([failure]);
     expect(once.asked[0]).toBe(failure);
 
     const stopped = recorder(100);
@@ -125,7 +125,7 @@ describe('retry with the retryAfter option', () => {
     await firstWait(failure, { times: 0, retryAfter: spent.reader });
     const refused = recorder(100);
     await firstWait(failure, { times: 1, retryOnError: () => false, retryAfter: refused.reader });
-    expect([stopped.asked, spent.asked, refused.asked]).toEqual([[], [], []]);
+    expect([stopped.asked, spent.asked, refused.asked]).toStrictEqual([[], [], []]);
 
     const ofValue = recorder(100);
     const target = scripted<string, Throttled>(() => succeed(VALUE));
@@ -141,8 +141,8 @@ describe('retry with the retryAfter option', () => {
       { clock },
     );
     await flush();
-    expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value: VALUE });
-    expect(ofValue.asked).toEqual([]);
+    expect(await driven(clock, outcome, DRIVE_STEP)).toStrictEqual({ kind: 'ok', value: VALUE });
+    expect(ofValue.asked).toStrictEqual([]);
   });
 
   it('[RO-14] a policy that answers NaN ends the run before the reader is asked', async () => {
@@ -155,9 +155,9 @@ describe('retry with the retryAfter option', () => {
       { clock },
     );
     await flush();
-    expect(seen.asked).toEqual([]);
+    expect(seen.asked).toStrictEqual([]);
     expect(target.runs()).toBe(1);
-    expect(clock.pending()).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     const settled = await outcome;
     expect(settled.kind).toBe('defect');
     const defect = settled.kind === 'defect' ? settled.defect : undefined;
@@ -167,7 +167,7 @@ describe('retry with the retryAfter option', () => {
 
   it('[RO-06] by default a retryAfter that is only inherited is no hint', async () => {
     const seen = await firstWait(new Late(), { times: 1 });
-    expect(seen).toEqual({ waits: [], runs: 2, outcome: { kind: 'ok', value: VALUE } });
+    expect(seen).toStrictEqual({ waits: [], runs: 2, outcome: { kind: 'ok', value: VALUE } });
   });
 
   it('[RO-07] by default an own retryAfter is a hint', async () => {
@@ -177,8 +177,8 @@ describe('retry with the retryAfter option', () => {
       const clock = fakeClock();
       const outcome = run(retry(target.op, { times: 1 }), {}, { clock });
       await flush();
-      expect(clock.pending()).toEqual([700]);
-      expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value: VALUE });
+      expect(clock.pending()).toStrictEqual([700]);
+      expect(await driven(clock, outcome, DRIVE_STEP)).toStrictEqual({ kind: 'ok', value: VALUE });
     }
   });
 
@@ -191,8 +191,8 @@ describe('retry with the retryAfter option', () => {
     const clock = fakeClock();
     const outcome = run(retried, {}, { clock });
     await flush();
-    expect(clock.pending()).toEqual([700]);
-    expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value: VALUE });
+    expect(clock.pending()).toStrictEqual([700]);
+    expect(await driven(clock, outcome, DRIVE_STEP)).toStrictEqual({ kind: 'ok', value: VALUE });
   });
 
   it('[RO-09] by default an own retryAfter on a callable failure is a hint', async () => {
@@ -201,8 +201,8 @@ describe('retry with the retryAfter option', () => {
     const clock = fakeClock();
     const outcome = run(retry(target.op, { times: 1 }), {}, { clock });
     await flush();
-    expect(clock.pending()).toEqual([700]);
-    expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value: VALUE });
+    expect(clock.pending()).toStrictEqual([700]);
+    expect(await driven(clock, outcome, DRIVE_STEP)).toStrictEqual({ kind: 'ok', value: VALUE });
   });
 
   it('[RO-10] DEFAULT_RETRY_AFTER answers the own retryAfter of an object or a function', () => {
@@ -239,7 +239,7 @@ describe('retry with the retryAfter option', () => {
     const clock = fakeClock();
     const outcome = run(retried, {}, { clock });
     await flush();
-    expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value: VALUE });
+    expect(await driven(clock, outcome, DRIVE_STEP)).toStrictEqual({ kind: 'ok', value: VALUE });
     expect(target.runs()).toBe(2);
   });
 });

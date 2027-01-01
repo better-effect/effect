@@ -25,20 +25,20 @@ function record(attempt = 1, randomValue = 0.5, elapsed = 0) {
 describe('schedule/policies', () => {
   it('[SPOL-01] exponential grows by its factor without rounding', () => {
     const defaultPolicy = exponential({ base: 100 });
-    expect([1, 2, 3, 4].map((attempt) => defaultPolicy(record(attempt).info))).toEqual([
+    expect([1, 2, 3, 4].map((attempt) => defaultPolicy(record(attempt).info))).toStrictEqual([
       100, 200, 400, 800,
     ]);
     const triple = exponential({ base: 100, factor: 3 });
-    expect([1, 2, 3].map((attempt) => triple(record(attempt).info))).toEqual([100, 300, 900]);
+    expect([1, 2, 3].map((attempt) => triple(record(attempt).info))).toStrictEqual([100, 300, 900]);
     const flat = exponential({ base: 100, factor: 1 });
-    expect([1, 2, 3].map((attempt) => flat(record(attempt).info))).toEqual([100, 100, 100]);
+    expect([1, 2, 3].map((attempt) => flat(record(attempt).info))).toStrictEqual([100, 100, 100]);
     const fractional = exponential({ base: 1.5 });
-    expect([1, 2, 3].map((attempt) => fractional(record(attempt).info))).toEqual([1.5, 3, 6]);
+    expect([1, 2, 3].map((attempt) => fractional(record(attempt).info))).toStrictEqual([1.5, 3, 6]);
   });
 
   it('[SPOL-02] exponential caps waits but never stops', () => {
     const capped = exponential({ base: 100, maxDelay: 500 });
-    expect([1, 2, 3, 4, 5, 1000].map((attempt) => capped(record(attempt).info))).toEqual([
+    expect([1, 2, 3, 4, 5, 1000].map((attempt) => capped(record(attempt).info))).toStrictEqual([
       100, 200, 400, 500, 500, 500,
     ]);
     expect(exponential({ base: 100, maxDelay: 50 })(record().info)).toBe(50);
@@ -103,12 +103,12 @@ describe('schedule/policies', () => {
       seen.push(info.elapsed);
       return 100;
     }, 1000);
-    expect([0, 1000, 1001].map((elapsed) => bounded(record(1, 0, elapsed).info))).toEqual([
+    expect([0, 1000, 1001].map((elapsed) => bounded(record(1, 0, elapsed).info))).toStrictEqual([
       100,
       100,
       undefined,
     ]);
-    expect(seen).toEqual([0, 1000]);
+    expect(seen).toStrictEqual([0, 1000]);
     expect(maxElapsed(() => undefined, 100)(record().info)).toBeUndefined();
     expect(maxElapsed(() => 1, 0)(record(1, 0, 0).info)).toBe(1);
     expect(maxElapsed(() => 1, 0)(record(1, 0, 1).info)).toBeUndefined();
@@ -193,11 +193,11 @@ describe('schedule/policies', () => {
       },
     };
     const wrapped = jitter(() => 10, range);
-    expect([minReads, maxReads]).toEqual([1, 1]);
+    expect([minReads, maxReads]).toStrictEqual([1, 1]);
     for (const attempt of [1, 2, 3]) {
       wrapped(record(attempt).info);
     }
-    expect([minReads, maxReads]).toEqual([1, 1]);
+    expect([minReads, maxReads]).toStrictEqual([1, 1]);
   });
 
   it('[SPOL-18] the exported defaults match an explicitly configured exponential policy', () => {
