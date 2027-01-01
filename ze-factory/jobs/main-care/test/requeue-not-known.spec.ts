@@ -220,7 +220,10 @@ describe('what the job does not know about a pull request: unit tests generated 
     for (const read of ['revParse', 'diff'] as const) {
       const rig = waitingKit(waitingSeed([ONE]));
       const git = { ...rig.ports.git, [read]: () => async () => Promise.resolve(err(noGit())) };
-      expect(await pass({ ...rig, ports: { ...rig.ports, git } })).toBe(`${QUIET}; 1 not read`);
+      const note = read === 'revParse' ? '; newer lint rules not read: no fresh main' : '';
+      expect(await pass({ ...rig, ports: { ...rig.ports, git } })).toBe(
+        `${QUIET}; 1 not read${note}`,
+      );
       expect(writesIn(rig)).toBe(0);
     }
   });
