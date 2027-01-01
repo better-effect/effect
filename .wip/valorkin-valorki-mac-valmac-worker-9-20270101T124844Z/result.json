@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T124844Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 9 requests changes on #261 with seven critical findings covering stale RED steps, kernel doc packaging, duplicate test IDs, DL-513 naming, rejected input exposure, dev stack handling and wire field preservation. Agreed on the RunOptions correction in AC 12.",
+  "verification": "Reviewed inputs/issue.md, body history, prior verdicts and replies, closed dependencies, D1 and source at 320bebb3. A service sends a marked NotFound. A client should rebuild its class from parsed JSON, with traceId in the payload and no default stack. AC 1–6 map to named-error.spec.ts and planned WJ-01–10 for plain fields, JSON trace, first mark, declared override, RangeError and non-extensible errors. Kernel named-error.ts:56–59 drops an own __proto__ field and the IDs collide with lint/test/kit/separate-words.spec.ts. AC 7 maps to DEVSTK-01–06 for development-only stacks. Kernel op.ts misses airlock.ts:251 and core timeout.ts:84. AC 8–9 map to FAILSCH-01–11 for real instances, typed errors, raw input identity and thrown getters. Schema decode.ts and internal.ts:24–33 show the new message would expose a rejected name. AC 10 requires unchanged callers and package suites. Core index.spec.ts:39,170 already counts 51, so the addition needs 52. AC 11 requires generated pages and runnable samples. Kernel package.json omits docs required by pack-offline.ts:128–170. AC 12 verified RunOptions at core.d.ts:156, schema.d.ts:122, ledger:1108 and behaviour spec:3682 as edit sites. AC 13 needs a clean full check. inputs/measurements.md reports plan-base-check.txt exit 1 with 10 changed paths and changed-lint.txt exit 1 with 2 findings in 11 files, both named-error.ts:71–72. inputs/plan-proof.md has no patch. Stale base skips rebuild and reruns. No test, build, sample, packaging or full check claimed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/ac-12.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/stubs.md"
+    ],
+    "offPath": []
+  }
+}
