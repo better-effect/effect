@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import type { PolishHarness, PolishRequest } from '../src/polish.ts';
 import {
   cleanupProjects,
+  git,
   makeProject,
   projectInfo,
   realPorts,
@@ -24,10 +24,6 @@ const TEST_FILE = 'src/a.spec.ts';
 const RULE_LINE = `${SOURCE_FILE}:2: @better-effect/no-generic-error: `;
 const EXPECTED_BATCH_LINE = `${RULE_LINE}A bare \`new Error(...)\` in app code has no name to recover by and no typed fields. Fix: Declare \`class X extends NamedError('X')<{ ... }> {}\` in the same file, under a short name that says what went wrong, and \`fail(new X(...))\`; \`new TypeError(...)\` / \`new AggregateError(...)\` stay allowed, and tests are exempt`;
 const AGENT_ARGS: readonly string[] = ['--fix', '--yes', '--agent=claude'];
-
-function git(dir: string, ...args: readonly string[]): string {
-  return execFileSync('git', [...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
-}
 
 async function gitProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await makeProject({

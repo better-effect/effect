@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -14,7 +13,7 @@ import {
   fixtureProject,
   rewrite,
 } from './support/check-fix-sites.ts';
-import { makeProject, projectInfo, readFileText, realPorts } from './support/project.ts';
+import { git, makeProject, projectInfo, readFileText, realPorts } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 usePipelineTimeout();
@@ -67,10 +66,6 @@ const MECHANICAL_AND_LEFT = awaitSource('async () => 1').replace(
   'export { imported, counter };',
   ['export const b = op(`b`)(async () => make());', 'export { imported, counter };'].join('\n'),
 );
-
-function git(dir: string, ...args: readonly string[]): string {
-  return execFileSync('git', [...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
-}
 
 async function agentProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await fixtureProject({ '.gitignore': 'node_modules/\nbe-check.jsonl\n', ...files });
