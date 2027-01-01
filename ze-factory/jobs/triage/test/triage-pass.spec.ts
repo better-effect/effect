@@ -41,7 +41,14 @@ function rigOf({ director = {}, issues = { 2: P1 }, limitsText, flags = {} }: Ri
     node.log.events
       .filter(({ event }) => event === 'intake-input-missing')
       .map(({ detail }) => detail);
-  return { world, node, rig, missing, plan: async () => value(triageJob.prepare(ports, PASS)) };
+  return {
+    world,
+    node,
+    rig,
+    ports,
+    missing,
+    plan: async () => value(triageJob.prepare(ports, PASS)),
+  };
 }
 
 describe('the triage answers as a plugin', () => {
@@ -143,5 +150,22 @@ describe('the triage answers as a plugin', () => {
     expect(await planners({})).toMatchObject(holds(2));
     expect(await planners({ states: ['plan'] })).toMatchObject(holds(2));
     expect(await planners({ states: ['red'] })).toMatchObject(holds(0));
+  });
+
+  it('[JOR-52] [regression] a config without intake leaves candidates in the file and writes no label', async () => {
+    const { world, ports } = rigOf({});
+    const config = { ...ports.setup.config };
+    delete config.intake;
+    const plan = await value(
+      triageJob.prepare({ ...ports, setup: { ...ports.setup, config } }, PASS),
+    );
+    expect(plan).toMatchObject({
+      kind: 'ask-model',
+      inputs: [
+        { name: 'intake.json', value: { candidates: [{ number: 2 }], taken: [], deferred: [] } },
+      ],
+    });
+    expect(world.tracker.calls.filter(({ method }) => method === 'addLabel')).toHaveLength(0);
+    expect(world.tracker.labelsOf(2)).toStrictEqual(P1);
   });
 });
