@@ -65,9 +65,14 @@ function redCommitOn(repo: Repo): string {
   return commit(repo.cwd, RED_SUBJECT, { 'packages/core/src/op.ts': 'export const op = 1;\n' });
 }
 
+const GH_PREFIXES: readonly string[] = Object.freeze(['GH_', 'GITHUB_']);
+
 function environmentFor(): Environment {
   const home = tempDir();
-  return isolatedGitEnvironment(home);
+  const inherited = Object.entries(isolatedGitEnvironment(home));
+  return Object.fromEntries(
+    inherited.filter(([name]) => !GH_PREFIXES.some((prefix) => name.startsWith(prefix))),
+  );
 }
 
 function recorder(): { readonly tools: Tools; readonly commands: string[] } {
