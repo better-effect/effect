@@ -1,0 +1,9 @@
+plan-base-check: no listed file changed on main since the plan base e0de8c59.
+plan-measures: 0 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+plan-readers: 2 changed files have 6 readers that the plan does not list.
+  ze-factory/support/pick/test/pick-categories.spec.ts (imports ../src/pick-markers.ts)
+  ze-factory/support/pick/src/approved-open.ts (imports ./pick-markers.ts)
+  ze-factory/support/pick/src/choose-decide.ts (imports ./pick-markers.ts)
+  ze-factory/support/pick/src/choose-started.ts (imports ./pick-markers.ts)
+  ze-factory/support/pick/tsconfig.lib.json (names ze-factory/support/pick/src/**/*.ts)
+  ze-factory/support/process-docs/test/m2.spec.ts (holds the folder ze-factory/support/pick as text)

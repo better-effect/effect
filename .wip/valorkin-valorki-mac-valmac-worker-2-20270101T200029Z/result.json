@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T200029Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Closes the plan gap in pick-markers.ts. RED adds PHR-15 and PHR-16 to review-history.spec.ts, and GREEN reads the first-line stage of the claim before a VERIFIED marker. A follow-up issue covers the live claim lookup in choose.ts, which reads the same stage value.",
+  "verification": "The request is that an earlier author gets no review line and an eligible worker sees the current stage. The PR head meets it except for the plan gap: later claim text changes who is credited with a verified plan. I read the issue, the plan gap, the code review, the branch diff, pick-markers.ts, choose.ts and contributors.ts. inputs/plan-base-check.txt: exit 0, no listed file changed since 22e65c1c. Trials of the director on the issue branch merged with main at 6e48b919: inputs/test-report-r1.md (tests only) has 16 tests, 2 failed, PHR-15 and PHR-16, each with an AssertionError. inputs/test-report-r1-4.md (with the fix) has 0 failed in 7 specs: 10, 13, 57, 4, 26, 16 and 13 tests. inputs/target-runs: tools-pick:test 289 passed, zf-claims:test 735 passed and 1 todo, tools-pick:typecheck exit 0, changed-lint 12 files and 0 findings. Not measured: VCS-01 to VCS-08 with the fix, and the new probe of the live claim lookup. Both patches were refused as corrupt (inputs/test-report-r1-2.md and r1-3.md). PHR-15 and PHR-16 hold the stage and line-end combinations of VCS-03 to VCS-06. The follow-up issue says that its defect was found by reading only.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "claim-stage",
+      "title": "fix(pick): read the stage of a claim from its first line",
+      "bodyFile": "bodies/claim-stage.md",
+      "labels": ["priority:P2"],
+      "parent": 3199
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
