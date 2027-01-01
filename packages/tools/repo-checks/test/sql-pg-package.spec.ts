@@ -144,7 +144,7 @@ describe('sql-pg/package', () => {
     const [section = ''] = rest.split(/^#{2,3} /mu);
     const report = readFileSync(path.join(PACKAGE_DIR, 'etc/sql-pg.api.md'), 'utf8');
     const names = Array.from(report.matchAll(PUBLIC_VALUE), ([, name = '']) => name);
-    expect(names.length).toBe(9);
+    expect(names).toHaveLength(9);
     expect(names.filter((name) => !section.includes(`\`${name}\``))).toStrictEqual([]);
   });
 });
