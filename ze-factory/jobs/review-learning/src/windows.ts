@@ -71,24 +71,24 @@ export function windowOf(
   now: number,
 ): Window {
   let since = start;
-  let pending: Started | undefined;
+  const pending = new Map<string, Started>();
   const threads = new Set<number>();
   for (const c of comments.filter((row) => row.trusted).toSorted((a, b) => a.id - b.id)) {
     const fields = marker(c, revision, since);
     if (!fields) continue;
     if (fields.kind === 'WINDOW') {
-      pending = fields;
+      pending.set(fields.key, fields);
       for (const n of fields.threads) threads.add(n);
-    } else if (confirmed(comments, pending, fields)) {
+    } else if (confirmed(comments, pending.get(fields.key), fields)) {
       since = fields.until;
 
-      pending = undefined;
+      pending.clear();
     }
   }
   return {
     since,
-    until: pending?.until ?? isoOf(Math.floor(now / 1000) * 1000),
+    until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
     threads,
-    pending: pending !== undefined,
+    pending: pending.size > 0,
   };
 }

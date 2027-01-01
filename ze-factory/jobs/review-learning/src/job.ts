@@ -49,10 +49,14 @@ function learn(
     );
     const changed = await ctx.use(tracker.changedComments(isoOf(Date.parse(since) - 1000)));
     const rows = evidenceOf(
-      changed.filter((c) => Date.parse(c.updatedAt) >= Date.parse(since)),
+      changed.filter(
+        (c) =>
+          Date.parse(c.updatedAt) >= Date.parse(since) &&
+          Date.parse(c.updatedAt) < Date.parse(until),
+      ),
       setup.repository,
       threads,
-    ).filter((row) => row.source !== tracking && Date.parse(row.updatedAt) < Date.parse(until));
+    ).filter((row) => row.source !== tracking);
     if (rows.length === 0 && !pending) return quiet(coverage(rows));
     const orders = ports.initialOrders
       ? await ctx.use(ports.initialOrders(new Set(rows.map((r) => r.source)), pass.mayGoOn))

@@ -31,6 +31,16 @@ describe('review history', () => {
     );
     expect(rows.map((r) => r.targets)).toEqual([[30, 31, 32], [33, 34], [35]]);
   });
+  it('includes source and target context before the first window is recorded', () => {
+    const target = {
+      ...note(3, 'Clarification'),
+      url: `https://github.com/${SAMPLE_REPOSITORY}/issues/18#issuecomment-3`,
+    };
+    const rows = [target, first, note(2, 'VERDICT: APPROVED')];
+    const initial = evidenceOf(rows, SAMPLE_REPOSITORY);
+    expect(initial.map((r) => r.kind)).toEqual(['filing', 'context', 'context']);
+    expect(evidenceOf(rows, SAMPLE_REPOSITORY, new Set([3, 17, 18]))).toEqual(initial);
+  });
   it('counts unique links with provenance, rejecting quotes, untrusted sources and cross-repository URLs', () => {
     const rows = evidenceOf(
       [
@@ -63,7 +73,7 @@ function rig() {
     job: 'review-learning',
     options: { since: isoOf(SAMPLE_TIME - 120000), tracking: 5, prompts: ['author.md'] },
     issues: [sampleIssue({ number: 5 })],
-    comments: { 3: [first] },
+    comments: { 3: [first, note(2, 'VERDICT: APPROVED')] },
   });
   const { ports, pass, tracker } = kit;
   const prepare = async (body: string) => {
@@ -134,6 +144,14 @@ describe('durable coverage', () => {
     expect(windowOf(earlier, revision, start, SAMPLE_TIME).since).toBe(start);
     const corrected = note(24, end.body.replace('report=21', 'report=23'));
     expect(windowOf([...earlier, corrected], revision, start, SAMPLE_TIME).since).toBe(until);
+  });
+  it('accepts a matching report across alternating host inventories', () => {
+    const other = note(21, header.replace(key, 'c'.repeat(64)));
+    const noteA = { ...report, id: 22 };
+    const coveredA = note(23, end.body.replace('report=21', 'report=22'));
+    expect(windowOf([begin, other, noteA, coveredA], revision, start, SAMPLE_TIME).since).toBe(
+      until,
+    );
   });
   it('cannot jump over a missing window even if a later report is complete', () => {
     const other = header.replace(until, before).replace(start, until);

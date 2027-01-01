@@ -51,6 +51,19 @@ export function evidenceOf(
   repository: string,
   threads: ReadonlySet<number> = new Set(),
 ): readonly Evidence[] {
+  const direct = collect(comments, repository, threads);
+  const touched = new Set(threads);
+  for (const row of direct) {
+    touched.add(row.source);
+    for (const n of row.targets) touched.add(n);
+  }
+  return touched.size === threads.size ? direct : collect(comments, repository, touched);
+}
+function collect(
+  comments: readonly TrackerComment[],
+  repository: string,
+  threads: ReadonlySet<number>,
+): readonly Evidence[] {
   const latest = latestOf(comments);
   const rows: Evidence[] = [];
   for (const c of latest.values()) {
@@ -87,6 +100,6 @@ function kindOf(
 ): Evidence['kind'] | undefined {
   if (targets.length > 0) return 'filing';
   if (findingLines(c.body)) return 'finding';
-  if (!known || /^(?:CLAIM|RELEASED|TRACE|JOB LEASE)\b/u.test(c.body)) return undefined;
+  if (!known || /^(?:>|CLAIM\b|RELEASED\b|TRACE\b|JOB LEASE\b)/u.test(c.body)) return undefined;
   return 'context';
 }
