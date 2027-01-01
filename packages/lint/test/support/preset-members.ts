@@ -172,6 +172,6 @@ export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();
 }
 
-export function plainIDs(rulesOfPreset: PresetRules): string[] {
+export function plainIds(rulesOfPreset: PresetRules): string[] {
   return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
 }
