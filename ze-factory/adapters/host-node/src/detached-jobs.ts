@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { err, ok, op, settle, settleSync } from '@better-effect/kernel';
+import { err, ok, onAborted } from '@better-effect/kernel/internal';
+import { op, settle, settleSync } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
-import { errorMessage } from '@better-effect/kernel/guards';
 import { ExecError, KILL_GRACE_MS, jobFolderOf, jobsRootOf } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment, GitError } from '@better-effect/zf-model';
 import type {
@@ -13,7 +13,7 @@ import type {
   HeavyJobOwner,
   HeavyJobs,
 } from '@better-effect/zf-ports';
-import { JOB_SUFFIX, digestOf, jobFilesOf, jobOf, jobText, spaced } from './detached-job.ts';
+import { JOB_SUFFIX, digestOf, jobOf, jobText, spaced } from './detached-job.ts';
 import type { DetachedJob } from './detached-job.ts';
 import {
   FLAG_CHECK_MS,
@@ -29,7 +29,8 @@ import { DETACHED_HOST } from './detached-host.ts';
 import type { DetachedHost, JobChild } from './detached-host.ts';
 import { environmentOf, tracedEnvironment } from './exec-environment.ts';
 import type { TraceParent } from './exec-environment.ts';
-import { failureOf, timeoutFailure } from './exec-failures.ts';
+import { failureOf } from './exec-failures.ts';
+import { outputOf } from './detached-output.ts';
 import { PIPE_GRACE_MS, STOP_POLL_MS } from './exec-run.ts';
 
 export interface DetachedJobsInput {
@@ -54,40 +55,6 @@ type Started =
   | { readonly kind: 'plain' }
   | { readonly kind: 'fault'; readonly error: ExecError };
 
-function fault(input: ExecInput, why: string, reason: ExecError['reason']): ExecError {
-  return new ExecError({
-    message: `${input.command}: ${why}`,
-    command: [input.command, ...input.args],
-    reason,
-  });
-}
-
-type Unfinished = Exclude<JobEnd, { readonly kind: 'exit' }>;
-
-function endFault(input: ExecInput, end: Unfinished, limitMs: number): ExecError {
-  const { kind } = end;
-  switch (kind) {
-    case 'timeout':
-      return timeoutFailure({ ...input, timeout: limitMs });
-    case 'hung':
-      return fault(
-        input,
-        `hung: no process of its tree changed in ${String(input.hang?.checkMs)} ms`,
-        'timeout',
-      );
-    case 'too-large':
-      return fault(input, 'output is larger than the limit', 'failed');
-    case 'lost':
-      return fault(input, 'its detached job ended with no exit file', 'failed');
-    case 'left':
-      return fault(input, 'left to the next runner', 'failed');
-    case 'stopped':
-      return fault(input, 'stopped, the run no longer owns its worktree', 'failed');
-    default:
-      return kind satisfies never;
-  }
-}
-
 function mayDetach(input: ExecInput): boolean {
   return input.stdin === undefined && input.cwd !== undefined;
 }
@@ -103,39 +70,16 @@ function supervised(input: ExecInput): boolean {
   return input.gate !== undefined || input.heavy === true;
 }
 
-function outputOf(
-  host: DetachedHost,
-  live: LiveJob,
-  input: ExecInput,
-  end: JobEnd,
-): OpResult<ExecOutput, ExecError> {
-  const { folder, job } = live;
-  const files = jobFilesOf(folder, job.id);
-  const { logFile } = input;
-  if (end.kind === 'left') return err(endFault(input, end, job.limitMs));
-  if (logFile !== undefined) {
-    const copied = settleSync(() => {
-      host.append(files.log, logFile);
-    });
-    if (copied.kind !== 'ok') {
-      const why = `its log cannot be written: ${errorMessage(copied.defect)}`;
-      return err(fault(input, why, 'failed'));
-    }
-  }
-  if (end.kind !== 'exit') return err(endFault(input, end, job.limitMs));
-  if (end.exit.missing) return err(fault(input, 'the program is not found', 'not-installed'));
-  const { code } = end.exit;
-  if (logFile !== undefined) return ok({ code, stdout: '', stderr: '' });
-  return ok({ code, stdout: host.read(files.log) ?? '', stderr: host.read(files.errors) ?? '' });
-}
-
 async function exiting(child: JobChild): Promise<unknown> {
-  return new Promise((resolve) => {
-    child.once('error', resolve);
+  const pending = Promise.withResolvers<unknown>();
+  const registered = settleSync(() => {
+    child.once('error', pending.resolve);
     child.once('exit', () => {
-      resolve(undefined);
+      pending.resolve(undefined);
     });
   });
+  if (registered.kind !== 'ok') pending.reject(registered.defect);
+  return pending.promise;
 }
 
 async function endLeftovers(host: DetachedHost, pid: number, grace: number): Promise<void> {
@@ -159,12 +103,11 @@ async function follow(entry: Entry, input: ExecInput, signal: AbortSignal): Prom
     live.stopped = true;
     live.bell.ring();
   };
-  if (signal.aborted) onAbort();
-  signal.addEventListener('abort', onAbort, { once: true });
+  const unsubscribe = onAborted(signal, onAbort);
   try {
     return await entry.done;
   } finally {
-    signal.removeEventListener('abort', onAbort);
+    unsubscribe();
   }
 }
 

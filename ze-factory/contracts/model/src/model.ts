@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { FAILURE_CLASSES, WORK_STATE_NAMES } from './constants.ts';
+import type { WORK_STATE_NAMES } from './constants.ts';
 import {
   CODE_HARNESS,
   HARNESS_ID_PATTERN,
@@ -8,7 +8,14 @@ import {
   HOME_VARIABLE,
   JOB_NAME_PATTERN,
 } from './constants.ts';
-import type { CpuTimes } from './cpu-target-config.ts';
+import type {
+  FailureClass,
+  HostInfo,
+  Knowledge,
+  Limits,
+  RetryBudget,
+  TransitionRow,
+} from './host-knowledge.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { HoldRecord } from './hold-record.ts';
@@ -84,8 +91,6 @@ export type EndReason =
 export type StopKind = 'none' | 'drain' | 'resume' | 'now';
 export type LoginKind = 'subscription' | 'api-key' | 'none' | 'unknown';
 export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'unknown';
-export type FailureClass = (typeof FAILURE_CLASSES)[number];
-export type RetryBudget = Readonly<Record<FailureClass, number>>;
 export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 77 | 78 | 130;
 
 const MILLISECONDS: Readonly<RegExp> = Object.freeze(/\.\d{3}Z$/u);
@@ -414,60 +419,4 @@ export interface StartPlan {
   readonly restart?: boolean;
   readonly defaultBranch?: string;
 }
-export interface HostInfo {
-  readonly pid: number;
-  readonly hostName: string;
-  readonly userHome: string;
-  readonly load?: () => number;
-  readonly cores?: number;
-  readonly freeMemory?: () => number;
-  readonly cpuTimes?: () => CpuTimes;
-}
-export interface Limits {
-  readonly lease: number;
-  readonly beat: number;
-  readonly silence: number;
-  readonly hungTool: number;
-  readonly hungModel: number;
-  readonly silentRun: number;
-  readonly activeRun: number;
-  readonly breaker: number;
-  readonly sweep: number;
-  readonly watch: number;
-  readonly heal: number;
-  readonly polish: number;
-  readonly triage: number;
-  readonly itemCooldown: number;
-  readonly itemFailureWindow: number;
-  readonly itemFailureSkip?: boolean;
-  readonly capDrain: number;
-  readonly pickWait: number;
-  readonly providerWait: number;
-  readonly wipPlan: number | undefined;
-  readonly wipCode: number | undefined;
-  readonly retry: RetryBudget;
-  readonly failedRuns: {
-    readonly slotInRow: number;
-    readonly runnerCount: number;
-    readonly runnerWindowMs: number;
-  };
-  readonly failedPasses: number;
-  readonly inputRounds: number;
-  readonly gateRounds: number;
-  readonly prepareStepMs: Readonly<Record<string, number>>;
-  readonly prepareAttempts: number;
-}
-export interface TransitionRow {
-  readonly key: string;
-  readonly file: string;
-  readonly from: readonly string[];
-  readonly to: string;
-  readonly event: string | undefined;
-}
-export interface Knowledge {
-  readonly limits: Limits;
-  readonly limitsText: string;
-  readonly transitions: readonly TransitionRow[];
-  readonly markerTexts: ReadonlyMap<string, string>;
-  readonly missing: readonly string[];
-}
+export type { FailureClass, HostInfo, Knowledge, Limits, RetryBudget, TransitionRow };

@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { map } from '@better-effect/core';
 import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { makeDirectory, pathExists, readText, writeFile } from '@better-effect/tools-io';
@@ -18,7 +17,6 @@ import type { GitCall, GitRaw } from './git-call.ts';
 import { fetchMethods } from './git-fetch.ts';
 import { claimRefMethods } from './git-claim-ref.ts';
 import { remoteTools } from './git-network.ts';
-import type { GitNetwork } from './git-network.ts';
 import {
   branchCountOf,
   listCommitsOf,
@@ -35,6 +33,7 @@ import { editMethods } from './git-edit.ts';
 import { stageMethods } from './git-stage.ts';
 import { ignoredOf, isMissingFile, linesOf, nulListOf, worktreesOf } from './git-parse.ts';
 import { processReadsOf } from './git-processes.ts';
+import type { GitInput } from './git-clone.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
 import type { Exec, GitPort, LocalBranch } from '@better-effect/zf-ports';
 
@@ -48,40 +47,10 @@ import {
   worktreeArgs,
 } from './git-args.ts';
 
-export { GIT_LIMIT_MS } from './git-call.ts';
-export { GIT_FETCH_LIMIT_MS } from './git-fetch.ts';
-export { GIT_PUSH_LIMIT_MS } from './git-push.ts';
 const PROPOSAL_LIMIT_MS = 120_000;
 export const CONFLICT_TEXT = 'CONFLICT';
 export const MARK_FILE = 'run-id';
 export const DEFAULT_BASE = 'origin/main';
-export type { GitNetwork } from './git-network.ts';
-
-export interface GitInput {
-  readonly mainClone: string;
-  readonly exec: Exec;
-  readonly network?: GitNetwork;
-  readonly defaultBranch?: string;
-  readonly env?: Environment;
-  readonly command?: Command;
-  readonly lsof?: Command;
-  readonly ps?: Command;
-  readonly times?: GitTimes;
-}
-
-export function mainCloneOf(input: {
-  readonly cwd: string;
-  readonly exec: Exec;
-  readonly command?: Command;
-  readonly env?: Environment;
-}): Op<string, GitError> {
-  const out = checkedOf(hardenedRaw(rawOf(input.exec, input.command ?? ['git']), input.env ?? {}));
-  return map(
-    out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd: input.cwd }),
-    (common) => path.dirname(trimmed(common)),
-  );
-}
-
 export function gitPort(input: GitInput): GitPort {
   const { mainClone } = input;
   const callMs = input.times === undefined ? undefined : input.times.callSeconds * 1000;
