@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20270101T202213Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "no-generic-airlock now reports an exported border function whose inline function expression only forwards its own ...arguments to the callback. Arrows that spread outer arguments stay silent.",
+  "verification": "Reproduction: export const attempt = (call) => door(function () { return call(...arguments); }) in src/airlocks/store.ts. Expected one genericAirlock, actual none: inputs/failed-logs/53193257878.log shows GBD-90 failing on ESLint and oxlint at the RED head. With the fix, inputs/test-report-r1.md shows no-generic-airlock.spec.ts at 46 tests, 0 failed. Also read: lint:typecheck exit 0, lint:lint exit 0 (warnings only, none in the changed source file), tools:changed-lint 0 findings.",
+  "change": {
+    "base": "22a92283dc94a71d6d9e75bb9dfc1005a8ffdc1e",
+    "message": "fix(lint): no-generic-airlock reports a forwarded arguments object"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
