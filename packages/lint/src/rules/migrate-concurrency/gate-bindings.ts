@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, nameOrValueOf, nodesOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nameOrValueOf, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -12,6 +12,11 @@ export type GateBindings = ReadonlyMap<string, EffectBinding>;
 export interface GateEnv {
   readonly sourceCode: SourceCode;
   readonly bindings: GateBindings;
+}
+
+interface MakerVariable {
+  readonly defs: readonly { readonly node: unknown }[];
+  readonly references: readonly { readonly identifier: unknown; isWrite: () => boolean }[];
 }
 
 const MAKERS: ReadonlySet<string> = new Set(['make', 'makeUnsafe', 'makeLatch', 'unsafeMakeLatch']);
@@ -69,18 +74,33 @@ export function makerOwnsArgument(argument: NodeRecord, env: GateEnv): boolean {
   if (value['type'] === 'Identifier') {
     const scope = scopeAt(env.sourceCode, value);
     const variable = visibleVariable(scope, String(value['name']));
-    return (
-      variable?.defs.some((definition) => {
-        const declaration = definition.node;
-        if (isRecord(declaration) && declaration.type === 'VariableDeclarator') {
-          const init = declaration.init;
-          return containsLatchMaker(init, env.bindings);
-        }
-        return false;
-      }) ?? false
-    );
+    return variable !== undefined && variableHasMaker(variable, env.bindings);
   }
   return false;
+}
+
+function variableHasMaker(variable: MakerVariable, bindings: GateBindings): boolean {
+  if (
+    variable.defs.some((definition) => {
+      const declaration = definition.node;
+      return (
+        isRecord(declaration) &&
+        declaration['type'] === 'VariableDeclarator' &&
+        containsLatchMaker(declaration['init'], bindings)
+      );
+    })
+  )
+    return true;
+  return variable.references.some((reference) => {
+    if (!reference.isWrite()) return false;
+    if (!isRecord(reference.identifier)) return false;
+    const assignment = parentOf(reference.identifier);
+    return (
+      assignment?.['type'] === 'AssignmentExpression' &&
+      assignment['left'] === reference.identifier &&
+      containsLatchMaker(assignment['right'], bindings)
+    );
+  });
 }
 
 function containsLatchMaker(value: unknown, bindings: GateBindings): boolean {
@@ -93,7 +113,25 @@ function containsLatchMaker(value: unknown, bindings: GateBindings): boolean {
   if (ERASED_WRAPPERS.has(String(value['type'])) || value['type'] === 'AwaitExpression') {
     return containsLatchMaker(value['expression'] ?? value['argument'], bindings);
   }
-  return false;
+  return containsMakerInBranches(value, bindings);
+}
+
+function containsMakerInBranches(value: NodeRecord, bindings: GateBindings): boolean {
+  if (value['type'] === 'ConditionalExpression') {
+    return (
+      containsLatchMaker(value['consequent'], bindings) ||
+      containsLatchMaker(value['alternate'], bindings)
+    );
+  }
+  if (value['type'] === 'LogicalExpression') {
+    return (
+      containsLatchMaker(value['left'], bindings) || containsLatchMaker(value['right'], bindings)
+    );
+  }
+  if (value['type'] === 'SequenceExpression') {
+    return nodesOf(value['expressions']).some((part) => containsLatchMaker(part, bindings));
+  }
+  return value['type'] === 'AssignmentExpression' && containsLatchMaker(value['right'], bindings);
 }
 
 export function makerOwnsCall(call: NodeRecord, env: GateEnv): boolean {
