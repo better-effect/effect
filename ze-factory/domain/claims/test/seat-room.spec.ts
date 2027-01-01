@@ -4,7 +4,7 @@ import type { RunRecord, SeatLine, SlotPhase, SlotRecord } from '@better-effect/
 import { SAMPLE_TIME, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { samePullSkip } from '../src/candidate-order.ts';
 import { claimForFreeSlots } from '../src/candidates.ts';
-import { seatRoomOf } from '../src/seat-room.ts';
+import { readySlotsOf, seatRoomOf } from '../src/seat-room.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
 
@@ -38,6 +38,12 @@ async function claimedBy(rig: CandidateRig, seats?: readonly SeatLine[]) {
 }
 
 describe('seat room: unit tests generated from this BDD description: Given a line of workers with spare slots, When the claim step asks which free slot may claim, Then a run in the finishing pool holds no seat, so a spare slot claims while the former run is in its gates (STR-01, STR-02), and a run whose session works holds its seat (STR-03); When the pool is full, Then the next finishing run holds its seat (STR-04); When a slot waits for its next pick or is parked, Then it holds its seat, so no spare slot walks the list in its place (STR-05); When no lines are given or a slot is on no line, Then the claim step has no seat limit (STR-06); When a line belongs to the PR of a held run, Then no second slot takes it (STR-07, STR-08)', () => {
+  it('only advertises a spare when the working seat has been released', () => {
+    const ready = (first: SlotRecord) =>
+      readySlotsOf(sampleState({ slots: [first, free('w2')] }), ONE_SEAT, NOW, false);
+    expect([...ready(busy('w1', 'running'))]).toEqual([]);
+    expect([...ready(busy('w1', 'finishing', POOLED))]).toEqual(['w2']);
+  });
   it('[STR-01] a pooled run gives its seat to one spare slot (valid)', () => {
     expect(roomFor([busy('w1', 'finishing', POOLED), free('w2')], ONE_SEAT)).toStrictEqual([true]);
   });

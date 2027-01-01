@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { inFinishPool, slotParked } from '@better-effect/zf-model';
 import type { DirectorState, SeatLine, SlotRecord } from '@better-effect/zf-model';
 
@@ -43,3 +44,9 @@ export function seatRoomOf(
     },
   };
 }
+export const readySlotsOf: (
+  state: DirectorState,
+  lines: readonly SeatLine[] | undefined,
+  now: number,
+  once: boolean,
+) => ReadonlySet<string> = notImplemented;
