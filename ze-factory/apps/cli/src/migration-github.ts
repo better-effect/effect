@@ -1,5 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import { op } from '@better-effect/kernel';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { request } from './label-sync.ts';
 import { ContributeExit } from './exit-report.ts';
 import { evidence, available, reviewSource, migrationRow, parseIssue } from './migration-plan.ts';
@@ -31,18 +32,37 @@ function claims(repository: string) {
 
 type References = Map<number, ReadonlySet<number>>;
 
+function filedNumbers(body: string): number[] {
+  const targets: number[] = [];
+  let fence = '';
+  for (const line of body.split(/\r?\n/u)) {
+    if (fence !== '') {
+      if (line.trim().startsWith(fence) && line.trim().replaceAll(fence.charAt(0), '') === '')
+        fence = '';
+      continue;
+    }
+    fence = /^\s*(`{3,}|~{3,})/u.exec(line)?.[1] ?? '';
+    const list = /^Follow-up filed:[ \t]+(#[1-9]\d*(?:[ \t]*,[ \t]*#[1-9]\d*)*)/u.exec(line)?.[1];
+    if (list === undefined) continue;
+    for (const hit of list.matchAll(/#(\d+)/gu)) targets.push(Number(hit[1]));
+  }
+  return targets;
+}
+
 function filings(policy: MigrationPolicy, source: number, cache: References) {
   return op<{ errors: ContributeExit }>('migration-follow-up')(async (ctx) => {
     const found = cache.get(source);
     if (found !== undefined) return found;
     const path = `repos/${policy.repository}/issues/${String(source)}/comments?per_page=100`;
     const authors = JSON.stringify([...policy.maintainers, ...policy.bots]);
-    const jq = `.[] | .user.login as $login | select(${authors} | index($login)) | .body`;
+    const jq = `.[] | .user.login as $login | select(${authors} | index($login)) | {body} | @json`;
     const body = await ctx.use(request(['--paginate', path, '--jq', jq]));
     const targets = new Set<number>();
-    for (const line of body.split(/\r?\n/u)) {
-      if (!line.startsWith('Follow-up filed:')) continue;
-      for (const hit of line.matchAll(/#(\d+)/gu)) targets.add(Number(hit[1]));
+    for (const line of body.split('\n').filter(Boolean)) {
+      const message = recordOfJSON(line)?.['body'];
+      if (typeof message !== 'string')
+        return ctx.fail(migrationFailure('Missing source comment body'));
+      for (const number of filedNumbers(message)) targets.add(number);
     }
     cache.set(source, targets);
     return targets;
@@ -104,6 +124,7 @@ export interface Edit {
 export function position(
   policy: MigrationPolicy,
   edit: Edit,
+  confirm = false,
 ): Op<'before' | 'after', ContributeExit> {
   return op<{ errors: ContributeExit }>('migration-read')(
     async (ctx): Promise<'before' | 'after'> => {
@@ -121,6 +142,10 @@ export function position(
       )
         return ctx.fail(
           migrationFailure(`#${id} is held, changed or unreadable. Reconcile before resuming.`),
+        );
+      if (confirm && !(await ctx.use(corroborated(policy, issue, edit.row, new Map()))))
+        return ctx.fail(
+          migrationFailure(`#${id} lost its source reference. Reconcile before resuming.`),
         );
       const current = JSON.stringify(issue.labels.toSorted());
       if (current === JSON.stringify(edit.before)) return 'before';

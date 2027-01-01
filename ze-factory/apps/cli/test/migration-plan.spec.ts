@@ -44,6 +44,8 @@ describe('migration of open issue labels', () => {
       { labels: [...issue.labels, 'from:red'] },
       { title: 'test(core): revisit cases' },
       { title: 'docs(tools): clarify rules' },
+      { title: 'docs(wire): correct Wiring plan checks and criteria' },
+      { body: 'Acceptance criteria of #82. Follow-up from the plan review of #82.' },
     ])
       expect(migrationRow(policy, { ...issue, ...patch })).toBe('ambiguous');
   });

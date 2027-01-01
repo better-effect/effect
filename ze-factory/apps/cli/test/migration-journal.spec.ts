@@ -27,12 +27,13 @@ const issue = {
   available: true,
 };
 
-function fixture() {
+function fixture(person = false) {
   const local = fakeFiles();
-  const labels = new Set(original);
+  const labels = new Set(person ? ['scope:tools', 'from:person'] : original);
   const writes: string[] = [];
   const flags = { lost: false, claimed: false, confirmed: true };
-  const text = () => JSON.stringify({ ...issue, labels: [...labels] });
+  const text = () =>
+    JSON.stringify({ ...issue, body: person ? 'Person request' : issue.body, labels: [...labels] });
   const journal = {
     dir: '/home',
     files: local.runs,
@@ -42,7 +43,11 @@ function fixture() {
   };
   const read = (target: string) => {
     if (target.includes('/comments?'))
-      return flags.confirmed ? 'Follow-up filed: #77' : 'Follow-up filed: #777';
+      return JSON.stringify({
+        body: flags.confirmed
+          ? 'Follow-up filed: #77'
+          : 'Follow-up filed: #777 (related to #77)\n```md\nFollow-up filed: #77\n```',
+      });
     if (target.includes('/git/matching-refs/'))
       return flags.claimed ? 'refs/heads/claim/plan-77' : 'refs/heads/claim/job-triage';
     return text();
@@ -71,6 +76,27 @@ describe('one-time issue migration', () => {
     expect(await dry()).toMatchObject({ kind: 'ok', value: [] });
     expect(writes).toEqual([]);
     expect(local.runFiles()).toEqual({});
+  });
+  it('resumes and undoes a P2 default on an existing human request', async () => {
+    const { journal, labels, flags } = fixture(true);
+    flags.lost = true;
+    expect((await run(replayMigration(journal, false))).kind).toBe('failure');
+    flags.lost = false;
+    expect((await run(replayMigration(journal, false))).kind).toBe('ok');
+    expect(labels.has('priority:P2')).toBe(true);
+    expect((await run(replayMigration(journal, true))).kind).toBe('ok');
+    expect(labels).toEqual(new Set(['scope:tools', 'from:person']));
+  });
+  it('rechecks the trusted source before resuming but permits undo after lost evidence', async () => {
+    const { journal, writes, labels, flags } = fixture();
+    flags.lost = true;
+    await run(replayMigration(journal, false));
+    flags.lost = false;
+    flags.confirmed = false;
+    expect((await run(replayMigration(journal, false))).kind).toBe('failure');
+    expect(writes).toHaveLength(1);
+    expect((await run(replayMigration(journal, true))).kind).toBe('ok');
+    expect(labels).toEqual(new Set(original));
   });
   it('recovers a write after losing the response, respects claims, and reverses only journaled changes after catalog drift', async () => {
     const { journal, labels, writes, flags } = fixture();

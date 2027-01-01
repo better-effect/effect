@@ -55,7 +55,7 @@ function permitted(j: Journal, row: MigrationRow, undo: boolean): boolean {
     row.add.every(
       (name) =>
         (undo || names.has(name)) &&
-        /^(?:scope|type|from):|^priority:P3$/u.test(name) &&
+        /^(?:scope|type|from):|^priority:P[23]$/u.test(name) &&
         !row.before.includes(name),
     ) &&
     row.remove.every(
@@ -88,6 +88,8 @@ function edits(j: Journal, undo: boolean) {
       if (undo || (await ctx.use(mapError(j.files.exists(j.dir, CURSOR), toExit))))
         return ctx.fail(migrationFailure('Missing migration journal'));
       const rows = await ctx.use(preview(j.policy, j.out));
+      if (!rows.every((row) => permitted(j, row, false)))
+        return ctx.fail(migrationFailure('Unrecognized migration edit. No changes written.'));
       await ctx.use(
         mapError(
           j.files.write(j.dir, PLAN, rows.map((row) => JSON.stringify(row)).join('\n')),
@@ -114,7 +116,7 @@ function save(j: Journal, state: Progress) {
 function advance(j: Journal, edit: Edit, p: Progress) {
   return op<{ errors: ContributeExit }>('migration-step')(async (ctx) => {
     const target = p.undo ? 'before' : 'after';
-    const current = await ctx.use(position(j.policy, edit));
+    const current = await ctx.use(position(j.policy, edit, !p.undo));
     if (current === target && !p.pending)
       return ctx.fail(
         migrationFailure('Unjournaled change. Reconcile this issue before resuming.'),

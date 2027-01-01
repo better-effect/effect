@@ -138,11 +138,21 @@ function priority(result: readonly string[], source: string | undefined): string
   return [...result];
 }
 
+function possiblePlanNote(issue: OpenIssue): boolean {
+  if (!issue.title.startsWith('docs(')) return false;
+  const what = issue.body.split(/^## .*?Why/mu, 1)[0] ?? '';
+  return (
+    /\b(?:plan|criteria|criterion)\b/iu.test(issue.title) ||
+    /\b(?:acceptance[- ]criteri(?:a|on)|its plan body|the plan of #\d+)\b/iu.test(what)
+  );
+}
+
 export function migrationRow(
   policy: MigrationPolicy,
   issue: OpenIssue,
 ): MigrationRow | 'unchanged' | 'held' | 'ambiguous' {
   if (!available(issue)) return 'held';
+  if (possiblePlanNote(issue)) return 'ambiguous';
   const after = staged(policy, issue, reviewSource(policy, issue)?.origin);
   if (!after) return 'ambiguous';
   const before = issue.labels.toSorted();
