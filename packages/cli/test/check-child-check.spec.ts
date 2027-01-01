@@ -1,7 +1,6 @@
-import { causeOf, panic } from '@better-effect/core';
+import { causeOf, op, panic, run } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { nodeExec } from '../src/node-host.ts';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { CHILD_CHECK_OUTPUT_LIMIT, ChildCheckError, childCheck } from '../src/check/child-check.ts';
 import type { CheckOptions } from '../src/check.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
@@ -153,8 +152,8 @@ const refusingPorts = (): Ports => {
 };
 
 async function failureOf(scripted: ScriptedPorts, options: CheckOptions = LAX): Promise<unknown> {
-  const outcome = await attempt(async () =>
-    valueOfOp(childCheck(PROJECT, options, scripted.ports)),
+  const outcome = await run(
+    op('failureOf')(async () => valueOfOp(childCheck(PROJECT, options, scripted.ports))),
   );
   return outcome.kind === 'ok' ? undefined : causeOf(outcome);
 }
@@ -291,7 +290,9 @@ describe('childCheck fails loudly', () => {
 
   it('[CHK-20] [regression] passes on the error when the process does not start', async () => {
     const scripted = scriptedPorts(async () => Promise.reject(new Error('spawn failed')));
-    const outcome = await attempt(async () => valueOfOp(childCheck(PROJECT, LAX, scripted.ports)));
+    const outcome = await run(
+      op('childCheck')(async () => valueOfOp(childCheck(PROJECT, LAX, scripted.ports))),
+    );
     expect(outcome.kind === 'ok').toBe(false);
     expect(outcome.kind === 'ok' ? '' : String(causeOf(outcome))).toContain('spawn failed');
   });

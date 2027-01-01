@@ -17,6 +17,19 @@ function typeLines(): readonly string[] {
   ];
 }
 
+function signatureTypeLines(): readonly string[] {
+  return [
+    '/** The deps of a body that runs in a Drizzle transaction. */',
+    'interface DrizzleDeps<Handle> {',
+    '  readonly db: DrizzleDatabase<Handle>;',
+    '}',
+    '',
+    'type DrizzleBody<A, E, R> = Op<A, E, R> & Partial<Idempotent>;',
+    'type DrizzleResult<A, E, R> = NoInfer<Op<A, E | DatabaseFailure, R>>;',
+    '',
+  ];
+}
+
 function driverLines(): readonly string[] {
   return [
     '/** True for the handle of an open transaction: only its owner runs the whole body again. */',
@@ -133,26 +146,50 @@ function callLines(): readonly string[] {
   ];
 }
 
-export function drizzleLines(): readonly string[] {
+function transactionLines(): readonly string[] {
   return [
-    ...typeLines(),
-    ...driverLines(),
-    ...raceLines(),
-    ...callLines(),
     '/** Runs one body in one Drizzle transaction, or in a savepoint when it is nested. */',
-    "export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(",
+    "export function transaction<A, E, R extends DrizzleDeps<R['db']>>(",
     '  body: Op<A, E, R> & Idempotent,',
     "  ...synchronousDriverHasNoAsyncTransactions: TransactionAdmission<R['db']>",
-    '): NoInfer<Op<A, E | DatabaseFailure, R>>;',
+    '): DrizzleResult<A, E, R>;',
     '/** Runs one body once in one Drizzle transaction, or in a savepoint when it is nested. */',
-    "export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(",
+    "export function transaction<A, E, R extends DrizzleDeps<R['db']>>(",
     '  body: Op<A, E, R>,',
     '  options: TransactionWithoutRetry,',
     "  ...synchronousDriverHasNoAsyncTransactions: TransactionAdmission<R['db']>",
-    '): NoInfer<Op<A, E | DatabaseFailure, R>>;',
-    "export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(",
-    '  body: Op<A, E, R> & Partial<Idempotent>,',
+    '): DrizzleResult<A, E, R>;',
+    "export function transaction<A, E, R extends DrizzleDeps<R['db']>>(",
+    '  body: DrizzleBody<A, E, R>,',
     '  ...[options]: readonly TransactionWithoutRetry[]',
-    '): NoInfer<Op<A, E | DatabaseFailure, R>> {',
+    '): DrizzleResult<A, E, R> {',
+    '  return runTransaction<A, E, R>(',
+    '    async (run, parent, attempt) => runCall(body, run, attempt, { parent, raced: false }),',
+    '    (db) => {',
+    '      refuseDriver(db);',
+    '      const openedByApp = isTransactionHandle(db);',
+    '      const place = { parent: undefined, raced: !openedByApp };',
+    '      const mayRetry = options?.retryOnError !== false && body.idempotent === true;',
+    '      return {',
+    '        extraTries: mayRetry && !openedByApp ? database.times : 0,',
+    '        once: async (run, attempt) => runCall(body, run, attempt, place),',
+    '      };',
+    '    },',
+    '    (info) => database.policy(info),',
+    '  );',
+    '}',
+    '',
+  ];
+}
+
+export function drizzleLines(option: readonly string[]): readonly string[] {
+  return [
+    ...typeLines(),
+    ...option,
+    ...signatureTypeLines(),
+    ...driverLines(),
+    ...raceLines(),
+    ...callLines(),
+    ...transactionLines(),
   ];
 }

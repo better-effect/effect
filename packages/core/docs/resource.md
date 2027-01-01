@@ -10,7 +10,7 @@ export declare function resource<T, E, R>(acquire: Op<T, E, R>, release: (value:
 
 ## `Resource`
 
-No summary yet.
+A value that is released when its `await using` block ends.
 
 ```dts
 export interface Resource<T> extends AsyncDisposable {

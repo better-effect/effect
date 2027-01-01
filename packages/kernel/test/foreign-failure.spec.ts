@@ -41,7 +41,7 @@ function donor(leak: Leak, name = 'donor') {
 
 async function takeForeignFail(error: Gone) {
   const leak: Leak = {};
-  expect(await run(donor(leak))).toEqual({ kind: 'ok', value: 'donated' });
+  expect(await run(donor(leak))).toStrictEqual({ kind: 'ok', value: 'donated' });
   const taker = op<{ errors: Gone }>('taker')(async () => {
     leak.taken?.(error);
     return Promise.resolve('not reached');
@@ -102,7 +102,7 @@ describe('foreign failures', () => {
       ctx.fail(gone);
       return Promise.resolve('not reached');
     });
-    expect(await run(own)).toEqual({ kind: 'failure', error: gone });
+    expect(await run(own)).toStrictEqual({ kind: 'failure', error: gone });
   });
 
   it('[regression] the failure of a sub-op taken with use is a failure of the parent', async () => {
@@ -112,7 +112,7 @@ describe('foreign failures', () => {
       return Promise.resolve('not reached');
     });
     const parent = op<{ errors: Gone }>('parent')(async (ctx) => ctx.use(child));
-    expect(await run(parent)).toEqual({ kind: 'failure', error: gone });
+    expect(await run(parent)).toStrictEqual({ kind: 'failure', error: gone });
   });
 
   it('[regression] an earlier fail of the same run that is thrown again after a later one is still its failure', async () => {
@@ -123,7 +123,7 @@ describe('foreign failures', () => {
       caught(() => ctx.fail(second));
       return Promise.resolve(throwNow(earlier));
     });
-    expect(await run(twice)).toEqual({ kind: 'failure', error: first });
+    expect(await run(twice)).toStrictEqual({ kind: 'failure', error: first });
   });
 
   it('[regression] a body that swallows a fail and returns still ends with the last failure', async () => {
@@ -134,13 +134,13 @@ describe('foreign failures', () => {
       caught(() => ctx.fail(last));
       return Promise.resolve('returned');
     });
-    expect(await run(swallowing)).toEqual({ kind: 'failure', error: last });
+    expect(await run(swallowing)).toStrictEqual({ kind: 'failure', error: last });
   });
 
   it('[regression] a plain thrown value is a defect', async () => {
     const boom = new Error('boom');
     const plain = op('plain')(async () => Promise.reject(boom));
-    expect(await run(plain)).toEqual({ kind: 'defect', defect: boom });
+    expect(await run(plain)).toStrictEqual({ kind: 'defect', defect: boom });
   });
 
   it('[regression] a fail of this op that crosses a scope body is still its failure', async () => {
@@ -148,7 +148,7 @@ describe('foreign failures', () => {
     const parent = op<{ errors: Gone }>('parent')(async (ctx) =>
       ctx.use(scope<string>(async () => Promise.resolve(ctx.fail(gone)))),
     );
-    expect(await run(parent)).toEqual({ kind: 'failure', error: gone });
+    expect(await run(parent)).toStrictEqual({ kind: 'failure', error: gone });
   });
 
   it('[regression] an outer op that swallows the defect of its inner op still ends with its own failure', async () => {
@@ -158,6 +158,6 @@ describe('foreign failures', () => {
       await caughtPromise(ctx.use(inner));
       return 'returned';
     });
-    expect(await run(outer)).toEqual({ kind: 'failure', error: own });
+    expect(await run(outer)).toStrictEqual({ kind: 'failure', error: own });
   });
 });

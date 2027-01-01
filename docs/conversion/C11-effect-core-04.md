@@ -501,12 +501,12 @@ Package fate: see package summary
 | `Class` | const | `not-needed` | `type UserKey = { id: string }` (a type alias, no class) | C-07: no class-expression patterns |
 | `TaggedClass` | const | `not-needed` | `type UserKey = { kind: "user"; id: string }` |  |
 | `complete` | const | `package` | Return the answer from the loader: `return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id }))))` | One `Result` per key (contract in Q-C11-02) |
-| `completeEffect` | const | `package` | Inside the loader: `return use(allSettled(ids.map(loadOne), { concurrency: 8 }))` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
+| `completeEffect` | const | `package` | Inside the loader: `return run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal })` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
 | `fail` | const | `package` | `err(new NotFound({ id }))` at that key's position in the returned array |  |
 | `failCause` | const | `not-needed` | `throw new Error("loader bug")` inside the loader: a defect for every waiter (DL-27) | No Cause |
 | `succeed` | const | `package` | `ok(row)` at that key's position in the returned array |  |
 | `Entry` | interface | `not-needed` | Nothing to write; the loader sees keys, not pending-entry records | Internal bookkeeping of `batch` |
-| `makeEntry` | const | `not-needed` | Nothing to write; tests call the loader directly: `await run(loadUsers(["a", "b"]), fakeDeps)` |  |
+| `makeEntry` | const | `not-needed` | Nothing to write; tests run the op of the loader directly: `await run(loadUsersOp(["a", "b"]), fakeDeps)` |  |
 
 ## You already have this
 
@@ -526,15 +526,15 @@ A class hierarchy for describing a function call you have not made yet. DataLoad
 - `Request.TaggedClass` → `type UserKey = { kind: "user"; id: string }`
 - `Request.failCause` → `throw new Error("loader bug")` inside the loader: a defect for every waiter (DL-27)
 - `Request.Entry` → Nothing to write; the loader sees keys, not pending-entry records
-- `Request.makeEntry` → Nothing to write; tests call the loader directly: `await run(loadUsers(["a", "b"]), fakeDeps)`
+- `Request.makeEntry` → Nothing to write; tests run the op of the loader directly: `await run(loadUsersOp(["a", "b"]), fakeDeps)`
 
 ## Notes and gaps
 
 - G1 parity row "Request batching → `batch(loader)` (DataLoader semantics)". There is no request object: `const getUser = batch(loadUsers)` gives a function, and `await use(getUser(id))` is the request. Calls made in the same window are collected and handed to the loader once.
-- Completion functions disappear because the loader returns its answers instead of imperatively completing entries. Proposed contract (to confirm, Q-C11-02): the loader receives `readonly K[]` and returns an `Op` of one `Result<A, E>` per key in key order; a failed loader op fails every waiter with that error; a throw is a defect for every waiter (DL-27).
+- Completion functions disappear because the loader returns its answers instead of imperatively completing entries. The loader receives `(keys: readonly K[], { signal })` and returns a promise of one `Result<A, E>` per key in key order, or of one `Result` that wraps that array; a failed wrapping `Result` fails every waiter with that error; a throw is a defect for every waiter (DL-27).
 - Loaders that serve several kinds of query use a discriminated-union key (`{ kind: "user"; id: string } | { kind: "team"; id: string }`) and a `key` option that turns it into a string for de-duplication.
 - Q-C11-02 (open, recorded on RequestResolver): option names of `batch` (`key`, `maxBatch`, `windowMs`) and the per-key result contract.
-- Sketch (example only): `const getUser = batch((ids: readonly string[]) => op<{ errors: DbError; deps: { db: Db } }>('getUser')(async ({ deps, signal }) => { const rows = await deps.db.usersByIds(ids, signal); return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id })))); }));`
+- Sketch (example only): `const loadUsersOp = (ids: readonly string[]) => op<{ errors: DbError; deps: { db: Db } }>('loadUsers')(async ({ deps, signal }) => { const rows = await deps.db.usersByIds(ids, { signal }); return ids.map((id) => (rows.has(id) ? ok(rows.get(id)!) : err(new NotFound({ id })))); });` is the op, `const loadUsers: BatchLoader<string, User, NotFound | DbError> = (ids, { signal }) => run(loadUsersOp(ids), deps, { signal });` is the loader, then `const getUser = batch(loadUsers);`
 
 ---
 <!-- file: api/packages/effect/RequestResolver.md -->
@@ -551,24 +551,24 @@ Package fate: see package summary
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `RequestResolver` | interface | `package` | The loader passed to `batch`: `(keys: readonly K[], signal: AbortSignal) => Promise<Result<A, E>[]>`; an op-shaped loader is wrapped inside `wire`: `(keys, signal) => run(load(keys), deps, { signal })` (S-cache-15, S-cache-17, ⚑ D-49) | A function type, no resolver object |
+| `RequestResolver` | interface | `package` | The loader passed to `batch`: `(keys: readonly K[], context: BatchLoaderContext) => PromiseLike<BatchLoaderResult<A, E>>`; an op-shaped loader is wrapped inside `wire`: `(keys, { signal }) => run(load(keys), deps, { signal })`, or `(keys, context) => run(load(keys), deps, context)` to hand on the clock and the random source of the first caller too (S-cache-15, S-cache-17, ⚑ D-49) | A function type, no resolver object |
 | `RequestResolver` | namespace | `not-needed` | Nothing to write; the loader's type is its signature |  |
 | `isRequestResolver` | const | `not-needed` | `typeof loader === "function"` |  |
-| `makeWith` | const | `package` | `batch(loader, { key: (k) => k.id, maxBatch: 100, windowMs: 5 })` | Option names: Q-C11-02 |
+| `makeWith` | const | `package` | `batch(loader, { key: (k) => k.id, maxBatch: 100, window: 5 })` | Option names: Q-C11-02 |
 | `make` | const | `package` | `batch(loader)` |  |
-| `makeGrouped` | const | `package` | `batch((keys, signal) => run(all(Object.entries(Object.groupBy(keys, (k) => k.tenant)).map(([t, ks]) => loadTenant(t, ks!))), deps, { signal }))`, then flatten back into key order | Grouping is `Object.groupBy` inside the loader |
+| `makeGrouped` | const | `package` | `batch<Key, User, NotFound \| DbError>(async (keys, { signal }) => { const groups = [...Map.groupBy(keys, (k) => k.tenant)]; const r = await run(all(groups.map(([tenant, group]) => loadTenant(tenant, group))), deps, { signal }); if (r.kind !== 'ok') return r; const rows = new Map(groups.map(([tenant], i) => [tenant, new Map(r.value[i]!.map((row) => [row.id, row]))])); return keys.map(({ tenant, id }) => { const row = rows.get(tenant)?.get(id); return row === undefined ? err(new NotFound({ id })) : ok(row); }); })` | Grouping is `Map.groupBy` inside the loader; the last line puts the rows back into key order |
 | `fromFunction` | const | `package` | `batch(async (ids: readonly string[]) => ids.map((id) => ok(lookup(id))))` |  |
 | `fromFunctionBatched` | const | `package` | `batch(async (ids: readonly string[]) => lookupMany(ids).map(ok))` |  |
-| `fromEffect` | const | `package` | `batch((ids: readonly string[], signal) => run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal }))` | One op per key; `allSettled` is the existing proposal |
+| `fromEffect` | const | `package` | `batch((ids: readonly string[], { signal }) => run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal }))` | One op per key; `allSettled` is the existing proposal |
 | `fromEffectTagged` | const | `package` | `batch((keys: readonly Key[]) => …)` with `Object.groupBy(keys, (k) => k.kind)` and a `switch (kind)` per group | Discriminated-union keys |
-| `setDelayEffect` | const | `open` | Q-C11-02: custom batch scheduling beyond `windowMs`? Today: `batch(loader, { windowMs: 5 })` | DataLoader has `batchScheduleFn` for this |
-| `setDelay` | const | `package` | `batch(loader, { windowMs: 10 })` |  |
-| `around` | const | `platform` | `batch((ids) => op()(async ({ use }) => { const t0 = performance.now(); try { return await use(load(ids)); } finally { record(performance.now() - t0); } }))` | `try` / `finally` or `await using` inside the loader |
+| `setDelayEffect` | const | `open` | Q-C11-02: custom batch scheduling beyond `window`? Today: `batch(loader, { window: 5 })` | DataLoader has `batchScheduleFn` for this |
+| `setDelay` | const | `package` | `batch(loader, { window: 10 })` |  |
+| `around` | const | `platform` | `batch<string, User, NotFound \| DbError>(async (ids, { signal }) => { const t0 = performance.now(); try { return await run(load(ids), deps, { signal }); } finally { record(performance.now() - t0); } })` | `try` / `finally` or `await using` inside the loader |
 | `never` | const | `not-needed` | Test-only: a loader that waits for abort: `airlock({ classify })((signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))))`; or `Promise.withResolvers()` |  |
 | `batchN` | const | `package` | `batch(loader, { maxBatch: 50 })` |  |
 | `grouped` | const | `package` | `Object.groupBy(keys, (k) => k.region)` inside the loader, one call per group |  |
-| `race` | const | `core` | `batch((ids, signal) => run(race([fromPrimary(ids), fromReplica(ids)]), deps, { signal }))` | Core `race`; the loser is aborted through its signal |
-| `withSpan` | const | `package` | `batch((ids, signal) => run(traced("users.batch", loadUsers(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
+| `race` | const | `core` | `batch<string, User, NotFound \| DbError>((ids, { signal }) => run(race([fromPrimary(ids), fromReplica(ids)]), deps, { signal }))` | Core `race`; the loser is aborted through its signal |
+| `withSpan` | const | `package` | `batch<string, User, NotFound \| DbError>((ids, { signal }) => run(traced("users.batch", loadUsersOp(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
 | `asCache` | const | `package` | `const getUser = memo(batch(loadUsers), { key: (id: string) => id, ttl: () => 60_000, capacity: 1_000 })` | `@better-effect/cache` `memo` around the batched function |
 | `withCache` | const | `package` | `memo(batch(loadUsers), { key: (id: string) => id, ttl: () => Infinity, capacity: 1_000 })` |  |
 | `persisted` | const | `open` | Q-C11-03: does `memo` take a `store` port for a persistent backing? Today: read-through by hand in the loader: `const hit = await deps.store.get(id); if (hit) return ok(JSON.parse(hit))` | Persistence layer undecided |
@@ -585,7 +585,7 @@ Twenty-one ways to build the function DataLoader takes as its one constructor ar
 
 **The platform already does it** (`platform`, 1)
 
-- `RequestResolver.around` → `batch((ids) => op()(async ({ use }) => { const t0 = performance.now(); try { return await use(load(ids)); } finally { record(performance.now() - t0); } }))`
+- `RequestResolver.around` → `batch<string, User, NotFound | DbError>(async (ids, { signal }) => { const t0 = performance.now(); try { return await run(load(ids), deps, { signal }); } finally { record(performance.now() - t0); } })`
 
 ## Notes and gaps
 
@@ -820,7 +820,7 @@ Package fate: see package summary
 | `Schedule` | interface | `package` | `Policy` from `@better-effect/schedule`: `(info: { attempt; elapsed; error?; value? }) => number \| undefined` | Policy-as-function proposal (page batch) |
 | `InputMetadata` | interface | `package` | The `info` argument of a policy: `{ attempt, elapsed, error?, value? }` |  |
 | `Metadata` | interface | `package` | The same `info` argument; there is no separate output value |  |
-| `CurrentMetadata` | const | `not-needed` | `retry(op, { onAttempt: ({ kind, attempt }) => log.debug({ kind, attempt }) })` | No ambient reference; attempt info is passed to callbacks (N-C09-01) |
+| `CurrentMetadata` | const | `not-needed` | `retry(op, { times: 3, onAttempt: (event) => log.debug({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | No ambient reference; attempt info is passed to callbacks (N-C09-01) |
 | `Schedule` | namespace | `not-needed` | Nothing to write; `Policy` is one function type |  |
 | `Output` | type | `not-needed` | Nothing to write; a policy returns `number \| undefined` |  |
 | `Input` | type | `not-needed` | Nothing to write; the input is `info.error` / `info.value`, typed by `retry`'s op |  |
@@ -843,13 +843,13 @@ Package fate: see package summary
 | `exponential` | const | `package` | `retry(op, { times: 5, policy: exponential({ base: 100, factor: 2 }) })` | G2 RT-03; `max: 5` in older snippets meant a count: the count is `times`, the cap on one delay is `maxDelay` in ms (Q-API-schedule-02) |
 | `fibonacci` | const | `platform` | `const fib: Policy = ({ attempt }) => { let a = 1, b = 1; for (let n = 1; n < attempt; n++) [a, b] = [b, a + b]; return a * 100; }` combined with `times` | No built-in; five lines if you want it |
 | `fixed` | const | `platform` | `(i) => interval - (i.elapsed % interval)` | Fixed-rate ticks aligned to the start |
-| `map` | const | `not-needed` | `retry(op, { onAttempt: (e) => metrics.record(e) })` | Policies have no output to map; observe with `onAttempt` |
+| `map` | const | `not-needed` | `retry(op, { times: 3, onAttempt: (event) => metrics.record({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | Policies have no output to map; observe with `onAttempt` |
 | `modifyDelay` | const | `platform` | `(i) => { const d = base(i); return d === undefined ? d : Math.min(d, 10_000); }` |  |
 | `jittered` | const | `package` | `jitter(exponential({ base: 100 }))`; jitter is on by default (PT-20) |  |
 | `passthrough` | const | `not-needed` | Nothing to write; the value or error is already in `info.value` / `info.error` |  |
 | `recurs` | const | `package` | `retry(op, { times: 3 })` |  |
 | `spaced` | const | `package` | `retry(op, { times: 3, delay: 250 })` / `repeat(op, { delay: 5_000 })` | Fixed delay is opt-in (R3) |
-| `tap` | const | `package` | `retry(op, { onAttempt: (e) => log.warn(e) })` | `onAttempt` (N-C09-01) |
+| `tap` | const | `package` | `retry(op, { times: 3, onAttempt: (event) => log.warn({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | `onAttempt` (N-C09-01) |
 | `upTo` | const | `package` | `maxElapsed(exponential({ base: 100 }), 30_000)` |  |
 | `while` | re-export | `package` | `retry(op, { retryIf: (value) => value.status >= 502, retryOnError: "Throttled" })`; inside a policy: `(i) => (cond(i) ? 200 : undefined)` | B-01: value-based retry |
 | `windowed` | const | `platform` | `(i) => interval - (i.elapsed % interval)` | Sleep to the next window boundary |
@@ -864,13 +864,13 @@ A four-parameter algebra of time. In practice: "wait a bit longer each time, giv
 
 **The concept is gone; write this instead** (`not-needed`, 10)
 
-- `Schedule.CurrentMetadata` → `retry(op, { onAttempt: ({ kind, attempt }) => log.debug({ kind, attempt }) })`
+- `Schedule.CurrentMetadata` → `retry(op, { times: 3, onAttempt: (event) => log.debug({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })`
 - `Schedule.Schedule` (namespace) → Nothing to write; `Policy` is one function type
 - `Schedule.Output` → Nothing to write; a policy returns `number | undefined`
 - `Schedule.Input` → Nothing to write; the input is `info.error` / `info.value`, typed by `retry`'s op
 - `Schedule.Error` → Nothing to write; a policy is synchronous and cannot fail
 - `Schedule.Env` → Nothing to write; a policy has no deps (close over what it needs)
-- `Schedule.map` → `retry(op, { onAttempt: (e) => metrics.record(e) })`
+- `Schedule.map` → `retry(op, { times: 3, onAttempt: (event) => metrics.record({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })`
 - `Schedule.passthrough` → Nothing to write; the value or error is already in `info.value` / `info.error`
 - `Schedule.identity` → Nothing to write; `info.value` is the input
 - `Schedule.setInputType` → Q-P03-06 (generic `Policy<E, A>`). If yes: nothing to write, `info.value` / `info.error` are typed by the op given to `retry`. If no: `(info.error as RateLimited).retryAfterMs` inside the policy
@@ -896,7 +896,7 @@ A four-parameter algebra of time. In practice: "wait a bit longer each time, giv
 - G1 parity row "Schedule, retry, repeat" and gap B-01. The common cases are options: `retry(op, { times: 3, delay: 250 })`, `retry(op, { policy: exponential({ base: 100, max: 5 }) })`. The default policy is jittered exponential backoff (PT-20) and every retry is bounded (CC-06).
 - Reuses the page-batch proposal that a policy is a plain function: `type Policy = (info: { attempt: number; elapsed: number; error?: unknown; value?: unknown }) => number | undefined` (delay in ms; `undefined` stops). Upstream combinators (`modifyDelay`, `addDelay`, `min`, `max`, `concat`, `while`) are then ordinary expressions inside such a function, with no extra exports.
 - Detail to pin (not a new question; belongs to that proposal): whether `jitter` and `maxElapsed` wrap a policy (`jitter(exponential({ base: 100 }))`, used in the rows below) or are options next to it (`{ policy, jitter: true, maxElapsed: 30_000 }`).
-- A schedule's output value and input type have no counterpart: a policy only returns a delay. Observing attempts is the `onAttempt` callback (N-C09-01, shared by `retry` and `fallback`), and RT-03 gives one OTel span per attempt.
+- A schedule's output value and input type have no counterpart: a policy only returns a delay. Observing attempts is the `onAttempt` callback (N-C09-01, shared by `retry` and `fallback`), and RT-03 gives one OTel span per attempt. A `start` event carries only `kind` and `position`; each end event also carries `duration` in ms, so a callback narrows by `kind` before it reads it.
 - Unbounded: `repeat(op, { delay })` runs until its signal aborts, which is how polling loops end. `retry` has no unbounded form (CC-06).
 - Cron stays with Q-C08-08 (cron policy in `@better-effect/schedule`, or a cron library plus the platform scheduler).
 - Durations are milliseconds as `number` (Q-C08-06 covers whether other inputs are accepted).
@@ -4014,7 +4014,7 @@ Package fate: see package summary
 | `makeUnsafe` | const | `package` | `const sem = semaphore(5)` | No safe/unsafe pair: creating one is not an effect |
 | `isSemaphore` | const | `not-needed` | Nothing to check; you created it and its type says so |  |
 | `make` | const | `package` | `const sem = semaphore(5)` |  |
-| `resize` | const | `open` | Q-C11-06: `sem.resize(n)`? Today: capacity is fixed at `semaphore(n)` | Adaptive concurrency limits |
+| `resize` | const | `package` | `sem.resize(n)` | DL-172(3) |
 | `withPermits` | const | `package` | `using _p = await sem.acquire({ permits: 2, signal }); return await use(work);` |  |
 | `withPermitsTraced` | const | `package` | `traced("db.permit", acquire)` around the acquire only, then run the body outside that span | Span from `@better-effect/opentelemetry`; no separate traced variant (times only the queue wait; wrapping the body too would time the body as well) |
 | `withPermit` | const | `package` | `using _p = await sem.acquire({ signal }); return await use(work);` |  |
@@ -4043,7 +4043,7 @@ Fourteen exports, most of them different ways to remember calling `release`. `us
 - G1 parity row "Semaphore → `semaphore`" (`@better-effect/sync`, S4). Uses the shape assumed by the parallel batch (to confirm in the `@better-effect/sync` design): `semaphore(permits)` returns `{ acquire(opts?): Promise<Disposable>, tryAcquire(opts?): Disposable | undefined, available, capacity }` with `opts = { permits?, signal?, partition? }`.
 - A permit is released by disposal (CC-05), so `release` / `releaseAll` have no free-standing equivalent, and a permit cannot be released twice or forgotten on a failure path.
 - `acquire` rejects with the abort reason when `signal` fires while waiting (CC-02), which replaces interruption of a waiting fiber.
-- Q-C11-06 (open): does `semaphore` support changing capacity at run time (`sem.resize(n)`), as upstream does? Use case: adaptive concurrency limits. Without it, the limit is fixed at construction.
+- Q-C11-06 (decided: yes, DL-172(3)): `semaphore` changes its capacity at run time with `sem.resize(n)`, as upstream does. Use case: adaptive concurrency limits.
 - For "run at most n of these ops at once" without holding a handle, `all(ops, { concurrency: n })` in `@better-effect/core` is simpler.
 - Sketch (example only): `const db = semaphore(5); const guarded = op<{ deps: { db: Db } }>('guarded')(async ({ use, signal }) => { using _permit = await db.acquire({ signal }); return use(query); });`
 

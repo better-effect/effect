@@ -11,12 +11,13 @@ import type { StallConfig } from './stall-config.ts';
 import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
+import { HOUR_MS, MINUTE_MS } from './time-units.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { GateReuseConfig } from './gate-reuse-config.ts';
 import type { CommitAllowEntry } from './commit-allow-config.ts';
 import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
-import type { Command, HarnessID, JobName, WorkState } from './model.ts';
+import type { Command, HarnessID, JobName, JSONValue, WorkState } from './model.ts';
 import type { OrderSpeedConfig } from './order-speed-config.ts';
 import type { ProfilesConfig } from './profiles-config.ts';
 import type { SessionChecksConfig } from './session-check.ts';
@@ -256,8 +257,6 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     selfUpdateWaitMinutes: 10,
   }),
 });
-const MINUTE_MS = 60_000;
-const HOUR_MS = 3_600_000;
 
 export function gateTimesOf(tuning: RunnerTuning, gate: string): GateTimes {
   return Object.hasOwn(tuning.gates, gate)
@@ -295,6 +294,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly telemetryDoc: string;
   readonly processFolder: string;
   readonly processEntry: string;
+  readonly jobsFolder?: string;
   readonly worktreesFolder: string;
   readonly scratchFolder: string;
   readonly earlierScratchFolders: readonly string[];
@@ -313,6 +313,8 @@ export interface DirectorConfig extends RunnerTuning {
   readonly attemptsFolder: string;
   readonly questionQueue: number;
   readonly jobTasks: Readonly<Record<JobName, string>>;
+  readonly jobRights?: Readonly<Record<JobName, readonly string[]>>;
+  readonly jobOptions?: Readonly<Record<JobName, JSONValue>>;
   readonly selfPaths: readonly string[];
   readonly harnesses?: readonly HarnessID[];
   readonly heavyQueue: HeavyQueueConfig;

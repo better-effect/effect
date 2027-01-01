@@ -1,9 +1,5 @@
 import type { RuleID } from './entry-types.ts';
 
-/**
- * The mapping entry that each migration rule message belongs to.
- * @see https://better-effect.dev/api/lint/MESSAGE_KEYS
- */
 export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',
   'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
@@ -23,6 +19,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-run/autoRunSyncUnwrap': 'Effect.runSync',
   'migrate-run/fallbackRunSync': 'Effect.runSync',
   'migrate-run/fallbackRunFork': 'Effect.runFork',
+  'migrate-run/autoPluginTest': 'Effect.runPromise',
+  'migrate-run/autoPluginImport': 'Imports.add',
   'migrate-services/autoServiceInterface': 'Context.Service',
   'migrate-services/autoServiceDeps': 'Context.Service',
   'migrate-services/autoServiceImport': 'Context.Service',
@@ -37,12 +35,16 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-time/autoFakeClock': 'TestClock',
   'migrate-time/autoClockMover': 'TestClock',
   'migrate-time/autoNow': 'Clock.currentTimeMillis',
+  'migrate-time/autoRandom': 'Random.next',
+  'migrate-time/autoFakeRandom': 'Random.next',
   'migrate-time/autoDuration': 'Duration.millis',
   'migrate-combinators/autoFlip': 'Effect.flip',
   'migrate-combinators/autoShield': 'Effect.uninterruptible',
   'migrate-cache/autoMemo': 'Cache.makeWith',
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
+  'migrate-cache/autoBatch': 'RequestResolver.makeBatched',
+  'migrate-cache/autoBatchCall': 'Effect.request',
   'migrate-schema/autoAnnotate': 'Schema.annotate',
   'migrate-schema/autoMissingKey': 'Schema.annotateKey',
   'migrate-schema/autoSchemaType': 'Schema.Type',
@@ -56,16 +58,14 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-schema/autoFilterThrows': 'Checks.canThrow',
   'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
+  'migrate-schema/fallbackFilterAsyncOrGenerator': 'Checks.canThrow',
 });
 
-/**
- * The messages whose entry in `MESSAGE_KEYS` wins over the mapping entry of the call that they report.
- * @see https://better-effect.dev/api/lint/MESSAGE_KEY_WINS
- */
 export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-run/autoRunProvide',
   'migrate-run/autoRunFactoryDeps',
   'migrate-schema/autoFilterThrows',
   'migrate-schema/autoFilterCheckThrows',
   'migrate-schema/fallbackFilterThrows',
+  'migrate-schema/fallbackFilterAsyncOrGenerator',
 ]);

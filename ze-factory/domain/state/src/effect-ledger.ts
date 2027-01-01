@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { StateError } from '@better-effect/zf-model';
 import type { RunFolderPort } from '@better-effect/zf-ports';
 
@@ -45,9 +45,9 @@ function isPhase(phase: unknown): phase is LedgerEntry['phase'] {
 }
 
 function entryOf(line: string): LedgerEntry | undefined {
-  const parsed = parseJson(line);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { index, phase, kind, at, sig, bodySig } = parsed.value;
+  const parsed = recordOfJSON(line);
+  if (parsed === undefined) return undefined;
+  const { index, phase, kind, at, sig, bodySig } = parsed;
   if (typeof index !== 'number' || typeof kind !== 'string' || typeof at !== 'string') {
     return undefined;
   }
@@ -57,7 +57,7 @@ function entryOf(line: string): LedgerEntry | undefined {
     phase,
     kind,
     at,
-    receipt: receiptOf(parsed.value['receipt']),
+    receipt: receiptOf(parsed['receipt']),
     ...(typeof sig === 'string' ? { sig } : {}),
     ...(typeof bodySig === 'string' ? { bodySig } : {}),
   };

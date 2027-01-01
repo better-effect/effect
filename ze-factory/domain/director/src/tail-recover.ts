@@ -1,7 +1,7 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isBoolean, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { attempt, isUnsent, RUN_FILES, withBudget } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { parseMarker } from '@better-effect/zf-process-rules';
@@ -64,9 +64,8 @@ function factsIn(value: unknown): EndedFacts | undefined {
 }
 
 export function parseTailRecord(text: string): TailRecord | undefined {
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const row = parsed.value;
+  const row = recordOfJSON(text);
+  if (row === undefined) return undefined;
   const facts = factsIn(row['facts']);
   const made = row['made'];
   const noWrite = row['noWrite'];

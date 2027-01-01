@@ -1,7 +1,6 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { causeOf, panic } from '@better-effect/kernel';
 import { findBorder } from '../airlocks/border-search.ts';
-import { messagesOf } from '../catalogue.ts';
 import { AIRLOCK_DIRS_DESCRIPTION, isInBorder } from '../kit/airlock-border.ts';
 import {
   asNode,
@@ -13,6 +12,8 @@ import {
   parentOf,
 } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { replacesMember, writtenApartFromDeclaration } from '../kit/core-callee.ts';
+import type { ScopeVariable } from '../kit/core-callee.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { exportCallees } from '../kit/export-calls.ts';
@@ -36,6 +37,7 @@ export const THROWING_PLATFORM_CALLS: readonly string[] = Object.freeze([
   'decodeURIComponent',
   'fetch',
   'crypto.*',
+  'indexedDB.*',
 ]);
 
 const GLOBAL_NAMES: ReadonlySet<string> = new Set(
@@ -43,6 +45,8 @@ const GLOBAL_NAMES: ReadonlySet<string> = new Set(
 );
 
 const ROOT_NAMES: ReadonlySet<string> = new Set([...GLOBAL_NAMES, ...GLOBAL_HOLDERS]);
+
+const INJECTED_GLOBAL = 'indexedDB';
 
 const OUT_DOOR: ExportOrigin = Object.freeze({ name: 'unwrap', modules: Object.freeze([]) });
 
@@ -223,6 +227,11 @@ function aliasedCallee(
   return aliasedCallee(context, binding.value, new Set([...seen, binding.owner]));
 }
 
+function isUnreplacedParameter(variable: ScopeVariable | undefined): boolean {
+  if (variable?.defs.length !== 1 || variable.defs[0]?.type !== 'Parameter') return false;
+  return !writtenApartFromDeclaration(variable) && !replacesMember(variable, INJECTED_GLOBAL);
+}
+
 function createRule(): YagniRule {
   return defineYagniRule({
     name: RULE_NAME,
@@ -238,9 +247,7 @@ function createRule(): YagniRule {
       docs: {
         description: 'Report a border file with no library call, platform call or out door.',
       },
-      messages: messagesOf(RULE_NAME),
     },
-    defaultOptions: [DEFAULT_AIRLOCK_NEEDS_LIBRARY_CALL_OPTIONS],
     createOnce: (context) => {
       let belongsInBorder = false;
       let isOutDoor: (callee: unknown) => boolean = () => false;
@@ -257,6 +264,18 @@ function createRule(): YagniRule {
         CallExpression(node: Node): void {
           const callee = aliasedCallee(context, asRecord(node)['callee'], new Set());
           belongsInBorder ||= isOutDoor(callee);
+        },
+        MemberExpression(node: Node): void {
+          if (belongsInBorder) return;
+          const member = asRecord(node);
+          if (keyOf(member) !== INJECTED_GLOBAL) return;
+          const host = bareOf(member['object']);
+          if (host?.['type'] !== 'Identifier') return;
+          const variable = visibleVariable(scopeOf(context, host), String(host['name']));
+          if (!isUnreplacedParameter(variable)) return;
+          belongsInBorder = callForms({ node: member, global: INJECTED_GLOBAL }).some((call) =>
+            THROWING_PLATFORM_CALLS.includes(call),
+          );
         },
         'Program:exit'(program: Node): void {
           if (belongsInBorder) return;

@@ -1,4 +1,5 @@
 import { op, run } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
@@ -12,9 +13,9 @@ describe('schedule/retry', () => {
     const s = scripted(sequence([failWith(fail(1)), failWith(fail(2)), succeed(9)]));
     const outcome = await run(retry(s.op, { times: 2 }), {}, { clock });
     expect(s.runs()).toBe(3);
-    expect(outcome).toEqual({ kind: 'ok', value: 9 });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 9 });
     expect(clock.now()).toBe(0);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
   });
 
   it('[new] a retry that succeeds early does not use the rest of the budget', async () => {
@@ -29,14 +30,14 @@ describe('schedule/retry', () => {
     const s = scripted<never, Fail>((attempt) => failWith(fail(attempt)));
     const pending = run(retry(s.op, { times: 2, delay: 250 }), {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([250]);
+    expect(clock.pending()).toStrictEqual([250]);
     expect(s.runs()).toBe(1);
     await clock.advance(250);
     expect(s.runs()).toBe(2);
-    expect(clock.pending).toEqual([500]);
+    expect(clock.pending()).toStrictEqual([500]);
     await clock.advance(250);
     expect(s.runs()).toBe(3);
-    expect(await pending).toEqual({ kind: 'failure', error: fail(3) });
+    expect(await pending).toStrictEqual({ kind: 'failure', error: fail(3) });
   });
 
   it('[new] a failure carrying retryAfter sets the next wait', async () => {
@@ -44,13 +45,13 @@ describe('schedule/retry', () => {
     const s = scripted(sequence([failWith(throttled(1200)), succeed('through')]));
     const pending = run(retry(s.op, { times: 1, delay: 250 }), {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([1200]);
+    expect(clock.pending()).toStrictEqual([1200]);
     expect(s.runs()).toBe(1);
     await clock.advance(1199);
     expect(s.runs()).toBe(1);
     await clock.advance(1);
     expect(s.runs()).toBe(2);
-    expect(await pending).toEqual({ kind: 'ok', value: 'through' });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'through' });
 
     const firstWait = async (
       retryAfter: unknown,
@@ -63,16 +64,16 @@ describe('schedule/retry', () => {
       const target = scripted(sequence([failWith(throttled(retryAfter)), succeed('through')]));
       const work = run(retry(target.op, { times: 1, ...options }), {}, { clock: c });
       await flush();
-      const waits = [...c.pending];
+      const waits = c.pending();
       const runs = target.runs();
       await driven(c, work, 100_000);
       return { waits, runs };
     };
-    expect((await firstWait(1200.2, { delay: 250 })).waits).toEqual([1201]);
-    expect((await firstWait('soon', { delay: 250 })).waits).toEqual([250]);
-    expect((await firstWait(-5, { delay: 250 })).waits).toEqual([250]);
-    expect((await firstWait(Number.NaN, { delay: 250 })).waits).toEqual([250]);
-    expect(await firstWait(1200, {})).toEqual({ waits: [1200], runs: 1 });
+    expect((await firstWait(1200.2, { delay: 250 })).waits).toStrictEqual([1201]);
+    expect((await firstWait('soon', { delay: 250 })).waits).toStrictEqual([250]);
+    expect((await firstWait(-5, { delay: 250 })).waits).toStrictEqual([250]);
+    expect((await firstWait(Number.NaN, { delay: 250 })).waits).toStrictEqual([250]);
+    expect(await firstWait(1200, {})).toStrictEqual({ waits: [1200], runs: 1 });
   });
 
   it("[new] a policy's wait gives way to a longer retryAfter", async () => {
@@ -86,11 +87,11 @@ describe('schedule/retry', () => {
     );
     const pending = run(retry(s.op, { times: 2, policy: () => 100 }), {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([700]);
+    expect(clock.pending()).toStrictEqual([700]);
     await clock.advance(700);
-    expect(clock.pending).toEqual([800]);
+    expect(clock.pending()).toStrictEqual([800]);
     await clock.advance(100);
-    expect(await pending).toEqual({ kind: 'ok', value: 'through' });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'through' });
   });
 
   it('[new] every attempt runs a fresh body', async () => {
@@ -102,8 +103,8 @@ describe('schedule/retry', () => {
       return ctx.fail(fail(counter));
     });
     const outcome = await run(retry(fresh, { times: 2 }));
-    expect(seen).toEqual([1, 1, 1]);
-    expect(outcome).toEqual({ kind: 'failure', error: fail(1) });
+    expect(seen).toStrictEqual([1, 1, 1]);
+    expect(outcome).toStrictEqual({ kind: 'failure', error: fail(1) });
   });
 
   it('[new] the last ok value when retryIf still matches', async () => {
@@ -129,6 +130,17 @@ describe('schedule/retry', () => {
     expect(s.runs()).toBe(0);
   });
 
+  it('[RWT-01] [regression] an attempt that returns aborted is not retried when the caller did not abort', async () => {
+    let started = 0;
+    const quitting: Op<never> = async () => {
+      started += 1;
+      return Promise.resolve({ kind: 'aborted', reason: 'quit' });
+    };
+    const outcome = await run(retry(quitting, { times: 3 }));
+    expect(started).toBe(1);
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: 'quit' });
+  });
+
   it('[new] an aborted attempt is not retried', async () => {
     let stop = (): void => undefined;
     let started = 0;
@@ -144,6 +156,6 @@ describe('schedule/retry', () => {
     };
     const outcome = await pending.start();
     expect(started).toBe(1);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'stop' });
   });
 });

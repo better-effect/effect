@@ -219,7 +219,7 @@ Target: new better-effect page "Comparison: better-effect and Promise" (migratio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // Promise.all with typed failures and a shared abort
 const both = op<{ errors: NotFound; deps: { db: Db } }>('both')(async ({ use }) => {
   const [a, b] = await use(all([loadUser("a"), loadUser("b")], { concurrency: 2 }));
@@ -349,7 +349,7 @@ Target: section "First model call (upstream: LanguageModel service, Model, provi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const dadJoke = op<{ errors: AiFailure; deps: { model: LanguageModel } }>('dadJoke')(async ({ use }) => {
   const r = await use(generate({ prompt: "Tell me a dad joke" }));
   return r.text;
@@ -469,7 +469,7 @@ Target: section "Retries and fallback models (upstream: ExecutionPlan, Effect.wi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const primary = retry(withModel(openaiModel, dadJoke), { times: 3, delay: backoff(100), retryOnError: ["NetworkError"] });
 const secondary = retry(withModel(anthropicModel, dadJoke), { times: 2, delay: backoff(100), retryOnError: ["ProviderOutage"] });
 const resilient = fallback(primary, [secondary]);
@@ -537,7 +537,7 @@ Target: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" i
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const getDadJoke = toTool({
   description: "Search for a dad joke",
   inputSchema: z.object({ searchTerm: z.string() }),
@@ -595,7 +595,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), batc
 
 ## better-effect page outline
 
-- Loader: `(keys: K[], signal) => Promise<Map<K, V>>`
+- Loader: `(keys: readonly K[], { signal }) => Promise<Result<V, E>[]>`, one `Result` per key in key order
 - `const getUser = batch(loadUsers)`; calls in one tick coalesce
 - Disable: call the loader directly
 - Context: close over deps when building the loader
@@ -603,12 +603,13 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), batc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
-const users = batch<string, User>(async (ids, { signal }) => {
+```ts reference
+const users = batch<string, User, NotFound>(async (ids, { signal }) => {
   const rows = await deps.db.users.byIds(ids, { signal });
-  return new Map(rows.map((u) => [u.id, u]));
+  const byId = new Map(rows.map((u) => [u.id, u]));
+  return ids.map((id) => (byId.has(id) ? ok(byId.get(id)!) : err(new NotFound({ id }))));
 });
-const [a, b] = await use(all([users.get("1"), users.get("2")]));  // one query
+const [a, b] = await use(all([users("1"), users("2")]));  // one query
 ```
 
 ## Upstream APIs mentioned → better-effect
@@ -616,7 +617,7 @@ const [a, b] = await use(all([users.get("1"), users.get("2")]));  // one query
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | `Effect.withRequestBatching` | package | call the loader directly to skip batching |  |
-| `Effect.withRequestCache / withRequestCaching / Layer.setRequestCache` | package | `batch(loader, { cache: false })` or wrap in `memo` | open in v4 notes |
+| `Effect.withRequestCache / withRequestCaching / Layer.setRequestCache` | package | `batch(loader)` keeps no cache; wrap it in `memo` to add one | open in v4 notes |
 | `Request.makeCache` | package | `memo` options `{ capacity, ttl }` |  |
 | `RequestResolver.makeBatched` | package | `batch(loader)` | Q-C11-02 |
 | `RequestResolver.contextFromServices` | not-needed | close over `deps` |  |
@@ -624,9 +625,9 @@ const [a, b] = await use(all([users.get("1"), users.get("2")]));  // one query
 | `Effect.catchAll` | core | `recover(op, (e) => …)`; both outcomes at once: `settle(op)` | v4 name: catch; see "Errors" |
 | `Request.Request` | not-needed | No request object: `getUser(id)` where `const getUser = batch(loadUsers)` | The key is the request |
 | `Request.tagged` | not-needed | `get({ kind: "user", id })` with `type Key = { kind: "user"; id: string } \| { kind: "team"; id: string }` | A discriminated union replaces tagged requests |
-| `Request.completeEffect` | package | Inside the loader: `return use(allSettled(ids.map(loadOne), { concurrency: 8 }))` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
-| `RequestResolver.fromEffect` | package | `batch((ids: readonly string[]) => allSettled(ids.map(loadOne), { concurrency: 8 }))` | One op per key; `allSettled` is the existing proposal |
-| `Effect.request` | package | `const loadUser = batch(async (ids: string[]) => fetchUsers(ids)); await use(loadUser(id))` from `@better-effect/cache` | DataLoader semantics (G1 parity table) |
+| `Request.completeEffect` | package | Inside the loader: `return run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal })` | `allSettled` is the existing `@better-effect/core` proposal: one `Result` per input |
+| `RequestResolver.fromEffect` | package | `batch((ids: readonly string[], { signal }) => run(allSettled(ids.map(loadOne), { concurrency: 8 }), deps, { signal }))` | One op per key; `allSettled` is the existing proposal |
+| `Effect.request` | package | `const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache` | DataLoader semantics (G1 parity table) |
 | `Effect.forEach` | core | `await use(all(xs.map(f), { concurrency: 1 }))` (migration writes `concurrency: 1` where Effect had no option, DL-59); parallel: `await use(all(xs.map(f)))`; same as `for (const x of xs) await use(f(x))` when sequential | R3 mapping |
 | `Layer.effect` | package | `wire({ name: async (deps) => … })`; return a disposable for cleanup | Typed failure depends on Q-C09-04 |
 | `Data.TaggedError` | core | `class NotFound extends NamedError('NotFound')<{ id: string }> {}` | G1 parity table, R3 section 3 |
@@ -846,7 +847,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const UserId = z.uuid().brand<"UserId">();
 type UserId = z.output<typeof UserId>;
 const id = await use(decode(UserId)(input));   // Op<UserId, ParseError>
@@ -1078,7 +1079,7 @@ Target: better-effect page "Errors" (`recover`) plus better-effect page "Plain d
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 switch (shape.kind) {
   case "circle": return Math.PI * shape.radius ** 2;
   case "square": return shape.side ** 2;
@@ -1522,7 +1523,7 @@ Target: better-effect page "Configuration" (`@better-effect/config`). Reason: Sa
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Config = z.object({
   port: z.prefault(z.pipe(z.string(), z.transform(Number)), "3000"),
   dbUrl: z.string(),
@@ -2161,7 +2162,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Collecting
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const rs = await use(allSettled(items.map(check)));
 const errors = rs.filter((r) => r.kind !== 'ok').map((r) => r.error);
 if (errors.length) return fail(new Invalid({ errors }));
@@ -2272,7 +2273,7 @@ Target: better-effect page "Errors" (`@better-effect/core`). Reason: Same page a
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const withFallback = recover(fetchUser, {
   NotFound: () => guestUser,   // other tags stay in the error type
 });
@@ -2961,7 +2962,7 @@ Target: better-effect page "Installation and imports", section "Install and hell
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { op, run } from "@better-effect/core";
 const hello = op<{}>('hello')(async () => "hello");
 console.log(unwrap(await run(hello, {})));
@@ -3092,7 +3093,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), section "The o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const program = op<{ errors: NotFound; deps: { db: Db } }>('program')(async ({ use, fail, deps }) => {
   const user = await use(loadUser("1"));
   if (!user.active) return fail(new NotFound({ id: "1" }));
@@ -3416,7 +3417,7 @@ Target: better-effect page "Concurrency and cancellation" (`@better-effect/core`
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 await scope(async (group) => {
   for (let i = 0; i < 20; i++) group.spawn(work(i));
   const timer = setInterval(() => console.log("children:", s.size), 100);
@@ -3582,7 +3583,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const run = promisify(execFile);
@@ -3650,7 +3651,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const read = (path: string) => airlock({ classify: (cause) => new FsError({ path, cause }) })((signal) => readFile(path, { encoding: "utf8", signal }));
 ```
 
@@ -3757,7 +3758,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const memoryKeyValueStore = (): KeyValueStore => {
   const m = new Map<string, string>();
   return { get: async (k) => m.get(k), set: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); } };
@@ -4350,7 +4351,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const spaced = (ms: number) => () => ms;
 const exponential = (base: number) => ({ attempt }: { attempt: number }) => base * 2 ** (attempt - 1);
 ```
@@ -5283,7 +5284,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Person = z.object({ name: z.string().check(z.minLength(1)), age: z.optional(z.number()) });
 const person = await use(decode(Person)(input));   // Op<{ name: string; age?: number }, ParseError>
 ```

@@ -9,7 +9,7 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { ExecCall, FakeWorld } from './support/fake-ports.ts';
-import { hasFields, isStringList, readJson } from './support/json-read.ts';
+import { hasFields, isStringList, readJSON } from './support/json-read.ts';
 import type { Guarded } from './support/json-read.ts';
 import {
   OXFMT_WRAPPER,
@@ -52,6 +52,7 @@ function repairResult(
 function quietStages(log: string[]): Partial<UpgradeStages> {
   return {
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    appLayout: async () => Promise.resolve({ written: [], lines: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () =>
       Promise.resolve({ changes: [], installCode: undefined, installOutput: '', exitCode: 0 }),
@@ -143,7 +144,7 @@ const isNotes = hasFields({ notes: isStringList });
 function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isNotes> {
   const text = w.files.get(`${CWD}/${dir}/upgrade.json`);
   assert(text !== undefined, 'no upgrade.json written');
-  return readJson(text, isNotes, 'upgrade.json');
+  return readJSON(text, isNotes, 'upgrade.json');
 }
 
 function isPlainJSON(text: string | undefined): boolean {
@@ -164,7 +165,12 @@ describe('[upgrade-format] with fake ports', () => {
     const calls = formatterCalls(w);
     expect(calls[0]?.command).toBe(OXFMT);
     expect(sorted(calls[0]?.args ?? [])).toStrictEqual(
-      sorted([`${CWD}/src/index.ts`, `${CWD}/src/migrated/log.ts`, `${CWD}/src/repaired.ts`]),
+      sorted([
+        `${CWD}/src/index.ts`,
+        `${CWD}/src/migrated/log.ts`,
+        `${CWD}/src/policies.ts`,
+        `${CWD}/src/repaired.ts`,
+      ]),
     );
     expect(log.slice(log.indexOf('repair'), log.indexOf('check') + 1)).toStrictEqual([
       'repair',
@@ -232,7 +238,9 @@ describe('[upgrade-format] with fake ports', () => {
 
   it('[upgrade-format] formats only the report files when no stage changed a source file', async () => {
     const log: string[] = [];
-    const w = formatterWorld(log, ['oxfmt']);
+    const w = formatterWorld(log, ['oxfmt'], OK, {
+      [`${CWD}/src/policies.ts`]: 'export const mine = 1;\n',
+    });
     expect(
       await valueOfOp(upgrade({ ...FAKE_BASE, stages: reportingStages(log, NO_CHANGES) }, w.ports)),
     ).toBe(0);

@@ -1,6 +1,6 @@
 # HandlerReturn
 
-No summary yet.
+The union of the values that the handlers of `recover` return.
 
 ```dts
 export type HandlerReturn<H> = {

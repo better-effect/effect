@@ -86,7 +86,7 @@ A second implementation of the client half of a protocol whose reference client 
 
 Type-checked against `@modelcontextprotocol/client@2.4.0`.
 
-```ts
+```ts reference
 import { Client, ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import type { CallToolResult } from '@modelcontextprotocol/client';
 

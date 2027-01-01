@@ -47,6 +47,7 @@ import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { fakeTelemetry } from '@better-effect/zf-director/testkit';
 import { memoryLanes } from '@better-effect/zf-heavy-queue';
+import { JOBS } from '@better-effect/zf-registry';
 
 export const WORK_MS = 20_000;
 const FLUSHES = 6;
@@ -68,6 +69,7 @@ export interface WorldOptions {
   readonly proof?: boolean;
   readonly seed?: Pick<TrackerSeed, 'comments' | 'refs'>;
   readonly ghCalls?: () => number;
+  readonly jobPlugins?: LoopDeps['jobPlugins'];
 }
 
 export interface World {
@@ -332,6 +334,7 @@ export function e2eWorld(options: WorldOptions): World {
     host: { pid: FAKE_PID, hostName: 'mbp', userHome: '/home/octo' },
     env: {},
     harnesses: fakeHarnesses({}),
+    jobPlugins: options.jobPlugins ?? JOBS,
     steps: stepsOf,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
     core: (): SessionHost => core,

@@ -1,6 +1,6 @@
 # OpContext
 
-No summary yet.
+The argument of an op body: its deps, its signal, and the functions to use other ops and to fail.
 
 ```dts
 export interface OpContext<E, R> {

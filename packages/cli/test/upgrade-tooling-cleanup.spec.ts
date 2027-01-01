@@ -1,12 +1,12 @@
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
-import type { DependencyOutcome } from '../src/deps.ts';
+import type { DependencyOutcome } from '../src/deps-types.ts';
 import type { Exec, Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
-import type { ReportParts } from '../src/report.ts';
+import type { ReportParts } from '../src/report-model.ts';
 import type { ToolingChange } from '../src/types.ts';
-import { isManifest, readJson } from './support/json-read.ts';
+import { isManifest, readJSON } from './support/json-read.ts';
 import { containing } from './support/matchers.ts';
 import {
   cleanupProjects,
@@ -50,7 +50,7 @@ async function upgradeDeps(
 
 async function scriptsOf(dir: string): Promise<Record<string, string> | undefined> {
   const text = await readFileText(dir, 'package.json');
-  return readJson(text, isManifest, 'package.json').scripts;
+  return readJSON(text, isManifest, 'package.json').scripts;
 }
 
 const toolingOf = (outcome: DependencyOutcome): readonly ToolingChange[] => outcome.tooling ?? [];

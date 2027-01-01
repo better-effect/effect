@@ -20,6 +20,7 @@ import { asResult } from '@better-effect/kernel';
 import { causeOf } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
+import { DEFAULT_ABANDON_ON_ABORT } from '@better-effect/kernel';
 import { DEFAULT_ATTEMPT } from '@better-effect/kernel';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { DEFAULT_DETACH_GRACE } from '@better-effect/kernel';
@@ -39,10 +40,12 @@ import { Handlers } from '@better-effect/kernel';
 import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
+import { KeyValueStore } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
 import { MainContext } from '@better-effect/kernel';
 import { MainOptions } from '@better-effect/kernel';
 import { MainSignal } from '@better-effect/kernel';
+import { markTraceId } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
 import { NamedError } from '@better-effect/kernel';
 import { NamedErrorConstructor } from '@better-effect/kernel';
@@ -147,6 +150,8 @@ export const cryptoIds: IdSource;
 
 export { DEFAULT_ABANDON_AFTER }
 
+export { DEFAULT_ABANDON_ON_ABORT }
+
 export { DEFAULT_ATTEMPT }
 
 export { DEFAULT_CLOCK }
@@ -208,6 +213,8 @@ export { Intersect }
 
 export { isTransient }
 
+export { KeyValueStore }
+
 export { MainArgs }
 
 export { MainContext }
@@ -221,6 +228,8 @@ export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op
 
 // @public
 export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): NoInfer<Op<A, E2, R>>;
+
+export { markTraceId }
 
 export { MemberOf }
 

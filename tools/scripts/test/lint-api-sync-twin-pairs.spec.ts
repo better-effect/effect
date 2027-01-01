@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { ApiFinding } from '../lint-api.ts';
+import type { ApiFinding } from '../lint-api-types.ts';
 import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
-import { VOCABULARY_FILE, parseVocabulary } from '../vocabulary-check.ts';
+import { VOCABULARY_FILE } from '../vocabulary-model.ts';
+import { parseVocabulary } from '../vocabulary-parse.ts';
 import {
   createFixtureRoot,
   removeFixtureRoots,

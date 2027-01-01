@@ -1,6 +1,6 @@
 # Handlers
 
-No summary yet.
+The handlers of `recover`: one optional function for each error name.
 
 ```dts
 export type Handlers<E> = {

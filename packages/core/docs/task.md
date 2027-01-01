@@ -1,6 +1,6 @@
 # Task
 
-No summary yet.
+A child that a scope started: the promise of its result and a function that aborts it.
 
 ```dts
 export interface Task<A, E> {

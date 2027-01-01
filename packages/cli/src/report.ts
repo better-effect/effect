@@ -13,6 +13,7 @@ import {
   UNKNOWN_GROUP,
   compare,
 } from './report-model.ts';
+import { bundleSizeLines } from './report-workers.ts';
 import type {
   Confidence,
   FileRecord,
@@ -23,20 +24,7 @@ import type {
   SiteRecord,
 } from './report-model.ts';
 import type { ToolingChange } from './types.ts';
-
-export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
-export type {
-  Confidence,
-  DependencyRecord,
-  FileRecord,
-  MappingRow,
-  MigrationReport,
-  ReportParts,
-  SiteInput,
-  SiteOutcome,
-  SiteRecord,
-  TargetKind,
-} from './report-model.ts';
+import { projectBenchLines } from './report-project-benches.ts';
 
 const firstDifference = (...orders: readonly number[]): number =>
   orders.find((order) => order !== 0) ?? 0;
@@ -87,6 +75,15 @@ function siteProblems(
   return problems;
 }
 
+function callsBeforeOf(entry: ReportParts['files'][number] | undefined): Partial<FileRecord> {
+  const count = entry?.idempotentCallsBefore;
+  const missing = entry?.missingOptionsBefore;
+  return {
+    ...(count === undefined ? {} : { idempotentCallsBefore: count }),
+    ...(missing === undefined ? {} : { missingOptionsBefore: missing }),
+  };
+}
+
 function fileRecords(
   scanned: ReportParts['files'],
   byFile: ReadonlyMap<string, SiteRecord[]>,
@@ -100,6 +97,7 @@ function fileRecords(
     changed: (hashes.get(file)?.sha256Before ?? '') !== (hashes.get(file)?.sha256After ?? ''),
     sha256Before: hashes.get(file)?.sha256Before ?? '',
     sha256After: hashes.get(file)?.sha256After ?? '',
+    ...callsBeforeOf(hashes.get(file)),
     sites: byFile.get(file) ?? [],
   }));
 }
@@ -236,6 +234,7 @@ function summaryLines(report: MigrationReport): string[] {
     ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',
+    ...bundleSizeLines(report.harness),
   ];
 }
 
@@ -260,22 +259,28 @@ function toolingLines(tooling: readonly ToolingChange[]): string[] {
 function dependencyLines({ dependencies }: MigrationReport): string[] {
   const kept = dependencies.kept ?? [];
   const moved = dependencies.moved ?? [];
+  const byo = (dependencies.byo ?? []).map(
+    ({ area, name, version }) => `${area} ${name} ${version}`,
+  );
   return [
     '## Dependencies',
     `Added: ${listOrDash(dependencies.added.map((dep) => `${dep.name} ${dep.version}`))}`,
     `Removed: ${listOrDash(dependencies.removed.map((dep) => `${dep.name} ${dep.version}`))}`,
     ...moved.map((dep) => `Moved: ${dep.name} ${dep.from} → ${dep.to}`),
     ...(kept.length === 0 ? [] : [`Kept (still imported): ${kept.join(', ')}`]),
+    ...(byo.length === 0 ? [] : [`Bring your own: ${byo.join(', ')}`]),
     ...toolingLines(dependencies.tooling ?? []),
     '',
   ];
 }
 
 function generatedLines({ generated }: MigrationReport): string[] {
+  const { policies } = generated;
   return [
     '## Generated',
     `Airlocks: ${listOrDash(generated.airlocks)}`,
     `Helpers: ${listOrDash(generated.helpers)}`,
+    ...(policies === undefined ? [] : [`Policies: ${policies}`]),
     '',
   ];
 }
@@ -335,6 +340,7 @@ export function renderMarkdown(report: MigrationReport): string {
   return [
     ...summaryLines(report),
     ...benchmarkLines(report.harness),
+    ...projectBenchLines(report.harness),
     ...dependencyLines(report),
     ...generatedLines(report),
     ...fileLines(report),

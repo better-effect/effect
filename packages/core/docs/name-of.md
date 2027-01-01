@@ -1,6 +1,6 @@
 # NameOf
 
-No summary yet.
+The literal `name` type of an error type.
 
 ```dts
 export type NameOf<E> = E extends {

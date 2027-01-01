@@ -287,10 +287,10 @@ describe('lint hosts', () => {
   }
 
   it('[LH-1792-1] [regression] a rethrow in catch without the cause is reported by eslint', async () => {
-    expect(await causeFindings(rethrowText(''))).toEqual([CAUSE_RULE]);
+    expect(await causeFindings(rethrowText(''))).toStrictEqual([CAUSE_RULE]);
   });
 
   it('[LH-1792-4] [regression] a rethrow in catch with the cause is not reported', async () => {
-    expect(await causeFindings(rethrowText(', { cause: error }'))).toEqual([]);
+    expect(await causeFindings(rethrowText(', { cause: error }'))).toStrictEqual([]);
   });
 });

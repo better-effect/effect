@@ -8,7 +8,9 @@ import type { FormatIssuesOptions, Issue } from './types.ts';
 export class ParseError extends NamedError('ParseError')<{
   readonly issues: readonly Issue[];
   readonly message: string;
-}> {}
+}> {
+  declare readonly input: unknown;
+}
 
 const MAX_SHOWN = 80;
 const UNREADABLE = '<unreadable>';
@@ -31,13 +33,14 @@ function found(
 ): { readonly text: string } | undefined {
   let current: unknown = input;
   for (const key of path) {
-    if (typeof current !== 'object' || current === null || !Object.hasOwn(current, key)) {
-      return undefined;
-    }
+    if (typeof current !== 'object' || current === null) return undefined;
     const holder = current;
-    const step = settleSync<unknown>(() => Reflect.get(holder, key));
+    const step = settleSync((): { readonly value: unknown } | undefined =>
+      Object.hasOwn(holder, key) ? { value: Reflect.get(holder, key) } : undefined,
+    );
     if (step.kind !== 'ok') return { text: UNREADABLE };
-    current = step.value;
+    if (step.value === undefined) return undefined;
+    current = step.value.value;
   }
   return { text: show(current) };
 }

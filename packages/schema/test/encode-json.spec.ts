@@ -3,7 +3,8 @@ import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { codec, encode, encodeJSON, ParseError } from '../src/index.ts';
 import { expectType } from './support/expect-type.ts';
-import { defectOf, failureOf, throwNow, valueOf } from '../../kernel/test/support/ops.ts';
+import { defectOf, throwNow } from '../../kernel/test/support/ops.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 import { validator } from './support/validators.ts';
 import { CODEC_FAULT, Event, FaultyCodec } from './airlocks/zod-fixtures.ts';
 
@@ -24,17 +25,17 @@ describe('schema/encodeJSON', () => {
   it('[EJ-01] a zod codec value becomes the JSON text of its encoded form @DL-455', async () => {
     const written = encodeJSON(Event)({ at: new Date(0), tags: ['a'] });
     expectType<Op<string, ParseError>>()(written);
-    expect(valueOf(await run(written))).toBe('{"at":"1970-01-01T00:00:00.000Z","tags":["a"]}');
+    expect(assertOk(await run(written))).toBe('{"at":"1970-01-01T00:00:00.000Z","tags":["a"]}');
   });
 
   it('[EJ-02] a value the encoder reports as invalid fails with the ParseError of encode @DL-455', async () => {
     const wrong: unknown = { at: 'not a date', tags: ['a'] };
     // @ts-expect-error -- a value of the wrong shape, on purpose
-    const expected = failureOf(await run(encode(Event)(wrong)));
+    const expected = assertFailure(await run(encode(Event)(wrong)));
     // @ts-expect-error -- a value of the wrong shape, on purpose
-    const failure = failureOf(await run(encodeJSON(Event)(wrong)));
+    const failure = assertFailure(await run(encodeJSON(Event)(wrong)));
     expect(failure).toBeInstanceOf(ParseError);
-    expect(failure.issues).toEqual(expected.issues);
+    expect(failure.issues).toStrictEqual(expected.issues);
     expect(failure.message).toBe(expected.message);
   });
 
@@ -47,17 +48,17 @@ describe('schema/encodeJSON', () => {
     const cycle: Record<string, unknown> = {};
     cycle['self'] = cycle;
     for (const encoded of [cycle, { count: BigInt(1) }]) {
-      const failure = failureOf(await run(encodingTo(encoded)));
+      const failure = assertFailure(await run(encodingTo(encoded)));
       expect(failure).toBeInstanceOf(ParseError);
-      expect(failure.issues).toEqual([{ message: UNSERIALIZABLE_MESSAGE, path: [] }]);
+      expect(failure.issues).toStrictEqual([{ message: UNSERIALIZABLE_MESSAGE, path: [] }]);
     }
   });
 
   it('[EJ-05] an encoded value with no JSON form fails and does not succeed with undefined @DL-455', async () => {
     for (const encoded of [undefined, () => 1, Symbol('encoded')]) {
-      const failure = failureOf(await run(encodingTo(encoded)));
+      const failure = assertFailure(await run(encodingTo(encoded)));
       expect(failure).toBeInstanceOf(ParseError);
-      expect(failure.issues).toEqual([{ message: NO_JSON_FORM_MESSAGE, path: [] }]);
+      expect(failure.issues).toStrictEqual([{ message: NO_JSON_FORM_MESSAGE, path: [] }]);
     }
   });
 
@@ -86,13 +87,13 @@ describe('schema/encodeJSON', () => {
 
   it('[EJ-10] a toJSON that throws a TypeError fails with the unserializable issue @DL-455', async () => {
     const fault = new TypeError('cannot be written');
-    const failure = failureOf(await run(encodingTo({ toJSON: () => throwNow(fault) })));
+    const failure = assertFailure(await run(encodingTo({ toJSON: () => throwNow(fault) })));
     expect(failure).toBeInstanceOf(ParseError);
-    expect(failure.issues).toEqual([{ message: UNSERIALIZABLE_MESSAGE, path: [] }]);
+    expect(failure.issues).toStrictEqual([{ message: UNSERIALIZABLE_MESSAGE, path: [] }]);
   });
 
   it('[EJ-11] [regression] encode still returns the encoded object and not text @DL-455', async () => {
     const outcome = await run(encode(Event)({ at: new Date(0), tags: ['a'] }));
-    expect(valueOf(outcome)).toEqual({ at: '1970-01-01T00:00:00.000Z', tags: ['a'] });
+    expect(assertOk(outcome)).toStrictEqual({ at: '1970-01-01T00:00:00.000Z', tags: ['a'] });
   });
 });

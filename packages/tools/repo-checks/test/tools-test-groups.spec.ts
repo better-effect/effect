@@ -22,6 +22,7 @@ const PICK_SUITES: readonly string[] = [
   'limits-file',
   'main-entry',
   'model-family',
+  'person-built',
   'pick',
   'pick-access',
   'pick-approved',
@@ -42,10 +43,12 @@ const PICK_SUITES: readonly string[] = [
   'pick-verdicts',
   'pick-warm',
   'pickable-in',
+  'pull-link',
   'workflows',
 ];
 const PROCESS_DOCS_SUITES: readonly string[] = [
   'form-checks',
+  'layout',
   'm2',
   'process-doc',
   'process-trace',

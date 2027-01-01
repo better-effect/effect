@@ -55,6 +55,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unfiltered-retry',
   'no-undeclared-use',
   'no-unmapped-failure',
+  'no-error-reporting-fields',
   'no-unused-deps',
   'no-use-in-stream-callback',
   'bound-hard-deadlines',
@@ -62,13 +63,18 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-duplicate-error-name',
   'unwrap-at-edges',
   'transient-flag',
+  'no-zod-classic-in-mini',
+  'prefer-zod-mini',
 ];
+
+export const RECOMMENDED_NOT_MIGRATE: readonly string[] = ['prefer-zod-mini'];
 
 export const RECOMMENDED_WARN: readonly string[] = [
   'check-signal-in-loops',
   'fallible-returns-result',
   'no-ambient-clock',
   'no-ambient-deps',
+  'no-error-reporting-fields',
   'no-escaping-lease-value',
   'no-handle-in-op-body',
   'no-ignored-outcome',
@@ -85,6 +91,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
   'no-unfiltered-retry',
   'no-unused-deps',
   'no-use-in-stream-callback',
+  'prefer-zod-mini',
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
@@ -92,6 +99,8 @@ export const STRICT_EXTRA: readonly string[] = [
   'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
+  'no-manual-cause',
+  'no-race-with-sleep',
   'no-tag-on-data',
   'no-unbounded-capacity',
   'no-unlisted-secret',
@@ -128,12 +137,15 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
+  'no-settled-as-catch',
   'no-unwrap-as-throw',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',
   'no-ok-flag-union',
   'no-repo-paths',
+  'no-generic-airlock',
+  'no-unchecked-path',
   'airlock-needs-library-call',
 ];
 
@@ -160,6 +172,6 @@ export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();
 }
 
-export function plainIds(rulesOfPreset: PresetRules): string[] {
+export function plainIDs(rulesOfPreset: PresetRules): string[] {
   return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
 }

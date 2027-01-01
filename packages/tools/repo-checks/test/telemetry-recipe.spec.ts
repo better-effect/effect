@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { parseJsonObject, pathExists, readText } from '../../../kernel/test/support/files.ts';
-import type { JsonObject } from '../../../kernel/test/support/files.ts';
+import { parseJSONObject, pathExists, readText } from '../../../kernel/test/support/files.ts';
+import type { JSONObject } from '../../../kernel/test/support/files.ts';
 import { runNode } from '../../../kernel/test/support/node-child.ts';
 import type { NodeChild } from '../../../kernel/test/support/node-child.ts';
 import {
@@ -15,6 +15,8 @@ import type {
   ScratchCompile,
   ScratchProject,
 } from '../../../kernel/test/support/scratch-compile.ts';
+import { samplesOfPage } from '../../doc-samples/test/support/doc-sample-guide.ts';
+import { CHECK_TIMEOUT_MS, checkedSamples } from './support/checked-samples.ts';
 import { SCAN_ROOT, sourceFiles } from './support/source-scan.ts';
 
 const CORE_DIR = path.join(SCAN_ROOT, 'packages/core');
@@ -34,6 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
 const TYPE_PROBE = `
 import { op as probeOp } from '@better-effect/core';
 import type { Deps, ErrorOf, ValueOf } from '@better-effect/core';
+import type { Equal as ProbeSame } from '../../../kernel/test/support/expect-type.ts';
 
 type ProbeAttribute = string | number | boolean | (string | null | undefined)[];
 interface ProbeAttributes {
@@ -45,8 +48,6 @@ interface ProbeCounter {
 interface ProbeHistogram {
   record(value: number, attributes?: ProbeAttributes, context?: object): void;
 }
-type ProbeSame<X, Y> =
-  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 type ProbeExpected = [{ id: string }, 'missing', { readonly db: string }];
 
 const probeFind = probeOp<{ errors: 'missing'; deps: { readonly db: string } }>('probeFind')(
@@ -122,10 +123,10 @@ function runSample(source: string): NodeChild {
   }
 }
 
-function observe(probe: string): JsonObject {
+function observe(probe: string): JSONObject {
   const child = runSample([sampleOfPage(), PROBE_SETUP, probe].join('\n'));
   expect(child.status, child.stderr).toBe(0);
-  return parseJsonObject(child.stdout.trim().split('\n').at(-1) ?? '');
+  return parseJSONObject(child.stdout.trim().split('\n').at(-1) ?? '');
 }
 
 function exportedNames(source: string): readonly string[] {
@@ -369,4 +370,14 @@ probeShow({
     expect(exported).toContainEqual({ file: 'packages/kernel/src/outcome.ts', name: 'settle' });
     expect(exported.filter(({ name }) => HELPERS.includes(name))).toStrictEqual([]);
   });
+
+  it(
+    '[TMY-5530-1] the sample compiles with the built packages and passes both lint hosts of the repository',
+    () => {
+      const { samples } = samplesOfPage(PAGE_PATH, readText(PAGE_PATH));
+      expect(samples).toHaveLength(1);
+      expect(checkedSamples(samples)).toStrictEqual({ typeErrors: '', findings: [] });
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });

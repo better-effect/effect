@@ -1,7 +1,7 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect } from '@better-effect/zf-model';
-import { readLedger } from '../src/effects.ts';
+import { readLedger } from '../src/ledger-safe.ts';
 import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { BenchSeed } from '../src/testkit/effects-bench.ts';
 import { samplePull } from '@better-effect/zf-testkit';
@@ -17,7 +17,7 @@ function converts(bench: ReturnType<typeof seedBench>): number {
   return bench.tracker.calls.filter((call) => call.method === 'convertToDraft').length;
 }
 
-describe('convert-pr-to-draft effect: unit tests generated from this BDD description: Given a red or green run with a PR, When the result asks to convert the PR to draft, Then the runner converts a ready PR, counts a draft PR as done with no write, refuses an item with no open PR, and carries a GitHub error to the end of the effect', () => {
+describe('the effect that converts a PR to draft', () => {
   it('[EFCD-01] a ready PR becomes a draft and the effect is done (valid)', async () => {
     const bench = seedBench(seedOf());
     const end = await runBench(bench);

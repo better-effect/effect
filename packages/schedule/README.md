@@ -1,6 +1,6 @@
 # @better-effect/schedule
 
-Retry policies for @better-effect/core ops.
+Retry and circuit breaker policies for @better-effect/core ops.
 
 `retry(op, options)` runs an op again after a failure. It does not wait between tries unless you give a `delay` or a `policy`, or the failure carries a `retryAfter` hint.
 
@@ -14,11 +14,19 @@ const patient = retry(load, { times: 3, policy: jitter(exponential({ base: 100 }
 
 `load` is your op. It runs again at most 3 times. The longest waits are 100, 200 and 400 ms, and each real wait is a random part of that.
 
+## Circuit breaker
+
+`breaker(options)(op)` stops calling an op that keeps failing, and rejects with `CircuitOpen` while it is open.
+
+A breaker over a shared store has no compare-and-set: two servers can race, which costs one more trial or one lost count, or drops a newer record at the end of an outage.
+A store that fails or takes more than 1000 ms is replaced by memory counters of this server until it takes a write again.
+A store that gave no answer in that time is asked again only after 5000 ms, and the calls in between do not wait for it.
+
 ## Entry points
 
-| Import path               | Contents                                                                                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@better-effect/schedule` | `retry`, `exponential`, `jitter`, `maxElapsed`, `DEFAULT_RETRY_AFTER`, `DEFAULT_EXPONENTIAL_FACTOR`, `DEFAULT_EXPONENTIAL_MAX_DELAY` and the types |
+| Import path               | Contents                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@better-effect/schedule` | `retry`, `breaker`, `BREAKER_DEFAULTS`, `CircuitOpen`, `exponential`, `jitter`, `maxElapsed`, `DEFAULT_RETRY_AFTER`, `DEFAULT_EXPONENTIAL_FACTOR`, `DEFAULT_EXPONENTIAL_MAX_DELAY` and the types |
 
 - `exponential({ base, factor, maxDelay })` waits `base` ms first and multiplies the wait by `factor` at each attempt, up to `maxDelay`. It never stops by itself, so bound the retry with `times` or `maxElapsed`.
 - `jitter(policy)` turns each wait into a random whole number of milliseconds from 0 up to that wait (full jitter).

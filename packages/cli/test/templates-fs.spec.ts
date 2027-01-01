@@ -15,6 +15,7 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
+import { policyFiles } from './support/policies.ts';
 
 const NO_TYPES = '"types":[]';
 const NODE_TYPES = '"types":["node"]';
@@ -220,7 +221,11 @@ function containing(shape: object): unknown {
 const modeIt = it.skipIf(RUNS_AS_ROOT);
 
 async function nodeProject(files: Readonly<Record<string, string>>): Promise<string> {
-  const dir = await makeProject({ ...files, 'package.json': '{"type":"module"}' });
+  const dir = await makeProject({
+    ...policyFiles(),
+    ...files,
+    'package.json': '{"type":"module"}',
+  });
   await writeTree(dir, { 'tsconfig.json': FIXTURE_TSCONFIG.replace(NO_TYPES, NODE_TYPES) });
   await linkWorkspace(dir, ['core']);
   await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
@@ -316,7 +321,8 @@ describe('the file-system recipe airlocks/fs.ts', () => {
       .map((match) => match[1] ?? '')
       .toSorted();
     expect([...new Set(imported)]).toStrictEqual([
-      '@better-effect/kit',
+      '../src/policies.ts',
+      '@better-effect/kit/core',
       'node:fs/promises',
       'node:path',
     ]);

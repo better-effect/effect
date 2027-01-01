@@ -3,7 +3,7 @@ import { asNode, asRecord, isHostNode, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { pipeUseOf } from '../migrate-pipe.ts';
+import { isReportedPipe } from '../migrate-pipe.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
 import type { GuideAnchor, MappingEntry } from '../../mapping/entry-types.ts';
 import {
@@ -46,10 +46,15 @@ const MODULE_MEMBER_MESSAGES: ReadonlyMap<string, string> = new Map([
   ['ManagedRuntime', 'fallbackManagedRuntime'],
 ]);
 
-const READ_BY_GENERATOR = 'Clock.currentTimeMillis';
+const READ_BY_GENERATOR: ReadonlySet<string> = new Set([
+  'Clock.currentTimeMillis',
+  'Random.next',
+  'Random.nextBoolean',
+  'Random.nextInt',
+]);
 
 const REWRITTEN_WITHOUT_CALL: ReadonlySet<string> = new Set([
-  READ_BY_GENERATOR,
+  ...READ_BY_GENERATOR,
   'Duration.zero',
   'Schema.String',
   'Option.some',
@@ -232,7 +237,7 @@ function replacementOf(module: string, member: string): string {
 
 function isRewrittenWithoutCall(node: NodeRecord, key: string, bindings: Bindings): boolean {
   if (!REWRITTEN_WITHOUT_CALL.has(key)) return false;
-  if (key === READ_BY_GENERATOR && isInsideEffectGenerator(asNode(node), bindings)) {
+  if (READ_BY_GENERATOR.has(key) && isInsideEffectGenerator(asNode(node), bindings)) {
     return parentOf(node)?.['type'] === 'YieldExpression';
   }
   return node['type'] === 'MemberExpression';
@@ -267,7 +272,7 @@ function isBareValueUse(
   if (parent['superClass'] === node && REWRITTEN_AS_SUPERCLASS.has(key)) return false;
   if (parent['type'] !== 'CallExpression') return true;
   if (parent['callee'] === node) return false;
-  return pipeUseOf(context, parent, bindings) === 'none';
+  return !isReportedPipe(context, parent);
 }
 
 function isLeftToOwner(

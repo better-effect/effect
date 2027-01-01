@@ -48,7 +48,7 @@ process.on('message', ({ id, file, args, cwd }: Request) => {
 });
 ```
 
-```ts
+```ts reference
 // parent
 import { fork } from 'node:child_process';
 const helper = fork(new URL('./spawn-helper.ts', import.meta.url));

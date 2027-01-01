@@ -1,10 +1,20 @@
 import path from 'node:path';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
-import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
+import type { ToolMain } from '@better-effect/tools-entry';
+import {
+  entryKind,
+  pathExists,
+  readJsonFile,
+  realPath,
+  removePath,
+  writeFile,
+} from '@better-effect/tools-io';
 import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
-import { loadSize, parseArgs } from './options.ts';
+import { CleanRoomError, CleanRoomFindingsError } from './errors.ts';
+import type { CleanRoomFailure } from './errors.ts';
+import { loadSize, optionsOf } from './options.ts';
 import type { Options, Size } from './options.ts';
 
 export const SKIPPED_DIRECTORIES: readonly string[] = Object.freeze([
@@ -21,7 +31,21 @@ export const CLEAN_ROOM_FORMATS: readonly string[] = Object.freeze([
   'typescript',
   'tsx',
   'javascript',
+  'markdown',
 ]);
+
+const CLEAN_ROOM_EXTENSIONS: readonly string[] = Object.freeze([
+  'ts',
+  'tsx',
+  'mts',
+  'cts',
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+]);
+
+const CLEAN_ROOM_MARKDOWN_EXTENSIONS: readonly string[] = Object.freeze(['md']);
 
 export const JSCPD_CONFIG = 'clean-room-jscpd.json';
 
@@ -102,6 +126,7 @@ function crossClone(
 interface Scan {
   readonly dir: string;
   readonly size: Size;
+  readonly format: string;
   readonly cwd: string;
   readonly upstream: string;
   readonly roots: readonly string[];
@@ -117,25 +142,43 @@ function isAbsent(found: SyncResult<boolean, unknown>): boolean {
   return found.kind !== 'ok' || !found.value;
 }
 
-const scanClones = (scan: Scan): Op<readonly CrossClone[] | undefined> =>
-  op('scanClones')(async () => {
+function failureOf(message: string): CleanRoomError {
+  return new CleanRoomError({ message });
+}
+
+function jscpdFormats(format: string): {
+  readonly format: readonly string[];
+  readonly formatsExts: Record<string, readonly string[]>;
+} {
+  if (format === 'markdown') {
+    return {
+      format: ['markdown', 'typescript'],
+      formatsExts: {
+        markdown: CLEAN_ROOM_MARKDOWN_EXTENSIONS,
+        typescript: CLEAN_ROOM_EXTENSIONS,
+      },
+    };
+  }
+  return { format: [format], formatsExts: { [format]: CLEAN_ROOM_EXTENSIONS } };
+}
+
+const scanClones = (scan: Scan): Op<readonly CrossClone[], CleanRoomError> =>
+  op<{ errors: CleanRoomError }>('scanClones')(async (ctx) => {
     const shared = readJsonFile(jscpdConfigFile());
     if (shared.kind !== 'ok') {
-      console.error(`${JSCPD_CONFIG}: ${outcomeMessage(shared)}`);
-      return undefined;
+      return ctx.fail(failureOf(`${JSCPD_CONFIG}: ${outcomeMessage(shared)}`));
     }
     const configFile = path.join(scan.dir, 'config.json');
     const reportFile = path.join(scan.dir, REPORT_FILE);
     const removed = removePath(reportFile);
     if (removed.kind !== 'ok') {
-      console.error(`jscpd failed: ${outcomeMessage(removed)}`);
-      return undefined;
+      return ctx.fail(failureOf(`jscpd failed: ${outcomeMessage(removed)}`));
     }
     const written = writeFile(
       configFile,
       JSON.stringify({
         ...(isRecord(shared.value) ? shared.value : {}),
-        format: CLEAN_ROOM_FORMATS,
+        ...jscpdFormats(scan.format),
         minTokens: scan.size.minTokens,
         minLines: scan.size.minLines,
         output: scan.dir,
@@ -143,23 +186,19 @@ const scanClones = (scan: Scan): Op<readonly CrossClone[] | undefined> =>
       }),
     );
     if (written.kind !== 'ok') {
-      console.error(`jscpd failed: ${outcomeMessage(written)}`);
-      return undefined;
+      return ctx.fail(failureOf(`jscpd failed: ${outcomeMessage(written)}`));
     }
     const ran = await runJscpd(['--config', configFile, scan.upstream, ...scan.roots], scan.cwd);
     if (ran.kind !== 'ok') {
-      console.error(`jscpd failed: ${outcomeMessage(ran)}`);
-      return undefined;
+      return ctx.fail(failureOf(`jscpd failed: ${outcomeMessage(ran)}`));
     }
     const { status, stderr } = ran.value;
-    if ((status !== 0 && status !== 1) || isAbsent(pathExists(reportFile))) {
-      console.error(`jscpd failed: ${stderr}`);
-      return undefined;
+    if (status !== 0 || isAbsent(pathExists(reportFile))) {
+      return ctx.fail(failureOf(`jscpd failed: ${stderr}`));
     }
     const clones = parseReport(reportFile);
     if (clones === undefined) {
-      console.error('jscpd report cannot be read');
-      return undefined;
+      return ctx.fail(failureOf('jscpd report cannot be read'));
     }
     return clones.flatMap((clone) => crossClone(clone, scan.upstream, scan.roots) ?? []);
   });
@@ -181,11 +220,11 @@ function report(clones: readonly CrossClone[]): number {
 }
 
 function resolveRoots(options: Options, cwd: string): readonly string[] | string {
-  const missing = options.paths.find((root) => {
-    const there = pathExists(path.resolve(cwd, root));
-    return there.kind !== 'ok' || !there.value;
-  });
-  if (missing !== undefined) return `path not found: ${missing}`;
+  for (const root of options.paths) {
+    const found = entryKind(path.resolve(cwd, root), true);
+    if (found.kind !== 'ok') return outcomeMessage(found);
+    if (found.value === 'missing') return `path not found: ${root}`;
+  }
   const resolved = options.paths.map((root) => realPath(path.resolve(cwd, root)));
   const failed = resolved.find((entry) => entry.kind !== 'ok');
   if (failed !== undefined) return outcomeMessage(failed);
@@ -199,60 +238,61 @@ const scanInTemp = (
   roots: readonly string[],
   cwd: string,
   upstreamDir: string,
-): Op<number> =>
-  op('scanInTemp')(async (ctx) => {
+): Op<number, CleanRoomError> =>
+  op<{ errors: CleanRoomError }>('scanInTemp')(async (ctx) => {
     const realCwd = realPath(cwd);
     const realUpstream = realPath(upstreamDir);
-    if (realCwd.kind !== 'ok') {
-      console.error(outcomeMessage(realCwd));
-      return 2;
+    if (realCwd.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(realCwd)));
+    if (realUpstream.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(realUpstream)));
+    const clones: CrossClone[] = [];
+    for (const format of CLEAN_ROOM_FORMATS) {
+      const found = await ctx.use(
+        scanClones({
+          dir,
+          size,
+          format,
+          cwd: realCwd.value,
+          upstream: realUpstream.value,
+          roots,
+          ignore: options.skips,
+        }),
+      );
+      clones.push(...found);
     }
-    if (realUpstream.kind !== 'ok') {
-      console.error(outcomeMessage(realUpstream));
-      return 2;
-    }
-    const clones = await ctx.use(
-      scanClones({
-        dir,
-        size,
-        cwd: realCwd.value,
-        upstream: realUpstream.value,
-        roots,
-        ignore: options.skips,
-      }),
-    );
-    if (clones === undefined) return 2;
-    return report(clones) > 0 ? 1 : 0;
+    return report(clones);
   });
 
-export const main: (args: readonly string[], cwd: string) => Op<number> = (args, cwd) =>
-  op('main')(async (ctx) => {
-    const options = parseArgs(args);
-    if (typeof options === 'string') {
-      console.error(options);
-      return 2;
-    }
+export const checkCleanRoom: ToolMain<CleanRoomFailure> = Object.freeze(
+  op<{
+    errors: CleanRoomFailure;
+    deps: { readonly args: readonly string[]; readonly cwd: string };
+  }>('clean-room')(async (ctx) => {
+    const { args, cwd } = ctx.deps;
+    const parsed = optionsOf(args);
+    if (parsed.kind !== 'ok') return ctx.fail(parsed.error);
+    const options = parsed.value;
     const roots = resolveRoots(options, cwd);
-    if (typeof roots === 'string') {
-      console.error(roots);
-      return 2;
-    }
+    if (typeof roots === 'string') return ctx.fail(failureOf(roots));
     const upstreamDir = path.resolve(cwd, options.upstream);
-    const upstreamThere = pathExists(upstreamDir);
-    if (upstreamThere.kind !== 'ok' || !upstreamThere.value) {
+    const upstream = entryKind(upstreamDir, true);
+    if (upstream.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(upstream)));
+    if (upstream.value === 'missing') {
       console.warn(`warning: upstream not found at ${options.upstream}; clean-room check skipped`);
-      return 0;
+      return undefined;
     }
     const size = loadSize(options.size, cwd);
-    if (typeof size === 'string') {
-      console.error(size);
-      return 2;
-    }
+    if (size.kind !== 'ok') return ctx.fail(size.error);
     const outcome = await withTempDirectory(
       TEMP_PREFIX,
-      async (dir) => await ctx.use(scanInTemp(dir, size, options, roots, cwd, upstreamDir)),
+      async (dir) =>
+        await ctx.use(settle(scanInTemp(dir, size.value, options, roots, cwd, upstreamDir))),
     );
-    if (outcome.kind === 'ok') return outcome.value;
-    console.error(outcomeMessage(outcome));
-    return 2;
-  });
+    const shared = outcome.kind === 'ok' ? outcome.value : outcome;
+    if (shared.kind !== 'ok') return ctx.fail(failureOf(outcomeMessage(shared)));
+    if (shared.value > 0) {
+      const message = `${String(shared.value)} lines are shared with upstream`;
+      return ctx.fail(new CleanRoomFindingsError({ message }));
+    }
+    return undefined;
+  }),
+);

@@ -1,6 +1,6 @@
 # Clock
 
-No summary yet.
+The time source of a run: the current time, a sleep, and an optional monotonic reading.
 
 ```dts
 export interface Clock {

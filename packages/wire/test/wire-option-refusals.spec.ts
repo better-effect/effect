@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { WireOptions } from '../src/index.ts';
-import { valueOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 
 function withOnBuildFailure(value: unknown): WireOptions {
   const options = {};
@@ -65,7 +65,7 @@ describe('wire/option-refusals', () => {
     }
   });
 
-  it('[DL-388] an object whose toString and Symbol.toPrimitive throw shows only object and neither method runs', () => {
+  it('[DL-388] an object with a toString and a Symbol.toPrimitive shows only object and neither method runs', () => {
     const { factories } = plain();
     let ran = 0;
     const hostile = {
@@ -91,9 +91,9 @@ describe('wire/option-refusals', () => {
 
   it('[DL-388] [regression] undefined and a missing option mean retry', async () => {
     const missing = plain();
-    expect(valueOf(await run(wire(missing.factories, {}))).a).toBe(1);
+    expect(assertOk(await run(wire(missing.factories, {}))).a).toBe(1);
     const explicit = plain();
-    expect(valueOf(await run(wire(explicit.factories, withOnBuildFailure(undefined)))).a).toBe(1);
+    expect(assertOk(await run(wire(explicit.factories, withOnBuildFailure(undefined)))).a).toBe(1);
     expect(missing.calls).toStrictEqual([1]);
     expect(explicit.calls).toStrictEqual([1]);
   });
@@ -101,7 +101,7 @@ describe('wire/option-refusals', () => {
   it('[DL-388] [regression] retry and keep are accepted', async () => {
     for (const value of ['retry', 'keep']) {
       const { calls, factories } = plain();
-      expect(valueOf(await run(wire(factories, withOnBuildFailure(value)))).a).toBe(1);
+      expect(assertOk(await run(wire(factories, withOnBuildFailure(value)))).a).toBe(1);
       expect(calls).toStrictEqual([1]);
     }
   });

@@ -42,7 +42,7 @@ Glue between two event vocabularies. It is a `switch` statement, and it is yours
 
 Type-checked against `@ag-ui/core@1.0.5`, `@ag-ui/encoder@1.0.5`, `ai@7.0.184` and `hono@4`. `stream` is the proposed helper from `ai/LanguageModel` (N-C07-05); without it, call `streamText` and read `result.stream`.
 
-```ts
+```ts reference
 import { EventType } from '@ag-ui/core';
 import type { AGUIEvent, Message, RunAgentInput } from '@ag-ui/core';
 import { RunAgentInputSchema } from '@ag-ui/core/schemas';
@@ -695,7 +695,7 @@ A service that owns an array so that it can push to it for you, with a semaphore
 
 ### Recipe: a conversation turn with saved history
 
-```ts
+```ts reference
 import { modelMessageSchema, type ModelMessage } from 'ai';
 import { z } from "zod/mini"; // the SDK's message schema is a Zod schema; Zod schemas are Standard Schemas, so `decode` takes it
 
@@ -927,7 +927,7 @@ Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath
 | `EmbedManyResponse` | class | `out-of-scope` | `const { embeddings, usage } = await embedMany({ model, values, abortSignal })` (`EmbedManyResult`); `embeddings[i]` belongs to `values[i]` | Order is preserved; the SDK splits large inputs into several provider calls (`maxParallelCalls`); recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
 | `ProviderOptions` | interface | `out-of-scope` | `import type { EmbeddingModelV4 } from '@ai-sdk/provider'`; `doEmbed({ values, abortSignal })` | Provider authors only; recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
 | `ProviderResponse` | interface | `out-of-scope` | The return of `doEmbed`: `{ embeddings, usage: { tokens }, warnings }` | Provider authors only; recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
-| `EmbeddingRequest` | class | `package` | `const embedOne = batch(async (texts: readonly string[], signal: AbortSignal) => { const r = await run(embed([...texts]), { embedder }, { signal }); return r.kind === 'ok' ? ok(r.value.embeddings.map(ok)) : r })` from `@better-effect/cache`, then `await use(embedOne(text))` | Coalescing concurrent single embeds is DataLoader behaviour, which `batch` provides for any op. Options (window, max size) are Q-C11-02 |
+| `EmbeddingRequest` | class | `package` | `const embedOne = batch(async (texts: readonly string[], { signal }) => { const r = await run(embed([...texts]), { embedder }, { signal }); return r.kind === 'ok' ? ok(r.value.embeddings.map(ok)) : r })` from `@better-effect/cache`, then `await use(embedOne(text))` | Coalescing concurrent single embeds is DataLoader behaviour, which `batch` provides for any op. Options (window, max size) are Q-C11-02 |
 | `EmbeddingModel` | interface | `new-in-be` | `const { embeddings } = await use(embed(['first text', 'second text']))` → `Op<Embeddings, AiFailure, { embedder: EmbeddingModel }>` (`Embeddings` is `{ embeddings, usage }`, ⚑ Q-API-ai-15). Today without the helper: `airlock({ classify: toAiFailure })((signal) => embedMany({ model, values, abortSignal: signal, maxRetries: 0 }))` | N-C07-02 model ports in `deps`: no port type of our own; `deps: { model: LanguageModel }` and `deps: { embedder: EmbeddingModel }` use the AI SDK's provider-neutral types. `generate(options)` and `embed(values)` are ops that read the model from `deps`, pass the op's `signal` as `abortSignal` and set `maxRetries: 0`. One function: an array of one is the single case |
 | `make` | const | `out-of-scope` | A provider package, or `const embedder: EmbeddingModelV4 = { specificationVersion: 'v4', provider, modelId, maxEmbeddingsPerCall: 96, supportsParallelCalls: true, doEmbed }`; in tests `new MockEmbeddingModelV4({ doEmbed: async ({ values }) => ({ embeddings: values.map(() => [0, 1]), usage: { tokens: 0 }, warnings: [] }) })` | The provider contract is `EmbeddingModelV4` in `@ai-sdk/provider`; recipe: airlocks/ai.ts (Q-P3-18 open: disposition word) |
 
@@ -952,7 +952,7 @@ A request resolver, a tagged request class and a batch key, so that two calls ma
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
 
-- `EmbeddingModel.EmbeddingRequest` → `const embedOne = batch(async (texts: readonly string[], signal: AbortSignal) => { const r = await run(embed([...texts]), { embedder }, { signal }); return r.kind === 'ok' ? ok(r.value.embeddings.map(ok)) : r })` from `@better-effect/cache`, then `await use(embedOne(text))`
+- `EmbeddingModel.EmbeddingRequest` → `const embedOne = batch(async (texts: readonly string[], { signal }) => { const r = await run(embed([...texts]), { embedder }, { signal }); return r.kind === 'ok' ? ok(r.value.embeddings.map(ok)) : r })` from `@better-effect/cache`, then `await use(embedOne(text))`
 
 **Proposed addition** (`new-in-be`, 2)
 
@@ -1117,7 +1117,7 @@ A service with three methods and nine exported types whose job is to work out wh
 
 Type-checked against `ai@7.0.184` with `--strict --erasableSyntaxOnly`. This is also the recipe if Q-C07-01 lands on "no package".
 
-```ts
+```ts reference
 import { APICallError, NoObjectGeneratedError, generateText, streamText } from 'ai';
 import type { LanguageModel, TextStreamPart, ToolSet } from 'ai';
 import { NamedError, op } from '@better-effect/core';
@@ -1170,7 +1170,7 @@ export const stream = (options: GenerateOptions) =>
 
 Usage, with the pieces better-effect already has:
 
-```ts
+```ts reference
 const Answer = toStandardJsonSchema(z.object({ total: z.number(), currency: z.string() }));
 
 export const answer = (question: string) =>
@@ -1275,7 +1275,7 @@ A second implementation of the client half of a protocol whose reference client 
 
 Type-checked against `@modelcontextprotocol/client@2.4.0`.
 
-```ts
+```ts reference
 import { Client, ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import type { CallToolResult } from '@modelcontextprotocol/client';
 
@@ -1998,7 +1998,7 @@ An MCP server implemented on a house RPC framework, which then needs protocol re
 
 Type-checked against `@modelcontextprotocol/server@2.4.0`; the round trip (list, call, typed failure, defect) was run over `InMemoryTransport`.
 
-```ts
+```ts reference
 import { run, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { McpServer } from '@modelcontextprotocol/server';
@@ -2087,7 +2087,7 @@ In-memory testing of a protocol server. The SDK ships the two-ended pipe; `fakeD
 
 ### Recipe: test an MCP server in memory
 
-```ts
+```ts reference
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { Client } from '@modelcontextprotocol/client';
 
@@ -2789,7 +2789,7 @@ A class for a folder with a Markdown file in it.
 
 ### Recipe: read and write a skill bundle
 
-```ts
+```ts reference
 import { parse, stringify } from 'yaml';
 import { z } from 'zod/mini';
 
@@ -2907,7 +2907,7 @@ Template-literal types that convert `inputTokens` to `gen_ai.usage.input_tokens`
 
 ### Recipe: GenAI spans today
 
-```ts
+```ts reference
 // composition root, next to the NodeSDK setup from C24
 import { registerTelemetry } from 'ai';
 import { OpenTelemetry } from '@ai-sdk/otel';
@@ -3163,7 +3163,7 @@ Thirty utility types to recover, from a tool value, the things you wrote down wh
 
 Type-checked against `ai@7.0.184`. The cast is internal: the SDK's `Tool` type is conditional on the output type, which a generic helper cannot resolve.
 
-```ts
+```ts reference
 import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { FlexibleSchema, Tool } from 'ai';
@@ -3312,7 +3312,7 @@ Keyless auth, done carefully. The careful part is worth keeping; the HttpClient 
 
 ### Recipe: exchanged token on a provider's `fetch`
 
-```ts
+```ts reference
 class TokenExchangeFailed extends NamedError('TokenExchangeFailed')<{ status: number | undefined }> {}
 
 const exchange = op<{ errors: TokenExchangeFailed; deps: { identityToken: () => Promise<string>; fetch: typeof fetch } }>('exchange')(

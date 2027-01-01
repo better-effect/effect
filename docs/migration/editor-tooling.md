@@ -1,6 +1,8 @@
 # Coming from the Effect editor tooling
 
-Effect ships a TypeScript language-service plugin and the same service inside TypeScript-Go. This page says, for each upstream feature that decides how checks are delivered, what better-effect does instead. The check groups of the upstream tools are mapped in the sections below, one section for each group.
+Effect ships a TypeScript language-service plugin and the same service inside TypeScript-Go. This page says, for each upstream feature that decides how checks are delivered, what better-effect does instead. The check groups of the upstream tools are mapped in the sections below or on a page of their own.
+
+Three groups have a page of their own: [correctness](./editor-tooling-correctness.md), [anti-patterns](./editor-tooling-anti-patterns.md), and [completions and quick info](./editor-tooling-completions.md).
 
 ## Editor setup
 
@@ -67,7 +69,7 @@ Upstream prefers the library's own API over platform APIs. For us it flips: outs
 
 ## Style and simplification
 
-Most rows of this group rewrite one Effect combinator into another. Our API has none of these combinators, so the rewrite does not apply, and each such row says so. Four rows are covered by a rule, and two open rows name the follow-up issue that carries their rule.
+Most rows of this group rewrite one Effect combinator into another. Our API has none of these combinators, so the rewrite does not apply, and each such row says so. Five rows are covered by a rule, and one open row names the follow-up issue that carries its rule.
 
 | Upstream item                                 | Disposition | Our rule or reason                                                                                                                 | Follow-up |
 | --------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------- |
@@ -134,7 +136,7 @@ Most rows of this group rewrite one Effect combinator into another. Our API has 
 | `preferSchemaTaggedError`                     | not needed  | errors are `NamedError` classes (DL-58); `no-underscore-tag` (row 58)                                                              |           |
 | `preferSchemaTypeProperty`                    | not needed  | schema types come from the validator (`z.infer`)                                                                                   |           |
 | `preferTypedSchemaDecoder`                    | not needed  | `decode(schema)` is one typed function (G2 §5.1)                                                                                   |           |
-| `raceFirstWithSleepToTimeout`                 | open        | new rule `no-race-with-sleep` names `timeout` (DL-465)                                                                             | #2900     |
+| `raceFirstWithSleepToTimeout`                 | covered by  | `no-race-with-sleep` reports a core `race` between an op and an op that only sleeps, and names `timeout` (DL-465)                  |           |
 | `redundantSchemaTagIdentifier`                | not needed  | no `_tag` (DL-58)                                                                                                                  |           |
 | `schemaNumber`                                | not needed  | validator concern (zod/mini)                                                                                                       |           |
 | `schemaStructWithTag`                         | not needed  | no `_tag`; data unions use `kind` (`no-tag-on-data`, row 10)                                                                       |           |

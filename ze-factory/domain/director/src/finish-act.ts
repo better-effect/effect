@@ -2,18 +2,11 @@ import { proposal } from './proposal.ts';
 import { settledHandoff } from './change-handoff.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf, timedBy } from '@better-effect/zf-model';
-import type {
-  EffectKind,
-  HoldScope,
-  ReleaseReason,
-  ResultEffect,
-  StateError,
-} from '@better-effect/zf-model';
+import { attempt, PR_CAP_CAUSE, timedBy } from '@better-effect/zf-model';
+import type { EffectKind, ReleaseReason, ResultEffect, StateError } from '@better-effect/zf-model';
 import {
   ownerProven,
   ownershipGate,
-  readLedger,
   runEffects,
   releasePlan,
   settleLinks,
@@ -42,9 +35,9 @@ import type { ActInput, Stage } from './finish-stage.ts';
 import { scratchBasesOf } from './finish-scratch-bases.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { Ending, FinishDeps } from './finish-types.ts';
-import { sessionPushCheck } from '@better-effect/zf-gates';
+import { sessionPush } from './finish-session-push.ts';
 import { pushWork } from './wip-push.ts';
-import { parkSlot, patchSlot } from '@better-effect/zf-state';
+import { patchSlot } from '@better-effect/zf-state';
 
 const MOVING: readonly EffectKind[] = Object.freeze([
   'swap-state-label',
@@ -96,66 +89,6 @@ const ownership: Stage = (actInput, held) =>
         }),
       }
     );
-  });
-
-function runnerPushed(actInput: ActInput, held: Held, sha: string): Op<boolean, StateError> {
-  return op<{ errors: StateError }>('finish-runner-pushed')(async (ctx) => {
-    const ledger = await ctx.use(readLedger(actInput.d.files, held.run.runDir));
-    const own = ledger.some((entry) => entry.kind === 'push' && entry.receipt.head === sha);
-    if (own) {
-      actInput.d.log.event({
-        slot: held.slot.slot,
-        runId: held.run.runId,
-        event: 'own-push-found',
-        detail: { sha },
-      });
-    }
-    return own;
-  });
-}
-
-const sessionPush: Stage = (actInput, held) =>
-  op<{ errors: StateError }>('finish-session-push')(async (ctx) => {
-    const worktree = held.run.worktree?.path;
-    const base = actInput.order.worktree?.baseSha;
-    if (actInput.r.from !== 'result' || worktree === undefined || base === undefined) return GO;
-    const sha = await ctx.use(
-      sessionPushCheck(actInput.d.git, {
-        issue: held.run.issue,
-        branch: held.run.targetBranch,
-        worktree,
-        baseSha: base,
-        directorHead: held.run.head,
-      }),
-    );
-    if (sha === undefined || (await ctx.use(runnerPushed(actInput, held, sha)))) return GO;
-    const scope: HoldScope = `slot:${held.slot.slot}`;
-    await ctx.use(
-      parkSlot(actInput.d.state, {
-        slot: held.slot.slot,
-        cause: 'session-pushed',
-        evidence: sha,
-        now: actInput.d.clock.now(),
-        policy: holdPolicyOf(actInput.d.breakers, scope, 'session-pushed'),
-      }),
-    );
-    actInput.d.log.warn(
-      `agent-director: ${held.slot.slot}: the session pushed ${sha}. The slot rests.`,
-    );
-    await ctx.use(
-      attempt(
-        actInput.d.core.label(held.slot.slot, { [CORE_LABELS.summary]: 'parked: session-pushed' }),
-      ),
-    );
-    return {
-      kind: 'ending',
-      ending: endingOf({
-        outcome: 'failed',
-        releaseReason: 'stopped',
-        cause: 'session-pushed',
-        keepWorktree: true,
-      }),
-    };
   });
 
 const prCap: Stage = (actInput, held) =>

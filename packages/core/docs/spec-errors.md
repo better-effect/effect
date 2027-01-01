@@ -1,6 +1,6 @@
 # SpecErrors
 
-No summary yet.
+The failure type that an `OpSpec` declares.
 
 ```dts
 export type SpecErrors<S> = S extends {

@@ -1,6 +1,7 @@
 export { causeOf, ok, err, unwrap } from '@better-effect/kernel';
 export type { Ok, Err, Result } from '@better-effect/kernel';
 export {
+  DEFAULT_ABANDON_ON_ABORT,
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,
   AIRLOCK_RETRY_MAX_DELAY,
@@ -48,7 +49,7 @@ export { shield } from './shield.ts';
 export { NamedError, TimeoutLimitError } from '@better-effect/kernel';
 export type { NamedErrorConstructor } from '@better-effect/kernel';
 export { timeout } from './timeout.ts';
-export { panic } from '@better-effect/kernel';
+export { markTraceId, panic } from '@better-effect/kernel';
 export { unreachable } from '@better-effect/kernel';
 export { yieldNow } from '@better-effect/kernel';
 export { map, mapError, tap, orElse } from './transform.ts';
@@ -63,6 +64,7 @@ export type {
   Handlers,
   HookFields,
   Intersect,
+  KeyValueStore,
   MemberOf,
   NameOf,
   Op,

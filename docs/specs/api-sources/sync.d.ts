@@ -16,7 +16,7 @@
  *   `signal.reason`, its waiter slot and listener are removed, and nothing it was about to
  *   take or give is lost (CC-02 Cancellation).
  * - Ends are values, not errors: an ended channel or subscription reads `undefined`; a send or
- *   publish that was not accepted resolves `false` (⚑ D-06 / Q-C10-03: no typed failure on channels).
+ *   publish that was not accepted resolves `false` (DL-103: no typed failure on channels).
  * - Misuse (bad sizes and counts) throws `RangeError` synchronously: a defect (⚑ D-48 / Q-B-coreconc03-01, DL-27).
  * - Waiters are served first come, first served (FIFO) unless a rule says otherwise.
  * - Nothing here is owned by the op that created it: a primitive created inside a child that is
@@ -37,19 +37,41 @@ import type { Op, Result, Scope, Task } from "./core.js";
  */
 export type Overflow = "wait" | "drop" | "slide";
 
+/** Which send reaches a waiting reader. "newest" is for migrated Effect code only (DL-603). */
+export type HandOff = "first" | "newest";
+
 /**
- * Options of `channel`.
- * `capacity` is required (CC-15 Defaults; ⚑ D-15 / Q-P01-04): an integer ≥ 0, or `Infinity`
- * written by hand for an unbounded buffer. `0` is a rendezvous channel: an item passes only
- * from a sender to a receiver that meet (⚑ D-48 / Q-B-coreconc03-03).
+ * Options of `channel`. The capacity is the required first argument, not an option
+ * (DL-204), so every queue size is visible at the call.
  */
 export interface ChannelOptions {
-  readonly capacity: number;
   readonly overflow?: Overflow;
+  /** Default "first". "newest" is for migrated Effect code only, with capacity 0 and slide. */
+  readonly handOff?: HandOff;
+}
+
+/** Options of `send`. */
+export interface SendOptions {
+  /** Aborts the wait for room. */
+  readonly signal?: AbortSignal;
+}
+
+/** Options of `receive` on a channel or a subscription. */
+export interface ReceiveOptions {
+  /** Aborts the wait for an item. */
+  readonly signal?: AbortSignal;
+}
+
+/** Options of `tryReceiveAll`. */
+export interface TryReceiveAllOptions {
+  /** The most items to take: an integer ≥ 0 (else `RangeError`). Default: all of them. */
+  readonly max?: number;
 }
 
 /** Options of `close` on a channel or a topic. */
 export interface CloseOptions {
+  /** Why it closed; read back as `closeReason`. Only the first close sets it (DL-204). */
+  readonly reason?: unknown;
   /**
    * `false` (default): graceful. Buffered items and items already handed to a waiting send stay
    * deliverable; new sends resolve `false`.
@@ -63,22 +85,25 @@ export interface CloseOptions {
 export interface Sender<T> {
   /**
    * Offers one item. Resolves `true` when the item was accepted (buffered, handed to a
-   * receiver, or accepted by sliding out the oldest item) and `false` when the channel is
-   * closed or the item was refused under `overflow: 'drop'`.
+   * receiver, or accepted under slide) and `false` when closed or refused under drop.
+   * At capacity 0, slide accepts and discards an unmatched item. A waiting receiver gets
+   * the first matching send by default (DL-395).
    * Under `overflow: 'wait'` it waits for room. If `signal` aborts while waiting, the call
    * rejects with `signal.reason` and the item is withdrawn: it is never delivered later.
    * The item is stored by reference at the moment of the call.
    */
-  send(value: T, signal?: AbortSignal): Promise<boolean>;
+  send(value: T, options?: SendOptions): Promise<boolean>;
   /** Offers one item without waiting. `true` when accepted, `false` when it would have to wait, was refused, or the channel is closed. */
   trySend(value: T): boolean;
   /**
-   * Closes the channel. Returns `true` the first time and `false` on every later call
-   * (a no-op). See `CloseOptions` for graceful versus immediate.
+   * Closes the channel. Returns `true` the first time and `false` on every later call. A later
+   * `close({ discard: true })` still drops what is buffered (DL-204). See `CloseOptions`.
    */
   close(options?: CloseOptions): boolean;
   /** `true` once `close` has been called (graceful or not). */
   readonly closed: boolean;
+  /** The `reason` of the first `close`; `undefined` while open, or when it gave none (DL-204, DL-394). */
+  readonly closeReason: unknown;
 }
 
 /**
@@ -92,52 +117,67 @@ export interface Receiver<T> extends AsyncIterable<T> {
    * once the channel is closed and drained. If `signal` aborts, rejects with `signal.reason`
    * and takes nothing (an item already reserved for this call goes back to the head).
    */
-  receive(signal?: AbortSignal): Promise<T | undefined>;
-  /** Takes the oldest item without waiting; `undefined` when none is buffered. */
+  receive(options?: ReceiveOptions): Promise<T | undefined>;
+  /**
+   * Takes the oldest item without waiting; `undefined` when no item is ready. With capacity 0
+   * it takes the item of the oldest waiting sender.
+   */
   tryReceive(): T | undefined;
   /**
-   * Takes up to `max` buffered items (default: all) without waiting, oldest first, and
-   * admits waiting senders into the freed room. `max` must be an integer ≥ 0 (else `RangeError`).
-   * Does not close the channel.
+   * Takes up to `max` items (default: all that are ready) without waiting, oldest first: the
+   * buffered items or, with capacity 0, the items of waiting senders. Admits waiting senders into
+   * the freed room. `max` must be an integer ≥ 0 (else `RangeError`). Does not close the channel.
    */
-  drain(max?: number): T[];
-  /** Number of buffered items (items of senders still waiting are not counted). */
+  tryReceiveAll(options?: TryReceiveAllOptions): T[];
+  /** Number of buffered items. Items of waiting senders are not counted, so 0 does not mean done. */
   readonly size: number;
   /** `true` once `close` has been called. */
   readonly closed: boolean;
-  /** Resolves when the channel is closed and every item has been taken. Never rejects. */
+  /** As `Sender.closeReason`. */
+  readonly closeReason: unknown;
+  /**
+   * Resolves when the channel is closed and no item is left to deliver: each buffered item and
+   * each waiting send was taken, withdrawn by an abort or discarded. Never rejects.
+   */
   readonly done: Promise<void>;
 }
 
-/** A bounded (or explicitly unbounded) multi-producer, multi-consumer work queue. */
+/** A bounded multi-producer, multi-consumer work queue. */
 export interface Channel<T> extends Sender<T>, Receiver<T> {
   /** The capacity given at creation. */
   readonly capacity: number;
 }
 
 /**
- * Creates a channel (G1 parity row "Queue"; ⚑ D-15, D-48).
+ * Creates a channel (G1 parity row "Queue"; DL-204). `capacity` is required: an integer ≥ 0.
+ * `0` is a direct hand-off: an item passes only from a sender to a receiver that meet (DL-172).
  * `T` excludes `undefined`, which marks the end of the channel (⚑ D-48 / Q-B-coreconc03-02).
- * Throws `RangeError` for a capacity that is negative, fractional or NaN.
+ * Throws `RangeError` for a capacity that is negative, fractional, NaN or `Infinity`: a channel
+ * is always bounded (DL-109). Invalid overflow or handOff modes also throw `RangeError`,
+ * including "newest" without both capacity 0 and slide.
  */
-export declare function channel<T extends {} | null>(options: ChannelOptions): Channel<T>;
+export declare function channel<T extends {} | null>(capacity: number, options?: ChannelOptions): Channel<T>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. topic: broadcast (every subscription sees every message from its own cursor)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Options of `topic` (N-C10-02; ⚑ D-15).
- * - `capacity`: per-subscription buffer; a positive integer or `Infinity` written by hand. Required.
+ * Options of `topic` (N-C10-02; DL-204). The capacity is the required first argument.
  * - `overflow`: what a full subscription does with one more message (default `'wait'`: the
  *   publisher waits until every subscription has room).
  * - `replay`: how many of the last accepted messages a new subscription receives first
  *   (integer ≥ 0, default 0 = none) (⚑ D-15 / Q-C01-02).
  */
 export interface TopicOptions {
-  readonly capacity: number;
   readonly overflow?: Overflow;
   readonly replay?: number;
+}
+
+/** Options of `publish`. */
+export interface PublishOptions {
+  /** Aborts the wait for room. */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -148,13 +188,18 @@ export interface TopicOptions {
  */
 export interface Subscription<T> extends Disposable, AsyncIterable<T> {
   /** As `Receiver.receive`: oldest unread message, `undefined` at the end. Abort rejects and loses nothing. */
-  receive(signal?: AbortSignal): Promise<T | undefined>;
+  receive(options?: ReceiveOptions): Promise<T | undefined>;
   /** As `Receiver.tryReceive`. */
   tryReceive(): T | undefined;
-  /** As `Receiver.drain`. */
-  drain(max?: number): T[];
+  /**
+   * Takes up to `max` unread messages (default: all) without waiting, oldest first. `max` must
+   * be an integer ≥ 0; a negative, fractional or NaN count throws `RangeError` at once.
+   */
+  tryReceiveAll(options?: TryReceiveAllOptions): T[];
   /** Unread messages of this subscription (replayed ones included). */
   readonly size: number;
+  /** The `closeReason` of the topic (DL-204). */
+  readonly closeReason: unknown;
 }
 
 /** A broadcast hub. */
@@ -167,15 +212,20 @@ export interface Topic<T> {
    * it rejects with `signal.reason` and the message reaches nobody.
    * ⚑ Q-B-coreconc05-02 (meaning of the boolean with no subscribers; batch assumption, not in R5).
    */
-  publish(value: T, signal?: AbortSignal): Promise<boolean>;
+  publish(value: T, options?: PublishOptions): Promise<boolean>;
   /** Publishes without waiting; `false` if it would have to wait, was dropped, or the topic is closed. */
   tryPublish(value: T): boolean;
-  /** Starts a cursor at the current end of the topic, preceded by the replay window. */
+  /**
+   * Starts a cursor at the current end of the topic, preceded by the replay window. After
+   * `close` it returns a subscription that has already ended (DL-204).
+   */
   subscribe(): Subscription<T>;
   /** Number of live (not disposed) subscriptions. */
   readonly subscribers: number;
   readonly capacity: number;
   readonly closed: boolean;
+  /** As `Sender.closeReason`. */
+  readonly closeReason: unknown;
   /** Resolves once the topic is closed. Never rejects. */
   readonly done: Promise<void>;
   /** Closes the topic; same rule as `channel` (⚑ D-48 / Q-B-coreconc03-04). `true` the first time. */
@@ -183,11 +233,11 @@ export interface Topic<T> {
 }
 
 /**
- * Creates a topic (upstream PubSub; N-C10-02; ⚑ D-15).
- * Throws `RangeError` for a capacity that is not a positive integer or `Infinity`, or a
- * replay that is not an integer ≥ 0.
+ * Creates a topic (upstream PubSub; N-C10-02; DL-204). `capacity` is the required buffer size of
+ * each subscription. Throws `RangeError` for a capacity that is not an integer ≥ 1 (a topic is
+ * always bounded, DL-109), or a replay that is not an integer ≥ 0.
  */
-export declare function topic<T extends {} | null>(options: TopicOptions): Topic<T>;
+export declare function topic<T extends {} | null>(capacity: number, options?: TopicOptions): Topic<T>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. semaphore (with optional partitions, N-C10-01)
@@ -215,7 +265,7 @@ export interface Permit extends Disposable {
   readonly permits: number;
 }
 
-/** A counting semaphore with a fixed capacity (⚑ D-48 / Q-C11-06: no resize). */
+/** A counting semaphore. `resize` changes its capacity (DL-172). */
 export interface Semaphore {
   /**
    * Waits until `permits` are free and no earlier waiter is still queued, then takes them.
@@ -228,7 +278,10 @@ export interface Semaphore {
   tryAcquire(options?: Omit<AcquireOptions, "signal">): Permit | undefined;
   /** Free permits now. Never above `capacity`, never below 0. */
   readonly available: number;
+  /** The capacity now: the one given at creation, or the one of the last `resize`. */
   readonly capacity: number;
+  /** Changes the capacity. Takes the same numbers as `semaphore`, else `RangeError` (DL-172). */
+  resize(capacity: number): void;
 }
 
 /**
@@ -277,7 +330,11 @@ export declare function gate(options?: GateOptions): Gate;
 // 6. taskSlot / taskMap: keyed children of a scope (N-C09-02)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Options of `run` on a slot or a task map. */
+/**
+ * Options of `run` on a slot or a task map. Upstream's `startImmediately` and
+ * `propagateInterruption` are not adopted (DL-139): a child always starts at once, up to its
+ * first `await`, and a child aborted on its own never fails the scope.
+ */
 export interface TaskRunOptions {
   /**
    * When the slot (or key) already holds a running child:
@@ -319,6 +376,8 @@ export interface TaskMap<E, R> extends Disposable {
   /** Handle of the child running under `key`, or `undefined`. Synchronous. */
   get(key: PropertyKey): Task<unknown, E> | undefined;
   has(key: PropertyKey): boolean;
+  /** Aborts the child under the key and returns at once whether it was present. Save its handle to await cleanup, or use whenEmpty() for all tasks. */
+  delete(key: PropertyKey, reason?: unknown): boolean;
   /** Number of running children; an ended child removes its own entry. */
   readonly size: number;
   /** Aborts every running child; resolves when they have all ended. */

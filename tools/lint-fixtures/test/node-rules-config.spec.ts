@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
@@ -20,10 +21,12 @@ const DEFAULT_FLOOR = '>=24';
 const PACKAGES: readonly string[] = [
   'cache',
   'cli',
+  'config',
   'core',
   'kernel',
   'kit',
   'lint',
+  'recipes',
   'schedule',
   'schema',
   'sql-pg',
@@ -31,9 +34,6 @@ const PACKAGES: readonly string[] = [
   'test',
   'wire',
 ];
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const asList = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {
@@ -85,11 +85,14 @@ describe('node rules in the root configs', () => {
       return isRecord(plugins) && NODE_PLUGIN in plugins;
     });
     expect(declaring.length).toBeGreaterThan(0);
-    expect(declaring.map((block) => block['files'])).toEqual([['**/*.ts']]);
+    expect(declaring.map((block) => block['files'])).toStrictEqual([['**/*.ts']]);
     for (const rule of NODE_RULES) {
       const holders = blocksSetting(blocks, rule);
-      expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
-      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, value: 'error' });
+      expect({ rule, holders: holders.length }).toStrictEqual({ rule, holders: 1 });
+      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toStrictEqual({
+        rule,
+        value: 'error',
+      });
     }
   });
 
@@ -100,12 +103,12 @@ describe('node rules in the root configs', () => {
         .filter(([id, value]) => NODE_RULES.includes(id) && value !== 'error')
         .map(([id]) => id),
     );
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
     const nodeRulesInExceptionBlocks = blocks
       .filter((block) => 'files' in block && block['files'] !== undefined)
       .filter((block) => NODE_RULES.some((rule) => rule in rulesOf(block)))
       .filter((block) => asList(block['files']).some((entry) => entry !== '**/*.ts'));
-    expect(nodeRulesInExceptionBlocks).toEqual([]);
+    expect(nodeRulesInExceptionBlocks).toStrictEqual([]);
   });
 
   it('[ND-03] [regression] the oxlint config enables no node rule and no node plugin', async () => {
@@ -114,7 +117,7 @@ describe('node rules in the root configs', () => {
     const overrides = asList(top['overrides']).filter(isRecord);
     const everyRule = [top, ...overrides].flatMap((block) => Object.keys(rulesOf(block)));
     expect(everyRule.length).toBeGreaterThan(0);
-    expect(everyRule.filter(isNodeRuleId)).toEqual([]);
+    expect(everyRule.filter(isNodeRuleId)).toStrictEqual([]);
     const plugins = [top, ...overrides].flatMap((block) => asList(block['plugins']));
     expect(plugins).not.toContain(NODE_PLUGIN);
   });
@@ -122,13 +125,13 @@ describe('node rules in the root configs', () => {
   it('[ND-04] the CLI states the Node 24.8 floor and every other package keeps Node 24', async () => {
     const names = packageNames();
     expect(names).toContain(CLI_PACKAGE);
-    expect(names.toSorted()).toEqual(PACKAGES);
+    expect(names.toSorted()).toStrictEqual(PACKAGES);
     const floors = await Promise.all(
       names.map(async (name) => ({ name, node: await nodeFloorOf(name) })),
     );
-    expect(floors.map((entry) => entry.name).toSorted()).toEqual(names.toSorted());
+    expect(floors.map((entry) => entry.name).toSorted()).toStrictEqual(names.toSorted());
     for (const { name, node } of floors) {
-      expect({ name, node }).toEqual({
+      expect({ name, node }).toStrictEqual({
         name,
         node: name === CLI_PACKAGE ? CLI_FLOOR : DEFAULT_FLOOR,
       });

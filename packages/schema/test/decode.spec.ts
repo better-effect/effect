@@ -6,14 +6,8 @@ import type { Decoder } from '../src/index.ts';
 import { expectMutual, expectType, typeOnly } from './support/expect-type.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
-import {
-  defectOf,
-  failureOf,
-  flushAll,
-  reasonOf,
-  throwNow,
-  valueOf,
-} from '../../kernel/test/support/ops.ts';
+import { defectOf, flushAll, reasonOf, throwNow } from '../../kernel/test/support/ops.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
 import { countingValidator, validator } from './support/validators.ts';
 import { AllIssues, EarlyAbort, NumericText, User } from './airlocks/zod-fixtures.ts';
@@ -28,31 +22,31 @@ interface UserValue {
 describe('schema/decode', () => {
   it('[D-32] valid input ends ok with the validator output', async () => {
     const outcome = await run(decode(User)({ name: 'Ada', age: 36 }));
-    expect(valueOf(outcome)).toEqual({ name: 'Ada', age: 36 });
+    expect(assertOk(outcome)).toStrictEqual({ name: 'Ada', age: 36 });
   });
 
   it('[D-32] the output of a transforming schema is what the op yields', async () => {
     const outcome = await run(decode(NumericText)('42'));
-    expect(valueOf(outcome)).toBe(42);
+    expect(assertOk(outcome)).toBe(42);
   });
 
   it('[D-32] a validator that answers asynchronously is awaited', async () => {
     const slow = validator<unknown, number>(async () => Promise.resolve({ value: 7 }));
-    expect(valueOf(await run(decode(slow)('x')))).toBe(7);
+    expect(assertOk(await run(decode(slow)('x')))).toBe(7);
   });
 
   it("[D-32] invalid input ends in a ParseError failure that lists every issue in the validator's order", async () => {
     const outcome = await run(decode(User)({ name: 1, age: 'x' }));
-    const failure = failureOf(outcome);
+    const failure = assertFailure(outcome);
     expect(failure).toBeInstanceOf(ParseError);
     expect(failure.name).toBe('ParseError');
-    expect(failure.issues.map((issue) => issue.path)).toEqual([['name'], ['age']]);
+    expect(failure.issues.map((issue) => issue.path)).toStrictEqual([['name'], ['age']]);
   });
 
   it('[D-32] the failure is a typed failure that a parent op can recover from by name', async () => {
     const fallback: UserValue = { name: 'anon', age: 0 };
     const recovered = recover(decode(User)({ name: 1 }), { ParseError: () => fallback });
-    expect(valueOf(await run(recovered))).toEqual(fallback);
+    expect(assertOk(await run(recovered))).toStrictEqual(fallback);
     typeOnly(() => {
       // @ts-expect-error -- decode cannot fail with NotFound, so handling it is a type error
       return recover(decode(User)({}), { NotFound: () => null });
@@ -64,11 +58,11 @@ describe('schema/decode', () => {
     const decoder = decode(counting.schema);
     const first = decoder('a');
     const second = decoder('b');
-    expect(counting.seen).toEqual([]);
-    expect(valueOf(await run(first))).toBe('a');
-    expect(valueOf(await run(first))).toBe('a');
-    expect(valueOf(await run(second))).toBe('b');
-    expect(counting.seen).toEqual(['a', 'a', 'b']);
+    expect(counting.seen).toStrictEqual([]);
+    expect(assertOk(await run(first))).toBe('a');
+    expect(assertOk(await run(first))).toBe('a');
+    expect(assertOk(await run(second))).toBe('b');
+    expect(counting.seen).toStrictEqual(['a', 'a', 'b']);
   });
 
   it('[D-32] the validator is looked up when the op runs, not when the decoder is made', async () => {
@@ -80,7 +74,7 @@ describe('schema/decode', () => {
     const decoder = decode({ '~standard': standard });
     const pending = decoder('in');
     standard.validate = () => ({ value: 'replacement' });
-    expect(valueOf(await run(pending))).toBe('replacement');
+    expect(assertOk(await run(pending))).toBe('replacement');
   });
 
   it('[D-32] a validator that throws is a defect, not a ParseError', async () => {
@@ -108,7 +102,7 @@ describe('schema/decode', () => {
     controller.abort(stop);
     const outcome = await run(decode(counting.schema)('a'), {}, { signal: controller.signal });
     expect(reasonOf(outcome)).toBe(stop);
-    expect(counting.seen).toEqual([]);
+    expect(counting.seen).toStrictEqual([]);
   });
 
   it('[D-32] aborting while an async validator is pending ends the run aborted at once', async () => {
@@ -143,12 +137,12 @@ describe('schema/decode', () => {
       await flushAll();
       expect(reasonOf(await running)).toBe(stop);
     });
-    expect(unhandled).toEqual([]);
+    expect(unhandled).toStrictEqual([]);
   });
 
   it("[D-32] abort-early is the schema's business: whatever issues the schema reports are all reported", async () => {
-    expect(failureOf(await run(decode(EarlyAbort)('A'))).issues).toHaveLength(1);
-    expect(failureOf(await run(decode(AllIssues)('A'))).issues).toHaveLength(2);
+    expect(assertFailure(await run(decode(EarlyAbort)('A'))).issues).toHaveLength(1);
+    expect(assertFailure(await run(decode(AllIssues)('A'))).issues).toHaveLength(2);
     typeOnly(() => {
       // @ts-expect-error -- no per-call options: abort-early lives in the schema
       return decode(User)({ name: 'Ada', age: 1 }, { abortEarly: true });
@@ -189,7 +183,7 @@ describe('schema/decode', () => {
         );
       return forgot;
     });
-    expect(valueOf(await run(declared(User)))).toBe('Ada');
+    expect(assertOk(await run(declared(User)))).toBe('Ada');
   });
 
   it('[D-32] the input is read, never changed', async () => {

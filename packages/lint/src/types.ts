@@ -49,6 +49,7 @@ export type RuleName =
   | 'no-foreign-fail'
   | 'no-floating-spawn'
   | 'no-generator-ops'
+  | 'no-generic-airlock'
   | 'no-generic-error'
   | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
@@ -58,6 +59,7 @@ export type RuleName =
   | 'no-leaked-secret'
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
+  | 'no-manual-cause'
   | 'no-manual-release'
   | 'no-mixed-breakers'
   | 'no-mixed-rate-limiters'
@@ -70,10 +72,12 @@ export type RuleName =
   | 'no-promise-all-in-op'
   | 'no-raw-library-call'
   | 'no-raw-throw'
+  | 'no-unchecked-path'
   | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-retry-if'
   | 'no-runtime-sniffing'
+  | 'no-settled-as-catch'
   | 'airlock-at-edges'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
@@ -87,6 +91,7 @@ export type RuleName =
   | 'no-io-outside-op'
   | 'no-repo-paths'
   | 'no-weakmap-side-table'
+  | 'no-zod-classic-in-mini'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
@@ -95,12 +100,15 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-error-reporting-fields'
   | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
+  | 'prefer-zod-mini'
   | 'race-semantics'
+  | 'no-race-with-sleep'
   | 'bound-hard-deadlines'
   | 'no-undisposed-handle'
   | 'see-link-resolves'
@@ -150,6 +158,10 @@ export interface RuleOptions {
     readonly airlockDirs?: readonly string[];
     readonly airlockModules?: readonly string[];
   };
+  'no-generic-airlock': {
+    readonly airlockDirs?: readonly string[];
+    readonly airlockModules?: readonly string[];
+  };
   'no-suspicious-duration': {
     readonly minimum?: number;
   };
@@ -182,6 +194,9 @@ export interface RuleOptions {
   };
   'no-instant-network-retry': {
     readonly networkCallees?: readonly string[];
+  };
+  'no-error-reporting-fields': {
+    readonly fieldNames?: readonly string[];
   };
   'no-duplicate-error-name': {
     readonly scope?: 'package' | 'workspace';

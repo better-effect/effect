@@ -1,9 +1,11 @@
 import { settleSync } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { ClaimMarker } from './cost-model.ts';
 import type { Claim } from './model.ts';
 
-export const CLAIM_REF = Object.freeze(/^refs\/heads\/claim\/(?<stage>[a-z-]+)-(?<issue>\d+)$/u);
+export const CLAIM_REF = Object.freeze(
+  /^refs\/heads\/claim\/(?!job-)(?<stage>[a-z-]+)-(?<issue>\d+)$/u,
+);
 export const CLAIM_MARKER = Object.freeze(
   /^CLAIM stage=(?<stage>\S+) worker=(?<worker>\S+) .*?lease-until=(?<lease>\S+)/u,
 );
@@ -45,9 +47,9 @@ export const MARKER_QUERY =
 export const COUNT_MARK = Object.freeze(/^#(?<count>\d+)$/u);
 
 function markerOf(line: string): readonly ClaimMarker[] {
-  const parsed = settleSync((): unknown => JSON.parse(line));
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return [];
-  const { issue, created, updated, body } = parsed.value;
+  const parsed = recordOfJSON(line);
+  if (parsed === undefined) return [];
+  const { issue, created, updated, body } = parsed;
   if (typeof issue !== 'number' || typeof body !== 'string') return [];
   const createdAt = typeof created === 'string' ? Date.parse(created) : Number.NaN;
   const updatedAt = typeof updated === 'string' ? Date.parse(updated) : Number.NaN;

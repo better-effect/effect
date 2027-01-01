@@ -286,6 +286,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:packages/tools/lint-config
+      '@better-effect/tools-lint-rules':
+        specifier: workspace:*
+        version: link:packages/tools/lint-rules
       '@better-effect/tools-pr-size':
         specifier: workspace:*
         version: link:packages/tools/pr-size
@@ -316,18 +319,12 @@ importers:
       '@rstest/core':
         specifier: 'catalog:'
         version: 0.12.6
-      '@types/commonmark':
-        specifier: 'catalog:'
-        version: 0.27.10
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
       '@types/pako':
         specifier: 'catalog:'
         version: 2.0.3
-      commonmark:
-        specifier: 'catalog:'
-        version: 0.31.2
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
@@ -402,13 +399,14 @@ importers:
         version: 5.9.3
 
   packages/cache:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@better-effect/test':
         specifier: workspace:*
         version: link:../test
@@ -440,6 +438,25 @@ importers:
         specifier: 'catalog:'
         version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
+  packages/config:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
+      '@better-effect/schema':
+        specifier: workspace:*
+        version: link:../schema
+      valibot:
+        specifier: 1.5.0
+        version: 1.5.0(typescript@5.9.3)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/core:
     dependencies:
       '@better-effect/kernel':
@@ -453,6 +470,9 @@ importers:
       '@better-effect/cache':
         specifier: workspace:^
         version: link:../cache
+      '@better-effect/config':
+        specifier: workspace:^
+        version: link:../config
       '@better-effect/core':
         specifier: workspace:^
         version: link:../core
@@ -490,6 +510,8 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+
+  packages/recipes: {}
 
   packages/schedule:
     dependencies:
@@ -558,6 +580,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -570,6 +595,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -623,6 +651,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -647,6 +678,46 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+
+  packages/tools/doc-samples:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      commonmark:
+        specifier: 'catalog:'
+        version: 0.31.2
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+      '@types/commonmark':
+        specifier: 'catalog:'
+        version: 0.27.10
+
+  packages/tools/docs-ci-pins:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
 
   packages/tools/docs-nav:
     dependencies:
@@ -729,6 +800,34 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/lint-rules:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/lint':
+        specifier: workspace:*
+        version: link:../../lint
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-lint-config':
+        specifier: workspace:*
+        version: link:../lint-config
+      eslint:
+        specifier: 'catalog:'
+        version: 10.15.0(jiti@2.7.0)(supports-color@7.2.0)
+      typescript-eslint:
+        specifier: 'catalog:'
+        version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/new-package:
     dependencies:
       '@better-effect/core':
@@ -771,10 +870,6 @@ importers:
       '@better-effect/tools-plan-readers':
         specifier: workspace:*
         version: link:../plan-readers
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/plan-readers:
     dependencies:
@@ -790,10 +885,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/plan-shape:
     dependencies:
@@ -803,10 +894,6 @@ importers:
       '@better-effect/tools-plan-base-check':
         specifier: workspace:*
         version: link:../plan-base-check
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/pr-size:
     dependencies:
@@ -864,15 +951,27 @@ importers:
         specifier: workspace:*
         version: link:../../core
     devDependencies:
+      '@better-effect/cache':
+        specifier: workspace:*
+        version: link:../../cache
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/sync':
+        specifier: workspace:*
+        version: link:../../sync
       '@better-effect/tools-changed-files':
         specifier: workspace:*
         version: link:../changed-files
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
+      '@better-effect/tools-doc-samples':
+        specifier: workspace:*
+        version: link:../doc-samples
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -882,6 +981,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
+      '@better-effect/tools-lint-rules':
+        specifier: workspace:*
+        version: link:../lint-rules
       '@better-effect/tools-new-package':
         specifier: workspace:*
         version: link:../new-package
@@ -978,6 +1080,9 @@ importers:
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
 
   ze-factory/adapters/session-host-herdr:
     dependencies:
@@ -1152,6 +1257,9 @@ importers:
       '@better-effect/zf-host-node':
         specifier: workspace:*
         version: link:../../adapters/host-node
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
       '@better-effect/zf-jobs':
         specifier: workspace:*
         version: link:../../domain/jobs
@@ -1207,6 +1315,9 @@ importers:
       '@better-effect/zf-heavy-queue':
         specifier: workspace:*
         version: link:../../domain/heavy-queue
+      '@better-effect/zf-team-log':
+        specifier: workspace:*
+        version: link:../../domain/team-log
       '@better-effect/zf-testkit':
         specifier: workspace:*
         version: link:../../support/testkit
@@ -1280,6 +1391,24 @@ importers:
       '@better-effect/zf-harness-opencode':
         specifier: workspace:*
         version: link:../../harnesses/opencode
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-job-heal':
+        specifier: workspace:*
+        version: link:../../jobs/heal
+      '@better-effect/zf-job-main-care':
+        specifier: workspace:*
+        version: link:../../jobs/main-care
+      '@better-effect/zf-job-polish':
+        specifier: workspace:*
+        version: link:../../jobs/polish
+      '@better-effect/zf-job-pr-care':
+        specifier: workspace:*
+        version: link:../../jobs/pr-care
+      '@better-effect/zf-job-triage':
+        specifier: workspace:*
+        version: link:../../jobs/triage
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
@@ -1359,6 +1488,9 @@ importers:
       '@better-effect/tools-entry':
         specifier: workspace:*
         version: link:../../../packages/tools/entry
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
       '@better-effect/tools-otel-report':
         specifier: workspace:*
         version: link:../../adapters/telemetry
@@ -1395,6 +1527,25 @@ importers:
       smol-toml:
         specifier: 'catalog:'
         version: 1.9.1
+
+  ze-factory/contracts/job:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../ports
+    devDependencies:
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
 
   ze-factory/contracts/model:
     dependencies:
@@ -1479,6 +1630,9 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../support/pick
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../support/process-docs
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../claims
@@ -1497,6 +1651,9 @@ importers:
       '@better-effect/zf-heavy-queue':
         specifier: workspace:*
         version: link:../heavy-queue
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
       '@better-effect/zf-jobs':
         specifier: workspace:*
         version: link:../jobs
@@ -1518,6 +1675,9 @@ importers:
       '@better-effect/zf-state':
         specifier: workspace:*
         version: link:../state
+      '@better-effect/zf-team-log':
+        specifier: workspace:*
+        version: link:../team-log
       '@better-effect/zf-work-order':
         specifier: workspace:*
         version: link:../work-order
@@ -1630,6 +1790,9 @@ importers:
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../claims
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
@@ -1750,6 +1913,31 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/domain/team-log:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../process-rules
+      '@better-effect/zf-sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@better-effect/zf-state':
+        specifier: workspace:*
+        version: link:../state
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
   ze-factory/domain/work-order:
     dependencies:
       '@better-effect/core':
@@ -1798,6 +1986,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
@@ -1899,6 +2090,161 @@ importers:
       '@better-effect/zf-testkit':
         specifier: workspace:*
         version: link:../../support/testkit
+
+  ze-factory/jobs/heal:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/jobs/main-care:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/jobs/polish:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../support/process-docs
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/jobs/pr-care:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../support/process-docs
+      '@better-effect/zf-claims':
+        specifier: workspace:*
+        version: link:../../domain/claims
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/jobs/triage:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
+      '@better-effect/zf-claims':
+        specifier: workspace:*
+        version: link:../../domain/claims
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
+    devDependencies:
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
+      '@better-effect/zf-jobs':
+        specifier: workspace:*
+        version: link:../../domain/jobs
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/support/dependency-audit:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../../../packages/tools/entry
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
 
   ze-factory/support/pick:
     dependencies:

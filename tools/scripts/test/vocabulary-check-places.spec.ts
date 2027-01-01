@@ -2,14 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
-import {
-  docOccurrences,
-  findBanned,
-  parseVocabulary,
-  renderTable,
-  subpathOccurrences,
-  surfaceOccurrences,
-} from '../vocabulary-check.ts';
+import { docOccurrences, subpathOccurrences } from '../vocabulary-docs.ts';
+import { findBanned } from '../vocabulary-match.ts';
+import { parseVocabulary } from '../vocabulary-parse.ts';
+import { surfaceOccurrences } from '../vocabulary-surface.ts';
+import { renderTable } from '../vocabulary-table.ts';
 import {
   INDEX,
   MCP_ERROR,
@@ -61,6 +58,31 @@ describe('finding names', () => {
 
     expect(places(find(entries, docOccurrences('docs/guide.md', text)))).toEqual([
       'docs/guide.md:4 RunContext',
+      'docs/guide.md:15 traced',
+    ]);
+  });
+
+  it('[DOCI-17] acceptance DC-17: a ts reference block gives no name, and an ordinary block of the same page still does', () => {
+    const block = ['class RunContext {}', "import { traced } from '@better-effect/core';", '```'];
+    const text = [
+      '# Guide',
+      '',
+      '```ts reference',
+      ...block,
+      '',
+      '```ts',
+      ...block,
+      '',
+      '```ts references',
+      ...block,
+      '',
+    ].join('\n');
+    const entries = [RUN_OPTIONS, entry('traced', [{ kind: 'export' }])];
+
+    expect(places(find(entries, docOccurrences('docs/guide.md', text)))).toEqual([
+      'docs/guide.md:9 RunContext',
+      'docs/guide.md:10 traced',
+      'docs/guide.md:14 RunContext',
       'docs/guide.md:15 traced',
     ]);
   });

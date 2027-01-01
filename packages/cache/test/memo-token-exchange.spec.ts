@@ -2,7 +2,8 @@ import { inspect } from 'node:util';
 import { op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { failing, failureOf, returning } from '../../kernel/test/support/ops.ts';
+import { failing, returning } from '../../kernel/test/support/ops.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { throwNow } from './support/ops.ts';
 import { TokenExchangeFailed, TransportFailed, authFetch } from './support/token-exchange.ts';
 import type { AuthFetch, Transport, TokenRequest } from './support/token-exchange.ts';
@@ -49,7 +50,7 @@ describe('cache/memo token exchange recipe', () => {
     '[B-WorkloadIdentity-ai04-03] [regression] %s fails with the status only',
     async (_name, status, answer) => {
       const { sent, transport } = endpoint(() => answer);
-      const failure = failureOf(await run(client(transport)(API_URL)));
+      const failure = assertFailure(await run(client(transport)(API_URL)));
       expect(failure).toStrictEqual(new TokenExchangeFailed({ status }));
       expect(failure.cause).toBeUndefined();
       const shownError: Error = failure;
@@ -78,7 +79,7 @@ describe('cache/memo token exchange recipe', () => {
         ? failing(new TransportFailed({ detail: 'redirect refused' }))
         : returning(new Response('token')),
     );
-    const failure = failureOf(await run(client(transport)(API_URL)));
+    const failure = assertFailure(await run(client(transport)(API_URL)));
     expect(failure).toStrictEqual(new TokenExchangeFailed({ status: undefined }));
     expect(sent).toHaveLength(1);
   });

@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 202 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -18,16 +18,20 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                         | Reason                                                                                    |
-| ---------------------------- | ----------------------------------------------------------------------------------------- |
-| `airlock-needs-library-call` | warn for the repository; enforced on touched files                                        |
-| `kernel-boundary`            | warn for the repository; enforced on touched files                                        |
-| `local/no-constant-copy`     | warn for the repository; enforced on touched files; in `src`, `tool-package-src`          |
-| `local/no-reflect-get`       | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
-| `max-lines-per-function`     | warn for the repository; enforced on touched files; in `ts`                               |
-| `naming-convention`          | warn for the repository; enforced on touched files; in `ts`                               |
-| `no-comments`                | warn for the repository; enforced on touched files                                        |
-| `suggest-extract`            | warn for the repository; enforced on touched files                                        |
+| Rule                           | Reason                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                                             |
+| `kernel-boundary`              | warn for the repository; enforced on touched files                                                             |
+| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
+| `local/no-loop-only-expect`    | warn for the repository; enforced on touched files; in `spec-files`                                            |
+| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`               |
+| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
+| `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
+| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `no-generic-airlock`           | warn for the repository; enforced on touched files                                                             |
+| `prefer-zod-mini`              | warn for the repository; enforced on touched files                                                             |
+| `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
 
@@ -219,6 +223,14 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Call `invalidate(key)`, then call the memoised function again; see `#cache-memo`
 - This cache construction has a shape without an automatic rewrite
   - Fix: Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`
+- A batched request resolver becomes a batch loader
+  - Fix: Use `batch(loader, { maxBatch, window })` with one result for each key in key order; see `#cache-memo`
+- `Effect.request` is a call of the batched function
+  - Fix: Call `load(key)`; see `#cache-memo`
+- This request resolver has a shape without an automatic rewrite
+  - Fix: Write `batch(loader, { maxBatch, window })` by hand and return one result for each key in key order; see `#cache-memo`
+- The resolver of this request is not a batched function in this file
+  - Fix: Call `load(key)` on the function that `batch` returns; see `#cache-memo`
 
 ## migrate-combinators
 
@@ -369,7 +381,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - Effect Option has a representation as an optional value or a tagged union
   - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
 - This Option constructor has a direct representation
-  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some', value: T }` and `{ kind: 'none' }` for a tagged representation; see `#rule-migrate-option`
+  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some' as const, value: T }` and `{ kind: 'none' as const }` for a tagged representation; see `#rule-migrate-option`
 - This Option test has a direct representation
   - Fix: Compare a plain value with `undefined`; check `kind === 'some'` to test for a tagged value and `kind === 'none'` to test for absence; see `#rule-migrate-option`
 - This Option match has a direct conditional form
@@ -381,7 +393,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - This Option extractor has a direct value form
   - Fix: Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`
 - This Option use has a shape without a safe automatic rewrite
-  - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
+  - Fix: Rewrite each reported use of `Option`, `some`, `none`, `isSome`, `isNone`, `match`, `getOrElse`, `fromNullishOr`, `fromUndefinedOr`, `fromNullOr`, `getOrUndefined` and `getOrNull` by hand; see `#rule-migrate-option`
 - The type does not establish which Option representation is safe
   - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
 - Option truthiness also treats present falsy values as absent
@@ -458,6 +470,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`
 - An op is async and cannot be run synchronously
   - Fix: Make the caller async and write `unwrap(await run(op, {}))`; see `#running`
+- The migration removes the `@effect/vitest` plugin that runs this test
+  - Fix: Write a plain `it` that holds `assertOk(await run(program, deps, { clock }))`; see `#running`
+- This file uses no form of the `@effect/vitest` plugin, only names of the runner
+  - Fix: Import these names from `vitest`; see `#running`
+- The plugin form `{{form}}` has no automatic rewrite
+  - Fix: Write it by hand with `it` and the hooks of `vitest`; see `#running`
 - `run` has no background fork
   - Fix: Run the op inside `scope` with `s.spawn`; see `#running`
 - The operand is still an `Effect.gen`
@@ -479,6 +497,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Rewrite the check into `retryIf` on the value
 - This schedule has no `retry` counterpart yet
   - Fix: Write `times` and `delay` in the retry options by hand; see `#retry`
+- The predicate `{{predicate}}` cannot be read as a choice between error classes, and a wrong guess could stop a retry that is needed
+  - Fix: Give the failures that are safe to retry a class of their own by hand, and name it, as in `retryOnError: ['Unavailable']`; see `#retry`
 - This duration is not a constant
   - Fix: Pass the number of milliseconds as `delay`, computed by hand; see `#retry`
 
@@ -512,6 +532,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })`, with the function kept as it is; an exception it throws still propagates as a defect; see `#rule-migrate-schema`
 - This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue
   - Fix: Write a `z.check` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; see `#rule-migrate-schema`
+- This filter is an async or generator function: it returns a promise or an iterator, never `true` or a message
+  - Fix: Write a synchronous test, as in `z.refine<T>(test, { error: 'message' })`, and move async work out of the schema into the op that calls `decode(schema)(input)`; an exception the test throws still propagates as a defect; see `#rule-migrate-schema`
 - The decoded and encoded types come from the zod types
   - Fix: Write `z.infer<typeof S>` and `z.input<typeof S>`; see `#rule-migrate-schema`
 - Decoding unknown input is an op that fails with `ParseError`
@@ -609,8 +631,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write the millisecond value, e.g. `5_000`; see `#time`
 - The ambient clock is `now()` in the op context
   - Fix: Use `now()` instead of `Clock.currentTimeMillis`; see `#time`
+- Random numbers come from `random()` in the op context
+  - Fix: Use `random()` instead of `Random.next`, with plain arithmetic for a range; see `#time`
 - A pinned clock layer is a fake clock passed to the run
   - Fix: Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`
+- A seed is a fake random passed to the run, and it draws other values than Effect did
+  - Fix: Use `run(op, deps, { random: fakeRandom({ seed }) })` and update the expected values; see `#time`
 - TestClock moves with async mover calls
   - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`
 - This duration text is not a plain literal of the duration grammar
@@ -619,6 +645,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write the number of milliseconds by hand, e.g. `5_000`; see `#time`
 - This clock use has no automatic rewrite
   - Fix: Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`
+- This random use has no automatic rewrite
+  - Fix: Write it by hand over `random()` from the op context; see `#time`
 - The clock is provided to a runner that is not migrated yet
   - Fix: Keep this call as it is, because `migrate-run` converts the runner first, then run this rule again
 
@@ -709,8 +737,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: none.
   - Fix: Add `-- <why the directive applies here>` after it
 - This doc comment is not on an exported declaration of the public entry
   - Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
-- This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
-  - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+- This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}
+  - Fix: Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page
+- The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}
+  - Fix: Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`
 
 ## no-conflicting-dep-names
 
@@ -809,6 +839,13 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - The type `{}` accepts every value except `null` and `undefined`
   - Fix: Replace `{}` with the type you mean, as in `Record<string, never>` for an object with no keys
+
+## no-error-reporting-fields
+
+Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This error class carries the reporting field `{{field}}`, but how an error is reported is decided at the edge, not on the error
+  - Fix: remove the field and add the error to the `exitCode` map of process-main, kept complete with `satisfies`
 
 ## no-escaping-lease-value
 
@@ -913,6 +950,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions
   - Fix: Run `better-effect upgrade`; the `migrate-gen` rule converts the generator
 
+## no-generic-airlock
+
+Severity: error. Autofix: none. Presets: none.
+
+- The exported function `{{fn}}` runs its parameter `{{callback}}` through an airlock, so the library call stays in the caller and the border checks nothing
+  - Fix: wrap the library call itself in the airlock; use `settleSync` / `settle` in a caller that must run any callback
+
 ## no-generic-error
 
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -1004,6 +1048,13 @@ Severity: warn. Autofix: none. Presets: none.
   - Fix: move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline
 - The deadline of `timeout` is an inline number, so nobody can find or tune it in one place
   - Fix: move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline
+
+## no-manual-cause
+
+Severity: error. Autofix: applied by `--fix`. Presets: strict.
+
+- This code reads the cause of `{{result}}` by hand, so a new failed `Result` kind can be missed
+  - Fix: call `causeOf({{result}})` from `@better-effect/core`
 
 ## no-manual-release
 
@@ -1175,6 +1226,15 @@ Severity: error. Autofix: none. Presets: strict. A configured third-party rule.
 - The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it
   - Fix: Call `resolve(value)` inside a block body and return nothing
 
+## no-race-with-sleep
+
+Severity: warn. Autofix: none. Presets: strict.
+
+- `{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`
+  - Fix: Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`
+- `{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`
+  - Fix: Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`
+
 ## no-raw-library-call
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -1245,6 +1305,23 @@ Severity: error. Autofix: none. Presets: none.
 
 - `{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do
   - Fix: check for the feature itself, as in `typeof Uint8Array.fromBase64 === 'function'`
+
+## no-settled-as-catch
+
+Severity: error. Autofix: none. Presets: none.
+
+- `Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: put the call in an `airlock` in `src/airlocks/`, start the op that it returns with `run`, and read the `kind` of the result
+- `Promise.allSettled` with one item in an op body is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: put the call in an `airlock` in `src/airlocks/`, await `use(settle(load))` with `load` as the op that it returns, and read the `kind` of the result
+- `Promise.allSettled` with one item in an `airlock` callback hides the error: `classify` never sees it, and no retry starts
+  - Fix: await the call itself in the callback of the `airlock`, and map its error in the `classify` option
+- `Promise.allSettled` around one `use` call is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
+  - Fix: wrap the op in `settle`, as in `await use(settle(load))`, and read the `kind` of the result
+- `Promise.allSettled` around one `run` call hides its result: `run` already resolves to a result for a failure, an abort and a defect
+  - Fix: await the `run` call itself and read the `kind` of its result
+- `Promise.allSettled` around a `new Promise` that only resolves with a synchronous call is a hidden `catch`
+  - Fix: call `settleSync` with a function that makes the call, as in `settleSync(() => JSON.parse(text))`, and read the `kind` of the result
 
 ## no-shadow
 
@@ -1354,6 +1431,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add `times` to the repeat options
+
+## no-unchecked-path
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder
+  - Fix: Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin
 
 ## no-undeclared-use
 
@@ -1655,6 +1739,15 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 - `String`, `Number` and `Boolean` name wrapper objects and not the primitive values
   - Fix: Use the lowercase type, as in `string`
 
+## no-zod-classic-in-mini
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This file imports `{{source}}` next to `zod/mini`, so classic zod and the mini form are both bundled
+  - Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-no-zod-classic-in-mini`
+- `.{{method}}()` is a method of classic zod, and a `zod/mini` schema does not have it
+  - Fix: write the function form `{{form}}`; see `#rule-no-zod-classic-in-mini`
+
 ## only-throw-error
 
 Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
@@ -1710,6 +1803,13 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - A method returns `this` but declares the class as its return type, so a subclass loses its own type
   - Fix: Declare the return type as `this`
+
+## prefer-zod-mini
+
+Severity: warn. Autofix: none. Presets: recommended, strict.
+
+- This file imports classic zod from `{{source}}` in a project that uses `zod/mini`
+  - Fix: use `import { z } from "zod/mini"` and function-form schemas such as `z.string().check(z.minLength(1))`; see `#rule-prefer-zod-mini`
 
 ## preserve-caught-error
 
@@ -1780,7 +1880,7 @@ Severity: error. Autofix: none. Presets: none.
 
 Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
 
-- A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness
+- A condition relies on truthiness and can mistake an empty string or zero for a missing value, while nullable booleans and objects are allowed
   - Fix: Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`
 
 ## suggest-extract

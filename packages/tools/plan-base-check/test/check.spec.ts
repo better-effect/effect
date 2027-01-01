@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import {
   EXIT_FAILURE,
   EXIT_PASS,
   EXIT_USAGE,
   MEASURE_PREFIX,
+  parseOptions,
   planBaseCheck,
   USAGE,
 } from '../src/index.ts';
@@ -56,7 +57,7 @@ function commit(root: string, files: Readonly<Record<string, string | null>>): s
 
 async function check(root: string, text: string, more: readonly string[] = []): Promise<Outcome> {
   const args = ['--guide', 'g', '--file', 'plan.md', '--cwd', root, ...more];
-  return valueOf(
+  return assertOk(
     await run(planBaseCheck(args, () => op('source')(async () => Promise.resolve(text)))),
   );
 }
@@ -64,7 +65,7 @@ async function check(root: string, text: string, more: readonly string[] = []): 
 const LINES = ['one', 'two', 'three', 'four', 'five'];
 const text = (lines: readonly string[]): string => `${lines.join('\n')}\n`;
 
-describe('the plan-base check on a moved main: unit tests generated from this BDD description: Given a plan with a Base and a main that changed its files, When the check runs, Then a file whose named lines only moved passes with their new numbers (PBC-01), a file with other text at a named line, a deleted file and a line that the Base never had fail (PBC-02), a generated file and a file that the plan only cites pass with a note (PBC-03), the measures come after the verdict, change no exit code and need no Base (PBC-04), and a wrong mode is a usage error and a main that cannot be read gives one line (PBC-05)', () => {
+describe('planBaseCheck on a moved main', () => {
   it('[PBC-01] a moved line passes with its new number, and an unmoved line with a note (valid)', async () => {
     const root = folder();
     const base = commit(root, { 'src/a.ts': text(LINES), 'src/b.ts': text(LINES) });
@@ -158,6 +159,47 @@ describe('the plan-base check on a moved main: unit tests generated from this BD
     expect(request.code).toBe(EXIT_FAILURE);
     expect(request.lines).toContain('- the path src/lost.ts is not on main');
     expect((await check(root, plan, ['--measures', 'off'])).lines).toHaveLength(1);
+  });
+
+  it('[PBC-3079-1] --repo with --file is a usage error, also with an empty value (invalid)', async () => {
+    const root = folder();
+    for (const repository of ['owner/name', '']) {
+      expect(await check(root, 'x', ['--repo', repository])).toStrictEqual({
+        code: EXIT_USAGE,
+        lines: [USAGE],
+      });
+    }
+  });
+
+  it('[PBC-3079-2] [regression] --repo with --issue names the repository, and no --repo gives the default one (valid)', () => {
+    expect(
+      parseOptions(['--guide', 'g', '--issue', '5', '--repo', 'owner/name'])?.input,
+    ).toStrictEqual({
+      kind: 'issue',
+      number: 5,
+      repository: 'owner/name',
+    });
+    expect(parseOptions(['--guide', 'g', '--issue', '5'])?.input).toStrictEqual({
+      kind: 'issue',
+      number: 5,
+      repository: 'better-effect/effect',
+    });
+  });
+
+  it('[PBC-3079-3] a listed file with non-ASCII letters in its path counts as changed @DL-476 (invalid)', async () => {
+    const root = folder();
+    const base = commit(root, { 'src/maß.ts': 'before\n' });
+    commit(root, { 'src/maß.ts': 'after\n' });
+    const plan = `Base: ${base}\n## How\n### src/maß.ts\n`;
+    expect(await check(root, plan)).toStrictEqual({
+      code: EXIT_FAILURE,
+      lines: [
+        `plan-base-check: 1 listed file changed on main since the plan base ${base.slice(0, 8)}.`,
+        'Fix: read each file on origin/main, update its block in the plan, then set "Base:" to the new sha.',
+        '  src/maß.ts (changed in #7)',
+        'Guide: g',
+      ],
+    });
   });
 
   it('[PBC-05] a wrong mode is a usage error, and a folder with no main gives one line of measures (exceptional)', async () => {

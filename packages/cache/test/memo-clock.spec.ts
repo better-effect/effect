@@ -70,17 +70,17 @@ describe('cache/memo clock', () => {
     }
   });
 
-  it('[MCL-03] [regression] a load sleeps on the clock of its run while the clock of the memo stands still @DL-230', async () => {
+  it('[MCL-03] a load sleeps on the clock of its run while the clock of the memo stands still @DL-230', async () => {
     const clock = fakeClock();
     const runClock = fakeClock();
     const l = loader<string, number, never>(always(succeed(5, LOAD_MS)));
     const m = memo(l.factory, { key: id, ttl: MINUTE, clock });
     const first = call(m('k'), { clock: runClock });
     await flush();
-    expect(runClock.pending).toEqual([LOAD_MS]);
-    expect(clock.pending).toEqual([]);
+    expect(runClock.pending()).toStrictEqual([LOAD_MS]);
+    expect(clock.pending()).toStrictEqual([]);
     await runClock.advance(LOAD_MS);
-    expect(await first).toEqual({ kind: 'ok', value: 5 });
+    expect(await first).toStrictEqual({ kind: 'ok', value: 5 });
   });
 
   it('[MCL-04] with no clock option a run clock expires nothing and real time expires an entry @DL-230', async () => {
@@ -171,8 +171,8 @@ describe('cache/memo clock', () => {
       const next = call(m('k'), { clock: runClock });
       await flush();
       await runClock.advance(LOAD_MS);
-      expect(await next).toEqual({ kind: 'ok', value: 1 });
-      expect(await call(m('k'), { clock: runClock })).toEqual({ kind: 'ok', value: 1 });
+      expect(await next).toStrictEqual({ kind: 'ok', value: 1 });
+      expect(await call(m('k'), { clock: runClock })).toStrictEqual({ kind: 'ok', value: 1 });
       expect(l.loads).toHaveLength(loadsForTwoWaiters + 1);
     }
   });
@@ -187,7 +187,7 @@ describe('cache/memo clock', () => {
     expect(defectOf(failed)).toBe(broken.boom);
     expect(l.loads).toHaveLength(1);
     broken.repair();
-    expect(await call(m('k'))).toEqual({ kind: 'ok', value: 1 });
+    expect(await call(m('k'))).toStrictEqual({ kind: 'ok', value: 1 });
     expect(l.loads).toHaveLength(1);
   });
 

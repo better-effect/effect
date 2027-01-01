@@ -151,7 +151,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Failures, 
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const safePlugin = op<{ deps: { plugin: Plugin } }>('safePlugin')(async ({ use, deps }) => {
   const outcome = await use(settle(deps.plugin.start));
   if (outcome.kind === "defect") return `disabled plugin: ${String(outcome.defect)}`;
@@ -338,7 +338,7 @@ Target: section "Pipelines (upstream: pipe, map, flatMap, andThen, tap): stateme
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const charge = op<{ errors: ZeroRate; deps: { db: Db } }>('charge')(async ({ use }) => {
   const [amount, rate] = await use(all([fetchAmount, fetchRate]));
   const discounted = await use(applyDiscount(amount, rate));
@@ -442,7 +442,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), sections "Your
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 class BadJson extends NamedError("BadJson")<{ cause: unknown }> {}
 
 const parse = (input: string) =>
@@ -678,7 +678,7 @@ Target: better-effect page "Installation and imports", section "Install and hell
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { op, run } from "@better-effect/core";
 
 const hello = op()(async () => "Hello, World!");
@@ -986,7 +986,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 interface Log { info(msg: string, f?: object): void; warn(msg: string, f?: object): void; child(f: object): Log }
 
 const handle = (req: Req) =>
@@ -1136,7 +1136,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { metrics } from "@opentelemetry/api";
 
 const meter = metrics.getMeter("shop");
@@ -1261,7 +1261,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { trace } from "@opentelemetry/api";
@@ -1369,7 +1369,7 @@ Target: better-effect page "Concurrency and cancellation" (`@better-effect/core`
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // keyed children with today's primitives
 const running = new Map<string, AbortController>();
 const startFor = (s: Scope, clientId: string, work: Op<void, never, Deps>) => {
@@ -1459,7 +1459,7 @@ Target: better-effect page "Welcome" (docs landing). Reason: A landing page is n
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { op, run } from "@better-effect/core";
 
 const program = op()(async () => {
@@ -1525,7 +1525,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import fs from "node:fs/promises";
 
 class FsError extends NamedError("FsError")<{ path: string; cause: unknown }> {}
@@ -1654,7 +1654,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime" (upstre
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import path from "node:path";
 
 const mypath = path.join("tmp", "file.txt"); // no service, no layer, no runner
@@ -1808,7 +1808,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import pino from "pino";
 
 const app = wire({
@@ -1893,7 +1893,7 @@ Target: better-effect page "Running ops" (`@better-effect/core`), section "runMa
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // by hand
 const c = new AbortController();
 process.once("SIGINT", () => c.abort(new Error("SIGINT")));
@@ -1962,7 +1962,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import readline from "node:readline/promises";
 
 type Term = { ask(q: string, signal: AbortSignal): Promise<string>; say(s: string): void };
@@ -2058,7 +2058,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), section "Ambie
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const stamp = op()(async ({ now }) => `Application started at ${new Date(now()).toISOString()}`);
 
 const clock = fakeClock(Date.UTC(2026, 0, 1));
@@ -2146,7 +2146,7 @@ Target: better-effect page "Dependencies and wiring" (`@better-effect/core`, `@b
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 let initCount = 0;
 const makeA = () => { initCount++; return { a: 5 }; };
 
@@ -2252,7 +2252,7 @@ Target: better-effect page "Dependencies and wiring" (`@better-effect/core`, `@b
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const factories = {
   config: () => ({ logLevel: "INFO", connection: "mysql://…" }),
   log: ({ config }: { config: Config }) => ({ info: (m: string) => console.log(`[${config.logLevel}] ${m}`) }),
@@ -2388,7 +2388,7 @@ Target: better-effect page "Dependencies and wiring" (`@better-effect/core`, `@b
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 interface Random { next(): number }
 interface Log { info(msg: string): void }
 
@@ -2490,7 +2490,7 @@ Target: better-effect page "Resources and cleanup" (`@better-effect/core` + `usi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const withResource = op<{ errors: OpenFailed }>('withResource')(async ({ use }) => {
   await using res = await use(resource(openMyResource, (r) => r.close()));
   console.log(`content is ${res.contents}`);
@@ -2586,7 +2586,7 @@ Target: better-effect page "Resources and cleanup" (`@better-effect/core` + `usi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // all-or-nothing: undo completed steps unless every step succeeded
 const makeWorkspace = op<{ errors: S3Error | EsError | DbError; deps: { s3: S3; es: Es; db: Db } }>('makeWorkspace')(
   async ({ use, deps }) => {
@@ -2715,7 +2715,7 @@ Target: better-effect page "Running ops" (`@better-effect/core`), section "There
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const app = wire({ notifications: () => ({ notify: async (m: string) => console.log(m) }) }, { onBuildFailure: 'keep' });
 
 export async function main() {
@@ -2819,7 +2819,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // backoff with a 1 s floor, at most 5 retries
 await use(retry(call, {
   times: 5,
@@ -2846,7 +2846,7 @@ await use(retry(connect, {
 | `Schedule.while` | package | `retryIf: (value) => …` / `retryOnError: "Tag"`; for metadata, return `undefined` from a custom policy | B-01 |
 | `Schedule.modifyDelay` | platform | `(i) => { const d = base(i); return d === undefined ? d : Math.min(d, 10_000); }` | needs the policy-as-function shape; see proposal; aligned to API ledger packages/effect/Schedule#modifyDelay (R-B) |
 | `Schedule.jittered` | package | `jitter(exponential({ base: 250 }))`; on by default | PT-20 |
-| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
+| `Schedule.tap` | package | `retry(op, { times: 3, onAttempt: (event) => log.warn({ kind: event.kind, attempt: event.position.attempt, step: event.position.step, stepAttempt: event.position.stepAttempt, duration: event.kind === 'start' ? undefined : event.duration }) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
 | `Schedule.max` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined \|\| b === undefined ? undefined : Math.max(a, b); }` | stops when either stops (`undefined`); aligned to API ledger packages/effect/Schedule#max (R-B) |
 | `Schedule.min` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined ? b : b === undefined ? a : Math.min(a, b); }` | continues while either continues; aligned to API ledger packages/effect/Schedule#min (R-B) |
 | `Schedule.concat` | platform | `(i) => (i.attempt <= 3 ? 100 : i.attempt <= 6 ? 5_000 : undefined)` | phases are an `if` on `attempt`; aligned to API ledger packages/effect/Schedule#concat (R-B) |

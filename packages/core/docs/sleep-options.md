@@ -1,6 +1,6 @@
 # SleepOptions
 
-No summary yet.
+The options of a `sleep` call: the signal that ends the wait early.
 
 ```dts
 export interface SleepOptions {

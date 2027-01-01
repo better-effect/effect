@@ -1,8 +1,9 @@
+import type { SourceCode } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import tseslint from 'typescript-eslint';
 import { asNode } from '../../src/kit/ast.ts';
 import { defineYagniRule } from '../../src/kit/create-rule.ts';
-import { globalRoots, isWriteOnly } from '../../src/kit/platform-globals.ts';
+import { globalRoots, isWriteOnly, withConstAliases } from '../../src/kit/platform-globals.ts';
 import type { GlobalRoot } from '../../src/kit/platform-globals.ts';
 import { eslintMessages } from '../support/options.ts';
 
@@ -11,11 +12,12 @@ interface SeenRoot {
   readonly type: unknown;
   readonly line: number;
   readonly writeOnly?: boolean;
+  readonly references?: () => readonly number[];
 }
 
 function rootsOf(
   lines: readonly string[],
-  describeRoot: (root: GlobalRoot) => Partial<SeenRoot> = () => ({}),
+  describeRoot: (root: GlobalRoot, sourceCode: SourceCode) => Partial<SeenRoot> = () => ({}),
 ): readonly SeenRoot[] {
   const seen: SeenRoot[] = [];
   const probe = defineYagniRule({
@@ -31,7 +33,7 @@ function rootsOf(
             global: root.global,
             type: root.node['type'],
             line: asNode(root.node).loc.start.line,
-            ...describeRoot(root),
+            ...describeRoot(root, context.sourceCode),
           });
         }
       },
@@ -78,5 +80,28 @@ describe('platform globals', () => {
     );
 
     expect(seen.map((root) => root.writeOnly)).toStrictEqual([true, true, false]);
+  });
+
+  it('[PG-11] [regression] a const name of a watched global adds no root of its own', () => {
+    expect(rootsOf(['const schedule = queueMicrotask;', 'schedule(run);'])).toStrictEqual([
+      { global: 'queueMicrotask', type: 'Identifier', line: 1 },
+    ]);
+  });
+
+  it('[PG-12] the const aliases of a root are the root and each read of each name, without a parameter that hides one', () => {
+    const seen = rootsOf(
+      [
+        'const first = queueMicrotask;',
+        'const second = first;',
+        'second(run);',
+        'function read(second) { second(run); }',
+      ],
+      (root, sourceCode) => ({
+        references: () =>
+          withConstAliases(sourceCode, root.node).map((node) => asNode(node).loc.start.line),
+      }),
+    );
+
+    expect(seen.map((root) => root.references?.())).toStrictEqual([[1, 2, 3]]);
   });
 });

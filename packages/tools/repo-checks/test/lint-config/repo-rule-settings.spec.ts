@@ -2,7 +2,7 @@ import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
-import { borrowed } from '../../../../lint/src/presets.ts';
+import { borrowed } from '../../../../lint/src/presets/borrowed.ts';
 import { REPO_ONLY_IDS } from '../../../../lint/test/support/catalogue-constants.ts';
 import type { HostBlock, InternalSetting } from '@better-effect/lint/internal';
 import { scopeRef } from '../../../../lint/src/repo/scopes.ts';
@@ -221,6 +221,30 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset', () => {
+    expect(settingsOfID('no-unchecked-path')).toStrictEqual([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(rowOf('no-unchecked-path')?.presets).toStrictEqual([]);
+  });
+
+  it('[PZM-24] both zod rules run on every file, and prefer-zod-mini has the mini option as a warning at the root and an error on the changed files', () => {
+    const settings = [
+      ...settingsOfID('prefer-zod-mini'),
+      ...settingsOfID('no-zod-classic-in-mini'),
+    ];
+    const rule = '@better-effect/prefer-zod-mini';
+    const beside = '@better-effect/no-zod-classic-in-mini';
+    const option = { validator: 'zod/mini' };
+    expect(settings.filter((setting) => setting.level === 'off')).toStrictEqual([]);
+    expect(settings.filter((setting) => setting.files !== undefined)).toStrictEqual([]);
+    expect(entryOf(gateBlocks('oxlint', 'root', []), rule)).toEqual(['warn', option]);
+    expect(entryOf(gateBlocks('eslint', 'changed', []), rule)).toEqual(['error', option]);
+    expect(entryOf(gateBlocks('oxlint', 'root', []), beside)).toBe('error');
+    expect(entryOf(gateBlocks('eslint', 'changed', []), beside)).toBe('error');
+  });
+
   it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
     expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
       { gate: 'changed', level: 'error' },
@@ -246,6 +270,19 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     const options = [{ airlockDirs: scopeRef('tools-border') }];
     const reason = 'warn for the repository; enforced on touched files';
     expect(settingsOfID('airlock-needs-library-call')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'warn', options, reason },
+      { gate: 'changed', level: 'error', options },
+    ]);
+  });
+
+  it('[GBD-19] no-generic-airlock is in no preset, warns at the root gate and is an error on changed files, with the border scope', () => {
+    expect(rowOf('no-generic-airlock')?.presets).toStrictEqual([]);
+    const options = [
+      { airlockDirs: scopeRef('tools-border'), airlockModules: scopeRef('airlock-modules') },
+    ];
+    const reason = 'warn for the repository; enforced on touched files';
+    expect(settingsOfID('no-generic-airlock')).toStrictEqual([
       { gate: 'changed', level: 'error' },
       { gate: 'root', level: 'warn', options, reason },
       { gate: 'changed', level: 'error', options },

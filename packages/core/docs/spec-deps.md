@@ -1,6 +1,6 @@
 # SpecDeps
 
-No summary yet.
+The deps type that an `OpSpec` declares.
 
 ```dts
 export type SpecDeps<S> = S extends {

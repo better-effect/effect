@@ -14,6 +14,7 @@ import {
   realPorts,
 } from './support/project.ts';
 import { FIXTURE_TIMEOUT_MS, PACKAGES_STYLE, tscPath } from './support/templates-sql-cases.ts';
+import { policyFiles } from './support/policies.ts';
 
 const HTTP_ID = 'airlocks/http.ts';
 const IMPORT = "import { send } from '../airlocks/http.ts';\nexport const s = send;\n";
@@ -99,8 +100,8 @@ const retrying = run(
   { fetch: throttledOnce },
   { clock },
 );
-for (let turn = 0; turn < 1_000 && clock.pending.length === 0; turn += 1) await Promise.resolve();
-const armed = clock.pending.map((due) => due - startedAt);
+for (let turn = 0; turn < 1_000 && clock.pending().length === 0; turn += 1) await Promise.resolve();
+const armed = clock.pending().map((due) => due - startedAt);
 await clock.advance(1999);
 const early = calls.length;
 await clock.advance(1);
@@ -256,6 +257,7 @@ let projectPromise: Promise<string> | undefined;
 async function project(): Promise<string> {
   projectPromise ??= (async (): Promise<string> => {
     const dir = await makeProject({
+      ...policyFiles(),
       'probe.ts': PROBE,
       'hints.ts': `export const HINTS = ${JSON.stringify(HINTS)};\n`,
       'package.json': '{"type":"module"}',
@@ -433,10 +435,15 @@ describe('templates-http: airlocks/http.ts', () => {
         'export const TRANSIENT_STATUSES = [408, 429, 500, 502, 503, 504] as const;',
       );
       expect(text).toContain('retryOnError: false');
+      expect(text).toContain('times: network.times');
+      expect(text).toContain('policy: network.policy');
       expect(text).toContain('op<');
       expect(text).toContain("'http.send'");
       expect(text.split('readonly transient = true')).toHaveLength(3);
       expect(text.split('readonly transient = false')).toHaveLength(2);
+      const withoutPolicyFields = text
+        .replace('times: network.times', '')
+        .replace('policy: network.policy', '');
       for (const banned of [
         'times',
         'delay',
@@ -447,7 +454,7 @@ describe('templates-http: airlocks/http.ts', () => {
         '//',
         '/*',
       ]) {
-        expect(text, banned).not.toContain(banned);
+        expect(withoutPolicyFields, banned).not.toContain(banned);
       }
     }
   });

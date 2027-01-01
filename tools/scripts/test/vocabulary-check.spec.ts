@@ -2,14 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
-import {
-  findBanned,
-  parseVocabulary,
-  specOccurrences,
-  surfaceOccurrences,
-  VocabularyError,
-} from '../vocabulary-check.ts';
-import type { Vocabulary } from '../vocabulary-check.ts';
+import { findBanned } from '../vocabulary-match.ts';
+import { VocabularyError } from '../vocabulary-model.ts';
+import type { Vocabulary } from '../vocabulary-model.ts';
+import { parseVocabulary } from '../vocabulary-parse.ts';
+import { specOccurrences, surfaceOccurrences } from '../vocabulary-surface.ts';
 import {
   DURATION,
   DURATION_NAME,

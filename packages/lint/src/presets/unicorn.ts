@@ -44,7 +44,7 @@ const RULES: readonly RuleNote[] = Object.freeze([
   ] as const),
   Object.freeze([
     'no-process-exit',
-    '`process.exit()` skips cleanup: set `process.exitCode` and let the program end.',
+    '`process.exit()` skips cleanup. Fix: Replace `process.exit(code)` with `process.exitCode = code`. For shutdown, use `runMain` from `@better-effect/core`, which replaces the process-main recipe (`airlocks/main.ts`).',
   ] as const),
   Object.freeze([
     'no-single-promise-in-promise-methods',

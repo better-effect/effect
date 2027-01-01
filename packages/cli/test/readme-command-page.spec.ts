@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { describe, expect, it } from '@rstest/core';
 import { COMMANDS, USAGE } from '../src/main.ts';
-import { REPORT_DIR } from '../src/report.ts';
+import { REPORT_DIR } from '../src/report-model.ts';
 import { PACKAGES_DIR } from './support/project.ts';
 
 interface Part {

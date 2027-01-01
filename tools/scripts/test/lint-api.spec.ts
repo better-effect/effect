@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { formatFinding, publicEntries } from '../lint-api.ts';
-import type { PublicApi } from '../lint-api.ts';
+import type { PublicApi } from '../lint-api-types.ts';
 import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -27,6 +27,7 @@ import {
   createFixtureRoot,
   removeFixtureRoots,
 } from '@better-effect/tools-test-support/lint-api-root';
+import { SOURCES } from './support/lint-api-sources.ts';
 import { entriesOk, reportOk } from './support/lint-api-entries.ts';
 
 describe('lint-api', () => {
@@ -43,7 +44,7 @@ describe('lint-api', () => {
           'export const LIMIT = 3;',
         ),
       });
-      const report = reportOk(root, []);
+      const report = reportOk(root, [], SOURCES);
       expect(entryNames(report)).toEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
       const shared = { packageName: '@better-effect/demo', kind: 'function', file: INDEX_FILE };
       expect(report.signatures.map(brief)).toEqual([
@@ -82,7 +83,7 @@ describe('lint-api', () => {
         'export function leadUnion(limit: number | undefined = 3, source: string): void {}',
         'export function tailAnn(source: string, limit: number = 3): void {}',
       );
-      const report = reportOk(createFixtureRoot({ demo: source }), []);
+      const report = reportOk(createFixtureRoot({ demo: source }), [], SOURCES);
       const sourceParameter = { name: 'source', typeText: 'string', optional: false };
       const leading = [
         { name: 'limit', typeText: 'number | undefined', optional: false },
@@ -118,7 +119,7 @@ describe('lint-api', () => {
           'export interface PickOptions { readonly trim?: boolean }',
         ),
       });
-      const report = reportOk(root, []);
+      const report = reportOk(root, [], SOURCES);
       expect(
         report.signatures.map(({ name, line, parameters }) => [name, line, parameters.length]),
       ).toEqual([
@@ -153,7 +154,7 @@ describe('lint-api', () => {
           },
         },
       });
-      const report = reportOk(root, []);
+      const report = reportOk(root, [], SOURCES);
       expect(report.signatures.map(({ name, kind }) => ({ name, kind }))).toEqual([
         { name: 'Base.start', kind: 'method' },
         { name: 'Clock.sleep', kind: 'method' },
@@ -183,7 +184,7 @@ describe('lint-api', () => {
           },
         },
       });
-      const report = reportOk(root, []);
+      const report = reportOk(root, [], SOURCES);
       expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
         { name: 'start', file: 'packages/demo/src/run.ts', line: 1 },
       ]);
@@ -216,7 +217,7 @@ describe('lint-api', () => {
         ),
         hidden: privatePackage,
       });
-      const report = reportOk(root, []);
+      const report = reportOk(root, [], SOURCES);
       const entry = (name: string, subpath: string, file: string): unknown => ({
         packageName: `@better-effect/${name}`,
         subpath,
@@ -247,11 +248,15 @@ describe('lint-api', () => {
         demo: lines('export function good(): void {}', 'export function bad(): void {}'),
       });
       const seen: PublicApi[] = [];
-      const report = reportOk(root, [
-        reporting('flag', 'bad', 'rename it to good'),
-        reporting('early', 'good', 'first'),
-        recorder(seen),
-      ]);
+      const report = reportOk(
+        root,
+        [
+          reporting('flag', 'bad', 'rename it to good'),
+          reporting('early', 'good', 'first'),
+          recorder(seen),
+        ],
+        SOURCES,
+      );
       expect(report.findings.map(({ rule, line, name }) => ({ rule, line, name }))).toEqual([
         { rule: 'early', line: 1, name: 'good' },
         { rule: 'flag', line: 2, name: 'bad' },
@@ -277,7 +282,7 @@ describe('lint-api', () => {
         { private: true, exports: { '.': sourceShape('index') } },
         'export function abortWhen(cancelCall: AbortSignal): void {}\n',
       );
-      const report = reportOk(createFixtureRoot({ hidden }), [signalInOptions]);
+      const report = reportOk(createFixtureRoot({ hidden }), [signalInOptions], SOURCES);
       expect(entryNames(report)).toStrictEqual([
         { packageName: '@better-effect/hidden', subpath: '.' },
       ]);
@@ -308,7 +313,7 @@ describe('lint-api', () => {
           exports: { '.': './src/index.ts', './internal': './src/internal.ts' },
         },
       });
-      const report = reportOk(root, [signalInOptions]);
+      const report = reportOk(root, [signalInOptions], SOURCES);
       expect(report.findings).toStrictEqual([]);
       expect(entryNames(report)).toStrictEqual([
         { packageName: '@better-effect/demo', subpath: '.' },
@@ -360,7 +365,7 @@ describe('lint-api', () => {
           exports: { '.': './src/index.ts', './internals': './src/internals.ts' },
         },
       });
-      const report = reportOk(root, [signalInOptions]);
+      const report = reportOk(root, [signalInOptions], SOURCES);
       expect(entryNames(report).map(({ subpath }) => subpath)).toStrictEqual(['.', './internals']);
       expect(report.findings.map(({ file, name }) => ({ file, name }))).toStrictEqual([
         { file: 'packages/demo/src/internals.ts', name: 'abortWhen' },
@@ -374,13 +379,13 @@ describe('lint-api', () => {
     () => {
       const expected = shippedEntries();
       expect(expected.length).toBeGreaterThan(0);
-      const report = reportOk(REPO_ROOT);
+      const report = reportOk(REPO_ROOT, undefined, SOURCES);
       expect([...entryNames(report)].toSorted(byEntry)).toEqual([...expected].toSorted(byEntry));
       expect(report.findings.filter(({ rule }) => rule !== 'casing').map(formatFinding)).toEqual(
         [],
       );
       const seen: PublicApi[] = [];
-      const read = reportOk(REPO_ROOT, [recorder(seen)]);
+      const read = reportOk(REPO_ROOT, [recorder(seen)], SOURCES);
       expect(read.signatures.length).toBeGreaterThan(0);
       const { program } = at(seen, 0);
       const unread = read.entries.filter(

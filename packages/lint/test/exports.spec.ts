@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises';
+import { isFunction } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import plugin from '../src/lint.plugin.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
 import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
 import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
+import { noUncheckedPathRule } from '../src/rules/no-unchecked-path.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 import type { RuleName } from '../src/types.ts';
@@ -20,7 +22,7 @@ async function loadEntry(path = ENTRY): Promise<Readonly<Record<string, unknown>
     : {};
 }
 
-const isLookup = (value: unknown): value is (id: string) => unknown => typeof value === 'function';
+const isLookup = (value: unknown): value is (id: string) => unknown => isFunction(value);
 
 function asEntries(value: unknown): readonly Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
@@ -41,8 +43,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'DEFAULT_STRICT_MAX_DEPTH',
   'DEFAULT_STRICT_MAX_LINES_PER_FUNCTION',
   'FIX_MESSAGE_MISSING',
-  'KNOWN_NAMES',
-  'callSpecOf',
   'default',
   'filterByCompilerFlags',
   'rowOf',
@@ -58,6 +58,8 @@ const MOVED: readonly string[] = [
   'MAPPING_HASH',
   'MESSAGE_KEYS',
   'MESSAGE_KEY_WINS',
+  'KNOWN_NAMES',
+  'callSpecOf',
 ];
 
 const DROPPED: readonly string[] = [
@@ -113,6 +115,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-foreign-fail': true,
   'no-floating-spawn': true,
   'no-generator-ops': true,
+  'no-generic-airlock': true,
   'no-generic-error': true,
   'no-hand-rolled-cache': true,
   'no-handle-in-op-body': true,
@@ -122,6 +125,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-leaked-secret': true,
   'no-leaky-failure-body': true,
   'no-magic-option-values': true,
+  'no-manual-cause': true,
   'no-manual-release': true,
   'no-mixed-breakers': true,
   'no-mixed-rate-limiters': true,
@@ -138,10 +142,13 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-result-in-factory': true,
   'no-retry-if': true,
   'no-runtime-sniffing': true,
+  'no-settled-as-catch': true,
   'kernel-boundary': true,
   'no-io-outside-op': true,
   'no-repo-paths': true,
   'no-weakmap-side-table': true,
+  'no-zod-classic-in-mini': true,
+  'prefer-zod-mini': true,
   'airlock-at-edges': true,
   'airlock-needs-library-call': true,
   'no-shared-op-state': true,
@@ -154,18 +161,21 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-top-level-await': true,
   'no-unannotated-factory': true,
   'no-unbounded-capacity': true,
+  'no-unchecked-path': true,
   'no-unbounded-repeat': true,
   'no-underscore-tag': true,
   'no-unfiltered-retry': true,
   'no-unlisted-secret': true,
   'no-undeclared-use': true,
   'no-unmapped-failure': true,
+  'no-error-reporting-fields': true,
   'no-untyped-failure': true,
   'no-unused-deps': true,
   'no-unwrap-as-throw': true,
   'no-use-in-stream-callback': true,
   'no-wire-deps': true,
   'race-semantics': true,
+  'no-race-with-sleep': true,
   'bound-hard-deadlines': true,
   'no-undisposed-handle': true,
   'see-link-resolves': true,
@@ -246,7 +256,7 @@ describe('lint public entry', () => {
     );
   });
 
-  it('[names] [regression] RuleName is the union of the registered rule names', () => {
+  it('[names] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 
@@ -265,6 +275,10 @@ describe('lint public entry', () => {
 
   it('[registry] no-io-outside-op is registered as the no-io-outside-op rule module', () => {
     expect(registry['no-io-outside-op']).toBe(noIoOutsideOpRule);
+  });
+
+  it('[NUP-21] no-unchecked-path is registered as the no-unchecked-path rule module', () => {
+    expect(registry['no-unchecked-path']).toBe(noUncheckedPathRule);
   });
 
   it('[registry] no-foreign-fail is registered as the no-foreign-fail rule module', () => {

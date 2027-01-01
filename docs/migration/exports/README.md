@@ -17,13 +17,13 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [ai](#ai) | 52 | 440 | 6 | 88 | 98 | 246 | 2 |
 | [atom](#atom) | 9 | 51 | 0 | 1 | 8 | 42 | 0 |
 | [chat](#chat) | 14 | 108 | 0 | 32 | 15 | 60 | 1 |
-| [effect](#effect) | 464 | 10086 | 1146 | 4068 | 2301 | 2243 | 324 |
+| [effect](#effect) | 464 | 10086 | 1158 | 4068 | 2301 | 2243 | 312 |
 | [opentelemetry](#opentelemetry) | 7 | 41 | 0 | 33 | 7 | 0 | 1 |
 | [platform](#platform) | 127 | 569 | 37 | 273 | 128 | 125 | 6 |
 | [sql](#sql) | 43 | 373 | 14 | 5 | 75 | 223 | 56 |
 | [tools](#tools) | 63 | 345 | 1 | 59 | 78 | 37 | 170 |
 | [vitest](#vitest) | 2 | 35 | 4 | 17 | 7 | 0 | 7 |
-| **total** | 781 | 12048 | 1208 | 4576 | 2717 | 2976 | 567 |
+| **total** | 781 | 12048 | 1220 | 4576 | 2717 | 2976 | 555 |
 
 ## ai
 
@@ -201,9 +201,9 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [Pool](effect/Pool.md) | 15 | 0 | 0 | 4 | 0 | 11 | open → Q-C10-02: ship a `pool` in `@better-effect/sync`, or rely on the pools that client libraries already have (today's answer: the client's own pool) |
 | [Predicate](effect/Predicate.md) | 52 | 0 | 51 | 1 | 0 | 0 | platform → TypeScript type-guard functions `(x: unknown): x is T`, `typeof`, `instanceof`, `Array.isArray`, `in`, and the boolean operators |
 | [PrimaryKey](effect/PrimaryKey.md) | 4 | 0 | 0 | 4 | 0 | 0 | not-needed → an explicit key function option where a key is needed (`memo(op, { key })`, `batch(loader)`), or an `id` field |
-| [PubSub](effect/PubSub.md) | 36 | 26 | 0 | 9 | 0 | 1 | new-in-be → `@better-effect/sync` `topic<T>({ capacity, overflow, replay })` with `publish` and `subscribe()` (proposal N-C10-02); `EventTarget` when no backpressure or async iteration is needed |
+| [PubSub](effect/PubSub.md) | 36 | 27 | 0 | 9 | 0 | 0 | new-in-be → `@better-effect/sync` `topic<T>({ capacity, overflow, replay })` with `publish` and `subscribe()` (proposal N-C10-02); `EventTarget` when no backpressure or async iteration is needed |
 | [Pull](effect/Pull.md) | 15 | 0 | 12 | 3 | 0 | 0 | not-needed → the iterator protocol: `await iterator.next()` returns `{ done, value }`; `for await` consumes it |
-| [Queue](effect/Queue.md) | 45 | 29 | 3 | 8 | 0 | 5 | package → `@better-effect/sync` `channel<T>({ capacity, overflow })` (G1 parity table) |
+| [Queue](effect/Queue.md) | 45 | 34 | 3 | 8 | 0 | 0 | package → `@better-effect/sync` `channel<T>({ capacity, overflow })` (G1 parity table) |
 | [Random](effect/Random.md) | 10 | 0 | 7 | 0 | 0 | 3 | platform → `Math.random()` for non-security randomness, `crypto.getRandomValues` / `crypto.randomUUID` for anything security-relevant; seeding for tests is Q-C10-05 |
 | [Rational](effect/Rational.md) | 42 | 0 | 0 | 0 | 42 | 0 | out-of-scope → a rational-number library chosen by the application, or a `{ num: bigint; den: bigint }` pair with five small functions; better-effect ships no numeric types |
 | [RcMap](effect/RcMap.md) | 10 | 8 | 0 | 2 | 0 | 0 | new-in-be → `@better-effect/wire` `keyed((key) => resource, { idleTtl, capacity })` (proposal N-C09-04, reused) |
@@ -234,7 +234,7 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [ScopedRef](effect/ScopedRef.md) | 6 | 5 | 0 | 1 | 0 | 0 | new-in-be → `@better-effect/wire` `lazy()` handle with `refresh()` (proposal N-C09-05) |
 | [SemVer](effect/SemVer.md) | 47 | 0 | 3 | 0 | 44 | 0 | out-of-scope → a semver library used directly (`semver.parse`, `semver.compare`, `semver.inc`); better-effect ships no version type |
 | [SemVerRange](effect/SemVerRange.md) | 21 | 0 | 0 | 0 | 21 | 0 | out-of-scope → a semver library used directly (`semver.satisfies`, `semver.maxSatisfying`, `new semver.Range(…)`) |
-| [Semaphore](effect/Semaphore.md) | 14 | 10 | 2 | 1 | 0 | 1 | package → `@better-effect/sync` `semaphore(permits)`; permits are `Disposable`, released by `using` |
+| [Semaphore](effect/Semaphore.md) | 14 | 11 | 2 | 1 | 0 | 0 | package → `@better-effect/sync` `semaphore(permits)`; permits are `Disposable`, released by `using` |
 | [Sink](effect/Sink.md) | 80 | 25 | 42 | 13 | 0 | 0 | package → `@better-effect/stream` terminal operators `collect`, `forEach`, `drain` (each returns an `Op`), a `for await` loop for custom folds, and `WritableStream` / `pipeTo` for byte sinks |
 | [StandardSchema](effect/StandardSchema.md) | 6 | 0 | 6 | 0 | 0 | 0 | standard → the Standard Schema specification itself: `import type { StandardSchemaV1 } from "@standard-schema/spec"`; `@better-effect/schema` consumes it directly |
 | [Stdio](effect/Stdio.md) | 5 | 0 | 2 | 3 | 0 | 0 | platform → `process.argv`, `process.stdin` / `stdout` / `stderr` (as Web Streams via `Readable.toWeb` / `Writable.toWeb`), `isTTY`; a small I/O port in `deps` when it must be faked |
@@ -256,8 +256,8 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [TxHashMap](effect/TxHashMap.md) | 38 | 0 | 0 | 38 | 0 | 0 | not-needed → a `Map` in a variable or a dep, updated in a synchronous block |
 | [TxHashSet](effect/TxHashSet.md) | 24 | 0 | 0 | 24 | 0 | 0 | not-needed → a `Set` in a variable or a dep, with the ES2025 set methods, updated in a synchronous block |
 | [TxPriorityQueue](effect/TxPriorityQueue.md) | 19 | 0 | 0 | 1 | 16 | 2 | out-of-scope → a binary heap from a heap library (or a sorted array for small sizes) in a variable; a `gate` from `@better-effect/sync` (N-C09-03) when a consumer must wait for the next element |
-| [TxPubSub](effect/TxPubSub.md) | 19 | 17 | 0 | 1 | 0 | 1 | new-in-be → `@better-effect/sync` `topic<T>({ capacity, overflow, replay })` (proposal N-C10-02, reused) |
-| [TxQueue](effect/TxQueue.md) | 38 | 27 | 0 | 7 | 0 | 4 | package → `@better-effect/sync` `channel<T>({ capacity, overflow })` (same mapping as the Queue module, batch C10) |
+| [TxPubSub](effect/TxPubSub.md) | 19 | 18 | 0 | 1 | 0 | 0 | new-in-be → `@better-effect/sync` `topic<T>({ capacity, overflow, replay })` (proposal N-C10-02, reused) |
+| [TxQueue](effect/TxQueue.md) | 38 | 31 | 0 | 7 | 0 | 0 | package → `@better-effect/sync` `channel<T>({ capacity, overflow })` (same mapping as the Queue module, batch C10) |
 | [TxReentrantLock](effect/TxReentrantLock.md) | 17 | 14 | 2 | 1 | 0 | 0 | package → `@better-effect/sync` `semaphore(n)` used as a read/write lock: a reader takes 1 permit, a writer takes all `n` |
 | [TxRef](effect/TxRef.md) | 8 | 0 | 0 | 8 | 0 | 0 | not-needed → a plain variable (`let`) or a `{ current: T }` holder; updates in a synchronous block are atomic |
 | [TxSemaphore](effect/TxSemaphore.md) | 14 | 11 | 2 | 1 | 0 | 0 | package → `@better-effect/sync` `semaphore(permits)`; permits are `Disposable` and released by `using` |
@@ -876,5 +876,6 @@ These names are in the upgrade mapping table but in no module above, so they are
 | `Effect.either` | [error-handling](../effect-to-better-effect.md#error-handling) | inferred | high |
 | `Effect.fork` | [concurrency](../effect-to-better-effect.md#concurrency) | defaulted | medium |
 | `Fiber` | [concurrency](../effect-to-better-effect.md#concurrency) | defaulted | medium |
+| `RequestResolver.makeBatched` | [cache-memo](../effect-to-better-effect.md#cache-memo) | inferred | medium |
 | `Schema.Type` | [rule-migrate-schema](../effect-to-better-effect.md#rule-migrate-schema) | inferred | medium |
 | `TestClock` | [time](../effect-to-better-effect.md#time) | exact | high |

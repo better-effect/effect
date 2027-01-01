@@ -1,13 +1,8 @@
+import { panic } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import {
-  REPORT_DIR,
-  UNKNOWN_GROUP,
-  buildReport,
-  renderMarkdown,
-  validateReport,
-  writeReport,
-} from '../src/report.ts';
-import type { MigrationReport, SiteInput } from '../src/report.ts';
+import { buildReport, renderMarkdown, validateReport, writeReport } from '../src/report.ts';
+import { REPORT_DIR, UNKNOWN_GROUP } from '../src/report-model.ts';
+import type { MigrationReport, SiteInput } from '../src/report-model.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
 import { FORK, SLEEP, TIMEOUT, parts } from './support/report-fixtures.ts';
@@ -118,6 +113,63 @@ describe('report', () => {
     const one = buildReport(parts({ sites: [SLEEP, TIMEOUT, FORK] }));
     const two = buildReport(parts({ sites: [FORK, TIMEOUT, SLEEP] }));
     expect(two).toStrictEqual(one);
+  });
+
+  it('[POL311-14] [regression] reports a generated policies file after helpers', () => {
+    const markdown = renderMarkdown(
+      buildReport(
+        parts({
+          generated: {
+            airlocks: [],
+            helpers: ['src/migrated/log.ts'],
+            policies: 'src/policies.ts',
+          },
+        }),
+      ),
+    );
+    const lines = markdown.split('\n');
+    const generatedStart = lines.indexOf('## Generated');
+    const generated = lines.slice(generatedStart, generatedStart + 5);
+    expect(generated).toStrictEqual([
+      '## Generated',
+      'Airlocks: -',
+      'Helpers: src/migrated/log.ts',
+      'Policies: src/policies.ts',
+      '',
+    ]);
+    const emptyLines = renderMarkdown(buildReport(parts())).split('\n');
+    const emptyStart = emptyLines.indexOf('## Generated');
+    const emptyGenerated = emptyLines.slice(emptyStart, emptyStart + 4);
+    expect(emptyGenerated).toStrictEqual([
+      '## Generated',
+      'Airlocks: airlocks/http.ts',
+      'Helpers: -',
+      '',
+    ]);
+  });
+
+  it('[POL311-33] the Markdown reads the policies path once', () => {
+    const markdownOf = (read: (count: number) => string): { markdown: string; reads: number } => {
+      const report = buildReport(parts());
+      let reads = 0;
+      const generated = {
+        ...report.generated,
+        get policies(): string {
+          reads += 1;
+          return read(reads);
+        },
+      };
+      return { markdown: renderMarkdown({ ...report, generated }), reads };
+    };
+    const changing = markdownOf((count) => (count === 1 ? 'src/policies.ts' : 'other.ts'));
+    const printed = changing.markdown.split('\n').filter((line) => line.startsWith('Policies:'));
+    expect(printed).toStrictEqual(['Policies: src/policies.ts']);
+    expect(changing.reads).toBe(1);
+    const failing = markdownOf((count) =>
+      count === 1 ? 'src/policies.ts' : panic(new Error('second read')),
+    );
+    expect(failing).toStrictEqual(changing);
+    expect(() => markdownOf(() => panic(new Error('first read')))).toThrow('first read');
   });
 
   it('[SLN-11] a second row at the same position gets its own id', () => {

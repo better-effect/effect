@@ -14,7 +14,6 @@ import {
 } from './no-duplicate-error-name/reserved-names.ts';
 import type { DuplicateErrorNamePlatformNames } from './no-duplicate-error-name/reserved-names.ts';
 import { namedErrorImports, tagUses } from './no-duplicate-error-name/tag-classes.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export type { DuplicateErrorNamePlatformNames };
 
@@ -70,9 +69,7 @@ export function duplicateErrorNameRule(): YagniRule {
         },
       ],
       docs: { description: 'Require every failure class to have its own name string.' },
-      messages: messagesOf(RULE_NAME),
     },
-    defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
     createOnce: (context) => {
       const registries = createProgramRegistries<TagSite>();
       let registry = registries.forProgram(undefined);
@@ -106,18 +103,17 @@ export function duplicateErrorNameRule(): YagniRule {
           const mine: TagSite[] = [];
           const listed = (specifier: string): boolean =>
             modules.includes(specifier) || importsModule(file, root, specifier, modules);
-          const classes = tagUses(
-            program,
-            new Map([...betterEffectNames(program), ...namedErrorImports(program, listed)]),
-            betterEffectNamespaces(program),
-          );
+          const classes = tagUses(context, program, {
+            names: new Map([...betterEffectNames(program), ...namedErrorImports(program, listed)]),
+            namespaces: betterEffectNamespaces(program),
+          });
           for (const found of classes) {
-            const { tag, tagNode } = found;
-            if (tag === undefined || tagNode === undefined) continue;
+            const { tag, reportAt } = found;
+            if (tag === undefined || reportAt === undefined) continue;
             const owner = owners.get(tag);
             if (owner !== undefined) {
               context.report({
-                node: asNode(tagNode),
+                node: asNode(reportAt),
                 messageId: 'duplicateTag',
                 data: { tag, other: owner },
               });

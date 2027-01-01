@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { CATALOGUE } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
 import type { LintHost } from '@better-effect/lint/internal';
@@ -36,10 +37,14 @@ const GROUP_B: readonly string[] = Object.freeze([
   'no-dynamic-span-name',
   'no-effect-import',
   'no-magic-option-values',
+  'no-manual-cause',
   'no-ok-flag-union',
+  'no-race-with-sleep',
   'no-runtime-sniffing',
+  'no-settled-as-catch',
   'no-top-level-await',
   'no-unbounded-capacity',
+  'no-unchecked-path',
   'no-unlisted-secret',
   'no-weakmap-side-table',
   'race-semantics',
@@ -62,8 +67,8 @@ const GROUP_C: readonly string[] = Object.freeze([
 
 const GROUP_D: readonly string[] = Object.freeze([
   'kernel-boundary',
-  'no-comments',
   'suggest-extract',
+  'no-generic-airlock',
 ]);
 
 const MIGRATE_OXLINT: readonly string[] = Object.freeze([
@@ -87,9 +92,6 @@ const MIGRATE_ESLINT: readonly string[] = Object.freeze([
   'migrate-gen',
   'migrate-promise-interop',
 ]);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const ruleName = (id: string): string => `${PLUGIN_PREFIX}/${id}`;
 
@@ -250,7 +252,6 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
       files: ['kernel'],
     });
     expect(REPO_SCOPES.kernel).toStrictEqual(['packages/kernel/**']);
-    expect(changedSettingsOf('no-comments')).toContainEqual({ gate: 'changed', level: 'error' });
     expect(changedSettingsOf('suggest-extract')).toContainEqual({
       gate: 'changed',
       level: 'error',
