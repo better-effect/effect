@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T183543Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Three new proof cases failed on main and passed with the isolated PR-based proof experiment. AC9 requires the original five detached observations. Request those from the sample owner and track the separate real-Git spec timeout under DL-517.",
+  "cause": "Only the sample owner can supply the 28 Dec 2026 per-worktree observations for AC9. #5349 supplies totals only. #5271 concerns a different sample. A clean merge with current main cannot distinguish the detached no-change guard, a pull lookup failure or the time check. Assigning a cause without the rows would be speculative.",
+  "verification": "On e13df48908d68668deb8983fee7bb882ad45c0ed the director ran ze-factory/domain/worktrees/test/merged-proof.spec.ts with three extra cases. Set current main to conflict with the exact PR head or with a non-ancestor that merges unchanged at the PR merge commit, or give a detached PR head no net change. Expected a PR proof. inputs/test-report-r2.md shows exit 1, three of six failed with 'expected undefined to be defined'. inputs/test-report-r3.md shows exit 0, all six passed with the temporary proof experiment. This covers the decision in merged-proof.ts only. inputs/test-report-r1.md shows the real-Git spec stopped at 600000 ms without counts. inputs/plan-base-check.txt exited 1 for the missing Base line in the original issue. inputs/changed-lint.txt did not run. inputs/issue.md, its empty comments, the tracker searches and inputs/issue-5271.md and its comments do not identify the five sample rows. No plan hand-off.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "cleanup-timeout",
+      "title": "fix(ze-factory): finish the real-Git merged cleanup spec within the ten-minute measurement limit",
+      "bodyFile": "bodies/timeout.md",
+      "labels": [
+        "scope:tools",
+        "priority:P2"
+      ],
+      "parent": 5349
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 5349,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "inputs/issue.md",
+        "missing": "Criterion 9 requires the five original rows. The supplied aggregate and tracker search results lack the per-worktree data needed to identify the failing checks."
+      }
+    ]
+  }
+}
