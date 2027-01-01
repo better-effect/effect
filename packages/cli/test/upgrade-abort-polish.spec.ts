@@ -483,7 +483,7 @@ describe('upgrade when the version probe of the harness ends early', () => {
       signal: cancellation().signal,
     });
 
-    const written = readJson(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
+    const written = readJSON(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
     expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
     expect(r.calls).toStrictEqual(['check', 'changes', 'head', 'version']);
     expect(written.exitCode).toBe(ExitCode.FINDINGS);
