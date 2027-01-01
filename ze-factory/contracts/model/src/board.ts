@@ -64,6 +64,7 @@ export interface Details extends BlockerReads {
 }
 
 interface BlockerReads {
+  readonly blocksOpen?: (issue: number) => Op<boolean>;
   readonly blockers: (issue: number) => Op<readonly Blocker[]>;
   readonly confirmBlockers?: (issue: number) => Op<readonly Blocker[] | undefined>;
 }
