@@ -33,6 +33,14 @@ const BLOCK = [
   '}',
   '',
 ].join('\n');
+const PROSE = [
+  'A retry window grows after each failed call and stops at the longest wait,',
+  'so a slow service gets time to recover before the next caller asks again.',
+  'Give the window a random part when many callers start at the same moment,',
+  'because equal waits send every caller back to the service at one time.',
+  '',
+].join('\n');
+const SAMPLE = `## Examples\n\n\`\`\`ts\n${BLOCK}\`\`\`\n`;
 const tempDirs: string[] = [];
 const capture = useConsoleCapture();
 
@@ -56,6 +64,10 @@ function makeLayout(): Layout {
 
 function clearOutput(): void {
   capture.lines.splice(0);
+}
+
+function pageOf(name: string): string {
+  return `# ${name}\n\nKeeps a value.\n\n\`\`\`dts\nexport declare const ${name}: string;\n\`\`\`\n\n## Examples\n\nNo examples yet.\n`;
 }
 
 async function ended(args: readonly string[], cwd: string): Promise<Output> {
@@ -158,5 +170,41 @@ describe('clean-room-check', () => {
     const layout = makeLayout();
     const result = await run(layout, ['--root', 'nowhere']);
     expect(result).toStrictEqual({ code: 2, text: 'CleanRoomError: path not found: nowhere' });
+  });
+
+  it('[CRJ-21] a prose block copied from an upstream markdown page is reported', async () => {
+    const layout = makeLayout();
+    write(layout.ours, 'docs/memo.md', PROSE);
+    write(layout.upstream, 'docs/cache.md', PROSE);
+    const result = await run(layout);
+    expect(result.code).toBe(1);
+    expect(result.text).toMatch(/docs\/memo\.md:1 copies upstream .*docs\/cache\.md:1, 4 lines/u);
+  });
+
+  it('[CRJ-22] a ts sample in a page that copies an upstream source file is reported', async () => {
+    const layout = makeLayout();
+    write(layout.ours, 'docs/memo.md', SAMPLE);
+    write(layout.upstream, 'src/cache.ts', BLOCK);
+    const result = await run(layout);
+    expect(result.code).toBe(1);
+    expect(result.text).toMatch(/docs\/memo\.md:4 copies upstream .*src\/cache\.ts:1, 9 lines/u);
+  });
+
+  it('[CRJ-23] [regression] pages that share only the fixed headings and the placeholder pass', async () => {
+    const layout = makeLayout();
+    write(layout.ours, 'docs/memo.md', pageOf('memo'));
+    write(layout.upstream, 'docs/cell.md', pageOf('cell'));
+    const result = await run(layout);
+    expect(result.code).toBe(0);
+    expect(result.text).toContain('clean-room: 0 shared lines');
+  });
+
+  it('[CRJ-24] copied prose with Windows line ends is reported', async () => {
+    const layout = makeLayout();
+    write(layout.ours, 'docs/memo.md', PROSE.replaceAll('\n', '\r\n'));
+    write(layout.upstream, 'docs/cache.md', PROSE);
+    const result = await run(layout);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('clean-room: 4 shared lines');
   });
 });
