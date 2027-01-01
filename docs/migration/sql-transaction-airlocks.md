@@ -1,111 +1,29 @@
 # SQL transaction airlocks
 
-`airlocks/kysely.ts` and `airlocks/drizzle.ts` are the transaction recipes of an upgraded app. The generate stage writes a file when a migrated file imports it. The app owns that file from then on. `transaction(body)` runs the whole body in one database transaction. A bad ending rolls the transaction back and returns the same typed failure. After a deadlock or a serialization failure, the whole body runs again: see [Retry](#retry).
+`airlocks/kysely.ts` and `airlocks/drizzle.ts` are the transaction recipes of an upgraded app. Init writes a recipe when `package.json` lists `kysely` or `drizzle-orm`, and the generate stage writes it when a migrated file imports it. Both recipes import the shared `airlocks/transaction-guard.ts`, which is written with them. The app owns these files from then on, and a later run does not overwrite them. `transaction(body)` runs the whole body in one database transaction. A bad ending rolls the transaction back and returns the same typed failure. After a deadlock or a serialization failure, the whole body runs again: see [Retry](#retry).
 
 ## The Kysely module
 
 ```ts reference
-import { op, resource } from '@better-effect/core';
 import type { Idempotent, Op } from '@better-effect/core';
-import { Deadlock, SerializationFailure, toDatabaseFailure } from './sql-failures.ts';
+import { toDatabaseFailure } from './sql-failures.ts';
 import type { DatabaseFailure } from './sql-failures.ts';
 import { database } from '../src/policies.ts';
-
-const TRANSACTION: unique symbol = Symbol.for('better-effect/airlocks/transaction');
-const empty = op('transactionCleanup')(async () => undefined);
-
-type Caught = { readonly error: unknown } | undefined;
-type Ending<A, E> =
-  | { readonly kind: 'ok'; readonly value: A }
-  | { readonly kind: 'failure'; readonly error: E }
-  | { readonly kind: 'threw'; readonly thrown: unknown };
-
-/** What an outer transaction and its savepoints share; a failed savepoint cleanup breaks it. */
-interface TransactionRoot {
-  broken: Caught;
-  savepoints: number;
-  readonly control: (step: SavepointStep, name: string) => Promise<unknown>;
-}
-
-interface TransactionState {
-  ended: boolean;
-  readonly parent: TransactionState | undefined;
-  readonly root: TransactionRoot;
-}
-
-interface TransactionRun<R extends { readonly db: object }> {
-  readonly deps: R;
-  readonly db: R['db'];
-  readonly signal: AbortSignal;
-  readonly cleanup: { failed: Caught };
-}
-
-function isState(value: unknown): value is TransactionState {
-  return typeof value === 'object' && value !== null && 'ended' in value && 'root' in value;
-}
-
-function stateOf(db: object): TransactionState | undefined {
-  const state: unknown = Reflect.get(db, TRANSACTION);
-  return isState(state) ? state : undefined;
-}
-
-function hasEnded(state: TransactionState | undefined): boolean {
-  return state !== undefined && (state.ended || hasEnded(state.parent));
-}
-
-function endedError(): Error {
-  return new Error(
-    'This transaction has already ended; start a new transaction instead of using its handle.',
-  );
-}
-
-/** A view of the handle that refuses every member once its transaction has ended. */
-function guarded<Db extends object>(db: Db, state: TransactionState): Db {
-  return new Proxy(db, {
-    get(target, key): unknown {
-      if (key === TRANSACTION) return state;
-      if (hasEnded(state) && key !== 'then' && typeof key !== 'symbol') throw endedError();
-      const member: unknown = Reflect.get(target, key, target);
-      if (typeof member !== 'function') return member;
-      return new Proxy(member, {
-        apply: (method, _self, args: unknown[]): unknown => Reflect.apply(method, target, args),
-      });
-    },
-  });
-}
-
-function isConflict(failure: unknown): boolean {
-  return failure instanceof Deadlock || failure instanceof SerializationFailure;
-}
-
-async function endingOf<A, E, R>(
-  body: Op<A, E, R>,
-  deps: R,
-  signal: AbortSignal,
-  attempt: number,
-): Promise<Ending<A, E>> {
-  try {
-    const result = await body(deps, { signal, attempt });
-    if (result.kind === 'failure') return { kind: 'failure', error: result.error };
-    if (result.kind === 'defect') return { kind: 'threw', thrown: result.defect };
-    if (result.kind === 'aborted') return { kind: 'threw', thrown: result.reason };
-    if (signal.aborted) return { kind: 'threw', thrown: signal.reason };
-    return { kind: 'ok', value: result.value };
-  } catch (thrown) {
-    return { kind: 'threw', thrown };
-  }
-}
-
-/** A value of a broken transaction becomes the cleanup error that broke it. */
-function unlessBroken<A, E>(ending: Ending<A, E>, root: TransactionRoot): Ending<A, E> {
-  if (ending.kind !== 'ok' || root.broken === undefined) return ending;
-  return { kind: 'threw', thrown: root.broken.error };
-}
-
-/** Runs the body once: a deadlock comes back as a failure, so the body needs no mark. */
-export interface TransactionWithoutRetry {
-  readonly retryOnError: false;
-}
+import type {
+  Caught,
+  Ending,
+  TransactionRoot,
+  TransactionRun,
+  TransactionState,
+} from './transaction-guard.ts';
+import {
+  endedError,
+  endingOf,
+  guarded,
+  hasEnded,
+  runTransaction,
+  unlessBroken,
+} from './transaction-guard.ts';
 
 type SavepointStep = 'savepoint' | 'rollbackToSavepoint' | 'releaseSavepoint';
 
@@ -139,6 +57,28 @@ export interface KyselyDatabase<Handle> {
       options?: { readonly signal?: AbortSignal },
     ): Promise<T>;
   };
+}
+
+interface KyselyDeps<Handle> {
+  readonly db: KyselyDatabase<Handle>;
+}
+
+type KyselyBody<A, E, R> = Op<A, E, R> & Partial<Idempotent>;
+type KyselyResult<A, E, R> = NoInfer<Op<A, E | DatabaseFailure, R>>;
+
+/** Runs the body once: a deadlock comes back as a failure, so the body needs no mark. */
+export interface TransactionWithoutRetry {
+  readonly retryOnError: false;
+}
+
+/** The root of a Kysely transaction: it numbers its savepoints and sends their commands. */
+interface ControlledRoot extends TransactionRoot {
+  savepoints: number;
+  readonly control: (step: SavepointStep, name: string) => Promise<unknown>;
+}
+
+function isControlled(root: TransactionRoot): root is ControlledRoot {
+  return 'savepoints' in root && 'control' in root;
 }
 
 /** True when the Kysely driver does not have the savepoint method that was called. */
@@ -176,7 +116,7 @@ async function cleaned(
   }
 }
 
-async function releaseSavepoint(root: TransactionRoot, name: string): Promise<void> {
+async function releaseSavepoint(root: ControlledRoot, name: string): Promise<void> {
   try {
     await root.control('releaseSavepoint', name);
   } catch (error) {
@@ -198,7 +138,7 @@ async function onConnection<A, E, R extends { readonly db: KyselyDatabase<R['db'
   }
   const trx: KyselyControlledTransaction = handle;
   const rollback = async () => cleaned(run.cleanup, async () => trx.rollback().execute());
-  const root: TransactionRoot = {
+  const root: ControlledRoot = {
     broken: undefined,
     savepoints: 0,
     control: (step, name) => trx[step](name).execute(),
@@ -253,6 +193,11 @@ async function runNested<A, E, R extends { readonly db: KyselyDatabase<R['db']> 
 ): Promise<Ending<A, E | DatabaseFailure>> {
   const { cleanup, db, signal } = run;
   const { root } = parent;
+  if (!isControlled(root)) {
+    throw new Error(
+      'transaction: expected a Kysely savepoint controller; call the transaction of the library that opened this handle.',
+    );
+  }
   root.savepoints += 1;
   const name = `be_sp_${String(root.savepoints)}`;
   try {
@@ -277,169 +222,54 @@ async function runNested<A, E, R extends { readonly db: KyselyDatabase<R['db']> 
 }
 
 /** Runs one body in one Kysely transaction, or in a savepoint when it is nested. */
-export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
+export function transaction<A, E, R extends KyselyDeps<R['db']>>(
   body: Op<A, E, R> & Idempotent,
-): NoInfer<Op<A, E | DatabaseFailure, R>>;
+): KyselyResult<A, E, R>;
 /** Runs one body once in one Kysely transaction, or in a savepoint when it is nested. */
-export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
+export function transaction<A, E, R extends KyselyDeps<R['db']>>(
   body: Op<A, E, R>,
   options: TransactionWithoutRetry,
-): NoInfer<Op<A, E | DatabaseFailure, R>>;
-export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
-  body: Op<A, E, R> & Partial<Idempotent>,
+): KyselyResult<A, E, R>;
+export function transaction<A, E, R extends KyselyDeps<R['db']>>(
+  body: KyselyBody<A, E, R>,
   options?: TransactionWithoutRetry,
-): NoInfer<Op<A, E | DatabaseFailure, R>> {
-  return op<{ deps: R; errors: E | DatabaseFailure }>('transaction')(async (ctx) => {
-    const cleanup: { failed: Caught } = { failed: undefined };
-    const raise = (): void => {
-      if (cleanup.failed !== undefined) throw cleanup.failed.error;
-    };
-    await using _cleanup = await ctx.use(resource(empty, raise, { releaseDeadline: Infinity }));
-    const finish = (ending: Ending<A, E | DatabaseFailure>): A => {
-      if (ending.kind === 'ok') return ending.value;
-      if (ending.kind === 'failure') return ctx.fail(ending.error);
-      throw ending.thrown;
-    };
-    const { db } = ctx.deps;
-    const run: TransactionRun<R> = { deps: ctx.deps, db, signal: ctx.signal, cleanup };
-    const state = stateOf(db);
-    if (state !== undefined) {
-      if (hasEnded(state)) throw endedError();
-      return finish(await runNested(body, run, state, ctx.attempt));
-    }
-    refuseForeign(db);
-    const mayRetry = options?.retryOnError !== false && body.idempotent === true;
-    const extraTries = mayRetry ? database.times : 0;
-    if (!Number.isSafeInteger(extraTries) || extraTries < 0) {
-      throw new RangeError('transaction: database.times must be a whole number of 0 or more');
-    }
-    const startedAt = ctx.now();
-    for (let retried = 0; ; retried += 1) {
-      const ending = await runOnce(body, run, ctx.attempt + retried);
-      const conflict = ending.kind === 'failure' && isConflict(ending.error);
-      const again = conflict && cleanup.failed === undefined && retried < extraTries;
-      if (!again) return finish(ending);
-      const wait = database.policy({
-        attempt: retried + 1,
-        elapsed: Math.max(0, ctx.now() - startedAt),
-        startedAt,
-        error: ending.error,
-        random: ctx.random,
-      });
-      if (wait === undefined) return finish(ending);
-      if (!Number.isFinite(wait) || wait < 0) {
-        throw new RangeError(
-          'transaction: database.policy must return milliseconds of 0 or more, or undefined',
-        );
-      }
-      await ctx.sleep(Math.ceil(wait));
-    }
-  });
+): KyselyResult<A, E, R> {
+  return runTransaction<A, E, R>(
+    async (run, parent, attempt) => runNested(body, run, parent, attempt),
+    (db) => {
+      refuseForeign(db);
+      const mayRetry = options?.retryOnError !== false && body.idempotent === true;
+      return {
+        extraTries: mayRetry ? database.times : 0,
+        once: async (run, attempt) => runOnce(body, run, attempt),
+      };
+    },
+    (info) => database.policy(info),
+  );
 }
 ```
 
 ## The Drizzle module
 
 ```ts reference
-import { op, resource } from '@better-effect/core';
 import type { Idempotent, Op } from '@better-effect/core';
-import { Deadlock, SerializationFailure, toDatabaseFailure } from './sql-failures.ts';
+import { toDatabaseFailure } from './sql-failures.ts';
 import type { DatabaseFailure } from './sql-failures.ts';
 import { database } from '../src/policies.ts';
-
-const TRANSACTION: unique symbol = Symbol.for('better-effect/airlocks/transaction');
-const empty = op('transactionCleanup')(async () => undefined);
-
-type Caught = { readonly error: unknown } | undefined;
-type Ending<A, E> =
-  | { readonly kind: 'ok'; readonly value: A }
-  | { readonly kind: 'failure'; readonly error: E }
-  | { readonly kind: 'threw'; readonly thrown: unknown };
-
-/** What an outer transaction and its savepoints share; a failed savepoint cleanup breaks it. */
-interface TransactionRoot {
-  broken: Caught;
-}
-
-interface TransactionState {
-  ended: boolean;
-  readonly parent: TransactionState | undefined;
-  readonly root: TransactionRoot;
-}
-
-interface TransactionRun<R extends { readonly db: object }> {
-  readonly deps: R;
-  readonly db: R['db'];
-  readonly signal: AbortSignal;
-  readonly cleanup: { failed: Caught };
-}
-
-function isState(value: unknown): value is TransactionState {
-  return typeof value === 'object' && value !== null && 'ended' in value && 'root' in value;
-}
-
-function stateOf(db: object): TransactionState | undefined {
-  const state: unknown = Reflect.get(db, TRANSACTION);
-  return isState(state) ? state : undefined;
-}
-
-function hasEnded(state: TransactionState | undefined): boolean {
-  return state !== undefined && (state.ended || hasEnded(state.parent));
-}
-
-function endedError(): Error {
-  return new Error(
-    'This transaction has already ended; start a new transaction instead of using its handle.',
-  );
-}
-
-/** A view of the handle that refuses every member once its transaction has ended. */
-function guarded<Db extends object>(db: Db, state: TransactionState): Db {
-  return new Proxy(db, {
-    get(target, key): unknown {
-      if (key === TRANSACTION) return state;
-      if (hasEnded(state) && key !== 'then' && typeof key !== 'symbol') throw endedError();
-      const member: unknown = Reflect.get(target, key, target);
-      if (typeof member !== 'function') return member;
-      return new Proxy(member, {
-        apply: (method, _self, args: unknown[]): unknown => Reflect.apply(method, target, args),
-      });
-    },
-  });
-}
-
-function isConflict(failure: unknown): boolean {
-  return failure instanceof Deadlock || failure instanceof SerializationFailure;
-}
-
-async function endingOf<A, E, R>(
-  body: Op<A, E, R>,
-  deps: R,
-  signal: AbortSignal,
-  attempt: number,
-): Promise<Ending<A, E>> {
-  try {
-    const result = await body(deps, { signal, attempt });
-    if (result.kind === 'failure') return { kind: 'failure', error: result.error };
-    if (result.kind === 'defect') return { kind: 'threw', thrown: result.defect };
-    if (result.kind === 'aborted') return { kind: 'threw', thrown: result.reason };
-    if (signal.aborted) return { kind: 'threw', thrown: signal.reason };
-    return { kind: 'ok', value: result.value };
-  } catch (thrown) {
-    return { kind: 'threw', thrown };
-  }
-}
-
-/** A value of a broken transaction becomes the cleanup error that broke it. */
-function unlessBroken<A, E>(ending: Ending<A, E>, root: TransactionRoot): Ending<A, E> {
-  if (ending.kind !== 'ok' || root.broken === undefined) return ending;
-  return { kind: 'threw', thrown: root.broken.error };
-}
-
-/** Runs the body once: a deadlock comes back as a failure, so the body needs no mark. */
-export interface TransactionWithoutRetry {
-  readonly retryOnError: false;
-}
+import type {
+  Ending,
+  TransactionRoot,
+  TransactionRun,
+  TransactionState,
+} from './transaction-guard.ts';
+import {
+  endedError,
+  endingOf,
+  guarded,
+  hasEnded,
+  runTransaction,
+  unlessBroken,
+} from './transaction-guard.ts';
 
 /** A Drizzle database whose transaction callback receives the handle. */
 export interface DrizzleDatabase<Handle> {
@@ -454,6 +284,19 @@ export type TransactionAdmission<Db> = Db extends {
 }
   ? [synchronousDriverHasNoAsyncTransactions: never, useAnAsyncDriver: never]
   : [];
+
+/** Runs the body once: a deadlock comes back as a failure, so the body needs no mark. */
+export interface TransactionWithoutRetry {
+  readonly retryOnError: false;
+}
+
+/** The deps of a body that runs in a Drizzle transaction. */
+interface DrizzleDeps<Handle> {
+  readonly db: DrizzleDatabase<Handle>;
+}
+
+type DrizzleBody<A, E, R> = Op<A, E, R> & Partial<Idempotent>;
+type DrizzleResult<A, E, R> = NoInfer<Op<A, E | DatabaseFailure, R>>;
 
 /** True for the handle of an open transaction: only its owner runs the whole body again. */
 function isTransactionHandle(db: object): boolean {
@@ -557,20 +400,152 @@ async function runCall<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }
 }
 
 /** Runs one body in one Drizzle transaction, or in a savepoint when it is nested. */
-export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(
+export function transaction<A, E, R extends DrizzleDeps<R['db']>>(
   body: Op<A, E, R> & Idempotent,
   ...synchronousDriverHasNoAsyncTransactions: TransactionAdmission<R['db']>
-): NoInfer<Op<A, E | DatabaseFailure, R>>;
+): DrizzleResult<A, E, R>;
 /** Runs one body once in one Drizzle transaction, or in a savepoint when it is nested. */
-export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(
+export function transaction<A, E, R extends DrizzleDeps<R['db']>>(
   body: Op<A, E, R>,
   options: TransactionWithoutRetry,
   ...synchronousDriverHasNoAsyncTransactions: TransactionAdmission<R['db']>
-): NoInfer<Op<A, E | DatabaseFailure, R>>;
-export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(
-  body: Op<A, E, R> & Partial<Idempotent>,
+): DrizzleResult<A, E, R>;
+export function transaction<A, E, R extends DrizzleDeps<R['db']>>(
+  body: DrizzleBody<A, E, R>,
   ...[options]: readonly TransactionWithoutRetry[]
-): NoInfer<Op<A, E | DatabaseFailure, R>> {
+): DrizzleResult<A, E, R> {
+  return runTransaction<A, E, R>(
+    async (run, parent, attempt) => runCall(body, run, attempt, { parent, raced: false }),
+    (db) => {
+      refuseDriver(db);
+      const openedByApp = isTransactionHandle(db);
+      const place = { parent: undefined, raced: !openedByApp };
+      const mayRetry = options?.retryOnError !== false && body.idempotent === true;
+      return {
+        extraTries: mayRetry && !openedByApp ? database.times : 0,
+        once: async (run, attempt) => runCall(body, run, attempt, place),
+      };
+    },
+    (info) => database.policy(info),
+  );
+}
+```
+
+## The shared guard
+
+Both recipes import this file. It holds the checks of a transaction handle and the retry loop. It imports no policy: each recipe passes the count and the wait of its `database` entry.
+
+```ts reference
+import { op, resource } from '@better-effect/core';
+import type { Op, Policy } from '@better-effect/core';
+import { Deadlock, SerializationFailure } from './sql-failures.ts';
+import type { DatabaseFailure } from './sql-failures.ts';
+
+const TRANSACTION: unique symbol = Symbol.for('better-effect/airlocks/transaction');
+const empty = op('transactionCleanup')(async () => undefined);
+
+export type Caught = { readonly error: unknown } | undefined;
+export type Ending<A, E> =
+  | { readonly kind: 'ok'; readonly value: A }
+  | { readonly kind: 'failure'; readonly error: E }
+  | { readonly kind: 'threw'; readonly thrown: unknown };
+
+/** What an outer transaction and its savepoints share; a failed savepoint cleanup breaks it. */
+export interface TransactionRoot {
+  broken: Caught;
+}
+
+export interface TransactionState {
+  ended: boolean;
+  readonly parent: TransactionState | undefined;
+  readonly root: TransactionRoot;
+}
+
+export interface TransactionRun<R extends { readonly db: object }> {
+  readonly deps: R;
+  readonly db: R['db'];
+  readonly signal: AbortSignal;
+  readonly cleanup: { failed: Caught };
+}
+
+function isState(value: unknown): value is TransactionState {
+  return typeof value === 'object' && value !== null && 'ended' in value && 'root' in value;
+}
+
+function stateOf(db: object): TransactionState | undefined {
+  const state: unknown = Reflect.get(db, TRANSACTION);
+  return isState(state) ? state : undefined;
+}
+
+export function hasEnded(state: TransactionState | undefined): boolean {
+  return state !== undefined && (state.ended || hasEnded(state.parent));
+}
+
+export function endedError(): Error {
+  return new Error(
+    'This transaction has already ended; start a new transaction instead of using its handle.',
+  );
+}
+
+/** A view of the handle that refuses every member once its transaction has ended. */
+export function guarded<Db extends object>(db: Db, state: TransactionState): Db {
+  return new Proxy(db, {
+    get(target, key): unknown {
+      if (key === TRANSACTION) return state;
+      if (hasEnded(state) && key !== 'then' && typeof key !== 'symbol') throw endedError();
+      const member: unknown = Reflect.get(target, key, target);
+      if (typeof member !== 'function') return member;
+      return new Proxy(member, {
+        apply: (method, _self, args: unknown[]): unknown => Reflect.apply(method, target, args),
+      });
+    },
+  });
+}
+
+function isConflict(failure: unknown): boolean {
+  return failure instanceof Deadlock || failure instanceof SerializationFailure;
+}
+
+export async function endingOf<A, E, R>(
+  body: Op<A, E, R>,
+  deps: R,
+  signal: AbortSignal,
+  attempt: number,
+): Promise<Ending<A, E>> {
+  try {
+    const result = await body(deps, { signal, attempt });
+    if (result.kind === 'failure') return { kind: 'failure', error: result.error };
+    if (result.kind === 'defect') return { kind: 'threw', thrown: result.defect };
+    if (result.kind === 'aborted') return { kind: 'threw', thrown: result.reason };
+    if (signal.aborted) return { kind: 'threw', thrown: signal.reason };
+    return { kind: 'ok', value: result.value };
+  } catch (thrown) {
+    return { kind: 'threw', thrown };
+  }
+}
+
+/** A value of a broken transaction becomes the cleanup error that broke it. */
+export function unlessBroken<A, E>(ending: Ending<A, E>, root: TransactionRoot): Ending<A, E> {
+  if (ending.kind !== 'ok' || root.broken === undefined) return ending;
+  return { kind: 'threw', thrown: root.broken.error };
+}
+
+/** What an outer call does: one try of the whole body, and how often it may try again. */
+export interface Attempts<A, E, R extends { readonly db: object }> {
+  readonly extraTries: number;
+  readonly once: (run: TransactionRun<R>, attempt: number) => Promise<Ending<A, E>>;
+}
+
+/** Runs a nested call in its parent, or an outer call with the retries of a conflict. */
+export function runTransaction<A, E, R extends { readonly db: object }>(
+  nested: (
+    run: TransactionRun<R>,
+    parent: TransactionState,
+    attempt: number,
+  ) => Promise<Ending<A, E | DatabaseFailure>>,
+  prepare: (db: R['db']) => Attempts<A, E | DatabaseFailure, R>,
+  policy: Policy,
+): Op<A, E | DatabaseFailure, R> {
   return op<{ deps: R; errors: E | DatabaseFailure }>('transaction')(async (ctx) => {
     const cleanup: { failed: Caught } = { failed: undefined };
     const raise = (): void => {
@@ -587,23 +562,19 @@ export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db
     const state = stateOf(db);
     if (state !== undefined) {
       if (hasEnded(state)) throw endedError();
-      return finish(await runCall(body, run, ctx.attempt, { parent: state, raced: false }));
+      return finish(await nested(run, state, ctx.attempt));
     }
-    refuseDriver(db);
-    const openedByApp = isTransactionHandle(db);
-    const place = { parent: undefined, raced: !openedByApp };
-    const mayRetry = options?.retryOnError !== false && body.idempotent === true;
-    const extraTries = mayRetry && !openedByApp ? database.times : 0;
+    const { extraTries, once } = prepare(db);
     if (!Number.isSafeInteger(extraTries) || extraTries < 0) {
       throw new RangeError('transaction: database.times must be a whole number of 0 or more');
     }
     const startedAt = ctx.now();
     for (let retried = 0; ; retried += 1) {
-      const ending = await runCall(body, run, ctx.attempt + retried, place);
+      const ending = await once(run, ctx.attempt + retried);
       const conflict = ending.kind === 'failure' && isConflict(ending.error);
       const again = conflict && cleanup.failed === undefined && retried < extraTries;
       if (!again) return finish(ending);
-      const wait = database.policy({
+      const wait = policy({
         attempt: retried + 1,
         elapsed: Math.max(0, ctx.now() - startedAt),
         startedAt,
