@@ -506,4 +506,18 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
     await plan(at);
     expect(at.kit.stored.value).toStrictEqual({ version: 1, sent: undefined, read: [recent] });
   });
+  it('[PJP-32] a single waiting fix gets a singular summary at the configured threshold (valid)', async () => {
+    const at = world({
+      notes: threeNotes(A),
+      files: [PATH_A],
+      markers: ['fix tasks/w.md: waits'],
+      options: { waitingFixes: 1 },
+    });
+    const found = await plan(at);
+    expect(found).toStrictEqual({
+      kind: 'done',
+      summary:
+        '1 fix waits for a person to merge it, so no session starts; the oldest is the fix of tasks/w.md; 1 page waits behind it',
+    });
+  });
 });
