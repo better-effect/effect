@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T191055Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #5658 for an ordinary function forwarding its own ...arguments, with four negative controls. Split criterion 3 intact into a dependent worker adapter issue. The lint candidate passed the focused and project tests.",
+  "verification": "Read #5658, #2700, #4562, #5639, #4463, the rule, its harness cases, settings, workerCall, tool-worker and worker tests at 1630340f7469e0dcb5f8493596df5b38c479f039. inputs/plan-base-check.txt exited 1 on the original missing Base. The new body supplies Base and reader coverage. inputs/changed-lint.txt was skipped. In packages/lint/test/rules/no-generic-airlock.spec.ts run GBD-90 with door(function () { return call(...arguments); }) in exported attempt. inputs/test-report-r1.md showed 2/46 failures: ESLint and oxlint each returned 0 instead of one genericAirlock naming attempt and call. The arrow stayed silent. inputs/target-runs/r1-2-lint-typecheck.log and r1-3-lint-lint.log exited 0 on RED with unrelated lint warnings. Candidate inputs/test-report-r1-7.md, test-report-r2-3.md and test-report-r3-2.md each passed 46/46. inputs/test-report-r2.md had 1/118 failures from an invalid namespace fixture. Corrected module-scope probes in inputs/test-report-r3.md passed 120/120. Under inputs/target-runs/, r1-4-lint-test.log passed 18621/18621, r1-5-tools-repo-checks-test.log passed 1111/1111, r1-6-tools-changed-lint.log showed 2 files and 0 findings, and r2-2-lint-typecheck.log exited 0 from cache. Full pnpm check remains a PR gate. The adapter follow-up is separate and untested here.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "worker",
+      "title": "fix(ze-factory): replace the generic workerCall door with a concrete worker operation",
+      "bodyFile": "bodies/worker.md",
+      "labels": [
+        "scope:lint",
+        "priority:P2"
+      ],
+      "parent": 5658
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/scope/one-issue-one-branch-one-pull-request.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}
