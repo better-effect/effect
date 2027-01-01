@@ -1,9 +1,9 @@
 import path from 'node:path';
+import { map } from '@better-effect/core';
 import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { makeDirectory, pathExists, readText, writeFile } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
-import type { GitTimes } from '@better-effect/zf-model';
 import { adminTools, listedAdminsOf } from './git-admin.ts';
 import {
   CONFIG_LIST_ARGS,
@@ -34,8 +34,7 @@ import { stageMethods } from './git-stage.ts';
 import { ignoredOf, isMissingFile, linesOf, nulListOf, worktreesOf } from './git-parse.ts';
 import { processReadsOf } from './git-processes.ts';
 import type { GitInput } from './git-clone.ts';
-import type { Command, Environment } from '@better-effect/zf-model';
-import type { Exec, GitPort, LocalBranch } from '@better-effect/zf-ports';
+import type { GitPort, LocalBranch } from '@better-effect/zf-ports';
 
 import {
   OPERATION_MARKS,

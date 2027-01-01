@@ -1,19 +1,18 @@
 import path from 'node:path';
-import { err, ok, onAborted } from '@better-effect/kernel/internal';
+import { onAborted } from '@better-effect/kernel/internal';
 import { op, settle, settleSync } from '@better-effect/kernel';
-import type { Op, OpResult } from '@better-effect/kernel';
-import { ExecError, KILL_GRACE_MS, jobFolderOf, jobsRootOf } from '@better-effect/zf-model';
-import type { DeniedVariables, Environment, GitError } from '@better-effect/zf-model';
+import type { Op } from '@better-effect/kernel';
+import { KILL_GRACE_MS, jobFolderOf, jobsRootOf } from '@better-effect/zf-model';
+import type { DeniedVariables, Environment, ExecError, GitError } from '@better-effect/zf-model';
 import type {
   AdoptInput,
   AdoptReport,
   Exec,
   ExecInput,
-  ExecOutput,
   HeavyJobOwner,
   HeavyJobs,
 } from '@better-effect/zf-ports';
-import { JOB_SUFFIX, digestOf, jobOf, jobText, spaced } from './detached-job.ts';
+import { JOB_SUFFIX, digestOf, jobFilesOf, jobOf, jobText, spaced } from './detached-job.ts';
 import type { DetachedJob } from './detached-job.ts';
 import {
   FLAG_CHECK_MS,
@@ -30,7 +29,7 @@ import type { DetachedHost, JobChild } from './detached-host.ts';
 import { environmentOf, tracedEnvironment } from './exec-environment.ts';
 import type { TraceParent } from './exec-environment.ts';
 import { failureOf } from './exec-failures.ts';
-import { outputOf } from './detached-output.ts';
+import { fault, outputOf } from './detached-output.ts';
 import { PIPE_GRACE_MS, STOP_POLL_MS } from './exec-run.ts';
 
 export interface DetachedJobsInput {

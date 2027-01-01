@@ -3,7 +3,7 @@ import { actingLogin, NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
 import type { AuthorTrust } from '@better-effect/tools-pick';
 import { otherChange, stageChange, waitChange, watched } from './event-changes.ts';
 import type { Change, RepoEvent } from './event-changes.ts';
-export type { RepoEvent } from './event-changes.ts';
+export type { RepoEvent };
 import { byText, isClaim, makerOf, markerText, runOf } from './markers.ts';
 import type { Maker } from './markers.ts';
 

@@ -3,7 +3,7 @@ import { execPath, pid } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { CLAUDE_BINARY, claudeRemoteCommand } from '@better-effect/zf-harness-claude';
 import { makeDirectory } from '@better-effect/tools-io';
-import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
+import { readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
 import { DEFAULT_SESSION_HOST } from '@better-effect/zf-registry';
 import type { Outcome } from './model/types.ts';
 import { done, failed } from './model/types.ts';

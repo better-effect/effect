@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { trustFromFile } from '@better-effect/tools-pick';
-import { readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
+import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
 import { CORE_LABELS, instanceIDOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST } from '@better-effect/zf-registry';
 import type { HostTerminal } from '@better-effect/zf-session-host-contract';
@@ -26,7 +26,7 @@ import { optionsOf } from './model/options.ts';
 import type { BridgeOptions } from './model/options.ts';
 import { firstPromptOf } from './model/session-files.ts';
 import { done, EMPTY_STATE, failed } from './model/types.ts';
-import type { BridgeState, ChatLists, ChatPort, Outcome } from './model/types.ts';
+import type { BridgeState, Outcome } from './model/types.ts';
 import { preflight } from './preflight.ts';
 import { repositoryReads } from './repository-reads.ts';
 import { spoolBell, spoolPort } from './spool.ts';
@@ -34,15 +34,11 @@ import type { TokenSource } from './chat-client.ts';
 import { tokenSource } from './token-source.ts';
 import type { CommandInput } from './command-setup.ts';
 import { announce, chatOf, loginToken, ownerRuns, setUp, works } from './command-setup.ts';
-import {
-  closeSession,
-  ensureSession,
-  inSession,
-  startCommand,
-  type SessionHost,
-} from './session-command.ts';
-export type { CommandInput } from './command-setup.ts';
-export { closeSession, githubSecret } from './session-command.ts';
+import { githubSecret } from './session-command.ts';
+import { closeSession, ensureSession, inSession, startCommand } from './session-command.ts';
+import type { SessionHost } from './session-command.ts';
+export type { CommandInput };
+export { closeSession, githubSecret };
 
 const OPTIONS_PLACE = '../../../config/ze-factory.json';
 

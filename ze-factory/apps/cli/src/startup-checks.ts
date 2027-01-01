@@ -6,8 +6,9 @@ import type { StartDeps } from '@better-effect/zf-gates';
 import { firstStop } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
-import { CheckFailed, repositoryOf } from '@better-effect/zf-model';
+import { CheckFailed } from '@better-effect/zf-model';
 import type { DirectorConfig, StateError } from '@better-effect/zf-model';
+import { repositoryOf } from '@better-effect/zf-eligibility';
 import type { DirectorFiles } from '@better-effect/zf-ports';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 

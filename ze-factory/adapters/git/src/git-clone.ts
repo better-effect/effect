@@ -1,8 +1,7 @@
 import path from 'node:path';
 import { map } from '@better-effect/core';
 import type { Op } from '@better-effect/kernel';
-import { GitError } from '@better-effect/zf-model';
-import type { Command, Environment, GitTimes } from '@better-effect/zf-model';
+import type { Command, Environment, GitError, GitTimes } from '@better-effect/zf-model';
 import { checkedOf, hardenedRaw, rawOf, trimmed } from './git-call.ts';
 import type { GitNetwork } from './git-network.ts';
 import type { Exec } from '@better-effect/zf-ports';
