@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20270101T192513Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Filter reviewers who authored an earlier round and refuse review when the comment history is incomplete, while keeping the comment array's failure flag non-enumerable.",
+  "verification": "Read inputs/issue.md for the approved implementation scope and GREEN requirements, including PHR-01–14, PK-23, PK-32, PK-70, ADPE-06 and ADPE-10. Read inputs/failed-logs/53186052076.log for the prior failing cases. Read inputs/target-runs/r1-1-tools-pick-typecheck.log (exit 0), r1-2-tools-pick-lint.log (exit 0), r1-3-tools-pick-test.log (287 tests across 31 files, 0 failures), r1-4-zf-claims-test.log (735 passed and 1 todo across 77 files), r1-5-tools-repo-checks-test.log (1,111 tests across 148 files, 0 failures), and r1-6-tools-changed-lint.log (12 files, 0 findings). The approved plan lists only the three changed source files. `choose.ts` is 415 lines on origin/main, above the 400-line limit before this change. The PR body retains its Closes and RED-SHA lines and removes the RED failing-tests section.",
+  "change": {
+    "base": "9069eb33f0851730b8a3323590a115c31fb1a708",
+    "message": "fix(tools-pick): exclude earlier review contributors"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md"
+    ],
+    "offPath": []
+  }
+}
