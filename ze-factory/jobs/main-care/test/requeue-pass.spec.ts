@@ -120,6 +120,19 @@ describe('the queue of a repaired pull request: unit tests generated from this B
     expect(postedIn(slow.tracker)).toHaveLength(1);
   });
 
+  it('[RQS-34] a lost marker after successful enqueue cannot repeat a slow queue write', async () => {
+    const slow = waitingKit(waitingSeed([ONE]), { autoOnly: true });
+    const ports = {
+      ...slow.ports,
+      tracker: { ...slow.ports.tracker, enqueuePull: slow.tracker.enqueuePull },
+    };
+    slow.tracker.failNext('postComment', 'outage');
+    expect(await pass({ ...slow, ports })).toBe(ONCE);
+    expect(await pass({ ...slow, ports })).toBe(QUIET);
+    expect(queuedIn(slow)).toHaveLength(1);
+    expect(callsOf(slow.tracker, 'enqueuePull')).toHaveLength(1);
+  });
+
   it('[RQS-05] a cut after queuePull queues nothing again and posts no second marker (exceptional)', async () => {
     const rig = waitingKit(waitingSeed([ONE]));
     rig.tracker.failNext('postComment', 'outage');
