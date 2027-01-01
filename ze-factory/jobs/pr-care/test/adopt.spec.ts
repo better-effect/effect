@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/kernel';
+import { err, run } from '@better-effect/kernel';
 import { cancellation } from '@better-effect/kernel/internal';
+import { StateError } from '@better-effect/zf-model';
 import { SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { prCareJob } from '../src/job.ts';
 import {
@@ -165,7 +166,9 @@ describe('the adoption of an issue: unit tests generated from this BDD descripti
     }
     const blocker = (open: boolean) => ({ 7: [{ number: 3, open, labels: [] }] });
     const blocked = one({}, { blockers: blocker(true) });
-    await passOf(blocked);
+    const blockedPlan = await passOf(blocked);
+    expect(factsOfRow(blockedPlan, 70)).toStrictEqual(['for-a-person']);
+    expect(summaryText(blockedPlan)).toContain('1 for a person');
     expect(writesOf(blocked)).toStrictEqual([]);
     const twice = rig({
       pulls: [
@@ -275,6 +278,28 @@ describe('the adoption of an issue: unit tests generated from this BDD descripti
       r.stored.value = stored;
       await passOf(r);
       expect(adopted(r)).toStrictEqual([7]);
+    }
+  });
+});
+
+describe('recovery after adoption', () => {
+  it('[PCL-31] [regression] a failed follow-up read or store write still counts the applied stage (exceptional)', async () => {
+    const after = one();
+    after.tracker.before('addLabel', () => {
+      after.tracker.failNext('issue', 'outage');
+    });
+    const record = one();
+    const failure = new StateError({ message: 'lost', file: 'adoptions', problems: [] });
+    const store = { ...record.ports.store, write: () => async () => Promise.resolve(err(failure)) };
+    const plans = [
+      await passOf(after),
+      await passOf({ ...record, ports: { ...record.ports, store } }),
+    ];
+    expect(adopted(after)).toStrictEqual([7]);
+    expect(adopted(record)).toStrictEqual([7]);
+    for (const plan of plans) {
+      expect(summaryText(plan)).toContain('1 adopted');
+      expect(summaryText(plan)).not.toContain('not read');
     }
   });
 });
