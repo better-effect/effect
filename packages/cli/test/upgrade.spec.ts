@@ -177,7 +177,7 @@ describe('[upgrade]', () => {
     expect(record(w).exitCode).toBe(7);
     expect(
       fieldOf(fieldOf(worldJSON(w, 'be-migration/report.json'), 'harness'), 'entryError'),
-    ).toBe(undefined);
+    ).toBeUndefined();
   });
 
   it('[BEX-04] a malformed bench error with the inherited key toString returns 7', async () => {
