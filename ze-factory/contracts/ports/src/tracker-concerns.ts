@@ -10,6 +10,7 @@ export const ISSUE_TRACKER_METHODS: Readonly<Record<keyof IssueTrackerPort, true
   login: true,
   canWrite: true,
   issue: true,
+  labelTimes: true,
   issueStanding: true,
   comments: true,
   newestQuestion: true,

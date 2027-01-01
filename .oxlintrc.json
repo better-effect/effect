@@ -1210,6 +1210,7 @@
         "ze-factory/harnesses/codex/src/**/*.ts",
         "ze-factory/harnesses/grok/src/**/*.ts",
         "ze-factory/harnesses/opencode/src/**/*.ts",
+        "ze-factory/jobs/questions/src/**/*.ts",
         "ze-factory/jobs/close-finished/src/**/*.ts",
         "ze-factory/jobs/heal/src/**/*.ts",
         "ze-factory/jobs/main-care/src/**/*.ts",
