@@ -1,7 +1,7 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { Fix, Fixer, SourceCode } from '@oxlint/plugins';
 import { asNode, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { childOf } from '../../kit/node-guards.ts';
 
 export function importRemoval(
   declaration: NodeRecord,
@@ -35,25 +35,43 @@ function listCutOf(
   sourceCode: SourceCode,
 ): ListCut | undefined {
   const all = nodesOf(declaration['specifiers']);
-  if (all[0]?.['type'] === 'ImportDefaultSpecifier' && all[1]?.['type'] === 'ImportSpecifier') {
-    const defaultSpecifier = all[0];
-    const namedSpecifier = all[1];
-    if (specifier === defaultSpecifier) {
-      const brace = sourceCode.getTokenBefore(asNode(namedSpecifier));
-      return brace?.value === '{'
-        ? { start: rangeOf(defaultSpecifier)[0], end: brace.range[0] }
-        : undefined;
-    }
-    if (specifier === namedSpecifier && all.length === 2) {
-      const source = childOf(declaration, 'source');
-      if (source === undefined) return undefined;
-      const from = sourceCode.getTokenBefore(asNode(source));
-      return from?.value === 'from'
-        ? { start: rangeOf(defaultSpecifier)[1], end: from.range[0] }
-        : undefined;
-    }
+  const defaultSpecifier = all[0];
+  const namedSpecifier = all[1];
+  if (
+    defaultSpecifier?.['type'] !== 'ImportDefaultSpecifier' ||
+    namedSpecifier?.['type'] !== 'ImportSpecifier'
+  )
+    return undefined;
+  if (specifier === defaultSpecifier) {
+    return defaultListCut(defaultSpecifier, namedSpecifier, sourceCode);
   }
-  return undefined;
+  return specifier === namedSpecifier && all.length === 2
+    ? namedListCut(declaration, defaultSpecifier, sourceCode)
+    : undefined;
+}
+
+function defaultListCut(
+  defaultSpecifier: NodeRecord,
+  namedSpecifier: NodeRecord,
+  sourceCode: SourceCode,
+): ListCut | undefined {
+  const brace = sourceCode.getTokenBefore(asNode(namedSpecifier));
+  return brace?.value === '{'
+    ? { start: rangeOf(defaultSpecifier)[0], end: brace.range[0] }
+    : undefined;
+}
+
+function namedListCut(
+  declaration: NodeRecord,
+  defaultSpecifier: NodeRecord,
+  sourceCode: SourceCode,
+): ListCut | undefined {
+  const source = childOf(declaration, 'source');
+  if (source === undefined) return undefined;
+  const from = sourceCode.getTokenBefore(asNode(source));
+  return from?.value === 'from'
+    ? { start: rangeOf(defaultSpecifier)[1], end: from.range[0] }
+    : undefined;
 }
 
 function importGap(sourceCode: SourceCode, declaration: NodeRecord, cut: ListCut): string {
