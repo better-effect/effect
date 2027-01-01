@@ -2,8 +2,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { causeOf, NamedError, op, panic, run, settle } from '@better-effect/core';
 import type { Op, RunContext } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath, isNotDirectory } from '../node-support.ts';
+import { removePath } from '../path-removal.ts';
 import type { Fs, Ports } from '../ports.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { containmentOf, guardedPorts, isInside, unconfirmed } from './guarded-ports.ts';
@@ -76,8 +76,11 @@ function claimFolder(
   first: number,
   make: MakeFolder,
 ): Op<{ readonly root: string; readonly notes: readonly string[] }> {
-  return op('claim-folder')(async () => {
-    const beside = await attempt(async () => claimIn(dirname(project), first, make));
+  return op('claim-folder')(async (ctx) => {
+    const beside = await ctx.use(
+      settle(op('claimBeside')(async () => claimIn(dirname(project), first, make))),
+    );
+    if (beside.kind === 'aborted') return panic(beside.reason);
     if (beside.kind === 'ok') return { root: beside.value, notes: [] };
     return { root: await claimIn(tmpdir(), first, make), notes: [PLAN_OUTSIDE_NOTE] };
   });
@@ -107,7 +110,8 @@ function copyNames(names: readonly string[], folder: Folder, copy: Copy): Op<voi
 
 function copyEntry(entry: Folder, copy: Copy): Op<void> {
   return op('copy-entry')(async (ctx) => {
-    const listed = await attempt(async () => copy.fs.list(entry.source));
+    const listed = await ctx.use(settle(op('listEntry')(async () => copy.fs.list(entry.source))));
+    if (listed.kind === 'aborted') return panic(listed.reason);
     if (listed.kind === 'ok') return ctx.use(copyNames(listed.value, entry, copy));
     if (isNotDirectory(causeOf(listed))) {
       return copy.fs.writeText(entry.target, await copy.fs.readText(entry.source));
@@ -117,14 +121,17 @@ function copyEntry(entry: Folder, copy: Copy): Op<void> {
 }
 
 function linkDependencies(project: string, root: string, fs: Fs): Op<readonly string[]> {
-  return op('link-dependencies')(async () => {
+  return op('link-dependencies')(async (ctx) => {
     const dependencies = join(project, 'node_modules');
     if (!(await fs.exists(dependencies))) return [];
     const { link } = fs;
     if (link === undefined) return [PLAN_UNLINKED_NOTE];
-    const linked = await attempt(async () =>
-      link.call(fs, dependencies, join(root, 'node_modules')),
+    const linked = await ctx.use(
+      settle(
+        op('linkModules')(async () => link.call(fs, dependencies, join(root, 'node_modules'))),
+      ),
     );
+    if (linked.kind === 'aborted') return panic(linked.reason);
     return linked.kind === 'ok' ? [] : [PLAN_UNLINKED_NOTE];
   });
 }
@@ -136,7 +143,10 @@ function fillCopy(
   containment: Containment,
 ): Op<{ readonly realRoot: string; readonly notes: readonly string[] }> {
   return op('fill-copy')(async (ctx) => {
-    const real = await attempt(async () => containment.realpath(root));
+    const real = await ctx.use(
+      settle(op('realPathOfCopy')(async () => containment.realpath(root))),
+    );
+    if (real.kind === 'aborted') return panic(real.reason);
     if (real.kind !== 'ok') return unconfirmed(root);
     const copy: Copy = { fs, containment, realRoot: real.value };
     await ctx.use(
@@ -156,7 +166,7 @@ function acquirePlan(cwd: string, ports: Ports, context?: RunContext): Op<PlanWo
     const { root } = claimed;
     const filled = await ctx.use(settle(fillCopy(project, root, fs, containment)));
     if (filled.kind !== 'ok') {
-      await attempt(async () => fs.remove(root));
+      await removePath({ fs }, root);
       return panic(causeOf(filled));
     }
     return {

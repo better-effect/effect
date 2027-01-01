@@ -1,8 +1,7 @@
-import { causeOf, cryptoIds, op, provide } from '@better-effect/core';
+import { causeOf, cryptoIds, op, panic, provide, settle } from '@better-effect/core';
 import type { IdSource, Op } from '@better-effect/core';
 import { dirname, join, posix } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
-import { attempt } from '../airlocks/attempt.ts';
 import { copyIgnored } from '../airlocks/checkout.ts';
 import { batchOf, fenceCheck } from '../polish.ts';
 import type { PolishHarness } from '../polish.ts';
@@ -248,6 +247,7 @@ const preview = (run: AgentRun, ctx: BatchContext, snapshot: Snapshot) =>
       if (ignored.out !== '' && !ignored.out.endsWith('\0')) return 'incomplete ignored file list';
       const names = ignored.out.split('\0').filter((name) => name !== '' && name !== reportOf(run));
       const copied = await copyIgnored(repository.root, dir, names, opCtx.signal);
+      if (copied.kind === 'aborted') return panic(copied.reason);
       if (copied.kind !== 'ok') return errorMessage(causeOf(copied));
       const work = join(dir, repository.prefix);
       return (await opCtx.use(scopedCheck(run, { ...project, cwd: work }))).total;
@@ -296,9 +296,14 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
     const unlinked = await opCtx.use(linkDependencies(run.repository, run.tools.linkDir, ctx.dir));
     if (unlinked !== undefined) return stopped(stoppedLine(ctx.batch, unlinked));
     const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
-    const fixed = await attempt(async () =>
-      run.harness.fix({ batch, repo: ctx.work, round: ctx.batch, signal: opCtx.signal }),
+    const fixed = await opCtx.use(
+      settle(
+        op('agentFix')(async (inner) =>
+          run.harness.fix({ batch, repo: ctx.work, round: ctx.batch, signal: inner.signal }),
+        ),
+      ),
     );
+    if (fixed.kind === 'aborted') return panic(fixed.reason);
     if (fixed.kind !== 'ok') {
       return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(causeOf(fixed))}`));
     }
