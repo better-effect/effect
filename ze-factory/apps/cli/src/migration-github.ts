@@ -77,7 +77,10 @@ function corroborated(
   cache: References,
 ) {
   return op<{ errors: ContributeExit }>('migration-source')(async (ctx) => {
-    if (policy.resolutions !== undefined) return sameResolution(policy, issue, row);
+    if (policy.resolutions !== undefined) {
+      if (!sameResolution(policy, issue, row)) return false;
+      if (!row.add.includes('priority:P3')) return true;
+    }
     if (!row.add.some((name) => name.startsWith('from:') || name === 'priority:P3')) return true;
     const source = reviewSource(policy, issue);
     if (!source) return false;

@@ -5,7 +5,7 @@ import { fakeFiles } from '@better-effect/zf-testkit';
 import { labelCatalog } from '@better-effect/zf-process-rules';
 import { request } from '../src/label-sync.ts';
 import { migrationFailure, preview } from '../src/migration-github.ts';
-import { fingerprint, parseResolutions } from '../src/migration-resolutions.ts';
+import { resolvedRow, fingerprint, parseResolutions } from '../src/migration-resolutions.ts';
 import { replayMigration } from '../src/migration-journal.ts';
 
 rs.mock('../src/label-sync.ts', () => ({ request: rs.fn() }));
@@ -69,6 +69,23 @@ function fixture(person = false) {
 }
 
 describe('one-time issue migration', () => {
+  it('does not park a human request or an unconfirmed review follow-up through named resolutions', async () => {
+    const person = {
+      ...issue,
+      labels: [...original, 'from:person'],
+      body: 'Requested by a person',
+    };
+    const line = `- #77 ${fingerprint(person)} from:person type:docs scope:factory priority:P3 | Person request`;
+    expect(resolvedRow({ ...policy, resolutions: parseResolutions(line) }, person)).toBeUndefined();
+    const { journal, flags, writes } = fixture();
+    flags.confirmed = false;
+    const reviewed = `- #77 ${fingerprint({ ...issue, labels: original })} from:code-review type:docs scope:factory priority:P3 | Review`;
+    const resolutions = parseResolutions(reviewed);
+    expect(
+      (await run(replayMigration({ ...journal, policy: { ...policy, resolutions } }, false))).kind,
+    ).toBe('failure');
+    expect(writes).toEqual([]);
+  });
   it('targets a reviewed staged ambiguity in an isolated journal and undoes it after a lost response', async () => {
     const { journal, flags, writes, labels, local } = fixture();
     labels.add('stage:plan');

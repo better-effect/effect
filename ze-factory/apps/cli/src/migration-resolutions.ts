@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { evidence, rowForLabels, eligible } from './migration-plan.ts';
+import { reviewSource, evidence, rowForLabels, eligible } from './migration-plan.ts';
 import type { MigrationPolicy, MigrationRow, OpenIssue, Resolution } from './migration-plan.ts';
 
 const AXIS = Object.freeze(/^(?:type|scope|priority|from):/u);
@@ -49,6 +49,7 @@ export function resolvedRow(policy: MigrationPolicy, issue: OpenIssue): Migratio
   const entry = policy.resolutions?.get(issue.number);
   if (entry?.fingerprint !== fingerprint(issue) || !eligible(policy, issue)) return undefined;
   if (!consistent(issue, entry.labels, policy.replacements)) return undefined;
+  if (!canPark(policy, issue, entry.labels)) return undefined;
   const keep = issue.labels.filter((name) => !AXIS.test(name));
   const after = [...new Set([...keep, ...entry.labels])];
   const row = rowForLabels(policy, issue, after);
@@ -62,4 +63,12 @@ export function sameResolution(
 ): boolean {
   const expected = resolvedRow(policy, { ...issue, labels: row.before });
   return expected !== undefined && JSON.stringify(expected) === JSON.stringify(row);
+}
+
+function canPark(policy: MigrationPolicy, issue: OpenIssue, want: readonly string[]): boolean {
+  if (!want.includes('priority:P3') || issue.labels.includes('priority:P3')) return true;
+  const source = reviewSource(policy, issue);
+  return (
+    issue.labels.includes('priority:P2') && source !== undefined && want.includes(source.origin)
+  );
 }
