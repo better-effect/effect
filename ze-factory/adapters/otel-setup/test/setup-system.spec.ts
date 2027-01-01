@@ -2,7 +2,6 @@ import {
   chmodSync,
   existsSync,
   lstatSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -28,6 +27,7 @@ import {
   effectiveUser,
   executableState,
   fileState,
+  makeFolder,
   readTail,
   replaceText,
   rotateLog,
@@ -164,6 +164,7 @@ describe('setup system failures', () => {
     checkSetupFailure(SETUP_SYSTEM.readText(missing), noEntry('open', missing));
     checkSetupFailure(SETUP_SYSTEM.realPath(missing), noEntry('lstat', canonicalMissing));
     checkSetupFailure(sha256Of(missing), noEntry('open', missing));
+    expect(readTail(missing, 11)).toStrictEqual({ kind: 'ok', value: undefined });
     expect(SETUP_SYSTEM.removePath(missing)).toStrictEqual({ kind: 'ok', value: undefined });
     const copied = path.join(base, 'nested', 'copy.txt');
     checkSetupFailure(
@@ -181,7 +182,7 @@ describe('setup system failures', () => {
     if (stat.kind !== 'failure') return;
     checkSetupFailure(stat, invalidPath(invalid));
     const tail = readTail(invalid, 11);
-    checkSetupFailure(tail, invalidPath(invalid));
+    checkSetupFailure(tail, stat.error.message);
     checkSetupFailure(rotateLog(invalid, 0), invalidPath(invalid));
     checkSetupFailure(SETUP_SYSTEM.removePath(invalid), invalidPath(invalid));
     const temp = tempFolder('\0bad');
@@ -192,9 +193,15 @@ describe('setup system failures', () => {
   it('[OSF-04] [regression] replacing a path that is a nonempty directory fails and leaves its contents intact', () => {
     const base = home();
     const folder = path.join(base, 'target');
-    mkdirSync(folder);
+    expect(makeFolder(folder)).toStrictEqual({ kind: 'ok', value: undefined });
     const kept = path.join(folder, 'kept.txt');
     writeFileSync(kept, 'keep this');
+    const conflictingFile = path.join(base, 'existing-file');
+    writeFileSync(conflictingFile, 'keep this too');
+    checkSetupFailure(
+      makeFolder(conflictingFile),
+      `EEXIST: file already exists, mkdir '${conflictingFile}'`,
+    );
     const answer = replaceText(folder, 'replacement');
     const temporary = `${folder}.tmp-otel`;
     const reason = `EISDIR: illegal operation on a directory, rename '${temporary}' -> '${folder}'`;
@@ -210,7 +217,11 @@ describe('setup system failures', () => {
     );
     const missing = spawnCommand(path.join(home(), 'no-command'), []);
     expect(missing.kind).toBe('ok');
-    if (missing.kind === 'ok') expect(missing.value.error).toBeInstanceOf(Error);
+    if (missing.kind === 'ok') {
+      expect(missing.value.status).toBeNull();
+      expect(missing.value.error).toBeInstanceOf(Error);
+      expect(missing.value.error).toMatchObject({ code: 'ENOENT' });
+    }
   });
 
   it('[OSF-06] [regression] thrown and returned process errors both map to status 127 with distinct stderr', () => {
@@ -255,6 +266,9 @@ describe('setup system failures', () => {
     writeFileSync(file, 'x');
     expect(folderState(file)).toStrictEqual({ kind: 'ok', value: 'no-folder' });
     checkSetupFailure(makePrivateFolder(file), `EEXIST: file already exists, mkdir '${file}'`);
+    const invalid = path.join(base, '\0bad');
+    checkSetupFailure(folderState(invalid), invalidPath(invalid));
+    checkSetupFailure(makePrivateFolder(invalid), invalidPath(invalid));
     const login: LoginLink = {
       link: path.join(base, 'link'),
       goal: path.join(base, 'login'),
@@ -262,27 +276,40 @@ describe('setup system failures', () => {
     };
     symlinkSync(path.join(base, 'absent'), login.link);
     expect(linkLook(login)).toStrictEqual({ kind: 'ok', value: 'foreign' });
+    checkSetupFailure(linkLook({ ...login, link: invalid }), invalidPath(invalid));
   });
 
   it('[OSF-09] [regression] failed record removal preserves the login and leaves the link absent', () => {
     const base = home();
     const login = path.join(base, 'login.json');
     const link = path.join(base, 'auth.json');
-    const records = path.join(base, 'records');
-    const record = path.join(records, 'login-link');
+    const record = path.join(base, '\0record');
     writeFileSync(login, 'person');
-    mkdirSync(records);
-    writeFileSync(record, path.join(base, 'old-login.json'));
-    symlinkSync(path.join(base, 'old-login.json'), link);
-    chmodSync(records, 0o500);
-    try {
-      const answer = pointLink({ link, goal: login, record });
-      checkSetupFailure(answer, `EACCES, Permission denied: ${record} '${record}'`);
-      expect(readFileSync(login, 'utf8')).toBe('person');
-      expect(existsSync(link)).toBe(false);
-    } finally {
-      chmodSync(records, 0o700);
-    }
+    const answer = pointLink({ link, goal: login, record });
+    checkSetupFailure(answer, invalidPath(record));
+    expect(readFileSync(login, 'utf8')).toBe('person');
+    expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
+
+    const staleLink = path.join(base, 'stale-auth.json');
+    const staleRecord = path.join(base, 'stale-record');
+    const invalidRecord = path.join(base, '\0stale-record');
+    const oldTarget = path.join(base, 'old-login.json');
+    writeFileSync(oldTarget, 'old');
+    writeFileSync(login, 'person');
+    writeFileSync(staleRecord, oldTarget);
+    symlinkSync(oldTarget, staleLink);
+    let recordReads = 0;
+    const stale = pointLink({
+      link: staleLink,
+      goal: login,
+      get record() {
+        recordReads += 1;
+        return recordReads === 1 ? staleRecord : invalidRecord;
+      },
+    });
+    checkSetupFailure(stale, invalidPath(invalidRecord));
+    expect(lstatSync(staleLink, { throwIfNoEntry: false })).toBeUndefined();
+    expect(readFileSync(login, 'utf8')).toBe('person');
   });
 
   it('[OSF-10] [regression] telemetry entries can be absent, while invalid names and failed removals keep exact failures', () => {
@@ -291,6 +318,8 @@ describe('setup system failures', () => {
       kind: 'ok',
       value: undefined,
     });
+    const invalidFolder = path.join(base, '\0bad');
+    checkSetupFailure(FOLDER_SYSTEM.names(invalidFolder), invalidPath(invalidFolder));
     expect(FOLDER_SYSTEM.look(base, 'missing.jsonl')).toStrictEqual({
       kind: 'ok',
       value: undefined,
@@ -302,11 +331,7 @@ describe('setup system failures', () => {
     const remove = FOLDER_SYSTEM.remove(base, 'entry.jsonl');
     expect(remove).toStrictEqual({ kind: 'ok', value: undefined });
     expect(existsSync(file)).toBe(false);
-    const directory = path.join(base, 'directory');
-    mkdirSync(directory);
-    checkSetupFailure(
-      FOLDER_SYSTEM.remove(base, 'directory'),
-      `EPERM: operation not permitted, unlink '${directory}'`,
-    );
+    const absent = path.join(base, 'absent.jsonl');
+    checkSetupFailure(FOLDER_SYSTEM.remove(base, 'absent.jsonl'), noEntry('unlink', absent));
   });
 });
