@@ -1,3 +1,4 @@
+import { closeDecisions } from './decisions.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { sayOnce } from '@better-effect/zf-job-contract';
@@ -103,10 +104,14 @@ function questionsPass(
     const kept = Object.fromEntries(
       Object.entries(read.kept).filter(([n]) => !freed.has(Number(n)) && !retry.has(Number(n))),
     );
-    await ctx.use(ports.store.write({ version: 1, waits: kept }));
+    await ctx.use(ports.store.write({ ...stored, waits: kept }));
     const written =
       read.complete && pass.mayGoOn() ? await ctx.use(writeQueue(ports, pass, waits)) : CUT;
-    return { kind: 'done', summary: summaryOf(waits, freed.size, written) } as const;
+    const decisions = await ctx.use(closeDecisions(ports, pass, board));
+    const count = decisions.closed.length;
+    const suffix =
+      count === 0 ? '' : `; ${String(count)} ${count === 1 ? 'decision' : 'decisions'} closed`;
+    return { kind: 'done', summary: summaryOf(waits, freed.size, written) + suffix } as const;
   });
 }
 export const questionsJob: JobPlugin = Object.freeze({

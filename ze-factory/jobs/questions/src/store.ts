@@ -59,7 +59,29 @@ function factsOf(value: Record<string, unknown>): KeptFacts | undefined {
     ...namedOf(waitsFor),
   };
 }
-export function storeOf(value: unknown): QuestionsStore {
+function idsOf(value: unknown): readonly number[] {
+  if (!isArray(value)) return [];
+  return [
+    ...new Set(
+      value.filter(
+        (id): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+      ),
+    ),
+  ];
+}
+function decisionFacts(value: unknown): Readonly<Record<string, KeptDecision>> {
+  const result: Record<string, KeptDecision> = {};
+  if (!isRecord(value)) return result;
+  for (const [key, fact] of Object.entries(value)) {
+    if (!isRecord(fact) || !isString(fact['u']) || !/^\d+$/u.test(key)) continue;
+    const missing = (['reopened', 'answer', 'record', 'enforcement', 'later-word'] as const).find(
+      (word) => word === fact['missing'],
+    );
+    if (missing !== undefined) result[key] = { u: fact['u'], missing };
+  }
+  return result;
+}
+function waitsOf(value: unknown): Readonly<Record<string, KeptWait>> {
   const waits: Record<string, KeptWait> = {};
   if (isRecord(value) && value['version'] === 1 && isRecord(value['waits'])) {
     for (const [key, entry] of Object.entries(value['waits'])) {
@@ -68,5 +90,16 @@ export function storeOf(value: unknown): QuestionsStore {
       if (facts !== undefined) waits[key] = { u: entry['u'], facts };
     }
   }
-  return { version: 1, waits };
+  return waits;
+}
+export function storeOf(value: unknown): QuestionsStore {
+  const waits = waitsOf(value);
+  if (!isRecord(value) || value['version'] !== 1) return { version: 1, waits };
+  return {
+    version: 1,
+    waits,
+    ...(value['decisions'] === undefined ? {} : { decisions: decisionFacts(value['decisions']) }),
+    ...(value['closed'] === undefined ? {} : { closed: idsOf(value['closed']) }),
+    ...(value['closing'] === undefined ? {} : { closing: idsOf(value['closing']) }),
+  };
 }
