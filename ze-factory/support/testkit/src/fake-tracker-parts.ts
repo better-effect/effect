@@ -12,6 +12,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type {
   IssueStanding,
   LabelChange,
+  LabelTimes,
   LabelledIssue,
   TrackerPort,
 } from '@better-effect/zf-ports';
@@ -22,6 +23,7 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'login',
     'canWrite',
     'issue',
+    'labelTimes',
     'comments',
     'pull',
     'pullComments',
@@ -200,4 +202,20 @@ export function conversationOf(
 ): readonly TrackerComment[] {
   const known = new Set(seeded.map((comment) => comment.id));
   return [...seeded, ...(posted ?? []).filter((comment) => !known.has(comment.id))];
+}
+
+export function labelBook(seed: TrackerSeed, now: () => string) {
+  const changed = new Map<string, LabelTimes>();
+  const keyOf = (n: number, label: string) => `${String(n)}:${label}`;
+  const read = (n: number, label: string): LabelTimes =>
+    changed.get(keyOf(n, label)) ??
+    seed.labelTimes?.[n]?.[label] ?? { on: undefined, off: undefined };
+  const patch = (n: number, before: readonly string[], after: readonly string[]): void => {
+    for (const label of new Set([...before, ...after])) {
+      const on = after.includes(label);
+      if (on !== before.includes(label))
+        changed.set(keyOf(n, label), { ...read(n, label), [on ? 'on' : 'off']: now() });
+    }
+  };
+  return { read, patch };
 }

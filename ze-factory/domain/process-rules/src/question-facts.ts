@@ -1,5 +1,7 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { TrackerComment } from '@better-effect/zf-model';
+import { ANSWER_START, markerKeyOfLine } from './marker-keys.ts';
+import { touchedAt } from './run-line.ts';
+
 export interface NamedQuestion {
   readonly id: string;
   readonly issue: string;
@@ -24,18 +26,224 @@ export interface QuestionFacts {
   readonly asks: readonly AskFacts[];
   readonly replies: readonly ReplyFacts[];
 }
-export const questionFactsOf: (comments: readonly TrackerComment[]) => QuestionFacts = () =>
-  notImplemented();
-export const endedQuestionOf: (
-  reply: Pick<ReplyFacts, 'kind' | 'body'>,
-) => string | undefined = () => notImplemented();
-export const openQuestionsOf: (comments: readonly TrackerComment[]) => readonly AskFacts[] = () =>
-  notImplemented();
-export const asksLeftOf: (
+const REFUSED: Readonly<RegExp> = Object.freeze(
+  /^QUESTION: the tracker refused a write of run \S+ /u,
+);
+const NEVER_LINE: Readonly<RegExp> = Object.freeze(/\bNever:\**[ \t]*([^\s*].*?)[*\s]*$/u);
+const FENCE: Readonly<RegExp> = Object.freeze(/^\s*(```|~~~)/u);
+const NEEDS_HUMAN: Readonly<RegExp> = Object.freeze(
+  /^NEEDS-HUMAN(?! (?:escalation|stage-conflict|hold|push-content-refused)\b)/u,
+);
+const ISSUE_ID: Readonly<RegExp> = Object.freeze(/(?<!\w|\/)#(\d+)\b/u);
+const URL_ISSUE: Readonly<RegExp> = Object.freeze(/\/(?:issues|pull)\/(\d+)#/u);
+const LABEL_GONE = '`wait:owner` is removed.';
+const QUOTES_OTHERS: Readonly<RegExp> = Object.freeze(/^(?:VERDICT|(?:PLAN|RED|GREEN) READY)\b/u);
+const HEAD_LINES = 6;
+
+const linesOf = (body: string): readonly string[] => body.split(/\r?\n/u);
+
+const FIRST_ID = Object.freeze(/(?<![\w#-])Q(\d+)(?![\w-])/u);
+const HEADING = Object.freeze(/^(?:##\s+Q(\d+):|\*\*Q(\d+)[.:])/u);
+const firstOf = (body: string): string => linesOf(body)[0]?.trim() ?? '';
+function trustedOf(comments: readonly TrackerComment[]): readonly TrackerComment[] {
+  return comments
+    .filter((c) => c.trusted)
+    .toSorted((a, b) => {
+      const diff = Date.parse(touchedAt(a)) - Date.parse(touchedAt(b));
+      return diff === 0 ? a.id - b.id : diff;
+    });
+}
+function neverOf(body: string): string | undefined {
+  let fenced = false;
+  for (const line of linesOf(body)) {
+    if (FENCE.test(line)) fenced = !fenced;
+    else if (!fenced && /\bNever:/u.test(line)) return NEVER_LINE.exec(line)?.[1] ?? 'Never';
+  }
+  return undefined;
+}
+function headingOf(text: string): string | undefined {
+  const heading = /^(?:#+\s+|\*\*)(.+?)(?:\*\*|$)/u.exec(text)?.[1];
+  if (
+    heading === undefined ||
+    /^(?:Options|What blocks|In plain words|Recommendation|[\w ]+:)$/u.test(heading)
+  )
+    return undefined;
+  return heading;
+}
+function titleOf(body: string): string {
+  const [first = '', ...lines] = linesOf(body).map((line) => line.trim());
+  const question = first.replace(/^QUESTION:\s*/u, '').replace(/^Q<n>:\s*/u, '');
+  if (first.startsWith('QUESTION:')) return question;
+  const heading = headingOf(first);
+  if (heading !== undefined) return heading;
+  const explicit = lines.find((line) => line.startsWith('**Question:**'));
+  if (explicit !== undefined) return explicit.replace(/^\*\*Question:\*\*\s*/u, '');
+  const plain = lines.find(
+    (line) => line !== '' && !line.startsWith('#') && !line.startsWith('**'),
+  );
+  return (
+    lines.map(headingOf).find((title) => title !== undefined) ??
+    plain?.replace(/^Q<n>:\s*/u, '') ??
+    first
+  );
+}
+function kindOf(first: string): AskFacts['kind'] | undefined {
+  const key = markerKeyOfLine(first);
+  if (REFUSED.test(first)) return 'act';
+  if (key === 'question' || HEADING.test(first)) return 'question';
+  if (key === 'ready-for-owner-merge') return 'merge';
+  return key === 'needs-a-person' || key === 'models-disagree' ? 'act' : undefined;
+}
+
+const ownIssueOf = (url: string): string | undefined => URL_ISSUE.exec(url)?.[1];
+
+function namedIn(body: string): NamedQuestion | undefined {
+  const text = linesOf(body).slice(0, HEAD_LINES).join('\n');
+  const id = NEEDS_HUMAN.test(text) ? FIRST_ID.exec(text)?.[1] : undefined;
+  const issue = ISSUE_ID.exec(text)?.[1];
+  return id === undefined || issue === undefined ? undefined : { id, issue };
+}
+
+function askOf(comment: TrackerComment): AskFacts | undefined {
+  const { body, url } = comment;
+  const first = firstOf(body);
+
+  const kind = kindOf(first);
+  if (kind === undefined) return undefined;
+  const title = kind === 'question' ? titleOf(body) : first;
+  const id =
+    kind === 'question'
+      ? FIRST_ID.exec(linesOf(body).slice(0, HEAD_LINES).join('\n'))?.[1]
+      : undefined;
+  const never = REFUSED.test(first) ? 'person-acts' : neverOf(body);
+  const waitsFor = kind === 'act' ? namedIn(body) : undefined;
+  const facts = { kind, at: touchedAt(comment), url, title, id, never };
+  return waitsFor === undefined ? facts : { ...facts, waitsFor };
+}
+
+function asksOf(comment: TrackerComment): readonly AskFacts[] {
+  const ask = askOf(comment);
+  if (ask === undefined) return [];
+  if (ask.kind !== 'question') return [ask];
+  const numbered = linesOf(comment.body)
+    .filter((line) => HEADING.test(line))
+    .map((line) => ({ ...ask, id: FIRST_ID.exec(line)?.[1], title: titleOf(line) }));
+  if (numbered.length === 0) return [ask];
+  const heads = new Set(numbered.map((q) => q.id));
+  return ask.id === undefined || heads.has(ask.id) ? numbered : [ask, ...numbered];
+}
+
+const isSettled = (body: string): boolean => firstOf(body).startsWith('SETTLED by ');
+
+function isForOther({ body, url }: TrackerComment): boolean {
+  const id = endedQuestionOf({ kind: isSettled(body) ? 'settled' : 'answer', body });
+  if (id === undefined) return false;
+  const on = new RegExp(String.raw`(?<!\w|#|-)Q${id}(?: [A-Z])? on #(\d+)\b`, 'u');
+  const named = on.exec(firstOf(body))?.[1];
+  return named !== undefined && named !== ownIssueOf(url);
+}
+
+function replyOf(comment: TrackerComment): ReplyFacts | undefined {
+  if (isForOther(comment)) return undefined;
+  const { body, createdAt, url } = comment;
+  const first = firstOf(body);
+  const at = touchedAt(comment);
+
+  const settled = isSettled(body);
+  if (!settled && !(ANSWER_START.test(first) && /\([^);]*\bowner(?: desk)?(?:,|\))/iu.test(first)))
+    return undefined;
+  return {
+    kind: settled ? 'settled' : 'answer',
+    body,
+    url,
+    at,
+    edited: Date.parse(at) > Date.parse(createdAt),
+  };
+}
+export function questionFactsOf(comments: readonly TrackerComment[]): QuestionFacts {
+  const trusted = trustedOf(comments);
+  return { asks: trusted.flatMap(asksOf), replies: trusted.flatMap((c) => replyOf(c) ?? []) };
+}
+function settledId(line: string): string | undefined {
+  if (!line.includes(':')) return undefined;
+  const text = line.slice(line.indexOf(':') + 1).trimStart();
+  return (
+    /^Q(\d+)(?![\w-])/u.exec(text)?.[1] ??
+    /\bQ(\d+) needs no\b/u.exec(text)?.[1] ??
+    /\boption \S+ of Q(\d+)(?![\w-])/iu.exec(text)?.[1]
+  );
+}
+export function endedQuestionOf({
+  kind,
+  body,
+}: Pick<ReplyFacts, 'kind' | 'body'>): string | undefined {
+  const line = firstOf(body);
+  if (kind === 'settled') return settledId(line);
+  const start = line.indexOf(')') + 1;
+  const separator = line.slice(start).search(/[.:;](?:\s|$)/u);
+  const cut = separator === -1 ? line.length : start + separator;
+  const head = line.slice(0, cut).replace(/;[^)]*\)/u, ')');
+  return (
+    FIRST_ID.exec(head)?.[1] ??
+    /^(?:Owner decision )?(?:\*\*)?Q(\d+)(?![\w-])/u.exec(line.slice(cut + 1).trimStart())?.[1]
+  );
+}
+function endedBy({ body }: TrackerComment): string | undefined {
+  return endedQuestionOf({ kind: isSettled(body) ? 'settled' : 'answer', body });
+}
+export function openQuestionsOf(comments: readonly TrackerComment[]): readonly AskFacts[] {
+  const { asks, replies } = questionFactsOf(comments);
+  const trusted = trustedOf(comments);
+  return asks.filter(({ id, at }) => {
+    if (id === undefined) return false;
+    const pattern = new RegExp(String.raw`\b(?:Q${id} stays open|reopen Q${id})\b`, 'iu');
+    const last = trusted.findLast((c) => pattern.test(c.body));
+    const since = Math.max(Date.parse(at), last === undefined ? 0 : Date.parse(touchedAt(last)));
+    return !replies.some((r) => endedQuestionOf(r) === id && Date.parse(r.at) > since);
+  });
+}
+interface End {
+  readonly at: string;
+  readonly id: string | undefined;
+}
+
+function endsOf(comments: readonly TrackerComment[]): readonly End[] {
+  return trustedOf(comments)
+    .filter((comment) => {
+      const { body } = comment;
+      const first = firstOf(body);
+      const ends = ANSWER_START.test(first) || isSettled(body);
+      const isGone = !QUOTES_OTHERS.test(first) && body.includes(LABEL_GONE);
+      return (ends && !isForOther(comment)) || isGone;
+    })
+    .map((comment) => ({ at: touchedAt(comment), id: endedBy(comment) }));
+}
+
+export function newestEndOf(comments: readonly TrackerComment[]): string | undefined {
+  return endsOf(comments).at(-1)?.at;
+}
+
+export function asksLeftOf(
   comments: readonly TrackerComment[],
   since: number,
-) => readonly AskFacts[] = () => notImplemented();
-export const newestEndOf: (comments: readonly TrackerComment[]) => string | undefined = () =>
-  notImplemented();
-export const gateNamedIn: (title: string, gates: readonly string[]) => string | undefined = () =>
-  notImplemented();
+): readonly AskFacts[] {
+  const { asks } = questionFactsOf(comments);
+  const ids = new Set(asks.map(({ id }) => id));
+  const free = endsOf(comments).filter(({ id }) => id === undefined || !ids.has(id));
+  const keyOf = ({ url, id }: AskFacts): string => `${url} ${id ?? ''}`;
+  const numbered = new Set(openQuestionsOf(comments).map(keyOf));
+  return asks.filter((ask) => {
+    const { kind, id, at, url, waitsFor } = ask;
+    if (id !== undefined) return numbered.has(keyOf(ask));
+    if (kind === 'act')
+      return Date.parse(at) > since && waitsFor?.issue !== (ownIssueOf(url) ?? '');
+    return !free.some((end) => Date.parse(end.at) > Date.parse(at));
+  });
+}
+
+export function gateNamedIn(title: string, gates: readonly string[]): string | undefined {
+  return gates
+    .toSorted((left, right) => right.length - left.length)
+
+    .find((gate) => title.split(/[^\w-]+/u).includes(gate));
+}

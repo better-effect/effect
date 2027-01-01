@@ -230,6 +230,32 @@ The job does not read what a text says. Only these exact forms are no text: a li
 
 Each close has one comment with its evidence. Right before it the job reads the issue again. Another title, body or label, or a live claim in the comments, leaves the issue for a later pass. An issue that a person opened again stays open, also when another one closed it.
 
+## The questions job
+
+The `questions` job rebuilds the issue named by `questionQueue` from open issues with `wait:owner`. It runs in code every 15 minutes when selected with `--jobs questions` or the following entry in `answer.json`. It is off by default.
+
+```json
+{ "job": "questions", "harness": "code", "model": "none", "everyMinutes": 15 }
+```
+
+### Reading the queue
+
+The queue separates questions, actions for a person, merges, escalations, outside events, answered questions whose label stays, and issues without questions. Each part uses pick order. Questions about the same local gate appear together. A line shows each additional open question below the first. A decision issue without a question comment uses its title. A refused write asks a person to act. A wait for another issue names its question and shows whether it has an answer.
+
+Answer in a comment on the issue, for example `ANSWER Q46 on #7 (owner, 24 Dec): A`. The same number can occur on different issues. Ticks and notes in the queue have no effect on a decision. A tick stays while its line has the same text. The job compares each line with the eight-character SHA-256 marks it saved in the body. It moves changed or added text to **Your notes**, quoting the line above for context. If the marks are missing, it keeps the whole old body under **Text from before**. The job reads the body just before editing it. A concurrent edit between those two requests can still be lost.
+
+The version 1 store keeps the facts for each waiting issue by `updatedAt`. A read failure keeps its previous line and tick with a warning and retries next pass. An incomplete pass saves progress without publishing a partial queue. Each pass refreshes linked questions and pulls, even for an unchanged issue. A merge requires a trusted pull from this repository on `issue-<n>`, open and out of draft, at the exact head named by the marker with a clean merge state. The line names up to three failed checks.
+
+### When the job can take a label off
+
+Both rights in `jobRights.questions` start off. Keep `take-wait-off` disabled until the policy in #5270 permits it and #5632 is on main. Without it, a qualifying issue appears as ready to be freed. The additional right `take-settled-wait-off` allows a settlement to count. Otherwise the owner answers must independently pass every rule.
+
+1. System changes, epics, decisions, tracking issues, the queue, person-built issues and issues with a **What a person** heading keep their labels.
+2. The latest label addition must be known. Every trusted ask since the previous removal must be a question. At least one must fall within ten minutes of the addition. A merge marker, `Never:` in question prose, an unnumbered question or an unanswered question anywhere on the issue keeps the label.
+3. Each numbered heading asks its own question. One reply ends one question. An owner `ANSWER` uses the first number in its head before any source citation, or the number directly after the head. A `SETTLED by` comment must name it after the first colon, say it needs no decision, or identify an option of that question. A reference to another issue counts only there. An explicit reopening needs a later reply. For display only, a later answer, settlement or removal notice that ends no other question can clear an unnumbered question.
+4. Every current reply must be newer than the label and say `` `wait:owner` is removed. `` as a separate sentence following a full stop outside code. Another sentence keeping the label prevents the write. Edits count at their edit time. Edited replies and later trusted words prevent removal, apart from routine run records and the job's own exact comment. The newest reply must be at least two hours old.
+5. The job reads the live issue, comments and label history again. It posts the evidence once, rechecks before removal and drops a freed issue from this pass's queue. If removal fails after posting, the next pass can reuse the comment.
+
 ## The beat of the start comment
 
 - The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.

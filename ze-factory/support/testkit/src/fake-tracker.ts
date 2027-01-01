@@ -1,4 +1,4 @@
-import { err, ok, notImplemented } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
 import type { Clock, OpResult } from '@better-effect/kernel';
 import type { Blocker } from '@better-effect/tools-pick';
 import type {
@@ -24,6 +24,7 @@ import {
   ownComment,
   ownReview,
   pullLabelBook,
+  labelBook,
   conversationOf,
   listReads,
 } from './fake-tracker-parts.ts';
@@ -48,6 +49,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   let numberCount = Math.max(0, ...issues.keys(), ...pulls.keys());
   const now = (): string => isoOf(clock.now());
   const missing = notFound;
+  const labelsBook = labelBook(seed, now);
   const withIssue = <A>(
     n: number,
     write: boolean,
@@ -58,6 +60,8 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   };
   const patchIssue = (n: number, patch: Partial<IssueSnapshot>): void => {
     const found = issues.get(n);
+    if (found !== undefined && patch.labels !== undefined)
+      labelsBook.patch(n, found.labels, patch.labels);
     if (found !== undefined) issues.set(n, { ...found, ...patch });
   };
   const withPull = <A>(
@@ -124,7 +128,8 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     login: () => inv('login', [], () => ok(seed.login)),
     canWrite: () => inv('canWrite', [], () => ok(seed.canWrite ?? true)),
     issue: (n) => inv('issue', [n], () => withIssue(n, false, (issue) => issue)),
-    labelTimes: () => notImplemented(),
+    labelTimes: (n, label) =>
+      inv('labelTimes', [n, label], () => withIssue(n, false, () => labelsBook.read(n, label))),
     comments: (n, since) =>
       inv('comments', since === undefined ? [n] : [n, since], () =>
         ok((comments.get(n) ?? []).filter((c) => since === undefined || c.updatedAt >= since)),
@@ -295,6 +300,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       inv('fileIssue', [{ title: input.title, body: input.body, labels: input.labels }], () => {
         numberCount += 1;
         authors.set(numberCount, seed.login);
+        labelsBook.patch(numberCount, [], input.labels);
         issues.set(numberCount, {
           number: numberCount,
           restId: 100_000 + numberCount,
