@@ -99,20 +99,18 @@ const noRewrite = (member: string): string => `\`${member}\` has no automatic re
 function nameOf(node: NodeRecord): string {
   if (node['type'] === 'Identifier' && typeof node['name'] === 'string') return node['name'];
   if (node['type'] === 'ThisExpression') return 'this';
-  if (node['type'] === 'MemberExpression') {
-    if (node['computed'] === true) return '';
-    const object = node['object'];
-    const property = node['property'];
-    if (isRecord(object) && isRecord(property)) {
-      const base = nameOf(object);
-      const key =
-        typeof property['name'] === 'string'
-          ? `${property['type'] === 'PrivateIdentifier' ? '#' : ''}${property['name']}`
-          : undefined;
-      if (base !== '' && key !== undefined) return `${base}.${key}`;
-    }
-  }
-  return '';
+  return node['type'] === 'MemberExpression' ? memberName(node) : '';
+}
+
+function memberName(node: NodeRecord): string {
+  if (node['computed'] === true) return '';
+  const object = node['object'];
+  const property = node['property'];
+  if (!isRecord(object) || !isRecord(property) || typeof property['name'] !== 'string') return '';
+  const base = nameOf(object);
+  if (base === '') return '';
+  const key = `${property['type'] === 'PrivateIdentifier' ? '#' : ''}${property['name']}`;
+  return `${base}.${key}`;
 }
 
 function variableOf(env: GateEnv, declaration: NodeRecord, name: string) {
@@ -737,8 +735,11 @@ function passesMakerValue(parent: NodeRecord, value: NodeRecord): boolean {
   }
   if (parent['type'] !== 'CallExpression') return false;
   const args = nodesOf(parent['arguments']);
-  if (args.length !== 1 || !sameNode(args[0], value)) return false;
-  let awaitedValue = parent;
+  return args.length === 1 && sameNode(args[0], value) && isAwaitedCall(parent);
+}
+
+function isAwaitedCall(call: NodeRecord): boolean {
+  let awaitedValue = call;
   let awaited = parentOf(awaitedValue);
   while (
     awaited !== undefined &&
