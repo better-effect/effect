@@ -28,12 +28,16 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     rmSync(home, { recursive: true, force: true });
   });
 
-  const started = async (args: readonly string[]): Promise<Ended> => {
-    const exec = execOf({ ...process.env, [HOME_VARIABLE]: home });
+  const started = async (
+    args: readonly string[],
+    env: NodeJS.ProcessEnv = {},
+    config = CONFIG,
+  ): Promise<Ended> => {
+    const exec = execOf({ ...process.env, ...env, [HOME_VARIABLE]: home });
     const result = await run(
       exec({
         command: process.execPath,
-        args: ['--conditions=@better-effect/source', MAIN, '--config', CONFIG, ...args],
+        args: ['--conditions=@better-effect/source', MAIN, '--config', config, ...args],
         cwd: ROOT,
         timeout: E2E_TIMEOUT_MS,
       }),
@@ -42,6 +46,45 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
       ? { code: result.value.code, text: `${result.value.stdout}${result.value.stderr}` }
       : { code: -1, text: result.kind };
   };
+
+  it(
+    '[ADEM-09] reports an unknown label on stderr or stdout and fails without deleting it',
+    async () => {
+      const log = path.join(home, 'calls');
+      writeFileSync(
+        path.join(home, 'gh'),
+        [
+          `#!${process.execPath}`,
+          "const fs=require('node:fs');",
+          'const args=process.argv.slice(2);',
+          "fs.appendFileSync(process.env.CALL_LOG, args.join(' ')+'\\n');",
+          "if(args.includes('--paginate')) console.log('unknown:legacy\\tffffff\\tLegacy');",
+        ].join('\n'),
+        { mode: 0o755 },
+      );
+      const result = await started(['--labels'], { PATH: home, CALL_LOG: log });
+      expect(result.text).toContain('unknown unknown:legacy');
+      expect(result.code).toBe(1);
+      expect(readFileSync(log, 'utf8').trim().split('\n')).toHaveLength(1);
+      const config = path.join(home, 'project.json');
+      const labels = path.join(home, 'labels.md');
+      writeFileSync(labels, '| type:fix | triage | abcdef | Correct behavior | - |');
+      writeFileSync(
+        config,
+        readFileSync(CONFIG, 'utf8').replace('ai-sdlc/repository/config/labels.md', labels),
+      );
+      const sync = await started(['--sync-labels'], { PATH: home, CALL_LOG: log }, config);
+      expect(sync.code).toBe(1);
+      expect(sync.text).toContain('unknown unknown:legacy');
+      const calls = readFileSync(log, 'utf8').trim().split('\n');
+      expect(calls).toHaveLength(4);
+      expect(calls[2]).toContain('POST');
+      expect(calls[2]).toContain('name=type:fix');
+      expect(calls[3]).toContain('--paginate');
+      expect(calls.join(' ')).not.toContain('DELETE');
+    },
+    E2E_TIMEOUT_MS,
+  );
 
   it(
     '[ADEM-01] --help prints the usage with the flags of the runner and exits 0',

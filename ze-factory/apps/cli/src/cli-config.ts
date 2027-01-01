@@ -286,6 +286,9 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
   const config: DirectorConfig = {
     ...tuningIn(root, problems),
     modelsFile: text1(root, 'modelsFile', 'modelsFile'),
+    ...(root['labelsFile'] === undefined
+      ? {}
+      : { labelsFile: text1(root, 'labelsFile', 'labelsFile') }),
     repositoryFile: text1(root, 'repositoryFile', 'repositoryFile'),
     workOrderTask: text1(root, 'workOrderTask', 'workOrderTask'),
     telemetryCheck: list(root, 'telemetryCheck'),

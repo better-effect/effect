@@ -1,5 +1,7 @@
 # Labels
 
+The table in `ai-sdlc/repository/config/labels.md` lists the labels, their writers and their paths. Run `pnpm contribute --labels` to report drift. Run `pnpm contribute --sync-labels` to create missing labels and update the listed definitions. Both commands name unknown labels and leave them for migration. An unknown label or remaining difference gives a nonzero exit.
+
 - `backlog`: It has no stage label, and its history holds no stage marker. This is no label of the tracker: add no label for it.
 - `decide`: `stage:decide`. Only a decision issue has it.
 - `approval`: `stage:approval`. An agreed model decision waits for a person. No work waits for it.

@@ -130,3 +130,5 @@ export {
   tableOf,
 } from './transition-rows.ts';
 export type { Events, RowRule, Stage, Target, TransitionTable } from './transition-rows.ts';
+export { labelCatalog, labelDrift, scopesOf, workLabelProblems } from './label-catalog.ts';
+export type { LabelChange, LabelDefinition, RemoteLabel } from './label-catalog.ts';
