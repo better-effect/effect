@@ -1,4 +1,4 @@
-import { op } from '@better-effect/core';
+import { causeOf, op, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import type { GeneratedFile, ProjectInfo } from '../types.ts';
@@ -73,16 +73,19 @@ export const runInit = (cwd: string, ports: Ports, style: TemplateStyle): Op<Ini
       return { used, line };
     });
     const recipes = await ctx.use(writeRecipes(project, placement, ports));
-    const ignored =
+    const asked =
       recipes.stopped === undefined
-        ? await ctx.use(ignoreCheckReport(cwd, ports))
-        : IGNORE_UNCHANGED;
+        ? await ctx.use(settle(ignoreCheckReport(cwd, ports)))
+        : undefined;
+    const ignored = asked?.kind === 'ok' ? asked.value : IGNORE_UNCHANGED;
+    const stopped =
+      asked === undefined || asked.kind === 'ok' ? recipes.stopped : { cause: causeOf(asked) };
     return {
       detections: results.map((result) => result.used),
       policiesFile: placement.policiesFile,
       airlocks: recipes.airlocks,
       changedFiles: [...recipes.changedFiles, ...ignored.changedFiles],
-      ...(recipes.stopped === undefined ? {} : { stopped: recipes.stopped }),
+      ...(stopped === undefined ? {} : { stopped }),
       lines: [
         ...results.map((result) => result.line),
         airlocksLine(placement),

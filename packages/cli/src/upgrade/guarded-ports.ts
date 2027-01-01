@@ -1,7 +1,6 @@
 import { dirname, resolve, sep } from 'node:path';
-import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath } from '../node-support.ts';
 import type { Exec, Fs, Git, Ports } from '../ports.ts';
 
@@ -48,11 +47,15 @@ export function isInside(path: string, folder: string): boolean {
 
 function nearestReal(path: string, containment: Containment): Op<string | undefined> {
   return op('nearest-real')(async (ctx) => {
-    const real = await attempt(async () => containment.realpath(path));
+    const real = await ctx.use(
+      settle(op('realPathInCopy')(async () => containment.realpath(path))),
+    );
     if (real.kind === 'ok') return real.value;
     const parent = dirname(path);
     if (!isMissingPath(causeOf(real)) || parent === path) return undefined;
-    const entry = await attempt(async () => containment.entryExists(path));
+    const entry = await ctx.use(
+      settle(op('entryInCopy')(async () => containment.entryExists(path))),
+    );
     return entry.kind === 'ok' && !entry.value
       ? ctx.use(nearestReal(parent, containment))
       : undefined;

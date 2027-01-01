@@ -15,13 +15,13 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
-import { airlock, causeOf, err, NamedError, ok, panic } from '@better-effect/core';
+import { airlock, causeOf, err, NamedError, ok, op, panic, run, settle } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import type { EntryKind } from '../dist-scan.ts';
 import { incompleteFileError } from '../atomic-write.ts';
 import { isMissingPath, kindOf, makeParent, stoppedBy } from '../node-support.ts';
+import { removePath } from '../path-removal.ts';
 import type { ExecOptions, ExecResult } from '../ports.ts';
-import { attempt } from './attempt.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export class NodeFsError extends NamedError('NodeFsError')<{
@@ -81,19 +81,40 @@ export const removeOp = (path: string): Op<void, NodeFsError> =>
 export const realpathOp = (path: string): Op<string, NodeFsError> =>
   fsOp('realpath', path, async () => realpath(path));
 
-export const existsOp = (path: string): Op<boolean, NodeFsError> =>
-  fsOp('exists', path, async () => {
-    const found = await attempt(async () => access(path));
-    if (found.kind === 'ok') return true;
-    return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
+interface Answers<Value, Answer> {
+  readonly found: (value: Value) => Answer;
+  readonly expected: (failure: NodeFsError) => { readonly answer: Answer } | undefined;
+}
+
+const answered = <Value, Answer>(
+  call: Op<Value, NodeFsError>,
+  { found, expected }: Answers<Value, Answer>,
+): Op<Answer, NodeFsError> =>
+  op<{ errors: NodeFsError }>('answerFromCall')(async (ctx): Promise<Answer> => {
+    const settled = await ctx.use(settle(call));
+    if (settled.kind === 'aborted') return panic(settled.reason);
+    if (settled.kind === 'ok') return found(settled.value);
+    if (settled.kind !== 'failure') return panic(causeOf(settled));
+    const known = expected(settled.error);
+    return known === undefined ? ctx.fail(settled.error) : known.answer;
   });
 
+const PRESENCE = Object.freeze<Answers<unknown, boolean>>({
+  found: () => true,
+  expected: (failure) => (isMissingPath(failure.cause) ? { answer: false } : undefined),
+});
+
+export const existsOp = (path: string): Op<boolean, NodeFsError> =>
+  answered(
+    fsOp('exists', path, async () => access(path)),
+    PRESENCE,
+  );
+
 export const entryExistsOp = (path: string): Op<boolean, NodeFsError> =>
-  fsOp('entryExists', path, async () => {
-    const found = await attempt(async () => lstat(path));
-    if (found.kind === 'ok') return true;
-    return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
-  });
+  answered(
+    fsOp('entryExists', path, async () => lstat(path)),
+    PRESENCE,
+  );
 
 export interface ExclusiveWriteSteps {
   readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
@@ -105,22 +126,28 @@ export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<Exclusiv
   remove: async (path) => rm(path, { force: true }),
 });
 
+async function closeFile(handle: FileHandle): Promise<Result<void, never>> {
+  return run(op('closeFile')(async () => handle.close()));
+}
+
 export async function writeExclusive(
   path: string,
   content: string,
   steps: Partial<ExclusiveWriteSteps> = {},
 ): Promise<Result<void, unknown>> {
   const { writeContent, remove } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
-  const opened = await attempt(async () => open(path, 'wx'));
-  if (opened.kind !== 'ok') return opened;
+  const opened = await run(op('openExclusive')(async () => open(path, 'wx')));
+  if (opened.kind !== 'ok') return err(causeOf(opened));
   const handle = opened.value;
-  const written = await attempt(async () => {
-    await writeContent(handle, content);
-    await handle.close();
-  });
+  const written = await run(
+    op('writeAndClose')(async () => {
+      await writeContent(handle, content);
+      await handle.close();
+    }),
+  );
   if (written.kind === 'ok') return ok(undefined);
-  await attempt(async () => handle.close());
-  const removed = await attempt(async () => remove(path));
+  await closeFile(handle);
+  const removed = await removePath({ fs: { remove } }, path);
   return err(
     removed.kind === 'ok'
       ? causeOf(written)
@@ -142,18 +169,23 @@ export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
   });
 
 export const createDirOp = (path: string): Op<boolean, NodeFsError> =>
-  fsOp('createDir', path, async () => {
-    const made = await attempt(async () => mkdir(path));
-    if (made.kind === 'ok') return true;
-    return errorCode(causeOf(made)) === 'EEXIST' ? false : panic(causeOf(made));
-  });
+  answered(
+    fsOp('createDir', path, async () => mkdir(path)),
+    {
+      found: () => true,
+      expected: (failure) => (failure.code === 'EEXIST' ? { answer: false } : undefined),
+    },
+  );
 
 export const entryKindOp = (path: string): Op<EntryKind, NodeFsError> =>
-  fsOp('entryKind', path, async () => {
-    const found = await attempt(async () => stat(path));
-    if (found.kind === 'ok') return kindOf(found.value);
-    return isMissingPath(causeOf(found)) ? 'missing' : panic(causeOf(found));
-  });
+  answered(
+    fsOp('entryKind', path, async () => stat(path)),
+    {
+      found: (entry): EntryKind => kindOf(entry),
+      expected: (failure): { readonly answer: EntryKind } | undefined =>
+        isMissingPath(failure.cause) ? { answer: 'missing' } : undefined,
+    },
+  );
 
 export const execOp = (
   command: string,
@@ -180,13 +212,13 @@ export const execOp = (
       (error, stdout, stderr) => {
         const failure = typeof error?.code === 'number' ? error.code : 1;
         const code = error === null ? 0 : failure;
-        const settle = (): void => {
+        const finish = (): void => {
           resolve({ code, stdout, stderr, ...stoppedBy(error) });
         };
         const running =
           child.pid !== undefined && child.exitCode === null && child.signalCode === null;
-        if (running && limits.signal?.aborted === true) child.once('exit', settle);
-        else settle();
+        if (running && limits.signal?.aborted === true) child.once('exit', finish);
+        else finish();
       },
     );
     return promise;

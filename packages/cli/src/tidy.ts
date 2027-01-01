@@ -1,4 +1,4 @@
-import { causeOf, op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { posix, resolve } from 'node:path';
 import {
@@ -10,7 +10,6 @@ import {
   isStringLiteral,
 } from 'typescript';
 import type { ImportClause, ImportDeclaration, SourceFile } from 'typescript';
-import { attempt } from './airlocks/attempt.ts';
 import type { Ports } from './ports.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -193,10 +192,15 @@ export const formatFiles = (
   op('formatFiles')(async (ctx): Promise<FormatOutcome> => {
     const plan = await detectFormatter(cwd, ports);
     if (plan.name === 'none' || files.length === 0) return { formatter: plan.name };
-    const ran = await attempt(async () => {
-      const paths = files.map((file) => resolve(cwd, file));
-      return ports.exec.run(plan.bin, [...plan.args, ...paths], cwd, { signal: ctx.signal });
-    });
+    const ran = await ctx.use(
+      settle(
+        op('runFormatter')(async (inner) => {
+          const paths = files.map((file) => resolve(cwd, file));
+          return ports.exec.run(plan.bin, [...plan.args, ...paths], cwd, { signal: inner.signal });
+        }),
+      ),
+    );
+    if (ran.kind === 'aborted') return panic(ran.reason);
     if (ran.kind !== 'ok') return { formatter: plan.name, formatError: errorMessage(causeOf(ran)) };
     if (ran.value.code === 0) return { formatter: plan.name };
     const stderr = ran.value.stderr.trim();
