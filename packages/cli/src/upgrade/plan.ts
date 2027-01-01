@@ -191,9 +191,9 @@ function generatedOf(generated: MigrationReport['generated']): PlanOutput['gener
   return policies === undefined ? paths : { ...paths, policies };
 }
 
-function countsOf<T extends string>(
+function countsOf(
   source: unknown,
-  fields: readonly T[],
+  fields: readonly string[],
 ): Readonly<Record<string, number>> | undefined {
   if (!isRecord(source)) return undefined;
   const counts: Record<string, number> = {};
@@ -437,21 +437,27 @@ export const runPlan = (
   op('runPlan')(async (ctx): Promise<PlanResult> => {
     const snapshot = await ctx.use(
       settle(
-        op('snapshotPlanInputs')((): PlanInputsSnapshot => {
+        op('snapshotPlanInputs')(async (): Promise<PlanInputsSnapshot> => {
           const signal = context?.signal;
           const clock = context?.clock;
+          const random = context?.random;
+          const attempt = context?.attempt;
+          const waitUntil = context?.waitUntil;
+          const shutdown = context?.shutdown;
+          const detachGraceMs = context?.detachGraceMs;
+          const runHook = context?.runHook;
           const savedContext: RunContext | undefined =
             context === undefined
               ? undefined
               : {
-                  signal,
-                  clock,
-                  random: context.random,
-                  attempt: context.attempt,
-                  waitUntil: context.waitUntil,
-                  shutdown: context.shutdown,
-                  detachGraceMs: context.detachGraceMs,
-                  runHook: context.runHook,
+                  ...(signal === undefined ? {} : { signal }),
+                  ...(clock === undefined ? {} : { clock }),
+                  ...(random === undefined ? {} : { random }),
+                  ...(attempt === undefined ? {} : { attempt }),
+                  ...(waitUntil === undefined ? {} : { waitUntil }),
+                  ...(shutdown === undefined ? {} : { shutdown }),
+                  ...(detachGraceMs === undefined ? {} : { detachGraceMs }),
+                  ...(runHook === undefined ? {} : { runHook }),
                 };
           const optionsSnapshot = { ...options };
           const stages = { ...optionsSnapshot.stages };
