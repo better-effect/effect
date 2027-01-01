@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T070555Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Requested an owner ruling on #2791 criterion 4. Recommended testing recognition across package installations and rejecting structured clones. Accepting a marker-only clone would change the guard adopted by DL-434.",
+  "cause": "Criterion 4 requires recognition across structured copies. DL-434 adopts S-config-17 and the Redacted type guard for live wrappers across installed copies. Removing literal clone recognition would weaken the criterion, while accepting a clone without the wrapper methods would require revising the owner-approved contract. No open issue tracks that choice.",
+  "verification": "Read #2791, #2790, #452, DL-178, DL-434, docs/specs/api-sources/config.d.ts and S-config-16 through S-config-19 at 79175ea241970cfa42edf5251c95f57964ce9e07. The director's inputs/test-report-r1.md records exit 0, 1 probe passed, 0 failed. The opaque fixture's clone had the same keys and prototype as a cloned empty record and lost its identifying symbol, toJSON and storage lookup. This was a platform probe, not an implementation test. The five search reports and the bodies and comments of #279 and #589 show no pending decision on clones. #279 concerns environment names and #589 retains the private type marker. inputs/plan-base-check.txt exited 1 on the original issue with no Base line. Changed lint did not run because it had no planned paths.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/copy-question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 2791,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": []
+  }
+}
