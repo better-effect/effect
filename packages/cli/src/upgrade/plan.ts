@@ -1,7 +1,14 @@
 import { join } from 'node:path';
-import { causeOf, op, panic, settle } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, settle } from '@better-effect/core';
 import type { Op, RunContext } from '@better-effect/core';
-import { errorMessage, isNonNegativeSafeInteger, isRecord } from '@better-effect/kernel/guards';
+import {
+  errorMessage,
+  isArray,
+  isBoolean,
+  isNonNegativeSafeInteger,
+  isRecord,
+  isString,
+} from '@better-effect/kernel/guards';
 import { hasBundlerConfig } from '../bench/bundle.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { isNotDirectory } from '../node-support.ts';
@@ -26,7 +33,7 @@ export interface PlanOutput {
   readonly files: readonly PlanFile[];
   readonly sites: {
     readonly total: number;
-    readonly byOutcome: Readonly<Record<string, number>>;
+    readonly byOutcome: MigrationReport['summary']['byOutcome'];
   };
   readonly groups: Readonly<Record<string, number>>;
   readonly packages: {
@@ -61,24 +68,38 @@ interface CapturedReport {
   report?: MigrationReport;
 }
 
+class PlanScanError extends NamedError('PlanScanError')<{
+  readonly message: string;
+  readonly path: string;
+}> {}
+
 interface PlanInputsSnapshot {
-  readonly signal: AbortSignal | undefined;
-  readonly savedContext: RunContext | undefined;
+  readonly acquisitionContext: RunContext;
+  readonly savedContext: RunContext;
+  readonly savedPorts: Ports;
   readonly saved: UpgradeOptions;
 }
 
-function clockContextOf(context: RunContext | undefined): RunContext | undefined {
-  const clock = context?.clock;
-  return clock === undefined ? undefined : { clock };
+function contextOf(signal: AbortSignal | undefined, clock: RunContext['clock']): RunContext {
+  return {
+    ...(signal === undefined ? {} : { signal }),
+    ...(clock === undefined ? {} : { clock }),
+  };
 }
 
-function snapshotPlanInputs(options: UpgradeOptions, context?: RunContext): PlanInputsSnapshot {
-  const savedContext = context === undefined ? undefined : { ...context };
+function snapshotPlanInputs(
+  options: UpgradeOptions,
+  ports: Ports,
+  signal: AbortSignal | undefined,
+  context: RunContext | undefined,
+): PlanInputsSnapshot {
+  const clock = context?.clock;
   const optionsSnapshot = { ...options };
   const stages = { ...optionsSnapshot.stages };
   return {
-    signal: savedContext?.signal,
-    savedContext,
+    acquisitionContext: contextOf(undefined, clock),
+    savedContext: contextOf(signal, clock),
+    savedPorts: { exec: ports.exec, fs: ports.fs, git: ports.git, env: ports.env },
     saved: { ...optionsSnapshot, stages },
   };
 }
@@ -118,6 +139,19 @@ function enqueueChildren(pending: string[], parent: string, names: readonly stri
   }
 }
 
+function unreadable(path: string): never {
+  return panic(new PlanScanError({ message: `plan: cannot read the copy: ${path}`, path }));
+}
+
+function listedNames(listed: unknown, path: string): readonly string[] {
+  if (!isArray(listed)) return unreadable(path);
+  return Array.from(listed, (name) => (isString(name) ? name : unreadable(path)));
+}
+
+function readContent(content: unknown, path: string): string {
+  return isString(content) ? content : unreadable(path);
+}
+
 const visitEntry = (
   root: string,
   relative: string,
@@ -132,12 +166,12 @@ const visitEntry = (
     const listed = await ctx.use(settle(op('listPlanEntry')(async () => fs.list(absolute))));
     checkSignal(signal);
     if (listed.kind === 'ok') {
-      enqueueChildren(pending, relative, listed.value);
+      enqueueChildren(pending, relative, listedNames(listed.value, absolute));
       return;
     }
     const cause = causeOf(listed);
     if (!isNotDirectory(cause) || relative === '') panic(cause);
-    hashed.set(relative, sha256(await fs.readText(absolute)));
+    hashed.set(relative, sha256(readContent(await fs.readText(absolute), absolute)));
     checkSignal(signal);
   });
 
@@ -180,31 +214,68 @@ function changedRows(
   );
 }
 
-function siteCounts(report: MigrationReport): ReadonlyMap<string, number> {
-  return new Map(report.files.map((file) => [file.file, file.sites.length]));
+function itemsOf<Item>(
+  source: unknown,
+  project: (entry: unknown) => Item | undefined,
+): readonly Item[] | undefined {
+  if (!isArray(source)) return undefined;
+  const items: Item[] = [];
+  for (const entry of source) {
+    const item = project(entry);
+    if (item === undefined) return undefined;
+    items.push(item);
+  }
+  return items;
 }
 
-function addedPackages(
-  added: MigrationReport['dependencies']['added'],
-): PlanOutput['packages']['added'] {
-  return added
-    .map((row) => ({ name: row.name, version: row.version, dev: row.dev }))
-    .toSorted(byName);
+const textValue = (value: unknown): string | undefined => (isString(value) ? value : undefined);
+
+function siteCounts(source: unknown): ReadonlyMap<string, number> | undefined {
+  const rows = itemsOf(source, (entry): readonly [string, number] | undefined => {
+    if (!isRecord(entry)) return undefined;
+    const { file, sites } = entry;
+    return isString(file) && isArray(sites) ? [file, sites.length] : undefined;
+  });
+  return rows === undefined ? undefined : new Map(rows);
 }
 
-function removedPackages(
-  removed: MigrationReport['dependencies']['removed'],
-): PlanOutput['packages']['removed'] {
-  return removed.map((row) => ({ name: row.name, version: row.version })).toSorted(byName);
+function addedPackages(source: unknown): PlanOutput['packages']['added'] | undefined {
+  return itemsOf(source, (entry) => {
+    if (!isRecord(entry)) return undefined;
+    const { name, version, dev } = entry;
+    return isString(name) && isString(version) && isBoolean(dev)
+      ? { name, version, dev }
+      : undefined;
+  })?.toSorted(byName);
 }
 
-function generatedOf(generated: MigrationReport['generated']): PlanOutput['generated'] {
-  const policies = generated.policies;
-  const paths = {
-    airlocks: [...generated.airlocks].toSorted(compare),
-    helpers: [...generated.helpers].toSorted(compare),
-  };
-  return policies === undefined ? paths : { ...paths, policies };
+function removedPackages(source: unknown): PlanOutput['packages']['removed'] | undefined {
+  return itemsOf(source, (entry) => {
+    if (!isRecord(entry)) return undefined;
+    const { name, version } = entry;
+    return isString(name) && isString(version) ? { name, version } : undefined;
+  })?.toSorted(byName);
+}
+
+function packagesOf(source: unknown): PlanOutput['packages'] | undefined {
+  if (!isRecord(source)) return undefined;
+  const { added, removed } = source;
+  const addedRows = addedPackages(added);
+  const removedRows = removedPackages(removed);
+  return addedRows === undefined || removedRows === undefined
+    ? undefined
+    : { added: addedRows, removed: removedRows };
+}
+
+function generatedOf(source: unknown): PlanOutput['generated'] | undefined {
+  if (!isRecord(source)) return undefined;
+  const { airlocks, helpers, policies } = source;
+  const airlockPaths = itemsOf(airlocks, textValue)?.toSorted(compare);
+  const helperPaths = itemsOf(helpers, textValue)?.toSorted(compare);
+  if (airlockPaths === undefined || helperPaths === undefined) return undefined;
+  const paths = { airlocks: airlockPaths, helpers: helperPaths };
+  if (policies === undefined) return paths;
+  return isString(policies) ? { ...paths, policies } : undefined;
 }
 
 function plainCounts(
@@ -220,13 +291,21 @@ function plainCounts(
   return counts;
 }
 
-function countsOf(
+function hasCounts<Field extends string>(
+  counts: Readonly<Record<string, number>>,
+  fields: readonly Field[],
+): counts is Readonly<Record<string, number>> & Readonly<Record<Field, number>> {
+  return fields.every((field) => Object.hasOwn(counts, field));
+}
+
+function countsOf<Field extends string>(
   source: unknown,
-  fields: readonly string[],
-): Readonly<Record<string, number>> | undefined {
-  return plainCounts(source, (record) =>
+  fields: readonly Field[],
+): Readonly<Record<Field, number>> | undefined {
+  const counts = plainCounts(source, (record) =>
     fields.map((field): readonly [string, unknown] => [field, record[field]]),
   );
+  return counts !== undefined && hasCounts(counts, fields) ? counts : undefined;
 }
 
 function groupCountsOf(source: unknown): Readonly<Record<string, number>> | undefined {
@@ -245,18 +324,10 @@ function outputOf(
   const groups = groupCountsOf(summary.byGroup);
   if (total === undefined || byOutcome === undefined || groups === undefined)
     return missingReport();
+  const packages = packagesOf(report.dependencies);
   const generated = generatedOf(report.generated);
-  return {
-    files,
-    sites: { total, byOutcome },
-    groups,
-    packages: {
-      added: addedPackages(report.dependencies.added),
-      removed: removedPackages(report.dependencies.removed),
-    },
-    generated,
-    notes,
-  };
+  if (packages === undefined || generated === undefined) return missingReport();
+  return { files, sites: { total, byOutcome }, groups, packages, generated, notes };
 }
 
 function isPlanOutput(value: PlanOutput | PlanResult): value is PlanOutput {
@@ -348,7 +419,7 @@ function capturingWrite(
   stages: Partial<UpgradeStages>,
   captured: CapturedReport,
 ): UpgradeStages['writeReport'] {
-  const delegate = stages.writeReport ?? DEFAULT_STAGES.writeReport;
+  const { writeReport: delegate = DEFAULT_STAGES.writeReport } = stages;
   return async (dir, report, ports, scrub) => {
     captured.report = report;
     return delegate(dir, report, ports, scrub);
@@ -401,7 +472,9 @@ const previewOf = (
     if (!isTree(after)) return after;
     const hasConfig = await ctx.use(hasBundlerConfig(workspace.root, workspace.ports));
     checkSignal(signal);
-    const files = changedRows(before, after, siteCounts(report));
+    const sites = siteCounts(report.files);
+    if (sites === undefined) return missingReport();
+    const files = changedRows(before, after, sites);
     const notes = planNotes(workspace.notes, files, hasConfig);
     const output = outputOf(files, report, notes);
     if (!isPlanOutput(output)) return output;
@@ -452,27 +525,35 @@ export const runPlan = (
   context?: RunContext,
 ): Op<PlanResult> =>
   op('runPlan')(async (ctx): Promise<PlanResult> => {
+    const signalled = await ctx.use(
+      settle(
+        op('readPlanSignal')(async () => {
+          const signal = context?.signal;
+          await Promise.resolve();
+          return signal;
+        }),
+      ),
+    );
+    if (signalled.kind !== 'ok') return copyFailure(undefined, causeOf(signalled));
+    const signal = signalled.value;
+    checkSignal(signal);
     const snapshot = await ctx.use(
       settle(
         op('snapshotPlanInputs')(async () => {
-          const inputs = snapshotPlanInputs(options, context);
+          const inputs = snapshotPlanInputs(options, ports, signal, context);
           await Promise.resolve();
           return inputs;
         }),
       ),
     );
-    if (snapshot.kind !== 'ok') return copyFailure(undefined, causeOf(snapshot));
-    const { signal, savedContext, saved } = snapshot.value;
+    if (snapshot.kind !== 'ok') return copyFailure(signal, causeOf(snapshot));
+    const { acquisitionContext, savedContext, savedPorts, saved } = snapshot.value;
     checkSignal(signal);
     const settled = await ctx.use(
       settle(
         op('settlePlanWorkspace')(async (inner): Promise<PlanResult> => {
           checkSignal(signal);
-          const workspace = await acquirePlanWorkspace(
-            saved.cwd,
-            ports,
-            clockContextOf(savedContext),
-          );
+          const workspace = await acquirePlanWorkspace(saved.cwd, savedPorts, acquisitionContext);
           await using ownedWorkspace = workspace;
           checkSignal(signal);
           return await inner.use(planInWorkspace(ownedWorkspace, saved, format, savedContext));
