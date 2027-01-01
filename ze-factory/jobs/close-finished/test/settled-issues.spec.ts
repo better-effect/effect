@@ -173,6 +173,8 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       'Conclusion: not needed.',
       '# Conclusion: this issue is not needed any more',
       '## Plan conclusion: not needed',
+      '### Conclusion: not needed',
+      '## Conclusion: not needed\n\nMain has already shipped this.',
       'This issue is not needed. Close it.',
     ];
     for (const body of bodies) {
