@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T104818Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 3: changes requested, one critical finding [fix:bug]. The guarded updateEffect rewrite skips the callee check of a plain yielded call, so an updater that still returns an Effect is passed to use in an automatic fix. The round 2 finding on sleep durations is fixed.",
+  "verification": "Read the plan body, all verdicts and answers, and inputs/plan-proof.patch against body-renderer.ts, callee.ts, failure.ts, yield-shapes.ts, body-walk.ts, body.ts, spec-scope.ts, emitted-names.ts, duration.ts, migrate-imports/scan.ts and plan.ts, migrate-gen.ts and sync/src/semaphore.ts in the scratch worktree at c6e682b9. Scenario, expected result and evidence per criterion are in the verdict table. AC 1: a local counter and two sleeps become variables, MREF-01, MREF-31 and CREFGEN-01 pass. AC 2: two updates share one lock, MREF-02, MREF-19, MREF-25 and CREFGEN-02 pass. AC 3: full check not run, open until merge. AC 4: second run changes no byte, CREFGEN-01 and CREFGEN-02 pass. AC 5: shared and escaping cells stay manual, MREF-04, MREF-13, MREF-20, MREF-23 and MREF-30 pass, but an updater that is not an op yet gets a fix (the finding). inputs/plan-proof.md reports 31 of 31 lint and 2 of 2 CLI cases, and 20, 25 and 24 duration cases, all with exit code 0. inputs/plan-base-check.txt: exit code 0, no listed file changed since the base. inputs/changed-lint.txt: exit code 0, 4 files, 0 findings. The finding is read from the code and was not run: updateText in the patch never calls classifyCallee, while migrate-gen-spec-callee.spec.ts and NOC-02 and NOC-03 of codemod-pending-callee.spec.ts pin the wait for a plain call.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/gates/gates.md"
+    ],
+    "offPath": []
+  }
+}
