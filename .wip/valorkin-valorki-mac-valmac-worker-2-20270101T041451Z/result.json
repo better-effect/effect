@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T041451Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested in red review round 3: 10 critical findings and 3 notes. Eight cases hold assertions that a correct implementation cannot satisfy (OXP-03, OXP-06, three OXP-23 rows, OXP-24, OXP-2066-5, OXP-2066-8). Six more findings name gaps that a wrong implementation still passes. Round 2 findings 1, 8 and 9 are fixed; 2, 3, 4, 5, 6, 7 and 10 are not.",
+  "verification": "Read the issue, both earlier verdicts, the newest RED commit, and in full the ESLint, oxlint, presets and abort specs with their helpers, at 31bccd6ca7f61cfa2b56f108275db4040e9ad7e9. inputs/test-report.md: 9 specs, 180 tests, 70 failed (12 NotImplemented, 58 AssertionError), and the same counts merged with origin/main. The impossible assertions come from reading the specs against packages/cli/src/upgrade/run.ts (upgrade.json goes through the recorded ports), packages/cli/src/deps-manifest.ts (npm fallback), the AC4 text, and the fixture binding in OXP-2066-8; test run 3 shows recommended 0 for that row. No fix was run. The verdict holds a table with the user scenario, the expected result and the evidence for each of AC1 to AC15. Gate logs for format, changed-lint, lint, typecheck, clean-room, vocabulary and test IDs show no finding in touched files. The stub shape was read by hand because the scope gate skipped it. Eight CI checks were still pending in inputs/pr-checks.json.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
