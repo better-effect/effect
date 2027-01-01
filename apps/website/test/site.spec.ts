@@ -16,7 +16,8 @@ afterAll(() => {
 describe('website bootstrap', () => {
   it('[WS-01] [regression] the site config names the domain and mounts Starlight (valid)', async () => {
     const config = (await import('../astro.config.ts')).default;
-    const starlight = config.integrations.filter(
+    const integrations = config.integrations ?? [];
+    const starlight = integrations.filter(
       (integration) =>
         typeof integration === 'object' &&
         integration !== null &&
