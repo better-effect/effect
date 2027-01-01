@@ -261,13 +261,25 @@ The version 1 store keeps the facts for each waiting issue by `updatedAt`. A rea
 
 ### When the job can take a label off
 
-Both rights in `jobRights.questions` start off. Keep `take-wait-off` disabled until the policy in #5270 permits it and #5632 is on main. Without it, a qualifying issue appears as ready to be freed. The additional right `take-settled-wait-off` allows a settlement to count. Otherwise the owner answers must independently pass every rule.
+Both label rights in `jobRights.questions` start off. Keep `take-wait-off` disabled until the policy in #5270 permits it and #5632 is on main. Without it, a qualifying issue appears as ready to be freed. The additional right `take-settled-wait-off` allows a settlement to count. Otherwise the owner answers must independently pass every rule.
 
 1. System changes, epics, decisions, tracking issues, the queue, person-built issues and issues with a **What a person** heading keep their labels.
 2. The latest label addition must be known. Every trusted ask since the previous removal must be a question. At least one must fall within ten minutes of the addition. A merge marker, `Never:` in question prose, an unnumbered question or an unanswered question anywhere on the issue keeps the label.
 3. Each numbered heading asks its own question. One reply ends one question. An owner `ANSWER` uses the first number in its head before any source citation, or the number directly after the head. A `SETTLED by` comment must name it after the first colon, say it needs no decision, or identify an option of that question. A reference to another issue counts only there. An explicit reopening needs a later reply. For display only, a later answer, settlement or removal notice that ends no other question can clear an unnumbered question.
 4. Every current reply must be newer than the label and say `` `wait:owner` is removed. `` as a separate sentence following a full stop outside code. Another sentence keeping the label prevents the write. Edits count at their edit time. Edited replies and later trusted words prevent removal, apart from routine run records and the job's own exact comment. The newest reply must be at least two hours old.
 5. The job reads the live issue, comments and label history again. It posts the evidence once, rechecks before removal and drops a freed issue from this pass's queue. If removal fails after posting, the next pass can reuse the comment.
+
+### When the job can close a decision
+
+After publishing the queue, the job checks open `kind:decision` issues without a stage or `wait:owner`. Keep `close-decision` out of `jobRights.questions` until the morning report (#5755) is on main and the policy in #5270 permits it. With this right off the job reports eligible decisions as ready and leaves them untouched.
+
+A decision needs an owner answer and a sentence such as `Recorded as DL-519.` for every question. The last trusted comment mentioning a number must be its answer. A waiting word or question mark in the answer keeps the number open. A title such as `Owner decision Q440 (DL-519): the rule` or `Owner decision Q440 / DL-519: the rule` can serve as its own record when there is no reply or new ask. An unresolved action, a person-only action, an unnumbered question in a comment, a reopened issue or an open dependent holds the decision.
+
+A trusted author must confirm the enforcing issue with a separate comment such as `Enforced by #900` after the answer. The link must name a different readable issue in this repository. An open or closed issue qualifies. Any subsequent trusted word or edit after the answer holds the decision, except a run marker, a one-line spec sync, an enforcement line or the job's receipt. With a title alone, this rule covers the whole conversation.
+
+The job caches missing evidence by issue update time and checks dependents on each pass. Before closing it reads the issue, standing and comments again on both sides of posting the answer and enforcement links. A retry reuses that comment. GitHub does not offer a single atomic read and close, so a change can still land after the last read.
+
+The version 1 store records the number in `closing` before the close request. A successful response or a confirmed closed state after a lost response moves it to `closed`. A confirmed open state means the attempt failed and can be retried. If the read fails too, the number stays in `closing` for the morning report to distinguish uncertain outcomes from confirmed closes. Neither list is truncated.
 
 ## The beat of the start comment
 

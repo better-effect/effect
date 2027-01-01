@@ -30,7 +30,8 @@ export interface QuestionFacts {
 const REFUSED: Readonly<RegExp> = Object.freeze(
   /^QUESTION: the tracker refused a write of run \S+ /u,
 );
-const NEVER_LINE: Readonly<RegExp> = Object.freeze(/\bNever:\**[ \t]*([^\s*].*?)[*\s]*$/u);
+const NEVER_LINE = Object.freeze(/(?<![a-z0-9])Never[*_]*\s*:[*_]*[ \t]*(.*)/iu);
+const PERSON_ACT = Object.freeze(/(?<![a-z0-9-])person[- ]acts(?![a-z0-9-])/iu);
 const FENCE: Readonly<RegExp> = Object.freeze(/^\s*(`{3,}|~{3,})(.*)$/u);
 const NEEDS_HUMAN: Readonly<RegExp> = Object.freeze(
   /^NEEDS-HUMAN(?! (?:escalation|stage-conflict|hold|push-content-refused)\b)/u,
@@ -71,8 +72,18 @@ export function questionProse(body: string): string {
     .join('\n');
 }
 function neverOf(body: string): string | undefined {
-  const line = linesOf(questionProse(body)).find((text) => /\bNever:/u.test(text));
-  return line === undefined ? undefined : (NEVER_LINE.exec(line)?.[1] ?? 'Never');
+  let first: string | undefined;
+  let person = false;
+  for (const line of plainLinesOf(body)) {
+    if (PERSON_ACT.test(line)) person = true;
+    const value = NEVER_LINE.exec(line)?.[1]
+      ?.trim()
+      .replace(/[*_]+$/u, '');
+    if (value === undefined) continue;
+
+    first ??= value === '' ? 'Never' : value;
+  }
+  return person && first !== undefined ? 'person-acts' : first;
 }
 function headingOf(text: string): string | undefined {
   const heading = /^(?:#+\s+|\*\*)(.+?)(?:\*\*|$)/u.exec(text)?.[1];
@@ -265,4 +276,201 @@ export function gateNamedIn(title: string, gates: readonly string[]): string | u
     .toSorted((left, right) => right.length - left.length)
 
     .find((gate) => title.split(/[^\w-]+/u).includes(gate));
+}
+
+export interface IssueText {
+  readonly title: string;
+  readonly body: string;
+}
+
+interface Reference {
+  readonly id: string;
+  readonly start: number;
+  readonly end: number;
+}
+function references(text: string): readonly Reference[] {
+  const question = /\b(?:Q(\d+)|(?:question\s+|Q[ -])(\d{3,}))\b/giu;
+  const next = /\s*(?:(?:\/|and\b)\s*(\d+)|[,\-–—]\s*(\d{3,}))\b/iuy;
+  const refs: Reference[] = [];
+  for (const match of text.matchAll(question)) {
+    const id = match[1] ?? match[2];
+    if (id === undefined) continue;
+    const end = match.index + match[0].length;
+    refs.push({ id, start: match.index, end });
+    next.lastIndex = end;
+    for (let another = next.exec(text); another !== null; another = next.exec(text)) {
+      const more = another[1] ?? another[2];
+      if (more !== undefined)
+        refs.push({ id: more, start: next.lastIndex - more.length, end: next.lastIndex });
+    }
+  }
+  return refs;
+}
+export function numbersIn(text: string): readonly string[] {
+  return [...new Set(references(text).map(({ id }) => id))];
+}
+export function plainLinesOf(body: string): readonly string[] {
+  return linesOf(questionProse(body)).filter((line) => line !== '|');
+}
+const WAITING = Object.freeze(
+  /\b(?:open|reopen|waits?|pending|left|later|asked|unanswered|undecided|unsettled|not\s+(?:answered|decided|settled))\b/iu,
+);
+
+function proseOf(line: string): string {
+  const gone = /`wait:owner` is removed(?=[.,;]| and\b| from #)/gu;
+  return line
+    .replaceAll(gone, '')
+    .replaceAll(/`+([^`\n]*)`+/gu, (_, content: string) =>
+      content.includes('wait:owner') ? 'wait:owner' : '',
+    );
+}
+function waits(line: string): boolean {
+  return WAITING.test(line) || line.includes('?');
+}
+function ambiguousMarkup(line: string): boolean {
+  if (line.includes('<!--')) return true;
+  let opener: string | undefined;
+  for (const [ticks] of line.matchAll(/`+/gu)) {
+    if (opener === undefined) opener = ticks;
+    else if (opener === ticks) opener = undefined;
+  }
+  return opener !== undefined;
+}
+function answerLines(body: string): readonly string[] {
+  const result: string[] = [];
+  let quoted = false;
+  for (const line of plainLinesOf(body)) {
+    if (ambiguousMarkup(line)) return [];
+    if (/^\s*>/u.test(line)) quoted = true;
+    if (line.trim() === '') quoted = false;
+    if (!quoted && !/^(?: {4}| {0,3}\t)/u.test(line)) result.push(proseOf(line));
+  }
+  return result;
+}
+function waitingAnswer(body: string): boolean {
+  const prose = plainLinesOf(body)
+    .filter((line) => !/^\s*>/u.test(line))
+    .map(proseOf);
+  return waits(prose.join(' ').replaceAll(/[*_~]/gu, ''));
+}
+export function recordIn(body: string): string | undefined {
+  const ids = new Set<string>();
+  if (waitingAnswer(body)) return undefined;
+  for (const text of answerLines(body)) {
+    for (const record of text.matchAll(
+      /(?:^\s*|(?<=[.!?]["”]?)\s+)Recorded as (DL-[1-9]\d*)\.(?=\s|$)/gu,
+    )) {
+      if (record[1] !== undefined) ids.add(record[1]);
+    }
+  }
+  return ids.size === 1 ? [...ids][0] : undefined;
+}
+export function asksInBody({ body }: IssueText): boolean {
+  const first = firstOf(body);
+  return (
+    (first.includes('?') && !/^Q\d+:/u.test(first)) ||
+    HEADING.test(first) ||
+    /^\s*(?:\*\*)?QUESTION\b/mu.test(body) ||
+    neverOf(body) !== undefined
+  );
+}
+function citation(text: string, ref: Reference): boolean {
+  const after = text.slice(ref.end);
+  if (/^(?:\.\d+|(?:-\d)?\s*(?:\/|\()\s*DL-\d+\b)/u.test(after)) return true;
+  const before = text.slice(0, ref.start);
+  return /[\w`)]\s+[([]\s*$/u.test(before) && /^\s*[)\]]/u.test(after);
+}
+function recordedLine(line: string, own: string, title: boolean, open: Set<string>): void {
+  const text = line.replaceAll('**', '');
+  const words = proseOf(text);
+  const waiting = waits(words);
+  const pending = WAITING.test(words);
+  for (const ref of references(text)) {
+    if (ref.id !== own) {
+      if (waiting || !citation(text, ref)) open.add(ref.id);
+    } else if (
+      !title &&
+      (pending || (words.includes('?') && /^(?:\.\d+|\s+part\b)/iu.test(text.slice(ref.end))))
+    )
+      open.add(own);
+  }
+}
+function openingOf(issue: IssueText, recorded: string | undefined): Set<string> {
+  const { title, body } = issue;
+  if (recorded === undefined || asksInBody(issue))
+    return new Set([...numbersIn(title), ...numbersIn(body)]);
+  const open = new Set<string>();
+  recordedLine(title, recorded, true, open);
+  for (const line of linesOf(body)) recordedLine(line, recorded, false, open);
+  return open;
+}
+export function openNumbersOf(
+  issue: IssueText,
+  comments: readonly TrackerComment[],
+  recorded?: string,
+): readonly string[] {
+  const open = openingOf(issue, recorded);
+  for (const c of trustedOf(comments)) {
+    for (const id of numbersIn(c.body)) open.add(id);
+    const reply = replyOf(c);
+    if (reply?.kind !== 'answer' || waitingAnswer(c.body)) continue;
+    const id = endedQuestionOf(reply);
+    if (id !== undefined) open.delete(id);
+  }
+  return [...open];
+}
+
+interface Act {
+  readonly line: string;
+  readonly own: boolean;
+  readonly unnamed: boolean;
+}
+function actsIn(text: string): Act[] {
+  const act = /\b(?:needs[-\s]+(?:a\s+)?human|models\s+disagree|ready\s+for\s+owner)\b/giu;
+  const found = [...text.matchAll(act)];
+  return found.map((m) => ({
+    line: m[0],
+    own: found.length === 1 && /^MODELS\s+DISAGREE\b/iu.test(text.trimStart()),
+    unnamed: false,
+  }));
+}
+function namedCounts(comments: readonly TrackerComment[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const c of comments)
+    for (const id of numbersIn(c.body)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
+}
+export function openActsOf(
+  issue: IssueText,
+  comments: readonly TrackerComment[],
+): readonly string[] {
+  const own = new Set([...numbersIn(issue.title), ...numbersIn(issue.body)]);
+  const trusted = trustedOf(comments);
+  const counts = namedCounts(trusted);
+  const acts = actsIn(issue.body);
+  if (own.size === 0 && asksInBody(issue))
+    acts.push({ line: firstOf(issue.body), own: false, unnamed: true });
+  for (const c of trusted) {
+    const reply = replyOf(c);
+    if (reply?.kind === 'answer' && recordIn(c.body) !== undefined) {
+      const id = endedQuestionOf(reply);
+      const free = id === undefined || (!own.has(id) && counts.get(id) === 1);
+      const at = acts.findIndex((act) =>
+        act.unnamed ? id === undefined : free || (act.own && own.has(id)),
+      );
+      if (at >= 0) acts.splice(at, 1);
+    }
+    acts.push(...actsIn(c.body));
+  }
+  return acts.map((a) => a.line);
+}
+function personal(text: string): boolean {
+  return (
+    PERSON_ACT.test(text) ||
+    /^ {0,3}#{1,6}\s+What a person\b/imu.test(text) ||
+    REFUSED.test(firstOf(text))
+  );
+}
+export function needsAct(issue: IssueText, comments: readonly TrackerComment[]): boolean {
+  return personal(issue.body) || comments.some((c) => c.trusted && personal(c.body));
 }

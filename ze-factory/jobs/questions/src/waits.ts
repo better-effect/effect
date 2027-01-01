@@ -123,7 +123,7 @@ function needsPerson(issue: BoardIssue, open: readonly AskFacts[]): boolean {
   return (
     issue.labels.includes('kind:person-built') ||
     /^#{1,6}\s+What a person\b/imu.test(issue.body) ||
-    open.some((a) => a.never?.includes('person-acts') === true)
+    open.some((a) => a.never === 'person-acts')
   );
 }
 interface Seen {

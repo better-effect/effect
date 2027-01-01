@@ -1,6 +1,7 @@
 import { readIdle } from './idle-read.ts';
 import { idleStoreOf } from './idle-store.ts';
 import { runnerNotices } from './silent-machines.ts';
+import { closeDecisions } from './decisions.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { sayOnce } from '@better-effect/zf-job-contract';
@@ -109,7 +110,7 @@ function questionsPass(
       Object.entries(read.kept).filter(([n]) => !freed.has(Number(n))),
     );
     const idle = await ctx.use(readIdle(ports, pass, board, idleStoreOf(raw)));
-    await ctx.use(ports.store.write({ version: 1, waits: kept, idle: idle.kept }));
+    await ctx.use(ports.store.write({ ...stored, waits: kept, idle: idle.kept }));
     const waiting = { board: { ...board, issues: idle.waiting }, details };
     const runners = pass.mayGoOn() ? await ctx.use(runnerNotices(ports, pass, waiting)) : [];
     const notices = [...runners, ...idle.notices];
@@ -117,7 +118,11 @@ function questionsPass(
       read.complete && pass.mayGoOn()
         ? await ctx.use(writeQueue(ports, pass, waits, notices))
         : CUT;
-    return { kind: 'done', summary: summaryOf(waits, freed.size, written) } as const;
+    const decisions = await ctx.use(closeDecisions(ports, pass, board));
+    const count = decisions.closed.length;
+    const suffix =
+      count === 0 ? '' : `; ${String(count)} ${count === 1 ? 'decision' : 'decisions'} closed`;
+    return { kind: 'done', summary: summaryOf(waits, freed.size, written) + suffix } as const;
   });
 }
 export const questionsJob: JobPlugin = Object.freeze({
