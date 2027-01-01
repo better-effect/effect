@@ -1,7 +1,6 @@
-import { op } from '@better-effect/core';
+import { op, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { attempt } from '../airlocks/attempt.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { execPolishGit } from '../polish.ts';
 import type { FileChange, PolishGit, PolishHarness } from '../polish.ts';
@@ -184,17 +183,25 @@ const commitLanded = (run: Run): Op<boolean> =>
     if (run.commit === 'none') return false;
     if (run.startSha === '') return true;
     const { git } = run.cleanup;
-    const head = await attempt(async () => git.headSha(run.cwd, { signal: ctx.signal }));
+    const head = await ctx.use(
+      settle(op('readHead')(async (inner) => git.headSha(run.cwd, { signal: inner.signal }))),
+    );
     return head.kind !== 'ok' || head.value !== run.startSha;
   });
 
 const confirmedClean = (run: Run): Op<boolean> =>
   op('confirmedClean')(async (ctx): Promise<boolean> => {
     const { exec, git } = run.cleanup;
-    const clean = await attempt(async () => git.isClean(run.cwd, { signal: ctx.signal }));
+    const clean = await ctx.use(
+      settle(op('askClean')(async (inner) => git.isClean(run.cwd, { signal: inner.signal }))),
+    );
     if (clean.kind !== 'ok' || !clean.value) return false;
-    const status = await attempt(async () =>
-      exec.run('git', ['status', '--porcelain'], run.cwd, { signal: ctx.signal }),
+    const status = await ctx.use(
+      settle(
+        op('readStatus')(async (inner) =>
+          exec.run('git', ['status', '--porcelain'], run.cwd, { signal: inner.signal }),
+        ),
+      ),
     );
     return status.kind === 'ok' && status.value.code === 0 && status.value.stdout === '';
   });
@@ -208,7 +215,7 @@ const rewroteFiles = (run: Run): Op<boolean> =>
 
 export const recordAbort = (run: Run, reason: unknown): Op<void> =>
   op('recordAbort')(async (ctx): Promise<void> => {
-    const note = await attempt(() => `aborted: ${errorMessage(reason)}`);
+    const note = settleSync(() => `aborted: ${errorMessage(reason)}`);
     run.notes.push(note.kind === 'ok' ? note.value : UNPRINTABLE_REASON_NOTE);
     const filesRewritten = await ctx.use(rewroteFiles(run));
     await ctx.use(writeRecord({ ...run, ports: run.cleanup }, ExitCode.INTERNAL, filesRewritten));

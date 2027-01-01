@@ -1,6 +1,6 @@
+import { causeOf, op, run } from '@better-effect/core';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource } from '../src/deps-types.ts';
 import type { Exec, Ports } from '../src/ports.ts';
@@ -82,14 +82,14 @@ function changeWith(fields: Readonly<Record<string, string>>): unknown {
   return expect.objectContaining(fields);
 }
 
-async function rejectionOf(run: Promise<unknown>): Promise<Error | undefined> {
-  const result = await attempt(async () => await run);
-  const reason: unknown = result.kind === 'failure' ? result.error : undefined;
+async function rejectionOf(pending: Promise<unknown>): Promise<Error | undefined> {
+  const result = await run(op('rejectionOf')(async () => await pending));
+  const reason: unknown = result.kind === 'ok' ? undefined : causeOf(result);
   return reason instanceof Error ? reason : undefined;
 }
 
-async function thrownBy(run: () => unknown): Promise<Error | undefined> {
-  const settle = async (): Promise<unknown> => await run();
+async function thrownBy(call: () => unknown): Promise<Error | undefined> {
+  const settle = async (): Promise<unknown> => await call();
   return await rejectionOf(settle());
 }
 
