@@ -27,6 +27,7 @@ export const STRICT_SPREAD = '...betterEffect.configs.strict,';
 export const MIGRATE_SPREAD = "...betterEffect.configs['migrate-from-effect'],";
 export const TS_ENTRY =
   "{ files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },";
+export const ESLINT_STRICT_CREATED = `${ESLINT_IMPORT}\n${TS_IMPORT}\n\nexport default [\n  ${STRICT_SPREAD}\n  ${TS_ENTRY}\n];\n`;
 export const OFF_RULE = '@better-effect/explicit-return-type';
 export const NAMESPACE_RULE = '@typescript-eslint/no-namespace';
 export const INSTALL_LINE = 'pnpm add -D @better-effect/lint';

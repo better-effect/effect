@@ -16,6 +16,7 @@ import {
 import {
   ESLINT_FILE,
   ESLINT_IMPORT,
+  ESLINT_STRICT_CREATED,
   INSTALL_LINE,
   LINT_PACKAGE,
   MIGRATE_PATH,
@@ -333,7 +334,12 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       const eslint = first.get(ESLINT_FILE) ?? '';
       const written = readJson(first.get(OXLINT_FILE) ?? '{}', isOxlintConfig, OXLINT_FILE);
       expect(written.rules).toStrictEqual({ [OFF_RULE]: 'off' });
+      expect(written.extends).toStrictEqual([STRICT_PATH]);
       expect(eslint).toContain(`'${OFF_RULE}': 'off'`);
+      expect(occurrences(eslint, ESLINT_IMPORT)).toBe(1);
+      expect(occurrences(eslint, TS_IMPORT)).toBe(1);
+      expect(occurrences(eslint, STRICT_SPREAD)).toBe(1);
+      expect(occurrences(eslint, TS_ENTRY)).toBe(1);
       expect(occurrences(eslint, `'${OFF_RULE}': 'off'`)).toBe(1);
       expect(eslint.indexOf(STRICT_SPREAD)).toBeLessThan(eslint.indexOf(`'${OFF_RULE}': 'off'`));
       expect(eslint.indexOf(TS_ENTRY)).toBeLessThan(eslint.indexOf(`'${OFF_RULE}': 'off'`));
@@ -367,7 +373,7 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
           noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
         ]);
         expect(tree.get(OXLINT_FILE)).toBe(OXLINT_STRICT);
-        expect(tree.get(ESLINT_FILE)).toBe(ESLINT_STRICT);
+        expect(tree.get(ESLINT_FILE)).toBe(ESLINT_STRICT_CREATED);
         expect(tree.get(OXLINT_FILE)).not.toContain(OFF_RULE);
         expect(tree.get(ESLINT_FILE)).not.toContain(OFF_RULE);
       },
@@ -384,7 +390,7 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       const written = readJson(tree.get(OXLINT_FILE) ?? '{}', isOxlintConfig, OXLINT_FILE);
       expect(written.extends).toStrictEqual([STRICT_PATH]);
       expect(written.rules).toBeUndefined();
-      expect(tree.get(ESLINT_FILE)).toBe(ESLINT_STRICT);
+      expect(tree.get(ESLINT_FILE)).toBe(ESLINT_STRICT_CREATED);
       expect(tree.get(OXLINT_FILE)).toBe(OXLINT_STRICT);
       expect(tree.get(ESLINT_FILE)).not.toContain(OFF_RULE);
       const evidence = notes.filter((note) => note.includes('tsconfig'));
@@ -444,7 +450,23 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
             OXLINT_FILE,
           );
           expect(written.extends).toStrictEqual([STRICT_PATH]);
+          expect(await readFileText(dir, ESLINT_FILE)).toBe(ESLINT_STRICT_CREATED);
           expect(commandsOf(result.notes)).toStrictEqual([]);
+
+          const upgradedDir = await makeProject({
+            'package.json': JSON.stringify(packageJSON),
+            'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+          });
+          const upgraded = await runUpgrade(upgradedDir);
+          expect(lintNotes(upgraded.notes).toSorted()).toStrictEqual([
+            noteOf('eslint', ESLINT_FILE, 'strict', 'created'),
+            noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
+          ]);
+          expect(await readFileText(upgradedDir, ESLINT_FILE)).toBe(ESLINT_STRICT_CREATED);
+          expect(
+            readJson(await readFileText(upgradedDir, OXLINT_FILE), isOxlintConfig, OXLINT_FILE)
+              .extends,
+          ).toStrictEqual([STRICT_PATH]);
         },
         PIPELINE_TEST_TIMEOUT_MS,
       );
@@ -604,7 +626,7 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       expect((await sourceTree(managerDir)).has(ESLINT_FILE)).toBe(false);
       const managerRetry = await stageOn(managerDir, realPorts);
       expect(actionsOf(managerRetry)).toStrictEqual([['eslint', 'print']]);
-      expect(commandsOf(managerRetry.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
+      expect(commandsOf(managerRetry.notes)).toStrictEqual(['npm install -D typescript-eslint']);
       expect(managerRetry.notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
       expect(managerRetry.notes.some((note) => note.includes(TS_IMPORT))).toBe(true);
       expect(managerRetry.notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
@@ -1037,16 +1059,26 @@ describe('[upgrade-lint-config] a manifest that cannot be read safely', () => {
         return 'pnpm@9.0.0';
       },
     };
+    const mutatePositiveManifest = (): void => {
+      if (positiveChanged) return;
+      positiveChanged = true;
+      Reflect.deleteProperty(positiveDevDependencies, LINT_PACKAGE);
+    };
     const positivePorts: Ports = {
       ...realPorts,
       fs: {
         ...realPorts.fs,
         exists: async (path) => {
-          if (!positiveChanged) {
-            positiveChanged = true;
-            Reflect.deleteProperty(positiveDevDependencies, LINT_PACKAGE);
-          }
+          mutatePositiveManifest();
           return realPorts.fs.exists(path);
+        },
+        readText: async (path) => {
+          mutatePositiveManifest();
+          return realPorts.fs.readText(path);
+        },
+        list: async (path) => {
+          mutatePositiveManifest();
+          return realPorts.fs.list(path);
         },
       },
     };
