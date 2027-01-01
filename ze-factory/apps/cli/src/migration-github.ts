@@ -125,7 +125,7 @@ function proposed(
           : 'ambiguous';
       if (policy.resolutions === undefined) return result;
       const target = result === 'ambiguous' ? resolvedRow(policy, issue) : undefined;
-      if (!target)
+      if (!target || !(await ctx.use(corroborated(policy, issue, target, cache))))
         return ctx.fail(
           migrationFailure(
             `#${String(issue.number)} must be ambiguous, unchanged since preview, eligible and correctly classified`,

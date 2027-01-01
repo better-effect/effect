@@ -77,10 +77,12 @@ describe('one-time issue migration', () => {
     };
     const line = `- #77 ${fingerprint(person)} from:person type:docs scope:factory priority:P3 | Person request`;
     expect(resolvedRow({ ...policy, resolutions: parseResolutions(line) }, person)).toBeUndefined();
-    const { journal, flags, writes } = fixture();
+    const { journal, flags, writes, local } = fixture();
     flags.confirmed = false;
     const reviewed = `- #77 ${fingerprint({ ...issue, labels: original })} from:code-review type:docs scope:factory priority:P3 | Review`;
     const resolutions = parseResolutions(reviewed);
+    expect((await run(preview({ ...policy, resolutions }, journal.out))).kind).toBe('failure');
+    expect(local.runFiles()).toEqual({});
     expect(
       (await run(replayMigration({ ...journal, policy: { ...policy, resolutions } }, false))).kind,
     ).toBe('failure');
