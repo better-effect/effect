@@ -8,6 +8,7 @@ import {
   isFunctionNode,
   isOpBody,
 } from '../../kit/core-ops.ts';
+import { DEFAULT_EDGE_DIRS } from '../../kit/edges.ts';
 import { importedNames, resolvesToImport, scopeOf } from '../../kit/imports.ts';
 import type { ImportedName } from '../../kit/imports.ts';
 import { rulesOutThen } from '../../kit/rules-out-then.ts';
@@ -16,7 +17,7 @@ import type { TypedServices } from '../../kit/typed.ts';
 
 export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
 
-export const DEFAULT_AIRLOCK_DIRS: readonly string[] = Object.freeze(['airlocks']);
+export const DEFAULT_AIRLOCK_DIRS: readonly string[] = DEFAULT_EDGE_DIRS;
 
 export interface RawCallOptions {
   readonly allow: readonly string[];

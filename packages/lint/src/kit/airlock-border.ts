@@ -2,8 +2,6 @@ import { posix } from 'node:path';
 import { isRecord } from './ast.ts';
 import { absolutePath, isInFolder } from './edges.ts';
 
-export const BORDER_FOLDER = 'airlocks';
-
 export const SOURCE_FOLDER = 'src';
 
 export const PROJECT_CONFIG = 'tsconfig.json';
