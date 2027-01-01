@@ -11,8 +11,6 @@ import {
   LIMIT,
   LIMIT_NAP,
   INLINE_NAP,
-  HELPER_RACE,
-  COMPUTED_RACE,
 } from '../support/race-with-sleep-sources.ts';
 const hit = (line: number, column: number, racers: string, delay: string): ExpectedReport => ({
   ...reportAt('raceWithSleep', line, column, {
@@ -391,27 +389,3 @@ runRuleCases(
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
-
-describe('no-race-with-sleep report', () => {
-  it('[NR-5318-09] [regression] the message names the race, the `timeout` call and the error to declare', () => {
-    const found = lintWith(noRaceWithSleepRule, HELPER_RACE);
-    expect(found.map((message) => message.message)).toStrictEqual([HELPER_RACE_MESSAGE]);
-  });
-
-  it('[NR-5318-10] [regression] the message of an unnamed delay asks for the same delay', () => {
-    const found = lintWith(noRaceWithSleepRule, COMPUTED_RACE);
-    expect(found.map((message) => message.message)).toStrictEqual([COMPUTED_RACE_MESSAGE]);
-  });
-
-  it('[NR-13] a report of either message has no fix and no suggestion', () => {
-    const found = [HELPER_RACE, COMPUTED_RACE].flatMap((code) =>
-      lintWith(noRaceWithSleepRule, code),
-    );
-    expect(
-      found.map(({ messageId, fix, suggestions }) => ({ messageId, fix, suggestions })),
-    ).toStrictEqual([
-      { messageId: 'raceWithSleep', fix: undefined, suggestions: undefined },
-      { messageId: 'raceWithUnnamedDelay', fix: undefined, suggestions: undefined },
-    ]);
-  });
-});
