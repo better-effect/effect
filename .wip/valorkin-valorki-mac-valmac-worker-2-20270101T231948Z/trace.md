@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-2 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-2@20270101T231948Z outcome=handed-off off-path=0 tokens=871979 tokens-in=75905 tokens-cached=788370 tokens-out=7704 cost=0.6912 price=2026-12-24 usage=reported issue=6058 stage=decide round=none harness=claude stage-since=unknown claimed=2027-01-01T23:20:01Z ended=2027-01-01T23:22:18Z agent-s=73 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/decisions/decision-policy.md common-knowledge/decisions/what-models-never-decide.md repository/knowledge/sources.md common-knowledge/decisions/decision-quorum.md
+steps: claim-an-item:34,pick-an-option:103
+self-check: no worktree
+summary: My pick finite-paths is posted and is the only counted pick. The decision waits for one pick of another worker id on a top model. Warning: the issue input showed the label decided-by:models before any pick, and no DECIDED BY MODELS marker exists. That label can release #5812 too early. No effect of this state can remove it, so the director should check it.

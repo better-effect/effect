@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T231948Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "pick-an-option",
+  "summary": "My pick finite-paths is posted and is the only counted pick. The decision waits for one pick of another worker id on a top model. Warning: the issue input showed the label decided-by:models before any pick, and no DECIDED BY MODELS marker exists. That label can release #5812 too early. No effect of this state can remove it, so the director should check it.",
+  "effects": [],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md"
+    ],
+    "offPath": []
+  }
+}
