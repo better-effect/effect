@@ -117,12 +117,6 @@ function typesOf(exportsField: unknown): string | undefined {
   return typeof types === 'string' ? types : undefined;
 }
 
-function byCodePoint(left: string, right: string): number {
-  if (left < right) return -1;
-  if (left > right) return 1;
-  return 0;
-}
-
 function publishedMap(manifest: unknown): JSONRecord | undefined {
   const exportsMap = field(field(manifest, 'publishConfig'), 'exports');
   return isRecord(exportsMap) ? exportsMap : undefined;
@@ -131,11 +125,33 @@ function publishedMap(manifest: unknown): JSONRecord | undefined {
 function codeKeysOf(exportsMap: JSONRecord): readonly string[] {
   return Object.keys(exportsMap)
     .filter((key) => key !== METADATA_KEY)
-    .toSorted(byCodePoint);
+    .toSorted((left, right) => Number(left > right) - Number(left < right));
 }
 
 function declarationEntry(project: string, types: string): string {
   return posix('packages', project, types.replace(/^\.\//u, ''));
+}
+
+function entryOnDisk(
+  root: string,
+  project: string,
+  types: string,
+): Result<string, ApiReportUsageError> {
+  const entry = declarationEntry(project, types);
+  if (existsSync(path.join(root, entry))) return ok(entry);
+  return usage(`${entry} does not exist: run the build first`);
+}
+
+function subjectOf(
+  root: string,
+  project: string,
+  packageName: string,
+  entry: string,
+  subpath?: string,
+): Subject {
+  const reportPath = reportPathOf(project, packageName);
+  if (subpath === undefined) return { root, project, packageName, entry, reportPath };
+  return { root, project, packageName, entry, reportPath, subpath };
 }
 
 function kitEntryOf(
@@ -151,18 +167,9 @@ function kitEntryOf(
   if (!CODE_KEY.test(key) || typesPath === undefined || !TYPES_PATH.test(typesPath)) {
     return usage(`${manifestPath} has an invalid published entry ${key}`);
   }
-  const entry = declarationEntry(project, typesPath);
-  if (!existsSync(path.join(root, entry))) {
-    return usage(`${entry} does not exist: run the build first`);
-  }
-  return ok({
-    root,
-    project,
-    packageName,
-    entry,
-    reportPath: reportPathOf(project, packageName),
-    subpath: key,
-  });
+  const located = entryOnDisk(root, project, typesPath);
+  if (located.kind !== 'ok') return located;
+  return ok(subjectOf(root, project, packageName, located.value, key));
 }
 
 function kitSubjects(
@@ -186,25 +193,6 @@ function kitSubjects(
   return ok(subjects);
 }
 
-function rootSubject(
-  root: string,
-  project: string,
-  packageName: string,
-  manifest: unknown,
-  manifestPath: string,
-): Result<readonly Subject[], ApiReportUsageError> {
-  const published = typesOf(field(field(manifest, 'publishConfig'), 'exports'));
-  const types = published ?? typesOf(field(manifest, 'exports'));
-  if (types === undefined) return usage(`${manifestPath}${NEEDS_TYPES}`);
-  const entry = declarationEntry(project, types);
-  if (!existsSync(path.join(root, entry))) {
-    return usage(`${entry} does not exist: run the build first`);
-  }
-  return ok([
-    { root, project, packageName, entry, reportPath: reportPathOf(project, packageName) },
-  ]);
-}
-
 export async function subjectsOf(
   root: string,
   project: string,
@@ -221,7 +209,12 @@ export async function subjectsOf(
   const kit =
     project === 'kit' && packageName === '@better-effect/kit' && !hasRootExport(manifest.value);
   if (kit) return kitSubjects(root, project, packageName, manifest.value, manifestPath);
-  return rootSubject(root, project, packageName, manifest.value, manifestPath);
+  const published = typesOf(field(field(manifest.value, 'publishConfig'), 'exports'));
+  const types = published ?? typesOf(field(manifest.value, 'exports'));
+  if (types === undefined) return usage(`${manifestPath}${NEEDS_TYPES}`);
+  const located = entryOnDisk(root, project, types);
+  if (located.kind !== 'ok') return located;
+  return ok([subjectOf(root, project, packageName, located.value)]);
 }
 
 export function reportPart(
