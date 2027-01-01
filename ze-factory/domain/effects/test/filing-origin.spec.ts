@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
-import { BUDGETS, runBench, seedBench } from '../src/testkit/effects-bench.ts';
+import { sampleIssue, SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import { BUDGETS, claimComment, runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import { filingLabels, recoveredFinding } from '../src/filing-origin.ts';
 import type { EffectOf } from '../src/effect-types.ts';
 
@@ -44,17 +44,43 @@ describe('label provenance when filing a follow-up', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.args[0]).toMatchObject({ labels: [...ISSUE.labels, 'from:plan'] });
   });
+  const seed = {
+    state: 'plan-review',
+    labels: ['stage:plan-review'],
+    comments: [
+      {
+        ...claimComment(10),
+        body: `VERDICT: CHANGES_REQUESTED\nROUND: 1\nstage=plan-review reviewer=one model=gpt sha=aaa\nFINDING #${String(SAMPLE_ISSUE)}/F2 minor | example | improve`,
+      },
+      {
+        ...claimComment(11),
+        body: `PLAN READY round=2 planner=two model=opus\nPROPOSE #${String(SAMPLE_ISSUE)}/F2 independent | separate docs`,
+      },
+    ],
+    effects: [
+      { ...ISSUE, parent: SAMPLE_ISSUE },
+      { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'link.md' },
+    ],
+  } as const;
+  const files = {
+    'item.md': `Finding: #${String(SAMPLE_ISSUE)}/F2\nOrigin: plan-review`,
+    'link.md': 'Follow-up filed: {{issue:example}}',
+  };
+  it('keeps unverified origins, critical findings and changed titles from producing a new issue', async () => {
+    const critical = seed.comments.map((c) => ({
+      ...c,
+      body: c.body.replace(' minor |', ' critical |'),
+    }));
+    const target = sampleIssue({ number: 76, title: 'Changed', body: files['item.md'] });
+    for (const patch of [{ comments: [] }, { comments: critical }, { otherIssues: [target] }]) {
+      const bench = seedBench({ ...seed, ...patch });
+      const end = await runBench(bench, files);
+      expect(end.kind).not.toBe('done');
+      expect(bench.tracker.calls.some((c) => c.method === 'fileIssue')).toBe(false);
+    }
+  });
   it('resumes the backlink without creating a second issue after the source comment fails', async () => {
-    const b = seedBench({
-      effects: [
-        { ...ISSUE, parent: SAMPLE_ISSUE },
-        { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'link.md' },
-      ],
-    });
-    const files = {
-      'item.md': `Finding: #${String(SAMPLE_ISSUE)}/F2\nOrigin: red-review`,
-      'link.md': 'Follow-up filed: {{issue:example}}',
-    };
+    const b = seedBench(seed);
     for (let n = 0; n < BUDGETS.outage; n += 1) b.tracker.failNext('postComment', 'outage');
     expect(await runBench(b, files)).toMatchObject({ kind: 'kept', index: 1 });
     expect(await runBench(b, files)).toMatchObject({ kind: 'done' });
@@ -74,6 +100,6 @@ describe('label provenance when filing a follow-up', () => {
       recoveredFinding(original, 12, [{ number: 16, body: 'Example\nFinding: #12/F2' }]),
     ).toBeUndefined();
     expect(recoveredFinding(original, 13, [revised])).toBeUndefined();
-    expect(recoveredFinding(original, 12, [revised, { ...revised, number: 17 }])).toBeUndefined();
+    expect(recoveredFinding(original, 12, [revised, { ...revised, number: 17 }])).toBe('ambiguous');
   });
 });

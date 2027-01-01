@@ -17,7 +17,7 @@ import {
   targetOf,
 } from './effect-kinds.ts';
 import type { Back, IssueA, IssueB, PullA, PullB } from './effect-kinds.ts';
-import { recoveredFinding } from './filing-origin.ts';
+import { reconcileError, recoveredFinding } from './filing-origin.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { pushBack } from './effect-push.ts';
 import { threadBack } from './effect-thread.ts';
@@ -166,7 +166,14 @@ function backIssueB(job: WriteJob, e: IssueB): Back {
           (issue) =>
             issue.title === e.title && (issue.body === job.body || signedAs(job, issue.body)),
         );
-        const number = found?.number ?? recoveredFinding(job.body, n, made);
+        const recovered = recoveredFinding(job.body, n, made);
+        if (recovered === 'ambiguous')
+          return ctx.fail(
+            reconcileError(
+              'Multiple issues carry this finding ID. Reconcile the targets before retrying.',
+            ),
+          );
+        const number = recovered ?? found?.number;
         return number === undefined ? undefined : { issue: number, key: e.id };
       });
     case 'add-dependency':

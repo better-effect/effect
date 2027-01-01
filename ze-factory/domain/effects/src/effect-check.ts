@@ -1,3 +1,4 @@
+import { findingProblem } from './filing-origin.ts';
 import { parseJson } from '@better-effect/tools-io';
 import type { EffectKind, ResultEffect } from '@better-effect/zf-model';
 import {
@@ -323,7 +324,10 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
     lastIs(env, 'queue-pr') ? undefined : refuse('enqueue-pr follows queue-pr'),
   'file-issue': (e, env) =>
     e.kind === 'file-issue'
-      ? refuse(checkNewIssue(e, env.extras.openTitles, askerCheckOf(env)))
+      ? refuse(
+          checkNewIssue(e, env.extras.openTitles, askerCheckOf(env)) ??
+            findingProblem(env.body, env.g.snapshot, env.state, env.g.facts.agentId),
+        )
       : undefined,
   'close-issue': (e, env) => (e.kind === 'close-issue' ? checkCloseIssue(e, env) : undefined),
 });
