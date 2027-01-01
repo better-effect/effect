@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T224508Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Updated #5968 for all ten oversized specs. The plan keeps 317 cases across 22 specs with ten helpers, including the verified category extraction. It addresses the rig types, readers and sibling coverage and leaves the combined verification to RED.",
+  "verification": "Read #5968, the round 1 verdict, wip history, plan proof, pick-categories.spec.ts, pick-board.ts, both rig declarations, runner documentation, project configs, reader specs and DL-218/228/275/295/296. inputs/plan-base-check.txt exited 0 with no listed change and 11 reader hints, now covered. inputs/measurements.md sets Base c79c7b4d112cac162239f4724276e0a4b7ee4928. inputs/changed-lint.txt exited 1 with one 685-line pick callback in nine files, split in RED. inputs/test-report-r1-2.md shows 317 passing cases in ten originals. inputs/test-report-r1-3.md and inputs/test-report-r1-4.md and their logs show expected exit 1 with ten oversized paths here and the same 32 sibling paths as inputs/plan-proof.patch. inputs/test-report-r1-7.md shows 32 passing category cases after extraction. inputs/test-runs/r1-8-1-ea04-scan.spec.ts.log shows 386 and 56 counted lines (deliberate max 1, exit 1). At 6999e7f3, inputs/target-runs/r1-1-tools-changed-lint.log and inputs/target-runs/r1-9-tools-changed-lint.log show zero findings on one original and two trial files respectively. inputs/target-runs/r1-5-tools-pick-test.log shows 280 passing in 30 files and inputs/target-runs/r1-6-tools-pick-typecheck.log exited 0. Only the category extraction was trialled. RED verifies the complete move, sorted case names, full-folder scan, lint and preflight.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/README.md"
+    ],
+    "offPath": []
+  }
+}

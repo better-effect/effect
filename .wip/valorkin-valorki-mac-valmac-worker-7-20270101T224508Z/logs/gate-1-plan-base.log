@@ -1,0 +1,14 @@
+plan-base-check: no listed file changed on main since the plan base c79c7b4d.
+plan-measures: 1 point to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path tools/lint-fixtures/test/ea04-scan.spec.ts is not on main
+plan-readers: 32 changed files have 10 readers that the plan does not list.
+  ze-factory/contracts/model/tsconfig.spec.json (names ze-factory/contracts/model/test/**/*.ts)
+  ze-factory/jobs/polish/tsconfig.spec.json (names ze-factory/jobs/polish/test/**/*.ts)
+  ze-factory/jobs/pr-care/tsconfig.spec.json (names ze-factory/jobs/pr-care/test/**/*.ts)
+  ze-factory/jobs/triage/tsconfig.spec.json (names ze-factory/jobs/triage/test/**/*.ts)
+  ze-factory/support/pick/tsconfig.spec.json (names ze-factory/support/pick/test/**/*.ts)
+  ze-factory/support/process-docs/tsconfig.spec.json (names ze-factory/support/process-docs/test/**/*.ts)
+  ze-factory/support/testkit/tsconfig.spec.json (names ze-factory/support/testkit/test/**/*.ts)
+  packages/tools/repo-checks/test/lint/no-shared-copy.spec.ts (holds the folder ze-factory/support/testkit as text)
+  packages/tools/repo-checks/test/repo-tool-targets.spec.ts (holds the folder ze-factory/support/process-docs as text)
+  ze-factory/support/process-docs/test/m2.spec.ts (holds the folder ze-factory/support/pick as text)
