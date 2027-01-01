@@ -3,6 +3,7 @@ import { run } from '@better-effect/kernel';
 import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
 import { askModel } from '@better-effect/zf-job-contract';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
+import { valueOp } from '@better-effect/zf-model';
 import type { JobLine } from '@better-effect/zf-model';
 import { SAMPLE_TIME, fakeFiles, fakePrompter, sampleAnswer } from '@better-effect/zf-testkit';
 import type { UsableHarness } from '../src/checks.ts';
@@ -108,5 +109,101 @@ describe('a job with no model in the start of the runner', () => {
       }).refusal?.message;
     expect(checked([CODE_LINE])).toBeUndefined();
     expect(checked([CODE_LINE, { harness: 'claude', model: 'gone' }])).toContain('gone');
+  });
+});
+
+describe('independent pairs of model jobs', () => {
+  const plugins: readonly JobPlugin[] = ['sweep', 'watch', 'polish', 'check'].map(
+    (name, i, names) => ({
+      name,
+      fallbackMinutes: 7,
+      model: MODEL,
+      prepare: askModel,
+      ...(i % 2 === 1 ? { otherVendorThan: names[i - 1] ?? '' } : {}),
+    }),
+  );
+  const jobs = plugins.map(({ name }) => ({
+    job: name,
+    harness: 'claude',
+    model: SONNET,
+    everyMinutes: 7,
+  }));
+  const answer = sampleAnswer({ jobs });
+  it('reports one omission per pair on a start or reload and prefers the flagged job in each pair', () => {
+    const input = { flagged: [], fromAnswer: true, answer, usable: [CLAUDE], leftOut: [], plugins };
+    expect(jobsToStart(input)).toStrictEqual({
+      jobs: ['sweep', 'polish'],
+      leftOut: [
+        { job: 'watch', reason: 'it runs on the vendor of the sweep' },
+        { job: 'check', reason: 'it runs on the vendor of the polish' },
+      ],
+    });
+    expect(jobsToStart({ ...input, flagged: ['watch', 'check'] }).jobs).toStrictEqual([
+      'watch',
+      'check',
+    ]);
+  });
+  it('reports both restart omissions without prompting or changing the saved choices', async () => {
+    const prompter = fakePrompter([]);
+    const events: string[] = [];
+    const ended = await run(
+      askJobs(
+        {
+          plugins,
+          answer,
+          jobs: jobs.map((row) => row.job),
+          usable: [CLAUDE],
+          setup: false,
+          restart: true,
+          leftOut: (job, reason) => {
+            events.push(`${job} ${reason}`);
+            return valueOp(undefined);
+          },
+          minutes: {},
+        },
+        { prompter, answers: fakeFiles({}).answers, now: () => SAMPLE_TIME },
+      ),
+    );
+    expect(ended).toMatchObject({
+      kind: 'ok',
+      value: { answer, choices: [{ job: 'sweep' }, { job: 'polish' }] },
+    });
+    expect(events).toStrictEqual([
+      'watch it runs on the vendor of the sweep',
+      'check it runs on the vendor of the polish',
+    ]);
+    expect(prompter.asked).toHaveLength(0);
+  });
+  it('lets each independent pair correct its vendor after one repeated clash', async () => {
+    const prompter = fakePrompter(['claude', '1', 'codex', '1', 'claude', '1', 'codex', '1']);
+    const codex: UsableHarness = {
+      harness: fakeHarness('codex'),
+      version: '1',
+      offer: { kept: [{ model: 'gpt-6-luna', vendor: 'OpenAI' }], dropped: [] },
+    };
+    const ended = await run(
+      askJobs(
+        {
+          plugins,
+          answer,
+          jobs: jobs.map((row) => row.job),
+          usable: [CLAUDE, codex],
+          setup: false,
+          minutes: {},
+        },
+        { prompter, answers: fakeFiles({}).answers, now: () => SAMPLE_TIME },
+      ),
+    );
+    expect(ended).toMatchObject({
+      kind: 'ok',
+      value: {
+        choices: [
+          { job: 'sweep', harness: 'claude' },
+          { job: 'watch', harness: 'codex' },
+          { job: 'polish', harness: 'claude' },
+          { job: 'check', harness: 'codex' },
+        ],
+      },
+    });
   });
 });
