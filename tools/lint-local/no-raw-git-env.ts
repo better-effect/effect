@@ -64,12 +64,13 @@ function importDeclaration(definition: Definition): ESTree.ImportDeclaration | u
 function namedImportMatches(definition: Definition, name: string): boolean {
   if (definition.node.type !== 'ImportSpecifier') return false;
   const declaration = importDeclaration(definition);
+  const imported = importedAsName(definition.node.imported);
   return (
     declaration !== undefined &&
     declaration.importKind !== 'type' &&
     definition.node.importKind !== 'type' &&
     declaration.source.value === PROCESS_MODULE &&
-    importedAsName(definition.node.imported) === name
+    (imported === name || (name === 'process' && imported === 'default'))
   );
 }
 
@@ -101,7 +102,9 @@ function importedAsName(node: ESTree.Node): string | undefined {
 function isGlobal(identifier: ESTree.Node, scope: Scope): boolean {
   if (identifier.type !== 'Identifier' || identifier.name !== 'process') return false;
   const reference = referenceOf(identifier, scope);
-  return reference?.resolved === null;
+  if (reference?.resolved === null) return true;
+  const resolved = reference?.resolved;
+  return resolved !== undefined && resolved.scope.type === 'global' && resolved.defs.length === 0;
 }
 
 function processEnvironment(node: ESTree.Node, context: Context): boolean {
