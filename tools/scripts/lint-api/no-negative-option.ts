@@ -334,14 +334,16 @@ function docText(node: ts.Node): string {
     .join('\n');
 }
 
+const SUMMARY_OWNER_KINDS: readonly ts.SyntaxKind[] = Object.freeze([
+  ts.SyntaxKind.InterfaceDeclaration,
+  ts.SyntaxKind.TypeAliasDeclaration,
+  ts.SyntaxKind.ClassDeclaration,
+  ts.SyntaxKind.FunctionDeclaration,
+  ts.SyntaxKind.VariableStatement,
+]);
+
 function isSummaryOwner(node: ts.Node): boolean {
-  return (
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isFunctionDeclaration(node) ||
-    ts.isVariableStatement(node)
-  );
+  return SUMMARY_OWNER_KINDS.includes(node.kind);
 }
 
 function summaryOwner(declaration: ts.Declaration): ts.Node | undefined {
