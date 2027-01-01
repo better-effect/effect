@@ -95,6 +95,7 @@ function issueFacts(standing: Standing): readonly string[] {
     [skip !== '' && !tracking, `Picker · ${skip}`],
     [tracksChildren(standing) && left > 0, `${String(left)} unfinished child issues`],
     [issue?.labels.includes('wait:owner') === true, 'Waiting for an answer'],
+    [issue?.labels.includes('wait:batch') === true, 'Waiting for batch'],
     [waits > 0, waits === 1 ? '1 open dependency' : `${String(waits)} open dependencies`],
     [stage === 'conflicting stages', stageName(stage)],
   ]);

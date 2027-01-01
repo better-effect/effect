@@ -256,6 +256,10 @@ function linkedTo(stage: string, patch: Partial<RecordItem>, labels: readonly st
 }
 
 const SETTLED_STEPS: readonly (readonly [Workspace, string])[] = Object.freeze([
+  [
+    world(issueOf({ labels: ['wait:batch'] })),
+    'Follow the batch issue. Individual work resumes if the batch releases this issue.',
+  ],
   [world(issueOf({ state: 'MERGED', labels: ['wait:owner'] })), MERGED_TEXT],
   [world(issueOf({ state: 'CLOSED', labels: ['wait:owner'] })), CLOSED_TEXT],
   [world(issueOf({ labels: ['wait:owner'], events: [claimed(0)] })), WAIT_TEXT],
@@ -347,6 +351,7 @@ describe('facts that hold an item up', () => {
       [skipped('green', 'cooldown'), ['Picker · cooldown']],
       [world(issueOf({ labels: ['epic'], total: 3, completed: 1 })), ['2 unfinished child issues']],
       [world(issueOf({ labels: ['wait:owner'] })), ['Waiting for an answer']],
+      [world(issueOf({ labels: ['wait:batch'] })), ['Waiting for batch']],
       [world(staged('green', { blockers: [WAITS_FOR] })), ['1 open dependency']],
       [world(staged('green', { blockers: [WAITS_FOR, ELSEWHERE] })), ['2 open dependencies']],
       [world(issueOf({ labels: ['stage:red', 'stage:green'] })), ['Conflicting stage labels']],

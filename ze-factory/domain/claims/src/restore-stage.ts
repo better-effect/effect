@@ -31,6 +31,7 @@ export const UNSTAGED_EXCLUDED_LABELS: readonly string[] = Object.freeze([
   PERSON_BUILT_LABEL,
   'release',
   'wait:owner',
+  'wait:batch',
   'blocked',
 ]);
 function missing(labels: readonly string[]): boolean {

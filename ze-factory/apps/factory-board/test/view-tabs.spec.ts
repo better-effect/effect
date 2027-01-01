@@ -758,6 +758,11 @@ describe('workspace', () => {
       ),
     ).toEqual(['Process', 'System change', 'Decision', 'Delivery', 'Tracking', 'Unclassified']);
   });
+  it('keeps a held member visible with the reason it cannot run', () => {
+    const issues = [issue(1, 'stage:red', 'wait:batch')];
+    const rows = workRows({ ...STATE, pulls: [] }, { ...catalog, issues });
+    expect(rows[0]?.reasons).toContain('Waiting for batch');
+  });
   it('shows P3 as parked unless it is blocking open work', () => {
     const issues = [issue(1, 'priority:P3'), { ...issue(2, 'priority:P3'), blocking: 1 }];
     const rows = workRows({ ...STATE, pulls: [] }, { ...catalog, issues });

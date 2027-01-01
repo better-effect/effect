@@ -104,6 +104,7 @@ function reasonsOf(
   const marked = (label: string): boolean =>
     labels.includes(label) || pulls.some((p) => p.extra.includes(label));
   const blockedByDependency = dependencies > 0 && !['plan', 'red', 'green'].includes(stage);
+  if (marked('wait:batch')) reasons.push('Waiting for batch');
   if (marked('wait:owner')) reasons.push('Needs answer');
   if (blockedByDependency || marked('blocked')) reasons.push('Dependency');
   if (pulls.some((p) => (p.failedChecks ?? 0) > 0)) reasons.push('Checks failed');

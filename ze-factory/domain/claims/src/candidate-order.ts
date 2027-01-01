@@ -10,6 +10,7 @@ import { slotHeld } from './candidate-holds.ts';
 
 export const NOT_COUNTED: readonly string[] = Object.freeze([
   'wait:owner',
+  'wait:batch',
   'epic',
   'kind:tracking',
   'kind:process-polish',

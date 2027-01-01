@@ -5,6 +5,7 @@ import { DECISION_LABEL } from './candidate-check.ts';
 
 export type RootCode =
   | 'wait-owner'
+  | 'wait-batch'
   | 'open-decision'
   | 'no-stage'
   | 'claim-ref'
@@ -45,6 +46,7 @@ function stageIn(item: Labelled): string | undefined {
 
 function ownCode(input: ChainInput, item: Labelled): RootCode | undefined {
   if (item.labels.includes(WAIT_LABEL)) return 'wait-owner';
+  if (item.labels.includes('wait:batch')) return 'wait-batch';
   if (item.labels.includes(DECISION_LABEL)) return 'open-decision';
   const state = stageIn(item);
   if (state === undefined) return 'no-stage';

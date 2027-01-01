@@ -101,6 +101,8 @@ function kindCheck(input: CheckInput): Early {
   if (labels.includes(POLISH_LABEL)) {
     return { kind: 'skip', code: 'process-polish', why: 'process-polish issue' };
   }
+  if (labels.includes('wait:batch'))
+    return { kind: 'skip', code: 'not-pickable', why: 'Waiting for batch' };
   return labels.includes(WAIT_LABEL)
     ? { kind: 'skip', code: 'wait-owner', why: 'waits for the owner' }
     : undefined;
