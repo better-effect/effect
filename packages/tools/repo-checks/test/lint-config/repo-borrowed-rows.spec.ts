@@ -173,6 +173,20 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
+  it('[BR-4605-1] local/no-raw-git-env is an oxlint-only row for the spec files: a root warning with its reason and a changed error', () => {
+    const found = rowOf('local/no-raw-git-env');
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'warn',
+        files: [...SPEC_FILES],
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
+  });
+
   it('[BR-2] strict-boolean-expressions is a root error with the gate options', () => {
     const found = rowOf(STRICT_BOOLEAN);
     expect(found?.host).toStrictEqual(['eslint']);

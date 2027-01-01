@@ -42,6 +42,7 @@ const OXC_RULES = [
 const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
   'local/no-reflect-get',
+  'local/no-raw-git-env',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
   'local/no-shared-copy',
