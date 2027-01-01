@@ -1,7 +1,8 @@
-import { map, recover } from '@better-effect/core';
+import { selfReview } from './self-review.ts';
+import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit, insideBy } from '@better-effect/zf-model';
+import { attempt, attemptGit, insideBy } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
   OrderInput,
@@ -45,11 +46,6 @@ import { orderStepsOf } from './order-pack.ts';
 import type { OrderSteps } from './order-pack.ts';
 import { writeOrder } from './order-write.ts';
 
-export { orderOf } from './order-build.ts';
-export { followUpOf, nextFollowUpIndex, writeFollowUp, writeOrder } from './order-write.ts';
-export type { OrderParts, PrepareContext } from './order-build.ts';
-export type { Prepared } from './prepared.ts';
-
 const WRITE_STATES: readonly string[] = Object.freeze(['red', 'green']);
 
 function inForkOf(context: Pick<PrepareContext, 'repository'>, snapshot: ItemSnapshot): boolean {
@@ -88,17 +84,6 @@ export function branchOf(
 ): string {
   const own = inForkOf(context, snapshot) ? undefined : snapshot.pull?.branch;
   return own === undefined || own === '' ? `issue-${String(claimed.issue)}` : own;
-}
-
-type Written<A> =
-  | { readonly ok: true; readonly value: A }
-  | { readonly ok: false; readonly detail: string };
-
-function unwritable<A>(source: Op<A, StateError>): Op<Written<A>> {
-  return recover(
-    map(source, (value): Written<A> => ({ ok: true, value })),
-    { StateError: (error: StateError): Written<A> => ({ ok: false, detail: error.message }) },
-  );
 }
 
 interface Finish {
@@ -243,11 +228,19 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     const proof = await ctx.use(
       planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
     );
-    const known = [...earlier, ...list, ...proof];
+    const questions = await ctx.use(
+      selfReview(context.git, {
+        stage: claimed.state,
+        labels: input.snapshot.issue.labels,
+        folder: context.layout.folder,
+        revision: context.base.mainSha,
+      }),
+    );
+    const known = [...earlier, ...list, ...proof, ...questions];
     const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];
-    const written = await ctx.use(unwritable(writtenInputs(context, input, listed)));
-    if (!written.ok) {
-      return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };
+    const written = await ctx.use(attempt(writtenInputs(context, input, listed)));
+    if (written.kind === 'failed') {
+      return { kind: 'end', end: failed('run-folder-unwritable', written.error.message, record) };
     }
     const measured = await ctx.use(
       measuredOf(context, claimed, input.branch, { tree: record?.path, list, markers }),
@@ -296,9 +289,10 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
     const written = await ctx.use(
-      insideBy(context.meter, 'order:write', unwritable(storedOrder(context, input, order))),
+      insideBy(context.meter, 'order:write', attempt(storedOrder(context, input, order))),
     );
-    if (!written.ok) return failed('run-folder-unwritable', written.detail, worktree?.record);
+    if (written.kind === 'failed')
+      return failed('run-folder-unwritable', written.error.message, worktree?.record);
     return {
       kind: 'ordered',
       order,

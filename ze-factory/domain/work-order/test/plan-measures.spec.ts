@@ -8,7 +8,8 @@ import { scratchOf } from '../src/scratch-request.ts';
 import { serialLock } from '@better-effect/zf-model';
 import { newKit } from '../src/order-kit.ts';
 import { prepareOrder } from '../src/work-order.ts';
-import type { PrepareContext, Prepared } from '../src/work-order.ts';
+import type { PrepareContext } from '../src/order-build.ts';
+import type { Prepared } from '../src/prepared.ts';
 import type { ExecError, WorkState } from '@better-effect/zf-model';
 import {
   fakeGit,
