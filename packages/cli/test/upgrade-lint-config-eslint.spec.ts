@@ -327,13 +327,27 @@ async function engineOutcome(row: EngineRow): Promise<unknown> {
     imports: occurrences(written, ESLINT_IMPORT),
     typescriptImports: occurrences(written, TS_IMPORT),
     support: occurrences(written, TS_ENTRY),
+    recommended: occurrences(written, '...ts.configs.recommended,'),
     ordered: row.effectRemains
       ? written.indexOf(STRICT_SPREAD) < written.indexOf(MIGRATE_SPREAD) &&
         written.indexOf(MIGRATE_SPREAD) < written.indexOf(TS_ENTRY)
-      : written.indexOf(STRICT_SPREAD) < written.indexOf(TS_ENTRY) &&
-        !written.includes(MIGRATE_SPREAD),
+      : row.support === 0
+        ? written.indexOf(STRICT_SPREAD) < written.indexOf('...ts.configs.recommended,') &&
+          !written.includes(MIGRATE_SPREAD)
+        : written.indexOf(STRICT_SPREAD) < written.indexOf(TS_ENTRY) &&
+          !written.includes(MIGRATE_SPREAD),
     rootConfigs: [...tree.keys()]
-      .filter((path) => path === ESLINT_FILE || path === OXLINT_FILE)
+      .filter((path) =>
+        [
+          'eslint.config.js',
+          'eslint.config.mjs',
+          'eslint.config.cjs',
+          'eslint.config.ts',
+          'eslint.config.mts',
+          'eslint.config.cts',
+          OXLINT_FILE,
+        ].includes(path),
+      )
       .toSorted(),
     retried: lintNotes(notes).includes(noteOf('eslint', ESLINT_FILE, presets, 'unchanged')),
     stable: (await sourceTree(dir)).get(ESLINT_FILE) === written,
@@ -372,6 +386,7 @@ async function unsafeOutcome(row: Unsafe): Promise<unknown> {
     code,
     kept: (await readFileText(dir, ESLINT_FILE)) === row.text,
     notes: lintNotes(notes),
+    guidance: notes.filter((note) => !note.startsWith('lint-config: ')).join('\n'),
   };
 }
 
@@ -384,6 +399,9 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       const tree = await sourceTree(dir);
       expect(tree.get(ESLINT_FILE)).toBe(AC4);
       expect(tree.has(OXLINT_FILE)).toBe(false);
+      expect(
+        [...tree.keys()].filter((path) => path.startsWith('eslint.config.')).toSorted(),
+      ).toStrictEqual([ESLINT_FILE]);
       expect(lintNotes(notes)).toStrictEqual([CREATED]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -475,8 +493,17 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
           code: 0,
           kept: true,
           notes: [noteOf('eslint', ESLINT_FILE, 'strict', 'print')],
+          guidance: expect.stringContaining(ESLINT_FILE),
         })),
       );
+      for (const result of printed) {
+        expect(result.guidance).toContain(ESLINT_IMPORT);
+        expect(result.guidance).toContain(TS_IMPORT);
+        expect(result.guidance).toContain(STRICT_SPREAD);
+        expect(result.guidance).toContain(TS_ENTRY);
+        expect(result.guidance).toContain(PARSER);
+        expect(result.guidance).toContain(PLUGINS);
+      }
       const conflicting = UNSAFE.find(
         (row) => row.label === 'a user rule that conflicts with the off entry',
       );
@@ -490,6 +517,7 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
         .filter((note) => !note.startsWith('lint-config: '))
         .join('\n');
       expect(conflictGuidance).toContain(OFF_RULE);
+      expect(conflictGuidance).toContain(`'${OFF_RULE}': 'off'`);
       expect(conflictGuidance).toContain(leftOutLine());
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -510,8 +538,9 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
           imports: 1,
           typescriptImports: 1,
           support: row.support,
+          recommended: row.support === 0 ? 1 : 0,
           ordered: true,
-          rootConfigs: [ESLINT_FILE, OXLINT_FILE],
+          rootConfigs: [ESLINT_FILE],
           retried: true,
           stable: true,
         })),
@@ -535,7 +564,18 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       ).toBe(true);
       expect(
         notes.some((note) =>
-          /(?:without|do not|don't) (?:defining|adding).*(?:twice|second|another)/iu.test(note),
+          /(?:without|do not|don't) (?:defining|adding|registering).*(?:twice|second|another)/iu.test(
+            note,
+          ),
+        ),
+      ).toBe(true);
+      expect(
+        notes.some(
+          (note) =>
+            note.includes('@typescript-eslint') &&
+            note.includes('existing') &&
+            note.includes('replace') &&
+            note.includes(TS_ENTRY),
         ),
       ).toBe(true);
     },
@@ -559,6 +599,13 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
       expect(guidance).toContain(ESLINT_FILE);
       expect(guidance).toContain('eslint.config.ts');
       expect(guidance).toContain('ambiguous');
+      expect(guidance).toContain(ESLINT_IMPORT);
+      expect(guidance).toContain(TS_IMPORT);
+      expect(guidance).toContain(STRICT_SPREAD);
+      expect(guidance).toContain(TS_ENTRY);
+      expect(guidance).toContain(PARSER);
+      expect(guidance).toContain(PLUGINS);
+      expect(guidance).toContain('replace');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -579,6 +626,8 @@ describe('[upgrade-lint-config] the ESLint flat config', () => {
         patched.indexOf('// preserve trailing note'),
       );
       expect(patched).toContain(STRICT_SPREAD);
+      expect(patched).toContain("#!/usr/bin/env node\n'use strict';\n");
+      expect(patched).toContain('// preserve trailing note\n');
       expect(lintNotes(notes)).toStrictEqual([noteOf('eslint', ESLINT_FILE, 'strict', 'patched')]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
