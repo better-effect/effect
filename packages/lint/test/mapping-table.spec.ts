@@ -158,7 +158,7 @@ describe('mapping table', () => {
     }
   });
 
-  it('[FM-09] Cache.invalidateAll maps to the memo handle member', () => {
+  it('[FM-09] Cache.invalidateAll maps to the memo handle member @DL-230', () => {
     expect(lookup('Cache', 'invalidateAll')?.replacement).toBe('`memoised.invalidateAll()`');
   });
 

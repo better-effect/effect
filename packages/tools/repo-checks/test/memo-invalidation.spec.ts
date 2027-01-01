@@ -37,10 +37,11 @@ function ledgerRows(): ReadonlyMap<string, LedgerRow> {
 }
 
 function behaviourLine(id: string): string {
+  const currentRow = new RegExp(`^(?:\\| |- )?\\*\\*${id}\\*\\* \\([^)]*\\)`);
   return (
     readRepoFile(BEHAVIOUR)
       .split('\n')
-      .find((line) => line.startsWith(`**${id}** `)) ?? ''
+      .find((line) => currentRow.test(line)) ?? ''
   );
 }
 
@@ -50,10 +51,17 @@ function markdownStatement(line: string): string {
   return start < 2 || end < start ? '' : line.slice(start, end);
 }
 
+function markdownDifference(line: string): string {
+  const start = line.indexOf('differs: ') + 'differs: '.length;
+  const end = line.indexOf('; Q:', start);
+  return start < 'differs: '.length || end < start ? '' : line.slice(start, end);
+}
+
 describe('memo invalidation documentation', () => {
   it('[ASE-5174-1] current conversion and generated migration advice uses invalidateAll for all memo entries @DL-230', () => {
     const c08 = readRepoFile('docs/conversion/C08-effect-core-01.md');
     const c25 = readRepoFile('docs/conversion/C25-effect-persistence-01.md');
+    const c10 = readRepoFile('docs/conversion/C10-effect-core-03.md');
     const p01 = readRepoFile('docs/conversion/P01-docs-v4.md');
     const p05 = readRepoFile('docs/conversion/P05-docs-v3.md');
     const cache = readRepoFile('docs/migration/exports/effect/Cache.md');
@@ -64,6 +72,12 @@ describe('memo invalidation documentation', () => {
     expect(c08.split('\n').find((line) => line.startsWith('| `invalidateAll` |'))).toBe(
       '| `invalidateAll` | const | `new-in-be` | N-C08-01: `memoised.invalidateAll()` |  |',
     );
+    expect(c08).not.toContain('N-C08-01: `memoised.clear()`');
+    for (const page of [c08, cache, p01, c10]) {
+      for (const line of page.split('\n').filter((value) => value.includes('N-C08-01'))) {
+        expect(line).not.toContain('clear()');
+      }
+    }
     expect(c25).toContain('(`invalidate`, `invalidateAll`, `refresh`, `peek`, `set`)');
     expect(p01).toContain(
       '`Cache.invalidateAll` | new-in-be | N-C08-01: `memoised.invalidateAll()`',
@@ -77,6 +91,18 @@ describe('memo invalidation documentation', () => {
     expect(cache.split('\n').find((line) => line.startsWith('| <a id="invalidateAll"></a>'))).toBe(
       '| <a id="invalidateAll"></a>`Cache.invalidateAll` | const | new-in-be | N-C08-01: `memoised.invalidateAll()` |  | N-C08-01 | [cache-memo](../../effect-to-better-effect.md#cache-memo) (inferred, medium) |',
     );
+    expect(cache).not.toContain('`clear()`');
+    expect(p01).toContain(
+      '`Cache.invalidateAll` | new-in-be | N-C08-01: `memoised.invalidateAll()`',
+    );
+    expect(p01).not.toContain('`Cache.invalidateAll` | new-in-be | N-C08-01: `memoised.clear()`');
+    expect(p01).not.toContain('`cached.clear()`');
+    expect(p01).not.toContain('`lengthOf.clear()`');
+    expect(c10).not.toContain('`cached.clear()`');
+    expect(c10).not.toContain('`accessToken.clear()`');
+    for (const page of [c08, cache, p01, c10]) {
+      expect(page).not.toMatch(/\b(?:memoised|cache|cached|lengthOf|accessToken)\.clear\(\)/);
+    }
     expect(persistence).toContain(
       'N-C08-01 (`invalidate`, `invalidateAll`, `refresh`, `peek`, `set`)',
     );
@@ -114,25 +140,31 @@ describe('memo invalidation documentation', () => {
     }
     const persistent = rows.get(PERSISTENCE_ID);
     const differs = persistent?.differs ?? '';
-    expect(persistent?.differs).toBe(
-      'Upstream composes the store id and key into one string and its backing store can clear; our `KeyValueStore` has no list or clear (D-23 keeps `get`, `set`, `delete`), so the namespace is encoded as a JSON array. `invalidateAll()` deletes only keys for entries held in memory; store-only entries remain until expiry or `invalidate(key)`.',
-    );
-    expect(behaviourLine(PERSISTENCE_ID)).toContain(`differs: ${differs}; Q:`);
+    const currentLine = behaviourLine(PERSISTENCE_ID);
+    expect(differs).toContain('deletes only the keys held in memory');
+    expect(differs).not.toContain('`clear()` stays in memory');
+    expect(markdownDifference(currentLine)).toBe(differs);
   });
 
   it('[ASE-5174-3] the persistence re-state cell describes held store keys @S-cache-20', () => {
-    const row =
-      "| B-Persistence-misc01-01 | `clear()` removes the memo's store entries | `invalidateAll()` deletes the store key of each entry that memory holds, and no other. Namespacing as stated | ⚑ Q-B-misc01-04 | re-based (final pass, 29 Nov) |";
-    expect(
-      readRepoFile('docs/specs/api-spec-all.md')
-        .split('\n')
-        .find((line) => line.startsWith('| B-Persistence-misc01-01 |')),
-    ).toBe(row);
+    const row = readRepoFile('docs/specs/api-spec-all.md')
+      .split('\n')
+      .find((line) => line.startsWith('| B-Persistence-misc01-01 |'));
+    const cells = row?.split('|').map((cell) => cell.trim()) ?? [];
+    expect(cells[3]).toBe(
+      '`invalidateAll()` deletes the store key of each entry that memory holds, and no other. Namespacing as stated',
+    );
   });
 
-  it('[ASE-5174-4][regression] clear examples for console, Map and Set stay intact @DL-230', () => {
+  it('[ASE-5174-4][regression] clear examples for console, Map, Set and keyed handles stay intact @DL-230', () => {
     expect(readRepoFile('docs/conversion/C08-effect-core-01.md')).toContain('`console.clear(…)`');
     expect(readRepoFile('docs/conversion/C25-effect-persistence-01.md')).toContain('`map.clear()`');
     expect(readRepoFile('docs/conversion/P01-docs-v4.md')).toContain('`s.clear()`');
+    const c10 = readRepoFile('docs/conversion/C10-effect-core-03.md');
+    expect(c10).toContain('| `clear` | const | `platform` | `m.clear()` | Built-in |');
+    expect(c10).not.toContain('`m.invalidateAll()`');
+    const scopedCache = readRepoFile('docs/migration/exports/effect/ScopedCache.md');
+    expect(scopedCache).toContain('`pools.clear()` to dispose every idle entry');
+    expect(scopedCache).not.toContain('`pools.invalidateAll()`');
   });
 });

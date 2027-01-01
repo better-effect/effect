@@ -106,7 +106,7 @@ describe('catalogue H7 texts', () => {
     expect(row?.fix).toBe('fix');
   });
 
-  it('[T-5174] migrate-cache tells readers to invalidate all memo entries with the current member', () => {
+  it('[T-5174] migrate-cache tells readers to invalidate all memo entries with the current member @DL-230', () => {
     expect(fixOf('migrate-cache', 'autoCacheMember')).toBe(
       'Call `cache.invalidate(key)` for one entry and `cache.invalidateAll()` for all entries; see `#cache-memo`',
     );
