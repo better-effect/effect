@@ -21,7 +21,7 @@ afterAll(cleanupProjects);
 
 describe('[upgrade]', () => {
   it(
-    '[upgrade] the real pipeline migrates a small project',
+    '[upgrade] [regression] the real pipeline migrates a small project',
     async () => {
       const dir = await makeProject({
         'package.json': JSON.stringify({
@@ -60,6 +60,7 @@ describe('[upgrade]', () => {
       expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
       const manifest: unknown = JSON.parse(await readFileText(dir, 'package.json'));
       expect(dependenciesOf(manifest)['@better-effect/core']).toBeDefined();
+      expect(dependenciesOf(manifest)['@better-effect/kit']).toBeDefined();
       expect(dependenciesOf(manifest)['effect']).toBeUndefined();
       const report: unknown = JSON.parse(
         await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),

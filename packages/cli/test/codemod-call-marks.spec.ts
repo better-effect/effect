@@ -23,8 +23,8 @@ const SOURCE = [
 ].join('\n');
 const MIGRATED = [
   "import { Effect, pipe } from 'effect';",
-  "import type { Op } from '@better-effect/core';",
-  "import { map } from '@better-effect/core';",
+  "import type { Op } from '@better-effect/kit/core';",
+  "import { map } from '@better-effect/kit/core';",
   'declare const make: (n: number) => Op<number>;',
   MARKED,
   'export const plain = map(make(2), (n) => n + 1);',
@@ -33,7 +33,7 @@ const MIGRATED = [
 
 describe('full codemod and a bundler annotation before a call', () => {
   it(
-    '[T-3744] leaves the annotated pipeline to the user and rewrites the plain one',
+    '[T-3744] [regression] leaves the annotated pipeline to the user and rewrites the plain one',
     async () => {
       const dir = await makeProject({ [FILE]: SOURCE });
       const options = { cwd: dir, files: [FILE], plugin: await loadRealPlugin() };

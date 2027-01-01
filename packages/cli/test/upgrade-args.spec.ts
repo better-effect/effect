@@ -5,7 +5,7 @@ import { parseUpgradeArgs } from '../src/upgrade/args.ts';
 import { exitCodeOf } from '../src/upgrade/run.ts';
 
 describe('[upgrade args]', () => {
-  it('[upgrade args] no flags give the defaults', () => {
+  it('[upgrade args] [regression] no flags give the defaults', () => {
     expect(parseUpgradeArgs([])).toStrictEqual({
       kind: 'ok',
       options: {
@@ -14,13 +14,13 @@ describe('[upgrade args]', () => {
         reportDir: 'be-migration',
         timeout: 'wait-for-cleanup',
         airlockTransient: 'preserve',
-        importStyle: 'packages',
+        importStyle: 'kit',
         allowNodeMismatch: false,
       },
     });
   });
 
-  it('[upgrade args] only the three public flags are read', () => {
+  it('[upgrade args] [regression] only the three public flags are read', () => {
     const parsed = parseUpgradeArgs(['--only', 'src/**', '--no-bench', '--report-dir', 'out']);
     expect(parsed).toStrictEqual({
       kind: 'ok',
@@ -31,7 +31,7 @@ describe('[upgrade args]', () => {
         reportDir: 'out',
         timeout: 'wait-for-cleanup',
         airlockTransient: 'preserve',
-        importStyle: 'packages',
+        importStyle: 'kit',
         allowNodeMismatch: false,
       },
     });

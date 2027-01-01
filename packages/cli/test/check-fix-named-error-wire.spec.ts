@@ -1,3 +1,5 @@
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { CORE_PACKAGE, diagnosticsOf, generate } from './support/named-error-fixtures.ts';
 import {
@@ -152,11 +154,10 @@ describe(
       expect(await generate(dir)).toStrictEqual(new Map());
     });
 
-    it('[WF-05] a project that cannot resolve core gets no edit [regression]', async () => {
-      const source = factory('{ fail }', `fail(${CREATION})`);
-      expect(await generate(await wireProject({ [FILE]: source }, ['wire']))).toStrictEqual(
-        new Map(),
-      );
+    it('[WF-05] [regression] a project that cannot resolve core gets no edit', async () => {
+      const dir = await wireProject({ [FILE]: FACTORY_SOURCE }, ['wire']);
+      await rm(join(dir, 'node_modules', '@better-effect', 'kit'), { force: true });
+      expect(await generate(dir)).toStrictEqual(new Map());
     });
 
     it.each(ONE_MODULE_ROWS)(

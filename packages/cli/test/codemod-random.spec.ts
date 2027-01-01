@@ -42,7 +42,7 @@ const FORMS: readonly (readonly [id: string, program: string])[] = [
 describe('codemod random', () => {
   for (const [id, program] of FORMS) {
     it(
-      `[${id}] ${program} becomes a fakeRandom run option and compiles`,
+      `[${id}] [regression] ${program} becomes a fakeRandom run option and compiles`,
       async () => {
         const dir = await coreProject({ [SOURCE]: ROLL, [TEST]: seeded(program) });
         await linkWorkspace(dir, ['test']);
@@ -52,7 +52,7 @@ describe('codemod random', () => {
         const test = await readFileText(dir, TEST);
         expect(dice).toContain('Math.floor(random() * 6) + 1');
         expect(test).toContain('{ random: fakeRandom({ seed: 42 }) }');
-        expect(test).toContain("from '@better-effect/test'");
+        expect(test).toContain("from '@better-effect/kit/test'");
         expect(test).not.toContain('withSeed');
         expect([...diagnosticsOf(dir, SOURCE), ...diagnosticsOf(dir, TEST)]).toStrictEqual([]);
         expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
