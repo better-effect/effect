@@ -18,8 +18,8 @@ describe('cache/memo', () => {
     const m = memo(l.factory, { key: id });
     const results: unknown[] = [];
     for (const k of ['a', 'a', 'b', 1, 1]) results.push(await call(m(k)));
-    expect(l.loads).toEqual(['a', 'b', 1]);
-    expect(results).toEqual([
+    expect(l.loads).toStrictEqual(['a', 'b', 1]);
+    expect(results).toStrictEqual([
       { kind: 'ok', value: 'v-a' },
       { kind: 'ok', value: 'v-a' },
       { kind: 'ok', value: 'v-b' },
@@ -27,7 +27,7 @@ describe('cache/memo', () => {
       { kind: 'ok', value: 'v-1' },
     ]);
     await call(m('1'));
-    expect(l.loads).toEqual(['a', 'b', 1, '1']);
+    expect(l.loads).toStrictEqual(['a', 'b', 1, '1']);
   });
 
   it('[B-Cache-coreconc01-22] identity is the derived key', async () => {
@@ -58,7 +58,7 @@ describe('cache/memo', () => {
     await clock.advance(100);
     const results = await Promise.all(calls);
     expect(l.loads).toHaveLength(1);
-    expect(results).toEqual([
+    expect(results).toStrictEqual([
       { kind: 'ok', value: 5 },
       { kind: 'ok', value: 5 },
       { kind: 'ok', value: 5 },
@@ -141,8 +141,8 @@ describe('cache/memo', () => {
     const joiningCall = (): Op<number> => joining();
     const startJoining = async (): Promise<unknown> => await call(joiningCall());
     const outer = await call(joining());
-    expect(outer).toEqual({ kind: 'ok', value: 42 });
-    expect(await Promise.all(joined)).toEqual([{ kind: 'ok', value: 42 }]);
+    expect(outer).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(await Promise.all(joined)).toStrictEqual([{ kind: 'ok', value: 42 }]);
     expect(innerRuns).toBe(1);
 
     let failedRuns = 0;
@@ -162,7 +162,7 @@ describe('cache/memo', () => {
     const m = memo(evicting.factory, { key: id, capacity: 3 });
     for (const k of keysOf(['a', 'b', 'c', 'd'])) await call(m(k));
     for (const k of ['b', 'c', 'd']) await call(m(k));
-    expect(evicting.loads).toEqual(['a', 'b', 'c', 'd']);
+    expect(evicting.loads).toStrictEqual(['a', 'b', 'c', 'd']);
     await call(m('a'));
     expect(evicting.loads).toHaveLength(5);
 
@@ -172,7 +172,7 @@ describe('cache/memo', () => {
     await call(mt('a'));
     await call(mt('d'));
     for (const k of ['a', 'c', 'd']) await call(mt(k));
-    expect(touched.loads).toEqual(['a', 'b', 'c', 'd']);
+    expect(touched.loads).toStrictEqual(['a', 'b', 'c', 'd']);
     await call(mt('b'));
     expect(touched.loads).toHaveLength(5);
 
@@ -181,9 +181,9 @@ describe('cache/memo', () => {
     await call(ms('a'));
     await call(ms('b'));
     await call(ms('b'));
-    expect(single.loads).toEqual(['a', 'b']);
+    expect(single.loads).toStrictEqual(['a', 'b']);
     await call(ms('a'));
-    expect(single.loads).toEqual(['a', 'b', 'a']);
+    expect(single.loads).toStrictEqual(['a', 'b', 'a']);
 
     const wide = loader<number, number, never>((k) => succeed(k));
     const mw = memo(wide.factory, { key: id, capacity: 10000 });
@@ -207,8 +207,8 @@ describe('cache/memo', () => {
     const second = run(m('k'), { config: { value: 7 } }, { clock });
     await flush();
     await clock.advance(10);
-    expect(await first).toEqual({ kind: 'ok', value: 42 });
-    expect(await second).toEqual({ kind: 'ok', value: 42 });
+    expect(await first).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(await second).toStrictEqual({ kind: 'ok', value: 42 });
     expect(loads).toBe(1);
   });
 
@@ -222,7 +222,7 @@ describe('cache/memo', () => {
     await clock.advance(10);
     await Promise.all(both);
     expect(l.loads).toHaveLength(1);
-    expect(await call(outer('a'), { clock })).toEqual({
+    expect(await call(outer('a'), { clock })).toStrictEqual({
       kind: 'ok',
       value: 'inner',
     });
@@ -250,8 +250,8 @@ describe('cache/memo', () => {
     for (const bad of [Number.NaN, -5]) {
       const counting = loader<string, number, never>(always(succeed(1)));
       const m = memo(counting.factory, { key: id, ttl: () => bad });
-      expect(await call(m('k'))).toEqual({ kind: 'ok', value: 1 });
-      expect(await call(m('k'))).toEqual({ kind: 'ok', value: 1 });
+      expect(await call(m('k'))).toStrictEqual({ kind: 'ok', value: 1 });
+      expect(await call(m('k'))).toStrictEqual({ kind: 'ok', value: 1 });
       expect(counting.loads).toHaveLength(2);
     }
 
@@ -322,6 +322,6 @@ describe('cache/memo', () => {
     await flush();
     await clock.advance(10);
     await Promise.all(together);
-    expect(l.loads).toEqual(['a', 'b']);
+    expect(l.loads).toStrictEqual(['a', 'b']);
   });
 });

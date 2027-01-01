@@ -3,6 +3,7 @@ import type { Op, Result } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { rowOf } from '@better-effect/lint';
 import { PROBE_SUFFIX } from './check/airlocks.ts';
+import type { LintSource } from './check/configs.ts';
 import { agentBatch, sortFindings } from './check/finding-order.ts';
 import type { AgentBatch } from './check/finding-order.ts';
 import { FIX_AGENTS, agentNameOf } from './check/fix-agent.ts';
@@ -15,11 +16,13 @@ import {
   writeOutputFile,
   writeWarningLines,
 } from './check/output.ts';
+import { scopeOf } from './check/presets.ts';
 import { check, checkWithLookup } from './check/project-check.ts';
 import { SUMMARY_NEXT_STEP, agentLines, sortedResult, textReport } from './check/report-lines.ts';
+import { rulesNotRunLines } from './check/rules-not-run.ts';
 import type { HarnessName } from './polish.ts';
 import type { Ports } from './ports.ts';
-import type { CheckPreset, ProjectInfo } from './types.ts';
+import type { CheckPreset, CheckResult, ProjectInfo } from './types.ts';
 
 export {
   PROBE_SUFFIX,
@@ -45,6 +48,7 @@ export interface CheckOptions {
   readonly duplicates?: boolean;
   readonly presets?: readonly CheckPreset[];
   readonly typecheck?: boolean;
+  readonly lintConfigFailures?: Map<LintSource, unknown>;
 }
 
 export type ParsedCheckArgs = Result<CheckOptions, string>;
@@ -233,15 +237,36 @@ export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   });
 }
 
-const runParsed = (
+const rulesNotRun = (
   options: CheckOptions,
+  project: ProjectInfo,
+  ports: Ports,
+  result: CheckResult,
+) =>
+  op('rulesNotRun')(async (ctx): Promise<readonly string[]> => {
+    if (options.agent === true) return [];
+    const scope = scopeOf(project.cwd, options.files ?? []);
+    return ctx.use(
+      rulesNotRunLines(project.cwd, ports, scope, result.presets ?? [], options.lintConfigFailures),
+    );
+  });
+
+function reportingOptions(options: CheckOptions): CheckOptions {
+  return options.json || options.agent === true
+    ? options
+    : { ...options, lintConfigFailures: new Map() };
+}
+
+const runParsed = (
+  parsed: CheckOptions,
   project: ProjectInfo,
   ports: Ports,
   hooks: CheckAgentHooks | undefined,
 ) =>
   op('runParsed')(async (ctx): Promise<CheckCommandOutcome> => {
-    const steps = await ctx.use(fixStepsOf(options, project, ports, hooks));
+    const steps = await ctx.use(fixStepsOf(reportingOptions(parsed), project, ports, hooks));
     if (steps?.refusal !== undefined) return { exitCode: 2, lines: [steps.refusal] };
+    const options = reportingOptions(parsed);
     const fixLines = steps?.lines ?? [];
     const result = await ctx.use(check(project, options, ports));
     const counted = await ctx.use(countedResult(steps, result, project, ports, hooks));
@@ -252,10 +277,16 @@ const runParsed = (
       const report = { presets: result.presets ?? [], findings: sortFindings(result.findings) };
       return { exitCode: result.exitCode, lines: [JSON.stringify(report)] };
     }
+    const notRun = await ctx.use(rulesNotRun(options, project, ports, result));
     const lines =
       options.agent === true
         ? [...agentLines(result, options), ...writeWarningLines(failure)]
-        : [...fixLines, ...textReport(result, rowOf, failure), ...fixReport(steps, counted)];
+        : [
+            ...fixLines,
+            ...textReport(result, rowOf, failure),
+            ...notRun,
+            ...fixReport(steps, counted),
+          ];
     return { exitCode: exitCodeOf(steps, counted), lines };
   });
 

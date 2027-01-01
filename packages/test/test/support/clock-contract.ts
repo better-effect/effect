@@ -91,7 +91,7 @@ export function clockContract(driver: ClockDriver): void {
       await driver.pass(80);
       await driver.idle();
       expect(sleeping.isDone()).toBe(true);
-      expect(await sleeping.outcome).toEqual(RESOLVED);
+      expect(await sleeping.outcome).toStrictEqual(RESOLVED);
     });
 
     it(
@@ -104,9 +104,9 @@ export function clockContract(driver: ClockDriver): void {
         const long = observe(clock.sleep(100, { signal: controller.signal }));
         const zero = observe(clock.sleep(0, { signal: controller.signal }));
         await microtasks();
-        expect([long.isDone(), zero.isDone()]).toEqual([true, true]);
+        expect([long.isDone(), zero.isDone()]).toStrictEqual([true, true]);
         const [longOutcome, zeroOutcome] = await Promise.all([long.outcome, zero.outcome]);
-        expect([longOutcome.rejected, zeroOutcome.rejected]).toEqual([true, true]);
+        expect([longOutcome.rejected, zeroOutcome.rejected]).toStrictEqual([true, true]);
         expect(longOutcome.reason).toBe(reason);
         expect(zeroOutcome.reason).toBe(reason);
       },
@@ -133,12 +133,12 @@ export function clockContract(driver: ClockDriver): void {
         const clock = await clockSeenBy(driver.context());
         const sleeps = [0, -5, Number.NaN].map((ms) => observe(clock.sleep(ms)));
         await microtasks();
-        expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([false, false, false]);
+        expect(sleeps.map((sleeping) => sleeping.isDone())).toStrictEqual([false, false, false]);
         await hostTimerTurn();
         await flush();
-        expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([true, true, true]);
+        expect(sleeps.map((sleeping) => sleeping.isDone())).toStrictEqual([true, true, true]);
         const outcomes = await Promise.all(sleeps.map(async (sleeping) => sleeping.outcome));
-        expect(outcomes).toEqual([RESOLVED, RESOLVED, RESOLVED]);
+        expect(outcomes).toStrictEqual([RESOLVED, RESOLVED, RESOLVED]);
       },
     );
 

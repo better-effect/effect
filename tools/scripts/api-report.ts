@@ -2,8 +2,10 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -28,12 +30,13 @@ import {
   WRITE_TARGET,
   field,
   gitDiff,
-  posix,
+  kitReportText,
   projectRootOf,
-  readJSONFile,
-  reportPathOf,
+  reportPart,
   rootlessCliReport,
+  subjectsOf,
 } from './api-report-settings.ts';
+import type { Subject } from './api-report-settings.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 export const QUIET_MESSAGES: readonly string[] = ['ae-missing-release-tag'];
@@ -87,14 +90,6 @@ export interface CheckedMessage {
 
 type Mode = 'check' | 'write';
 
-interface Subject {
-  readonly root: string;
-  readonly project: string;
-  readonly packageName: string;
-  readonly entry: string;
-  readonly reportPath: string;
-}
-
 interface Analysis {
   readonly tempReport: string;
   readonly failures: readonly string[];
@@ -102,38 +97,6 @@ interface Analysis {
 
 const usageError = (message: string): Err<ApiReportUsageError> =>
   err(new ApiReportUsageError({ message }));
-
-function typesOf(exportsField: unknown): string | undefined {
-  const types = field(field(exportsField, '.'), 'types');
-  return typeof types === 'string' ? types : undefined;
-}
-
-async function subjectOf(
-  root: string,
-  project: string,
-): Promise<Result<Subject, ApiReportUsageError>> {
-  const manifestPath = posix('packages', project, MANIFEST_FILE);
-  const manifestFile = path.join(root, manifestPath);
-  if (!existsSync(manifestFile)) {
-    return usageError(`unknown project ${project}: ${manifestPath} does not exist`);
-  }
-  const manifest = await readJSONFile(manifestFile, manifestPath);
-  if (manifest.kind !== 'ok') return manifest;
-  const packageName = field(manifest.value, 'name');
-  const types =
-    typesOf(field(field(manifest.value, 'publishConfig'), 'exports')) ??
-    typesOf(field(manifest.value, 'exports'));
-  if (typeof packageName !== 'string' || types === undefined) {
-    return usageError(
-      `${manifestPath} needs a name and a "types" entry in publishConfig.exports["."] or exports["."]`,
-    );
-  }
-  const entry = posix('packages', project, types.replace(/^\.\//, ''));
-  if (!existsSync(path.join(root, entry))) {
-    return usageError(`${entry} does not exist: run the build first`);
-  }
-  return ok({ root, project, packageName, entry, reportPath: reportPathOf(project, packageName) });
-}
 
 export function failsCheck(message: CheckedMessage): boolean {
   if (message.logLevel !== 'error' && message.logLevel !== 'warning') {
@@ -239,9 +202,7 @@ function undocumentedOf(message: ExtractorMessage): UndocumentedMessage | undefi
   return { file, line, column, text: message.text };
 }
 
-async function analyse(subject: Subject): Promise<Analysis> {
-  const projectRoot = projectRootOf(subject.root, subject.project);
-  const tempFolder = path.join(projectRoot, API_REPORT_TEMP_FOLDER);
+async function analyse(subject: Subject, tempFolder: string): Promise<Analysis> {
   const tempReport = path.join(tempFolder, path.basename(subject.reportPath));
   rmSync(tempReport, { force: true });
   const failures: string[] = [];
@@ -282,7 +243,7 @@ function reportResult(
   };
 }
 
-function compare(subject: Subject, mode: Mode, tempReport: string): ReportResult {
+function compare(subject: Subject, mode: Mode, tempReport: string, copy: boolean): ReportResult {
   if (!existsSync(tempReport)) {
     return reportResult(subject, 'failed', {
       messages: [`api-extractor wrote no report for ${subject.entry}`],
@@ -299,7 +260,8 @@ function compare(subject: Subject, mode: Mode, tempReport: string): ReportResult
   }
   if (mode === 'write') {
     mkdirSync(path.dirname(committedFile), { recursive: true });
-    copyFileSync(tempReport, committedFile);
+    if (copy) copyFileSync(tempReport, committedFile);
+    else renameSync(tempReport, committedFile);
     return reportResult(subject, 'written');
   }
   if (committed === undefined) {
@@ -316,6 +278,52 @@ function compare(subject: Subject, mode: Mode, tempReport: string): ReportResult
     : panic(causeOf(diff));
 }
 
+async function readEntry(
+  subject: Subject,
+  tempFolder: string,
+): Promise<Result<{ readonly header: string; readonly line: string }, ReportResult>> {
+  const { tempReport, failures } = await analyse(subject, tempFolder);
+  if (failures.length > 0) return err(reportResult(subject, 'failed', { messages: failures }));
+  const text = existsSync(tempReport) ? readFileSync(tempReport, 'utf8') : '';
+  const parsed = reportPart(text);
+  if (parsed === undefined) {
+    const detail = text === '' ? 'wrote no report' : 'wrote a malformed report';
+    const message = `api-extractor ${detail} for ${subject.entry}`;
+    return err(reportResult(subject, 'failed', { messages: [message] }));
+  }
+  return ok({
+    header: parsed.header,
+    line: `// ${subject.packageName}${(subject.subpath ?? '').slice(1)}\n${parsed.block}`,
+  });
+}
+
+async function combinedReport(
+  subjects: readonly Subject[],
+  mode: Mode,
+): Promise<Result<ReportResult, ApiReportUsageError>> {
+  const first = subjects[0];
+  if (first === undefined) return usageError('the report selection was empty');
+  const parent = path.join(projectRootOf(first.root, first.project), API_REPORT_TEMP_FOLDER);
+  mkdirSync(parent, { recursive: true });
+  const tempFolder = mkdtempSync(path.join(parent, 'kit-'));
+  const lines: string[] = [];
+  let header = '';
+  try {
+    for (const subject of subjects) {
+      const section = await readEntry(subject, tempFolder);
+      if (section.kind === 'failure') return ok(section.error);
+      if (section.kind !== 'ok') return panic(causeOf(section));
+      if (header === '') header = section.value.header;
+      lines.push(section.value.line);
+    }
+    const tempReport = path.join(tempFolder, path.basename(first.reportPath));
+    writeFileSync(tempReport, kitReportText(header, lines));
+    return ok(compare(first, mode, tempReport, false));
+  } finally {
+    rmSync(tempFolder, { recursive: true, force: true });
+  }
+}
+
 export async function checkApiReport(
   root: string,
   project: string,
@@ -323,13 +331,17 @@ export async function checkApiReport(
 ): Promise<Result<ReportResult, ApiReportUsageError>> {
   const rootless = await rootlessCliReport(root, project, mode);
   if (rootless !== undefined) return rootless;
-  const subject = await subjectOf(root, project);
-  if (subject.kind !== 'ok') return subject;
-  const { tempReport, failures } = await analyse(subject.value);
-  if (failures.length > 0) {
-    return ok(reportResult(subject.value, 'failed', { messages: failures }));
+  const selected = await subjectsOf(root, project);
+  if (selected.kind !== 'ok') return selected;
+  const first = selected.value[0];
+  if (first === undefined) return usageError(`no report subject for ${project}`);
+  if (first.subpath !== undefined) return combinedReport(selected.value, mode);
+  const tempFolder = path.join(projectRootOf(first.root, first.project), API_REPORT_TEMP_FOLDER);
+  const analysed = await analyse(first, tempFolder);
+  if (analysed.failures.length > 0) {
+    return ok(reportResult(first, 'failed', { messages: analysed.failures }));
   }
-  return ok(compare(subject.value, mode, tempReport));
+  return ok(compare(first, mode, analysed.tempReport, true));
 }
 
 function print(result: ReportResult, project: string): number {

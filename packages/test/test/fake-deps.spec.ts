@@ -130,7 +130,7 @@ describe('test/fake-deps', () => {
       expect(await Promise.resolve(value)).toBe(value);
       expect(() => [inspect(value), String(value), JSON.stringify(value)]).not.toThrow();
       const mismatch = await thrownBy(() => {
-        expect(value).toEqual({ other: 1 });
+        expect(value).toStrictEqual({ other: 1 });
       });
       expect(mismatch).toBeInstanceOf(Error);
       expect(mismatch).not.toBeInstanceOf(Unimplemented);

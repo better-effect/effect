@@ -1,5 +1,0 @@
-TRACE worker=valorkin/valorki-mac/valmac-worker-6 model=grok-4.7 run=valorkin/valorki-mac/valmac-worker-6@20270101T083450Z outcome=handed-off off-path=0 tokens=2594269 tokens-in=126508 tokens-cached=2425856 tokens-out=41905 cost=1.7174 price=2026-12-24 usage=reported issue=2755 stage=green round=1 harness=grok stage-since=2027-01-01T08:33:12Z claimed=2027-01-01T08:34:58Z ended=2027-01-01T08:51:46Z agent-s=392 gates-s=237 heavy-wait-s=21 class=none gate=none
-read: common-knowledge/pipeline/5w1h.md repository/knowledge/code.md repository/knowledge/stubs.md common-knowledge/scope/green-never-edits-frozen-paths.md common-knowledge/pipeline/one-line-additions.md repository/knowledge/migration.md common-knowledge/commands/commit-messages.md common-knowledge/tracker/pr-body-lines.md repository/knowledge/tracker.md
-steps: claim-an-item:76,in-green:932
-self-check: clean
-summary: Shared one frozen airlocks list from the kit across the preset and three rule defaults, and pointed the retry rule at the same scalar. The planned specs report 380 tests and 0 failures, and changed-lint reports 9 files and 0 findings.

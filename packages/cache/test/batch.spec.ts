@@ -41,8 +41,8 @@ describe('cache/batch', () => {
   it('[B-Request-coreother04-22] calls of one tick become one loader call in call order', async () => {
     const { seen, load } = recording();
     const outcomes = await callAll(batch(load), [3, 1, 2]);
-    expect(outcomes).toEqual([okFor(3), okFor(1), okFor(2)]);
-    expect(seen).toEqual([[3, 1, 2]]);
+    expect(outcomes).toStrictEqual([okFor(3), okFor(1), okFor(2)]);
+    expect(seen).toStrictEqual([[3, 1, 2]]);
   });
 
   it('[BCW-12] B-Request-coreother04-22 a call made after awaited microtasks joins the open window', async () => {
@@ -51,14 +51,14 @@ describe('cache/batch', () => {
     const first = call(get(1));
     await Promise.resolve();
     const second = call(get(2));
-    expect(await Promise.all([first, second])).toEqual([okFor(1), okFor(2)]);
-    expect(seen).toEqual([[1, 2]]);
+    expect(await Promise.all([first, second])).toStrictEqual([okFor(1), okFor(2)]);
+    expect(seen).toStrictEqual([[1, 2]]);
   });
 
   it('[B-Request-coreother04-03] a failure for one key reaches only the callers of that key', async () => {
     const { load } = recording();
     const [bad, good, badAgain] = await callAll(batch(load), [-1, 2, -1]);
-    expect(good).toEqual(okFor(2));
+    expect(good).toStrictEqual(okFor(2));
     for (const outcome of [bad, badAgain]) {
       expect(outcome?.kind === 'failure' && outcome.error).toBe(MISSING);
     }
@@ -66,7 +66,9 @@ describe('cache/batch', () => {
 
   it('[BCW-13] B-Request-coreother04-03 a failure of the whole call reaches every caller', async () => {
     const get = batch<number, string, Error>(async () => await Promise.resolve(err(MISSING)));
-    for (const outcome of await callAll(get, [1, 2])) {
+    const outcomes = await callAll(get, [1, 2]);
+    expect(outcomes).toHaveLength(2);
+    for (const outcome of outcomes) {
       expect(outcome.kind === 'failure' && outcome.error).toBe(MISSING);
     }
   });
@@ -120,10 +122,10 @@ describe('cache/batch', () => {
       { maxBatch: 2 },
     );
     const [first, second, third] = await callAll(get, [1, 2, 3]);
-    expect(seen).toEqual([[1, 2], [3]]);
+    expect(seen).toStrictEqual([[1, 2], [3]]);
     expect(first?.kind === 'defect' && first.defect).toBeInstanceOf(RangeError);
     expect(second?.kind === 'defect' && second.defect).toBeInstanceOf(RangeError);
-    expect(third).toEqual(okFor(3));
+    expect(third).toStrictEqual(okFor(3));
   });
 
   it('[BCW-38] B-Request-coreother04-04 a loader can empty its key array after mapping', async () => {
@@ -132,7 +134,7 @@ describe('cache/batch', () => {
       Reflect.set(keys, 'length', 0);
       return await Promise.resolve(rows);
     });
-    expect(await callAll(get, [1, 2])).toEqual([okFor(1), okFor(2)]);
+    expect(await callAll(get, [1, 2])).toStrictEqual([okFor(1), okFor(2)]);
   });
 
   it('[BCW-18] B-Request-coreother04-04 an array with a hole is a TypeError for the callers of that key', async () => {
@@ -141,7 +143,7 @@ describe('cache/batch', () => {
     const get = batch<number, string, Error>(async () => await Promise.resolve(rows));
     const [hole, good] = await callAll(get, [1, 2]);
     expect(hole?.kind === 'defect' && hole.defect).toBeInstanceOf(TypeError);
-    expect(good).toEqual(okFor(2));
+    expect(good).toStrictEqual(okFor(2));
   });
 
   it('[BCW-08] a defect or an aborted result for one key ends only the callers of that key as a defect', async () => {
@@ -153,8 +155,8 @@ describe('cache/batch', () => {
     const get = batch<number, string, Error>(async () => await Promise.resolve(rows));
     const [broken, stopped, good] = await callAll(get, [1, 2, 3]);
     expect(broken?.kind === 'defect' && broken.defect).toBe(BOOM);
-    expect(stopped).toEqual({ kind: 'defect', defect: 'own' });
-    expect(good).toEqual(okFor(3));
+    expect(stopped).toStrictEqual({ kind: 'defect', defect: 'own' });
+    expect(good).toStrictEqual(okFor(3));
   });
 
   it('[BCW-09] a wrapped defect reaches every caller', async () => {
@@ -172,8 +174,8 @@ describe('cache/batch', () => {
   it('[B-batch-misc02-01] equal keys are asked once, in first-seen order', async () => {
     const { seen, load } = recording();
     const outcomes = await callAll(batch(load), [1, 1, 2]);
-    expect(outcomes).toEqual([okFor(1), okFor(1), okFor(2)]);
-    expect(seen).toEqual([[1, 2]]);
+    expect(outcomes).toStrictEqual([okFor(1), okFor(1), okFor(2)]);
+    expect(seen).toStrictEqual([[1, 2]]);
   });
 
   it('[B-Request-coreother04-02] the key option decides which keys are equal', async () => {
@@ -196,28 +198,28 @@ describe('cache/batch', () => {
       call(get({ id: 2, from: 'menu' })),
       call(get({ id: '1', from: 'search' })),
     ]);
-    expect(outcomes).toEqual([
+    expect(outcomes).toStrictEqual([
       { kind: 'ok', value: '1 page' },
       { kind: 'ok', value: '1 page' },
       { kind: 'ok', value: '2 menu' },
       { kind: 'ok', value: '1 search' },
     ]);
-    expect(seen).toEqual([[page, { id: 2, from: 'menu' }, { id: '1', from: 'search' }]]);
+    expect(seen).toStrictEqual([[page, { id: 2, from: 'menu' }, { id: '1', from: 'search' }]]);
   });
 
   it('[B-Request-coreother04-01] 26 keys with maxBatch 15 are loaded as 15 and 11, in call order', async () => {
     const { seen, load } = recording();
     const keys = Array.from({ length: 26 }, (_, index) => index);
     const outcomes = await callAll(batch(load, { maxBatch: 15 }), keys);
-    expect(outcomes).toEqual(keys.map((key) => okFor(key)));
-    expect(seen).toEqual([keys.slice(0, 15), keys.slice(15)]);
+    expect(outcomes).toStrictEqual(keys.map((key) => okFor(key)));
+    expect(seen).toStrictEqual([keys.slice(0, 15), keys.slice(15)]);
   });
 
   it('[B-Request-coreother04-19] three keys with maxBatch 2 are loaded as 2 and 1', async () => {
     const { seen, load } = recording();
     const outcomes = await callAll(batch(load, { maxBatch: 2 }), [1, 2, 3]);
-    expect(outcomes).toEqual([okFor(1), okFor(2), okFor(3)]);
-    expect(seen).toEqual([[1, 2], [3]]);
+    expect(outcomes).toStrictEqual([okFor(1), okFor(2), okFor(3)]);
+    expect(seen).toStrictEqual([[1, 2], [3]]);
   });
 
   it('[BCW-02] a window closes on the clock of the first caller, not one ms earlier', async () => {
@@ -228,10 +230,10 @@ describe('cache/batch', () => {
     await flush();
     const second = call(get(2), { clock: fakeClock() });
     await clock.advance(WINDOW_MS - 1);
-    expect(seen).toEqual([]);
+    expect(seen).toStrictEqual([]);
     await clock.advance(1);
-    expect(await Promise.all([first, second])).toEqual([okFor(1), okFor(2)]);
-    expect(seen).toEqual([[1, 2]]);
+    expect(await Promise.all([first, second])).toStrictEqual([okFor(1), okFor(2)]);
+    expect(seen).toStrictEqual([[1, 2]]);
   });
 
   it('[BCW-03] a call made while the loader runs goes into a second loader call', async () => {
@@ -248,9 +250,9 @@ describe('cache/batch', () => {
     await started[0]?.promise;
     const second = call(get(1));
     await started[1]?.promise;
-    expect(seen).toEqual([[1], [1]]);
+    expect(seen).toStrictEqual([[1], [1]]);
     gate.resolve(undefined);
-    expect(await Promise.all([first, second])).toEqual([okFor(1), okFor(1)]);
+    expect(await Promise.all([first, second])).toStrictEqual([okFor(1), okFor(1)]);
   });
 
   it('[BCW-04] each loader call gets its own signal, and the clock and random source of the first caller', async () => {
@@ -275,19 +277,19 @@ describe('cache/batch', () => {
     const third = call(get(3), { clock: fakeClock(), random: () => 0.75 });
     await started[1]?.promise;
     const aborted = (): readonly boolean[] => contexts.map(({ signal }) => signal.aborted);
-    expect(contexts.map((context) => context.clock === clock)).toEqual([true, true]);
-    expect(contexts.map((context) => context.random === random)).toEqual([true, true]);
+    expect(contexts.map((context) => context.clock === clock)).toStrictEqual([true, true]);
+    expect(contexts.map((context) => context.random === random)).toStrictEqual([true, true]);
     for (const { signal } of contexts) expect(signal).toBeInstanceOf(AbortSignal);
-    expect(aborted()).toEqual([false, false]);
+    expect(aborted()).toStrictEqual([false, false]);
     one.abort('one');
-    expect(await first).toEqual({ kind: 'aborted', reason: 'one' });
-    expect(aborted()).toEqual([false, false]);
+    expect(await first).toStrictEqual({ kind: 'aborted', reason: 'one' });
+    expect(aborted()).toStrictEqual([false, false]);
     two.abort('two');
-    expect(await second).toEqual({ kind: 'aborted', reason: 'two' });
-    expect(aborted()).toEqual([true, false]);
+    expect(await second).toStrictEqual({ kind: 'aborted', reason: 'two' });
+    expect(aborted()).toStrictEqual([true, false]);
     expect(contexts[0]?.signal.reason).toBe('two');
     gate.resolve(undefined);
-    expect(await third).toEqual(okFor(3));
+    expect(await third).toStrictEqual(okFor(3));
   });
 
   it('[B-Request-coreother04-20] every loader call sees the deps the loader closed over, not those of a caller', async () => {
@@ -307,12 +309,12 @@ describe('cache/batch', () => {
         return await run(get(key), own);
       }),
     );
-    expect(outcomes).toEqual([
+    expect(outcomes).toStrictEqual([
       { kind: 'ok', value: 'built 1' },
       { kind: 'ok', value: 'built 2' },
       { kind: 'ok', value: 'built 3' },
     ]);
-    expect(seen).toEqual([[1, 2], [3]]);
+    expect(seen).toStrictEqual([[1, 2], [3]]);
   });
 
   it('[B-Request-coreother04-21] one id under two tenants is two keys with two results', async () => {
@@ -330,46 +332,46 @@ describe('cache/batch', () => {
     );
     const north = { tenant: 'north', id: 1 };
     const south = { tenant: 'south', id: 1 };
-    expect(await Promise.all([call(get(north)), call(get(south))])).toEqual([
+    expect(await Promise.all([call(get(north)), call(get(south))])).toStrictEqual([
       { kind: 'ok', value: 'north 1' },
       { kind: 'ok', value: 'south 1' },
     ]);
-    expect(seen).toEqual([[north, south]]);
+    expect(seen).toStrictEqual([[north, south]]);
   });
 
   it('[BCW-06] refuses maxBatch 0', () => {
-    expect(refused('maxBatch', 0)).toEqual([]);
+    expect(refused('maxBatch', 0)).toStrictEqual([]);
   });
   it('[BCW-20] refuses maxBatch -1', () => {
-    expect(refused('maxBatch', -1)).toEqual([]);
+    expect(refused('maxBatch', -1)).toStrictEqual([]);
   });
   it('[BCW-21] refuses maxBatch 1.5', () => {
-    expect(refused('maxBatch', 1.5)).toEqual([]);
+    expect(refused('maxBatch', 1.5)).toStrictEqual([]);
   });
   it('[BCW-22] refuses maxBatch NaN', () => {
-    expect(refused('maxBatch', Number.NaN)).toEqual([]);
+    expect(refused('maxBatch', Number.NaN)).toStrictEqual([]);
   });
   it('[BCW-23] refuses maxBatch 2n', () => {
-    expect(refused('maxBatch', 2n)).toEqual([]);
+    expect(refused('maxBatch', 2n)).toStrictEqual([]);
   });
   it('[BCW-24] refuses window -1', () => {
-    expect(refused('window', -1)).toEqual([]);
+    expect(refused('window', -1)).toStrictEqual([]);
   });
   it('[BCW-25] refuses window NaN', () => {
-    expect(refused('window', Number.NaN)).toEqual([]);
+    expect(refused('window', Number.NaN)).toStrictEqual([]);
   });
   it('[BCW-26] refuses window Infinity', () => {
-    expect(refused('window', Number.POSITIVE_INFINITY)).toEqual([]);
+    expect(refused('window', Number.POSITIVE_INFINITY)).toStrictEqual([]);
   });
   it('[BCW-27] refuses window 2n', () => {
-    expect(refused('window', 2n)).toEqual([]);
+    expect(refused('window', 2n)).toStrictEqual([]);
   });
 
   it('[BCW-28] batch accepts maxBatch Infinity and window 0', async () => {
     const { seen, load } = recording();
     const get = batch(load, { maxBatch: Number.POSITIVE_INFINITY, window: 0 });
-    expect(await callAll(get, [1, 2])).toEqual([okFor(1), okFor(2)]);
-    expect(seen).toEqual([[1, 2]]);
+    expect(await callAll(get, [1, 2])).toStrictEqual([okFor(1), okFor(2)]);
+    expect(seen).toStrictEqual([[1, 2]]);
   });
 
   it('[BCW-07] batch reads each option once, at the call, and keeps it', async () => {
@@ -397,9 +399,9 @@ describe('cache/batch', () => {
     const pending = [1, 2, 3].map(async (key) => await call(get(key), { clock }));
     await flush();
     await clock.advance(WINDOW_MS);
-    expect(seen).toEqual([[1, 2], [3]]);
-    expect(await Promise.all(pending)).toEqual([okFor(1), okFor(2), okFor(3)]);
-    expect(reads).toEqual({ key: 1, maxBatch: 1, window: 1 });
+    expect(seen).toStrictEqual([[1, 2], [3]]);
+    expect(await Promise.all(pending)).toStrictEqual([okFor(1), okFor(2), okFor(3)]);
+    expect(reads).toStrictEqual({ key: 1, maxBatch: 1, window: 1 });
   });
 
   it('[BCW-10] a key function that throws is a defect for that call only', async () => {
@@ -407,8 +409,8 @@ describe('cache/batch', () => {
     const get = batch(load, { key: (key) => (key === 13 ? throwNow(BOOM) : key) });
     const [bad, good] = await callAll(get, [13, 1]);
     expect(bad?.kind === 'defect' && bad.defect).toBe(BOOM);
-    expect(good).toEqual(okFor(1));
-    expect(seen).toEqual([[1]]);
+    expect(good).toStrictEqual(okFor(1));
+    expect(seen).toStrictEqual([[1]]);
   });
 
   it('[BCW-11] a clock that rejects is a defect for that window, and the next call opens a new one', async () => {
@@ -428,7 +430,7 @@ describe('cache/batch', () => {
     const next = call(get(3), { clock });
     await flush();
     await clock.advance(WINDOW_MS);
-    expect(await next).toEqual(okFor(3));
-    expect(seen).toEqual([[3]]);
+    expect(await next).toStrictEqual(okFor(3));
+    expect(seen).toStrictEqual([[3]]);
   });
 });
