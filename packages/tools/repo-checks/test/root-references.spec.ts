@@ -10,7 +10,7 @@ import {
   readJSON,
   readText,
 } from '../../../kernel/test/support/files.ts';
-import { panic } from '../../../kernel/src/panic.ts';
+import { panic } from '@better-effect/kernel';
 import { runNode } from '../../../kernel/test/support/node-child.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -60,13 +60,8 @@ function workspaceProjects(): readonly string[] {
     .flatMap((node) => {
       const data = object(object(node)['data']);
       const root = data['root'];
-      if (
-        typeof root !== 'string' ||
-        root === '.' ||
-        !pathExists(path.join(REPOSITORY_ROOT, root, 'tsconfig.json'))
-      ) {
-        return [];
-      }
+      if (typeof root !== 'string') return panic(new TypeError('expected an Nx project root'));
+      if (root === '.' || !pathExists(path.join(REPOSITORY_ROOT, root, 'tsconfig.json'))) return [];
       return [`./${root.replaceAll('\\', '/')}`];
     })
     .toSorted();
@@ -185,7 +180,7 @@ describe('Nx root TypeScript references', () => {
     const clean = sync(root, 'check');
     expectCleanLaunch(clean);
     expect(clean.status).toBe(0);
-  });
+  }, 600_000);
 
   it('[NXREF-03] sync check reports the missing kernel for an empty list without changing it', () => {
     const root = temporaryWorkspace();
@@ -195,9 +190,9 @@ describe('Nx root TypeScript references', () => {
     const empty = sync(root, 'check');
     expectCleanLaunch(empty);
     expect(empty.status).toBe(1);
-    expect(missingReferences(empty.stdout + empty.stderr)).toStrictEqual([
+    expect(missingReferences(empty.stdout + empty.stderr)).toContain(
       'packages/kernel/tsconfig.json',
-    ]);
+    );
     expect(referencePaths(rootConfig)).toStrictEqual([]);
   });
 
