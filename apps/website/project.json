@@ -12,7 +12,8 @@
         "production",
         "^production",
         "{workspaceRoot}/docs/rules/lint-rules.md",
-        "{workspaceRoot}/packages/*/docs/*.md"
+        "{workspaceRoot}/packages/*/docs/*.md",
+        "{workspaceRoot}/docs/site/nav/guide.json"
       ],
       "options": {
         "command": "astro build",
@@ -43,7 +44,8 @@
         { "env": "FORCE_COLOR" },
         { "env": "NO_COLOR" },
         "{workspaceRoot}/docs/rules/lint-rules.md",
-        "{workspaceRoot}/packages/*/docs/*.md"
+        "{workspaceRoot}/packages/*/docs/*.md",
+        "{workspaceRoot}/docs/site/nav/guide.json"
       ],
       "options": {
         "command": "rstest run",
