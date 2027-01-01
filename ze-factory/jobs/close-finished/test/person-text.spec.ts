@@ -114,6 +114,8 @@ describe('person text: unit tests generated from this BDD description: Given the
       "Don't close it.",
       'Close it when the owner says so, not now.',
       'Wait with the close.',
+      'Please close\nthis issue by\nhand.',
+      'Close this by  hand.',
       'The person who started CI closes it.',
       '- a point\n- Hold the issue open',
     ];

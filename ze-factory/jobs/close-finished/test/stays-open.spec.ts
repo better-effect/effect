@@ -124,6 +124,12 @@ describe('the close-finished job: unit tests generated from this BDD description
     expect(writes(rig)).toStrictEqual(['postComment']);
   });
 
+  it('never applies an old verification to an event with no matching check', async () => {
+    const rig = rigOf([{ number: 9, title: 'event: a new release is published' }], settledBy());
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
   it('[CFB-23] an issue that was opened again stays open also when the job never closed it (valid)', async () => {
     const rig = rigOf([{ number: 1 }, SETTLED], { ...settledBy(), reopened: [1, 9] });
     expect(await rig.pass()).toContain('left open again: 1');

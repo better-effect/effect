@@ -27,7 +27,7 @@ const NOT_NOW: Readonly<RegExp> = Object.freeze(
 );
 
 const PERSON: Readonly<RegExp> = Object.freeze(
-  /(?<!wait:)(?<!\w)(?:only|owner|person|myself|by hand)\b/iu,
+  /(?<!wait:)(?<!\w)(?:only|owner|person|myself|by\s+hand)\b/iu,
 );
 const WHO_CLOSES: Readonly<RegExp> = Object.freeze(
   /^[^\p{L}\n]*who closes (?:it|this issue|this event)\b[^\p{L}\n]*\s+/imu,

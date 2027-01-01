@@ -8,6 +8,7 @@ import {
   STAGE_PREFIX,
   concludesNotNeeded,
   isMarkerOf,
+  isEventTitle,
   itemMarkersOf,
   touchedAt,
 } from '@better-effect/zf-process-rules';
@@ -36,7 +37,7 @@ const WORK: Readonly<RegExp> = Object.freeze(
 );
 const SHORT_FORM: Readonly<RegExp> = Object.freeze(/^not needed:/imu);
 const LONG_FORM: Readonly<RegExp> = Object.freeze(
-  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed\b(?! (?:yet|for|until|if|unless|when|before)\b)/imu,
+  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed\b(?!\s+(?:yet|for|until|if|unless|when|before)\b)/imu,
 );
 
 export interface SettledItem {
@@ -154,7 +155,10 @@ function candidatesOf(board: Board): readonly BoardIssue[] {
   return board.issues
     .filter(
       (issue) =>
-        (issue.comments ?? 0) > 0 && mayBeSettled(issue) && !isClaimed(board, issue.number),
+        !isEventTitle(issue.title) &&
+        (issue.comments ?? 0) > 0 &&
+        mayBeSettled(issue) &&
+        !isClaimed(board, issue.number),
     )
     .toSorted((a, b) => a.number - b.number);
 }
