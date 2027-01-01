@@ -59,6 +59,8 @@ describe('the options of the main-care job: unit tests generated from this BDD d
     const forPerson = (file: string): boolean => patterns.some((pattern) => pattern.test(file));
     const mine = [
       'AGENTS.md',
+      'apps/website/wrangler.toml',
+      '.github/workflows/publish-benchmarks.yml',
       'CLAUDE.md',
       'ai-sdlc/tasks/a.md',
       '.claude/settings.json',

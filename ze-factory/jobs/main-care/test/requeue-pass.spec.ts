@@ -115,6 +115,9 @@ describe('the queue of a repaired pull request: unit tests generated from this B
     const ports = { ...slow.ports, tracker: { ...slow.ports.tracker, enqueuePull } };
     expect(await pass({ ...slow, ports })).toBe(ONCE);
     expect(slow.tracker.commentsOf(7).at(-1)?.body).toBe(MARKER);
+    expect(await pass({ ...slow, ports })).toBe(QUIET);
+    expect(queuedIn(slow)).toHaveLength(1);
+    expect(postedIn(slow.tracker)).toHaveLength(1);
   });
 
   it('[RQS-05] a cut after queuePull queues nothing again and posts no second marker (exceptional)', async () => {
@@ -311,5 +314,18 @@ describe('the queue of a repaired pull request: unit tests generated from this B
     };
     const [, said] = await run(two);
     expect(said).toBe(`${QUIET_TWO}; queued 2 again after #5, #6`);
+  });
+
+  it('[RQS-33] a retargeted pull, changed closing issue or repair off main cannot queue', async () => {
+    const world = waitingSeed([ONE]);
+    for (const [number, over] of [
+      [70, { baseBranch: 'release' }],
+      [50, { baseBranch: 'release' }],
+      [70, { body: 'Closes #8' }],
+    ] as const) {
+      const pulls = world.seed.pulls.map((p) => (p.number === number ? { ...p, ...over } : p));
+      const [rig] = await run(world, { seed: { pulls } });
+      expect(writesIn(rig)).toBe(0);
+    }
   });
 });

@@ -47,9 +47,13 @@ export function groupRun(
   };
 }
 
-export function pullOf(number: number, over: Partial<PullSnapshot> = {}): PullSnapshot {
+export function pullOf(
+  number: number,
+  over: Partial<PullSnapshot> = {},
+): PullSnapshot & { readonly baseBranch: string } {
   return {
     number,
+    baseBranch: 'main',
     title: `Pull ${String(number)}`,
     url: `https://github.com/${SAMPLE_REPOSITORY}/pull/${String(number)}`,
     body: '',
