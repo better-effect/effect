@@ -129,14 +129,19 @@ describe('schema/sync-doors', () => {
   });
 
   it('[regression] [SYN-03] a proxy that reports no such property is printed with no value, and the value is not read @D-32', () => {
+    let reads = 0;
     const hiding = new Proxy(
       { b: 1 },
       {
         getOwnPropertyDescriptor: () => undefined,
-        get: () => unreachable('the value was read'),
+        get: () => {
+          reads++;
+          return unreachable('the value was read');
+        },
       },
     );
     expect(gotLine(['a', 'b'], { a: hiding })).toBe('a.b: m');
+    expect(reads).toBe(0);
   });
 
   it('[regression] [D-32] values print as plain text, strings in single quotes', () => {
