@@ -12,6 +12,7 @@ import {
 } from './support/project.ts';
 import {
   fixture,
+  guardText,
   GUIDE,
   LIBRARIES,
   PAGE,
@@ -61,7 +62,7 @@ async function expectWritten(library: 'kysely' | 'drizzle'): Promise<void> {
     `// better-effect template ${id} ${CLI_VERSION}\n${textOf(library)}`,
   );
   expect(await readFileText(dir, GUARD_ID)).toBe(
-    `// better-effect template ${GUARD_ID} ${CLI_VERSION}\n${TEMPLATES[GUARD_ID].text(STYLE)}`,
+    `// better-effect template ${GUARD_ID} ${CLI_VERSION}\n${guardText()}`,
   );
   const failures = await readFileText(dir, FAILURES_ID);
   expect(failures.split('\n')[0]).toBe(`// better-effect template ${FAILURES_ID} ${CLI_VERSION}`);

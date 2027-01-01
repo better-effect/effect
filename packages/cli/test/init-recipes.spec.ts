@@ -394,9 +394,11 @@ describe('[init-recipes] the stage alone', () => {
       );
     }
     const guardPath = paths[1];
-    expect(guardPath).toBeDefined();
-    const edited = `${held(world, guardPath ?? '')}// user edit\n`;
-    world.files.set(at(ROOT, guardPath ?? ''), edited);
+    if (guardPath === undefined) throw new Error('the generated guard path is missing');
+    const currentGuard = held(world, guardPath);
+    if (currentGuard === undefined) throw new Error('the generated guard is missing');
+    const edited = `${currentGuard}// user edit\n`;
+    world.files.set(at(ROOT, guardPath), edited);
     const written = [...world.writes];
     const second = await init(world.ports, KIT_STYLE);
     expect(second.airlocks).toStrictEqual(
@@ -404,7 +406,7 @@ describe('[init-recipes] the stage alone', () => {
     );
     expect(second.changedFiles).toStrictEqual([]);
     expect(world.writes).toStrictEqual(written);
-    expect(held(world, guardPath ?? '')).toBe(edited);
+    expect(held(world, guardPath)).toBe(edited);
   });
 
   it(
