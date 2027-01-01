@@ -1,4 +1,4 @@
-import { err, op } from '@better-effect/kernel';
+import { err, op, notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { recordOfJSON } from '@better-effect/tools-io';
@@ -291,6 +291,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         COMMENT_PAGE,
       ),
     issuesWithLabel: labelledIssuesOf(context),
+    labelTimes: () => notImplemented(),
     issuesCreatedBy: (login, since) =>
       op<{ errors: TrackerError }>('issues-created-by')(async (ctx) => {
         const found: CreatedIssue[] = [];
