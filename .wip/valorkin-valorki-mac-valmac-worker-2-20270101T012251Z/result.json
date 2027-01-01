@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T012251Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan gap needs no new file. The only [NEW] jscpd clone is isCoreValueImport in core-ops.ts and no-throw-in-op.ts, and the plan already has GREEN share it. The fix-airlock.ts clones are on main. The plan now says so, sets Base to 59c16190, covers #3614 and #5803, and carries the tests approved at 68e223fc.",
+  "verification": "Scenario, expected result and evidence for each of the 8 criteria are in the table of bodies/plan.md. Plan gap: gate-1-green-repository.log of run valmac-worker-18@20270101T004816Z marks one clone [NEW], core-ops.ts 21-29 with no-throw-in-op.ts 113-121; the two fix-airlock.ts clones have no mark. Cases JG-03, JG-05 and JG-10 of jscpd-gate.spec.ts pin that rule. CI log 53061831230: 3 of 2,970 CLI tests fail, 1 new clone, 1 changed-lint finding; each has a GREEN step. inputs/plan-base-check.txt: exit 1, deps.ts (#3614) and repair-estree.ts (#5803) changed; I read both in the scratch worktree at 59c16190 and the planned edits still fit. inputs/changed-lint.txt: exit 1, one finding in 40 files, the planned re-export removal. The specs of #3614 (deps-byo, upgrade-byo-report, byo-packages) import only zod or foreign names, from a read of the code. Test review round 4 approved 68e223fc and ran the planned generator edit: wire 13, CLI kit 14, named-error 30, shapes 7, scope 5, parity 15 passed. Not run in this round: any spec, tools:jscpd after the shared predicate, pnpm check. The red-files block stays because red-scope reads the guide in the RED commit, so the item passes through RED with no file to change.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/routes/in-red.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+        "missing": "How a plan routes straight to green when its tests are already approved and frozen, but the red-files block must stay for red-scope"
+      }
+    ]
+  }
+}
