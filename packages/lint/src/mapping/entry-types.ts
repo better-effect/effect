@@ -66,6 +66,7 @@ export type TargetPackage =
   | '@better-effect/wire'
   | '@better-effect/test'
   | '@better-effect/schema'
+  | '@better-effect/sync'
   | 'platform';
 
 /**
@@ -145,10 +146,6 @@ export interface ModuleFate {
   readonly source: string;
 }
 
-/**
- * A better-effect export that the migration can import.
- * @see https://better-effect.dev/api/lint/KnownName
- */
 export interface KnownName {
   readonly name: string;
   readonly from: Exclude<TargetPackage, 'platform'>;
