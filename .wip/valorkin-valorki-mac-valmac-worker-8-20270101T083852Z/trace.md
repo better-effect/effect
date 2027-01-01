@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T083852Z outcome=handed-off off-path=0 tokens=1440917 tokens-in=70081 tokens-cached=1361173 tokens-out=9663 cost=1.4755 price=2026-12-24 usage=reported issue=2973 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T08:39:03Z ended=2027-01-01T08:49:59Z agent-s=175 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md common-knowledge/pipeline/test-repair.md repository/knowledge/sources.md repository/knowledge/planning.md repository/knowledge/migration.md
+steps: claim-an-item:155,in-plan:502
+self-check: no worktree
+summary: Plan a two-commit RED test repair for #2973. WP-08 will select only tracked workspace package project files outside apps plus tools/project.json, retaining the explicit website check. CI already runs this spec uncached and HK-13 covers the linked-worktree hook.

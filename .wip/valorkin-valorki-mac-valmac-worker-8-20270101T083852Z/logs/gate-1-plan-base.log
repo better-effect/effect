@@ -1,0 +1,9 @@
+plan-base-check: no listed file changed on main since the plan base 02ed5bf6.
+plan-measures: 4 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path tools/fixtures/sample/project.json is not on main
+- the path packages/core/test/fixtures/project.json is not on main
+- the path tools/fixtures/project.json is not on main
+- the path tools/fixtures/sample/not-project.json is not on main
+plan-readers: packages/tools/repo-checks/test/website-project.spec.ts has 2 readers that the plan does not list.
+  packages/tools/repo-checks/tsconfig.spec.json (names packages/tools/repo-checks/test/**/*.ts)
+  packages/tools/repo-checks/test/declaration-build.spec.ts (holds the folder packages/tools/repo-checks/test as text)
