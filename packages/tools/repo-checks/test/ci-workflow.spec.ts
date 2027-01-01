@@ -98,7 +98,7 @@ function runsTest(line: string): boolean {
 }
 
 function linesOf(script: string): readonly string[] {
-  const joined = script.replaceAll(/["'][^"']*["']/g, (text) => text.replaceAll('\n', ' '));
+  const joined = script.replaceAll(/"[^"]*"|'[^']*'/g, (text) => text.replaceAll('\n', ' '));
   return joined.split('\n');
 }
 
@@ -279,6 +279,15 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     const both = 'pnpm test; pnpm nx run tools:test';
     expect(added(both, both)).toStrictEqual([both, both]);
     expect(added('pnpm nx run --args="a', 'b" tools:test')).toStrictEqual([
+      'pnpm nx run --args="a b" tools:test',
+    ]);
+    expect(added('pnpm nx run --args="it\'s', 'b" tools:test')).toStrictEqual([
+      'pnpm nx run --args="it\'s b" tools:test',
+    ]);
+    expect(added('pnpm nx run --args=\'5" wide', "b' tools:test")).toStrictEqual([
+      "pnpm nx run --args='5\" wide b' tools:test",
+    ]);
+    expect(added('echo "it\'s"', 'pnpm nx run --args="a', 'b" tools:test')).toStrictEqual([
       'pnpm nx run --args="a b" tools:test',
     ]);
   });
