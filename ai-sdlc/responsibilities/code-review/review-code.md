@@ -16,6 +16,8 @@
 - Do the security, the performance and the bug review.
 - Do not do these checks from memory. Each file names the next one in its `then` block: follow that chain file by file, from the route below to `ai-sdlc/responsibilities/code-review/review-bugs.md` and the verdict.
 
+- For a batch, read every member and check its acceptance criteria against the exact head. In the approved verdict include a separate line `BATCH VERIFIED #<n> | evidence` for each fully verified member. Replace the example number and proof. Leave out uncovered members. A batch PR closes only the batch issue. The runner releases uncovered work after merge.
+
 </do>
 
 <do-not>

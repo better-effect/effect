@@ -33,6 +33,7 @@ export const FIRST_COMMENT_ID = 1000;
 export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   const b = bench<keyof TrackerPort, TrackerError>();
   const issues = new Map<number, IssueSnapshot>((seed.issues ?? []).map((i) => [i.number, i]));
+  const parents = new Map(Object.entries(seed.parents ?? {}).map(([k, v]) => [Number(k), v]));
   const pulls = new Map<number, PullSnapshot>((seed.pulls ?? []).map((p) => [p.number, p]));
   const authors = new Map<number, string>(
     Object.entries(seed.authors ?? {}).map(([n, who]) => [Number(n), who]),
@@ -274,6 +275,12 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
           patchPull(pr, { draft: false });
         }),
       ),
+    closePull: (pr) =>
+      inv('closePull', [pr], () =>
+        withPull(pr, true, () => {
+          patchPull(pr, { state: 'closed' });
+        }),
+      ),
     editPullBody: (pr, body) =>
       inv('editPullBody', [pr, body], () =>
         withPull(pr, true, () => {
@@ -315,7 +322,13 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
         });
         return ok({ number: numberCount });
       }),
-    addSubIssue: (parent, childRestID) => inv('addSubIssue', [parent, childRestID], () => done),
+    parentIssue: (n) => inv('parentIssue', [n], () => ok(parents.get(n) ?? null)),
+    addSubIssue: (parent, childRestID) =>
+      inv('addSubIssue', [parent, childRestID], () => {
+        const child = [...issues.values()].find((i) => i.restId === childRestID);
+        if (child !== undefined && !parents.has(child.number)) parents.set(child.number, parent);
+        return done;
+      }),
     addDependency: (n, blocker) =>
       inv('addDependency', [n, blocker], () => {
         const open = issues.get(blocker)?.state !== 'closed';
