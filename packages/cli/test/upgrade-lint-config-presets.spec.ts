@@ -828,69 +828,74 @@ describe('[upgrade-lint-config] stage behavior and partial dependency installs',
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[OXP-2066-11] without typescript-eslint an existing ESLint config is kept while oxlint is written', async () => {
-    const dir = await seed({ [ESLINT_FILE]: PLAIN_ESLINT }, { tools: ['oxlint'] });
-    const result = await stageOn(dir, realPorts);
-    expect(actionsOf(result)).toStrictEqual([
-      ['eslint', 'print'],
-      ['oxlint', 'created'],
-    ]);
-    expect(result.changedFiles).toStrictEqual([OXLINT_FILE]);
-    expect(await readFileText(dir, ESLINT_FILE)).toBe(PLAIN_ESLINT);
-    expect(
-      readJson(await readFileText(dir, OXLINT_FILE), isOxlintConfig, OXLINT_FILE).extends,
-    ).toStrictEqual([STRICT_PATH]);
-    expect(commandsOf(result.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
-    expect(result.notes).toContain(ESLINT_IMPORT);
-    expect(result.notes).toContain(TS_IMPORT);
-    expect(result.notes).toContain(STRICT_SPREAD);
-    expect(result.notes).toContain(TS_ENTRY);
+  it(
+    '[OXP-2066-11] without typescript-eslint an existing ESLint config is kept while oxlint is written',
+    async () => {
+      const dir = await seed({ [ESLINT_FILE]: PLAIN_ESLINT }, { tools: ['oxlint'] });
+      const result = await stageOn(dir, realPorts);
+      expect(actionsOf(result)).toStrictEqual([
+        ['eslint', 'print'],
+        ['oxlint', 'created'],
+      ]);
+      expect(result.changedFiles).toStrictEqual([OXLINT_FILE]);
+      expect(await readFileText(dir, ESLINT_FILE)).toBe(PLAIN_ESLINT);
+      expect(
+        readJson(await readFileText(dir, OXLINT_FILE), isOxlintConfig, OXLINT_FILE).extends,
+      ).toStrictEqual([STRICT_PATH]);
+      expect(commandsOf(result.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
+      expect(result.notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+      expect(result.notes.some((note) => note.includes(TS_IMPORT))).toBe(true);
+      expect(result.notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+      expect(result.notes.some((note) => note.includes(TS_ENTRY))).toBe(true);
 
-    const mixedUpgrade = await seed({ [ESLINT_FILE]: PLAIN_ESLINT }, { tools: ['oxlint'] });
-    const upgradedMixed = await runUpgrade(mixedUpgrade);
-    expect(await readFileText(mixedUpgrade, ESLINT_FILE)).toBe(PLAIN_ESLINT);
-    expect(
-      readJson(await readFileText(mixedUpgrade, OXLINT_FILE), isOxlintConfig, OXLINT_FILE).extends,
-    ).toStrictEqual([STRICT_PATH]);
-    expect(lintNotes(upgradedMixed.notes).toSorted()).toStrictEqual([
-      noteOf('eslint', ESLINT_FILE, 'strict', 'print'),
-      noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
-    ]);
-    expect(commandsOf(upgradedMixed.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
-    expect(upgradedMixed.notes).toContain(ESLINT_IMPORT);
-    expect(upgradedMixed.notes).toContain(TS_IMPORT);
-    expect(upgradedMixed.notes).toContain(STRICT_SPREAD);
-    expect(upgradedMixed.notes).toContain(TS_ENTRY);
+      const mixedUpgrade = await seed({ [ESLINT_FILE]: PLAIN_ESLINT }, { tools: ['oxlint'] });
+      const upgradedMixed = await runUpgrade(mixedUpgrade);
+      expect(await readFileText(mixedUpgrade, ESLINT_FILE)).toBe(PLAIN_ESLINT);
+      expect(
+        readJson(await readFileText(mixedUpgrade, OXLINT_FILE), isOxlintConfig, OXLINT_FILE)
+          .extends,
+      ).toStrictEqual([STRICT_PATH]);
+      expect(lintNotes(upgradedMixed.notes).toSorted()).toStrictEqual([
+        noteOf('eslint', ESLINT_FILE, 'strict', 'print'),
+        noteOf('oxlint', OXLINT_FILE, 'strict', 'created'),
+      ]);
+      expect(commandsOf(upgradedMixed.notes)).toStrictEqual(['pnpm add -D typescript-eslint']);
+      expect(upgradedMixed.notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+      expect(upgradedMixed.notes.some((note) => note.includes(TS_IMPORT))).toBe(true);
+      expect(upgradedMixed.notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+      expect(upgradedMixed.notes.some((note) => note.includes(TS_ENTRY))).toBe(true);
 
-    const isolated = await makeProject({
-      'package.json': JSON.stringify({
-        name: 'sample',
-        dependencies: { [LINT_PACKAGE]: '1.0.0', [TS_PACKAGE]: '1.0.0' },
-        devDependencies: {},
-      }),
-      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
-    });
-    const isolatedResult = await stageOn(isolated, realPorts);
-    expect(actionsOf(isolatedResult)).toStrictEqual([['oxlint', 'created']]);
-    expect((await sourceTree(isolated)).has(OXLINT_FILE)).toBe(true);
-    expect((await sourceTree(isolated)).has(ESLINT_FILE)).toBe(false);
+      const isolated = await makeProject({
+        'package.json': JSON.stringify({
+          name: 'sample',
+          dependencies: { [LINT_PACKAGE]: '1.0.0', [TS_PACKAGE]: '1.0.0' },
+          devDependencies: {},
+        }),
+        'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+      });
+      const isolatedResult = await stageOn(isolated, realPorts);
+      expect(actionsOf(isolatedResult)).toStrictEqual([['oxlint', 'created']]);
+      expect((await sourceTree(isolated)).has(OXLINT_FILE)).toBe(true);
+      expect((await sourceTree(isolated)).has(ESLINT_FILE)).toBe(false);
 
-    const sharedMissing = await seed({}, { lint: 'none', tools: BOTH_TOOLS });
-    const throughUpgrade = await runUpgrade(sharedMissing);
-    expect(throughUpgrade.stages).toContain('lintConfig');
-    expect(lintNotes(throughUpgrade.notes).toSorted()).toStrictEqual([
-      noteOf('eslint', ESLINT_FILE, 'strict', 'print'),
-      noteOf('oxlint', OXLINT_FILE, 'strict', 'print'),
-    ]);
-    expect(commandsOf(throughUpgrade.notes)).toStrictEqual([INSTALL_LINE]);
-    expect(throughUpgrade.notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
-    expect(throughUpgrade.notes.some((note) => note.includes(TS_IMPORT))).toBe(true);
-    expect(throughUpgrade.notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
-    expect(throughUpgrade.notes.some((note) => note.includes(TS_ENTRY))).toBe(true);
-    expect(throughUpgrade.notes.some((note) => note.includes(OXLINT_LINE))).toBe(true);
-    expect((await sourceTree(sharedMissing)).has(ESLINT_FILE)).toBe(false);
-    expect((await sourceTree(sharedMissing)).has(OXLINT_FILE)).toBe(false);
-  });
+      const sharedMissing = await seed({}, { lint: 'none', tools: BOTH_TOOLS });
+      const throughUpgrade = await runUpgrade(sharedMissing);
+      expect(throughUpgrade.stages).toContain('lintConfig');
+      expect(lintNotes(throughUpgrade.notes).toSorted()).toStrictEqual([
+        noteOf('eslint', ESLINT_FILE, 'strict', 'print'),
+        noteOf('oxlint', OXLINT_FILE, 'strict', 'print'),
+      ]);
+      expect(commandsOf(throughUpgrade.notes)).toStrictEqual([INSTALL_LINE]);
+      expect(throughUpgrade.notes.some((note) => note.includes(ESLINT_IMPORT))).toBe(true);
+      expect(throughUpgrade.notes.some((note) => note.includes(TS_IMPORT))).toBe(true);
+      expect(throughUpgrade.notes.some((note) => note.includes(STRICT_SPREAD))).toBe(true);
+      expect(throughUpgrade.notes.some((note) => note.includes(TS_ENTRY))).toBe(true);
+      expect(throughUpgrade.notes.some((note) => note.includes(OXLINT_LINE))).toBe(true);
+      expect((await sourceTree(sharedMissing)).has(ESLINT_FILE)).toBe(false);
+      expect((await sourceTree(sharedMissing)).has(OXLINT_FILE)).toBe(false);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('[upgrade-lint-config] a manifest that cannot be read safely', () => {
