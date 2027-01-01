@@ -357,11 +357,15 @@ describe('new-package', () => {
     expect(snapshot(tmp)).toStrictEqual(before);
   });
 
-  it('[NP-10] invalid arguments are usage errors', async () => {
+  it('[NP-10] [regression] invalid arguments retain their domain diagnostics', async () => {
     const tmp = makeWorkspace();
-    expect((await run(tmp, ['--name', 'Core', '--kind', 'core'])).code).toBe(2);
+    const invalidName = await run(tmp, ['--name', 'Core', '--kind', 'core']);
+    expect(invalidName.code).toBe(2);
+    expect(invalidName.text).toContain('--name is required and must match /^[a-z][a-z0-9-]*$/');
     expect((await run(tmp, ['--name', 'demo', '--kind', 'app'])).code).toBe(2);
-    expect((await run(tmp, ['--kind', 'core'])).code).toBe(2);
+    const missingName = await run(tmp, ['--kind', 'core']);
+    expect(missingName.code).toBe(2);
+    expect(missingName.text).toContain('--name is required and must match /^[a-z][a-z0-9-]*$/');
     expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
   });
 
@@ -633,11 +637,11 @@ describe('new-package', () => {
     }
   });
 
-  it('[NP-27] a kit without a peer is a usage error and writes nothing', async () => {
+  it('[NP-27] [regression] a kit without a peer keeps its domain diagnostic and writes nothing', async () => {
     const tmp = makeWorkspace();
     const result = await run(tmp, ['--name', 'kit', '--kind', 'kit']);
     expect(result.code).toBe(2);
-    expect(result.text).toContain('--peer');
+    expect(result.text).toContain('--kind kit needs --peer with the packages to re-export');
     expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
   });
 
