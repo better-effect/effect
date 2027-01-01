@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -49,10 +50,26 @@ const commandOf = (entry: unknown): string =>
 const targetOf = (name: string): unknown =>
   property(property(jsonOf(`${APP}/project.json`), 'targets'), name);
 
-const otherProjectFiles = (files: readonly string[]): readonly string[] =>
-  [...new Set(files)].filter(
+const nxIgnored = (files: readonly string[]): ReadonlySet<string> => {
+  const excludes = `core.excludesFile=${path.join(ROOT, '.nxignore')}`;
+  const run = spawnSync('git', ['-c', excludes, 'check-ignore', '--no-index', '--stdin', '-z'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    input: files.join('\0'),
+  });
+  if (run.status !== 0 && run.status !== 1) {
+    assert.fail(run.error?.message ?? `exit ${String(run.status)}: ${run.stderr}`);
+  }
+  return new Set(run.stdout.split('\0'));
+};
+
+const otherProjectFiles = (files: readonly string[]): readonly string[] => {
+  const found = [...new Set(files)].filter(
     (file) => path.basename(file) === 'project.json' && !file.startsWith('apps/'),
   );
+  const ignored = nxIgnored(found);
+  return found.filter((file) => !ignored.has(file));
+};
 
 const otherProjectNames = (): readonly string[] =>
   otherProjectFiles(
