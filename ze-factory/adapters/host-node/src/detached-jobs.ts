@@ -9,6 +9,7 @@ import type {
   AdoptReport,
   Exec,
   ExecInput,
+  ExecOutput,
   HeavyJobOwner,
   HeavyJobs,
 } from '@better-effect/zf-ports';
