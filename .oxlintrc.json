@@ -1119,6 +1119,12 @@
       }
     },
     {
+      "files": ["**/test/**", "**/*.spec.ts"],
+      "rules": {
+        "local/no-guard-copy": "error"
+      }
+    },
+    {
       "files": ["packages/*/test/**", "tools/**/test/**", "**/*.spec.ts"],
       "rules": {
         "local/no-literal-expect": "error",
