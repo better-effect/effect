@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270101T022440Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 8 takes the finding of plan review round 7: no-unwrap-as-throw lost its fix for kit/core imports. RED adds NUAT-376-1 to 13, and GREEN gets step 6, kit/core in BORDER_EXPORT_SOURCES with an exact match. Base is now 7e1dc3c2.",
+  "verification": "Read: the verdict of round 7, the issue body, the branch diff, and on origin/main export-calls.ts, panic-call.ts, no-unwrap-as-throw.ts, its spec, and each literal package name in packages/lint/src/kit, packages/lint/src/rules and packages/cli/src. inputs/plan-base-check.txt: exit 0, no listed file changed since 59c16190. inputs/changed-lint.txt: 1 finding, planned as GREEN step 3. Runs on the branch merged with main at 5c1c91d6: inputs/test-report-r1.md, new cases only, 16 of 120 failed (NUAT-376-1, 5, 6, 7, 8, 9, 12, 13 on two hosts). inputs/test-report-r1-2.md, with step 6: 120, 38 and 21 passed; CLI kit spec 13 of 14, IK-08 fails because step 1 is not in the patch. inputs/target-runs/r1-3-lint-test.log: 18,430 passed. r1-4-lint-typecheck.log: exit 0. r1-5-tools-changed-lint.log: 50 files, only the known finding. The plan holds a table with the user scenario, the expected result and the evidence for each of the 8 criteria. AC6 has the new scenario: unwrap(err(new RangeError('x'))) with names from kit/core becomes panic(new RangeError('x')), and panic joins the import. AC3 stays open: the six GREEN steps together, tools:jscpd after the edits and the full pnpm check have no result.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
