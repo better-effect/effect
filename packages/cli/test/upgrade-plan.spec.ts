@@ -770,7 +770,7 @@ describe('upgrade --plan when the run on the copy fails', () => {
       expect(outcome.kind === 'ok' ? outcome.value : causeOf(outcome)).toBe(reason);
       expect(stages).toStrictEqual(['compose']);
       expect(copies.some(inCopy)).toBe(true);
-      expect(await Promise.all(copies.map((path) => nodeFs.exists(path)))).toStrictEqual(
+      expect(await Promise.all(copies.map(async (path) => nodeFs.exists(path)))).toStrictEqual(
         copies.map(() => false),
       );
       expect(await snapshot(sample)).toStrictEqual(before);
