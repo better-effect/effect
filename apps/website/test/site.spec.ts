@@ -16,12 +16,13 @@ afterAll(() => {
 describe('website bootstrap', () => {
   it('[WS-01] [regression] the site config names the domain and mounts Starlight (valid)', async () => {
     const config = (await import('../astro.config.ts')).default;
-    const integrations = config.integrations.filter(
+    const starlight = config.integrations.filter(
       (integration) =>
-        typeof integration === 'object' && integration !== null && !Array.isArray(integration),
-    );
-    const starlight = integrations.filter(
-      (integration) => 'name' in integration && integration.name === STARLIGHT,
+        typeof integration === 'object' &&
+        integration !== null &&
+        !Array.isArray(integration) &&
+        'name' in integration &&
+        integration.name === STARLIGHT,
     );
     expect(config.site).toBe(SITE);
     expect(starlight).toHaveLength(1);
