@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T104652Z outcome=handed-off off-path=0 tokens=2739094 tokens-in=106093 tokens-cached=2622627 tokens-out=10374 cost=2.2995 price=2026-12-24 usage=reported issue=5933 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T10:47:11Z ended=2027-01-01T11:01:41Z agent-s=216 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/planning/plan-sections.md common-knowledge/places/decision-log.md common-knowledge/pipeline/test-repair.md common-knowledge/pipeline/system-change.md repository/knowledge/planning.md repository/knowledge/migration.md
+steps: claim-an-item:59,in-plan:811
+self-check: no worktree
+summary: Plan #5933 adds the missing true-to-false retry instruction for a passing review refinement to red-proof follow-ups and runner docs, with COL-09 covering the rendered text. The existing director and gate logic stay intact. The WP-11 scratch comparison confirms that reversing only the duplicate list rejects last-occurrence ordering.
