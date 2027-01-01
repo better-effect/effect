@@ -13,6 +13,7 @@ import {
   unknownEffect,
 } from './effect-kinds.ts';
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
+import { filingLabels } from './filing-origin.ts';
 import { labelsOfNewIssue } from './effect-event.ts';
 import { closeWrite } from './effect-close.ts';
 import { pushWrite } from './effect-push.ts';
@@ -134,7 +135,13 @@ function issueA(job: WriteJob, e: IssueA): Out {
 
 function fileIssue(job: WriteJob, e: EffectOf<'file-issue'>): Out {
   return op<{ errors: TrackerError }>('write-file-issue')(async (ctx) => {
-    const input = { title: e.title, body: job.body, labels: labelsOfNewIssue(e) };
+    const { classifyFrom, clock } = job.d;
+    const { issue, state } = job.i.order;
+    const labels =
+      classifyFrom !== undefined && clock.now() >= classifyFrom
+        ? filingLabels(e, state, job.body, issue.number)
+        : labelsOfNewIssue(e);
+    const input = { title: e.title, body: job.body, labels };
     const made = await ctx.use(
       job.d.tracker.fileIssue(e.parent === undefined ? input : { ...input, linkFollows: true }),
     );

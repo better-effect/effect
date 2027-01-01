@@ -1,0 +1,79 @@
+import { describe, expect, it } from '@rstest/core';
+import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import { BUDGETS, runBench, seedBench } from '../src/testkit/effects-bench.ts';
+import { filingLabels, recoveredFinding } from '../src/filing-origin.ts';
+import type { EffectOf } from '../src/effect-types.ts';
+
+const ISSUE: EffectOf<'file-issue'> = {
+  kind: 'file-issue',
+  title: 'docs(core): include the missing example',
+  bodyFile: 'item.md',
+  id: 'example',
+  labels: ['scope:core', 'priority:P3'],
+};
+describe('label provenance when filing a follow-up', () => {
+  it('uses the work state for ordinary work and preserves the discovery stage for independent findings', () => {
+    expect(filingLabels(ISSUE, 'plan', '', 12)).toEqual([...ISSUE.labels, 'from:plan']);
+    const body = 'Finding: #12/F4\nOrigin: red-review\n';
+    expect(filingLabels(ISSUE, 'code-review', body, 12)).toEqual([
+      ...ISSUE.labels,
+      'from:red-review',
+    ]);
+    expect(filingLabels(ISSUE, 'code-review', body, 13)).toEqual([
+      ...ISSUE.labels,
+      'from:code-review',
+    ]);
+    expect(filingLabels(ISSUE, 'green', 'Origin: audit', 12)).toEqual([
+      ...ISSUE.labels,
+      'from:green',
+    ]);
+  });
+  it('keeps decisions, event issues and legacy filing behavior separate', () => {
+    expect(filingLabels({ ...ISSUE, title: 'event: branch released' }, 'green', '', 12)).toEqual([
+      ...ISSUE.labels,
+      'kind:tracking',
+    ]);
+    expect(
+      filingLabels({ ...ISSUE, labels: ['stage:decide', 'kind:decision'] }, 'plan', '', 12),
+    ).toEqual(['stage:decide', 'kind:decision']);
+  });
+  it('adds immutable provenance in the actual file-issue effect after activation', async () => {
+    const b = seedBench({ effects: [ISSUE] });
+    await runBench({ ...b, deps: { ...b.deps, classifyFrom: 0 } }, { 'item.md': 'new work' });
+    const calls = b.tracker.calls.filter((call) => call.method === 'fileIssue');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.args[0]).toMatchObject({ labels: [...ISSUE.labels, 'from:plan'] });
+  });
+  it('resumes the backlink without creating a second issue after the source comment fails', async () => {
+    const b = seedBench({
+      effects: [
+        { ...ISSUE, parent: SAMPLE_ISSUE },
+        { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'link.md' },
+      ],
+    });
+    const files = {
+      'item.md': `Finding: #${String(SAMPLE_ISSUE)}/F2\nOrigin: red-review`,
+      'link.md': 'Follow-up filed: {{issue:example}}',
+    };
+    for (let n = 0; n < BUDGETS.outage; n += 1) b.tracker.failNext('postComment', 'outage');
+    expect(await runBench(b, files)).toMatchObject({ kind: 'kept', index: 1 });
+    expect(await runBench(b, files)).toMatchObject({ kind: 'done' });
+    const calls = b.tracker.calls;
+    expect(calls.filter((c) => c.method === 'fileIssue')).toHaveLength(1);
+    expect(calls.filter((c) => c.method === 'addSubIssue')).toHaveLength(1);
+    expect(JSON.stringify(calls.filter((c) => c.method === 'postComment'))).toMatch(
+      /Follow-up filed: #\d+/u,
+    );
+  });
+  it('reconciles an edited issue after a lost write response by its stable source identifier', () => {
+    const original = 'Finding: #12/F2\nOriginal';
+    const revised = { number: 14, body: 'Finding: #12/F2\nUpdated' };
+    const other = { number: 15, body: 'Finding: #12/F21' };
+    expect(recoveredFinding(original, 12, [other, revised])).toBe(14);
+    expect(
+      recoveredFinding(original, 12, [{ number: 16, body: 'Example\nFinding: #12/F2' }]),
+    ).toBeUndefined();
+    expect(recoveredFinding(original, 13, [revised])).toBeUndefined();
+    expect(recoveredFinding(original, 12, [revised, { ...revised, number: 17 }])).toBeUndefined();
+  });
+});

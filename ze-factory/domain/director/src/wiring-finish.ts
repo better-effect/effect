@@ -13,7 +13,7 @@ import {
   RUN_FILES,
   stopCauseOf,
 } from '@better-effect/zf-model';
-import { flowLimitOf } from '@better-effect/zf-process-rules';
+import { classifyFrom, flowLimitOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps, UsageInput, WipMemory } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
@@ -223,6 +223,7 @@ export function finishDepsOf(
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
     checkQuestions: c.plan.config.decide.checkQuestions === true,
     ...questionNumbersIn(c),
+    classifyFrom: classifyFrom(c.plan.config.jobOptions?.['triage']),
     checkAsker: c.plan.config.decide.checkAsker === true,
     worktreesFolder: c.plan.config.worktreesFolder,
     privateDirOf: (runID) => privateDirOf(c, runID),
