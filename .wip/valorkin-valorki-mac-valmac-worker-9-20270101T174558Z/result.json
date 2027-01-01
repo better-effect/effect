@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T174558Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "The #2700 probe found one remaining no-generic-airlock violation in 8,377 files. Open issue #5658 covers workerCall. Make it a blocker of #4463 and repeat the probe on main after the cleanup merges.",
+  "cause": "At 62b2c0e72c3608d7c0b99225d19dc36923ac199d, ze-factory/adapters/host-node/src/airlocks/worker-call.ts:7:17 exports workerCall and passes its call parameter to airlock. Promoting the rule makes zf-host-node:lint fail on that unchanged file. Criteria 1, 3 and 4 cannot pass until #5658 removes this generic callback. #4463 excludes cleanup and per-file exceptions.",
+  "verification": "inputs/test-runs/r1-1-probe-no-generic-airlock.spec.ts.log shows 8,377 files and one hit at worker-call.ts:7 across packages, tools and ze-factory. The probe deliberately asserts zero files to expose the results. inputs/target-runs/r2-1-zf-host-node-lint.log confirms exit 1 with the proposed patch and one Oxlint error at that location. inputs/search-2-3.json identifies open #5658 for this rule and workerCall. The source invokes airlock(...)(call), and ze-factory/adapters/host-node/src/tool-worker.ts supplies the callback. inputs/test-report-r1-2.md shows assertion failures in GBD-19 and RCV-02 on RED alone. inputs/test-report-r1-6.md shows all 61 focused cases passed on the full patch. The r1-4 and r1-5 target logs show 1,107 repo-checks tests passed and changed-lint had zero findings on two files. The r1-3 tools:test run timed out at 600,000 ms. inputs/plan-base-check.txt exited 1 because the original issue lacked Base. No full check or plan handoff is claimed.",
+  "effects": [
+    { "kind": "add-dependency", "blocker": 5658 }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}

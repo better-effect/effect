@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-9 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-9@20270101T174558Z outcome=blocked off-path=0 tokens=1693349 tokens-in=74610 tokens-cached=1612545 tokens-out=6194 cost=1.4741 price=2026-12-24 usage=reported issue=4463 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T17:46:34Z ended=2027-01-01T18:04:17Z agent-s=143 gates-s=0 heavy-wait-s=31 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md repository/knowledge/planning.md common-knowledge/tracker/labels.md repository/knowledge/migration.md common-knowledge/questions/follow-up-work.md
+steps: claim-an-item:70,in-plan:993
+self-check: no worktree
+cause: At 62b2c0e72c3608d7c0b99225d19dc36923ac199d, ze-factory/adapters/host-node/src/airlocks/worker-call.ts:7:17 exports workerCall and passes its call parameter to airlock. Promoting the rule makes zf-host-node:lint fail on that unchanged file. Criteria 1, 3 and 4 cannot pass until #5658 removes this generic callback. #4463 excludes cleanup and per-file exceptions.
+summary: The #2700 probe found one remaining no-generic-airlock violation in 8,377 files. Open issue #5658 covers workerCall. Make it a blocker of #4463 and repeat the probe on main after the cleanup merges.
