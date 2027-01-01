@@ -15,10 +15,10 @@ type GitResult = Result<{ readonly status: number; readonly output: string }, Sc
 let queued: GitResult[] = [];
 
 rs.mock('@better-effect/core', () => {
-  const actual = rs.requireActual<typeof import('@better-effect/core')>('@better-effect/core');
+  const actual = rs.requireActual<object>('@better-effect/core');
   return {
     ...actual,
-    run: async <A, E>() => queued.shift() as Result<A, E>,
+    run: () => Promise.resolve(queued.shift() ?? failure('test queue empty')),
   };
 });
 
@@ -47,17 +47,15 @@ function failure(message: string): GitResult {
   return { kind: 'failure', error: new ScriptIoError({ message }) };
 }
 
-function stopped(kind: 'defect', value: unknown): GitResult;
-function stopped(kind: 'aborted', value: unknown): GitResult;
 function stopped(kind: 'defect' | 'aborted', value: unknown): GitResult {
   return kind === 'defect' ? { kind, defect: value } : { kind, reason: value };
 }
 
 function tools(overrides: Partial<Tools> = {}): Tools {
-  const done = async () => ({ kind: 'done' as const, status: 0 });
+  const done = () => Promise.resolve({ kind: 'done' as const, status: 0 });
   return {
     format: done,
-    formatText: async (_file, text) => ({ kind: 'text', text }),
+    formatText: (_file, text) => Promise.resolve({ kind: 'text', text }),
     oxlint: done,
     eslint: done,
     ...overrides,
