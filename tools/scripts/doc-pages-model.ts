@@ -1,3 +1,5 @@
+import { err, ok, panic } from '@better-effect/core';
+import type { Err, Ok, SyncResult } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
 
 export const DOCS_FOLDER = 'docs';
@@ -75,6 +77,27 @@ export interface PageSet {
 export interface PageProblem {
   readonly message: string;
   readonly failing: boolean;
+}
+
+export type Read<T> = Ok<T> | Err<readonly PageProblem[]>;
+
+export interface Moves {
+  readonly carried: ReadonlyMap<string, string>;
+  readonly taken: ReadonlySet<string>;
+  readonly problems: readonly PageProblem[];
+}
+
+export function settle<T>(result: SyncResult<T, PageProblem>): Read<T> {
+  switch (result.kind) {
+    case 'ok':
+      return ok(result.value);
+    case 'failure':
+      return err([result.error]);
+    case 'defect':
+      return panic(result.defect);
+    default:
+      return result satisfies never;
+  }
 }
 
 const SYSTEM_CALL_FIELD = 'syscall';
