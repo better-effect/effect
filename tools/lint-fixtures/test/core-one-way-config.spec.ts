@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io/script-io';

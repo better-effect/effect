@@ -1,7 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { isRecord } from '@better-effect/kernel/guards';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import { parseJson } from '@better-effect/tools-io/script-io';

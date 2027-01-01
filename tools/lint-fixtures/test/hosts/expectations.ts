@@ -8,7 +8,6 @@ import type { HostExpectation, HostRunResult } from '@better-effect/tools-lint-r
 
 export type HostName = 'oxlint' | 'eslint';
 export type Folder = 'violations' | 'clean';
-export { isRecord };
 
 interface Finding {
   readonly file: string;

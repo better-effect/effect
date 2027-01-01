@@ -2,7 +2,6 @@ import { ok } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isRecord } from '@better-effect/kernel/guards';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import {
