@@ -99,7 +99,14 @@ describe('model pass and completion', () => {
   it('[QMM-08] [QMM-25] [QMM-26] re-reads legacy entries, retries a failed text read and tolerates a broken store', async () => {
     const facts = { part: 'Questions', said: 'stale', title: '', again: 'never', more: [] };
     const w = modelWorld({
-      stored: { version: 1, waits: { 1: { u: ago(1), facts } }, read: 42, sent: {}, quorum: 'bad' },
+      stored: {
+        version: 1,
+        reportDay: '2026-12-18',
+        waits: { 1: { u: ago(1), facts } },
+        read: 42,
+        sent: {},
+        quorum: 'bad',
+      },
     });
     w.tracker.before('labelTimes', () => {
       w.tracker.failNext('comments', 'ambiguous-write');
@@ -181,6 +188,7 @@ it('[QMM-26] corrupted flags never grant permission to route', async () => {
     title: '',
     again: 'never',
     more: [],
+    replies: { settled: [] },
     model: { questions: [{ id: '46', at: ago(9), never: null }], hasAsk: false },
   };
   const w = modelWorld({

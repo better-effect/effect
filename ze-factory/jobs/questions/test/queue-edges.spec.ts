@@ -1,3 +1,4 @@
+import { REPORT } from './support/queue-world.ts';
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -61,10 +62,18 @@ function edge({ issues, comments = {}, rights = [], stored, body = '' }: Edge) {
   const labelTimes = Object.fromEntries(
     others.map(({ number }) => [number, { [WAIT]: { on: ASKED, off: undefined } }]),
   );
-  const seed = { repository: SAMPLE_REPOSITORY, login: 'octo', comments, labelTimes };
+  const seed = {
+    repository: SAMPLE_REPOSITORY,
+    login: 'octo',
+    comments: { [QUEUE]: [REPORT], ...comments },
+    labelTimes,
+  };
   const tracker = fakeTracker({ ...seed, issues: [...others, queue].map(snapshot) }, kit.clock);
   const pass = { ...kit.pass, mayGoOn: () => true };
-  const calls = (method: string) => tracker.calls.filter((call) => call.method === method).length;
+  const calls = (method: string) =>
+    tracker.calls.filter(
+      (call) => call.method === method && (method !== 'comments' || call.args[0] !== QUEUE),
+    ).length;
   return {
     kit,
     calls,
@@ -148,6 +157,7 @@ describe('the edges of the owner queue', () => {
       const facts = {
         part: 'Questions',
         said: 'the kept line',
+        replies: { settled: [] },
         model: { questions: [], hasAsk: false, needsPerson: false },
         more: [],
         title: '',
