@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T140736Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 10 of #261: APPROVED. No critical finding. The seven findings of round 9 are answered, and no listed file changed on main since the Base. One follow-up issue: the sql-pg failure classes override toJSON and would drop traceId. Four notes on the text of the plan.",
+  "verification": "Scenario: a server op fails with NotFound under a tracer, and the client decodes the parsed body to a real NotFound with no server stack. The verdict has one row per criterion with scenario, expected result and evidence. I ran nothing; the runs are director reports. inputs/plan-base-check.txt: exit 0, no listed file changed since 60da31dd. inputs/changed-lint.txt: exit 1, 12 files, 2 findings at named-error.ts:71-72, both covered by the plan. inputs/plan-proof.md: 1 passed, 0 failed; the patch matches the schema stub of the plan. Reports in the run folder of valmac-worker-2@20270101T132841Z: named-error-wire 10 of 10, dev-stack 12 of 12, dev-stack-timeout 2 of 2, failure-schema 10 of 11 (the failed case expected a wrong key order and was not run again), core index 41, decode 16, named-error 35, run-main-exit-codes 12, raw-sites 68, dist probe 4, all passed. Lint of the kernel part with the config edits: 0 findings. Lint and build of the RED stubs: passed. Not run: pnpm check, api-report, doc-pages, doc-samples, pack:offline, the full suites and the cases that the verdict names. Code read at origin/main 658cb3d1. By reading only: run-hook-edges.spec.ts needs no edit, because the core test target sets the source condition in NODE_OPTIONS; the sql-pg gap of the follow-up issue.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "sql-pg-trace-id",
+      "title": "feat(sql-pg): a marked database failure writes its traceId to JSON",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:core", "priority:P2"],
+      "parent": 261
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+        "missing": "How to prove a defect that exists only after the planned change merges, when no spec on main can show it. I filed the follow-up from reading and marked it not run."
+      }
+    ]
+  }
+}
