@@ -34,6 +34,7 @@ export function rootPrefix(layout: WorkspaceLayout): string {
 
 export function tsconfig(): string {
   return toJSON({
+    compilerOptions: { composite: true },
     files: [],
     include: [],
     references: [{ path: './tsconfig.lib.json' }, { path: './tsconfig.spec.json' }],

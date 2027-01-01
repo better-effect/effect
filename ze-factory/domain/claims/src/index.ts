@@ -31,7 +31,7 @@ export { STAGE_EVENT_KEYS } from './stage-history.ts';
 export { refIsIn, repairDependencyGap } from './claim-io.ts';
 export type { ClaimPorts } from './claim-io.ts';
 export { blankRun } from './claim-start.ts';
-export type { BeatEnd, BeatHandle, ClaimTick, Claimed, RecoverAction } from './claim-types.ts';
+export type { BeatEnd, BeatHandle, ClaimTick, Claimed } from './claim-types.ts';
 export { continueOutcome } from './continue-run.ts';
 export type { ContinueResult } from './continue-run.ts';
 export { HOLD_DEADLINE_MS, holdAll } from './hold-all.ts';
@@ -44,5 +44,5 @@ export {
   recoveredClaimed,
   resolvePending,
 } from './recover.ts';
-export type { PendingPorts, RecoverPorts } from './recover.ts';
+export type { PendingPorts, RecoverAction, RecoverPorts } from './recover.ts';
 export { isUncountedCause } from '@better-effect/zf-model';

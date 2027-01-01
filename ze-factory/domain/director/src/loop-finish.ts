@@ -1,6 +1,6 @@
 import { orderSealOf } from './order-seal.ts';
 import { all } from '@better-effect/core';
-import { causeOf, op, panic, settle } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { BEAT_EVERY_MS, withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
@@ -10,7 +10,7 @@ import { followOf, keepFollow } from './loop-follow.ts';
 import { startCauseOf } from './finish-infra.ts';
 import { settleFinishWait } from './finish-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { madeOf, noteBase, standHealed } from './loop-base.ts';
+import { madeOf } from './loop-base.ts';
 import { timedStep } from './loop-meter.ts';
 import { dropBeat, noteFinished, pushLedger, startBeatFor } from './loop-memory.ts';
 import { patchSlot } from '@better-effect/zf-state';
@@ -20,8 +20,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import type { SendOutcome } from '@better-effect/zf-sessions';
 import { ownershipNow, ownershipOf } from './loop-owner.ts';
 import type { FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
-
-const MAX_CAUSE = 120;
+import { baseThenOrder, clearThenWarm } from './loop-prepare-work.ts';
 
 type Step = Op<void, StateError>;
 
@@ -383,69 +382,6 @@ function afterPrepare(
 }
 
 const PREPARE_PARALLEL = 2;
-
-function clearEarly(
-  context: LoopContext,
-  memory: LoopMemory,
-  slot: string,
-): Op<'cleared' | 'kept', StateError> {
-  return op<{ errors: StateError }>('slot-clear-early')(async (task) => {
-    if (memory.signal.kind !== 'none') return 'kept';
-    return task.use(
-      context.steps.clearIfUsed({
-        slot,
-        next: memory.pending.get(slot),
-        coreId: memory.coreID,
-      }),
-    );
-  });
-}
-
-function clearThenWarm(
-  context: LoopContext,
-  memory: LoopMemory,
-  slot: string,
-): Op<'warmed' | 'skipped', StateError> {
-  return op<{ errors: StateError }>('slot-clear-then-warm')(async (task) => {
-    await task.use(clearEarly(context, memory, slot));
-    if (memory.signal.kind !== 'none') return 'skipped';
-    const warmed = await task.use(context.steps.warmStart({ slot, coreId: memory.coreID }));
-    return warmed === 'started' ? 'warmed' : 'skipped';
-  });
-}
-
-type FromBase =
-  | { readonly kind: 'no-base'; readonly cause: string }
-  | { readonly kind: 'prepared'; readonly outcome: OrderOutcome };
-
-function baseThenOrder(
-  context: LoopContext,
-  memory: LoopMemory,
-  claimed: Claimed,
-): Op<FromBase, StateError> {
-  return op<{ errors: StateError }>('slot-base-then-order')(async (task): Promise<FromBase> => {
-    const { slot } = claimed;
-    const base = await task.use(timedStep(memory, slot, 'base', standHealed(context, memory)));
-    if (base.kind === 'defect' || base.kind === 'aborted') return panic(causeOf(base));
-    if (base.kind === 'failure') {
-      const { message } = base.error;
-      const cause =
-        startCauseOf(context.plan.config.faults, 'base-unavailable', message) ??
-        `base-unavailable: ${message}`.slice(0, MAX_CAUSE);
-      return { kind: 'no-base', cause };
-    }
-    await task.use(noteBase(context, memory, base.value));
-    const outcome = await task.use(
-      timedStep(
-        memory,
-        slot,
-        'order',
-        context.steps.prepareOrder({ claimed, base: base.value, signal: task.signal }),
-      ),
-    );
-    return { kind: 'prepared', outcome };
-  });
-}
 
 export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): Step {
   return op<{ errors: StateError }>('slot-prepare')(async (task) => {
