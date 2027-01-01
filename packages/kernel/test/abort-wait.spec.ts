@@ -5,24 +5,20 @@ import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { early, flushAll, throwNow } from './support/ops.ts';
 import { observe } from './support/probes.ts';
+import { collectUnhandled } from './support/unhandled.ts';
 
 async function watchLateRejection(wait: typeof waitOrAbort): Promise<unknown[]> {
-  const unhandled: unknown[] = [];
-  const note = (reason: unknown): void => {
-    unhandled.push(reason);
-  };
   const controller = abortController();
   const work = deferred<string>();
-  process.on('unhandledRejection', note);
-  const waiting = early(wait(work.promise, controller.signal));
-  controller.abort('stop');
-  await expect(waiting).rejects.toBe('stop');
 
-  work.reject(new Error('too late'));
-  await flushAll();
-  process.off('unhandledRejection', note);
+  return collectUnhandled(async () => {
+    const waiting = early(wait(work.promise, controller.signal));
+    controller.abort('stop');
+    await expect(waiting).rejects.toBe('stop');
 
-  return unhandled;
+    work.reject(new Error('too late'));
+    await flushAll();
+  });
 }
 
 describe('kernel/abort-wait', () => {
