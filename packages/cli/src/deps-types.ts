@@ -22,7 +22,14 @@ export interface UsedImport {
   readonly production: boolean;
 }
 
+export interface ByoKept {
+  readonly area: string;
+  readonly name: string;
+  readonly version: string;
+}
+
 export interface DependencyPlan {
+  readonly byo?: readonly ByoKept[];
   readonly packageJsonPath: string;
   readonly changes: readonly DependencyChange[];
   readonly install: boolean;
