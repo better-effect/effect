@@ -1512,6 +1512,9 @@ importers:
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
       '@better-effect/zf-pricing':
         specifier: workspace:*
         version: link:../../support/pricing
