@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270101T162655Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "queue-a-merge",
+  "summary": "PR #5988 at head d8f1f62120f446f4bdedb1624839d762159b2c48 is approved and its checks passed. It changes a process path under ai-sdlc/, so a person merges it. This run does not queue it: it posts READY FOR OWNER MERGE and adds wait:owner.",
+  "verification": "Request: inputs/diff.patch changes one line of ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md, equal to step 1 of the plan in inputs/issue.md and to the owner answer Q431 A (inputs/issue-comments.json). Approval: inputs/pr-comments.json holds VERDICT: APPROVED of the code review with sha=d8f1f62120f446f4bdedb1624839d762159b2c48, the same head as in inputs/pr.json, inputs/branch.md and inputs/queue-state.json. Checks: inputs/pr-checks.json lists 13 checks, all success, with CI, Verdict and review/verdict. Merge state: inputs/pr.json says clean and not draft. Threads and reviews: inputs/pr-threads.json has 0 threads and error null, inputs/pr-reviews.json has 0 reviews. No PR comment asks an open question. Person merge: inputs/files-changed.txt names one file under ai-sdlc/, a process path in roles-and-permissions.md. Limits: no test simulates an agent that follows the new line, and this run did not check for another open process PR.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "ready-for-owner-merge",
+      "bodyFile": "bodies/ready-for-owner-merge.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner",
+      "issue": 3393
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md"
+    ],
+    "offPath": []
+  }
+}
