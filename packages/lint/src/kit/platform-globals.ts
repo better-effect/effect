@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { Context, SourceCode } from '@oxlint/plugins';
 import { asRecord, identifierName, isHostNode, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
@@ -127,6 +126,17 @@ export function unwrapped(member: NodeRecord): NodeRecord {
   return current;
 }
 
+function variableOfConstDeclarator(
+  sourceCode: SourceCode,
+  declarator: NodeRecord,
+): Variable | undefined {
+  const name = identifierName(declarator['id']);
+  if (name === undefined) return undefined;
+  const [variable] = declaredVariablesAt(sourceCode, declarator);
+  if (variable?.name !== name) return undefined;
+  return writtenApartFromDeclaration(variable) ? undefined : variable;
+}
+
 function constAliasOf(sourceCode: SourceCode, node: NodeRecord): Variable | undefined {
   const initializer = unwrapped(node);
   const declarator = parentOf(initializer);
@@ -137,20 +147,13 @@ function constAliasOf(sourceCode: SourceCode, node: NodeRecord): Variable | unde
   if (declaration?.['type'] !== 'VariableDeclaration' || declaration['kind'] !== 'const') {
     return undefined;
   }
-  const name = identifierName(declarator['id']);
-  if (name === undefined) return undefined;
-  const [variable] = declaredVariablesAt(sourceCode, declarator);
-  return variable === undefined || variable.name !== name || writtenApartFromDeclaration(variable)
-    ? undefined
-    : variable;
+  return variableOfConstDeclarator(sourceCode, declarator);
 }
 
 export function withConstAliases(sourceCode: SourceCode, node: NodeRecord): readonly NodeRecord[] {
   const found = new Set<NodeRecord>([node]);
   const candidates = [node];
-  for (let index = 0; index < candidates.length; index += 1) {
-    const candidate = candidates[index];
-    if (candidate === undefined) continue;
+  for (const candidate of candidates) {
     const variable = constAliasOf(sourceCode, candidate);
     if (variable === undefined) continue;
     for (const reference of variable.references) {
