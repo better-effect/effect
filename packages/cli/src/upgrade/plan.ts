@@ -1,9 +1,21 @@
+import { join } from 'node:path';
+import { causeOf, op, panic } from '@better-effect/core';
 import type { Op, RunContext } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
-import type { ExitCode } from '../exit-codes.ts';
-import type { Ports } from '../ports.ts';
-import type { SiteOutcome } from '../report-model.ts';
-import type { UpgradeOptions } from '../upgrade.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
+import { attempt } from '../airlocks/attempt.ts';
+import { hasBundlerConfig } from '../bench/bundle.ts';
+import { ExitCode } from '../exit-codes.ts';
+import { isNotDirectory } from '../node-support.ts';
+import type { Fs, Ports } from '../ports.ts';
+import { SKIPPED_DIRECTORIES } from '../project.ts';
+import { compare, OUTCOMES, REPORT_DIR } from '../report-model.ts';
+import type { MigrationReport, SiteOutcome } from '../report-model.ts';
+import { DEFAULT_STAGES, upgradeOutcome } from '../upgrade.ts';
+import type { UpgradeOptions, UpgradeOutcome, UpgradeStages } from '../upgrade.ts';
+import { sha256 } from './files.ts';
+import { checkSignal } from './run.ts';
+import { PLAN_FOLDER_PREFIX, acquirePlanWorkspace } from './workspace.ts';
+import type { PlanWorkspace } from './workspace.ts';
 
 export interface PlanFile {
   readonly file: string;
@@ -39,12 +51,342 @@ export interface PlanResult {
   readonly text: string;
 }
 
-export const runPlan: (
+const PLAN_FAILED_PREFIX = 'plan: the run on the copy failed: ';
+const PLAN_REASON_JOINER = ' / ';
+const PLAN_INSTALL_NOTE = 'plan: install and the benchmark are skipped';
+const PLAN_OMITTED_NOTE = 'plan: repair, check, format, polish and harness are omitted';
+const PLAN_CONFIG_NOTE =
+  'plan: the rslib config was not run, so entry files named only there are not composed';
+const PLAN_IGNORE_NOTE =
+  'plan: upgrade leaves .gitignore unchanged if a pattern already ignores be-check.jsonl';
+const LINE_BREAK = Object.freeze(/[ \t]*(?:\r\n|[\r\n\u2028\u2029])[ \t]*/u);
+const FIRST_BREAK = Object.freeze(/\r\n|[\n\r\u2028\u2029]/u);
+
+interface CapturedReport {
+  report?: MigrationReport;
+}
+
+const byName = (left: { readonly name: string }, right: { readonly name: string }): number =>
+  compare(left.name, right.name);
+
+function joinedReason(failure: string): string {
+  return failure.split(LINE_BREAK).join(PLAN_REASON_JOINER).trim();
+}
+
+export function planFailureLine(exitCode: ExitCode, failure: string | undefined): string {
+  const joined = failure === undefined ? '' : joinedReason(failure);
+  const reason = joined === '' ? `exit code ${String(exitCode)}` : joined;
+  return `${PLAN_FAILED_PREFIX}${reason}`;
+}
+
+function copyFailure(signal: AbortSignal | undefined, cause: unknown): PlanResult {
+  if (signal?.aborted === true) panic(signal.reason);
+  const [line] = errorMessage(cause).split(FIRST_BREAK);
+  return { exitCode: ExitCode.INTERNAL, text: `${line ?? ''}\n` };
+}
+
+function outcomeResult(outcome: UpgradeOutcome): PlanResult | undefined {
+  if (outcome.exitCode === ExitCode.OK) return undefined;
+  return {
+    exitCode: outcome.exitCode,
+    text: `${planFailureLine(outcome.exitCode, outcome.failure)}\n`,
+  };
+}
+
+function isLeftOut(name: string): boolean {
+  return name === '.git' || name.startsWith(PLAN_FOLDER_PREFIX) || SKIPPED_DIRECTORIES.has(name);
+}
+
+function enqueueChildren(pending: string[], parent: string, names: readonly string[]): void {
+  for (const name of names) {
+    if (!isLeftOut(name)) pending.push(parent === '' ? name : `${parent}/${name}`);
+  }
+}
+
+const visitEntry = (
+  root: string,
+  relative: string,
+  fs: Fs,
+  pending: string[],
+  hashed: Map<string, string>,
+  signal: AbortSignal | undefined,
+): Op<void> =>
+  op('visitPlanEntry')(async (): Promise<void> => {
+    checkSignal(signal);
+    const absolute = relative === '' ? root : join(root, relative);
+    const listed = await attempt(async () => fs.list(absolute));
+    checkSignal(signal);
+    if (listed.kind === 'ok') {
+      enqueueChildren(pending, relative, listed.value);
+      return;
+    }
+    const cause = causeOf(listed);
+    if (!isNotDirectory(cause) || relative === '') panic(cause);
+    hashed.set(relative, sha256(await fs.readText(absolute)));
+    checkSignal(signal);
+  });
+
+const scanTree = (
+  root: string,
+  fs: Fs,
+  signal: AbortSignal | undefined,
+): Op<ReadonlyMap<string, string>> =>
+  op('scanPlanTree')(async (ctx): Promise<ReadonlyMap<string, string>> => {
+    const pending = [''];
+    const hashed = new Map<string, string>();
+    while (pending.length > 0) {
+      const relative = pending.pop();
+      if (relative === undefined) break;
+      await ctx.use(visitEntry(root, relative, fs, pending, hashed, signal));
+    }
+    return hashed;
+  });
+
+function fileRow(
+  file: string,
+  previous: string | undefined,
+  next: string | undefined,
+  sites: number,
+): readonly PlanFile[] {
+  if (previous === next) return [];
+  if (previous === undefined) return [{ file, change: 'added', sites }];
+  if (next === undefined) return [{ file, change: 'removed', sites }];
+  return [{ file, change: 'changed', sites }];
+}
+
+function changedRows(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+  sites: ReadonlyMap<string, number>,
+): readonly PlanFile[] {
+  const names = [...new Set([...before.keys(), ...after.keys()])].toSorted(compare);
+  return names.flatMap((file) =>
+    fileRow(file, before.get(file), after.get(file), sites.get(file) ?? 0),
+  );
+}
+
+function siteCounts(report: MigrationReport): ReadonlyMap<string, number> {
+  return new Map(report.files.map((file) => [file.file, file.sites.length]));
+}
+
+function addedPackages(
+  added: MigrationReport['dependencies']['added'],
+): PlanOutput['packages']['added'] {
+  return added
+    .map((row) => ({ name: row.name, version: row.version, dev: row.dev }))
+    .toSorted(byName);
+}
+
+function removedPackages(
+  removed: MigrationReport['dependencies']['removed'],
+): PlanOutput['packages']['removed'] {
+  return removed.map((row) => ({ name: row.name, version: row.version })).toSorted(byName);
+}
+
+function generatedOf(generated: MigrationReport['generated']): PlanOutput['generated'] {
+  const paths = {
+    airlocks: [...generated.airlocks].toSorted(compare),
+    helpers: [...generated.helpers].toSorted(compare),
+  };
+  return generated.policies === undefined ? paths : { ...paths, policies: generated.policies };
+}
+
+function outputOf(
+  files: readonly PlanFile[],
+  report: MigrationReport,
+  notes: readonly string[],
+): PlanOutput {
+  return {
+    files,
+    sites: { total: report.summary.sites, byOutcome: report.summary.byOutcome },
+    groups: report.summary.byGroup,
+    packages: {
+      added: addedPackages(report.dependencies.added),
+      removed: removedPackages(report.dependencies.removed),
+    },
+    generated: generatedOf(report.generated),
+    notes,
+  };
+}
+
+function changesGitignore(files: readonly PlanFile[]): boolean {
+  return files.some((row) => row.file === '.gitignore' && row.change !== 'removed');
+}
+
+function planNotes(
+  workspaceNotes: readonly string[],
+  files: readonly PlanFile[],
+  hasConfig: boolean,
+): readonly string[] {
+  return [
+    ...workspaceNotes,
+    PLAN_INSTALL_NOTE,
+    PLAN_OMITTED_NOTE,
+    ...(hasConfig ? [PLAN_CONFIG_NOTE] : []),
+    ...(changesGitignore(files) ? [PLAN_IGNORE_NOTE] : []),
+  ];
+}
+
+function fileLines(files: readonly PlanFile[]): readonly string[] {
+  return files.map((row) => `${row.change} ${row.file} (${String(row.sites)} sites)`);
+}
+function outcomeLines(sites: PlanOutput['sites']): readonly string[] {
+  return OUTCOMES.map((name) => `${name} ${String(sites.byOutcome[name])}`);
+}
+function groupLines(groups: PlanOutput['groups']): readonly string[] {
+  return Object.entries(groups).map(([name, count]) => `${name} ${String(count)}`);
+}
+function packageLines(packages: PlanOutput['packages']): readonly string[] {
+  return [
+    ...packages.added.map((row) => `added ${row.name} ${row.version}`),
+    ...packages.removed.map((row) => `removed ${row.name} ${row.version}`),
+  ];
+}
+function generatedLines(generated: PlanOutput['generated']): readonly string[] {
+  return [
+    ...generated.airlocks,
+    ...generated.helpers,
+    ...(generated.policies === undefined ? [] : [generated.policies]),
+  ];
+}
+
+function textOf(output: PlanOutput): string {
+  return [
+    'files:',
+    ...fileLines(output.files),
+    `sites: total ${String(output.sites.total)}`,
+    ...outcomeLines(output.sites),
+    'groups:',
+    ...groupLines(output.groups),
+    'packages:',
+    ...packageLines(output.packages),
+    'generated:',
+    ...generatedLines(output.generated),
+    'notes:',
+    ...output.notes,
+  ].join('\n');
+}
+
+function renderPlan(format: 'text' | 'json', output: PlanOutput): string {
+  const body = format === 'json' ? JSON.stringify(output) : textOf(output);
+  return `${body}\n`;
+}
+
+const emptyRepair: UpgradeStages['repair'] = async () =>
+  Promise.resolve({
+    rounds: 0,
+    changedFiles: [],
+    remaining: [],
+    unknownFailureSites: [],
+    exitCode: 0,
+  });
+
+const emptyCheck: UpgradeStages['check'] = async () =>
+  Promise.resolve({
+    findings: [],
+    warnings: [],
+    clean: true,
+    progress: { files: 0, filesWithEffect: 0 },
+    exitCode: 0,
+  });
+
+function capturingWrite(
+  options: UpgradeOptions,
+  captured: CapturedReport,
+): UpgradeStages['writeReport'] {
+  const delegate = options.stages?.writeReport ?? DEFAULT_STAGES.writeReport;
+  return async (dir, report, ports, scrub) => {
+    captured.report = report;
+    return delegate(dir, report, ports, scrub);
+  };
+}
+
+function copyOptions(
+  options: UpgradeOptions,
+  root: string,
+  format: 'text' | 'json',
+  writeReport: UpgradeStages['writeReport'],
+): UpgradeOptions {
+  return {
+    ...options,
+    cwd: root,
+    plan: format,
+    install: false,
+    bench: false,
+    reportDir: REPORT_DIR,
+    stages: { ...options.stages, repair: emptyRepair, check: emptyCheck, writeReport },
+  };
+}
+
+const previewOf = (
+  workspace: PlanWorkspace,
+  before: ReadonlyMap<string, string>,
+  report: MigrationReport,
+  format: 'text' | 'json',
+  signal: AbortSignal | undefined,
+): Op<PlanResult> =>
+  op('previewOf')(async (ctx): Promise<PlanResult> => {
+    const after = await attempt(async () =>
+      ctx.use(scanTree(workspace.root, workspace.ports.fs, signal)),
+    );
+    if (after.kind !== 'ok') return copyFailure(signal, causeOf(after));
+    const hasConfig = await ctx.use(hasBundlerConfig(workspace.root, workspace.ports));
+    checkSignal(signal);
+    const files = changedRows(before, after.value, siteCounts(report));
+    const notes = planNotes(workspace.notes, files, hasConfig);
+    return { exitCode: ExitCode.OK, text: renderPlan(format, outputOf(files, report, notes)) };
+  });
+
+function missingReport(): PlanResult {
+  const text = `${planFailureLine(ExitCode.INTERNAL, undefined)}\n`;
+  return { exitCode: ExitCode.INTERNAL, text };
+}
+
+const planInWorkspace = (
+  workspace: PlanWorkspace,
+  options: UpgradeOptions,
+  format: 'text' | 'json',
+  context: RunContext | undefined,
+): Op<PlanResult> =>
+  op('planInWorkspace')(async (ctx): Promise<PlanResult> => {
+    const signal = context?.signal;
+    await Promise.resolve();
+    checkSignal(signal);
+    const before = await attempt(async () =>
+      ctx.use(scanTree(workspace.root, workspace.ports.fs, signal)),
+    );
+    if (before.kind !== 'ok') return copyFailure(signal, causeOf(before));
+    const captured: CapturedReport = {};
+    const finished = await attempt(async () =>
+      ctx.use(
+        upgradeOutcome(
+          copyOptions(options, workspace.root, format, capturingWrite(options, captured)),
+          workspace.ports,
+          context,
+        ),
+      ),
+    );
+    if (finished.kind !== 'ok') return copyFailure(signal, causeOf(finished));
+    checkSignal(signal);
+    const failed = outcomeResult(finished.value);
+    if (failed !== undefined) return failed;
+    const { report } = captured;
+    if (report === undefined) return missingReport();
+    return ctx.use(previewOf(workspace, before.value, report, format, signal));
+  });
+
+export const runPlan = (
   options: UpgradeOptions,
   ports: Ports,
   format: 'text' | 'json',
   context?: RunContext,
-) => Op<PlanResult> = notImplemented;
-
-export const planFailureLine: (exitCode: ExitCode, failure: string | undefined) => string =
-  notImplemented;
+): Op<PlanResult> =>
+  op('runPlan')(async (ctx): Promise<PlanResult> => {
+    const signal = context?.signal;
+    checkSignal(signal);
+    const saved = { ...options };
+    const acquired = await attempt(async () => acquirePlanWorkspace(saved.cwd, ports, context));
+    if (acquired.kind !== 'ok') return copyFailure(signal, causeOf(acquired));
+    await using workspace = acquired.value;
+    return await ctx.use(planInWorkspace(workspace, saved, format, context));
+  });

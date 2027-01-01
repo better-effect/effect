@@ -69,7 +69,7 @@ const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
 
 const UNSAFE_STEMS: readonly string[] = Object.freeze(['', '.', '..', '__proto__']);
 
-async function configName(root: string, exists: Fs['exists']): Promise<string | undefined> {
+async function findConfig(root: string, exists: Fs['exists']): Promise<string | undefined> {
   for (const name of CONFIG_NAMES) {
     if (await exists(join(root, name))) return name;
   }
@@ -149,22 +149,17 @@ const entriesOfConfig = (path: string) =>
 
 export const configEntries = (side: Worktree, ports: Ports): Op<EntryMap | undefined> =>
   op('configEntries')(async (ctx): Promise<EntryMap | undefined> => {
-    const config = await configName(side.path, ports.fs.exists.bind(ports.fs));
+    const config = await findConfig(side.path, ports.fs.exists.bind(ports.fs));
     return config === undefined
       ? undefined
       : await ctx.use(entriesOfConfig(join(side.path, config)));
   });
 
-export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
-  op('readEntries')(async (ctx): Promise<EntryMap> => {
+const manifestEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
+  op('manifestEntries')(async (ctx): Promise<EntryMap> => {
     const root = side.path;
     const { fs } = ports;
     const exists = fs.exists.bind(fs);
-    const config = await configName(root, exists);
-    if (config !== undefined) {
-      const fromConfig = await ctx.use(entriesOfConfig(join(root, config)));
-      if (fromConfig !== undefined) return fromConfig;
-    }
     const sources = await ctx.use(sourcesIn(root, fs, exists));
     for (const source of sources) {
       if (await exists(join(root, source))) return { [basename(source, '.ts')]: source };
@@ -176,6 +171,28 @@ export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
         `no entry found to bundle (tried the rslib config, package.json exports/module/main, ${sources.join(', ')})`,
       ),
     );
+  });
+
+export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
+  op('readEntries')(async (ctx): Promise<EntryMap> => {
+    const exists = ports.fs.exists.bind(ports.fs);
+    const config = await findConfig(side.path, exists);
+    if (config !== undefined) {
+      const fromConfig = await ctx.use(entriesOfConfig(join(side.path, config)));
+      if (fromConfig !== undefined) return fromConfig;
+    }
+    return ctx.use(manifestEntries(side, ports));
+  });
+
+export const manifestBundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
+  op('manifestBundlerEntriesOf')(async (ctx): Promise<readonly string[]> =>
+    Object.values(await ctx.use(manifestEntries({ path: cwd, gitSha: '' }, ports))),
+  );
+
+export const hasBundlerConfig = (cwd: string, ports: Ports): Op<boolean> =>
+  op('hasBundlerConfig')(async (): Promise<boolean> => {
+    const found = await findConfig(cwd, ports.fs.exists.bind(ports.fs));
+    return found !== undefined;
   });
 
 function failure(message: string): BenchError {
@@ -299,7 +316,7 @@ export const measureBundles = (
 ): Op<BundleSizes> =>
   op('measureBundles')(async (): Promise<BundleSizes> => {
     const ownScript = await ownScriptFor(side, options, ports);
-    const projectConfig = await configName(side.path, ports.fs.exists.bind(ports.fs));
+    const projectConfig = await findConfig(side.path, ports.fs.exists.bind(ports.fs));
     const written: string[] = [];
     const write = async (name: string, text: string): Promise<void> => {
       const path = join(side.path, name);

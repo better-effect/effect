@@ -1,6 +1,5 @@
 import { causeOf, op, panic, run as runOp } from '@better-effect/core';
 import type { Op, RunContext, ValueOf } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -103,11 +102,35 @@ export interface UpgradeOutcome {
   readonly failure: string | undefined;
 }
 
-export const upgradeOutcome: (
+export const upgradeOutcome = (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
-) => Op<UpgradeOutcome> = notImplemented;
+): Op<UpgradeOutcome> =>
+  op('upgradeOutcome')(async (ctx): Promise<UpgradeOutcome> => {
+    const signal = context?.signal;
+    checkSignal(signal);
+    const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+    const run = signal === undefined ? started : abortableRun(started, signal);
+    const finished = await attempt(async () => {
+      const piped = await attempt(async () => ctx.use(runPipeline(run)));
+      if (piped.kind === 'ok') return piped.value;
+      const cause = causeOf(piped);
+      return signal?.aborted === true ? panic(cause) : ctx.use(failRun(run, cause));
+    });
+    if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
+    const live = await attempt(() => {
+      checkSignal(signal);
+    });
+    if (live.kind !== 'ok') {
+      const reason = causeOf(live);
+      await attempt(async () => promised(recordAbort)(run, reason));
+      return panic(reason);
+    }
+    return finished.kind === 'ok'
+      ? { exitCode: finished.value, failure: run.failure }
+      : panic(causeOf(finished));
+  });
 
 export type ParsedUpgradeArgs =
   | {
@@ -142,24 +165,6 @@ export const upgrade = (
   context?: RunContext,
 ): Op<ExitCode> =>
   op('upgrade')(async (ctx): Promise<ExitCode> => {
-    const signal = context?.signal;
-    checkSignal(signal);
-    const started = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
-    const run = signal === undefined ? started : abortableRun(started, signal);
-    const finished = await attempt(async () => {
-      const piped = await attempt(async () => ctx.use(runPipeline(run)));
-      if (piped.kind === 'ok') return piped.value;
-      const cause = causeOf(piped);
-      return signal?.aborted === true ? panic(cause) : ctx.use(failRun(run, cause));
-    });
-    if (run.before !== undefined) await removeDetached(run.cwd, run.before.root, ports);
-    const live = await attempt(() => {
-      checkSignal(signal);
-    });
-    if (live.kind !== 'ok') {
-      const reason = causeOf(live);
-      await attempt(async () => promised(recordAbort)(run, reason));
-      return panic(reason);
-    }
-    return finished.kind === 'ok' ? finished.value : panic(causeOf(finished));
+    const outcome = await ctx.use(upgradeOutcome(options, ports, context));
+    return outcome.exitCode;
   });

@@ -39,6 +39,8 @@ import { errorMessage } from '@better-effect/kernel/guards';
 
 export type CodemodFormat = 'project' | 'none';
 
+export const DEFAULT_CODEMOD_FORMAT: CodemodFormat = 'project';
+
 export interface CodemodOptions {
   readonly cwd: string;
   readonly files: readonly string[];
@@ -361,8 +363,9 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       fixToFixpoint(run, before, options.maxPasses ?? DEFAULT_MAX_PASSES),
     );
 
+    const format = options.format ?? DEFAULT_CODEMOD_FORMAT;
     const { formatter, formatError } = await ctx.use(
-      tidyChanged(cwd, [...run.changed], ports, (file, cause) => {
+      tidyChanged(cwd, [...run.changed], ports, format, (file, cause) => {
         failFile(run, file, cause);
       }),
     );

@@ -100,6 +100,10 @@ export function recordStart(run: Run, sha: string): void {
   run.startSha = sha;
 }
 
+export function recordFailure(run: Run, message: string): void {
+  run.failure ??= message;
+}
+
 export function recordCommitPending(run: Run): void {
   run.commit = 'pending';
 }

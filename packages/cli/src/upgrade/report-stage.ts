@@ -10,7 +10,8 @@ import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
 import type { MappingTable } from '../mapping-table.ts';
 import type { CheckResult, ProjectInfo, SiteDraft } from '../types.ts';
-import { buildReport, renderMarkdown } from '../report.ts';
+import { renderMarkdown } from '../report.ts';
+import type { buildReport } from '../report.ts';
 import { REPORT_DIR } from '../report-model.ts';
 import type { DependencyRecord, MappingRow, SiteInput } from '../report-model.ts';
 import { resolveSite } from '../report-sites.ts';
@@ -18,7 +19,7 @@ import type { DraftFate } from '../report-sites.ts';
 import { followSites } from '../site-positions.ts';
 import type { UpgradeStages } from '../upgrade.ts';
 import { sha256, textsOf } from './files.ts';
-import { CLI_VERSION, exitCodeOf, portableFor, wallNow } from './run.ts';
+import { CLI_VERSION, exitCodeOf, portableFor, recordFailure, wallNow } from './run.ts';
 import type { Run } from './run.ts';
 
 type Applied = Awaited<ReturnType<UpgradeStages['applyDependencies']>>;
@@ -205,7 +206,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
     const spansNote = await ctx.use(spansNoteOf(run, inputs));
     const portable = await ctx.use(portableFor(run));
     const dependencies = dependenciesOf(inputs.outcome, split, inputs.plan, added);
-    return buildReport({
+    return run.stages.buildReport({
       tool: { version: CLI_VERSION, mappingsHash: table.hash },
       startedAt: new Date(run.startedAt).toISOString(),
       finishedAt,
@@ -268,7 +269,10 @@ const writeReports = (run: Run, built: Parameters<UpgradeStages['writeReport']>[
 export const reportStage = (run: Run, inputs: ReportInputs): Op<ExitCode> =>
   op('reportStage')(async (ctx): Promise<ExitCode> => {
     const built = await ctx.use(buildRunReport(run, inputs));
-    if (built.problems.length > 0) run.results.push(ExitCode.INTERNAL);
+    if (built.problems.length > 0) {
+      recordFailure(run, built.problems.join('; '));
+      run.results.push(ExitCode.INTERNAL);
+    }
     const code = exitCodeOf(run.results.length === 0 ? [ExitCode.OK] : run.results);
     await ctx.use(writeReports(run, { ...built, exitCode: code }));
     return code;

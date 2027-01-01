@@ -9,7 +9,7 @@ Usage: better-effect <command> [options]
 
 Commands:
   upgrade   migrate Effect code to better-effect
-              [--only <glob>] [--no-bench] [--report-dir <dir>]
+              [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]
   check     verify a migrated tree
               [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]
 
@@ -19,7 +19,7 @@ Options:
 
 The upgrade command migrates Effect code and writes a migration report.
 
-Ctrl+C (SIGINT) or SIGTERM stops `upgrade` cleanly: it removes the temporary worktree and writes the abort record to `be-migration/upgrade.json`, or to `upgrade.json` in the folder of `--report-dir`. The process then exits with 130 for SIGINT and 143 for SIGTERM. A second SIGINT or SIGTERM ends the process at once, so the cleanup can stay incomplete.
+Ctrl+C (SIGINT) or SIGTERM stops a normal `upgrade` cleanly: it removes the temporary worktree and writes the abort record to `be-migration/upgrade.json`, or to `upgrade.json` in the folder of `--report-dir`. The process then exits with 130 for SIGINT and 143 for SIGTERM. A second SIGINT or SIGTERM ends the process at once, so the cleanup can stay incomplete. A `--plan` preview removes its temporary copy and writes nothing in the project.
 
 The check command verifies a migrated tree.
 
@@ -31,7 +31,7 @@ Run it in the root folder of the project. It rewrites the Effect code, installs 
 pnpm exec better-effect upgrade
 ```
 
-It starts only with a clean git tree, a `package.json`, a lockfile and a Node version that `engines.node` allows. Otherwise it stops with exit code 6 and changes no file.
+It starts only with a clean git tree, a `package.json`, a lockfile and a Node version that `engines.node` allows. Otherwise it stops with exit code 6 and changes no file. The clean-tree check does not apply to `--plan`, which includes uncommitted and untracked files.
 
 A project can bring its own package without a flag. When the migrated code imports `zod/mini` and the project already declares `zod`, for example at `^3.25.0`, `upgrade` keeps that range and adds no second copy. The report then has the mode `byo`, and its dependencies section has the line `Bring your own: validator zod ^3.25.0`.
 
@@ -71,6 +71,22 @@ Writes the report to this folder of the project. The default is `be-migration`. 
 
 ```sh
 pnpm exec better-effect upgrade --report-dir reports/migration
+```
+
+### `--plan`
+
+Prints the files, sites, groups, packages, generated paths and notes of an upgrade, and leaves the project unchanged. The preview runs the same stages on a temporary copy. It skips install, the benchmark, repair, check, format, polish and harness. It does not start a formatter, and it does not import an rslib config. A dirty tree, including untracked files, is included. Reports written on the copy stay out of the preview. When the copy would change `.gitignore`, a note says that upgrade leaves that file unchanged if a pattern already ignores `be-check.jsonl`.
+
+```sh
+pnpm exec better-effect upgrade --plan
+```
+
+### `--json`
+
+Prints that same preview as one JSON object. Use it only with `--plan`. The keys, in order, are `files`, `sites`, `groups`, `packages`, `generated` and `notes`.
+
+```sh
+pnpm exec better-effect upgrade --plan --json
 ```
 
 ## upgrade: the lines of the migration report
