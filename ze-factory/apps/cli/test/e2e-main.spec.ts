@@ -58,6 +58,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
           "const fs=require('node:fs');",
           'const args=process.argv.slice(2);',
           "fs.appendFileSync(process.env.CALL_LOG, args.join(' ')+'\\n');",
+          "if(args.includes('user')) console.log(process.env.TEST_LOGIN);",
           "if(args.includes('--paginate')) console.log('unknown:legacy\\tffffff\\tLegacy');",
         ].join('\n'),
         { mode: 0o755 },
@@ -73,14 +74,25 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
         config,
         readFileSync(CONFIG, 'utf8').replace('ai-sdlc/repository/config/labels.md', labels),
       );
-      const sync = await started(['--sync-labels'], { PATH: home, CALL_LOG: log }, config);
+      const denied = await started(
+        ['--sync-labels'],
+        { PATH: home, CALL_LOG: log, TEST_LOGIN: 'unrelated' },
+        config,
+      );
+      expect(denied.text).toContain('not a configured maintainer');
+      expect(denied.code).toBe(1);
+      const sync = await started(
+        ['--sync-labels'],
+        { PATH: home, CALL_LOG: log, TEST_LOGIN: 'valorkin' },
+        config,
+      );
       expect(sync.code).toBe(1);
       expect(sync.text).toContain('unknown unknown:legacy');
       const calls = readFileSync(log, 'utf8').trim().split('\n');
-      expect(calls).toHaveLength(4);
-      expect(calls[2]).toContain('POST');
-      expect(calls[2]).toContain('name=type:fix');
-      expect(calls[3]).toContain('--paginate');
+      expect(calls).toHaveLength(6);
+      expect(calls[4]).toContain('POST');
+      expect(calls[4]).toContain('name=type:fix');
+      expect(calls[5]).toContain('--paginate');
       expect(calls.join(' ')).not.toContain('DELETE');
     },
     E2E_TIMEOUT_MS,

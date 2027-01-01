@@ -59,7 +59,12 @@ function source(flags: Flags, runtime: MainRuntime) {
     if (catalog.length === 0)
       return ctx.fail(new ContributeExit({ code: 1, line: 'Missing or malformed label catalog' }));
     const endpoint = `repos/${repository}/labels`;
-    return { repository, catalog, endpoint };
+    return {
+      repository,
+      catalog,
+      endpoint,
+      maintainers: Object.values(config.github?.actsFor ?? {}),
+    };
   });
 }
 
@@ -69,7 +74,18 @@ export function syncLabels(
   apply: boolean,
 ): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('sync-labels')(async (ctx) => {
-    const { repository, catalog, endpoint } = await ctx.use(source(flags, runtime));
+    const { repository, catalog, endpoint, maintainers } = await ctx.use(source(flags, runtime));
+    if (apply) {
+      const login = (await ctx.use(request(['user', '--jq', '.login']))).trim();
+      if (!maintainers.includes(login))
+        return ctx.fail(
+          new ContributeExit({
+            code: 1,
+            line: `The GitHub CLI user ${login} is not a configured maintainer`,
+          }),
+        );
+      runtime.terminal.out(`Synchronizing ${repository} labels as ${login}`);
+    }
     const changes = await ctx.use(inventory(endpoint, catalog));
     for (const change of changes) {
       if (change.kind === 'unknown') {
@@ -82,7 +98,13 @@ export function syncLabels(
       const target =
         change.kind === 'create'
           ? ['-X', 'POST', endpoint, '-f', `name=${name}`]
-          : ['-X', 'PATCH', `${endpoint}/${encodeURIComponent(name)}`];
+          : [
+              '-X',
+              'PATCH',
+              `${endpoint}/${encodeURIComponent(change.previous)}`,
+              '-f',
+              `new_name=${name}`,
+            ];
       await ctx.use(
         request([...target, '-f', `color=${color}`, '-f', `description=${description}`]),
       );

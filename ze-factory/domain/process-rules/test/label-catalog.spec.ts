@@ -28,6 +28,18 @@ describe('repository label catalog', () => {
     ]);
     expect(workLabelProblems(LABEL_CATALOG, ['type:other'])).toContain('unknown type:other');
   });
+  it('updates case differences in place and retains the actual target name', () => {
+    const live = LABEL_CATALOG.map((row) =>
+      row.name === 'priority:P3' ? { ...row, name: 'priority:p3' } : row,
+    );
+    expect(labelDrift(LABEL_CATALOG, live)).toEqual([
+      {
+        kind: 'update',
+        previous: 'priority:p3',
+        label: LABEL_CATALOG.find((row) => row.name === 'priority:P3'),
+      },
+    ]);
+  });
   it('maps folder boundaries, supports multiple scopes and checks the planned files', () => {
     const files = [
       'packages/core/src/index.ts',

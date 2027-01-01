@@ -70,21 +70,26 @@ export function scopesOf(catalog: readonly LabelDefinition[], files: readonly st
 
 export type LabelChange =
   | { readonly kind: 'unknown'; readonly name: string }
-  | { readonly kind: 'create' | 'update'; readonly label: LabelDefinition };
+  | { readonly kind: 'update'; readonly previous: string; readonly label: LabelDefinition }
+  | { readonly kind: 'create'; readonly label: LabelDefinition };
 export function labelDrift(
   catalog: readonly LabelDefinition[],
   live: readonly RemoteLabel[],
 ): LabelChange[] {
-  const byName = new Map(live.map((label) => [label.name, label]));
+  const byName = new Map(live.map((label) => [label.name.toLowerCase(), label]));
   const changes: LabelChange[] = [];
   for (const label of catalog) {
-    const remote = byName.get(label.name);
+    const remote = byName.get(label.name.toLowerCase());
     if (remote === undefined) changes.push({ kind: 'create', label });
-    else if (remote.description !== label.description || remote.color.toLowerCase() !== label.color)
-      changes.push({ kind: 'update', label });
-    byName.delete(label.name);
+    else if (
+      remote.name !== label.name ||
+      remote.description !== label.description ||
+      remote.color.toLowerCase() !== label.color
+    )
+      changes.push({ kind: 'update', previous: remote.name, label });
+    byName.delete(label.name.toLowerCase());
   }
-  for (const name of byName.keys()) changes.push({ kind: 'unknown', name });
+  for (const { name } of byName.values()) changes.push({ kind: 'unknown', name });
   return changes;
 }
 
