@@ -1,0 +1,5 @@
+plan-base-check: no listed file changed on main since the plan base 22e65c1c.
+plan-measures: 2 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path tools/lint-fixtures/test/max-lines-scan.spec.ts is not on main
+- DL-191 is replaced by DL-291, which the plan does not name
+plan-readers: the plan lists every reader of 176 changed files.

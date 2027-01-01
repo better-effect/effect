@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T182012Z outcome=handed-off off-path=0 tokens=6553628 tokens-in=166512 tokens-cached=6363543 tokens-out=23573 cost=4.8044 price=2026-12-24 usage=reported issue=5967 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T18:20:25Z ended=2027-01-01T18:35:50Z agent-s=621 gates-s=0 heavy-wait-s=27 class=none gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md common-knowledge/pipeline/5w1h.md common-knowledge/pipeline/test-repair.md repository/knowledge/migration.md repository/knowledge/planning.md repository/knowledge/scope.md
+steps: claim-an-item:106,in-plan:819
+self-check: no worktree
+summary: Plan #5967 as a RED cleanup repair. Map 57 oversized domain suites to 167 specs and eight private test helpers, resolve 14 lint findings and update the runner guide's proof locations. Preserve all 2,041 tests. Estimated 1,743 counted additions. GREEN has no edits.

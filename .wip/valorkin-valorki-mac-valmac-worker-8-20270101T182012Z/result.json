@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T182012Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #5967 as a RED cleanup repair. Map 57 oversized domain suites to 167 specs and eight private test helpers, resolve 14 lint findings and update the runner guide's proof locations. Preserve all 2,041 tests. Estimated 1,743 counted additions. GREEN has no edits.",
+  "verification": "Read #5967, its dependency snapshot, the linked issues, the source registrations, fixture definitions, project configs, reader references and applicable decision rows. inputs/plan-base-check.txt exited 1 solely for missing Base, now set to 22e65c1c7274f62778f5c18d8f600d809a1d7008. Initial changed-lint skipped. Director r1-1 tools:changed-lint exited 1 on 57 files with 14 findings in seven files, all allocated. r1-2 restricted #1805 probe failed as expected with 57 max-lines diagnostics. Original passes by director test report: r1-3 449, r1-4 377, r1-5 359, r1-6 275, r1-7 327, r1-8 254. Total 2,041 passed, zero failures, skips or todos. Eleven Markdown lists truncate names at 50, so AC2 calls for full JSON inventories. Both pending decision searches were empty. The plan maps all 2,041 cases by source order, requires the AC1 probe on 175 TypeScript paths and AC3 full checks. No split patch was submitted or tested. Both bodies are under 65,536 bytes.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
