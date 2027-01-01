@@ -142,6 +142,7 @@ import { MainOptions } from '@better-effect/core';
 import { MainSignal } from '@better-effect/core';
 import { map } from '@better-effect/core';
 import { mapError } from '@better-effect/core';
+import { markTraceId } from '@better-effect/core';
 import { MemberOf } from '@better-effect/core';
 import { NamedError } from '@better-effect/core';
 import { NamedErrorConstructor } from '@better-effect/core';
@@ -304,6 +305,8 @@ export { MainSignal }
 export { map }
 
 export { mapError }
+
+export { markTraceId }
 
 export { MemberOf }
 
@@ -503,6 +506,9 @@ import { Decoder } from '@better-effect/schema';
 import { encode } from '@better-effect/schema';
 import { encodeJSON } from '@better-effect/schema';
 import { Encoder } from '@better-effect/schema';
+import { FailureCase } from '@better-effect/schema';
+import { FailureSchema } from '@better-effect/schema';
+import { failureSchema } from '@better-effect/schema';
 import { formatIssues } from '@better-effect/schema';
 import { FormatIssuesOptions } from '@better-effect/schema';
 import { InferInput } from '@better-effect/schema';
@@ -519,6 +525,7 @@ import { StandardJSONSchemaOptions } from '@better-effect/schema';
 import { StandardPathSegment } from '@better-effect/schema';
 import { StandardResult } from '@better-effect/schema';
 import { StandardSchema } from '@better-effect/schema';
+import { WireErrorClass } from '@better-effect/schema';
 
 export { codec }
 
@@ -533,6 +540,12 @@ export { encode }
 export { encodeJSON }
 
 export { Encoder }
+
+export { FailureCase }
+
+export { FailureSchema }
+
+export { failureSchema }
 
 export { formatIssues }
 
@@ -565,6 +578,8 @@ export { StandardPathSegment }
 export { StandardResult }
 
 export { StandardSchema }
+
+export { WireErrorClass }
 
 // (No @packageDocumentation comment for this package)
 
