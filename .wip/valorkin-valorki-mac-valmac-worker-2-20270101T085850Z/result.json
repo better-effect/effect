@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T085850Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 2 answers the one critical finding: the WP-08 project scan leaves out only the project files that .nxignore ignores, as Nx does. The selection by workspace packages is removed. Test repair in one spec file with two RED commits and no GREEN file.",
+  "verification": "Read: the issue, the round 1 verdict, website-project.spec.ts, .nxignore and the project-json plugin of Nx on c646fe17ea138d21590d00a1a6b18d67e1a55ae5. inputs/plan-base-check.txt: exit 0, no listed file changed on main. AC1 and AC2: inputs/test-report-r1.md (commit 1) has 11 tests with 1 failed, only WP-10, and WP-11 passes; inputs/test-report-r1-3.md (repair) has 11 tests with 0 failed. AC3: inputs/test-report-r1-2.md (repair with real project files at three kept and two ignored fixture paths) has 11 tests with 0 failed, so WP-08 agrees with the real Nx output. AC4: WP-01 to WP-09 pass in the same runs. AC5, as far as measured: in inputs/target-runs, typecheck exits 0 on commit 1 (r1-4) and on the repair (r1-5), lint exits 0 (r1-6), changed-lint has 0 findings in 1 file (r1-7), and tools-repo-checks:test passes 1037 tests in 140 files (r1-8). Not run: the full check of the PR, and lint on commit 1 alone.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/ac-reword.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/worktree.md",
+        "missing": "whether the patch of a request can name a file of the run folder: only inputs/plan-proof.patch can, as ze-factory/domain/work-order/src/plan-proof.ts shows"
+      }
+    ]
+  }
+}
