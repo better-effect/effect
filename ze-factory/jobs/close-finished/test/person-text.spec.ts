@@ -114,6 +114,8 @@ describe('person text: unit tests generated from this BDD description: Given the
       "Don't close it.",
       'Close it when the owner says so, not now.',
       'Wait with the close.',
+      'Please close\nthis issue by\nhand.',
+      'Close this by  hand.',
       'The person who started CI closes it.',
       '- a point\n- Hold the issue open',
     ];
@@ -196,7 +198,8 @@ describe('person text: unit tests generated from this BDD description: Given the
     const body = (text: string) => `The sweep closes it when the check says "happened".\n\n${text}`;
     for (const form of Object.values(HIDING_FORMS)) {
       expect(leavesCloseToSweep(body(form('The owner looks at it first.')))).toBe(false);
-      expect(leavesCloseToSweep(body(form('Close it, owner or not, after Friday.')))).toBe(false);
+      expect(leavesCloseToSweep(body(form('Close it when the release is out.')))).toBe(false);
+      expect(leavesCloseToSweep(body(form('The team closes it.')))).toBe(false);
     }
     for (const text of ['Close it when the release is out.', 'The team closes it.']) {
       for (const hidden of [`\`\`\`\n${text}\n\`\`\``, `<!-- ${text} -->`, `> ${text}`]) {
@@ -215,6 +218,20 @@ describe('person text: unit tests generated from this BDD description: Given the
     expect(speaksOfClose('Close it after #5.', [])).toBe(true);
     expect(speaksOfClose('Leave it open.', known)).toBe(true);
     expect(speaksOfClose('The owner accepted the map of this track (DL-578).', known)).toBe(false);
+  });
+
+  it('requires a current trusted approval at the original URL', () => {
+    expect(holdOf([], verdict)).toBe('text');
+    expect(holdOf([{ ...verdict, trusted: false }], verdict)).toBe('text');
+    expect(holdOf([{ ...verdict, body: 'VERDICT: CHANGES_REQUESTED' }], verdict)).toBe('text');
+  });
+
+  it('requires the heading for short authorization and preserves wait instructions', () => {
+    const exact = 'The sweep closes it when the check says "true".';
+    expect(leavesCloseToSweep('The sweep, when the check prints "true".')).toBe(false);
+    expect(leavesCloseToSweep(`${exact} Please wait: approval coming.`)).toBe(false);
+    expect(leavesCloseToSweep(`${exact} A person can also close it too.`)).toBe(false);
+    expect(saysKeepOpen('Please wait: close tomorrow.')).toBe(true);
   });
 
   it('[CFQ-15] [regression] a text with a time that does not parse holds (invalid)', () => {

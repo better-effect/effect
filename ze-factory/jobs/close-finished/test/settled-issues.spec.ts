@@ -201,6 +201,15 @@ describe('settled issues: unit tests generated from this BDD description: Given 
     expect(settledCloseOf(unneeded({ body: '', comments: [marker, verdict()] }))).toBeUndefined();
   });
 
+  it('keeps conditional conclusions open through line wraps and spaces', () => {
+    for (const suffix of ['\nuntil #12 lands', '  for step 1', '\twhen this lands']) {
+      const body = `Conclusion: not needed${suffix}`;
+      expect(settledCloseOf(unneeded({ body }))).toBeUndefined();
+      const marker = { ...planned, body: `${planned.body}\n\n${body}` };
+      expect(settledCloseOf(unneeded({ body: '', comments: [marker, verdict()] }))).toBeUndefined();
+    }
+  });
+
   it('[CFX-14] a body that says who closes the issue or that it stays open holds it, also in a code block (invalid)', () => {
     for (const text of [
       'Only the owner closes this issue.',

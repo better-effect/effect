@@ -1,7 +1,8 @@
 export const ONLY_THE_OWNER = 'Only the owner closes this issue.';
 
 const lines = (...parts: readonly string[]): string => parts.join('\n');
-const inTwo = (text: string, joint: string): string => text.replace('owner ', `owner${joint}`);
+const inTwo = (text: string, joint: string): string =>
+  text.replace(/(owner|team|Close) /u, `$1${joint}`);
 
 export const HIDING_FORMS: Readonly<Record<string, (text: string) => string>> = Object.freeze({
   'a code block on the line of a list item': (text) => lines('- ```', '  code', '  ```', '', text),
@@ -36,6 +37,6 @@ export const HIDING_FORMS: Readonly<Record<string, (text: string) => string>> = 
   'underscores as emphasis': (text) => text.replace('closes', '_closes_'),
   'emphasis inside a word': (text) => text.replace('closes', '**clo**ses'),
   'an abbreviation in the sentence': (text) => inTwo(text, ', i.e. Valorkin, '),
-  'a heading with its answer': () => lines('## Who closes it', '', 'Only the owner.'),
-  'a colon with its list': () => lines('Only the owner does this:', '', '- close this issue'),
+  'a heading with its answer': (text) => lines('## Who closes it', '', text),
+  'a colon with its list': (text) => lines('One instruction:', '', `- ${text}`),
 });
