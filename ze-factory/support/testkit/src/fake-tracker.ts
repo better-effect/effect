@@ -1,7 +1,7 @@
 import { err, ok } from '@better-effect/kernel';
 import type { Clock, OpResult } from '@better-effect/kernel';
+import type { Blocker } from '@better-effect/tools-pick';
 import type {
-  DatedBlocker,
   GroupRun,
   IssueSnapshot,
   PullSnapshot,
@@ -40,7 +40,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   );
   const comments = new Map<number, TrackerComment[]>();
   for (const [n, list] of Object.entries(seed.comments ?? {})) comments.set(Number(n), [...list]);
-  const blockers = new Map<number, DatedBlocker[]>();
+  const blockers = new Map<number, Blocker[]>();
   for (const [n, list] of Object.entries(seed.blockers ?? {})) blockers.set(Number(n), [...list]);
   const book = pullLabelBook(seed.pullLabels);
   const refs = refBook(seed.refs ?? []);
