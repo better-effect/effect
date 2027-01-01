@@ -1,102 +1,29 @@
 import assert from 'node:assert/strict';
 import { rules } from '../../src/rules/index.ts';
 import { runRuleCases } from '../harness.ts';
-import type { InvalidCase, ValidCase } from '../harness.ts';
+import type { InvalidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
-
-const IMPORTS = "import { Effect, Request, RequestResolver } from 'effect';";
-const BATCH_IMPORT = "import { batch } from '@better-effect/cache';";
-const LIST = 'requests: ReadonlyArray<GetUser>';
-const COMPLETE = 'Request.completeEffect(request, load(request.id))';
-const EACH = `Effect.forEach(requests, (request) => ${COMPLETE})`;
-const LOADER = `(${LIST}) => ${EACH}`;
-const MADE = `RequestResolver.makeBatched(${LOADER})`;
-const USERS = `const Users = ${MADE};`;
-const GET_USER = 'export const getUser = (id: string) => Effect.request({ id }, Users);';
-
-const lines = (...rows: string[]): string => rows.join('\n');
-const file = (...rows: string[]): string => lines(IMPORTS, ...rows);
-
-interface Written {
-  readonly type?: string;
-  readonly value?: string;
-  readonly concurrency?: string;
-  readonly options?: string;
-  readonly batch?: string;
-  readonly run?: string;
-}
-
-function emitted({
-  type = 'GetUser',
-  value = 'load(request.id)',
-  concurrency = '1',
-  options = '',
-  batch = 'batch',
-  run = 'run',
-}: Written = {}): string {
-  const all = `allSettled(requests.map((request) => ${value}), { concurrency: ${concurrency} })`;
-  return `${batch}((requests: readonly ${type}[], context) => ${run}(${all}, {}, context)${options})`;
-}
-
-const resolverOf = (loader: string): string =>
-  `const Users = RequestResolver.makeBatched(${loader});`;
-
-const completing = (value: string): string =>
-  resolverOf(`(${LIST}) => Effect.forEach(requests, (request) => ${value})`);
-
-const generating = (...statements: string[]): string =>
-  resolverOf(`(${LIST}) => Effect.gen(function* () { ${statements.join(' ')} })`);
-
-const rewritten = (name: string, code: string, output: string, count = 1): InvalidCase => ({
-  name,
-  code,
-  errors: Array.from({ length: count }, () => report('autoBatch')),
-  output,
-});
-
-const simple = (name: string, source: string, written: Written = {}): InvalidCase =>
-  rewritten(name, file(`const Users = ${source};`), file(`const Users = ${emitted(written)};`));
-
-const reported = (name: string, code: string, count = 1): InvalidCase => ({
-  name,
-  code,
-  errors: Array.from({ length: count }, () => report('fallbackResolver')),
-  output: null,
-});
-
-const unknownRequest = (name: string, code: string): InvalidCase => ({
-  name,
-  code,
-  errors: [report('fallbackRequestCall')],
-  output: null,
-});
-
-const valid: ValidCase[] = [
-  {
-    name: '[MRS-22] [regression] another constructor is left to migrate-imports',
-    code: file('const Users = RequestResolver.make(load);'),
-  },
-  {
-    name: '[MRS-50] [regression] a RequestResolver of another module is left alone',
-    code: lines(
-      "import { RequestResolver } from './resolvers.ts';",
-      'const Users = RequestResolver.makeBatched(load);',
-    ),
-  },
-  {
-    name: '[MRS-51] [regression] a nested var that hides the import is left alone',
-    code: file(
-      'function open() { var RequestResolver = local; RequestResolver.makeBatched(load); }',
-    ),
-  },
-  {
-    name: '[MRS-52] [regression] the words in a string and in a comment are left alone',
-    code: file(
-      "const text = 'RequestResolver.makeBatched(load)';",
-      '/* Effect.request({ id }, Users) */',
-    ),
-  },
-];
+import {
+  BATCH_IMPORT,
+  LIST,
+  COMPLETE,
+  EACH,
+  LOADER,
+  MADE,
+  USERS,
+  GET_USER,
+  lines,
+  file,
+  emitted,
+  resolverOf,
+  completing,
+  generating,
+  rewritten,
+  simple,
+  reported,
+  unknownRequest,
+  valid,
+} from '../support/cache-resolver-inputs.ts';
 
 const rewrites: InvalidCase[] = [
   simple('[MRS-01] a completion for each key becomes a batch loader with no options', MADE),
