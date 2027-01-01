@@ -128,12 +128,12 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     return Promise.resolve(2);
   }
   const done = settleSync(() => execute(args, cwd));
-  if (done.kind === 'ok') return Promise.resolve(done.value);
-  if (done.defect instanceof VocabularyError) {
+  if (done.kind !== 'ok') {
+    if (!(done.defect instanceof VocabularyError)) return panic(done.defect);
     console.error(done.defect.message);
     return Promise.resolve(2);
   }
-  return panic(done.defect);
+  return Promise.resolve(done.value);
 }
 
 if (argv[1] === import.meta.filename) {
