@@ -240,29 +240,30 @@ function generatedOf(generated: MigrationReport['generated']): PlanOutput['gener
   return policies === undefined ? paths : { ...paths, policies };
 }
 
-function countsOf(
+function plainCounts(
   source: unknown,
-  fields: readonly string[],
+  entries: (record: Readonly<Record<string, unknown>>) => Iterable<readonly [string, unknown]>,
 ): Readonly<Record<string, number>> | undefined {
   if (!isRecord(source)) return undefined;
   const counts: Record<string, number> = {};
-  for (const field of fields) {
-    const raw = source[field];
-    if (!isNonNegativeSafeInteger(raw)) return undefined;
-    const value = raw;
-    counts[field] = value;
-  }
-  return counts;
-}
-
-function groupCountsOf(source: unknown): Readonly<Record<string, number>> | undefined {
-  if (!isRecord(source)) return undefined;
-  const counts: Record<string, number> = {};
-  for (const [field, raw] of Object.entries(source)) {
+  for (const [field, raw] of entries(source)) {
     if (!isNonNegativeSafeInteger(raw)) return undefined;
     counts[field] = raw;
   }
   return counts;
+}
+
+function countsOf(
+  source: unknown,
+  fields: readonly string[],
+): Readonly<Record<string, number>> | undefined {
+  return plainCounts(source, (record) =>
+    fields.map((field): readonly [string, unknown] => [field, record[field]]),
+  );
+}
+
+function groupCountsOf(source: unknown): Readonly<Record<string, number>> | undefined {
+  return plainCounts(source, (record) => Object.entries(record));
 }
 
 function outputOf(
