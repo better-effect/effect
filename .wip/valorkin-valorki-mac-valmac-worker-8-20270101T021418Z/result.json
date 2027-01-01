@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20270101T021418Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 7 requests changes for one AC6 bug. Both hosts lose named kit/core fixes and suggestions in no-unwrap-as-throw and report an unexported kit/kernel import. Round 6 findings are addressed.",
+  "verification": "Read issue #376, prior verdicts and replies, PR #3868 at 68e223fc, the frozen specs, export-calls.ts, panic-call.ts, kit exports, import selectors, deps.ts, generator and gate reports. inputs/plan-base-check.txt exited 0 with no listed file changed. inputs/plan-proof.patch matches the three RED blocks and steps 4–5. inputs/plan-proof.md at 84e5e9af reports lint kit 66/66, CLI kit 22/23, deps 20/20, init 24/24, pool 23/23, migrate-imports 80/80, release checks 30/30 each, parity 15/15.\nAC1 Default migration writes kit subpaths without the root, KI-376-2 and parity passed.\nAC2 Explicit packages writes standalone schedule, KI-02 passed.\nAC3 Contributors expect every gate green. Open. CI 53061831230 failed CLI, jscpd and changed-lint. inputs/changed-lint.txt exited 1, one finding in 40 files covered by step 3.\nAC4 Existing file style survives additions, mixed files use configuration. New KI and IK style cases passed.\nAC5 Generated subpaths resolve in kit/package.json, KI-05 and IK-01 passed.\nAC6 Kit and standalone fixes should agree. inputs/test-report-r1.md and inputs/test-runs/r1-1-no-unwrap-as-throw.spec.ts.log at 7aea2dbf exited 1, 102/116 passed. Seven new probes failed on each host. Named fixes and suggestions were missing and kit/kernel produced a false report. Proposed fix not run. IK-08 failed in the saved proof without generator step 1 and passed in round 6 with it.\nAC7 Mixed upgrades add kit and standalone packages, IK-03 and IK-376-13/14 passed.\nAC8 Explicit packages callers retain output, KI-02 and IK-02/09 passed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/findings.md"
+    ],
+    "offPath": []
+  }
+}
