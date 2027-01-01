@@ -83,6 +83,27 @@ function isMemberOf(member: NodeRecord | undefined, object: NodeRecord): member 
   return member?.['type'] === 'MemberExpression' && member['object'] === object;
 }
 
+function modifierApplication(
+  sourceCode: SourceCode,
+  current: NodeRecord,
+  modifier: Modifier,
+  form: string,
+):
+  | {
+      readonly current: NodeRecord;
+      readonly suffix: string;
+      readonly kept: readonly [number, number][];
+    }
+  | Finding {
+  const suffix = `.${modifier.written}`;
+  if (!modifier.called) return { current, suffix, kept: [] };
+  if (sourceCode.getTokenAfter(asNode(current))?.value === ')') return { node: current, form };
+  const applied = parentOf(current);
+  if (!isCallOf(applied, current)) return { node: current, form };
+  const range: [number, number] = [rangeOf(current)[1], rangeOf(applied)[1]];
+  return { current: applied, suffix: suffix + sliceOf(sourceCode, ...range), kept: [range] };
+}
+
 function testCallOf(sourceCode: SourceCode, base: string, member: NodeRecord): TestCall | Finding {
   let current = member;
   let suffix = '';
@@ -95,17 +116,11 @@ function testCallOf(sourceCode: SourceCode, base: string, member: NodeRecord): T
     const form = name === undefined ? base : `${base}.${name}`;
     if (modifier === undefined) return { node: parent, form };
     each ||= name === 'each';
-    suffix += `.${modifier.written}`;
-    current = parent;
-    if (modifier.called) {
-      if (sourceCode.getTokenAfter(asNode(current))?.value === ')') return { node: current, form };
-      const applied = parentOf(current);
-      if (!isCallOf(applied, current)) return { node: current, form };
-      const range: [number, number] = [rangeOf(current)[1], rangeOf(applied)[1]];
-      kept.push(range);
-      suffix += sliceOf(sourceCode, ...range);
-      current = applied;
-    }
+    const application = modifierApplication(sourceCode, parent, modifier, form);
+    if ('node' in application) return application;
+    suffix += application.suffix;
+    kept.push(...application.kept);
+    current = application.current;
     parent = parentOf(current);
   }
   const form = each ? `${base}.each` : base;
