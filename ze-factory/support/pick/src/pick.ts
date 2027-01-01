@@ -10,7 +10,8 @@ import type { DecideQuorum } from './decide-rule.ts';
 import { vendorOf } from './vendors.ts';
 import type { VendorRule } from './vendors.ts';
 import type { Board, Pick, Sources, Worker } from './model.ts';
-import { DEFAULT_REPOSITORY, PICK_DETAILS, trackerSources } from './tracker.ts';
+import { DEFAULT_REPOSITORY } from './tracker-rows.ts';
+import { PICK_DETAILS, trackerSources } from './tracker.ts';
 
 export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
@@ -158,7 +159,7 @@ function readBoard(
   options: Options,
 ): Op<{ readonly board: Board } | { readonly failure: GhFailure }> {
   return orElse(
-    map(sources.board(options.repository, options.fresh === true), (board) => ({ board })),
+    map(sources.board(options.repository, true), (board) => ({ board })),
     (failure) => op('board-unreadable')(async () => Promise.resolve({ failure })),
   );
 }

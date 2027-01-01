@@ -159,13 +159,8 @@ export {
 } from './pick.ts';
 export type { Options, Outcome } from './pick.ts';
 export type { DetailsOptions } from './tracker.ts';
-export {
-  boardClaimsKey,
-  DEFAULT_REPOSITORY,
-  loadBoard,
-  trackerDetails,
-  trackerSources,
-} from './tracker.ts';
+export { boardClaimsKey, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
+export { DEFAULT_REPOSITORY } from './tracker-rows.ts';
 
 export {
   GH_RATE_LIMIT_DELAY,

@@ -17,7 +17,7 @@ import { conflictedAmong } from './choose-warm.ts';
 import { newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
-const VERDICT_STATES: readonly string[] = Object.freeze([
+export const VERDICT_STATES: readonly string[] = Object.freeze([
   'plan-review',
   'red-review',
   'code-review',
@@ -25,6 +25,19 @@ const VERDICT_STATES: readonly string[] = Object.freeze([
 
 export function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
+}
+
+export function contributed(state: string, markers: readonly Marker[], worker: Worker): boolean {
+  if (!VERDICT_STATES.includes(state)) return false;
+  const author = AUTHOR_MARKERS.get(state);
+  if (author === undefined) return false;
+  return markers.some(
+    (marker) =>
+      (marker.word === author[0] && sameWorker(marker.fields.get(author[1]), worker)) ||
+      (state === 'red-review' &&
+        marker.word === 'DISPUTE ACCEPTED' &&
+        sameWorker(marker.fields.get('worker'), worker)),
+  );
 }
 
 export function reviewedBefore(
@@ -58,7 +71,12 @@ export function reviewReason(
   const author = AUTHOR_MARKERS.get(state);
   if (author === undefined) return undefined;
   const ready = newest(markers, author[0]);
-  if (sameWorker(ready?.fields.get(author[1]), worker)) return 'Worker authored this change';
+  if (
+    state === 'merge'
+      ? sameWorker(ready?.fields.get(author[1]), worker)
+      : contributed(state, markers, worker)
+  )
+    return 'Worker authored this change';
   const waived =
     worker.sameVendorReviewer === true ||
     (worker.sameVendorAllowed === true && VERDICT_STATES.includes(state));
