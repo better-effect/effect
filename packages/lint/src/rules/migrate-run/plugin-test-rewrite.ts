@@ -156,7 +156,10 @@ function movedOptions(
 ): NodeRecord | 'stays' | 'manual' {
   if (limit === undefined || isNumber(limit)) return 'stays';
   if (limit['type'] !== 'ObjectExpression') return 'manual';
-  return sourceCode.getTokenAfter(asNode(body))?.value === ',' ? limit : 'manual';
+  return sourceCode.getTokenAfter(asNode(body))?.value === ',' &&
+    sourceCode.getTokenBefore(asNode(limit))?.value !== '('
+    ? limit
+    : 'manual';
 }
 
 function dropsComment(sourceCode: SourceCode, callee: NodeRecord, test: TestCall): boolean {

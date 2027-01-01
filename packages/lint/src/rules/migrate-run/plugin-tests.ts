@@ -98,6 +98,7 @@ function testCallOf(sourceCode: SourceCode, base: string, member: NodeRecord): T
     suffix += `.${modifier.written}`;
     current = parent;
     if (modifier.called) {
+      if (sourceCode.getTokenAfter(asNode(current))?.value === ')') return { node: current, form };
       const applied = parentOf(current);
       if (!isCallOf(applied, current)) return { node: current, form };
       const range: [number, number] = [rangeOf(current)[1], rangeOf(applied)[1]];
