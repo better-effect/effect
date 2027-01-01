@@ -14,6 +14,7 @@ import { logTemplate } from './templates/log.ts';
 import { mainTemplate } from './templates/main.ts';
 import { policiesImportOf, policiesTemplate } from './templates/policies.ts';
 import { sqlTemplate } from './templates/sql.ts';
+import { transactionGuardTemplate } from './templates/transaction-guard.ts';
 import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
 import { hashRingTemplate } from './templates/hash-ring.ts';
@@ -62,6 +63,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
   'airlocks/sqlite.ts': Object.freeze(sqlTemplate('sqlite')),
   'airlocks/mssql.ts': Object.freeze(sqlTemplate('mssql')),
+  'airlocks/transaction-guard.ts': transactionGuardTemplate,
   'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
   'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
   'airlocks/fs.ts': fsTemplate,

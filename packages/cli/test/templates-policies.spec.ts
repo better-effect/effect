@@ -9,7 +9,7 @@ import { generateModules, TEMPLATES } from '../src/generate.ts';
 import { valueOfOp } from './support/op-value.ts';
 import { FAKES } from './support/templates-transaction-fakes.ts';
 import { PROBE as TRANSACTION_PROBE } from './support/templates-transaction-probe.ts';
-import { printed, textOf } from './support/templates-transaction-fixture.ts';
+import { guardText, printed, textOf } from './support/templates-transaction-fixture.ts';
 import { tscPath } from './support/templates-sql-cases.ts';
 import {
   cleanupProjects,
@@ -198,6 +198,7 @@ async function transactionResults(
     'probe.mjs': TRANSACTION_PROBE,
     'airlocks/kysely.ts': textOf('kysely'),
     'airlocks/drizzle.ts': textOf('drizzle'),
+    'airlocks/transaction-guard.ts': guardText(),
     'airlocks/sql-failures.ts': TEMPLATES['airlocks/sql-failures.ts'].text({
       importStyle: 'packages',
       extension: '.ts',
