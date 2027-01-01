@@ -1,0 +1,98 @@
+import { createHash } from 'node:crypto';
+import { ok } from '@better-effect/kernel';
+import { polishJob } from '../src/job.ts';
+import { world, threeNotes } from './support/world.ts';
+import { describe, it, expect } from '@rstest/core';
+import { recommendations } from '../src/learning.ts';
+import { comment } from './support/notes.ts';
+
+describe('polish learning handoff', () => {
+  const since = '2026-12-01T00:00:00Z';
+  const until = '2026-12-02T00:00:00Z';
+  const revision = 'a'.repeat(64);
+  const key = 'b'.repeat(64);
+  const span = `${revision} ${since} ${until} ${key}`;
+  const start = comment(`LEARNING WINDOW ${span}\nThreads 3 4`, { id: 100 });
+  const report = comment(
+    `LEARNING REPORT ${key}\nEvidence: independent comparisons\nRecommend: clarify the question`,
+    { id: 101 },
+  );
+  const end = comment(`LEARNING COVERAGE ${span} report=101`, { id: 102 });
+  const receipt = comment(`POLISH LEARNING ${key} report=101 pr=#44`, { id: 103 });
+  const now = Date.parse('2026-12-21T00:00:00Z');
+  const read = (...notes: (typeof report)[]) => recommendations(notes, revision, since, now);
+  it('retries an interrupted handoff until the exact trusted receipt appears', () => {
+    const notes = [end, report, start];
+    expect(read(...notes)).toHaveLength(1);
+    expect(read(...notes)[0]).toHaveProperty('kind', 'note');
+    expect(JSON.stringify(read(...notes))).toContain(report.url);
+    expect(read(...notes, { ...receipt, trusted: false })).toHaveLength(1);
+    expect(read(...notes, { ...receipt, id: 90 })).toHaveLength(1);
+    expect(read(...notes, { ...receipt, body: receipt.body.replace('101', '99') })).toHaveLength(1);
+    expect(read(...notes, receipt)).toEqual([]);
+    expect(
+      read(...notes, { ...receipt, body: receipt.body.replace('pr=#44', 'deferred=regression') }),
+    ).toEqual([]);
+  });
+  it('ignores stale wording, incomplete coverage, untrusted reports and quoted examples', () => {
+    expect(recommendations([start, report, end], key, since, now)).toEqual([]);
+    expect(read(start, report)).toEqual([]);
+    expect(read(start, { ...report, trusted: false }, end)).toEqual([]);
+    expect(
+      read(start, { ...report, body: report.body.replace('Recommend:', '~~~\nRecommend:') }, end),
+    ).toEqual([]);
+    expect(
+      read(start, { ...report, body: report.body.replace('Evidence:', 'Excluded:') }, end),
+    ).toEqual([]);
+  });
+
+  it('can send a recommendation alone or beside TRACE without mixing the sources', async () => {
+    const options = { since, tracking: 91, prompts: ['plan.md'] };
+    const actual = createHash('sha256')
+      .update(JSON.stringify([since, options.prompts, ['words']]))
+      .digest('hex');
+    const notes = [start, report, end].map((c) => ({
+      ...c,
+      body: c.body.replace(revision, actual),
+    }));
+    for (const trace of [false, true]) {
+      const at = world({
+        notes: trace ? threeNotes('tasks/a.md') : [],
+        files: ['ai-sdlc/tasks/a.md'],
+      });
+      const { ports, pass } = at.kit;
+      const setup = {
+        ...ports.setup,
+        config: { ...ports.setup.config, jobOptions: { 'review-learning': options } },
+      };
+      const result = await polishJob.prepare(
+        {
+          ...ports,
+          setup,
+          git: {
+            ...ports.git,
+            showFile: (ref, path) =>
+              path.endsWith('/plan.md')
+                ? async () => Promise.resolve(ok('words'))
+                : ports.git.showFile(ref, path),
+          },
+          tracker: {
+            ...ports.tracker,
+            comments: (n, from) =>
+              n === 91 ? async () => Promise.resolve(ok(notes)) : ports.tracker.comments(n, from),
+          },
+        },
+        pass,
+      )({});
+      const handoff = { kind: 'note' };
+      expect(JSON.stringify(result)).toContain(report.url);
+      expect(result).toMatchObject({
+        kind: 'ok',
+        value: {
+          kind: 'ask-model',
+          inputs: trace ? [{ kind: 'file', name: 'pages.json' }, handoff] : [handoff],
+        },
+      });
+    }
+  });
+});

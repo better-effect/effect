@@ -1,5 +1,5 @@
 import { inWindow, earlierOrders } from '../src/selection.ts';
-import { windowOf } from '../src/windows.ts';
+import { learningWindowOf as windowOf } from '@better-effect/zf-process-rules';
 import { describe, it, expect } from '@rstest/core';
 import type { TrackerComment } from '@better-effect/zf-model';
 import { isoOf } from '@better-effect/zf-model';

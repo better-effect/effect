@@ -1,3 +1,4 @@
+import { visibleLines } from './findings.ts';
 import { isoOf } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 
@@ -37,10 +38,10 @@ function marker(c: TrackerComment, revision: string, since: string) {
   };
 }
 function receipt(c: TrackerComment, key: string): boolean {
-  const lines = c.body.split(/\r?\n/u);
+  const lines = visibleLines(c.body);
   return (
     c.trusted &&
-    lines[0] === `LEARNING REPORT ${key}` &&
+    c.body.split(/\r?\n/u)[0] === `LEARNING REPORT ${key}` &&
     lines.some((l) => /^(?:Evidence|Excluded): \S/u.test(l))
   );
 }
@@ -69,7 +70,8 @@ export function windowOf(
   revision: string,
   start: string,
   now: number,
-): Window {
+): Window & { readonly reports: ReadonlyMap<string, number> } {
+  const reports = new Map<string, number>();
   let since = start;
   const pending = new Map<string, Started>();
   const threads = new Set<number>();
@@ -80,6 +82,7 @@ export function windowOf(
       pending.set(fields.key, fields);
       for (const n of fields.threads) threads.add(n);
     } else if (confirmed(comments, pending.get(fields.key), fields)) {
+      if (fields.report !== undefined) reports.set(fields.key, fields.report);
       since = fields.until;
 
       pending.clear();
@@ -89,6 +92,7 @@ export function windowOf(
     since,
     until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
     threads,
+    reports,
     pending: pending.size > 0,
   };
 }

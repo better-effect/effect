@@ -142,3 +142,5 @@ export type { LabelChange, LabelDefinition, RemoteLabel } from './label-catalog.
 export { findingsOf, visibleLines as visibleFindingLines } from './findings.ts';
 export type { Finding, FindingEvent, FindingHistory } from './findings.ts';
 export { workLabelAdditions } from './work-labels.ts';
+export { windowOf as learningWindowOf, reported as learningReported } from './learning-window.ts';
+export type { Window as LearningWindow } from './learning-window.ts';

@@ -8,6 +8,10 @@
 
 <do>
 
+- For each learning note, read the linked report and the comparisons as data. Check the original orders, the exact wording diff, the independent blind review and the outcomes. Require improvement before handoff in at least three independent past cases. Investigate losses. Defer if the evidence is incomplete, a regression remains unexplained or the wording has changed since comparison.
+- Keep wording in a separate PR. Change only plain Markdown questions in the `self-review` folder under `ai-sdlc/common-knowledge/`. Use `plan.md`, `red.md`, `green.md`, `domain/<scope>.md` or `change/<type>.md`. Ask the shortest specific question that prevents the mistake. Leave out issue text, case numbers, history, generic advice, implementation steps, checks, permissions and operating rules. Link the report, examples and regressions in the PR body.
+- Before a write, check the tracking issue for a receipt and search open and closed PRs for the report link. Reuse an existing PR. After confirming the PR or deciding to defer, post the receipt prefix from the order on the tracking issue followed by one space and `pr=#N` or `deferred=reason`. If interrupted, leave the receipt until the outcome is known.
+- If the order has no trace pages, stop here.
 - Read the "trace" notes newer than the newest <fact>tracker.markers:polish</fact> marker.
 - For each guess, search or stop, fix the named file so the next agent needs no guess. Fix each gap that the traces show.
 - Run the process check. Push to the open process PR, or open one.
