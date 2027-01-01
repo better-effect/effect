@@ -1,0 +1,139 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-01T20:10:32.235Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5658/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 46,
+    "failedTests": 2,
+    "passedTests": 44,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 938,
+    "build": 107,
+    "tests": 831
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/rules/no-generic-airlock.spec.ts :: no-generic-airlock (eslint) > invalid > [GBD-90] a function that only forwards its own arguments object is the callback
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-generic-airlock.spec.ts' --testNamePattern 'no-generic-airlock \(eslint\) > invalid > \[GBD-90\] a function that only forwards its own arguments object is the callback'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-generic-airlock.spec.ts",
+  "project": "rstest",
+  "fullName": "no-generic-airlock (eslint) > invalid > [GBD-90] a function that only forwards its own arguments object is the callback",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F02] test/rules/no-generic-airlock.spec.ts :: no-generic-airlock (oxlint) > invalid > [GBD-90] a function that only forwards its own arguments object is the callback
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-generic-airlock.spec.ts' --testNamePattern 'no-generic-airlock \(oxlint\) > invalid > \[GBD-90\] a function that only forwards its own arguments object is the callback'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-generic-airlock.spec.ts",
+  "project": "rstest",
+  "fullName": "no-generic-airlock (oxlint) > invalid > [GBD-90] a function that only forwards its own arguments object is the callback",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
