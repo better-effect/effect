@@ -17,7 +17,8 @@ import {
 import type { CheckFixHooks, CheckInteraction, MechanicalFixes } from './fix.ts';
 import { dogfoodLine, runFixSteps, scopedCount } from './fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './fix-agent.ts';
-import { leftOutLines, resolveScope, scopeFixes } from './fix-agent-scope.ts';
+import { leftOutLines, scopeFixes } from './fix-agent-scope.ts';
+import { selectedScope } from './fix-selected-scope.ts';
 import { siteFinding, siteLine } from './fix-sites.ts';
 import { check } from './project-check.ts';
 
@@ -121,14 +122,14 @@ export const fixStepsOf = (
 ): Op<FixSteps | undefined> =>
   op('fixStepsOf')(async (ctx): Promise<FixSteps | undefined> => {
     if (options.fix !== true) return Promise.resolve(undefined);
-    const scoped = await ctx.use(resolveScope(project, ports, options.files ?? []));
+    const scoped = await ctx.use(selectedScope(project, ports, options.files ?? []));
     return ctx.use(
       runFixSteps({
         options,
         project,
         ports,
         hooks,
-        runCheck: withSites(hooks?.check ?? check, hooks, scoped.ok ? scoped.scope : []),
+        runCheck: withSites(hooks?.check ?? check, hooks, scoped.kind === 'ok' ? scoped.value : []),
         stepOne: (scope) => applyFixes(project, ports, hooks, options.yes === true, scope),
       }),
     );

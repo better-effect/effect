@@ -10,11 +10,10 @@ import {
   symlink,
 } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
-import { NamedError, causeOf, panic, run } from '@better-effect/core';
+import { NamedError, causeOf, op, panic, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
 import { insideOf } from '../check/fix-agent-scope.ts';
-import { attempt } from './attempt.ts';
 import { entryExistsOp } from './node.ts';
 
 class CheckoutInputError extends NamedError('CheckoutInputError')<{ readonly message: string }> {}
@@ -33,7 +32,7 @@ export async function copyIgnored(
   names: readonly string[],
   signal: AbortSignal,
 ): Promise<Result<void, unknown>> {
-  return attempt(async () => {
+  async function copyNames(): Promise<void> {
     const liveRoot = await realpath(live);
     const candidateRoot = await realpath(candidate);
 
@@ -47,12 +46,13 @@ export async function copyIgnored(
     }
 
     async function tolerate(call: () => Promise<void>): Promise<void> {
-      const done = await attempt(call);
+      const done = await run(op('copyStep')(call), {}, { signal });
+      if (done.kind === 'aborted') return panic(done.reason);
       if (done.kind !== 'ok' && !isUnusable(causeOf(done))) return panic(causeOf(done));
     }
 
     async function present(path: string): Promise<boolean> {
-      const found = await run(entryExistsOp(path));
+      const found = await run(entryExistsOp(path), {}, { signal });
       return found.kind === 'ok' ? found.value : panic(causeOf(found));
     }
 
@@ -65,7 +65,12 @@ export async function copyIgnored(
     }
 
     async function copyLink(source: string, destination: string): Promise<void> {
-      const found = await attempt(async () => realpath(source));
+      const found = await run(
+        op('linkTarget')(async () => realpath(source)),
+        {},
+        { signal },
+      );
+      if (found.kind === 'aborted') return panic(found.reason);
       if (found.kind !== 'ok') {
         if (!isUnusable(causeOf(found))) return panic(causeOf(found));
         return symlink(await readlink(source), destination);
@@ -117,5 +122,7 @@ export async function copyIgnored(
     }
 
     for (const name of names) await copyEntry(name);
-  });
+  }
+
+  return run(op('copyIgnored')(copyNames), {}, { signal });
 }

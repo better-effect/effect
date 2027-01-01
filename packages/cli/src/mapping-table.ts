@@ -1,10 +1,8 @@
-import { op } from '@better-effect/core';
+import { op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { isRecord } from './codemod-rules.ts';
 import type { MappingRow } from './report-model.ts';
 import type { GeneratedNameRow } from './report-sites.ts';
-import { isArray } from '@better-effect/kernel/guards';
-import { attempt } from './airlocks/attempt.ts';
+import { isArray, isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 export const MAPPINGS_HASH_UNAVAILABLE = 'unavailable';
 
@@ -59,8 +57,11 @@ function rowOf(entry: unknown): readonly [string, MappingRow] | undefined {
 }
 
 const readLint = <Value>(read: (exported: unknown) => Value, empty: () => Value) =>
-  op('readLint')(async (): Promise<Value> => {
-    const loaded = await attempt(async () => read(await import('@better-effect/lint/internal')));
+  op('readLint')(async (ctx): Promise<Value> => {
+    const loaded = await ctx.use(
+      settle(op('importLint')(async () => read(await import('@better-effect/lint/internal')))),
+    );
+    if (loaded.kind === 'aborted') return panic(loaded.reason);
     return loaded.kind === 'ok' ? loaded.value : empty();
   });
 

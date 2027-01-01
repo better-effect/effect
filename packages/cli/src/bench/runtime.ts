@@ -1,8 +1,7 @@
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { runInvocations } from './driver.ts';
 import { startFakeUpstreams } from './fakes-http.ts';
@@ -187,13 +186,18 @@ export const measureRuntime = (
   options: RuntimeOptions = RUNTIME_DEFAULTS,
 ): Op<RuntimeSeries> =>
   op('measureRuntime')(async (ctx): Promise<RuntimeSeries> => {
-    const measured = await attempt(async (): Promise<RuntimeSeries> => {
-      if (fixtures.length === 0) {
-        await ctx.use(runTests(side, options.rounds, ports));
-        return { entry: entry.name, proxy: true };
-      }
-      return await measureLive(side, entry, fixtures, ports, options);
-    });
+    const measured = await ctx.use(
+      settle(
+        op('measureSeries')(async (inner): Promise<RuntimeSeries> => {
+          if (fixtures.length === 0) {
+            await inner.use(runTests(side, options.rounds, ports));
+            return { entry: entry.name, proxy: true };
+          }
+          return await measureLive(side, entry, fixtures, ports, options);
+        }),
+      ),
+    );
+    if (measured.kind === 'aborted') return panic(measured.reason);
     return measured.kind === 'ok'
       ? measured.value
       : {
