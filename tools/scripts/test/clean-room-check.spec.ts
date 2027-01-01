@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
@@ -150,6 +158,55 @@ describe('clean-room-check', () => {
     const result = await run(layout);
     expect(result.code).toBe(0);
     expect(result.text).toContain('upstream not found');
+  });
+
+  it('[CRJ-90] an upstream lookup with an overlong component fails with its system error', async () => {
+    const layout = makeLayout();
+    const upstream = path.join(layout.upstream, 'a'.repeat(300), 'tree');
+    const result = await run({ ...layout, upstream });
+    expect(result).toStrictEqual({
+      code: 2,
+      text: `CleanRoomError: ENAMETOOLONG: name too long, stat '${path.dirname(upstream)}'`,
+    });
+  });
+
+  it('[CRJ-91] a root lookup with an overlong name fails with its system error', async () => {
+    const layout = makeLayout();
+    const root = path.join(layout.tmp, 'a'.repeat(300));
+    const result = await run(layout, ['--root', root]);
+    expect(result).toStrictEqual({
+      code: 2,
+      text: `CleanRoomError: ENAMETOOLONG: name too long, stat '${root}'`,
+    });
+  });
+
+  it('[CRJ-92] a failed lookup below a locked upstream ancestor reports EACCES', async () => {
+    if (process.getuid?.() === 0) return;
+    const layout = makeLayout();
+    const ancestor = path.join(layout.upstream, 'locked');
+    const upstream = path.join(ancestor, 'child', 'tree');
+    mkdirSync(path.dirname(upstream), { recursive: true });
+    chmodSync(ancestor, 0);
+    try {
+      const result = await run({ ...layout, upstream });
+      expect(result).toStrictEqual({
+        code: 2,
+        text: `CleanRoomError: EACCES: permission denied, stat '${path.dirname(upstream)}'`,
+      });
+    } finally {
+      chmodSync(ancestor, 0o700);
+    }
+  });
+
+  it('[CRJ-93] a dangling upstream link is a warning and passes [regression]', async () => {
+    const layout = makeLayout();
+    rmSync(layout.upstream, { recursive: true, force: true });
+    symlinkSync(path.join(layout.tmp, 'missing-upstream'), layout.upstream);
+    const result = await run(layout);
+    expect(result).toStrictEqual({
+      code: 0,
+      text: `warning: upstream not found at ${layout.upstream}; clean-room check skipped\n`,
+    });
   });
 
   it('[CRJ-14] the upstream, the size file and at least one root are required', async () => {
