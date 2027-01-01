@@ -48,6 +48,8 @@ export interface AgentRun {
   readonly blockedRules: ReadonlySet<string>;
   readonly runCheck: typeof check;
   readonly tools: AgentTools;
+  readonly checkNotice?: string | undefined;
+  readonly onScopeDrop?: (reason: string) => void;
 }
 
 export interface ScopedCheck {
@@ -63,6 +65,7 @@ type BatchResult =
 interface EntryRefusal {
   readonly line: string;
   readonly blockedRule?: string;
+  readonly outsideScope?: boolean;
 }
 
 interface BatchChange {
@@ -143,7 +146,9 @@ function entryRefusal(
   run: AgentRun,
   findings: readonly CheckFinding[],
 ): EntryRefusal | undefined {
-  if (isOutside(entry.file)) return { line: `outside the scope: ${entry.file}` };
+  if (isOutside(entry.file)) {
+    return { line: `outside the scope: ${entry.file}`, outsideScope: true };
+  }
   if (UNREADABLE_MODES.includes(entry.mode)) {
     return { line: `${entry.file} is a symbolic link; a batch may not bring one back` };
   }
@@ -156,6 +161,7 @@ function entryRefusal(
       rule === undefined
         ? `outside the scope: ${entry.file}`
         : `outside the scope: ${entry.file} (needed by ${rule})`,
+    outsideScope: true,
     ...(rule === undefined ? {} : { blockedRule: rule }),
   };
 }
@@ -267,8 +273,12 @@ const verified = (run: AgentRun, ctx: BatchContext) =>
     }
     const snapshot = projectSnapshot(taken, prefix);
     const refusal = await refusalOf(run, ctx, snapshot.entries, ctx.live.findings);
-    if (refusal !== undefined)
+    if (refusal !== undefined) {
+      if (refusal.outsideScope === true) {
+        run.onScopeDrop?.(`batch ${String(ctx.batch)}: ${refusal.line}`);
+      }
       return stopped(stoppedLine(ctx.batch, refusal.line), refusal.blockedRule);
+    }
     const before = ctx.live.total;
     if (snapshot.entries.length === 0) {
       await opCtx.use(scopedCheck(run, { ...project, cwd: ctx.work }));
@@ -295,7 +305,8 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
   op('inCheckout')(async (opCtx): Promise<BatchResult> => {
     const unlinked = await opCtx.use(linkDependencies(run.repository, run.tools.linkDir, ctx.dir));
     if (unlinked !== undefined) return stopped(stoppedLine(ctx.batch, unlinked));
-    const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
+    const text = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
+    const batch = run.checkNotice === undefined ? text : `${run.checkNotice}\n${text}`;
     const fixed = await opCtx.use(
       settle(
         op('agentFix')(async (inner) =>
@@ -364,20 +375,9 @@ export const runAgentStep = (run: AgentRun, first: ScopedCheck): Op<readonly str
     const blocked = new Set<string>();
     for (let batch = 1; live.findings.length > 0; batch += 1) {
       const activeRun = {
-        project: run.project,
-        repository: run.repository,
-        options: run.options,
-        ports: run.ports,
-        harness: run.harness,
-        agent: run.agent,
-        flags: run.flags,
-        scope: run.scope,
+        ...run,
         allowed: await companionsOf(live.findings, run.project, run.ports),
-        companions: run.companions,
-        companionRules: run.companionRules,
         blockedRules: blocked,
-        runCheck: run.runCheck,
-        tools: run.tools,
       };
       const step = await ctx.use(provide(oneBatch(activeRun, live, batch), { ids: cryptoIds }));
       if (step.kind === 'stopped') {
