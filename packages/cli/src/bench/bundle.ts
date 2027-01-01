@@ -1,10 +1,10 @@
-import { causeOf, op, panic, settleSync } from '@better-effect/core';
+import { causeOf, op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
-import { attempt } from '../airlocks/attempt.ts';
+import { removePath } from '../path-removal.ts';
 import type { Fs, Ports } from '../ports.ts';
 import { BenchError } from './types.ts';
 import type { Worktree } from './types.ts';
@@ -69,7 +69,7 @@ const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
 
 const UNSAFE_STEMS: readonly string[] = Object.freeze(['', '.', '..', '__proto__']);
 
-async function findConfig(root: string, exists: Fs['exists']): Promise<string | undefined> {
+async function configName(root: string, exists: Fs['exists']): Promise<string | undefined> {
   for (const name of CONFIG_NAMES) {
     if (await exists(join(root, name))) return name;
   }
@@ -130,26 +130,34 @@ const sourcesIn = (root: string, fs: Fs, exists: Fs['exists']): Op<readonly stri
 
 const entriesOfConfig = (path: string) =>
   op('entriesOfConfig')(async (ctx): Promise<EntryMap | undefined> => {
-    const imported = await attempt(
-      async (): Promise<unknown> =>
-        await import(`${pathToFileURL(path).href}?t=${String(ctx.now())}`),
+    const imported = await ctx.use(
+      settle(
+        op('importConfig')(
+          async (inner): Promise<unknown> =>
+            await import(`${pathToFileURL(path).href}?t=${String(inner.now())}`),
+        ),
+      ),
     );
-    if (imported.kind !== 'ok') return undefined;
-    const config = isRecord(imported.value) ? imported.value['default'] : undefined;
-    const source = isRecord(config) ? config['source'] : undefined;
-    const entry = isRecord(source) ? source['entry'] : undefined;
-    if (!isRecord(entry)) return undefined;
-    const found: Record<string, string> = {};
-    for (const [name, value] of Object.entries(entry)) {
-      const first: unknown = Array.isArray(value) ? value[0] : value;
-      if (typeof first === 'string') found[name] = first;
-    }
-    return Object.keys(found).length > 0 ? found : undefined;
+    if (imported.kind === 'aborted') return panic(imported.reason);
+    return imported.kind === 'ok' ? entryMapOf(imported.value) : undefined;
   });
+
+function entryMapOf(exported: unknown): EntryMap | undefined {
+  const config = isRecord(exported) ? exported['default'] : undefined;
+  const source = isRecord(config) ? config['source'] : undefined;
+  const entry = isRecord(source) ? source['entry'] : undefined;
+  if (!isRecord(entry)) return undefined;
+  const found: Record<string, string> = {};
+  for (const [name, value] of Object.entries(entry)) {
+    const first: unknown = Array.isArray(value) ? value[0] : value;
+    if (typeof first === 'string') found[name] = first;
+  }
+  return Object.keys(found).length > 0 ? found : undefined;
+}
 
 export const configEntries = (side: Worktree, ports: Ports): Op<EntryMap | undefined> =>
   op('configEntries')(async (ctx): Promise<EntryMap | undefined> => {
-    const config = await findConfig(side.path, ports.fs.exists.bind(ports.fs));
+    const config = await configName(side.path, ports.fs.exists.bind(ports.fs));
     return config === undefined
       ? undefined
       : await ctx.use(entriesOfConfig(join(side.path, config)));
@@ -175,7 +183,7 @@ export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
   op('readEntries')(async (ctx): Promise<EntryMap> => {
     const root = side.path;
     const { fs } = ports;
-    const config = await findConfig(root, fs.exists.bind(fs));
+    const config = await configName(root, fs.exists.bind(fs));
     if (config !== undefined) {
       const fromConfig = await ctx.use(entriesOfConfig(join(root, config)));
       if (fromConfig !== undefined) return fromConfig;
@@ -185,7 +193,8 @@ export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
 
 export const manifestBundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
   op('manifestBundlerEntriesOf')(async (ctx): Promise<readonly string[]> => {
-    const entries = await attempt(async () => ctx.use(manifestEntries(cwd, ports.fs)));
+    const entries = await ctx.use(settle(manifestEntries(cwd, ports.fs)));
+    if (entries.kind === 'aborted') return panic(entries.reason);
     if (entries.kind === 'ok') return Object.values(entries.value);
     const cause = causeOf(entries);
     if (cause instanceof BenchError && cause.code === 'entry/missing') return [];
@@ -194,7 +203,7 @@ export const manifestBundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly
 
 export const hasBundlerConfig = (cwd: string, ports: Ports): Op<boolean> =>
   op('hasBundlerConfig')(async (): Promise<boolean> => {
-    const found = await findConfig(cwd, ports.fs.exists.bind(ports.fs));
+    const found = await configName(cwd, ports.fs.exists.bind(ports.fs));
     return found !== undefined;
   });
 
@@ -319,7 +328,7 @@ export const measureBundles = (
 ): Op<BundleSizes> =>
   op('measureBundles')(async (): Promise<BundleSizes> => {
     const ownScript = await ownScriptFor(side, options, ports);
-    const projectConfig = await findConfig(side.path, ports.fs.exists.bind(ports.fs));
+    const projectConfig = await configName(side.path, ports.fs.exists.bind(ports.fs));
     const written: string[] = [];
     const write = async (name: string, text: string): Promise<void> => {
       const path = join(side.path, name);
@@ -345,9 +354,7 @@ export const measureBundles = (
       return sizesOf(entries, raw, min);
     } finally {
       for (const path of written) {
-        await attempt(async () => {
-          await ports.fs.remove(path);
-        });
+        await removePath(ports, path);
       }
     }
   });
