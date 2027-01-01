@@ -16,11 +16,13 @@ import {
   writeOutputFile,
   writeWarningLines,
 } from './check/output.ts';
+import { scopeOf } from './check/presets.ts';
 import { check, checkWithLookup } from './check/project-check.ts';
 import { SUMMARY_NEXT_STEP, agentLines, sortedResult, textReport } from './check/report-lines.ts';
+import { rulesNotRunLines } from './check/rules-not-run.ts';
 import type { HarnessName } from './polish.ts';
 import type { Ports } from './ports.ts';
-import type { CheckPreset, ProjectInfo } from './types.ts';
+import type { CheckPreset, CheckResult, ProjectInfo } from './types.ts';
 
 export {
   PROBE_SUFFIX,
@@ -234,6 +236,18 @@ export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   });
 }
 
+const rulesNotRun = (
+  options: CheckOptions,
+  project: ProjectInfo,
+  ports: Ports,
+  result: CheckResult,
+) =>
+  op('rulesNotRun')(async (ctx): Promise<readonly string[]> => {
+    if (options.agent === true) return [];
+    const scope = scopeOf(project.cwd, options.files ?? []);
+    return ctx.use(rulesNotRunLines(project.cwd, ports, scope, result.presets ?? []));
+  });
+
 const runParsed = (
   options: CheckOptions,
   project: ProjectInfo,
@@ -253,10 +267,16 @@ const runParsed = (
       const report = { presets: result.presets ?? [], findings: sortFindings(result.findings) };
       return { exitCode: result.exitCode, lines: [JSON.stringify(report)] };
     }
+    const notRun = await ctx.use(rulesNotRun(options, project, ports, result));
     const lines =
       options.agent === true
         ? [...agentLines(result, options), ...writeWarningLines(failure)]
-        : [...fixLines, ...textReport(result, rowOf, failure), ...fixReport(steps, counted)];
+        : [
+            ...fixLines,
+            ...textReport(result, rowOf, failure),
+            ...notRun,
+            ...fixReport(steps, counted),
+          ];
     return { exitCode: exitCodeOf(steps, counted), lines };
   });
 
