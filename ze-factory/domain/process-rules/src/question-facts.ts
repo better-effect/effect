@@ -174,7 +174,12 @@ function replyOf(comment: TrackerComment): ReplyFacts | undefined {
   const at = touchedAt(comment);
 
   const settled = isSettled(body);
-  if (!settled && !(ANSWER_START.test(first) && /\([^);]*\bowner(?: desk)?(?:,|\))/iu.test(first)))
+  if (
+    !settled &&
+    !(
+      ANSWER_START.test(first) && /^[^(]*\(\s*(?:Q\d+,\s*)?owner(?: desk)?\s*(?:,|\))/iu.test(first)
+    )
+  )
     return undefined;
   return {
     commentId: comment.id,
@@ -322,12 +327,23 @@ function proseOf(line: string): string {
 function waits(line: string): boolean {
   return WAITING.test(line) || line.includes('?');
 }
+function answerLines(body: string): readonly string[] {
+  const result: string[] = [];
+  let quoted = false;
+  for (const line of plainLinesOf(body)) {
+    if (/^\s*>/u.test(line)) quoted = true;
+    if (line.trim() === '') quoted = false;
+    if (!quoted && !/^(?: {4}| {0,3}\t)/u.test(line)) result.push(proseOf(line));
+  }
+  return result;
+}
+function waitingAnswer(body: string): boolean {
+  return waits(answerLines(body).join(' ').replaceAll(/[*_~]/gu, ''));
+}
 export function recordIn(body: string): string | undefined {
   const ids = new Set<string>();
-  for (const line of plainLinesOf(body)) {
-    if (/^\s*>/u.test(line)) continue;
-    const text = proseOf(line);
-    if (waits(text)) return undefined;
+  if (waitingAnswer(body)) return undefined;
+  for (const text of answerLines(body)) {
     for (const record of text.matchAll(
       /(?:^\s*|(?<=[.!?]["”]?)\s+)Recorded as (DL-[1-9]\d*)\.(?=\s|$)/gu,
     )) {
@@ -374,9 +390,6 @@ function openingOf(issue: IssueText, recorded: string | undefined): Set<string> 
   recordedLine(title, recorded, true, open);
   for (const line of linesOf(body)) recordedLine(line, recorded, false, open);
   return open;
-}
-function waitingAnswer(body: string): boolean {
-  return plainLinesOf(body).some((line) => !/^\s*>/u.test(line) && waits(proseOf(line)));
 }
 export function openNumbersOf(
   issue: IssueText,
@@ -441,7 +454,7 @@ export function openActsOf(
 function personal(text: string): boolean {
   return (
     PERSON_ACT.test(text) ||
-    /^#{1,6}\s+What a person\b/imu.test(text) ||
+    /^ {0,3}#{1,6}\s+What a person\b/imu.test(text) ||
     REFUSED.test(firstOf(text))
   );
 }
