@@ -89,6 +89,7 @@ function factsOf(value: Record<string, unknown>): KeptFacts | undefined {
     again: next,
     sha: isString(sha) ? sha : undefined,
     ...namedOf(waitsFor),
+    ...repliesIn(value['replies']),
     ...modelOf(value['model']),
     ...causeKey(value['cause']),
   };
@@ -126,7 +127,7 @@ function waitsOf(value: unknown): Readonly<Record<string, KeptWait>> {
     for (const [key, entry] of Object.entries(value['waits'])) {
       if (!isRecord(entry) || !isString(entry['u']) || !isRecord(entry['facts'])) continue;
       const facts = factsOf(entry['facts']);
-      if (facts !== undefined) waits[key] = { u: entry['u'], facts };
+      if (facts?.replies !== undefined) waits[key] = { u: entry['u'], facts };
     }
   }
   return waits;
@@ -138,9 +139,61 @@ export function storeOf(value: unknown): QuestionsStore {
     version: 1,
     waits,
     ...modelStoreOf(value),
+    ...reportStore(value),
     ...(value['idle'] === undefined ? {} : { idle: idleStoreOf(value) }),
     ...(value['decisions'] === undefined ? {} : { decisions: decisionFacts(value['decisions']) }),
     ...(value['closed'] === undefined ? {} : { closed: idsOf(value['closed']) }),
     ...(value['closing'] === undefined ? {} : { closing: idsOf(value['closing']) }),
+  };
+}
+function linkOf(value: unknown): ReplyLink | undefined {
+  if (!isRecord(value)) return undefined;
+  const { at, url } = value;
+  if (
+    !isString(at) ||
+    !Number.isFinite(Date.parse(at)) ||
+    !isString(url) ||
+    !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+#issuecomment-\d+$/u.test(url)
+  )
+    return undefined;
+  return { at, url };
+}
+function settledOf(value: unknown): SettledLink[] {
+  if (!isArray(value)) return [];
+  return value.flatMap((v): SettledLink[] => {
+    const link = linkOf(v);
+    if (!link || !isRecord(v)) return [];
+    const { question, rule, title, issue } = v;
+    if (
+      !isString(question) ||
+      !/^\d+$/u.test(question) ||
+      !isString(rule) ||
+      !isString(title) ||
+      typeof issue !== 'number' ||
+      !Number.isSafeInteger(issue)
+    )
+      return [];
+    return [{ ...link, question, rule, title, issue }];
+  });
+}
+function repliesIn(value: unknown): Pick<KeptFacts, 'replies'> {
+  if (!isRecord(value) || !isArray(value['settled'])) return {};
+  const settled = settledOf(value['settled']);
+  const answered = linkOf(value['answered']);
+  if (settled.length !== value['settled'].length || (!answered && value['answered'] !== undefined))
+    return {};
+  return {
+    replies: {
+      settled,
+      ...(answered ? { answered } : {}),
+      ...(value['unknown'] === true ? { unknown: true } : {}),
+    },
+  };
+}
+function reportStore(value: Record<string, unknown>): Pick<QuestionsStore, 'reportDay' | 'freed'> {
+  const day = value['reportDay'];
+  return {
+    ...(isString(day) && /^\d{4}-\d{2}-\d{2}$/u.test(day) ? { reportDay: day } : {}),
+    ...(isArray(value['freed']) ? { freed: settledOf(value['freed']).slice(0, 50) } : {}),
   };
 }

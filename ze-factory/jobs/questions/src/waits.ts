@@ -1,17 +1,12 @@
+import { mergeSaid } from './merge-line.ts';
 import { modelFactsOf } from './model-facts.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_PRIORITY, PRIORITY_ORDER, STAGE_ORDER } from '@better-effect/tools-pick';
 import type { JobPass, JobPassPorts } from '@better-effect/zf-job-contract';
 import { attempt } from '@better-effect/zf-model';
-import type {
-  BoardIssue,
-  BoardPull,
-  PullSnapshot,
-  TrackerComment,
-  TrackerError,
-} from '@better-effect/zf-model';
-import type { KeptFacts, KeptWait, QuestionsStore } from './store.ts';
+import type { BoardIssue, BoardPull, TrackerComment, TrackerError } from '@better-effect/zf-model';
+import type { KeptFacts, KeptWait, QuestionsStore, Replies, SettledLink } from './store.ts';
 import { mayOf } from '@better-effect/zf-ports';
 import type { LabelTimes } from '@better-effect/zf-ports';
 import {
@@ -47,7 +42,7 @@ export interface WaitFacts extends Pick<KeptFacts, 'model' | 'cause' | 'replies'
   readonly unread?: boolean;
 }
 
-interface WaitBoard {
+export interface WaitBoard {
   readonly issues: readonly BoardIssue[];
   readonly pulls: readonly BoardPull[];
 }
@@ -83,14 +78,6 @@ const STAY_WORDS: Readonly<Record<StayReason, string>> = Object.freeze({
   'settled-only': 'only a settlement frees it',
 });
 const TITLE_MAX = 80;
-const CHECKS_MAX = 3;
-const NOT_KNOWN = 'its merge state is not known yet';
-const MERGE_WORDS: ReadonlyMap<string, string> = new Map([
-  ['dirty', 'it conflicts with main'],
-  ['blocked', 'it is blocked'],
-  ['unstable', 'its checks are unstable'],
-  ['behind', 'it is behind main'],
-]);
 function rankOf(issue: BoardIssue): readonly number[] {
   const priority = PRIORITY_ORDER.find((p) => issue.labels.includes(p)) ?? DEFAULT_PRIORITY;
   const stage = STAGE_ORDER.findIndex((s) => issue.labels.includes(`stage:${s}`));
@@ -259,6 +246,34 @@ function reasonOf(comments: readonly TrackerComment[], on: string | undefined): 
   }
   return newest?.url;
 }
+function settlementOf(issue: BoardIssue, reply: ReplyFacts): SettledLink[] {
+  if (reply.kind !== 'settled') return [];
+  const question = endedQuestionOf(reply);
+  if (question === undefined) return [];
+  const rule = reply.body.split(':', 1)[0]?.replace(/^SETTLED by /u, '') ?? 'SETTLED';
+  return [
+    {
+      question,
+      rule: plainText(rule, 60),
+      issue: issue.number,
+      title: lineTitle(issue),
+      at: reply.at,
+      url: reply.url,
+    },
+  ];
+}
+function repliesOf(issue: BoardIssue, facts: QuestionFacts, on: string | undefined): Replies {
+  const settled = facts.replies.flatMap((reply) => settlementOf(issue, reply)).slice(-10);
+  if (on === undefined || !Number.isFinite(Date.parse(on))) return { settled, unknown: true };
+  const latest = facts.replies.findLast((reply) => qualifies(facts, reply, Date.parse(on)));
+  return latest ? { settled, answered: { at: latest.at, url: latest.url } } : { settled };
+}
+function qualifies(facts: QuestionFacts, reply: ReplyFacts, on: number): boolean {
+  if (reply.kind !== 'answer' || Date.parse(reply.at) <= on) return false;
+  const id = endedQuestionOf(reply);
+  const ask = facts.asks.findLast((a) => a.id === id);
+  return id !== undefined && ask?.never !== undefined && Date.parse(reply.at) > Date.parse(ask.at);
+}
 function readOne(ports: JobPassPorts, issue: BoardIssue): Op<KeptFacts, TrackerError> {
   return op<{ errors: TrackerError }>('questions-read')(async (ctx) => {
     const tracker = mayOf(ports.tracker);
@@ -272,6 +287,7 @@ function readOne(ports: JobPassPorts, issue: BoardIssue): Op<KeptFacts, TrackerE
     const ended = newestEndOf(comments);
     const line = {
       ...factsOf({ issue, asks, open, facts, times, verdict, ended }),
+      replies: repliesOf(issue, facts, times.on),
       ...modelFactsOf({ issue, comments, facts, asks, open, off }),
     };
     if (asks.length !== 0 || open.length !== 0) return line;
@@ -292,52 +308,6 @@ function keptFacts(
   if (typeof again === 'number' && ports.clock.now() >= again) return undefined;
   return held.facts;
 }
-function stateOf(pull: PullSnapshot): string | undefined {
-  if (pull.mergeable === 'false' || pull.mergeState === 'dirty') return 'it conflicts with main';
-  if (pull.mergeState !== 'clean') return MERGE_WORDS.get(pull.mergeState) ?? NOT_KNOWN;
-  return ['true', 'MERGEABLE'].includes(pull.mergeable) ? undefined : NOT_KNOWN;
-}
-function reasonsOf(pull: PullSnapshot, sha: string | undefined): readonly string[] {
-  const reasons: string[] = [];
-  if (pull.state !== 'open') reasons.push('it is closed');
-  if (pull.draft) reasons.push('it is a draft');
-  if (sha === undefined) reasons.push('the marker has no valid head');
-  else if (sha !== pull.headSha) reasons.push('it has a newer head');
-  const state = stateOf(pull);
-  if (state !== undefined) reasons.push(state);
-  const failed = pull.checks
-    .filter((c) => c.status.toLowerCase() === 'failure')
-    .slice(0, CHECKS_MAX);
-  if (failed.length > 0) reasons.push(`failed checks: ${failed.map((c) => c.name).join(', ')}`);
-  return reasons;
-}
-function mergeSaid(
-  ports: JobPassPorts,
-  board: WaitBoard,
-  n: number,
-  sha: string | undefined,
-): Op<string> {
-  return op('questions-merge')(async (ctx) => {
-    const branch = `issue-${String(n)}`;
-    const pr = board.pulls.find((p) => p.branch === branch && p.trusted && p.sameRepository);
-    if (pr === undefined) return 'it has no open pull request';
-    const text = `PR #${String(pr.number)}`;
-    const read = await ctx.use(attempt(mayOf(ports.tracker).pull(pr.number)));
-    if (read.kind !== 'ok') return `${text} was not read in this pass`;
-    const pull = read.value;
-    if (
-      !pull.trusted ||
-      pull.headRepository.toLowerCase() !== ports.setup.repository.toLowerCase() ||
-      pull.branch !== branch
-    )
-      return 'it has no open pull request';
-    const reasons = reasonsOf(pull, sha);
-    return reasons.length === 0
-      ? `${text} is ready for your merge`
-      : `${text} is not ready for your merge: ${reasons.join(', ')}`;
-  });
-}
-
 function namedSaid(
   ports: JobPassPorts,
   named: NamedQuestion,
@@ -363,15 +333,15 @@ function lineFacts(
   board: WaitBoard,
   issue: BoardIssue,
   facts: KeptFacts,
-): Op<Pick<WaitFacts, 'part' | 'said' | 'more' | 'title'>> {
+): Op<Pick<WaitFacts, 'part' | 'said' | 'more' | 'title' | 'toMerge' | 'unknownMerge'>> {
   return op('questions-line')(async (ctx) => {
     const { part, more, title, sha, waitsFor } = facts;
     if (part === 'Questions' && waitsFor !== undefined) {
       return { more, title, ...(await ctx.use(namedSaid(ports, waitsFor))) };
     }
     if (part !== 'Merges') return { part, said: facts.said, more, title };
-    const merge = await ctx.use(mergeSaid(ports, board, issue.number, sha));
-    return { part, said: `${lineTitle(issue)}: ${merge}`, more, title };
+    const { text, ...merge } = await ctx.use(mergeSaid(ports, board, issue.number, sha));
+    return { part, said: `${lineTitle(issue)}: ${text}`, more, title, ...merge };
   });
 }
 
@@ -402,8 +372,9 @@ function keptAfter(
   return updatedAt === undefined ? undefined : { u: updatedAt, facts };
 }
 
-function extra({ isRead, facts }: ReadFacts): Pick<WaitFacts, 'model' | 'cause'> {
+function extra({ isRead, facts }: ReadFacts): Pick<WaitFacts, 'model' | 'cause' | 'replies'> {
   return {
+    ...(isRead && facts.replies !== undefined ? { replies: facts.replies } : {}),
     ...(isRead && facts.model !== undefined ? { model: facts.model } : {}),
     ...(facts.cause === undefined ? {} : { cause: facts.cause }),
   };
