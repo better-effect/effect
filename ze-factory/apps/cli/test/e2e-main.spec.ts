@@ -81,6 +81,13 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
       );
       expect(denied.text).toContain('not a configured maintainer');
       expect(denied.code).toBe(1);
+      const refused = await started(
+        ['--apply-label-migration'],
+        { PATH: home, CALL_LOG: log, TEST_LOGIN: 'unrelated' },
+        config,
+      );
+      expect(refused.code).toBe(1);
+      expect(refused.text).toContain('not a configured maintainer');
       const sync = await started(
         ['--sync-labels'],
         { PATH: home, CALL_LOG: log, TEST_LOGIN: 'valorkin' },
@@ -89,10 +96,10 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
       expect(sync.code).toBe(1);
       expect(sync.text).toContain('unknown unknown:legacy');
       const calls = readFileSync(log, 'utf8').trim().split('\n');
-      expect(calls).toHaveLength(6);
-      expect(calls[4]).toContain('POST');
-      expect(calls[4]).toContain('name=type:fix');
-      expect(calls[5]).toContain('--paginate');
+      expect(calls).toHaveLength(7);
+      expect(calls[5]).toContain('POST');
+      expect(calls[5]).toContain('name=type:fix');
+      expect(calls[6]).toContain('--paginate');
       expect(calls.join(' ')).not.toContain('DELETE');
     },
     E2E_TIMEOUT_MS,
