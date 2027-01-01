@@ -1,15 +1,22 @@
 import { describe, expect, it } from '@rstest/core';
 import {
   GATE_COMMANDS,
+  SYNC_COMMAND,
   TOOLS_COMMAND,
   checkScript,
   gateScript,
+  jobsOf,
+  ownKeys,
   readRepoFile,
   sampleJob,
   sampleStep,
+  setupAction,
   setupSteps,
+  setupStepsOf,
   stepsOf,
   targetsOfStep,
+  under,
+  valueOf,
   workflow,
   yamlLines,
 } from './support/ci-workflow-test-support.ts';
@@ -24,30 +31,69 @@ const CHANGED_LINT_COMMAND =
 
 const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
 
-const TEST_COMMANDS: readonly string[] = [
-  'pnpm nx affected -t test --exclude=cli,tools,tools-repo-checks --base=origin/main',
-  'pnpm nx run cli:test',
-  'pnpm nx run-many -t "$TARGETS" -p tools',
-  'pnpm nx run tools-repo-checks:test',
+const VOCABULARY_STEP = '      - name: Vocabulary check';
+
+const KNOWN_ACTIONS: readonly string[] = [
+  './.github/actions/setup',
+  'actions/cache',
+  'actions/checkout',
+  'actions/setup-node',
+  'denoland/setup-deno',
+  'oven-sh/setup-bun',
 ];
 
-const NX = /(?:^|\/)nx(?:@.+|\.js)?$/;
+const whenAffected = (project: string, command: string): string =>
+  [
+    '|',
+    'affected="$(pnpm nx show projects --affected --base=origin/main --json)"',
+    `if grep -q '"${project}"' <<< "$affected"; then`,
+    `${command} --output-style=static`,
+    'fi',
+  ].join('\n');
 
-const PNPM = /(?:^|\/)pnpm(?:@.+)?$/;
+const TEST_SCRIPTS: readonly string[] = [
+  'pnpm nx affected -t test --exclude=cli,tools,tools-repo-checks --base=origin/main --output-style=static',
+  whenAffected('cli', 'pnpm nx run cli:test'),
+  whenAffected('tools', 'pnpm nx run-many -t "$TARGETS" -p tools'),
+  'pnpm nx run tools-repo-checks:test --output-style=static',
+];
 
-const NX_NAMES = /^(?:-p|--projects?|--exclude)$/;
+const TOOLS_TARGETS: readonly string[] = [
+  'no-stubs',
+  'vocabulary',
+  'lint-api',
+  'docs-samples',
+  'doc-samples',
+  'docs-ci',
+  'red-scope',
+];
 
-const PNPM_NAMES = /^(?:-C|--dir|-F|--filter|--filter-prod)$/;
-
-const TEST_TARGET = /^(?:t|test(?:-[\w-]+)?)$/;
-
-const UNRESOLVED = /[!$*?[{]/;
-
-const TEST_SCRIPT = /^(?:check|t|test|tst)$|^\/.*\/$|[$*?{]/;
-
-const EMPTY_VALUE = /""|''|=(?=\s)/g;
-
-const WORD_BREAK = /[\s=<>;&|()]+/;
+const OTHER_SCRIPTS: readonly string[] = [
+  'pnpm nx run tools:queue-verdict',
+  'pnpm nx affected -t lint,typecheck,build,size,dist-scan,api-report --base=origin/main --output-style=static',
+  whenAffected('cli', 'pnpm nx run cli:e2e'),
+  `${TOOLS_COMMAND} --output-style=static`,
+  ...TOOLS_TARGETS.map((name) => `pnpm nx run-many -t ${name} -p tools --output-style=static`),
+  'pnpm nx run tools:runtime-smoke --output-style=static',
+  [
+    '|',
+    'echo "$NEEDS"',
+    'if [ "${{ contains(needs.*.result, \'failure\') }}" = "true" ] || [ "${{ contains(needs.*.result, \'cancelled\') }}" = "true" ]; then',
+    'echo "A job failed or was cancelled."',
+    'exit 1',
+    'fi',
+    'echo "$NEEDS" | jq -e \'all(.[]; .result == "success")\' > /dev/null',
+  ].join('\n'),
+  'npm install --global "$(node -p "require(\'./package.json\').packageManager")"',
+  'pnpm install --frozen-lockfile',
+  [
+    '>-',
+    'git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src &&',
+    'git -C ai-plans/upstream/effect-src checkout <commit>',
+  ].join('\n'),
+  SYNC_COMMAND,
+  'pnpm nx run-many -t build -p lint',
+];
 
 function targetsIn(text: string): readonly string[] {
   return [...new Set(stepsOf(text).flatMap(targetsOfStep))].toSorted();
@@ -67,46 +113,42 @@ function missingTargets(targets: readonly string[], workflowText: string): reado
   return targets.filter((target) => !covered.includes(target));
 }
 
-function valuesOf(words: readonly string[], names: RegExp): readonly string[] {
-  return words.filter((word, index) => word.includes('$') || !names.test(words[index - 1] ?? ''));
+function scriptOf(step: Step): string {
+  const commit = /\b[0-9a-f]{40}\b/g;
+  const lines = [valueOf(step.lines, 'run'), ...under(step.lines, 'run')];
+  return lines
+    .map((line) => line.trim())
+    .join('\n')
+    .replaceAll(commit, '<commit>');
 }
 
-function isTestTarget(word: string): boolean {
-  if (UNRESOLVED.test(word)) return true;
-  const targets = word.split(',').map((item) => item.split(':')[1] ?? item);
-  return targets.some((target) => TEST_TARGET.test(target));
+function unlistedScripts(steps: readonly Step[]): readonly string[] {
+  return steps
+    .filter((step) => !KNOWN_ACTIONS.includes(step.uses.split('@')[0] ?? ''))
+    .map(scriptOf)
+    .filter((script) => !OTHER_SCRIPTS.includes(script));
 }
 
-function wordsOf(line: string): readonly string[] {
-  return line
-    .replaceAll(EMPTY_VALUE, ' - ')
-    .replaceAll('`', ' $ ')
-    .replaceAll(/["'\\]/g, '')
-    .split(WORD_BREAK);
+function lostLines(owner: readonly string[], steps: readonly Step[]): readonly string[] {
+  const lines = under(owner, 'steps');
+  const read = steps.flatMap((step) => step.lines);
+  const lost = [valueOf(owner, 'steps'), ...lines.slice(0, lines.length - read.length)];
+  return lost.map((line) => line.trim()).filter((line) => line !== '');
 }
 
-function runsTest(line: string): boolean {
-  const words = wordsOf(line);
-  return words.some((word, index) => {
-    const rest = words.slice(index + 1);
-    if (NX.test(word)) return valuesOf(rest, NX_NAMES).some(isTestTarget);
-    if (!PNPM.test(word)) return false;
-    const end = rest.findIndex((value) => NX.test(value));
-    const before = end === -1 ? rest : rest.slice(0, end);
-    return valuesOf(before, PNPM_NAMES).some((value) => TEST_SCRIPT.test(value));
+function unreadSteps(text: string): readonly string[] {
+  const jobs = jobsOf(text);
+  const names = ownKeys(jobs);
+  return names.flatMap((job) => {
+    const others = names.filter((other) => other !== job);
+    const steps = stepsOf(text, others);
+    if (steps.length === 0) return [job];
+    return lostLines(under(jobs, job), steps).map((line) => `${job}: ${line}`);
   });
 }
 
-function linesOf(script: string): readonly string[] {
-  const joined = script.replaceAll(/"[^"]*"|'[^']*'/g, (text) => text.replaceAll('\n', ' '));
-  return joined.split('\n');
-}
-
-function testCommandsOf(steps: readonly Step[]): readonly string[] {
-  return steps
-    .flatMap((step) => linesOf(step.run))
-    .map((line) => line.trim().replace(/ --output-style=[\w-]+$/, ''))
-    .filter(runsTest);
+function lostSetupLines(text: string): readonly string[] {
+  return lostLines(under(yamlLines(text), 'runs'), setupStepsOf(text));
 }
 
 describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
@@ -159,136 +201,120 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   });
 
   it('[CI-12] [regression] only the four known steps run a test target', () => {
-    const steps = [...stepsOf(workflow()), ...setupSteps()];
-    expect(testCommandsOf(steps)).toStrictEqual(TEST_COMMANDS);
+    const text = workflow();
+    const steps = [...stepsOf(text), ...setupSteps()];
+    expect(unlistedScripts(steps)).toStrictEqual(TEST_SCRIPTS);
+    expect(unreadSteps(text)).toStrictEqual([]);
+    expect(lostSetupLines(setupAction())).toStrictEqual([]);
+    const scripts = steps.map(scriptOf);
+    expect(OTHER_SCRIPTS.filter((script) => !scripts.includes(script))).toStrictEqual([]);
   });
 
-  it('[CI-13] [regression] one more step that runs a test target is reported', () => {
-    const next = '      - name: Vocabulary check';
-    const extra = 'pnpm nx run-many -t lint,test -p tools';
-    const step = [...sampleStep('Extra', [extra]), next].join('\n');
-    const steps = stepsOf(workflow().replace(next, step));
-    expect(testCommandsOf(steps)).toStrictEqual([...TEST_COMMANDS, extra]);
-  });
-
-  it('[CI-14] [regression] only test invocations add a command to the four known ones', () => {
-    const runs = [
-      'pnpm nx run tools:test',
-      'pnpm nx run tools:test-docs',
-      'pnpm nx test cli',
-      'pnpm nx run --verbose tools:test:ci',
-      'npx nx affected --targets=build,test',
-      'pnpm nx run-many -t lint test -p tools',
-      'pnpm nx run-many -t "lint, test" -p tools',
-      'echo "pnpm nx run tools:test"',
-      'pnpm nx run-many -t ${{ matrix.targets }} -p tools',
-      'pnpm nx run-many -t lint -t test -p tools',
-      'pnpm nx run-many -t test -t lint -p tools',
-      'pnpm nx run-many --targets=lint --targets=test -p tools',
-      'pnpm nx affected -t lint --target=test --base=origin/main',
-      'pnpm nx affected -t=test',
-      'pnpm nx run "tools:test"',
-      'pnpm nx run tools:"$TARGET"',
-      'pnpm nx run "$TASK"',
-      'pnpm nx run tools:test>results.log',
-      'pnpm nx run tools:test|tee results.log',
-      'pnpm nx show projects | pnpm nx run tools:test',
-      'pnpm nx show projects && pnpm nx run tools:test',
-      'pnpm nx run tools:test\r',
-      'pnpm test',
-      'pnpm run test',
-      'pnpm run check',
-      'pnpm -w test',
-      'pnpm nx run tools:test || echo failed',
-      'pnpm --dir "." run check',
-      'pnpm run --silent test',
-      'pnpm -C "some folder" run test',
-      'pnpm --dir="some folder" run check',
-      'pnpm nx run --output-style=static tools:test',
-      'pnpm nx run --configuration=ci tools:test',
-      'pnpm nx run -c ci tools:test',
-      'pnpm nx --output-style=static run tools:test',
-      'out="$(pnpm nx run tools:test)"',
-      'pnpm nx t cli',
-      'pnpm nx run cli:t',
-      'pnpm t',
-      'pnpm tst',
-      'pnpm run "$SCRIPT"',
-      'pnpm exec nx run tools:test',
-      'node_modules/.bin/nx run tools:test',
-      'pnpm nx --project cli test',
-      'pnpm nx run-many -t "test*" -p tools',
-      'out=`pnpm nx run tools:test`',
-      'pnpm nx run tools:$(node pick.js)',
-      'pnpm nx run-many -p "$(node pick.js)" -t test',
-      'pnpm nx run --args="a|b" tools:test',
-      'pnpm nx run 2>&1 tools:test',
-      'pnpm nx run tools:test&>results.log',
-      'pnpm nx run tools:test&>>results.log',
-      'pnpm nx run-many -p tools -t test&>results.log',
-      'pnpm nx affected -t lint,test&>>results.log',
-      'pnpm test&>results.log',
-      'pnpm run check&>>results.log',
-      'pnpm nx run tools:test&>results.log && pnpm nx run cli:build',
-      'pnpm nx run "tools:test"&>"results.log"',
-      'pnpm nx run >"nx (1).log" tools:test',
-      'pnpm nx run >"pnpm|output.log" tools:test',
-      'pnpm nx run --args="nx|build" tools:test',
-      'pnpm nx run tools:test &> results.log',
-      'pnpm nx run tools:test &>> results.log',
-      'pnpm nx run tools:test>>results.log',
-      'pnpm nx run tools:test>&results.log',
-      'pnpm nx run tools:test 2>&1',
-      'pnpm nx run &>results.log tools:test',
-      'pnpm nx run >"output (1).log" tools:test',
-      'pnpm nx run >"output|log" tools:test',
-      'pnpm nx run tools:test |& tee results.log',
-      'pnpm nx run tools:test & wait',
-      'pnpm nx run --exclude="" tools:test',
-      'pnpm nx run tools:`node pick.js`',
-      'pnpm nx run-many -t "t[e]st" -p tools',
-      'pnpm run "/^test/"',
-    ];
-    const others = [
-      '',
-      'pnpm nx run test:build',
-      'pnpm nx run-many -t build -p test',
-      'pnpm nx run-many -t tested-reuse,typecheck -p tools',
-      'pnpm nx run-many -t lint -t build -p test',
-      'pnpm nx affected -t build --exclude=test',
-      'pnpm nx run cli:e2e',
-      'pnpm nx show projects --type=lib',
-      'pnpm install',
-      'pnpm --dir test run build',
-      'pnpm --filter test build',
-      'pnpm nx run-many -t build --projects test',
-      'pnpm nx run --output-style=static tools:build',
-      'out="$(pnpm nx show projects --affected --json)"',
-      'pnpm nx run tools:build&>results.log',
-      'pnpm nx run tools:build&>>results.log',
-      'pnpm nx run >"nx (1).log" tools:build',
+  it('[CI-13] [regression] one more step with any unlisted script is reported', () => {
+    const forms = [
+      ['pnpm nx run tools:test'],
+      ['pnpm test'],
+      ['pnpm run check'],
+      ['npm test'],
+      ['bash scripts/test.sh'],
+      ['pnpm nx run tools:te""st'],
+      ['pnpm run "te""st"'],
+      ["pnpm run 'ch''eck'"],
+      ['pnpm nx run tools:te\\', 'st'],
+      ['pnpm nx run --args="5\\" wide', 'b" tools:test'],
+      ['pnpm nx run >"5\\" wide', 'b.log" tools:test'],
+      ['pnpm run >"5\\" wide', 'b.log" check'],
+      ['pnpm run >"nx (1).log" check'],
+      ['pnpm nx run >"log -p" tools:test'],
+      ['pnpm nx run >"log --exclude" tools:test'],
+      ['pnpm run >"log --dir" check'],
+      ['pnpm run >"log --filter" test'],
+      ['pnpm run "/^test|^check/"'],
+      ['pnpm run "/^te(st)/"'],
+      ['pnpm run "/^che(ck)/"'],
+      ['pnpm nx run-many -t "test-@(docs|release)" -p tools'],
     ];
     const text = workflow();
-    const next = '      - name: Vocabulary check';
-    const added = (...lines: readonly string[]): readonly string[] => {
-      const step = [...sampleStep('Extra', lines), next].join('\n');
-      return testCommandsOf(stepsOf(text.replace(next, () => step))).slice(TEST_COMMANDS.length);
-    };
-    expect(runs.filter((line) => added(line).length !== 1)).toStrictEqual([]);
-    expect(others.filter((line) => added(line).length !== 0)).toStrictEqual([]);
-    const both = 'pnpm test; pnpm nx run tools:test';
-    expect(added(both, both)).toStrictEqual([both, both]);
-    expect(added('pnpm nx run --args="a', 'b" tools:test')).toStrictEqual([
-      'pnpm nx run --args="a b" tools:test',
+    const reported = forms.map((lines) => {
+      const step = [...sampleStep('Extra', lines), VOCABULARY_STEP].join('\n');
+      return unlistedScripts(stepsOf(text.replace(VOCABULARY_STEP, () => step)));
+    });
+    const expected = forms.map((lines) => [...TEST_SCRIPTS, ['|', ...lines].join('\n')]);
+    expect(reported).toStrictEqual(expected);
+  });
+
+  it('[CI-14] [regression] a test step in another YAML shape is reported', () => {
+    const shapes = [
+      { step: ['      - run: pnpm test'], script: 'pnpm test' },
+      { step: ['      - { run: pnpm test }'], script: '' },
+      { step: ["      - 'run': pnpm test"], script: '' },
+      { step: ['      -', '        run: pnpm test'], script: '' },
+      {
+        step: ['      - uses: some/retry@v1', '        with:', '          command: pnpm test'],
+        script: '',
+      },
+      {
+        step: ['      - run: pnpm install --frozen-lockfile', '          && pnpm test'],
+        script: 'pnpm install --frozen-lockfile\n&& pnpm test',
+      },
+      {
+        step: ['      - run: pnpm nx run tools-repo-checks:test --output-style=static'],
+        script: 'pnpm nx run tools-repo-checks:test --output-style=static',
+      },
+    ];
+    const text = workflow();
+    const reported = shapes.map(({ step }) => {
+      const added = [...step, VOCABULARY_STEP].join('\n');
+      return unlistedScripts(stepsOf(text.replace(VOCABULARY_STEP, () => added)));
+    });
+    expect(reported).toStrictEqual(shapes.map(({ script }) => [...TEST_SCRIPTS, script]));
+    const edited = text.replace('run: pnpm nx run-many -t vocabulary', '$&,test');
+    expect(unlistedScripts(stepsOf(edited))).toStrictEqual([
+      ...TEST_SCRIPTS,
+      'pnpm nx run-many -t vocabulary,test -p tools --output-style=static',
     ]);
-    expect(added('pnpm nx run --args="it\'s', 'b" tools:test')).toStrictEqual([
-      'pnpm nx run --args="it\'s b" tools:test',
-    ]);
-    expect(added('pnpm nx run --args=\'5" wide', "b' tools:test")).toStrictEqual([
-      "pnpm nx run --args='5\" wide b' tools:test",
-    ]);
-    expect(added('echo "it\'s"', 'pnpm nx run --args="a', 'b" tools:test')).toStrictEqual([
-      'pnpm nx run --args="a b" tools:test',
-    ]);
+    const setup = setupStepsOf(`${setupAction()}\n    - run: pnpm test\n`);
+    expect(unlistedScripts(setup)).toStrictEqual(['pnpm test']);
+  });
+
+  it('[CI-15] [regression] a step that the reader drops is reported', () => {
+    const text = workflow();
+    const lost = ['      -', '        run: pnpm nx run tools:test'];
+    const mixed = [
+      '    steps:',
+      '      -',
+      '        uses: ./.github/actions/setup',
+      ...lost,
+      '      - run: pnpm nx run tools:runtime-smoke --output-style=static',
+    ];
+    const bodies = [
+      {
+        lines: mixed,
+        unread: [
+          'extra: -',
+          'extra: uses: ./.github/actions/setup',
+          'extra: -',
+          'extra: run: pnpm nx run tools:test',
+        ],
+      },
+      { lines: ['    uses: ./.github/workflows/tests.yml'], unread: ['extra'] },
+      { lines: ['    steps: [{ run: pnpm test }]'], unread: ['extra'] },
+    ];
+    const reported = bodies.map(({ lines }) =>
+      unreadSteps([text, '  extra:', ...lines].join('\n')),
+    );
+    expect(reported).toStrictEqual(bodies.map(({ unread }) => unread));
+    const leads = [lost, [...lost, ...lost], ['      -\t{ run: pnpm test }']];
+    const starts = leads.map((lines) => {
+      const head = ['    steps:', ...lines, ''].join('\n');
+      return unreadSteps(text.replace('    steps:\n', () => head));
+    });
+    expect(starts).toStrictEqual(
+      leads.map((lines) => lines.map((line) => `verdict: ${line.trim()}`)),
+    );
+    const step = ['    -', '      run: pnpm install --frozen-lockfile && pnpm test'];
+    const setupHead = ['  steps:', ...step, ''].join('\n');
+    const setup = setupAction().replace('  steps:\n', () => setupHead);
+    expect(lostSetupLines(setup)).toStrictEqual(step.map((line) => line.trim()));
   });
 });
