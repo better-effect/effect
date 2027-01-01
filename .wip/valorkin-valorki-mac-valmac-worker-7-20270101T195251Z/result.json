@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20270101T195251Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5960. One critical finding breaks criteria 4 and 6. Later stage lines can change the contributor of a verified plan. Four of eight director probes failed. Return #3199 to plan because the amendment limits new GREEN edits to three files and retains pick-markers.ts only as earlier work.",
+  "verification": "Reviewed 7d9816ae2853a6b0fe72e02b0f33173e3bffdd44 against the round 2 approval in inputs/issue-comments.json and the last edit in inputs/body-history.json. Checked inputs/branch.md, diff.patch, files-changed.txt and frozen-diff.md. All 12 paths are accounted for and no frozen path changed. Read choose-eligibility.ts, choose.ts, index.ts, pick-markers.ts, pick.ts, tracker.ts, the picker board, picker and review-history specs, the two claims specs and tools-test-groups.spec.ts. Checked attribution against contributors.ts and the first-line claim parser. The ordinary and pool scans exclude earlier authors before categories and limits. Failed history survives warming and denies reviews even on refresh. The CLI requests current labels. inputs/pr-checks.json shows success for static checks, unit, CLI, CLI e2e, all four tools shards, gates and runtime smoke. The six logs in inputs/gate-logs/index.md show lint and typecheck success, 12 files with zero changed-lint findings, format and repository gates passed, zero shared lines, zero vocabulary findings in touched files and no API task. inputs/test-report-r1.md and inputs/test-runs/r1-1-review-claim-stage-throwaway.spec.ts.log show VCS-03 through VCS-06 failed at this head, four controls passed. At pick-markers.ts:98 the lookup accepts a later stage line instead of the first-line claim field. inputs/issue.md limits new GREEN work to three other source files. inputs/pr-threads.json and pr-reviews.json show no earlier threads or formal reviews.",
+  "effects": [
+    {"kind": "review", "file": "bodies/review.json"},
+    {"kind": "comment", "on": "pr", "marker": "verdict-changes-requested", "bodyFile": "bodies/verdict.md"},
+    {"kind": "verdict-status", "state": "failure", "description": "CHANGES REQUESTED round 1 by gpt-6.3-astra"},
+    {"kind": "comment", "on": "issue", "marker": "plan-gap", "bodyFile": "bodies/gap.md"},
+    {"kind": "swap-state-label", "from": "code-review", "to": "plan", "row": "review-plan-gap"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/commands/verdict-status.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
