@@ -472,7 +472,9 @@ describe('[upgrade-lint-config] presets, compiler flags and the package check', 
       );
     }
   }
+});
 
+describe('[upgrade-lint-config] stage behavior and partial dependency installs', () => {
   it(
     '[OXP-27] lintConfig runs once, after deps and before repair, and learns whether effect code remains',
     async () => {
