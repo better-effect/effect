@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
+import { closeFinishedJob } from '../src/job.ts';
 import type { SubIssue } from '@better-effect/zf-ports';
 import { SAMPLE_TIME } from '@better-effect/zf-testkit';
-import { closedNumbers, comment, iso, MINUTE, rigOf, writes } from './fixtures/close-rig.ts';
+import { closedNumbers, comment, iso, MINUTE, rigOf, value, writes } from './fixtures/close-rig.ts';
 
 const row = (number: number): SubIssue => ({
   number,
@@ -80,5 +81,40 @@ describe('parent safety: unit tests generated from this BDD description: Given a
     const { rig } = seeded('- [ ] #100. Do not close this epic.');
     await rig.pass();
     expect(closedNumbers(rig)).toStrictEqual([[1, 'completed']]);
+  });
+  it('[CFM-37] a checklist-only issue reopens while evidence is posted (exceptional)', async () => {
+    const { rig } = seeded('- [ ] #9');
+    const closed = rigOf([{ number: 9, title: 'Referenced work', state: 'closed' }]);
+    let reopened = false;
+    rig.tracker.before('postComment', () => {
+      reopened = true;
+    });
+    const tracker = {
+      ...rig.tracker,
+      issue: (n: number) => (n === 9 && !reopened ? closed.tracker.issue(n) : rig.tracker.issue(n)),
+    };
+    await value(closeFinishedJob.prepare({ ...rig.ports, tracker }, rig.kit.pass));
+    expect(writes(rig)).toStrictEqual(['postComment']);
+  });
+  it('[CFM-38] a new dependency arrives after the board read (exceptional)', async () => {
+    for (const standing of [false, true]) {
+      const { rig } = seeded('', standing);
+      rig.tracker.before(standing ? 'issueStanding' : 'postComment', async () => {
+        await value(rig.tracker.addDependency(1, 9));
+      });
+      await rig.pass();
+      expect(rig.tracker.dependenciesOf(1)).toStrictEqual([9]);
+      expect(closedNumbers(rig)).toStrictEqual([]);
+    }
+  });
+  it('[CFM-39] a failed dependency refresh keeps the epic open until the next pass (exceptional)', async () => {
+    const { rig } = seeded();
+    rig.tracker.before('postComment', () => {
+      rig.tracker.failNext('dependencies', 'outage');
+    });
+    expect(await rig.pass()).toContain('epics failed: #1');
+    expect(writes(rig)).toStrictEqual(['postComment']);
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual(['postComment', 'closeIssue']);
   });
 });

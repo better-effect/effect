@@ -118,18 +118,17 @@ function childHold(rows: readonly SubIssue[], count: number, now: number): Paren
   return undefined;
 }
 
-function confirmChildren(
-  { parent, ports, pass }: Context,
-  rows: readonly SubIssue[],
-): Op<boolean, TrackerError> {
+function confirmCompletion(context: Context, rows: readonly SubIssue[]): Op<boolean, TrackerError> {
+  const { parent, ports, pass } = context;
   const roster = new Map(rows.map((row) => [nameOf(row), row.reason]));
-  return op<{ errors: TrackerError }>('confirm-children')(async (ctx) => {
+  return op<{ errors: TrackerError }>('confirm-completion')(async (ctx) => {
     const fresh = await ctx.use(ports.tracker.subIssues(parent.number));
     if (childHold(fresh, parent.subIssues, ports.clock.now()) !== undefined) return false;
-    return (
-      pass.mayGoOn() &&
-      fresh.every((row) => (row.openBelow ?? 0) === 0 && roster.get(nameOf(row)) === row.reason)
-    );
+    if (fresh.some((row) => (row.openBelow ?? 0) > 0 || roster.get(nameOf(row)) !== row.reason))
+      return false;
+    if (!(await ctx.use(checklistDone(context, fresh)))) return false;
+    const blockers = await ctx.use(ports.tracker.dependencies(parent.number));
+    return pass.mayGoOn() && !blockers.some((blocker) => blocker.open);
   });
 }
 
@@ -151,7 +150,7 @@ function epic(context: Context): Op<ParentEnd, TrackerError> {
       closeWithEvidence(ports, {
         ...parent,
         word: 'Finished',
-        confirm: confirmChildren(context, rows),
+        confirm: confirmCompletion(context, rows),
         reason: 'completed',
         said: `all ${String(parent.subIssues)} sub-issues of this epic are closed.`,
         lines: rows.map((row) => `- ${nameOf(row)} (${row.reason ?? ''})`),
