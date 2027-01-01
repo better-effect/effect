@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270101T050254Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested in round 2 with one critical finding. Both round 1 findings are fixed. New: a local Ref read inside Effect.sleep(Duration.millis(...)) gets an automatic fix that still holds yield*, because the sleep leaf copies source text. Read from the code, not run.",
+  "verification": "Read the plan body, the round 1 verdict, the planner's answers and inputs/plan-proof.patch. Compared the patch with body-renderer.ts, body-walk.ts, body.ts, sync.ts, yield-shapes.ts, failure.ts, scan.ts, plan.ts, duration.ts, random-draw.ts and emitted-names.ts. inputs/plan-base-check.txt: exit code 0, no listed file changed since acae63cb. inputs/changed-lint.txt: 3 files, 0 findings. inputs/plan-proof.md: 31/31 lint cases and 2/2 CLI cases passed at the plan base. Scenario, expected result and evidence per criterion are in the table of bodies/verdict.md: AC 1 fails for a read inside a sleep duration (finding 1, traced in the code through sleep, durationToMs and scaled, not run), AC 2, 4 and 5 are met by the planned cases, AC 3 (pnpm check) was not run and stays open until merge. No test was run by this review.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
