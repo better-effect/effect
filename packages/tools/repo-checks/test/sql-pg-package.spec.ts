@@ -5,10 +5,21 @@ import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
+import { docSampleSettingsOf } from '@better-effect/tools-doc-samples/settings';
+import {
+  readPages,
+  runDocSamples,
+  samplesOfPage,
+} from '../../doc-samples/test/support/doc-sample-guide.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PACKAGE_DIR = path.join(ROOT, 'packages/sql-pg');
 const CHILD_TIMEOUT_MS = 30_000;
+const RUN_TIMEOUT_MS = 120_000;
+const SETTINGS_FILE = 'tools/config/doc-samples/doc-samples.json';
+const SAMPLE_PAGE = 'packages/sql-pg/docs/to-database-failure.md';
+const AIRLOCK_SAMPLE = /\bairlock\(\{[^}]*\bclassify: toDatabaseFailure\b/u;
+const PUBLIC_VALUE = /^export (?:function|class) (\w+)/gmu;
 
 const PACKAGE_FILES: readonly string[] = [
   'README.md',
@@ -102,5 +113,38 @@ describe('sql-pg/package', () => {
     );
     const entry = realpathSync(path.join(PACKAGE_DIR, 'src/index.ts'));
     expect(child).toMatchObject({ status: 0, stdout: pathToFileURL(entry).href });
+  });
+
+  it(
+    '[SPS-3062-1] the docs CI compiles and runs one airlock sample of the page that classifies with toDatabaseFailure',
+    () => {
+      const run = docSampleSettingsOf(SETTINGS_FILE, ROOT)?.run ?? unreachable('no settings');
+      const pages = readPages(ROOT, run.pages);
+      expect(pages.kind).toBe('ok');
+      if (pages.kind !== 'ok') return;
+      expect([...pages.value.keys()]).toContain(SAMPLE_PAGE);
+      const page = pages.value.get(SAMPLE_PAGE) ?? '';
+      const { samples } = samplesOfPage(SAMPLE_PAGE, page);
+      const airlocks = samples.filter(({ code }) => AIRLOCK_SAMPLE.test(code));
+      expect(airlocks.map(({ mode, expectedExit }) => ({ mode, expectedExit }))).toStrictEqual([
+        { mode: 'run', expectedExit: 0 },
+      ]);
+      const settings = { ...run, pages: [SAMPLE_PAGE] };
+      const report = runDocSamples({ pageRoot: ROOT, workspace: ROOT, settings });
+      expect(report.pages).toBe(1);
+      expect(report.samples).toBe(samples.length);
+      expect(report.problems).toStrictEqual([]);
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it('[SPS-3062-2] the Postgres section of the agent guide names toDatabaseFailure and each failure class', () => {
+    const guide = readFileSync(path.join(ROOT, 'docs/agent-guide/agent-guide.md'), 'utf8');
+    const [, rest = ''] = guide.split(/^### Postgres failures$/mu);
+    const [section = ''] = rest.split(/^#{2,3} /mu);
+    const report = readFileSync(path.join(PACKAGE_DIR, 'etc/sql-pg.api.md'), 'utf8');
+    const names = Array.from(report.matchAll(PUBLIC_VALUE), ([, name = '']) => name);
+    expect(names).toHaveLength(9);
+    expect(names.filter((name) => !section.includes(`\`${name}\``))).toStrictEqual([]);
   });
 });
