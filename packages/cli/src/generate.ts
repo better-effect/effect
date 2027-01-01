@@ -1,9 +1,8 @@
 import { join, posix } from 'node:path';
-import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
 import { encodedSpecifier, importSites } from './airlock-imports.ts';
-import { attempt } from './airlocks/attempt.ts';
 import { isMissingPath } from './node-support.ts';
 import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
@@ -244,8 +243,18 @@ function unsafePart(part: string): boolean {
   return part === '..' || /[\\:]/u.test(part);
 }
 
+async function isVacant(
+  fs: Ports['fs'],
+  entryExists: Ports['fs']['entryExists'],
+  path: string,
+  cause: unknown,
+): Promise<boolean> {
+  if (!isMissingPath(cause) || entryExists === undefined) return false;
+  return !(await entryExists.call(fs, path));
+}
+
 export const assertDestination = (cwd: string, file: string, ports: Ports): Op<void> =>
-  op('assertDestination')(async (): Promise<void> => {
+  op('assertDestination')(async (ctx): Promise<void> => {
     const { fs } = ports;
     const { realpath, entryExists } = fs;
     if (realpath === undefined) return;
@@ -258,10 +267,13 @@ export const assertDestination = (cwd: string, file: string, ports: Ports): Op<v
       }
       current = join(current, part);
       expected = join(expected, part);
-      const resolved = await attempt(async () => realpath.call(fs, current));
+      const resolved = await ctx.use(
+        settle(op('realPathOfPart')(async () => realpath.call(fs, current))),
+      );
+      if (resolved.kind === 'aborted') return panic(resolved.reason);
       if (resolved.kind === 'ok' && resolved.value === expected) continue;
-      if (resolved.kind !== 'ok' && isMissingPath(causeOf(resolved))) {
-        if (entryExists !== undefined && !(await entryExists.call(fs, current))) return;
+      if (resolved.kind !== 'ok' && (await isVacant(fs, entryExists, current, causeOf(resolved)))) {
+        return;
       }
       return panic(new GenerationError({ message: `Cannot verify generated path: ${current}` }));
     }
@@ -287,7 +299,10 @@ export const createGenerated = (
       await fs.writeText(path, text);
       return 'written';
     }
-    const created = await attempt(async () => createText.call(fs, path, text));
+    const created = await ctx.use(
+      settle(op('createGeneratedFile')(async () => createText.call(fs, path, text))),
+    );
+    if (created.kind === 'aborted') return panic(created.reason);
     if (created.kind === 'ok') return 'written';
     const cause = causeOf(created);
     if (errorCode(cause) !== 'EEXIST' || !(await fs.exists(path))) return panic(cause);

@@ -1,8 +1,7 @@
 import { join } from 'node:path';
-import { NamedError, op, panic, settleSync } from '@better-effect/core';
+import { NamedError, op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { importSites } from './airlock-imports.ts';
-import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
 import { packageManager, writeManifest } from './deps-manifest.ts';
 import type { Manager } from './deps-manifest.ts';
@@ -115,10 +114,15 @@ const rootManifestOf = (
   project: ProjectInfo,
   ports: Ports,
 ): Op<Readonly<Record<string, unknown>>> =>
-  op('rootManifestOf')(async (): Promise<Readonly<Record<string, unknown>>> => {
-    const read = await attempt(
-      async () => await ports.fs.readText(join(project.cwd, 'package.json')),
+  op('rootManifestOf')(async (ctx): Promise<Readonly<Record<string, unknown>>> => {
+    const read = await ctx.use(
+      settle(
+        op('readRootManifest')(
+          async () => await ports.fs.readText(join(project.cwd, 'package.json')),
+        ),
+      ),
     );
+    if (read.kind === 'aborted') return panic(read.reason);
     if (read.kind !== 'ok') return project.packageJSON;
     const parsed = settleSync((): unknown => JSON.parse(read.value));
     return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : project.packageJSON;
@@ -130,11 +134,14 @@ const importerOwners = (
   changedFiles: readonly string[],
   ports: Ports,
 ): Op<readonly string[]> =>
-  op('importerOwners')(async (): Promise<readonly string[]> => {
+  op('importerOwners')(async (ctx): Promise<readonly string[]> => {
     const owners = new Set<string>();
     for (const file of changedFiles) {
       if (relativeFolder(file, placement.folder) || !/\.(?:[cm]?[jt]sx?)$/u.test(file)) continue;
-      const read = await attempt(async () => await ports.fs.readText(join(project.cwd, file)));
+      const read = await ctx.use(
+        settle(op('readImporter')(async () => await ports.fs.readText(join(project.cwd, file)))),
+      );
+      if (read.kind === 'aborted') return panic(read.reason);
       if (
         read.kind === 'ok' &&
         placement.name !== undefined &&
@@ -143,7 +150,7 @@ const importerOwners = (
         owners.add(ownerOf(file, placement.packages) ?? '');
       }
     }
-    for (const item of placement.packages) if (item.isApp) owners.add(item.folder);
+    for (const item of placement.packages.filter(({ isApp }) => isApp)) owners.add(item.folder);
     owners.delete(placement.folder);
     return [...owners].toSorted();
   });

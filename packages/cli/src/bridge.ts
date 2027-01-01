@@ -1,8 +1,7 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { errorCode, isRecord } from '@better-effect/kernel/guards';
-import { attempt } from './airlocks/attempt.ts';
 import { majorOf } from './deps.ts';
 import { isMissingPath } from './node-support.ts';
 import type { Fs, Ports } from './ports.ts';
@@ -98,11 +97,13 @@ const canonicalPath = (
   missing: readonly string[] = [],
 ): Op<string | undefined> =>
   op('canonicalPath')(async (ctx): Promise<string | undefined> => {
-    const found = await attempt(async () => lookup.realpath(path));
+    const found = await ctx.use(settle(op('realPathOf')(async () => lookup.realpath(path))));
+    if (found.kind === 'aborted') return panic(found.reason);
     if (found.kind === 'ok') return join(found.value, ...missing);
     const parent = dirname(path);
     if (!isMissingPath(causeOf(found)) || parent === path) return undefined;
-    const absent = await attempt(async () => lookup.isAbsent(path));
+    const absent = await ctx.use(settle(op('isAbsent')(async () => lookup.isAbsent(path))));
+    if (absent.kind === 'aborted') return panic(absent.reason);
     return absent.kind === 'ok' && absent.value
       ? ctx.use(canonicalPath(lookup, parent, [basename(path), ...missing]))
       : undefined;
@@ -155,7 +156,10 @@ export const generateBridge: (
     if (await fs.exists(target)) return { major, path: file, status: 'present' };
     if (createText === undefined) return withoutExclusiveCreate(file);
     const text = bridgeText(major, { importStyle, extension });
-    const created = await attempt(async () => createText.call(fs, target, text));
+    const created = await ctx.use(
+      settle(op('createBridge')(async () => createText.call(fs, target, text))),
+    );
+    if (created.kind === 'aborted') return panic(created.reason);
     if (created.kind === 'ok') return { major, path: file, status: 'written' };
     const cause = causeOf(created);
     if (errorCode(cause) !== 'EEXIST') return panic(cause);

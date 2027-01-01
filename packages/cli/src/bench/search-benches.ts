@@ -1,8 +1,7 @@
 import { dirname, join, posix, relative as relativePath, sep } from 'node:path';
-import { causeOf, op, settleSync } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { causeOf, op, panic, settle, settleSync } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
-import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath, isNotDirectory } from '../node-support.ts';
 import type { Ports } from '../ports.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
@@ -33,6 +32,12 @@ const UNLISTED = 'the folder cannot be listed';
 const UNRESOLVED = 'the path cannot be resolved';
 const UNREADABLE = 'the file cannot be read';
 
+export const settledRealPath = (ports: Ports, path: string): Op<Result<string, never>> =>
+  settle(op('realPathOfBench')(async () => (await ports.fs.realpath?.(path)) ?? path));
+
+const settledList = (walk: Walk, relative: string) =>
+  settle(op('listBenchFolder')(async () => walk.ports.fs.list(join(walk.root, relative))));
+
 function holds(check: () => boolean): boolean {
   const checked = settleSync(check);
   return checked.kind === 'ok' && checked.value;
@@ -51,7 +56,8 @@ function isInSkippedFolder(realRoot: string, realFolder: string): boolean {
 const enterFolder = (walk: Walk, relative: string): Op<void> =>
   op('enterFolder')(async (ctx): Promise<void> => {
     const path = join(walk.root, relative);
-    const real = await attempt(async () => (await walk.ports.fs.realpath?.(path)) ?? path);
+    const real = await ctx.use(settledRealPath(walk.ports, path));
+    if (real.kind === 'aborted') return panic(real.reason);
     if (real.kind !== 'ok') {
       const cause = causeOf(real);
       if (!isKnownMissing(cause)) walk.unread.push({ path: relative, problem: UNRESOLVED, cause });
@@ -65,8 +71,11 @@ const enterFolder = (walk: Walk, relative: string): Op<void> =>
   });
 
 const addListedFile = (walk: Walk, relative: string): Op<void> =>
-  op('addListedFile')(async (): Promise<void> => {
-    const read = await attempt(async () => walk.ports.fs.readText(join(walk.root, relative)));
+  op('addListedFile')(async (ctx): Promise<void> => {
+    const read = await ctx.use(
+      settle(op('readBenchFile')(async () => walk.ports.fs.readText(join(walk.root, relative)))),
+    );
+    if (read.kind === 'aborted') return panic(read.reason);
     if (read.kind === 'ok') {
       walk.files.push(relative);
       return;
@@ -79,7 +88,8 @@ const addListedFile = (walk: Walk, relative: string): Op<void> =>
 
 const addFile = (walk: Walk, relative: string): Op<void> =>
   op('addFile')(async (ctx): Promise<void> => {
-    const listed = await attempt(async () => walk.ports.fs.list(join(walk.root, relative)));
+    const listed = await ctx.use(settledList(walk, relative));
+    if (listed.kind === 'aborted') return panic(listed.reason);
     if (listed.kind === 'ok') {
       if (listed.value.length === 0) await ctx.use(addListedFile(walk, relative));
       return;
@@ -92,7 +102,8 @@ const addFile = (walk: Walk, relative: string): Op<void> =>
 const addBench = (walk: Walk, relative: string): Op<void> =>
   op('addBench')(async (ctx): Promise<void> => {
     const path = join(walk.root, relative);
-    const real = await attempt(async () => (await walk.ports.fs.realpath?.(path)) ?? path);
+    const real = await ctx.use(settledRealPath(walk.ports, path));
+    if (real.kind === 'aborted') return panic(real.reason);
     if (real.kind !== 'ok') {
       walk.unread.push({ path: relative, problem: UNRESOLVED, cause: causeOf(real) });
       return;
@@ -102,14 +113,17 @@ const addBench = (walk: Walk, relative: string): Op<void> =>
     await ctx.use(addFile(walk, relative));
   });
 
+function noteUnlisted(walk: Walk, relative: string, cause: unknown): void {
+  if (relative === '') walk.unread.push({ path: '.', problem: UNLISTED, cause });
+  else if (!isKnownMissing(cause)) walk.unread.push({ path: relative, problem: UNLISTED, cause });
+}
+
 const searchFolder = (walk: Walk, relative: string): Op<void> =>
   op('searchFolder')(async (ctx): Promise<void> => {
-    const listed = await attempt(async () => walk.ports.fs.list(join(walk.root, relative)));
+    const listed = await ctx.use(settledList(walk, relative));
+    if (listed.kind === 'aborted') return panic(listed.reason);
     if (listed.kind !== 'ok') {
-      const cause = causeOf(listed);
-      if (relative === '') walk.unread.push({ path: '.', problem: UNLISTED, cause });
-      else if (!isKnownMissing(cause))
-        walk.unread.push({ path: relative, problem: UNLISTED, cause });
+      noteUnlisted(walk, relative, causeOf(listed));
       return;
     }
     for (const name of [...listed.value].toSorted()) {
@@ -127,7 +141,8 @@ export const searchBenches = (root: string, ports: Ports): Op<BenchSearch> =>
   op('searchBenches')(async (ctx): Promise<BenchSearch> => {
     const files: string[] = [];
     const unread: UnreadPath[] = [];
-    const real = await attempt(async () => (await ports.fs.realpath?.(root)) ?? root);
+    const real = await ctx.use(settledRealPath(ports, root));
+    if (real.kind === 'aborted') return panic(real.reason);
     if (real.kind !== 'ok') {
       return { files, unread: [{ path: '.', problem: UNRESOLVED, cause: causeOf(real) }] };
     }

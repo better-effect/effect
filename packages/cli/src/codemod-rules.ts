@@ -2,9 +2,8 @@ import { relative, resolve, sep } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
-import { op } from '@better-effect/core';
+import { op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
 import {
   scanClockRuntimeFactories,
   scanFactoryMapImports,
@@ -16,6 +15,7 @@ import {
   scanServiceImports,
 } from './compose/importers.ts';
 import type { Ports } from './ports.ts';
+import { readOrEmpty } from './project.ts';
 import type { SiteDraft } from './types.ts';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
 
@@ -114,11 +114,14 @@ function withGenOpImports(
 }
 
 const readListedTexts = (cwd: string, files: readonly string[], ports: Ports) =>
-  op('readListedTexts')(async (): Promise<Map<string, string>> => {
+  op('readListedTexts')(async (ctx): Promise<Map<string, string>> => {
     const texts = new Map<string, string>();
     for (const file of files) {
       const absolute = resolve(cwd, file);
-      const read = await attempt(async () => ports.fs.readText(absolute));
+      const read = await ctx.use(
+        settle(op('readListedText')(async () => ports.fs.readText(absolute))),
+      );
+      if (read.kind === 'aborted') return panic(read.reason);
       if (read.kind === 'ok') texts.set(absolute.split(sep).join('/'), read.value);
     }
     return texts;
@@ -157,10 +160,9 @@ export function isPlugin(value: unknown): value is ESLint.Plugin {
 const EFFECT_SPECIFIER = Object.freeze(/['"](?:effect|effect\/[^'"]*|@effect\/[^'"]*)['"]/u);
 
 export const usesEffect = (path: string, ports: Ports): Op<boolean> =>
-  op('usesEffect')(async (): Promise<boolean> => {
-    const read = await attempt(async () => ports.fs.readText(path));
-    return read.kind === 'ok' && EFFECT_SPECIFIER.test(read.value);
-  });
+  op('usesEffect')(async (ctx): Promise<boolean> =>
+    EFFECT_SPECIFIER.test(await ctx.use(readOrEmpty(ports, path))),
+  );
 
 export function toRelative(cwd: string, absolute: string): string {
   return relative(cwd, absolute).split(sep).join('/');
@@ -319,5 +321,3 @@ export const readHints = (
     }
     return hints;
   });
-
-export { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';

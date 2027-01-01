@@ -1,8 +1,7 @@
-import { causeOf, err, ok, op, panic } from '@better-effect/core';
+import { causeOf, err, ok, op, panic, settle } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { rowOf } from '@better-effect/lint';
-import { attempt } from './airlocks/attempt.ts';
 import { PROBE_SUFFIX } from './check/airlocks.ts';
 import { agentBatch, sortFindings } from './check/finding-order.ts';
 import type { AgentBatch } from './check/finding-order.ts';
@@ -270,9 +269,14 @@ export const runCheckCommand = (
     const parsed = parseCheckArgs(args);
     if (parsed.kind === 'failure') return { exitCode: 2, lines: [parsed.error] };
     if (parsed.kind !== 'ok') return panic(causeOf(parsed));
-    const outcome = await attempt(async () =>
-      ctx.use(runParsed({ ...parsed.value, typecheck: true }, project, ports, hooks)),
+    const outcome = await ctx.use(
+      settle(
+        op('runParsedCheck')(async (inner) =>
+          inner.use(runParsed({ ...parsed.value, typecheck: true }, project, ports, hooks)),
+        ),
+      ),
     );
+    if (outcome.kind === 'aborted') return panic(outcome.reason);
     if (outcome.kind === 'ok') return outcome.value;
     const message = errorMessage(causeOf(outcome));
     return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
