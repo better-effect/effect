@@ -60,6 +60,7 @@ export interface PolishOptions {
   readonly cwd: string;
   readonly harness?: 'off' | 'auto' | HarnessName;
   readonly reportDir?: string;
+  readonly commitMigration?: boolean;
 }
 
 export interface PolishRound {
