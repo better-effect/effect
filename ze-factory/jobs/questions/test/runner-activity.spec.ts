@@ -114,6 +114,12 @@ describe('a runner beats but takes little work', () => {
     const body = await queueWorld({ issues: [log], comments: { [LOG]: [active, crash] } }).run();
     expect(body).not.toContain(notice);
     expect(body).not.toContain('## A runner is silent');
+    const renewed = start(4, 'mac', ago(0.1), 8);
+    const restarted = await queueWorld({
+      issues: [log],
+      comments: { [LOG]: [active, renewed, crash] },
+    }).run();
+    expect(restarted).toContain(notice);
   });
   it('[QRA-10] a held runner or sole held slot or vendor cannot accept work', async () => {
     for (const scope of ['runner', 'slot:mac-w', 'vendor:gpt-6-luna', 'vendor:codex']) {
