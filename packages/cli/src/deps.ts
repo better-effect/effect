@@ -175,7 +175,7 @@ const DECLARING_FIELDS = Object.freeze([
   'optionalDependencies',
 ] as const);
 
-function majorOf(spec: string): number | undefined {
+export function majorOf(spec: string): number | undefined {
   const match = /^[\^~=v]*(\d+)(?:\.|$)/.exec(spec.trim());
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }

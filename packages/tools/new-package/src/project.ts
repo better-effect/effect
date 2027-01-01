@@ -30,7 +30,7 @@ export function project(options: PackageOptions): string {
         executor: 'nx:run-commands',
         options: { command: sizeCheck },
         dependsOn: ['build', '^build'],
-        inputs: ['production', '^production'],
+        inputs: ['production', '^production', 'sizeCheckFiles'],
       }
     : { executor: 'nx:run-commands', options: { command: sizeCheck } };
   const apiReport = `node --conditions=@better-effect/source ${layout.apiReportScript} ${options.name}`;
