@@ -88,7 +88,7 @@ export function gitDiff(
   );
 }
 
-function hasRootExport(manifest: unknown): boolean {
+export function hasRootExport(manifest: unknown): boolean {
   const published = field(field(manifest, 'publishConfig'), 'exports');
   return (
     field(field(manifest, 'exports'), '.') !== undefined || field(published, '.') !== undefined

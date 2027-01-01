@@ -37,6 +37,7 @@ const AUTHOR = ['-c', 'user.name=Frozen Airlocks', '-c', 'user.email=airlocks@ex
 const SILENT_STATUS_1 = `#!/bin/sh\nexit 1\n`;
 const SILENT_STATUS_0 = `#!/bin/sh\nexit 0\n`;
 const TREE_THEN_STATUS_128 = `#!/bin/sh\necho tree\nexit 128\n`;
+const TREE_THEN_SIGNAL = `#!/bin/sh\necho tree\nkill -TERM $$\n`;
 const NO_COMMITS: MergeCommits = {
   base: MISSING_COMMIT,
   ours: MISSING_COMMIT,
@@ -242,6 +243,20 @@ describe('frozen airlocks git', () => {
   it('[FA-21] [regression] a merge that prints a tree and ends with status 128 fails and names the status (exceptional)', async () => {
     const result = await mergeTree(onlyGit(TREE_THEN_STATUS_128), NO_COMMITS);
     expect(failureOf(result)?.message).toBe('git merge-tree: ended with status 128');
+  });
+
+  it('[FA-22] [regression] a merge when git cannot start returns a GitError failure (exceptional)', async () => {
+    const dir = folder();
+    stubEnvironment({ PATH: folder() });
+    const result = await mergeTree(dir, NO_COMMITS);
+    expect(result.kind === 'failure' && result.error instanceof GitError).toBe(true);
+    expect(failureOf(result)?.message).toBe('spawnSync git ENOENT');
+  });
+
+  it('[FA-23] [regression] a merge that prints a tree before a signal returns a GitError failure (exceptional)', async () => {
+    const result = await mergeTree(onlyGit(TREE_THEN_SIGNAL), NO_COMMITS);
+    expect(failureOf(result)?.name).toBe(GIT_ERROR_NAME);
+    expect(failureOf(result)?.message).toBe('git merge-tree: ended with status null');
   });
 
   it('[FA-12] the merge changes no file in the working tree, no ref and nothing in the temporary folder (exceptional)', async () => {
