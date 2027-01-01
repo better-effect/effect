@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20270101T140252Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Updated PHR-12 so its earlier hand-off shares LUNA's vendor, catching vendor checks incorrectly applied to every round. PHR-01–11 remain the expected RED failures.",
+  "verification": "Read the round 2 verdict and RED READY reports in the issue and PR comments, the issue's criterion 6 and PHR-12 plan, and review-history.spec.ts. The verdict reports PHR-01–11 fail on current behavior and PHR-12–14 pass. The fixture change makes PHR-12 exercise an earlier same-vendor hand-off while retaining the latest different-vendor hand-off. No gate has run for this change.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "4f3deb314c4a4d9a480e989a5fd33d168dc33e5a",
+    "message": "test(tools-pick): strengthen latest vendor regression"
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/review-response.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md"
+    ],
+    "offPath": []
+  }
+}
