@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -220,6 +228,39 @@ describe('generated-paths', () => {
       attributesOf(`${EXPORTS} ${GENERATED} generator=nx:export-migration gate=ci:sync:check`),
     );
     expect(fromAction).not.toContain('ci:sync:check');
+  });
+
+  it('[GP-18] [regression] a ci gate with an empty fragment does not resolve (invalid)', async () => {
+    const line = EXPORTS_LINE.replace(SPEC_GATE, 'ci:');
+    const root = scene(attributesOf(line, REPORT_LINE, LOCK_LINE, PRESETS_LINE));
+    expect(await checkGeneratedPaths(root)).toEqual([
+      `.gitattributes:1: ${EXPORTS}: gate ci: does not resolve`,
+    ]);
+  });
+
+  it('[GP-19] [regression] a spec gate that names a directory does not resolve (invalid)', async () => {
+    const line = EXPORTS_LINE.replace(SPEC_GATE, 'spec:tools/scripts/test');
+    const root = scene(attributesOf(line, REPORT_LINE, LOCK_LINE, PRESETS_LINE));
+    expect(await checkGeneratedPaths(root)).toEqual([
+      `.gitattributes:1: ${EXPORTS}: gate spec:tools/scripts/test does not resolve`,
+    ]);
+  });
+
+  it('[GP-20] [regression] a spec gate that links to a file outside the repository does not resolve (invalid)', async () => {
+    const line = EXPORTS_LINE.replace(SPEC_GATE, 'spec:tools/link.md');
+    const root = scene(attributesOf(line, REPORT_LINE, LOCK_LINE, PRESETS_LINE));
+    const outside = scene();
+    symlinkSync(path.join(outside, 'package.json'), path.join(root, 'tools/link.md'));
+    expect(await checkGeneratedPaths(root)).toEqual([
+      `.gitattributes:1: ${EXPORTS}: gate spec:tools/link.md does not resolve`,
+    ]);
+  });
+
+  it('[GP-21] [regression] a spec gate that links to a file inside the repository resolves (valid)', async () => {
+    const line = EXPORTS_LINE.replace(SPEC_GATE, 'spec:tools/link.md');
+    const root = scene(attributesOf(line, REPORT_LINE, LOCK_LINE, PRESETS_LINE));
+    symlinkSync(path.join(root, 'package.json'), path.join(root, 'tools/link.md'));
+    expect(await checkGeneratedPaths(root)).toEqual([]);
   });
 
   it('[GP-08] a reference with an unknown form lists the known forms (invalid)', async () => {
