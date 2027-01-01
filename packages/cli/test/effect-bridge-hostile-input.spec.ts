@@ -2,7 +2,6 @@ import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { panic, run } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { bridgeMajorOf, DEFAULT_BRIDGE_FILE, generateBridge } from '../src/bridge.ts';
 import type { BridgeRequest } from '../src/bridge.ts';
 import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
@@ -107,12 +106,14 @@ describe('cli/effect-bridge-hostile-input', () => {
     const expected = new Error('dependencies');
     const manifest: Readonly<Record<string, unknown>> = {};
     Object.defineProperty(manifest, 'dependencies', { get: () => panic(expected) });
-    const result = await attempt(async () => {
-      await Promise.resolve();
-      return requireBridgeMajor(manifest);
-    });
-    expect(result.kind).toBe('failure');
-    if (result.kind === 'failure') expect(result.error).toBe(expected);
+    const result = await run(
+      op('requireBridgeMajor')(async () => {
+        await Promise.resolve();
+        return requireBridgeMajor(manifest);
+      }),
+    );
+    expect(result.kind).toBe('defect');
+    if (result.kind === 'defect') expect(result.defect).toBe(expected);
   });
 
   it('[EBR-32] a changing effect entry is read once and selects its first major', () => {
@@ -223,12 +224,14 @@ describe('cli/effect-bridge-hostile-input', () => {
     const expected = new Error('devDependencies');
     const manifest: Readonly<Record<string, unknown>> = { dependencies: {} };
     Object.defineProperty(manifest, 'devDependencies', { get: () => panic(expected) });
-    const result = await attempt(async () => {
-      await Promise.resolve();
-      return requireBridgeMajor(manifest);
-    });
-    expect(result.kind).toBe('failure');
-    if (result.kind === 'failure') expect(result.error).toBe(expected);
+    const result = await run(
+      op('requireBridgeMajor')(async () => {
+        await Promise.resolve();
+        return requireBridgeMajor(manifest);
+      }),
+    );
+    expect(result.kind).toBe('defect');
+    if (result.kind === 'defect') expect(result.defect).toBe(expected);
   });
 
   it('[EBR-39] a changing dependencies object is read once', () => {
