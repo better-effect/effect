@@ -11,6 +11,7 @@ export const UN_NEGATION = /^un[a-z]+(?:ed|able|ible)$/u;
 export const UN_ADJECTIVES: readonly string[] = Object.freeze(['safe']);
 export const IDENTIFIER_NAME = /^[A-Za-z_$][\w$]*$/u;
 export const OPTIONS_TYPE_SUFFIX = 'Options';
+const BOOLEAN_DEFAULT_FALSE_RULE = 'boolean-default-false';
 
 const MESSAGE =
   "is a negated option name: name the option for what it turns on, or use a string union such as 'on' | 'off' for a two-way setting (PC-024)";
@@ -135,11 +136,15 @@ function partsOf(type: ts.Type): readonly ts.Type[] {
   return type.isUnionOrIntersection() ? type.types.flatMap(partsOf) : [type];
 }
 
-function countedDeclaration(program: ts.Program, member: ts.Symbol): ts.Declaration | undefined {
-  return member.declarations?.find(
+function countedDeclarations(program: ts.Program, member: ts.Symbol): readonly ts.Declaration[] {
+  return (member.declarations ?? []).filter(
     (node) =>
       PROPERTY_KINDS.includes(node.kind) && isOwnDeclaration(program, node) && !isHidden(node),
   );
+}
+
+function countedDeclaration(program: ts.Program, member: ts.Symbol): ts.Declaration | undefined {
+  return countedDeclarations(program, member)[0];
 }
 
 function record(
@@ -161,10 +166,14 @@ function isNestedOptions(type: ts.Type): boolean {
 }
 
 function walkMember(walk: Walk, member: ts.Symbol, ownerName: string): void {
-  const declaration = countedDeclaration(walk.api.program, member);
-  if (declaration === undefined) return;
+  const declarations = walk.keepVariants
+    ? countedDeclarations(walk.api.program, member)
+    : [countedDeclaration(walk.api.program, member)].filter(
+        (declaration): declaration is ts.Declaration => declaration !== undefined,
+      );
+  if (declarations.length === 0) return;
   const name = `${ownerName}.${member.name}`;
-  record(walk, declaration, member, name, member.name);
+  for (const declaration of declarations) record(walk, declaration, member, name, member.name);
   const type = typeOfMember(walk, member);
   const branches = type.isUnion() ? type.types : [type];
   for (const branch of branches.filter(isNestedOptions)) {
@@ -363,7 +372,7 @@ function checkDefaults(api: PublicApi): readonly ApiFinding[] {
       else if (values.length > 0 && values.every((value) => value === false)) message = undefined;
       if (message === undefined) continue;
       const finding: ApiFinding = {
-        rule: 'boolean-default-false',
+        rule: BOOLEAN_DEFAULT_FALSE_RULE,
         packageName: binding.entry.packageName,
         subpath: binding.entry.subpath,
         exportName: binding.exported.name,
@@ -379,7 +388,7 @@ function checkDefaults(api: PublicApi): readonly ApiFinding[] {
 }
 
 export const booleanDefaultFalse: ApiRule = {
-  id: 'boolean-default-false',
+  id: BOOLEAN_DEFAULT_FALSE_RULE,
   check: checkDefaults,
 };
 
