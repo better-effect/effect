@@ -191,8 +191,7 @@ describe('the code generation mode', () => {
       const summary = summaryOf(report.summaries, 'K01');
       expect(summary).toMatchObject({ kind: 'defect', errorName: 'EvalError' });
       const expected = summaryOf(EXPECTED, 'K01');
-      if (expected === undefined) throw new Error('missing expected K01 summary');
-      expect(expected.kind).toBe('ok');
+      expect(expected?.kind).toBe('ok');
       expect(summary).not.toStrictEqual(expected);
     },
     CHILD_TIMEOUT_MS,
