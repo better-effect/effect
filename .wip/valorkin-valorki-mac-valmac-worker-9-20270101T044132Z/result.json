@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T044132Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Issue #347 plan round 5 answers all three findings. The revised proof retains handler comments, counts every TypeScript line separator and snapshots report fields once. All seven focused suites, both type checks and expanded changed-lint passed.",
+  "verification": "Read #347, verdict 8271959941, inputs/wip-branch.md, inputs/measurements.md, the prior proof, D1 (DL-56/121/236/482), compat table, match-edge, run-env, run-calls, report, report-stage and SN-10. inputs/plan-base-check.txt exited 0 with no listed change since 7e1dc3c2. The flagged codemod spec is new. Base acae63cbb23ce4fe6dad8e74bccfbda2ac1e1380. inputs/test-report-r1.md and inputs/test-report-r2-4.md each show 155/155. AC1/7 default inserts carry exact table text in CMC-01–04, CMK-03/07 extend coverage. AC2 explicit options bypass insertion in planProperties and airlockCall, CMK-04 planned. AC3 wireArguments shares WIRE_OPTIONS, two stale compose assertions in inputs/plan-proof.md require RED updates. AC4/6 scanner 6/6 and staged CMR-04 verify both reports at 2/3 and 6/11. AC5 empty and unknown branches reviewed, CMR-03/05 planned. AC8 idempotent and internal entry each 8/8. AC9 report probes 8/8 including failed read, unchanged exit and one-get proxies. AC10 codemod 20/20 twice per input, shapes 73/73 and match-edge 32/32. inputs/changed-lint.txt did not run. inputs/target-runs/r1-2-tools-changed-lint.log had 8 findings in 16 files. Revised inputs/target-runs/r2-1-tools-changed-lint.log has 50 files, 0 findings, exit 0. Both rounds of lint and cli typecheck exited 0 (r1-3/r1-4 and r2-2/r2-3 in inputs/target-runs). Full gates, actual compose-to-report case and remaining RED tests are unverified.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
