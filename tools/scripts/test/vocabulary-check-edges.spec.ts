@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { settleSync } from '@better-effect/core';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { panic, settleSync } from '@better-effect/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { parseJsonSync } from '@better-effect/tools-io/script-io';
-import { main, parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
+import { main } from '../vocabulary-check.ts';
+import { VocabularyError } from '../vocabulary-model.ts';
+import { parseVocabulary } from '../vocabulary-parse.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
@@ -15,6 +17,12 @@ const NOT_JSON = '{ not json';
 const NOT_PATTERN = '(';
 const PROJECT_FILE = path.join(import.meta.dirname, '..', '..', 'project.json');
 const CORE_BUILD = [{ projects: ['core'], target: 'build' }];
+const DEMO_MANIFEST = JSON.stringify({
+  name: '@better-effect/demo',
+  exports: {
+    '.': { '@better-effect/source': './src/index.ts' },
+  },
+});
 
 const ENTRY: Readonly<Record<string, unknown>> = {
   meaning: 'the meaning of a case',
@@ -120,6 +128,25 @@ describe('vocabulary check edges', () => {
     mkdirSync(path.join(root, VOCABULARY), { recursive: true });
     await expect(async () => main([], root)).rejects.toThrow(/EISDIR/u);
     expect(output.errors).toStrictEqual([]);
+    expect(output.logs).toStrictEqual([]);
+  });
+
+  it('[V-41] [regression] a console.log panic during --write rejects main with that same error (exceptional)', async () => {
+    const thrown = new RangeError('write log');
+    writeUnder(root, VOCABULARY, vocabularyText());
+    rs.spyOn(console, 'log').mockImplementation(() => panic(thrown));
+    await expect(main(['--write'], root)).rejects.toBe(thrown);
+    expect(output.errors).toStrictEqual([]);
+  });
+
+  it('[V-42] [regression] a source package with no tsconfig.base.json ends with exit 2 and the compilerOptions message (invalid)', async () => {
+    writeUnder(root, VOCABULARY, vocabularyText());
+    writeUnder(root, 'packages/demo/package.json', DEMO_MANIFEST);
+    writeUnder(root, 'packages/demo/src/index.ts', 'export const kept = 1;\n');
+    expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
+    expect(output.errors).toStrictEqual([
+      `tsconfig.base.json not found or not valid in ${root}: the vocabulary check reads its compilerOptions`,
+    ]);
     expect(output.logs).toStrictEqual([]);
   });
 

@@ -2,14 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
-import {
-  docOccurrences,
-  findBanned,
-  parseVocabulary,
-  renderTable,
-  subpathOccurrences,
-  surfaceOccurrences,
-} from '../vocabulary-check.ts';
+import { docOccurrences, subpathOccurrences } from '../vocabulary-docs.ts';
+import { findBanned } from '../vocabulary-match.ts';
+import { parseVocabulary } from '../vocabulary-parse.ts';
+import { surfaceOccurrences } from '../vocabulary-surface.ts';
+import { renderTable } from '../vocabulary-table.ts';
 import {
   INDEX,
   MCP_ERROR,
