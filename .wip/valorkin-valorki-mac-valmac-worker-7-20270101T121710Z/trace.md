@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-7 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-7@20270101T121710Z outcome=handed-off off-path=0 tokens=5182374 tokens-in=132168 tokens-cached=5026366 tokens-out=23840 cost=4.0052 price=2026-12-24 usage=reported issue=3199 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T12:17:48Z ended=2027-01-01T12:44:52Z agent-s=525 gates-s=0 heavy-wait-s=131 class=none gate=none
+read: common-knowledge/claiming/what-you-may-work.md common-knowledge/places/decision-log.md common-knowledge/tracker/labels.md common-knowledge/planning/plan-sections.md repository/knowledge/planning.md common-knowledge/pipeline/5w1h.md repository/knowledge/stubs.md repository/knowledge/migration.md repository/knowledge/checks.md
+steps: claim-an-item:99,in-plan:1525
+self-check: no worktree
+summary: Plan #3199 for review. Check all trusted hand-offs for the review artifact, including earlier contributors in own-claim and pool selection. Withhold reviews on incomplete reads and fetch a current board for CLI stage selection. The plan includes the suite inventory and direct import fixes.
