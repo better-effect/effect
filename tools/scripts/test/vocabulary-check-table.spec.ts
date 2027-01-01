@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
-import { checkG4, parseVocabulary, renderTable } from '../vocabulary-check.ts';
+import { parseVocabulary } from '../vocabulary-parse.ts';
+import { checkG4, renderTable } from '../vocabulary-table.ts';
 import {
   DURATION,
   DURATION_NAME,
