@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { unreachable } from '@better-effect/core';
 import type { CodemodResult } from '../src/codemod.ts';
 import type { Ports } from '../src/ports.ts';
 import type { RepairResult } from '../src/repair.ts';
