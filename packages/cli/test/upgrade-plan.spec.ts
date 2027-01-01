@@ -303,8 +303,11 @@ describe('upgrade --plan', () => {
         '@better-effect/core',
         '@better-effect/wire',
         'effect',
+        '3.0.0',
       ];
       expect(parts.filter((part) => !text.includes(part))).toStrictEqual([]);
+      const generated = ['airlocks/unknown.ts', 'src/policies.ts'];
+      expect(generated.filter((path) => text.split(path).length < 3)).toStrictEqual([]);
       for (const [outcome, count] of Object.entries(BY_OUTCOME)) {
         expect(text).toMatch(new RegExp(`${outcome}\\D+${String(count)}`, 'u'));
       }
