@@ -165,9 +165,13 @@ describe('cli/effect-bridge-generate', () => {
     expect(bridgeMajorOf({})).toBeUndefined();
   });
 
-  it('[EBR-06] the default file is written once', async () => {
-    const { result } = await generate(3);
+  it('[EBR-06] [regression] the default file is written once', async () => {
+    const { dir, result } = await generate(3);
     expect(result).toStrictEqual({ major: 3, path: DEFAULT_BRIDGE_FILE, status: 'written' });
+    const project = await projectInfo(dir, { importStyle: 'packages', extension: '.ts' });
+    const repeated = await run(generateBridge(project, { major: 3 }, realPorts));
+    if (repeated.kind !== 'ok') panic(causeOf(repeated));
+    expect(repeated.value).toStrictEqual({ ...result, status: 'present' });
   });
 
   it('[EBR-07] a relative custom file is used', async () => {
@@ -212,9 +216,11 @@ describe('cli/effect-bridge-generate', () => {
     }
   });
 
-  it('[EBR-10] generated text marks user code and contains the limits and deprecation line', async () => {
+  it('[EBR-10] [regression] generated text marks user code and contains the limits and deprecation line', async () => {
     const { dir } = await generate(3);
     const text = await readFileText(dir, DEFAULT_BRIDGE_FILE);
+    const [header] = text.split('\n\n', 1);
+    expect(header).toContain('delete it when the last file that needs it is migrated.');
     expect(text).toContain('user code');
     expect(
       text.match(
