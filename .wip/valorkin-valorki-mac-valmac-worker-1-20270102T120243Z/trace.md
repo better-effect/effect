@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-1 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-1@20270102T120243Z outcome=handed-off off-path=0 tokens=8861043 tokens-in=527330 tokens-cached=8211182 tokens-out=122531 cost=6.7207 price=2026-12-24 usage=reported issue=5534 stage=plan round=1 harness=claude stage-since=unknown claimed=2027-01-02T12:02:59Z ended=2027-01-02T12:47:27Z agent-s=1168 gates-s=0 heavy-wait-s=34 class=none gate=none
+read: common-knowledge/planning/plan-sections.md repository/knowledge/planning.md common-knowledge/decisions/model-decisions.md repository/knowledge/code.md repository/knowledge/scope.md common-knowledge/pipeline/5w1h.md repository/knowledge/stubs.md repository/knowledge/migration.md common-knowledge/questions/follow-up-work.md
+steps: claim-an-item:66,in-plan:2603
+self-check: no worktree
+summary: The plan moves the generated Lambda recipe to src/migrated/lambda.ts (#6108) and repairs its text: 16 lint errors become 0 in both import styles. Four kernel-boundary warnings stay and are pinned for plan review. The edits of the documents are planned and not measured.
