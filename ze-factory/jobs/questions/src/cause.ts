@@ -11,6 +11,10 @@ function match(body: string): RegExpExecArray | undefined {
 export function isCauseLine(body: string): boolean {
   return match(body) !== undefined;
 }
+export function newestFirst(a: TrackerComment, b: TrackerComment): number {
+  const delta = Date.parse(touchedAt(b)) - Date.parse(touchedAt(a));
+  return delta === 0 ? b.id - a.id : delta;
+}
 export function causeOf(
   comments: readonly TrackerComment[],
   question: AskFacts,
@@ -21,10 +25,7 @@ export function causeOf(
       Date.parse(touchedAt(c)) > Date.parse(question.at) &&
       match(c.body)?.[2] === question.id,
   );
-  const newest = eligible.toSorted((a, b) => {
-    const delta = Date.parse(touchedAt(b)) - Date.parse(touchedAt(a));
-    return delta === 0 ? b.id - a.id : delta;
-  })[0];
+  const newest = eligible.toSorted(newestFirst)[0];
   return newest === undefined ? undefined : match(newest.body)?.[1];
 }
 export function groupKey(w: WaitFacts, names: readonly string[]): string | undefined {

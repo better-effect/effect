@@ -121,6 +121,14 @@ function one(
   });
 }
 
+function proposed(notes: readonly TrackerComment[], key: string) {
+  return notes.flatMap((note) => {
+    const trial = parseTrial(note.body, key);
+    if (!trial) return [];
+    const edit = { before: trial.before, after: trial.after };
+    return [{ trial, edit, note }];
+  });
+}
 export function comparisons(
   ports: JobPassPorts,
   pass: JobPass,
@@ -131,10 +139,8 @@ export function comparisons(
     if (!ports.comparison || !start) return [];
     const seen = new Set<string>();
     const results: TrialResult[] = [];
-    for (const note of data.notes.filter((n) => n.trusted && n.id > start.id)) {
-      const trial = parseTrial(note.body, data.key);
-      if (!trial) continue;
-      const edit = { before: trial.before, after: trial.after };
+    const notes = data.notes.filter((n) => n.trusted && n.id > start.id);
+    for (const { trial, edit, note } of proposed(notes, data.key)) {
       const cases: CaseResult[] = [];
       for (const item of trial.cases) {
         const id = digest([edit, item.run]);
@@ -194,10 +200,7 @@ export function evidenceLines(
   if (engine === undefined || !start || !final) return [];
   const lines = new Set<string>();
   const proposals = data.notes.filter((n) => n.trusted && n.id > start.id && n.id < report);
-  for (const note of proposals) {
-    const trial = parseTrial(note.body, data.key);
-    if (!trial) continue;
-    const edit = { before: trial.before, after: trial.after };
+  for (const { trial, edit } of proposed(proposals, data.key)) {
     for (const item of trial.cases) {
       const proof = receipt(data.notes, prefixOf(engine.revision, data, item, edit), item.url);
       if (proof && proof.id < report && proof.body.includes('\nOutcome: improved\n'))

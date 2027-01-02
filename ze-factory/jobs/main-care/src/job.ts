@@ -182,7 +182,7 @@ function finished(
 ): Op<ReturnType<typeof done>, JobFault> {
   return op<{ errors: JobFault }>('main-care-finish')(async (ctx) => {
     const queued = await ctx.use(requeueRepaired(ports, pass, seen));
-    const newer = await ctx.use(sayNewerRules(ports, pass, seen));
+    const newer = await ctx.use(sayNewerRules(ports, { pass, seen }));
     return done([...lines, ...queued, ...newer].join('; '));
   });
 }

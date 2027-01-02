@@ -239,13 +239,16 @@ function aliasIssues(repository: unknown, numbers: readonly number[]): readonly 
   );
 }
 
+function repositoryOf(value: unknown, numbers: readonly number[]) {
+  return failureOf(value, numbers) ?? at(value, ['data', 'repository'], isRecord);
+}
+
 export function issuesOf(
   value: unknown,
   numbers: readonly number[],
 ): readonly IssueFacts[] | string {
-  const failure = failureOf(value, numbers);
-  if (failure !== undefined) return failure;
-  const repository = at(value, ['data', 'repository'], isRecord);
+  const repository = repositoryOf(value, numbers);
+  if (typeof repository === 'string') return repository;
   return repository === undefined
     ? 'GraphQL answer has no repository'
     : aliasIssues(repository, numbers);
@@ -277,9 +280,8 @@ export function graphOf(
   numbers: readonly number[],
   since?: string,
 ): GraphAnswer | string {
-  const failure = failureOf(value, numbers);
-  if (failure !== undefined) return failure;
-  const repository = at(value, ['data', 'repository'], isRecord);
+  const repository = repositoryOf(value, numbers);
+  if (typeof repository === 'string') return repository;
   const flow = flowOf(value, since);
   const pulls = listOf(at(repository, ['pullRequests', 'nodes'], isArray), pullOf);
   if (pulls === undefined) return 'GraphQL answer has no pull requests';
