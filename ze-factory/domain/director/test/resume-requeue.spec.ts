@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
 import { HOME_FILES, isoOf } from '@better-effect/zf-model';
@@ -12,7 +13,7 @@ import {
 import { endingOf } from '../src/finish-common.ts';
 import { ENDING_FILE, endingText, endingTimeOf } from '../src/finish-close-ending.ts';
 import { KILLED_WINDOW_MS } from '../src/resume-requeue.ts';
-import { stopKind } from '../src/stop.ts';
+import { stopKind } from '../src/stop-policy.ts';
 import type { TestDeps } from './support/context.ts';
 import { build, drive } from './support/drive.ts';
 import { done } from './support/quiet-steps.ts';
@@ -110,11 +111,7 @@ describe('requeue of killed work: unit tests generated from this BDD description
         stopKind,
         prepareOrder: () =>
           op('killed-prepare')(async (ctx) => {
-            await new Promise<void>((resolve) => {
-              ctx.signal.addEventListener('abort', () => {
-                resolve();
-              });
-            });
+            await once(ctx.signal, 'abort');
             return { kind: 'failed', cause: PREPARE, detail: '', worktree: undefined };
           }),
         finishRun: (input) => {

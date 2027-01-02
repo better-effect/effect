@@ -1,6 +1,7 @@
 import { isNumber, isString } from '@better-effect/kernel/guards';
 import type { RunRecord, SlotRecord } from '@better-effect/zf-model';
 import type { Log, LogEvent } from '@better-effect/zf-ports';
+import { slotOf } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
 
 type RunRef = Pick<RunRecord, 'runId' | 'issue' | 'state'>;
@@ -48,7 +49,7 @@ export function runLog(log: Log, cell: Pick<StateCell, 'get'>): Log {
     return past === undefined ? { ...detailFields(entry), runId } : remember(past);
   };
   const slotRun = (entry: LogEvent): RunFields => {
-    const record = cell.get().slots.find((each) => each.slot === entry.slot);
+    const record = entry.slot === undefined ? undefined : slotOf(cell.get(), entry.slot);
     if (!record?.run || ofAnotherItem(entry, record.run)) return {};
     return held(record, record.run);
   };
