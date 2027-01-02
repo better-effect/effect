@@ -1,124 +1,37 @@
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
-import { report, reportWithSuggestions } from '../support/cases.ts';
+import { report } from '../support/cases.ts';
 import { BINDING_ROWS, CLASS_ROWS, rewrittenRow } from '../support/builder-rows.ts';
 import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
-
-const SPEC = '{ errors: Boom; deps: { db: Db } }';
-const CORE = "import { op } from '@better-effect/core';";
-
-const lines = (...rows: string[]): string => rows.join('\n');
-
-const inner = (builder: string): string => `${builder}<${SPEC}>('inner')(async () => 1)`;
-
-const site = (builder: string): string =>
-  `Effect.fn('outer')(function* () { return yield* ${inner(builder)}; })`;
-
-const outer = (builder = 'op'): string => `const outer = ${site(builder)};`;
-
-const source = (...rows: string[]): string => lines("import { Effect } from 'effect';", ...rows);
-
-const lookAlike = (id: string, title: string, ...rows: string[]): InvalidCase => ({
-  name: `[migrate-gen][T-5241-${id}] ${title}`,
-  filename: 'src/sample.ts',
-  code: source(...rows),
-  errors: [report('fallbackYield')],
-  output: null,
-});
-
-const converted = (
-  id: string,
-  title: string,
-  [builder, written]: readonly [string, string],
-  ...rows: string[]
-): InvalidCase => ({
-  name: `[migrate-gen][T-5241-${id}] ${title}`,
-  filename: 'src/sample.ts',
-  code: source(...rows, outer(builder)),
-  errors: [report('autoGen')],
-  output: source(
-    ...rows,
-    `const outer = () => ${written}<${SPEC}>('outer')(async ({ use }) => { return await use(${inner(builder)}); });`,
-  ),
-});
-
-const realAndLookAlike = `const outer = Effect.fn('outer')(function* () { yield* ${inner('op')}; return yield* ${inner('opOp')}; });`;
-
-const around = (open: string, statement: string): string =>
-  `function build${open} ${statement} return outer; }`;
-
-const writtenOuter = `const outer = () => op<${SPEC}>('outer')(async ({ use }) => { return await use(${inner('op')}); });`;
-
-const convertedInside = (id: string, title: string, open: string): InvalidCase => ({
-  name: `[migrate-gen][T-5241-${id}] ${title}`,
-  filename: 'src/sample.ts',
-  code: source(CORE, around(open, outer())),
-  errors: [report('autoGen')],
-  output: source(CORE, around(open, writtenOuter)),
-});
-
-const renamed = (name: string): string => `import { op as ${name} } from '@better-effect/core';`;
-const MAKE = renamed('make');
-const TWO = "import { op as other, op as make } from '@better-effect/core';";
-const TYPE_FIRST = "import type { op as TypeOp } from '@better-effect/core';";
-const TYPE_OP = "import type { op } from '@better-effect/core';";
-const KIT_MAKE = "import { op as make } from '@better-effect/kit/core';";
-
-const rewrite = (id: string, title: string, code: string, output: string): InvalidCase => ({
-  name: `[migrate-gen][T-5241-${id}] ${title}`,
-  filename: 'src/sample.ts',
-  code,
-  errors: [report('autoGen')],
-  output,
-});
-
-const written = (builder: string, context: string, body: string): string =>
-  `const outer = () => ${builder}<${SPEC}>('outer')(async ({ ${context} }) => { ${body} });`;
-
-function collision(
-  id: string,
-  builder: string,
-  local: string,
-  alias: string,
-  header = renamed(builder),
-): InvalidCase {
-  const before = `${local}return yield* ${inner(builder)};`;
-  const after = `${local}return await ${alias}(${inner(builder)});`;
-  return rewrite(
-    id,
-    `the context uses ${alias} beside the builder ${builder}`,
-    source(header, `const outer = Effect.fn('outer')(function* () { ${before} });`),
-    source(header, written(builder, `use: ${alias}`, after)),
-  );
-}
-
-const made = written('make', 'use', `return await use(${inner('make')});`);
-
-function hidden(id: string, open: string): InvalidCase {
-  return rewrite(
-    id,
-    `the first import is hidden in ${open}`,
-    source(TWO, around(open, outer('make'))),
-    source(TWO, around(open, made)),
-  );
-}
-
-const CLOCK = lines("import { Clock, Effect } from 'effect';", renamed('now'));
-const PAIR = "import { op as use, op as ctxUse } from '@better-effect/core';";
-
-function blockAlias(id: string, local: string): InvalidCase {
-  const block = (statement: string): string => `{ ${local} return ${statement}; }`;
-  const header = renamed('use');
-  return rewrite(
-    id,
-    `a nested block holds ${local}`,
-    source(
-      header,
-      `const outer = Effect.fn('outer')(function* () { ${block(`yield* ${inner('use')}`)} });`,
-    ),
-    source(header, written('use', 'use: ctxUse2', block(`await ctxUse2(${inner('use')})`))),
-  );
-}
+import {
+  SPEC,
+  CORE,
+  lines,
+  inner,
+  site,
+  outer,
+  source,
+  lookAlike,
+  converted,
+  realAndLookAlike,
+  around,
+  writtenOuter,
+  convertedInside,
+  renamed,
+  MAKE,
+  TWO,
+  TYPE_FIRST,
+  TYPE_OP,
+  KIT_MAKE,
+  rewrite,
+  written,
+  collision,
+  made,
+  hidden,
+  CLOCK,
+  PAIR,
+  blockAlias,
+} from '../support/inline-op-binding-cases.ts';
 
 const invalid: InvalidCase[] = [
   lookAlike(
@@ -475,42 +388,4 @@ runRuleCases(
   migrateGenRule,
   { valid: [], invalid },
   { hosts: ['eslint', 'oxlint'] },
-);
-
-const typedHead = source(
-  TYPE_FIRST,
-  MAKE,
-  'class Rejected {}',
-  'class DiscoveryFailed {}',
-  'declare const x: number;',
-  'declare const verify: (x: number) => Effect<string, Rejected | DiscoveryFailed>;',
-);
-const typedOutput = (spec: string): string =>
-  lines(
-    typedHead,
-    `make<${spec}>('file_L8')(async ({ use }) => { return await use(verify(x)); });`,
-  );
-
-const typedCase: InvalidCase = {
-  name: '[migrate-gen][T-5241-58] the suggestion and fix use the same value import',
-  code: lines(typedHead, 'Effect.gen(function* () { return yield* verify(x); });'),
-  errors: [
-    reportWithSuggestions('autoGen', [
-      {
-        messageId: 'inlineSpec',
-        output: typedOutput('{ errors: Rejected | DiscoveryFailed }'),
-      },
-    ]),
-  ],
-  output: typedOutput(
-    '{ errors: ErrorOf<ReturnType<typeof verify>>; deps: Deps<ReturnType<typeof verify>> }',
-  ),
-  followUp: true,
-};
-
-runRuleCases(
-  'migrate-gen-inline-op-binding-typed',
-  migrateGenRule,
-  { valid: [], invalid: [typedCase] },
-  { hosts: ['eslint'], typed: true },
 );
