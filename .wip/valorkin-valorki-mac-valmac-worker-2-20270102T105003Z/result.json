@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T105003Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved at 38e893b4bb, round 5, with no critical finding. The three critical findings of round 4 are fixed. At the RED commit 119 cases fail with NotImplemented and 4 board cases fail by the one missing job name. One follow-up issue holds the spec polish. The PR body names the frozen commit, and the issue moves to green.",
+  "verification": "Representative run: inputs/test-report-r1.md shows 104 of 104 close-finished cases failing with NotImplemented at 38e893b4bb (with the rstest.config.ts of the head added as a patch). inputs/test-report-r1-2.md shows 15 more NotImplemented failures (issue-standing 5, not-needed 3, run-line 6, TRB-04), 4 assertion failures in factory-board with seven jobs where eight are expected, and no failure in jobs and tracker-concerns at the same commit. inputs/test-report.md shows all 13 changed specs passing with the GREEN code at 5811dcd876 and on the branch merged with origin/main. Existing users: inputs/pr-checks.json shows Unit tests, CLI tests, CLI e2e, Tools tests, Runtime smoke, Static checks and Gates green on the head; only Verdict and CI are red and wait for the code review. I read the five close-finished specs and their rig and hiding-forms fixtures, and stubs of the RED tree. I ran no command and no wrong version of the code.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "spec-polish",
+      "title": "test(ze-factory): stronger assertions, ids and plain titles in the specs of close-finished",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 5265
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
