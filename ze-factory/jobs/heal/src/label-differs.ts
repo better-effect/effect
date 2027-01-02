@@ -3,7 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import type { JobPassPorts, JobPass, JobFault } from '@better-effect/zf-job-contract';
 import { closesLineOf } from '@better-effect/tools-pick';
 import { historyStage, STAGE_EVENT_KEYS, hasStageHistory } from '@better-effect/zf-claims';
-import { holderOf, itemMarkersOf, parseMarker } from '@better-effect/zf-process-rules';
+import {
+  ANSWER_START,
+  holderOf,
+  itemMarkersOf,
+  parseMarker,
+} from '@better-effect/zf-process-rules';
 import { LEASE_MS, HOUR_MS, tried } from '@better-effect/zf-model';
 import { mayOf } from '@better-effect/zf-ports';
 import { stagesOf } from './signs.ts';
@@ -74,15 +79,19 @@ function lastChange(snapshot: ItemSnapshot) {
   const eventTime = Date.parse(event?.createdAt ?? snapshot.issue.createdAt);
   const last = other === undefined ? -Infinity : Date.parse(other.createdAt);
   const key = sync > last ? 'spec-changed' : other?.key;
+  const answers = notes
+    .filter((n) => ANSWER_START.test(n.body))
+    .map((n) => Date.parse(n.createdAt));
+  const approval = markers.findLast((m) => m.key === 'verdict-approved');
   return {
-    event,
     eventTime,
     notes,
-    exception: Math.max(last, sync) > lastAnswer(notes, eventTime) ? key : undefined,
+    approvedAt: approval === undefined ? -Infinity : Date.parse(approval.createdAt),
+    exception: Math.max(last, sync) > Math.max(eventTime, ...answers) ? key : undefined,
   };
 }
-function graceHours(label: string, stage: string, event: string | undefined): number {
-  return label === 'code-review' && stage === 'merge' && event === 'verdict-approved' ? 24 : 1;
+function mergeWaitEnd(label: string, stage: string, approvedAt: number): number {
+  return label === 'code-review' && stage === 'merge' ? approvedAt + HOUR_MS * 24 : -Infinity;
 }
 function dueAt(snapshot: ItemSnapshot, label: string, stage: string): number | null {
   if (stage === '' || stage === label) return null;
@@ -91,11 +100,11 @@ function dueAt(snapshot: ItemSnapshot, label: string, stage: string): number | n
     snapshot.blockers.some((b) => !b.open && b.labels.includes('kind:decision'))
   )
     return null;
-  const { event, eventTime, notes, exception } = lastChange(snapshot);
+  const { eventTime, notes, approvedAt, exception } = lastChange(snapshot);
   if (exception !== undefined && known[exception]?.includes(label)) return null;
   const since = lastAnswer(notes, eventTime);
-  const grace = graceHours(label, stage, event?.key);
-  return Number.isFinite(since) ? Math.max(eventTime + HOUR_MS * grace, since + HOUR_MS) : null;
+  if (!Number.isFinite(since)) return null;
+  return Math.max(since + HOUR_MS, mergeWaitEnd(label, stage, approvedAt));
 }
 function lastAnswer(notes: readonly TrackerComment[], eventTime: number): number {
   let since = eventTime;
@@ -147,7 +156,9 @@ interface Candidate {
 }
 function associated(board: Board, number: number) {
   return board.pulls.filter(
-    (p) => p.branch === `issue-${String(number)}` || closesLineOf(p.body) === number,
+    (p) =>
+      (p.trusted || p.sameRepository) &&
+      (p.branch === `issue-${String(number)}` || closesLineOf(p.body) === number),
   );
 }
 function validPull(pull: BoardPull, number: number): boolean {
