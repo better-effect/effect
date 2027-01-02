@@ -16,6 +16,7 @@ import { effectBindingsOf, isEffectBinding, resolveEffectMember } from '../kit/e
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { scopeAt } from '../kit/node-guards.ts';
 import { guideURL } from '../mapping.ts';
+import { containsLayerListProvide } from './migrate-run/layer-list.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -271,6 +272,7 @@ function migratePipe(): YagniRule {
               context.report({ node: asNode(arg), messageId: 'manualPipeArg' });
             }
           } else if (shape.kind === 'auto') {
+            if (containsLayerListProvide(context, call, bindings)) return;
             if (hasPipelineBelow(context, call, bindings)) {
               context.report({ node, messageId: 'autoPipe' });
               return;

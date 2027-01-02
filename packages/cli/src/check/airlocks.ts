@@ -5,6 +5,7 @@ import { PROBE_SUFFIX } from './probe-suffix.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
 import { removePath } from '../path-removal.ts';
 import { runTsc } from '../repair.ts';
+import { reachableText } from './unreadable-links.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
@@ -59,8 +60,8 @@ export const checkAirlocks = (
     try {
       for (const name of names) {
         const airlock = `${placement.moduleFolder}/${name}`;
-        const source = await ports.fs.readText(join(project.cwd, airlock));
-        if (!EXPORTS_CLASSIFY.test(source)) continue;
+        const source = await ctx.use(reachableText(ports, join(project.cwd, airlock)));
+        if (source === undefined || !EXPORTS_CLASSIFY.test(source)) continue;
         const union = unionName(source);
         if (union === undefined) {
           findings.push({

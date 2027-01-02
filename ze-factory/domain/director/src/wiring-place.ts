@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { attemptGit, homeOf, jobsRootOf, privateRootOf } from '@better-effect/zf-model';
 import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import { editableTreeOf } from '@better-effect/zf-sessions';
-import { runFilesOf } from '@better-effect/zf-state';
+import { runFilesOf, slotOf } from '@better-effect/zf-state';
 import { gitDirGuardOf, unsafePathWhyOf } from '@better-effect/zf-harness-contract';
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 import {
@@ -348,18 +348,28 @@ function rootRoomOf(
   });
 }
 
+export function runRecordOf(
+  c: WiringContext,
+  slot: string,
+): { readonly record: SlotRecord; readonly run: RunRecord } | undefined {
+  const record = slotOf(c.cell.get(), slot);
+  const run = record?.run;
+  if (record === undefined || run === null || run === undefined) return undefined;
+  return { record, run };
+}
+
 export function placeFor(
   c: WiringContext,
 ): (slot: string) => Op<HarnessPlace | undefined, StateError> {
   const reported = new Set<string>();
   return (slot) =>
     op<{ errors: StateError }>('wiring-place')(async (ctx) => {
-      const record = c.cell.get().slots.find((each) => each.slot === slot);
-      const run = record?.run;
-      if (record === undefined || run === null || run === undefined) {
+      const found = runRecordOf(c, slot);
+      if (found === undefined) {
         c.deps.log.event({ slot, event: 'place-refused', detail: { reason: 'there is no run' } });
         return undefined;
       }
+      const { record, run } = found;
       c.memory.heldRuns.add(run.runId);
       const worktree = run.worktree?.path;
       const gitDir = worktree === undefined ? undefined : await ctx.use(gitDirOf(c, worktree));

@@ -14,6 +14,7 @@ import {
   probeStarted,
   sameHold,
   sessionErrored,
+  slotParked,
   vendorScopeOf,
 } from '@better-effect/zf-model';
 import type {
@@ -25,10 +26,10 @@ import type {
   SlotRecord,
   StateError,
 } from '@better-effect/zf-model';
-import { holdsOf, patchSlot, updateHolds } from '@better-effect/zf-state';
+import { holdsOf, updateHolds } from '@better-effect/zf-state';
 import { ownProbe } from './hold-inspections.ts';
 import { heldMinutes, holdEvent } from './hold-report.ts';
-import { failedRunsCleared, keyOf } from './hold-state.ts';
+import { failedRunsCleared, holdStands, keyOf, resumption } from './hold-state.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import type { ProbeResult } from './steps.ts';
 import { providerWaiting } from './vendor-faults.ts';
@@ -50,6 +51,23 @@ function later(
     );
 }
 
+function changeHeld(
+  context: LoopContext,
+  record: HoldRecord,
+  change: (holds: readonly HoldRecord[]) => readonly HoldRecord[],
+): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('holds-change-held')(async (task) => {
+    const live = { stands: false };
+    await task.use(
+      updateHolds(context.cell, (holds) => {
+        live.stands = holdStands(holds, record);
+        return live.stands ? change(holds) : holds;
+      }),
+    );
+    return live.stands;
+  });
+}
+
 function applyResult(
   context: LoopContext,
   record: HoldRecord,
@@ -60,22 +78,26 @@ function applyResult(
     const { log } = context.deps;
     const policy = holdPolicyOf(context.plan.config.breakers, record.scope, record.cause);
     if (result.kind === 'passed') {
-      await task.use(updateHolds(context.cell, (holds) => holdLifted(holds, keyOf(record))));
-      const kind = record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-lifted';
+      const slot = record.scope.startsWith('slot:');
+      const lift = changeHeld(context, record, (holds) => holdLifted(holds, keyOf(record)));
+      if (!slot && !(await task.use(lift))) return;
+      const kind = slot ? 'slot-unparked' : 'hold-lifted';
       holdEvent(log, kind, record, { minutes: heldMinutes(record, now) });
       return;
     }
     if (result.kind === 'later') {
       const ceiling = now + policy.maxMs;
-      await task.use(updateHolds(context.cell, later(record, Math.min(result.notBefore, ceiling))));
+      const notBefore = Math.min(result.notBefore, ceiling);
+      await task.use(changeHeld(context, record, later(record, notBefore)));
       return;
     }
     const evidence = boundedEvidence(result.evidence);
-    await task.use(
-      updateHolds(context.cell, (holds) =>
+    const held = await task.use(
+      changeHeld(context, record, (holds) =>
         probeFailed(holds, { ...keyOf(record), evidence, now, policy }),
       ),
     );
+    if (!held) return;
     const next = holdsOf(context.cell.get()).find((each) => sameHold(each, record));
     holdEvent(log, 'hold-probe', next ?? record, { kind: 'failed' });
   });
@@ -91,22 +113,36 @@ function halfOpen(
   return { failedInRow: held.failedInRow, repeatedCause: null };
 }
 
-function openSlot(context: LoopContext, record: HoldRecord): Op<void, StateError> {
-  return op<{ errors: StateError }>('holds-open-slot')(async (task) => {
-    if (!record.scope.startsWith('slot:')) return;
-    const slot = record.scope.slice('slot:'.length);
+function openedSlot(held: SlotRecord, cause: HoldCause, limit: number): SlotRecord {
+  return {
+    ...held,
+    ...halfOpen(held, cause, limit),
+    session:
+      held.session.state === 'needs-person' ? { ...held.session, state: 'cleared' } : held.session,
+  };
+}
+
+function openHeld(context: LoopContext, record: HoldRecord): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('holds-open-held')(async (task) => {
     const { limits } = context.knowledge;
     const limit = record.cause === 'job-passes' ? limits.failedPasses : limits.failedRuns.slotInRow;
+    const { resume, told } = resumption(context);
+    const live = { stands: false };
     await task.use(
-      patchSlot(context.cell, slot, (held) => ({
-        ...held,
-        ...halfOpen(held, record.cause, limit),
-        session:
-          held.session.state === 'needs-person'
-            ? { ...held.session, state: 'cleared' }
-            : held.session,
-      })),
+      context.cell.update((state) => {
+        live.stands = holdStands(holdsOf(state), record);
+        if (!live.stands) return state;
+        const holds = probeStarted(holdsOf(state), keyOf(record));
+        const slots = state.slots.map((slot) => {
+          if (record.scope !== `slot:${slot.slot}`) return slot;
+          const opened = openedSlot(slot, record.cause, limit);
+          return slotParked(holds, slot.slot) ? opened : resume(opened);
+        });
+        return { ...state, holds, slots };
+      }),
     );
+    if (live.stands) told();
+    return live.stands;
   });
 }
 
@@ -127,8 +163,7 @@ function probeOne(
       return;
     }
     if (HALF_OPEN_CAUSES.includes(record.cause)) {
-      await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
-      await task.use(openSlot(context, record));
+      if (!(await task.use(openHeld(context, record)))) return;
       holdEvent(
         context.deps.log,
         record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-probe',
@@ -140,11 +175,19 @@ function probeOne(
     const work = ownProbe(context, memory, record, now);
     const probed = await task.use(settle(work));
     if (probed.kind === 'aborted') return;
-    const result: ProbeResult =
-      probed.kind === 'ok'
-        ? probed.value
-        : { kind: 'failed', evidence: `probe-defect: ${messageOf(probed)}` };
-    await task.use(applyResult(context, record, result, now));
+    if (probed.kind !== 'ok') {
+      await task.use(
+        applyResult(
+          context,
+          record,
+          { kind: 'failed', evidence: `probe-defect: ${messageOf(probed)}` },
+          now,
+        ),
+      );
+      return;
+    }
+    if (probed.value.kind === 'stale') return;
+    await task.use(applyResult(context, record, probed.value, now));
   });
 }
 

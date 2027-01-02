@@ -158,8 +158,30 @@ function firstSentenceOfPage(summary: string): string {
   return sentence === '' ? MISSING_SUMMARY : sentence;
 }
 
+const SUMMARY_TOKEN =
+  /\\[!-/:-@[-`{-~]|(`+)(?!`).*?[^`]\1(?!`)|`+|\{@link(?:code|plain)?\s+([^\s{}|`]+)\s*\}|(<)(?=[A-Za-z/!?])|./gsu;
+const BACKTICKS_ONLY = /^`+$/u;
+
+function encodeToken(match: RegExpExecArray): string {
+  const target = match[2];
+  const opener = match[3];
+  if (opener !== undefined) return `\\${opener}`;
+  if (target !== undefined) return `\`${target}\``;
+  return BACKTICKS_ONLY.test(match[0]) ? match[0].replaceAll('`', '\\`') : match[0];
+}
+
+function encodeSummary(text: string): string {
+  let line = '';
+  for (const match of text.matchAll(SUMMARY_TOKEN)) {
+    const piece = encodeToken(match);
+    const joins = line.endsWith('`') && piece.startsWith('`');
+    line += joins ? ` ${piece}` : piece;
+  }
+  return line;
+}
+
 function paragraphOf(summary: string): string {
-  const sentence = firstSentenceOfPage(summary);
+  const sentence = encodeSummary(firstSentenceOfPage(summary));
   return escapeFence(sentence) ?? escapeOrdered(sentence) ?? escapeOpener(sentence) ?? sentence;
 }
 
@@ -231,7 +253,7 @@ export function isInsideFolder(folder: string, destination: string): boolean {
   return posix.dirname(destination) === folder && posix.basename(destination) !== DOCS_FOLDER;
 }
 
-export function pageUrlPath(packageName: string, name: string): string {
+export function pageURLPath(packageName: string, name: string): string {
   const slash = packageName.indexOf('/');
   const bare =
     packageName.startsWith('@') && slash !== -1 ? packageName.slice(slash + 1) : packageName;
