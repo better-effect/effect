@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20270102T023825Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED tests for the semaphore migration: 206 of 282 rule runs and 23 of 24 CLI cases fail on today's behaviour, as do FM-08, MS-05, MK-5809-1 and site-key-guard.",
+  "verification": "User scenario: migrate a file with a local Effect semaphore. AC1: MSEM-15 to 30, 105, 106, CSEM-01 to 03, 06, 09, 24 expect semaphore(n) with a using block; they fail with no report or old residuals (test-report-r2-7.md, r3-1 log). AC2: refusal MSEM cases and CSEM-04, 08, 10 to 23 fail the same way. AC3: MSEM-01 to 14, 77 and CSEM-05 pass. AC4: FM-08, MS-05 and site-key-guard fail on missing mapping and message.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "1cf620b1777180aebe1a3643abca92031ad0310b",
+    "message": "test(lint): semaphore migration red"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": true, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/write-failing-tests.md",
+        "missing": "the plan gives no inputs for most rule cases and no text for several refusal reasons"
+      }
+    ]
+  }
+}
