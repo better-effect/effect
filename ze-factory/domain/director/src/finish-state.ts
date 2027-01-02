@@ -8,6 +8,7 @@ import type {
   SlotRecord,
 } from '@better-effect/zf-model';
 import { causeNoted, causesCleared, traceClassOf } from '@better-effect/zf-model';
+import { slotOf } from '@better-effect/zf-state';
 import {
   CAP_DRAIN_CAUSE,
   boundedEvidence,
@@ -318,7 +319,7 @@ export function afterRun(
   failureWindowMs: number,
   windows: EndWindows,
 ): DirectorState {
-  const record = state.slots.find((item) => item.slot === slot);
+  const record = slotOf(state, slot);
   const issue = record?.run?.issue;
   if (record === undefined || issue === undefined) return state;
   return {

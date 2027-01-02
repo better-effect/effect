@@ -383,7 +383,7 @@ export type Severity = 'error' | 'warn' | 'off';
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 
 // @public
-export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | '@better-effect/cache' | '@better-effect/wire' | '@better-effect/test' | '@better-effect/schema' | 'platform';
+export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | '@better-effect/cache' | '@better-effect/wire' | '@better-effect/test' | '@better-effect/schema' | '@better-effect/sync' | 'platform';
 
 // @public
 export interface YagniPlugin {
