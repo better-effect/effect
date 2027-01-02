@@ -161,24 +161,31 @@ describe('the cause of a hit: unit tests generated from this BDD description: Gi
       expect(r.tracker.calls.filter(({ method }) => method === 'comments')).toStrictEqual([]);
     }
   });
-});
 
-it('rejects a pointer to a different run, outcome or stage and identifies the fallback as older', async () => {
-  for (const mismatch of ['run=other', 'stage=red', 'outcome=completed']) {
-    const files = { [pathOf(1)]: `TRACE worker=w ${mismatch}\ncause: unrelated` };
-    const r = rig({ items: [failing([wipOf(1), '\ncause: previous', ''])], files });
-    expect(await causesOf(r)).toStrictEqual([`${NEWER_NOT_READ}previous`]);
-  }
-});
+  it('[HCS-12] the cause of a blocked run with a short note comes from its trace.md (valid)', async () => {
+    const files = { [pathOf(1)]: fileFor('blocked on a gate') };
+    const r = rig({ items: [failing(newestFirst(3), { outcome: 'blocked' })], files });
+    expect(await causesOf(r)).toStrictEqual(['blocked on a gate']);
+    expect(gitCalls(r)).toStrictEqual(['fetch', pathOf(1)]);
+  });
 
-it('does not present a cached cause after the 72-hour evidence window', async () => {
-  const item = {
-    ...failing([wipOf(1), '', ''], { hours: 70 }),
-    labels: ['stage:green', 'stage:red'],
-  };
-  const r = rig({ items: [item], files: { [pathOf(1)]: fileFor('expired') } });
-  expect(await causesOf(r)).toStrictEqual(['expired']);
-  await r.clock.advance(SESSION_GAP);
-  expect(await causesOf(r)).toStrictEqual(['']);
-  expect(gitCalls(r)).toStrictEqual(['fetch', pathOf(1)]);
+  it('[HCS-13] a trace.md whose header names another run, stage or outcome is not read, and the older cause counts (invalid)', async () => {
+    for (const mismatch of ['run=other', 'stage=red', 'outcome=completed']) {
+      const files = { [pathOf(1)]: `TRACE worker=w ${mismatch}\ncause: unrelated` };
+      const r = rig({ items: [failing([wipOf(1), '\ncause: previous', ''])], files });
+      expect(await causesOf(r)).toStrictEqual([`${NEWER_NOT_READ}previous`]);
+    }
+  });
+
+  it('[HCS-14] a run that is older than 72 hours gives no cause, also when its cause is in the store (valid)', async () => {
+    const item = {
+      ...failing([wipOf(1), '', ''], { hours: 70 }),
+      labels: ['stage:green', 'stage:red'],
+    };
+    const r = rig({ items: [item], files: { [pathOf(1)]: fileFor('expired') } });
+    expect(await causesOf(r)).toStrictEqual(['expired']);
+    await r.clock.advance(SESSION_GAP);
+    expect(await causesOf(r)).toStrictEqual(['']);
+    expect(gitCalls(r)).toStrictEqual(['fetch', pathOf(1)]);
+  });
 });
