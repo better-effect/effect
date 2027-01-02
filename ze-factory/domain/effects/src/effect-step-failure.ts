@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, PUSH_CONTENT_REFUSED } from '@better-effect/zf-model';
+import { WAIT_LABEL } from '@better-effect/zf-process-rules';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
 import type { ThreadRead } from './effect-thread.ts';
 import type { Gathered } from './effect-gather.ts';
@@ -176,7 +177,7 @@ export function contentBlocked(s: Step, why: string): Op<EffectEnd> {
     const issue = s.i.order.issue.number;
     const text = `NEEDS-HUMAN push-content-refused: the remote refused the push of run ${s.i.run.runId} by a content rule of the repository (${why === '' ? 'GH013 or GH001' : why}). The commits stay in the worktree. A person must remove the secret or the large file from the commits, or allow the push in the repository settings.`;
     await ctx.use(attempt(s.d.tracker.postComment(issue, text)));
-    await ctx.use(attempt(s.d.tracker.addLabel(issue, 'wait:owner')));
+    await ctx.use(attempt(s.d.tracker.addLabel(issue, WAIT_LABEL)));
     return { kind: 'blocked', index: s.index, cause, retry: undefined, stop: undefined };
   });
 }

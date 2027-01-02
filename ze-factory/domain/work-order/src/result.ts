@@ -2,6 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
+import { STAGE_PREFIX } from '@better-effect/tools-pick/model';
 import { MAX_INPUT_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type {
   EffectKind,
@@ -186,11 +187,11 @@ function stageNameProblems(
   index: number,
 ): readonly ResultProblem[] {
   return (['from', 'to'] as const).flatMap((field) =>
-    effect[field].startsWith('stage:')
+    effect[field].startsWith(STAGE_PREFIX)
       ? [
           {
             path: `/effects/${String(index)}/${field}`,
-            message: `${field} is the name of the stage without the stage: prefix, for example ${effect[field].slice('stage:'.length)}`,
+            message: `${field} is the name of the stage without the stage: prefix, for example ${effect[field].slice(STAGE_PREFIX.length)}`,
           },
         ]
       : [],

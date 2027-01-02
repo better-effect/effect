@@ -8,6 +8,7 @@ import {
   isModelDecision,
 } from '@better-effect/tools-pick';
 import type { Details, Pick } from '@better-effect/tools-pick';
+import { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
 import {
   eligibilityView,
   hasNoChecks,
@@ -40,8 +41,6 @@ import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 export const NOT_FRESH = 'not pickable on fresh data';
 export const HANDOFF_WAIT_MS = 60_000;
 export const RELEASED_REF_WAIT_MS = 60_000;
-export const STAGE_PREFIX = 'stage:';
-export const WAIT_LABEL = 'wait:owner';
 export const POLISH_LABEL = 'kind:process-polish';
 export const DECISION_LABEL = 'kind:decision';
 export const NO_CHECKS_WHY = 'checks pending: the head has no check yet';
