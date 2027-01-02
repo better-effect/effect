@@ -22,25 +22,14 @@ import {
 } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import type { StateCell } from '@better-effect/zf-state';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import type { Claimed } from './claim-types.ts';
-
-export {
-  CLAIM_STEP,
-  giveBackRef,
-  refAfterLoss,
-  repairDependencyGap,
-  dependsOnLine,
-} from './claim-io.ts';
-export type { ClaimPorts } from './claim-io.ts';
 import { abandoned, begin, createClaimRef, readFresh, rejected } from './claim-start.ts';
 import type { Fresh, Started, Verdict } from './claim-start.ts';
 import { newestClaimOf, pausedVerdictOf, verdictOf } from './claim-verdict.ts';
 import { ownMarkerIsUntrusted, readAfterPost, readBack } from './claim-after.ts';
 import { mainHeadOf } from './main-head.ts';
 import type { ClaimInput, ClaimResult } from './claim-io.ts';
-
-export type { ClaimInput, ClaimResult } from './claim-io.ts';
 
 export const POST_TRIES = 3;
 const UNTRUSTED_WHY = 'the login of this runner reads as untrusted: add it to trustedLogins';
@@ -278,7 +267,7 @@ export function continuePaused(
   input: ClaimInput & { readonly old: ClaimMarker },
 ): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-continue-paused')(async (ctx) => {
-    const kept = ports.state.get().slots.find((slot) => slot.slot === input.slot)?.run;
+    const kept = slotOf(ports.state.get(), input.slot)?.run;
     const marks = kept?.progressMarks;
     const paused =
       kept?.pausedRounds ??

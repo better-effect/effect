@@ -28,7 +28,7 @@ An airlock connects an operation to outside code and makes the possible failures
 | Start background work that cannot outlive its parent | `scope`      | `@better-effect/core`     | `const joined = scope(async (group) => group.spawn(greet).done, { onExit: 'join' });`                 |
 | Pair a resource with its release step                | `resource`   | `@better-effect/core`     | `const opened = resource(greet, () => undefined);`                                                    |
 | Finish a step even when the caller aborts            | `shield`     | `@better-effect/core`     | `const uncancelled = shield(greet);`                                                                  |
-| Call a library or a platform                         | `airlock`    | `@better-effect/core`     | `const db: Airlock<PostgresFailure> = airlock({ classify: toPostgresFailure, retryOnError: false });` |
+| Call a library or a platform                         | `airlock`    | `@better-effect/core`     | `const db: Airlock<DatabaseFailure> = airlock({ classify: toDatabaseFailure, retryOnError: false });` |
 | Try again after a failure                            | `retry`      | `@better-effect/schedule` | `const retried = retry(greet, { times: 3, delay: 100 });`                                             |
 | Retry a safe operation after a timeout               | `idempotent` | `@better-effect/core`     | `const repeated = retry(idempotent(timeout(greet, 1_000)), { times: 2 });`                            |
 | Remember a result by key                             | `memo`       | `@better-effect/cache`    | `const remembered = memo((id: string) => op('lookup')(async () => id), { ttl: 60_000 });`             |
@@ -200,13 +200,14 @@ For another name, look up its module in the [migration reference](../migration/e
 
 1. Look for `airlocks/<library>.ts`. If it exists, call its operation through `use` and pass the signal to the library when supported.
 2. For Postgres, MySQL or SQLite, start with `toDatabaseFailure` from the generated `airlocks/sql-failures.ts` when the upgrade command supplies it. See [SQL transaction airlocks](../migration/sql-transaction-airlocks.md).
-3. For a new classifier, declare one named error per failure, export their union and return a member for every input. Keep the classifier in a sibling module outside `airlocks/`. Put the airlock itself in `airlocks/<library>.ts`. The example combines both parts so you can run it on its own.
+3. For a new classifier, declare one named error per failure, export their union and return a member for every input. Keep the classifier in a sibling module outside `airlocks/`. Put the airlock itself in `airlocks/<library>.ts`. Each example below is one of these two files and runs on its own.
 4. By default an airlock retries errors with `transient: true`. Mark a failure transient only when another attempt is safe and document why. Set `retryOnError: false` for a write that must run at most once.
+
+The classifier goes in a module of its own, such as `src/postgres-failure.ts`:
 
 ```ts
 import { strict as assert } from 'node:assert';
-import { airlock, NamedError, run, settleSync } from '@better-effect/core';
-import type { Airlock } from '@better-effect/core';
+import { NamedError, panic, settleSync } from '@better-effect/core';
 
 export class UniqueViolation extends NamedError('UniqueViolation')<{ readonly cause: unknown }> {
   readonly transient = false;
@@ -216,7 +217,7 @@ export class DatabaseError extends NamedError('DatabaseError')<{ readonly cause:
 }
 export type PostgresFailure = UniqueViolation | DatabaseError;
 
-function toPostgresFailure(thrown: unknown): PostgresFailure {
+export function toPostgresFailure(thrown: unknown): PostgresFailure {
   const code = settleSync(() => {
     if (typeof thrown === 'object' && thrown !== null && 'code' in thrown) return thrown.code;
     return undefined;
@@ -227,22 +228,39 @@ function toPostgresFailure(thrown: unknown): PostgresFailure {
   return new DatabaseError({ cause: thrown });
 }
 
-const db: Airlock<PostgresFailure> = airlock({ classify: toPostgresFailure, retryOnError: false });
-
-async function insertUser(signal: AbortSignal): Promise<string> {
-  signal.throwIfAborted();
-  throw Object.assign(new Error('duplicate key'), { code: '23505' });
-}
-
-const result = await run(db((signal) => insertUser(signal)));
-assert.equal(result.kind === 'failure' && result.error.name, 'UniqueViolation');
-assert.equal(toPostgresFailure(null).name, 'DatabaseError');
 const unreadable = {
   get code(): never {
-    throw new Error('unreadable');
+    return panic('unreadable');
   },
 };
+
+assert.equal(toPostgresFailure({ code: '23505' }).name, 'UniqueViolation');
+assert.equal(toPostgresFailure(null).name, 'DatabaseError');
 assert.equal(toPostgresFailure(unreadable).name, 'DatabaseError');
+```
+
+The airlock goes in `src/airlocks/postgres.ts`. This one classifies with `toDatabaseFailure`. To use your own classifier, import it from its module and pass it as `classify`. Replace `driver` with your database client and export `db`:
+
+```ts
+import { strict as assert } from 'node:assert';
+import { airlock, NamedError, run } from '@better-effect/core';
+import type { Airlock } from '@better-effect/core';
+import { toDatabaseFailure } from '@better-effect/sql-pg';
+import type { DatabaseFailure } from '@better-effect/sql-pg';
+
+const db: Airlock<DatabaseFailure> = airlock({ classify: toDatabaseFailure, retryOnError: false });
+
+class DriverError extends NamedError('DriverError')<{ readonly code: string }> {}
+
+const driver = {
+  insertUser: async ({ signal }: { readonly signal: AbortSignal }): Promise<string> => {
+    signal.throwIfAborted();
+    return Promise.reject(new DriverError({ code: '23505' }));
+  },
+};
+
+const result = await run(db(async (signal) => driver.insertUser({ signal })));
+assert.equal(result.kind === 'failure' && result.error.name, 'UniqueViolation');
 ```
 
 ### Postgres failures
@@ -340,7 +358,7 @@ Refresh both tables with `pnpm nx run tools-repo-checks:catalogue-tables`.
 | `migrate-cache`                           | `autoBatch`                      | error    | A batched request resolver becomes a batch loader                                                                                                                                                                                                                         | Use `batch(loader, { maxBatch, window })` with one result for each key in key order; see `#cache-memo`                                                                                                                                                                                                                                                                                     |
 | `migrate-cache`                           | `autoBatchCall`                  | error    | `Effect.request` is a call of the batched function                                                                                                                                                                                                                        | Call `load(key)`; see `#cache-memo`                                                                                                                                                                                                                                                                                                                                                        |
 | `migrate-cache`                           | `autoCacheGet`                   | error    | `Cache.get` is a call of the memoised function                                                                                                                                                                                                                            | Call `cache(key)`; see `#cache-memo`                                                                                                                                                                                                                                                                                                                                                       |
-| `migrate-cache`                           | `autoCacheMember`                | error    | Cache maintenance is a member of the memoised function                                                                                                                                                                                                                    | Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`                                                                                                                                                                                                                                                                                          |
+| `migrate-cache`                           | `autoCacheMember`                | error    | Cache maintenance is a member of the memoised function                                                                                                                                                                                                                    | Call `cache.invalidate(key)` for one entry and `cache.invalidateAll()` for all entries; see `#cache-memo`                                                                                                                                                                                                                                                                                  |
 | `migrate-cache`                           | `autoMemo`                       | error    | Effect's cache object becomes a memoised factory                                                                                                                                                                                                                          | Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.kind`), not an Exit; see `#cache-memo`                                                                                                                                                                                                                                                                        |
 | `migrate-cache`                           | `autoMemoHoist`                  | error    | A cache made inside an op is built again on every run                                                                                                                                                                                                                     | Create it once at module level and read it in the op; if it needs a value of the op, build it in a `wire` factory by hand; see `#cache-memo`                                                                                                                                                                                                                                               |
 | `migrate-cache`                           | `fallbackCacheMember`            | error    | `set` and `refresh` have no counterpart on `memo`                                                                                                                                                                                                                         | Call `invalidate(key)`, then call the memoised function again; see `#cache-memo`                                                                                                                                                                                                                                                                                                           |
@@ -444,6 +462,7 @@ Refresh both tables with `pnpm nx run tools-repo-checks:catalogue-tables`.
 | `migrate-run`                             | `autoRunSyncUnwrap`              | error    | The operand of the synchronous runner is already a plain function                                                                                                                                                                                                         | Replace the synchronous runner call with a direct call, as in `fn()`; see `#running`                                                                                                                                                                                                                                                                                                       |
 | `migrate-run`                             | `fallbackExitUsage`              | error    | This use of the exit value has no automatic rewrite                                                                                                                                                                                                                       | Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#running`                                                                                                                                                                                                                                                                                                            |
 | `migrate-run`                             | `fallbackFlipTag`                | error    | The flipped failure is not awaited where it is run, so no failure read can be written                                                                                                                                                                                     | Write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`                                                                                                                                                                                                                                                                                             |
+| `migrate-run`                             | `fallbackLayerList`              | error    | The layer list in `Effect.provide` cannot supply a deps object                                                                                                                                                                                                            | Pass the built services by hand in `provide(op, { db, log })`; see `#running`                                                                                                                                                                                                                                                                                                              |
 | `migrate-run`                             | `fallbackPluginTest`             | error    | The plugin form `{{form}}` has no automatic rewrite                                                                                                                                                                                                                       | Write it by hand with `it` and the hooks of `vitest`; see `#running`                                                                                                                                                                                                                                                                                                                       |
 | `migrate-run`                             | `fallbackRunFork`                | error    | `run` has no background fork                                                                                                                                                                                                                                              | Run the op inside `scope` with `s.spawn`; see `#running`                                                                                                                                                                                                                                                                                                                                   |
 | `migrate-run`                             | `fallbackRunSync`                | error    | An op is async and cannot be run synchronously                                                                                                                                                                                                                            | Make the caller async and write `unwrap(await run(op, {}))`; see `#running`                                                                                                                                                                                                                                                                                                                |

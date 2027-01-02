@@ -1,6 +1,6 @@
 export { beatInputOf, startBeat } from './beat.ts';
 export type { BeatPorts } from './beat.ts';
-export { PICK_LIMIT, holdOf, orderLines, slotReady, wipOf } from './candidate-order.ts';
+export { holdOf, orderLines, slotReady, wipOf } from './candidate-order.ts';
 export { readFlowState } from './plans-in-work.ts';
 export { flowWalk, latestFirst, startsPr } from './flow-cap.ts';
 export type { FlowState } from './flow-cap.ts';

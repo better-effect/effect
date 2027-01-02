@@ -17,6 +17,7 @@ import {
   parseMarker,
   grantLinkOf,
   evidenceOf,
+  STAGE_PREFIX,
 } from '@better-effect/zf-process-rules';
 import type { EffectDeps, EffectInput } from './effect-types.ts';
 import { stageOf } from './effect-own.ts';
@@ -24,6 +25,7 @@ import { readLedger } from './ledger-safe.ts';
 import type { MarkerKey } from '@better-effect/zf-process-rules';
 import type { SwapFacts } from './transitions.ts';
 import { prefetchItems, sharedOf } from '@better-effect/zf-ports';
+import { slotOf } from '@better-effect/zf-state';
 import type { LedgerEntry } from '@better-effect/zf-state';
 
 interface PullSide {
@@ -44,14 +46,14 @@ const AUTHOR_KEY_OF_STATE: Readonly<Record<string, MarkerKey>> = Object.freeze({
 });
 
 function knownPullOf(d: EffectDeps, i: EffectInput): number | undefined {
-  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
+  const slot = slotOf(d.state.get(), i.slot);
   return (slot?.run ?? i.run).pull ?? i.run.pull ?? undefined;
 }
 
 const NO_HEADS: readonly string[] = Object.freeze(['', 'none']);
 
 function pushedHeadOf(d: EffectDeps, i: EffectInput): string | undefined {
-  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
+  const slot = slotOf(d.state.get(), i.slot);
   const head = (slot?.run ?? i.run).head;
   return NO_HEADS.includes(head) ? undefined : head;
 }
@@ -244,7 +246,7 @@ function claimStageBefore(
 }
 
 export function swapFactsOf(g: Gathered, posted: readonly MarkerKey[]): SwapFacts {
-  const label = g.snapshot.issue.labels.find((name) => name.startsWith('stage:'));
+  const label = g.snapshot.issue.labels.find((name) => name.startsWith(STAGE_PREFIX));
   const stage = claimStageBefore(g.snapshot, g.markers);
   const evidence = evidenceOf({
     markers: g.markers,
@@ -253,7 +255,7 @@ export function swapFactsOf(g: Gathered, posted: readonly MarkerKey[]): SwapFact
     issueBody: g.snapshot.issue.body,
   });
   return {
-    label: label === undefined ? undefined : stageOf(label.slice('stage:'.length)),
+    label: label === undefined ? undefined : stageOf(label.slice(STAGE_PREFIX.length)),
     newestStageMarker: evidence.newest?.key,
     claimStageBeforeFrozenLine: stage === undefined ? undefined : stageOf(stage),
     postedMarkers: posted,

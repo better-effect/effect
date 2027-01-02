@@ -8,7 +8,6 @@ import {
   isPullB,
   isThread,
   nothingOut,
-  STAGE,
   targetOf,
   unknownEffect,
 } from './effect-kinds.ts';
@@ -18,6 +17,7 @@ import { closeWrite } from './effect-close.ts';
 import { pushWrite } from './effect-push.ts';
 import { threadWrite } from './effect-thread.ts';
 import { afterSent, TrackerError } from '@better-effect/zf-model';
+import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
 
 function noPull(): TrackerError {
   return new TrackerError({
@@ -61,7 +61,7 @@ function withPull(job: WriteJob, make: (pr: number) => Out): Out {
 }
 
 export function swapLanded(labels: readonly string[], e: EffectOf<'swap-state-label'>): boolean {
-  return labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`);
+  return labels.includes(`${STAGE_PREFIX}${e.to}`) && !labels.includes(`${STAGE_PREFIX}${e.from}`);
 }
 
 const LEFT_STAGE = 'no stage label was written';
@@ -81,8 +81,8 @@ function leftStage(to: string): TrackerError {
 
 function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
   const n = job.i.order.issue.number;
-  const from = `${STAGE}${e.from}`;
-  const to = `${STAGE}${e.to}`;
+  const from = `${STAGE_PREFIX}${e.from}`;
+  const to = `${STAGE_PREFIX}${e.to}`;
   return op<{ errors: TrackerError }>('write-swap')(async (ctx) => {
     const { tracker } = job.d;
     const before = await ctx.use(tracker.issue(n));
@@ -94,7 +94,7 @@ function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
     const issue = swaps ? await ctx.use(then(tracker.issue(n))) : before;
     if (!issue.labels.includes(to)) return ctx.fail(leftStage(to));
     for (const label of issue.labels) {
-      if (label.startsWith(STAGE) && label !== to) {
+      if (label.startsWith(STAGE_PREFIX) && label !== to) {
         await ctx.use(then(tracker.removeLabel(n, label)));
         wrote = true;
       }
