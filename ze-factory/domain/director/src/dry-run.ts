@@ -1,9 +1,8 @@
-import { chooseWhole } from '@better-effect/tools-pick';
+import { PICK_LIMIT, chooseWhole } from '@better-effect/tools-pick';
 import type { Pick, Worker } from '@better-effect/tools-pick';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
-  PICK_LIMIT,
   flowPage,
   flowWalk,
   holdOf,

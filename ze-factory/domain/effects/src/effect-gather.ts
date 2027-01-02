@@ -17,6 +17,7 @@ import {
   parseMarker,
   grantLinkOf,
   evidenceOf,
+  STAGE_PREFIX,
 } from '@better-effect/zf-process-rules';
 import type { EffectDeps, EffectInput } from './effect-types.ts';
 import { stageOf } from './effect-own.ts';
@@ -245,7 +246,7 @@ function claimStageBefore(
 }
 
 export function swapFactsOf(g: Gathered, posted: readonly MarkerKey[]): SwapFacts {
-  const label = g.snapshot.issue.labels.find((name) => name.startsWith('stage:'));
+  const label = g.snapshot.issue.labels.find((name) => name.startsWith(STAGE_PREFIX));
   const stage = claimStageBefore(g.snapshot, g.markers);
   const evidence = evidenceOf({
     markers: g.markers,
@@ -254,7 +255,7 @@ export function swapFactsOf(g: Gathered, posted: readonly MarkerKey[]): SwapFact
     issueBody: g.snapshot.issue.body,
   });
   return {
-    label: label === undefined ? undefined : stageOf(label.slice('stage:'.length)),
+    label: label === undefined ? undefined : stageOf(label.slice(STAGE_PREFIX.length)),
     newestStageMarker: evidence.newest?.key,
     claimStageBeforeFrozenLine: stage === undefined ? undefined : stageOf(stage),
     postedMarkers: posted,

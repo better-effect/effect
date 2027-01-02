@@ -1,10 +1,10 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { chooseWhole } from '@better-effect/tools-pick';
+import { PICK_LIMIT, chooseWhole } from '@better-effect/tools-pick';
 import type { Pick, Progress } from '@better-effect/tools-pick';
 import { DEFAULT_CLAIM_WALK, isoOf, runIDOf } from '@better-effect/zf-model';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
-import { PICK_LIMIT, heldLimitsOf, missingFirst, orderLines } from './candidate-order.ts';
+import { heldLimitsOf, missingFirst, orderLines } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { noteOnce, skippedStop } from './candidate-skip.ts';
 import { quickSkip, walkLines } from './candidate-walk.ts';

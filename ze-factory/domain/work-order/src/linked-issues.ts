@@ -1,9 +1,9 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { STAGE_PREFIX } from '@better-effect/tools-pick/model';
 import type { ItemSnapshot } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
-import { STAGE_PREFIX } from './route.ts';
 import { cutText } from './input-bounds.ts';
 import { LINKED_TEXT_MAX } from './input-cut.ts';
 import { commentMarkersOf, SKIPPED_KEYS } from '@better-effect/zf-process-rules';
