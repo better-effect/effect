@@ -48,7 +48,14 @@ export function promptRevision(
       contents.push(body);
     }
     return createHash('sha256')
-      .update(JSON.stringify([options.since, options.prompts, contents]))
+      .update(
+        JSON.stringify([
+          options.since,
+          options.prompts,
+          contents,
+          ...(ports.comparison ? [ports.comparison.revision] : []),
+        ]),
+      )
       .digest('hex');
   });
 }

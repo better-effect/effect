@@ -128,6 +128,11 @@ describe('durable coverage', () => {
     const done = windowOf([end, report, begin], revision, start, SAMPLE_TIME);
     expect(done.since).toBe(until);
     expect([...done.threads]).toEqual([3, 17, 18]);
+    const prior = { ...begin, body: `${begin.body}\nDiscoveries 3=15 4=10 3=20` };
+    expect([...windowOf([end, report, prior], revision, start, SAMPLE_TIME).earliest]).toEqual([
+      [3, 15],
+      [4, 10],
+    ]);
   });
   it('preserves pending thread identities when the filing disappears', () => {
     const replacement = note(21, header.replace(key, 'c'.repeat(64)));

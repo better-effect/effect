@@ -4,6 +4,7 @@ import type { TrackerComment } from '@better-effect/zf-model';
 
 export interface Evidence {
   readonly source: number;
+  readonly discovery?: true;
   readonly kind: 'filing' | 'finding' | 'context';
   readonly id: number;
   readonly url: string;
@@ -73,7 +74,21 @@ function collect(
     const kind = kindOf(c, targets, threads.has(source));
     if (kind === undefined) continue;
     const { id, url, createdAt, updatedAt } = c;
-    rows.push({ kind, source, id, url, createdAt, updatedAt, revision: digest(c.body), targets });
+    const discovery =
+      kind === 'filing' ||
+      (kind === 'finding' &&
+        visibleFindingLines(c.body).some((l) => /^FINDING #[1-9]\d*\/F[1-9]\d* /u.test(l)));
+    rows.push({
+      ...(discovery ? { discovery: true as const } : {}),
+      kind,
+      source,
+      id,
+      url,
+      createdAt,
+      updatedAt,
+      revision: digest(c.body),
+      targets,
+    });
   }
   return rows.toSorted((a, b) => a.id - b.id);
 }

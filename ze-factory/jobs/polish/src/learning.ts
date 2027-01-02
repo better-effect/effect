@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { learningPromptRevision, learningSettings } from '@better-effect/zf-job-contract';
@@ -6,6 +7,29 @@ import { attempt } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 import { learningWindowOf, visibleFindingLines } from '@better-effect/zf-process-rules';
 
+function supported(report: TrackerComment, key: string, notes: readonly TrackerComment[]): boolean {
+  const coverage = notes.find(
+    (n) =>
+      n.trusted &&
+      n.id > report.id &&
+      n.body.startsWith('LEARNING COVERAGE ') &&
+      n.body.split('\n')[0]?.endsWith(` ${key} report=${String(report.id)}`),
+  );
+  if (!coverage) return false;
+  const links = new Set(visibleFindingLines(report.body));
+  const receipts = new Set(visibleFindingLines(coverage.body));
+  const published = createHash('sha256').update(JSON.stringify(report.body)).digest('hex');
+  if (!receipts.has(`Report: ${published}`)) return false;
+  return notes.some((n) => {
+    if (!n.trusted || n.id >= report.id || !links.has(`Comparison: ${n.url}`)) return false;
+    const fingerprint = createHash('sha256').update(JSON.stringify(n.body)).digest('hex');
+    return (
+      receipts.has(`Comparison: ${n.url} ${fingerprint}`) &&
+      n.body.startsWith('LEARNING COMPARISON ') &&
+      n.body.includes('\nOutcome: improved\n')
+    );
+  });
+}
 function needsPolish(
   report: TrackerComment,
   key: string,
@@ -13,6 +37,7 @@ function needsPolish(
 ): boolean {
   const lines = visibleFindingLines(report.body);
   if (
+    !supported(report, key, notes) ||
     !lines.some((line) => /^Evidence: \S/u.test(line)) ||
     !lines.some((line) => /^Recommend: \S/u.test(line))
   )

@@ -7,6 +7,7 @@ import { coverage } from './history.ts';
 import type { Evidence } from './history.ts';
 
 interface Origin {
+  readonly discovery: true;
   readonly url: string;
   readonly createdAt: string;
   readonly source: number;
@@ -34,6 +35,7 @@ function originOf(code: string, repository: string): Origin | undefined {
   if (!Number.isSafeInteger(source) || !Number.isFinite(new Date(at).getTime())) return undefined;
   const path = parts[1] === 'p' ? 'pull' : 'issues';
   return {
+    discovery: true,
     source,
     createdAt: new Date(at).toISOString(),
     url: `https://github.com/${repository}/${path}/${String(source)}#issuecomment-${String(parts[3])}`,
