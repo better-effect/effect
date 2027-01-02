@@ -5,11 +5,11 @@ import ts from 'typescript';
 import { TEMPLATES } from '../generate.ts';
 import type { Template } from '../generate.ts';
 import type { Ports } from '../ports.ts';
-import { templateVersionOf } from '../template-version.ts';
+import { hasVersionLine, templateVersionOf } from '../template-version.ts';
 import { policiesImportOf, policiesTemplate } from '../templates/policies.ts';
 import type { CheckFinding, ImportExtension, ImportStyle, ProjectInfo } from '../types.ts';
 import { CLI_VERSION } from '../upgrade/run.ts';
-import { airlockPlacementOf } from '../init/placement.ts';
+import { airlockPlacementOf, generatedPath } from '../init/placement.ts';
 import { AIRLOCK_DIR } from './airlocks.ts';
 import type { MechanicalFixes } from './fix.ts';
 import { reachableText } from './unreadable-links.ts';
@@ -94,11 +94,9 @@ export const checkAirlockTemplates = (
     for (const template of Object.values(TEMPLATES)) {
       if (template.path === policiesTemplate.path) continue;
       const { path } = template;
-      const targetPath = path.startsWith(`${AIRLOCK_DIR}/`)
-        ? `${placement.moduleFolder}/${path.slice(`${AIRLOCK_DIR}/`.length)}`
-        : path;
+      const targetPath = generatedPath(placement, path);
       const target = join(project.cwd, targetPath);
-      const text = isAirlock(path) ? await ctx.use(reachableText(ports, target)) : undefined;
+      const text = hasVersionLine(path) ? await ctx.use(reachableText(ports, target)) : undefined;
       if (text === undefined) continue;
       const version = templateVersionOf(text);
       if (version === undefined || matches(template, text, policiesImport)) continue;
@@ -131,7 +129,10 @@ export function holdAirlocks(
   const isHeld = (file: string): boolean => {
     const target = fixes.targets.get(file);
     return (
-      (isAirlock(file) || file.startsWith(`${moduleFolder}/`) || resolvesIntoAirlocks(target)) &&
+      (isAirlock(file) ||
+        file.startsWith(`${moduleFolder}/`) ||
+        resolvesIntoAirlocks(target) ||
+        Object.hasOwn(TEMPLATES, file)) &&
       templateVersionOf(fixes.originals.get(file) ?? '') !== undefined
     );
   };

@@ -6,6 +6,7 @@ import { checkAirlockTemplates } from '../src/check/airlock-templates.ts';
 import { check, runCheckCommand } from '../src/check.ts';
 import { TEMPLATES, generateModules } from '../src/generate.ts';
 import { CLI_VERSION } from '../src/upgrade/run.ts';
+import { httpFiles, httpText } from './support/http-files.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
   PACKAGES_DIR,
@@ -22,7 +23,6 @@ const RULE = 'be/airlock-differs-from-template';
 const STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const OLD = '// better-effect template airlocks/unknown.ts 0.0.1\n';
 const FILE = 'airlocks/unknown.ts';
-const HTTP = 'airlocks/http.ts';
 const EDITED = `${OLD}${TEMPLATES[FILE].text(STYLE)}export const mine = 1;\n`;
 const SLEEPS =
   "import { sleep } from '@better-effect/core';\nexport const wait = () => sleep('5 seconds');\n";
@@ -47,8 +47,8 @@ const CODE_EDITS = [
   ['if (!TRANSIENT_STATUSES', 'if (TRANSIENT_STATUSES'],
   ["'Jan Feb", "'JanFeb"],
   ['readonly transient', 'transient'],
-  ['() => undefined', 'undefined'],
-  ['response.body?.cancel()', '(response.body?.cancel)()'],
+  ['(form) => form.exec(header)?.groups', 'form.exec(header)?.groups'],
+  ['source?.cancel()', '(source?.cancel)()'],
   ['year - 100', 'year + 100'],
 ] as const;
 const FORM_EDITS = [
@@ -72,11 +72,12 @@ async function drift(files: Readonly<Record<string, string>>): Promise<readonly 
 }
 
 async function reported(edits: readonly (readonly [string, string])[]): Promise<readonly string[]> {
-  const text = TEMPLATES[HTTP].text(STYLE);
+  const files = Object.entries(httpFiles(STYLE));
   const found: string[] = [];
   for (const [from, to] of edits) {
-    expect(text).toContain(from);
-    if ((await drift({ [HTTP]: OLD + text.replace(from, to) })).length > 0) found.push(to);
+    expect(httpText(STYLE)).toContain(from);
+    const [path, text] = files.find(([, held]) => held.includes(from)) ?? ['', ''];
+    if ((await drift({ [path]: OLD + text.replace(from, to) })).length > 0) found.push(to);
   }
   return found;
 }
@@ -207,7 +208,7 @@ describe('check: generated airlocks against the latest template', () => {
     );
   });
 
-  it('[ATD-10] [regression] an edit that changes the code is a difference', async () => {
+  it('[ATD-10] an edit that changes the code is a difference', async () => {
     expect(await reported(CODE_EDITS)).toStrictEqual(CODE_EDITS.map(([, to]) => to));
   });
 

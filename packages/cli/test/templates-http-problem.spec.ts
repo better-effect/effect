@@ -2,12 +2,11 @@ import { ok as assert } from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execPath } from 'node:process';
 import { afterAll, describe, expect, it, rstest } from '@rstest/core';
-import { TEMPLATES } from '../src/generate.ts';
+import { httpFiles, httpText } from './support/http-files.ts';
 import { cleanupProjects, linkWorkspace, makeProject, realPorts } from './support/project.ts';
 import { FIXTURE_TIMEOUT_MS, PACKAGES_STYLE, tscPath } from './support/templates-sql-cases.ts';
 import { policyFiles } from './support/policies.ts';
 
-const HTTP_ID = 'airlocks/http.ts';
 const PROBLEM_TYPE = 'application/problem+json';
 const CHUNK_BYTES = 7;
 
@@ -325,7 +324,7 @@ async function project(): Promise<string> {
       'types.ts': TYPES,
       'rows.ts': `export const ROWS = ${JSON.stringify(ROWS)};\n`,
       'package.json': '{"type":"module"}',
-      [HTTP_ID]: TEMPLATES[HTTP_ID].text(PACKAGES_STYLE),
+      ...httpFiles(PACKAGES_STYLE),
     });
     await linkWorkspace(dir, ['core', 'test']);
     return dir;
@@ -492,10 +491,9 @@ describe('templates-http: problem details of airlocks/http.ts', () => {
     });
   });
 
-  it('[HPR-14] the template names its byte limit as an exported constant in both import styles', () => {
+  it('[HPR-14] [regression] the template names its byte limit as an exported constant in both import styles', () => {
     const declared = (['packages', 'kit'] as const).map((importStyle) =>
-      TEMPLATES[HTTP_ID]
-        .text({ importStyle, extension: '.ts' })
+      httpText({ importStyle, extension: '.ts' })
         .split('\n')
         .filter((line) => line.includes('PROBLEM_BYTES_MAX =')),
     );
