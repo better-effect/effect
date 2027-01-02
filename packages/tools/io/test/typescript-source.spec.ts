@@ -9,7 +9,9 @@ import {
   ambientTypeRoot,
   isObjectType,
   isTypeReference,
+  parseSource,
   programOf,
+  referenceTarget,
   unaliasedSymbol,
 } from '../src/typescript-source.ts';
 
@@ -127,4 +129,32 @@ describe('the TypeScript API helpers', () => {
       ['Text', false, false],
     ]);
   });
+});
+
+function targetsIn(text: string): readonly string[] {
+  const nodes: ts.Node[] = [parseSource(ENTRY, text)];
+  for (const node of nodes) {
+    ts.forEachChild(node, (child) => {
+      nodes.push(child);
+    });
+  }
+  return nodes.flatMap((node) => referenceTarget(node)?.getText() ?? []);
+}
+
+describe('referenceTarget', () => {
+  it.each([
+    ['type One = lib.Box<string>;', 'lib.Box'],
+    ['interface Two extends lib.Crate<number> {}', 'lib.Crate'],
+    ['type Three = typeof lib.total;', 'lib.total'],
+    ["type Four = import('./origin.ts').Held;", 'Held'],
+  ])('[TSR-5776-1] a reference gives its written name (valid): %s', (text, target) => {
+    expect(targetsIn(text)).toStrictEqual([target]);
+  });
+
+  it.each(["type Five = import('./origin.ts');", 'type Six = string;'])(
+    '[TSR-5776-2] a type that names nothing gives no target (invalid): %s',
+    (text) => {
+      expect(targetsIn(text)).toStrictEqual([]);
+    },
+  );
 });
