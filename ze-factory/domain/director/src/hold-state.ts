@@ -7,6 +7,7 @@ import {
   holdLifted,
   holdPolicyOf,
   isoOf,
+  sameHold,
   startedHold,
 } from '@better-effect/zf-model';
 import type {
@@ -25,7 +26,7 @@ import { heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext } from './loop-context.ts';
 import { jobsOfPlan } from './pool-plan.ts';
 
-export function resumedSlot(context: LoopContext, slot: SlotRecord): SlotRecord {
+function resumedSlot(context: LoopContext, slot: SlotRecord): SlotRecord {
   if (
     slot.role === 'worker' ||
     slot.phase !== 'free' ||
@@ -45,6 +46,37 @@ export function resumedSlot(context: LoopContext, slot: SlotRecord): SlotRecord 
     terminal: null,
     session: { state: 'cleared', startedIn: null, lastTryAt: null, clearedAt: null },
   };
+}
+
+export interface Resumption {
+  readonly resume: (slot: SlotRecord) => SlotRecord;
+  readonly told: () => void;
+}
+
+export function resumption(context: LoopContext): Resumption {
+  const left: { readonly slot: string; readonly terminal: string }[] = [];
+  return {
+    resume: (slot) => {
+      const next = resumedSlot(context, slot);
+      if (next !== slot && slot.terminal !== null) {
+        left.push({ slot: slot.slot, terminal: slot.terminal.name });
+      }
+      return next;
+    },
+    told: () => {
+      for (const { slot, terminal } of left) {
+        context.deps.log.event({ slot, event: 'terminal-left', detail: { terminal } });
+      }
+    },
+  };
+}
+
+export function holdStands(holds: readonly HoldRecord[], record: HoldRecord): boolean {
+  return holds.some((each) => sameHold(each, record) && each.since === record.since);
+}
+
+export function scopeHolds(state: DirectorState, record: HoldRecord): readonly HoldRecord[] {
+  return holdsOf(state).filter((each) => each.scope === record.scope);
 }
 
 export function withStarts(

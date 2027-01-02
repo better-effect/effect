@@ -20,24 +20,24 @@ The runtime asks a job for its pass (`prepare` of its `JobPlugin`). One pass goe
 2. Only for a job with a model: the main clone stands on the base.
 3. `prepare` runs, with a limit of 15 minutes (`PREPARE_LIMIT_MS` in `ze-factory/domain/jobs/src/job-prepare.ts`). At the limit its signal aborts, and the runtime waits for its end. `mayGoOn` of the pass is true for 10 minutes from the start of the pass.
 4. The files of the plan go to `<run folder>/inputs/<name>`.
-5. "done" ends the pass as `completed` and starts no session. "ask the model" writes the team state and the order and sends it. The order limits each file description (`about`) and each note to one line of 1000 characters.
+5. "done" ends the pass as `completed` and starts no session. "ask the model" writes the team state and the order and sends it. The order names each input in one line.
 
-A `prepare` waits only for operations of its ports, and each of them ends when the signal aborts. Pass the operation signal to `clock.sleep(ms, { signal: ctx.signal })` so an interrupted wait ends promptly. A `prepare` that ignores the signal holds the tick of all jobs of the machine.
+A `prepare` waits only for operations of its ports, and each of them ends when the signal aborts. A `prepare` that ignores the signal holds the tick of all jobs of the machine.
 
 A failed `prepare` logs the event `job-prepare-failed` with `job`, `cause` and `why`:
 
-| End of `prepare`                                                                                                                                                                                              | Cause of the failed pass | Counts to the park        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
-| `TrackerError`                                                                                                                                                                                                | its `class`              | only `invalid-transition` |
-| `GhRateLimitError`                                                                                                                                                                                            | `rate-limited`           | no                        |
-| `PickError`, `GitError`                                                                                                                                                                                       | `read-failed`            | no                        |
-| `StateError`                                                                                                                                                                                                  | `state-failed`           | no                        |
-| a throw, "ask the model" with no model, a bad or repeated file name, a value that is no JSON, an unknown plan or input kind, a non-text summary, description or note, or an error outside the job fault types | `code-fault`             | no                        |
-| the write of an input file fails                                                                                                                                                                              | `state-failed`           | no                        |
-| 15 minutes are over                                                                                                                                                                                           | `pass-too-long`          | yes                       |
-| a stop before the order was written                                                                                                                                                                           | `resume`                 | no                        |
+| End of `prepare`                                                                             | Cause of the failed pass | Counts to the park        |
+| -------------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
+| `TrackerError`                                                                               | its `class`              | only `invalid-transition` |
+| `GhRateLimitError`                                                                           | `rate-limited`           | no                        |
+| `PickError`, `GitError`                                                                      | `read-failed`            | no                        |
+| `StateError`                                                                                 | `state-failed`           | no                        |
+| a throw, "ask the model" with no model, a bad or repeated file name, a value that is no JSON | `code-fault`             | no                        |
+| the write of an input file fails                                                             | `state-failed`           | no                        |
+| 15 minutes are over                                                                          | `pass-too-long`          | yes                       |
+| a stop before the order was written                                                          | `resume`                 | no                        |
 
-A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder. Between passes the `completed` port returns `false` for every run ID.
+A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder.
 
 The runner isolates the work between two passes. A throw of `between()`, of `unheld` or of `next` logs the event `job-between-failed` with `job`, `step` and `why`, and the tick goes on. A throw of the work that `next` returns is a `job-tick-failed` of the slot of the job, and the tick goes on too.
 

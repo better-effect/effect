@@ -81,12 +81,14 @@ export function unparkSlot(
   },
 ): Op<DirectorState, StateError> {
   return cell.update((state) => {
-    const scope = `slot:${input.slot}`;
+    const { slot, session, resume, still } = input;
+    if (still !== undefined && !still(state)) return state;
+    const scope = `slot:${slot}`;
     const patch =
-      input.session === 'cleared'
+      session === 'cleared'
         ? { state: 'cleared' as const }
         : { state: 'not-started' as const, clearedAt: null, startedIn: null };
     const holds = holdsOf(state).filter((record) => record.scope !== scope);
-    return sessionSet({ ...state, holds }, input.slot, patch, input.resume);
+    return sessionSet({ ...state, holds }, slot, patch, resume);
   });
 }
