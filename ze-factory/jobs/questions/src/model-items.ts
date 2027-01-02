@@ -59,12 +59,15 @@ function routes(
     .filter((q) => !q.wasEnded && q.never === null && allowed(item, q, store))
     .map((q) => found(item, 'open-question', page, q.at, q));
 }
-function causeItems(issue: BoardIssue, wait: WaitFacts, input: Input): FoundItem[] {
-  const { model } = wait;
-  if (model === undefined || wait.unread === true) return [];
+function causeItems(
+  issue: BoardIssue,
+  wait: WaitFacts,
+  first: OpenQuestion | undefined,
+  input: Input,
+): FoundItem[] {
   const { pages, store, gates } = input;
   const entries: FoundItem[] = [];
-  const first = model.questions[0];
+
   if (
     pages.cause !== undefined &&
     first !== undefined &&
@@ -82,7 +85,7 @@ function waiting(issue: BoardIssue, wait: WaitFacts, input: Input): readonly Fou
   const { model } = wait;
   if (model === undefined || wait.unread === true) return [];
   const { pages, store } = input;
-  const entries = causeItems(issue, wait, input);
+  const entries = causeItems(issue, wait, model.questions[0], input);
   if (model.needsPerson || issue.labels.includes('system-change')) return entries;
   const page = pages['open-question'];
   if (page !== undefined) entries.push(...routes(issue, wait, page, store));
