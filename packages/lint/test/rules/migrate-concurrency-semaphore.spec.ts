@@ -353,6 +353,39 @@ const REWRITES: readonly Rewrite[] = [
       `function build(work = job) { ${signalled(`${held({ work: 'work' })};`, '{ use, signal }', 'task')} }`,
     ],
   },
+  {
+    name: '[MSEM-118] named imports of the subpath',
+    before: [
+      CORE,
+      "import { makeUnsafe as create, withPermit } from 'effect/Semaphore';",
+      'const sem = create(2);',
+      inOp('await use(withPermit(sem, job));'),
+    ],
+    after: [
+      CORE,
+      "import { makeUnsafe as create, withPermit } from 'effect/Semaphore';",
+      SYNC,
+      NEW,
+      oneHeld,
+    ],
+  },
+  {
+    name: '[MSEM-119] a let that is never written again is accepted as work',
+    before: [CORE, SEM, MADE, inOp('let next = job; await use(sem.withPermit(next));')],
+    after: [CORE, SEM, SYNC, NEW, signalled(`let next = job; ${held({ work: 'next' })};`)],
+  },
+  {
+    name: '[MSEM-120] a type-only sync import gets a separate value import',
+    before: [CORE, SEM, "import type { semaphore } from '@better-effect/sync';", MADE, oneGuard],
+    after: [
+      CORE,
+      SEM,
+      "import type { semaphore } from '@better-effect/sync';",
+      "import { semaphore as semaphoreOp } from '@better-effect/sync';",
+      'const sem = semaphoreOp(2);',
+      oneHeld,
+    ],
+  },
 ];
 
 const guarding = (expression: string, reason: string, name: string): Refusal => ({
@@ -562,6 +595,10 @@ const REFUSALS: readonly Refusal[] = [
     code: [CORE, SEM, MADE, inOp('var next = job; await use(sem.withPermit(next));')],
     reason: REASSIGNED,
   },
+  guarding('sem.withPermitsTraced(1)(job)', OUTSIDE, '[MSEM-121] a traced acquisition'),
+  escaping('sem.available;', '[MSEM-122] a read of the free permits'),
+  escaping('typeof sem;', '[MSEM-123] a typeof of the handle'),
+  escaping('sem = other;', '[MSEM-124] an assignment to the handle'),
 ];
 
 const manual = (name: string, reason: string) => report('manualSemaphore', { name, reason });
@@ -637,10 +674,11 @@ runRuleCases(
         ].join('\n'),
       },
       {
-        name: '[MSEM-14] [regression] the partitioned semaphore',
+        name: '[MSEM-14] [regression] the partitioned and transactional semaphores',
         code: [
-          "import { PartitionedSemaphore } from 'effect';",
+          "import { PartitionedSemaphore, TxSemaphore } from 'effect';",
           'const sem = PartitionedSemaphore.makeUnsafe({ permits: 2 });',
+          'const tx = TxSemaphore.make(2);',
         ].join('\n'),
       },
       {
