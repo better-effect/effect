@@ -1,30 +1,20 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
-import { ConstraintViolation, UniqueViolation, toDatabaseFailure } from '../src/index.ts';
-import type { ClassifyOptions, DatabaseFailure } from '../src/index.ts';
-
-type Fields = Readonly<Record<string, unknown>>;
-type Values = Readonly<Record<string, readonly unknown[]>>;
-
-interface Expected {
-  readonly name: string;
-  readonly code?: string | undefined;
-  readonly constraint?: string | undefined;
-  readonly kind?: string | undefined;
-}
-
-interface Row {
-  readonly id: string;
-  readonly label: string;
-  readonly thrown: object;
-  readonly expected: Expected;
-}
+import { toDatabaseFailure } from '../src/index.ts';
+import {
+  CONNECTION,
+  OTHER,
+  TIMEOUT,
+  changing,
+  client,
+  describedOf,
+  driverError,
+  expectRow,
+} from './support/classify-mssql.ts';
+import type { Expected, Row } from './support/classify-mssql.ts';
 
 const UNIQUE = 'UniqueViolation';
 const CONSTRAINT = 'ConstraintViolation';
-const TIMEOUT = 'DatabaseTimeout';
-const CONNECTION = 'ConnectionFailed';
-const OTHER = 'DatabaseError';
 
 const duplicateKey = (quoted: string, kind = 'UNIQUE KEY', value = '1'): string =>
   `Violation of ${kind} constraint ${quoted}. Cannot insert duplicate key in object 'dbo.users'. The duplicate key value is (${value}).`;
@@ -32,14 +22,6 @@ const duplicateRow = (quoted: string, object = 'dbo.users', value = '1'): string
   `Cannot insert duplicate key row in object '${object}' with unique index ${quoted}. The duplicate key value is (${value}).`;
 const conflict = (kind: string, name: string): string =>
   `The INSERT statement conflicted with the ${kind} constraint "${name}". The conflict occurred in database "app", table "dbo.users", column 'id'.`;
-
-function driverError(className: string, fields: Fields): Error {
-  const made = Object.defineProperty(() => undefined, 'name', { value: className });
-  const parent = Object.defineProperty(new Error(className), 'constructor', { value: made });
-  const thrown = Object.assign(new Error(className), fields);
-  Reflect.setPrototypeOf(thrown, parent);
-  return thrown;
-}
 
 function server(id: string, number: number, message: string, expected: Expected): Row {
   const fields = { code: 'EREQUEST', number, message };
@@ -49,20 +31,6 @@ function server(id: string, number: number, message: string, expected: Expected)
     label: `the number ${code} with the message "${message}"`,
     thrown: driverError('RequestError', fields),
     expected: { code, ...expected },
-  };
-}
-
-function client(
-  id: string,
-  className: string,
-  fields: Fields & { readonly code: string },
-  expected: Expected,
-): Row {
-  return {
-    id,
-    label: `a ${className} with ${JSON.stringify(fields)}`,
-    thrown: driverError(className, fields),
-    expected: { code: fields.code, ...expected },
   };
 }
 
@@ -210,95 +178,11 @@ const KEPT_ROWS: readonly Row[] = [
   },
 ];
 
-const MESSAGES_OF_OTHERS: readonly string[] = [
-  'Connection terminated',
-  'database is locked',
-  'UNIQUE constraint failed: users.email',
-];
-const COLLISION_ROWS: readonly Row[] = MESSAGES_OF_OTHERS.flatMap((message) => [
-  client('SQ-63', 'ConnectionError', { code: 'ELOGIN', message }, { name: OTHER }),
-  client('SQ-63', 'RequestError', { code: 'ECANCEL', message }, { name: OTHER }),
-]);
-
-const SQLITE_ROWS: readonly Row[] = [
-  ...['RequestError', 'ConnectionError', 'OtherError'].map((name) =>
-    client(
-      'SQ-74',
-      name,
-      { name, code: 'ERR_SQLITE_ERROR', message: 'database is locked' },
-      { name: TIMEOUT, code: undefined },
-    ),
-  ),
-  client(
-    'SQ-75',
-    'RequestError',
-    { code: 'ERR_OTHER', errcode: 0, message: 'database is locked' },
-    { name: TIMEOUT, code: undefined },
-  ),
-  client(
-    'SQ-82',
-    'RequestError',
-    { code: 'ERR_SQLITE_ERROR', message: 'no such table: users' },
-    { name: OTHER, code: undefined },
-  ),
-];
-
-const SELF_WRAPPERS: readonly (readonly [string, Values])[] = [
-  ['a DrizzleQueryError', { name: ['DrizzleQueryError'] }],
-  ['a wrapper with a query and params', { query: ['update users'], params: [[]] }],
-];
-
-const UNREADABLE_OPTIONS: readonly (readonly [string, ClassifyOptions])[] = [
-  [
-    'a throwing getter',
-    {
-      get commitSent(): boolean {
-        return unreachable('the getter ran');
-      },
-    },
-  ],
-  ['a throwing proxy', new Proxy({}, { get: () => unreachable('the get trap ran') })],
-];
-const NOT_SENT_OPTIONS: readonly (readonly [string, ClassifyOptions | undefined])[] = [
-  ['no options', undefined],
-  ['options with no field', {}],
-  ['the text "yes"', new Proxy({}, { get: () => 'yes' })],
-  ['the number 1', new Proxy({}, { get: () => 1 })],
-];
-
 const LOST_IDS: readonly string[] = ['SQ-34', 'SQ-35', 'SQ-36', 'SQ-37', 'SQ-50', 'SQ-59'];
 const NOT_LOST_IDS: readonly string[] = ['SQ-22', 'SQ-30', 'SQ-33', 'SQ-39'];
 
 function rowsOf(ids: readonly string[]): readonly Row[] {
   return [...SERVER_ROWS, ...CLIENT_ROWS].filter((row) => ids.includes(row.id));
-}
-
-function describedOf(failure: DatabaseFailure): Expected {
-  const named = failure instanceof UniqueViolation || failure instanceof ConstraintViolation;
-  return {
-    name: failure.name,
-    code: failure.code,
-    constraint: named ? failure.constraint : undefined,
-    kind: failure instanceof ConstraintViolation ? failure.kind : undefined,
-  };
-}
-
-function expectRow(row: Row, options?: ClassifyOptions): void {
-  const failure = toDatabaseFailure(row.thrown, options);
-  expect(describedOf(failure)).toEqual(row.expected);
-  expect(failure.cause).toBe(row.thrown);
-}
-
-function changing(values: Values) {
-  const reads = new Map<string, number>();
-  const getOwnPropertyDescriptor = (_target: object, key: string | symbol) => {
-    const field = String(key);
-    const read = reads.get(field) ?? 0;
-    reads.set(field, read + 1);
-    const given = values[field];
-    return given === undefined ? undefined : { configurable: true, value: given[read] };
-  };
-  return { thrown: new Proxy({}, { getOwnPropertyDescriptor }), reads };
 }
 
 describe('sql-pg/classify-mssql', () => {
@@ -368,71 +252,5 @@ describe('sql-pg/classify-mssql', () => {
     expect(failure.message).toBe('first');
     expect(Object.is(failure.cause, thrown)).toBe(true);
     expect(Math.max(...reads.values())).toBe(1);
-  });
-});
-
-describe('sql-pg/classify-mssql/inputs', () => {
-  for (const row of COLLISION_ROWS) {
-    for (const commitSent of [false, true]) {
-      it(`[${row.id}] ${row.label} and commitSent ${String(commitSent)} gives ${OTHER}`, () => {
-        expectRow(row, { commitSent });
-      });
-    }
-  }
-
-  for (const row of SQLITE_ROWS) {
-    for (const commitSent of [false, true]) {
-      it(`[${row.id}] [regression] ${row.label} and commitSent ${String(commitSent)} gives ${row.expected.name}`, () => {
-        expectRow(row, { commitSent });
-      });
-    }
-  }
-
-  for (const [label, wrapper] of SELF_WRAPPERS) {
-    it(`[SQ-69] ${label} whose cause is itself is read once`, () => {
-      const values: Record<string, readonly unknown[]> = { ...wrapper, code: ['40P01', '23505'] };
-      const { thrown, reads } = changing(values);
-      values['cause'] = [thrown, thrown];
-      const failure = toDatabaseFailure(thrown);
-      expect(describedOf(failure)).toEqual({ name: 'Deadlock', code: '40P01' });
-      expect(Object.is(failure.cause, thrown)).toBe(true);
-      expect(reads.get('code')).toBe(1);
-    });
-  }
-
-  for (const [label, options] of UNREADABLE_OPTIONS) {
-    it(`[SQ-70] ${label} for commitSent gives CommitOutcomeUnknown on a lost connection`, () => {
-      const thrown = driverError('ConnectionError', { code: 'ESOCKET' });
-      expect(() => toDatabaseFailure(thrown, options)).not.toThrow();
-      const failure = toDatabaseFailure(thrown, options);
-      expect(describedOf(failure)).toEqual({ name: 'CommitOutcomeUnknown', code: 'ESOCKET' });
-      expect(failure.cause).toBe(thrown);
-    });
-
-    it(`[SQ-72] ${label} for commitSent does not change a Deadlock`, () => {
-      const thrown = driverError('RequestError', { code: 'EREQUEST', number: 1205 });
-      expect(() => toDatabaseFailure(thrown, options)).not.toThrow();
-      const failure = toDatabaseFailure(thrown, options);
-      expect(describedOf(failure)).toEqual({ name: 'Deadlock', code: '1205' });
-    });
-  }
-
-  for (const [label, options] of NOT_SENT_OPTIONS) {
-    it(`[SQ-71] [regression] ${label} for commitSent counts as not sent`, () => {
-      const failure = toDatabaseFailure({ code: 'ECONNRESET' }, options);
-      expect(describedOf(failure)).toEqual({ name: CONNECTION, code: 'ECONNRESET' });
-    });
-  }
-
-  it('[SQ-73] [regression] a commitSent that changes between two reads is read once', () => {
-    let reads = 0;
-    const get = (): boolean => {
-      reads += 1;
-      return reads === 1;
-    };
-    const options: ClassifyOptions = new Proxy({}, { get });
-    const failure = toDatabaseFailure({ code: 'ECONNRESET' }, options);
-    expect(describedOf(failure)).toEqual({ name: 'CommitOutcomeUnknown', code: 'ECONNRESET' });
-    expect(reads).toBe(1);
   });
 });
