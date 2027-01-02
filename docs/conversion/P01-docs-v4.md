@@ -247,7 +247,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 | `Cache.get` | package | call the memoised Op: `await use(cached(key))` |  |
 | `Cache.refresh` | new-in-be | N-C08-01: `memoised.refresh(key)` → `Op` that reloads and replaces the entry | N-C08-01; aligned to API ledger packages/effect/Cache#refresh (R-B) |
 | `Cache.invalidate` | new-in-be | N-C08-01: `memoised.invalidate(key)` | N-C08-01; aligned to API ledger packages/effect/Cache#invalidate (R-B) |
-| `Cache.invalidateAll` | new-in-be | N-C08-01: `memoised.clear()` | N-C08-01 (`clear`); aligned to API ledger packages/effect/Cache#invalidateAll (R-B) |
+| `Cache.invalidateAll` | new-in-be | N-C08-01: `memoised.invalidateAll()` | N-C08-01 (`invalidateAll`); aligned to API ledger packages/effect/Cache#invalidateAll (R-B) |
 | `Cache.size` | open | `cached.size` | Q-P01-03 |
 | `Cache.keys` | open | `cached.keys()` | Q-P01-03 |
 | `Cache.has` | open | `cached.has(key)` | Q-P01-03 |
@@ -274,7 +274,7 @@ await use(all([lengthOf("a"), lengthOf("a"), lengthOf("a")], { concurrency: "unb
 - `Cache.get(cache, key)` → call the memoized op: `await use(lengthOf(key))`
 - Concurrent lookups collapse into one → `memo` shares the in-flight promise
 - `Duration.infinity` TTL → omit `ttl`
-- `Cache.refresh / invalidate / invalidateAll` → `lengthOf.refresh(key)`, `lengthOf.invalidate(key)`, `lengthOf.clear()` (N-C08-01)
+- `Cache.refresh / invalidate / invalidateAll` → `lengthOf.refresh(key)`, `lengthOf.invalidate(key)`, `lengthOf.invalidateAll()` (N-C08-01)
 - `Cache.has / size / keys / entries` → not part of N-C08-01 (Q-P01-03); keep your own `Map` if you need inspection, or use `keyed` (N-C10-03: `has`, `keys`, `peek`)
 
 ## Use these instead
@@ -286,7 +286,7 @@ The cache you were going to write anyway, with a bounded eviction policy:
 ## Notes and gaps
 
 - Caveat: the registry's `lru-cache` is BlueOak-1.0.0, not on the permissive list (ST-44), so it is deliberately not recommended.
-- OPEN (Q-P01-03): should the `memo` handle also offer `has(key)`, `size` and `keys()` (upstream Cache inspection), or stay at N-C08-01's `invalidate`/`clear`/`refresh`/`peek`/`set`?
+- OPEN (Q-P01-03): should the `memo` handle also offer `has(key)`, `size` and `keys()` (upstream Cache inspection), or stay at N-C08-01's `invalidate`/`invalidateAll`/`refresh`/`peek`/`set`?
 
 ---
 <!-- file: web/content/docs/v4/caching/caching-effects.mdx.md -->
@@ -317,7 +317,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 |---|---|---|---|
 | `Effect.cached` | package | `@better-effect/cache` `memo(op)` (single entry); `@better-effect/wire` `lazy()` for deps |  |
 | `Effect.cachedWithTTL` | package | `memo(op, { ttl })` |  |
-| `Effect.cachedInvalidateWithTTL` | package | `memo(op, { ttl })` plus `cached.clear()` | N-C08-01 (memo handle) |
+| `Effect.cachedInvalidateWithTTL` | package | `memo(op, { ttl })` plus `cached.invalidateAll()` | N-C08-01 (memo handle) |
 | `Cache.get` | package | call the memoised Op |  |
 | `Cache.make` | package | `memo(op, { key, … })` |  |
 | `Effect.andThen` | core | `const a = await use(first); const b = await use(next(a))` | aligned to API ledger packages/effect/Effect#andThen (R-B) |
@@ -335,7 +335,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 - Memoize a function by input → `const f = memo(op, { key: (n) => String(n) })`
 - `Effect.cached(task)` (run once, share outcome incl. failure) → `memo(task)` with no key; or `lazy(task)` (N-C09-05) when the value is a dependency
 - `Effect.cachedWithTTL(task, "150 millis")` → `memo(task, { ttl: 150 })`
-- `Effect.cachedInvalidateWithTTL(task, ttl)` → `const cached = memo(task, { ttl }); cached.clear()` (N-C08-01)
+- `Effect.cachedInvalidateWithTTL(task, ttl)` → `const cached = memo(task, { ttl }); cached.invalidateAll()` (N-C08-01)
 - First execution still running → later callers wait on the same promise
 - Interrupted first run → the entry is dropped when the caller aborts; the next call recomputes
 - Timer-based fake tasks (`Effect.promise` + `setTimeout`) → `await sleep(ms)`, fake-able in `@better-effect/test`

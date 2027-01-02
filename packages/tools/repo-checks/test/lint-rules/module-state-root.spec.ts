@@ -7,6 +7,8 @@ import type { Linter } from 'eslint';
 import { runModuleStateReport } from '@better-effect/tools-lint-rules/module-state-report';
 import { MODULE_STATE_SETTINGS } from './support/lint-rules-targets.ts';
 import { isRecord } from '@better-effect/kernel/guards';
+import { expandScope } from '../../../../lint/src/repo/scopes.ts';
+import { REPO_SCOPES, repoRowOf } from '../lint-config/repo-scopes.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const RULE = 'local/no-module-state';
@@ -16,6 +18,7 @@ const REASON_SEPARATOR = ' -- ';
 const DIRECTIVE = /eslint-disable(?:-next-line|-line)?\s[^\n]*local\/no-module-state/u;
 const ERROR_LEVELS: readonly unknown[] = ['error', 2];
 const TIMEOUT_MS = 60_000;
+const MODULE_STATE = 'local/no-module-state';
 const IN_SCOPE: readonly string[] = [
   'packages/core/src/index.ts',
   KERNEL_INVOKE,
@@ -54,6 +57,14 @@ async function ruleEntryAt(file: string): Promise<unknown> {
 
 function levelOf(entry: unknown): unknown {
   return Array.isArray(entry) ? entry[0] : entry;
+}
+
+function globsOf(glob: string): readonly string[] {
+  const match = /^\{([^{}]+)\}(.*)$/u.exec(glob);
+  const [groups, suffix] = match?.slice(1) ?? [];
+  return groups === undefined || suffix === undefined
+    ? [glob]
+    : groups.split(',').map((group) => `${group}${suffix}`);
 }
 
 function packageSourceFolders(): readonly string[] {
@@ -129,4 +140,12 @@ describe('module-state at the root gate', () => {
     },
     TIMEOUT_MS,
   );
+
+  it('[MS-5750-1] the glob of the report names each folder of the rule (valid) @upstream:tools/config/lint/scopes.ts:33', () => {
+    const row = repoRowOf(MODULE_STATE);
+    expect(row).toBeDefined();
+    const heads =
+      row?.internal.flatMap((setting) => expandScope(setting.files ?? [], REPO_SCOPES)) ?? [];
+    expect([...new Set(heads)]).toStrictEqual(globsOf(MODULE_STATE_SETTINGS.glob));
+  });
 });

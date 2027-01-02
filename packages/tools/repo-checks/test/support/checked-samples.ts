@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
@@ -27,12 +28,17 @@ const LINT_ENV = Object.freeze({
 const EXEMPTION =
   /(?:eslint|oxlint)-disable|\/\*\s*(?:eslint|oxlint)\s|@ts-(?:expect-error|ignore|nocheck)/u;
 
-function exemptionsOf(samples: readonly DocSample[]): readonly string[] {
-  return samples.flatMap(({ code }, index) =>
+type SampleModules = Readonly<Record<string, string>>;
+type Scratch = Parameters<typeof runTsc>[0];
+
+const MODULE_FOLDER = 'src';
+
+function exemptionsOf(modules: SampleModules): readonly string[] {
+  return Object.entries(modules).flatMap(([file, code]) =>
     code
       .split('\n')
       .flatMap((text, row) =>
-        EXEMPTION.test(text) ? [`${sampleFileName(index)}:${String(row + 1)} exemption`] : [],
+        EXEMPTION.test(text) ? [`${path.basename(file)}:${String(row + 1)} exemption`] : [],
       ),
   );
 }
@@ -73,23 +79,57 @@ function oxlintFindings(folder: string, files: readonly string[]): readonly stri
   return recordsOf(report['diagnostics']).map(({ code }) => `oxlint ${String(code)}`);
 }
 
-export function checkedSamples(samples: readonly DocSample[]): CheckedSamples {
+function checkedFolder(
+  scratch: Scratch,
+  modules: SampleModules,
+  projectFolder: string = scratch.folder,
+): CheckedSamples {
+  const files = Object.keys(modules);
+  const typed = runTsc({ folder: projectFolder, workspace: scratch.workspace });
+  assert(typed.kind === 'ok', 'tsc did not start');
+  return {
+    typeErrors: typed.value.trim(),
+    findings: [
+      ...exemptionsOf(modules),
+      ...eslintFindings(scratch.folder, files),
+      ...oxlintFindings(scratch.folder, files),
+    ],
+  };
+}
+
+function checkedInScratch(
+  samples: readonly DocSample[],
+  check: (scratch: Scratch) => CheckedSamples,
+): CheckedSamples {
   const settings = docSampleSettingsOf(SETTINGS_FILE, REPOSITORY_ROOT);
   assert(settings !== undefined, 'the doc sample settings did not load');
   const options = { workspace: REPOSITORY_ROOT, settings: settings.run };
-  const files = samples.map((_, index) => sampleFileName(index));
-  const checked = withScratch(options, samples, (scratch): CheckedSamples => {
-    const typed = runTsc(scratch);
-    assert(typed.kind === 'ok', 'tsc did not start');
-    return {
-      typeErrors: typed.value.trim(),
-      findings: [
-        ...exemptionsOf(samples),
-        ...eslintFindings(scratch.folder, files),
-        ...oxlintFindings(scratch.folder, files),
-      ],
-    };
-  });
+  const checked = withScratch(options, samples, check);
   assert(checked.kind === 'ok', checked.kind === 'failure' ? checked.error.message : 'a defect');
   return checked.value;
+}
+
+export function checkedSamples(samples: readonly DocSample[]): CheckedSamples {
+  const modules = Object.fromEntries(
+    samples.map(({ code }, index) => [sampleFileName(index), code]),
+  );
+  return checkedInScratch(samples, (scratch) => checkedFolder(scratch, modules));
+}
+
+export function checkedModules(modules: SampleModules): CheckedSamples {
+  const placed = Object.fromEntries(
+    Object.entries(modules).map(([file, code]) => [`${MODULE_FOLDER}/${file}`, code]),
+  );
+  return checkedInScratch([], (scratch) => {
+    const project = path.join(scratch.folder, MODULE_FOLDER);
+    mkdirSync(project, { recursive: true });
+    const config = { extends: '../tsconfig.json', include: ['**/*.ts'] };
+    writeFileSync(path.join(project, 'tsconfig.json'), `${JSON.stringify(config)}\n`);
+    for (const [file, code] of Object.entries(placed)) {
+      const target = path.join(scratch.folder, file);
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, code);
+    }
+    return checkedFolder(scratch, placed, project);
+  });
 }
