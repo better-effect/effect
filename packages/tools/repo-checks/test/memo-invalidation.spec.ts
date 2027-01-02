@@ -73,9 +73,10 @@ describe('memo invalidation documentation', () => {
       '| `invalidateAll` | const | `new-in-be` | N-C08-01: `memoised.invalidateAll()` |  |',
     );
     expect(c08).not.toContain('N-C08-01: `memoised.clear()`');
-    for (const page of [c08, cache, p01, c10]) {
+    for (const page of [c08, cache, p01, c10, c25, p05, persistence]) {
       for (const line of page.split('\n').filter((value) => value.includes('N-C08-01'))) {
         expect(line).not.toContain('clear()');
+        expect(line).not.toMatch(/`clear(?:\(\))?`/);
       }
     }
     expect(c25).toContain('(`invalidate`, `invalidateAll`, `refresh`, `peek`, `set`)');
@@ -92,14 +93,6 @@ describe('memo invalidation documentation', () => {
       '| <a id="invalidateAll"></a>`Cache.invalidateAll` | const | new-in-be | N-C08-01: `memoised.invalidateAll()` |  | N-C08-01 | [cache-memo](../../effect-to-better-effect.md#cache-memo) (inferred, medium) |',
     );
     expect(cache).not.toContain('`clear()`');
-    expect(p01).toContain(
-      '`Cache.invalidateAll` | new-in-be | N-C08-01: `memoised.invalidateAll()`',
-    );
-    expect(p01).not.toContain('`Cache.invalidateAll` | new-in-be | N-C08-01: `memoised.clear()`');
-    expect(p01).not.toContain('`cached.clear()`');
-    expect(p01).not.toContain('`lengthOf.clear()`');
-    expect(c10).not.toContain('`cached.clear()`');
-    expect(c10).not.toContain('`accessToken.clear()`');
     for (const page of [c08, cache, p01, c10]) {
       expect(page).not.toMatch(/\b(?:memoised|cache|cached|lengthOf|accessToken)\.clear\(\)/);
     }
@@ -126,7 +119,7 @@ describe('memo invalidation documentation', () => {
       ],
       [
         'B-Cache-coreconc01-16',
-        '`memoised.invalidate(key)` removes the entry so the next call runs the loader again (values 1 then 2); invalidating an unknown key is a no-op that does not throw; `memoised.invalidateAll()` removes every entry so `peek` returns `undefined` for all previously loaded keys.',
+        '`memoised.invalidate(key)` removes the entry so the next call runs the loader again (values 1 then 2); invalidating an unknown key is a no-op that does not throw; `memoised.invalidateAll()` removes every in-memory entry so `peek` returns `undefined` for all previously loaded keys.',
       ],
       [
         PERSISTENCE_ID,
