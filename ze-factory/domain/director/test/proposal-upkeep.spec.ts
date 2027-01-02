@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@rstest/core';
-import { err, ok } from '@better-effect/kernel';
+import { err, ok, run as runOp } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
 import type { ExecRule } from '@better-effect/zf-testkit';
@@ -40,19 +40,54 @@ const BASE_RULES: readonly ExecRule[] = [
   { match: ['pnpm', 'nx'] },
 ];
 
+const FILL = 'pnpm install --lockfile-only --ignore-scripts';
+const NO_META = 'Error: ERR_PNPM_NO_OFFLINE_META  no metadata';
+const MANIFEST = [' M packages/x/package.json'];
+
+function lockOf(...names: readonly string[]): string {
+  const entries = names.map((name) => `  ${name}:\n    resolution: {integrity: sha512-x}\n`);
+  return `---\nlockfileVersion: '9.0'\npackages:\n${entries.join('')}`;
+}
+
+const MAIN_LOCK = lockOf('pako@2.1.0', 'a@1.0.0');
+const SAME_LOCKS = {
+  head: lockOf('a@1.0.0'),
+  main: lockOf('a@1.0.0'),
+  tree: lockOf('a@1.0.0'),
+};
+
+function missingThen(outputs: NonNullable<ExecRule['outputs']>): ExecRule {
+  return { match: ['pnpm', 'install', '--lockfile-only', '--offline'], outputs };
+}
+
 interface Script {
   readonly lines: readonly string[];
   readonly lock?: readonly string[];
   readonly sync?: readonly string[];
   readonly failStatusAfter?: string;
   readonly failStage?: (paths: readonly string[]) => boolean;
+  readonly locks?: { readonly head: string; readonly main: string; readonly tree: string };
+  readonly failShow?: string;
+  readonly noPrivate?: boolean;
 }
 
-function seedOf(rules: readonly ExecRule[], lines: readonly string[]): FinishSeed {
+function seedOf(rules: readonly ExecRule[], script: Script): FinishSeed {
+  const { locks, lines } = script;
+  const files =
+    locks === undefined
+      ? {}
+      : {
+          files: {
+            [`${base}:${LOCKFILE}`]: locks.head,
+            [`origin/main:${LOCKFILE}`]: locks.main,
+          },
+        };
+  const tree = locks === undefined ? {} : { texts: { [`${WORKTREE}/${LOCKFILE}`]: locks.tree } };
   return {
+    ...tree,
     state: 'green',
     orderPatch: { workflow: { name: 'Features', expedited: false } },
-    git: { head: base, status: lines },
+    git: { head: base, status: lines, ...files },
     effects: [],
     noReleaseReason: true,
     result: { outcome: 'needs-input', change },
@@ -85,8 +120,13 @@ function scripted(b: FinishBench, script: Script): FinishBench {
     ...b,
     deps: {
       ...b.deps,
+      ...(script.locks === undefined || script.noPrivate === true
+        ? {}
+        : { privateDirOf: () => '/private' }),
       git: {
         ...b.deps.git,
+        showFile: (ref, file) =>
+          ref === script.failShow ? failing<string | undefined>() : b.deps.git.showFile(ref, file),
         status: () =>
           failsStatus()
             ? failing<readonly string[]>()
@@ -106,7 +146,10 @@ function scripted(b: FinishBench, script: Script): FinishBench {
 }
 
 async function run(script: Script, rules: readonly ExecRule[] = []): Promise<FinishBench> {
-  const b = scripted(await started(seedOf(rules, script.lines)), script);
+  const b = scripted(await started(seedOf(rules, script)), script);
+  if (script.locks !== undefined) {
+    await runOp(b.files.runs.write(WORKTREE, LOCKFILE, script.locks.tree));
+  }
   await runFinish(b);
   return b;
 }
@@ -313,5 +356,101 @@ describe('workspace upkeep of an edit: unit tests generated from this BDD descri
     );
     expect(printedLines({ kind: 'error', text: 'x'.repeat(900) })).toHaveLength(600);
     expect(printedLines({ kind: 'ran', output: { code: 1, stdout: '', stderr: '' } })).toBe('');
+  });
+
+  it('[PUP-13] missing metadata gets one fill with the packages of main, one more offline try and the commit', async () => {
+    const b = await run(
+      {
+        lines: MANIFEST,
+        lock: [` M ${LOCKFILE}`],
+        locks: { head: lockOf('a@1.0.0'), main: MAIN_LOCK, tree: MAIN_LOCK },
+      },
+      [missingThen([{ code: 1, stderr: NO_META }, { code: 0 }])],
+    );
+    expect(upkeepCalls(b)).toStrictEqual([LOCK_ONLY, FILL, LOCK_ONLY, LINK, SYNC]);
+    expect(committed(b)).toBe(1);
+    const fill = b.exec.calls.find((call) => call.args.join(' ') === FILL.slice('pnpm '.length));
+    expect(fill?.cwd).toBe('/private/metadata-fill');
+    const manifest = await runOp(b.files.runs.read('/private/metadata-fill', 'package.json'));
+    expect(JSON.parse(manifest.kind === 'ok' ? (manifest.value ?? '{}') : '{}')).toHaveProperty(
+      'optionalDependencies',
+      { p0: 'npm:pako@2.1.0', p1: 'npm:a@1.0.0' },
+    );
+  });
+
+  it('[PUP-14] metadata that is still missing after one fill gives no commit and the sentence about a person', async () => {
+    const b = await run({ lines: MANIFEST, locks: SAME_LOCKS }, [
+      missingThen([{ code: 1, stderr: NO_META }]),
+    ]);
+    expect(upkeepCalls(b)).toStrictEqual([LOCK_ONLY, FILL, LOCK_ONLY]);
+    expect(committed(b)).toBe(0);
+    expect(said(b)).toContain(NEEDS_PERSON_TEXT);
+  });
+
+  it('[PUP-15] a failed fill gives the follow-up of the first try', async () => {
+    const missing = missingThen([{ code: 1, stderr: NO_META }]);
+    const b = await run({ lines: MANIFEST, locks: SAME_LOCKS }, [
+      missing,
+      { match: ['pnpm', 'install', '--lockfile-only', '--ignore-scripts'], output: { code: 1 } },
+    ]);
+    const first = await run({ lines: MANIFEST }, [missing]);
+    expect(upkeepCalls(b)).toStrictEqual([LOCK_ONLY, FILL]);
+    expect(committed(b)).toBe(0);
+    expect(said(first)).toContain(NEEDS_PERSON_TEXT);
+    expect(said(b)).toBe(said(first));
+    const homeless = await run({ lines: MANIFEST, locks: SAME_LOCKS, noPrivate: true }, [missing]);
+    expect(upkeepCalls(homeless)).toStrictEqual([LOCK_ONLY]);
+    expect(committed(homeless)).toBe(0);
+    expect(said(homeless)).toBe(said(first));
+  });
+
+  it('[PUP-16] an unlisted version makes no commit, also when the model edited only the lockfile', async () => {
+    const locks = { ...SAME_LOCKS, tree: lockOf('evil@1.0.0') };
+    const moved = await run({ lines: MANIFEST, lock: [`MM ${LOCKFILE}`], locks });
+    expect(upkeepCalls(moved)).toStrictEqual([LOCK_ONLY]);
+    expect(committed(moved)).toBe(0);
+    expect(said(moved)).toContain('evil@1.0.0');
+    expect(said(moved)).toContain(NEEDS_PERSON_TEXT);
+    expect(
+      moved.git.calls.filter((c) => c.method === 'restoreUnstaged').map((c) => c.args[1]),
+    ).toStrictEqual([[LOCKFILE]]);
+    const only = await run({ lines: [` M ${LOCKFILE}`], locks });
+    expect(upkeepCalls(only)).toStrictEqual([]);
+    expect(committed(only)).toBe(0);
+    expect(said(only)).toContain('evil@1.0.0');
+    const filled = await run({ lines: MANIFEST, lock: [`MM ${LOCKFILE}`], locks }, [
+      missingThen([{ code: 1, stderr: NO_META }, { code: 0 }]),
+    ]);
+    expect(upkeepCalls(filled)).toStrictEqual([LOCK_ONLY, FILL, LOCK_ONLY]);
+    expect(committed(filled)).toBe(0);
+    expect(said(filled)).toContain('evil@1.0.0');
+    expect(said(filled)).toContain(NEEDS_PERSON_TEXT);
+  });
+
+  it('[PUP-17] [regression] a package that only the head or only main holds is no new package', async () => {
+    const next = lockOf('next@2.0.0');
+    for (const locks of [
+      { head: next, main: lockOf('a@1.0.0'), tree: next },
+      { head: lockOf('a@1.0.0'), main: next, tree: next },
+    ]) {
+      const b = await run({ lines: MANIFEST, locks });
+      expect(committed(b)).toBe(1);
+    }
+  });
+
+  it('[PUP-18] a failed read of the head alone or of main alone ends with director-commit-failed', async () => {
+    for (const failShow of [base, 'origin/main']) {
+      const b = await run({ lines: MANIFEST, locks: SAME_LOCKS, failShow });
+      expect(committed(b)).toBe(0);
+      expect(traceOf(b)).toContain('cause: director-commit-failed');
+    }
+  });
+
+  it('[PUP-19] an unfit lockfile makes no commit, and the follow-up names the line and asks to undo the edit', async () => {
+    const tree = `${SAME_LOCKS.head}  evil@1.0.0: {}\n`;
+    const b = await run({ lines: [` M ${LOCKFILE}`], locks: { ...SAME_LOCKS, tree } });
+    expect(committed(b)).toBe(0);
+    expect(said(b)).toContain('line 6 of pnpm-lock.yaml');
+    expect(said(b)).toContain('Undo your edit of pnpm-lock.yaml, or end with outcome blocked.');
   });
 });

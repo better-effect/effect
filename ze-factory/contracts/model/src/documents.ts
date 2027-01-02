@@ -1,5 +1,6 @@
 import type { Blocker } from './board.ts';
-import type { Independence, ReleaseReason, ResultOutcome, WorkState } from './model.ts';
+import type { Independence } from './independence.ts';
+import type { ReleaseReason, ResultOutcome, WorkState } from './model.ts';
 
 export interface TrackerComment {
   readonly id: number;
@@ -36,6 +37,8 @@ export interface PullCheck {
   readonly status: string;
   readonly link: string;
   readonly runId: number | null;
+  readonly at?: string;
+  readonly source?: 'job' | 'status';
 }
 export interface PullSnapshot {
   readonly number: number;
@@ -210,6 +213,9 @@ export interface WorkOrder {
   readonly markerRows?: readonly OrderMarkerRow[];
   readonly pack?: readonly OrderPackSource[];
   readonly pointers?: readonly OrderPointer[];
+  readonly attributesPlanned?: boolean;
+  readonly plannedFiles?: readonly string[];
+  readonly redFiles?: readonly string[];
   readonly issue: { readonly number: number; readonly title: string; readonly url: string };
   readonly state: WorkState;
   readonly round: number | null;
@@ -332,6 +338,7 @@ export interface ResultFile {
     readonly patch?: string;
     readonly message: string;
     readonly remove?: readonly string[];
+    readonly trailers?: readonly string[];
   };
   readonly verification?: string;
   readonly version: 1;

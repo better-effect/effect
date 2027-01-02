@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +10,8 @@ import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import { mainCloneOf } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
 import { pricesChecked, TEST_PRICES } from './support/prices.ts';
-import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli.ts';
+import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
+import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli-types.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { decodeConfig } from '../src/cli-config.ts';
 import {
@@ -73,7 +73,7 @@ function flagsOf(args: readonly string[]): ReturnType<typeof parseFlags> {
   return parseFlags(args);
 }
 
-describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 up, and nothing is written before go', () => {
+function flagAndFlowCases(): void {
   it('[AD-CLI-01] every flag parses into Flags; --stop gives drain, --stop resume gives resume and --stop now gives now (valid)', () => {
     expect(flagsOf([])).toStrictEqual({ kind: 'ok', value: sampleFlags() });
     expect(
@@ -676,7 +676,9 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
     expect(none2.kind === 'ok' ? none2.value.heavyQueue.longGates : undefined).toStrictEqual([]);
   });
+}
 
+function configAndStartCases(): void {
   it('[AD-CLI-29] decodeConfig refuses a heavy queue width and short width that is no whole number from 1 up, a long gates list that is no list of non-empty names, a slow wait that is no positive whole number, and a section that is no object (invalid)', () => {
     const message = (heavyQueue: unknown): string => {
       const found = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue }));
@@ -1115,29 +1117,17 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
   it('[AD-CLI-48] a start from a linked worktree plans on the main clone that real git names (valid)', async () => {
     const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-cli-wt-')));
     try {
-      const gitEnv = {
-        ...process.env,
-        GIT_CONFIG_GLOBAL: '/dev/null',
-        GIT_CONFIG_SYSTEM: '/dev/null',
-        GIT_AUTHOR_NAME: 'Test',
-        GIT_AUTHOR_EMAIL: 'test@example.test',
-        GIT_COMMITTER_NAME: 'Test',
-        GIT_COMMITTER_EMAIL: 'test@example.test',
-      };
-      const git = (cwd: string, ...args: string[]): void => {
-        execFileSync('git', args, { cwd, env: gitEnv, stdio: 'ignore' });
-      };
       const main = path.join(temp, 'main');
       const linked = path.join(temp, 'linked');
       mkdirSync(main);
-      git(main, 'init', '-q', '-b', 'main');
+      sh(main, 'init', '-q', '-b', 'main');
       writeFileSync(path.join(main, 'a.txt'), 'a');
-      git(main, 'add', 'a.txt');
-      git(main, 'commit', '-q', '-m', 'first');
-      git(main, 'worktree', 'add', '-q', '--detach', linked);
+      sh(main, 'add', 'a.txt');
+      sh(main, 'commit', '-q', '-m', 'first');
+      sh(main, 'worktree', 'add', '-q', '--detach', linked);
       const found = await started([...STUB_RUN, '--dry-run'], REPLIES, {
         cwd: linked,
-        mainCloneOf: (cwd) => mainCloneOf({ cwd, exec: execOf(gitEnv) }),
+        mainCloneOf: (cwd) => mainCloneOf({ cwd, exec: execOf(GIT_ENVIRONMENT) }),
         files: filesOf({
           [`${main}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
         }),
@@ -1227,4 +1217,9 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(refused.w.git.calls.map((call) => call.method)).not.toContain('standOn');
     expect(refused.prompter.said.some((line) => line.startsWith('FAIL gate commands:'))).toBe(true);
   });
+}
+
+describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 up, and nothing is written before go', () => {
+  flagAndFlowCases();
+  configAndStartCases();
 });

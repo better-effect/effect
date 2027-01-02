@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ok, panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { DEFAULT_GATE_EXECUTOR, HOME_VARIABLE, serialLock } from '@better-effect/zf-model';
+import type { GateExecutorConfig } from '@better-effect/zf-model';
 import type { CiRunsPort } from '@better-effect/zf-ports';
 import { SAMPLE_SHA, sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
 import { fakeExec } from '@better-effect/zf-testkit';
@@ -70,7 +71,7 @@ async function valueOf<A>(operation: Op<A>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file, and the executor of CI exists only when the config names it (ADWG-11), with the kind overflow a gate goes to CI only over its bound (ADWG-16), and the key of the parts of a lint gate reaches the gates only when the config has it (ADWG-12)', () => {
+describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file, and the executor of CI exists only when the config names it (ADWG-11), with the kind overflow a gate goes to CI only over its bound (ADWG-16), a run that no machine took is cancelled and every slot then keeps its gates on this machine (ADWG-17), and the key of the parts of a lint gate reaches the gates only when the config has it (ADWG-12)', () => {
   it('[ADWG-01] the runner fingerprint lists the tree of each self path at the start commit, in the order of the config (valid)', async () => {
     const { c } = contextOf();
     expect(await valueOf(runnerOf(c)())).toBe(
@@ -357,6 +358,72 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     const gateExecutor = { ...DEFAULT_GATE_EXECUTOR, kind: 'overflow' } as const;
     const plan = { ...c.plan, config: { ...c.plan.config, gateExecutor } };
     expect(executorOf({ ...c, plan })).toBeUndefined();
+  });
+
+  it('[ADWG-17] a CI gate that found no machine cancels its run, and each executor of the same process then stays on this machine; with no key both do not happen (valid, invalid)', async () => {
+    const jobs = [{ id: 7, headSha: SAMPLE_SHA, started: false, done: false, steps: [] }];
+    const lostWith = async (
+      kind: 'ci' | 'overflow',
+      rule: Partial<GateExecutorConfig>,
+    ): Promise<{ readonly reads: number; readonly cancelled: readonly number[] }> => {
+      const { c } = contextOf({ git: { head: SAMPLE_SHA } });
+      const cancelled: number[] = [];
+      let reads = 0;
+      const ciRuns: CiRunsPort = {
+        runsOf: () => async () => {
+          reads += 1;
+          return Promise.resolve(
+            ok([
+              {
+                id: 41,
+                path: DEFAULT_GATE_EXECUTOR.workflow,
+                event: 'push',
+                headSha: SAMPLE_SHA,
+                headBranch: 'zf-gates/green/issue-7',
+                headRepository: c.plan.repository,
+              },
+            ]),
+          );
+        },
+        jobsOf: () => async () => Promise.resolve(ok(jobs)),
+        jobLog: () => async () => Promise.resolve(ok('')),
+        cancelRun: (runID) => async () => {
+          cancelled.push(runID);
+          return Promise.resolve(ok(undefined));
+        },
+      };
+      const gateExecutor = { ...DEFAULT_GATE_EXECUTOR, kind, alwaysCi: ['vocabulary'], ...rule };
+      const plan = { ...c.plan, config: { ...c.plan.config, gateExecutor } };
+      const context = { ...c, plan, tracker: { ...c.tracker, ciRuns } };
+      let time = 0;
+      const clock = {
+        now: () => time,
+        sleep: async (ms: number) => {
+          time += ms;
+          return Promise.resolve();
+        },
+      };
+      for (const issue of [7, 8]) {
+        const executor = executorOf(context);
+        if (executor === undefined) expect.unreachable('the config names no executor');
+        const ask = {
+          stage: 'green',
+          issue,
+          gate: 'vocabulary',
+          step: 'vocabulary',
+          command: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'],
+          worktree: '/w',
+          stopped: () => issue === 8,
+        } as const;
+        await run(executor.run(ask), {}, { clock });
+      }
+      return { reads, cancelled };
+    };
+    const on = { startNeedsJob: true, cancelLostRuns: true, backOffMinutes: 30 };
+    expect(await lostWith('ci', on)).toStrictEqual({ reads: 1, cancelled: [41] });
+    expect(await lostWith('overflow', on)).toStrictEqual({ reads: 1, cancelled: [41] });
+    expect(await lostWith('ci', {})).toStrictEqual({ reads: 2, cancelled: [] });
+    expect(await lostWith('ci', { backOffMinutes: 0 })).toMatchObject({ reads: 2 });
   });
 
   it('[ADWG-12] the parts of a lint gate reach the gates as the config has them, and a missing key gives none (valid, invalid)', () => {

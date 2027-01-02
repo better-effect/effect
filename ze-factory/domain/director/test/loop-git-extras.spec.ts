@@ -5,7 +5,7 @@ import { TICK_MS } from '@better-effect/zf-model';
 import type { GitExtras } from '@better-effect/zf-model';
 import { realTables, sampleConfig, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import { runDirector } from '../src/loop.ts';
-import type { DirectorEnd } from '../src/loop.ts';
+import type { DirectorEnd } from '../src/loop-context.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { quietSteps } from './support/quiet-steps.ts';
@@ -70,7 +70,7 @@ async function seenExtras(patch: {
   return seen;
 }
 
-describe('git extras of the loop: unit tests generated from this BDD description: Given a plan that holds the git times of the config and maybe the default branch that the start read, When the loop makes its git port, Then the port is made once with the config times and the default branch (ADGX-01), a plan with no default branch gives extras with the times only (ADGX-02), and the smallest call time of the config reaches the port as it is (ADGX-03)', () => {
+describe('git extras of the loop', () => {
   it('[ADGX-01] the loop builds its git port with the config git times and the default branch of the plan (valid)', async () => {
     const seen = await seenExtras({ defaultBranch: 'trunk', git: 45 });
     expect(seen[0]).toStrictEqual({

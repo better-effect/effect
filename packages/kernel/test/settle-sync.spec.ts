@@ -32,14 +32,14 @@ const NOT_ERRORS: readonly (readonly [string, unknown])[] = [
 describe('kernel/settle-sync', () => {
   it('[new] a call that returns gives an ok result with exactly the keys kind and value', () => {
     const result = settleSync(() => 42);
-    expect(result).toEqual({ kind: 'ok', value: 42 });
-    expect(keysOf(result)).toEqual(['kind', 'value']);
+    expect(result).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(keysOf(result)).toStrictEqual(['kind', 'value']);
   });
 
   it('[new] a call that returns undefined gives ok with a value key holding undefined', () => {
     const result = settleSync(() => undefined);
     expect(result.kind).toBe('ok');
-    expect(keysOf(result)).toEqual(['kind', 'value']);
+    expect(keysOf(result)).toStrictEqual(['kind', 'value']);
     expect(valueOfOk(result)).toBeUndefined();
   });
 
@@ -55,14 +55,14 @@ describe('kernel/settle-sync', () => {
     const result = settleSync(() => panic(boom));
     expect(result.kind).toBe('defect');
     expect(Object.is(defectOfResult(result), boom)).toBe(true);
-    expect(keysOf(result)).toEqual(['defect', 'kind']);
+    expect(keysOf(result)).toStrictEqual(['defect', 'kind']);
   });
 
   for (const [label, thrown] of NOT_ERRORS) {
     it(`[new] a thrown value that is not an Error stays as it is in a defect: ${label}`, () => {
       const result = settleSync(() => panic(thrown));
       expect(result.kind).toBe('defect');
-      expect(keysOf(result)).toEqual(['defect', 'kind']);
+      expect(keysOf(result)).toStrictEqual(['defect', 'kind']);
       expect(Object.is(defectOfResult(result), thrown)).toBe(true);
     });
   }
@@ -81,7 +81,7 @@ describe('kernel/settle-sync', () => {
       return 1;
     };
     settleSync(call);
-    expect(seen).toEqual([[]]);
+    expect(seen).toStrictEqual([[]]);
   });
 
   it('[new] work done before a throw stays done', () => {
@@ -90,7 +90,7 @@ describe('kernel/settle-sync', () => {
       log.push('first');
       return panic(new Error('stop'));
     });
-    expect(log).toEqual(['first']);
+    expect(log).toStrictEqual(['first']);
     expect(result.kind).toBe('defect');
   });
 
@@ -115,7 +115,7 @@ describe('kernel/settle-sync', () => {
     const outer = settleSync(() => settleSync(() => panic(boom)));
     expect(outer.kind).toBe('ok');
     const inner = valueOfOk(outer);
-    expect(inner).toEqual({ kind: 'defect', defect: boom });
+    expect(inner).toStrictEqual({ kind: 'defect', defect: boom });
   });
 
   it('[new] unwrap gives the value of an ok result and throws the same object for a defect', async () => {

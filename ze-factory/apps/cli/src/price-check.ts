@@ -1,4 +1,4 @@
-import { CheckFailed } from '@better-effect/zf-model';
+import { CheckFailed, isCodeHarness } from '@better-effect/zf-model';
 import type { HarnessID } from '@better-effect/zf-model';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { PRICE_AGE_DAYS, priceAgeDays, priceOf } from '@better-effect/zf-pricing';
@@ -31,7 +31,8 @@ export interface PriceCheck {
 }
 
 function modelsOf(input: PriceCheckInput): readonly string[] {
-  const names = input.lines.map((line) => {
+  const priced = input.lines.filter((line) => !isCodeHarness(line.harness));
+  const names = priced.map((line) => {
     const plugin = input.plugins.find((each) => each.id === line.harness);
     return plugin === undefined ? line.model : plugin.models.normalize(line.model);
   });

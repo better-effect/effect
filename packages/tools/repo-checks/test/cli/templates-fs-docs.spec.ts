@@ -21,7 +21,9 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     TIMEOUT,
     async () => {
       const page = await readFile(path.join(REPOSITORY_ROOT, PAGE), 'utf8');
-      expect(page).toContain(`\`\`\`ts\n${fsTemplate().text(PACKAGES_STYLE).trimEnd()}\n\`\`\``);
+      expect(page).toContain(
+        `\`\`\`ts reference\n${fsTemplate().text(PACKAGES_STYLE).trimEnd()}\n\`\`\``,
+      );
       const guide = await readFile(path.join(REPOSITORY_ROOT, GUIDE), 'utf8');
       expect(guide).toMatch(/\]\((?:\.\/)?file-system-airlocks\.md[)#]/u);
     },

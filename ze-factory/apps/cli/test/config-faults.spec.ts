@@ -3,7 +3,6 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
-import { faultsIn } from '../src/cli-config-faults.ts';
 
 function faultsOf(patch: Record<string, unknown>): unknown {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
@@ -21,20 +20,16 @@ describe('config key faults: unit tests generated from this BDD description: Giv
     expect(faultsOf({ faults })).toMatchObject(faults);
   });
 
-  it('[CFFL-03] a wrong section, a wrong wait and a wrong count are refused by name (invalid)', () => {
+  it('[CFFL-03] [regression] a wrong section, a wrong wait and a wrong count are refused by name (invalid)', () => {
     expect(faultsOf({ faults: 3 })).toBe('the config file has no valid faults');
     for (const waits of ['2', [1, 'x'], [-1], [1.5], null]) {
       expect(faultsOf({ faults: { retryWaitsSeconds: waits } })).toBe(
         'the config file has no valid faults.retryWaitsSeconds',
       );
     }
-    const problems: string[] = [];
-    faultsIn({ faults: { requeues: -1, requeueSeconds: 0, generateTries: -1 } }, problems);
-    expect(problems).toStrictEqual([
-      'faults.requeues',
-      'faults.requeueSeconds',
-      'faults.generateTries',
-    ]);
+    expect(faultsOf({ faults: { requeues: -1, requeueSeconds: 0, generateTries: -1 } })).toBe(
+      'the config file has no valid faults.requeues, faults.requeueSeconds, faults.generateTries',
+    );
   });
 
   it('[CFFL-04] the file of the repository has 3 waits, requeues until the same fault comes back, and ends a generator on its first repeat (exceptional)', () => {

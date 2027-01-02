@@ -108,7 +108,7 @@ async function runUnchecked(
 }
 
 async function expectUsageError(args: readonly string[], text: string): Promise<void> {
-  expect(parseCheckArgs(args).ok).toBe(false);
+  expect(parseCheckArgs(args).kind).toBe('failure');
   const { outcome, calls } = await runUnchecked(args);
   expect(outcome.exitCode).toBe(2);
   expect(outcome.lines.join('\n')).toContain(text);
@@ -256,24 +256,24 @@ describe('check agent mode', () => {
 
   it('[DL-49] the arguments are read', () => {
     expect(parseCheckArgs(['--format=agent'])).toStrictEqual({
-      ok: true,
-      options: { strict: false, json: false, agent: true },
+      kind: 'ok',
+      value: { strict: false, json: false, agent: true },
     });
     expect(parseCheckArgs(['--format=agent', '--batch-size', '3'])).toStrictEqual({
-      ok: true,
-      options: { strict: false, json: false, agent: true, batchSize: 3 },
+      kind: 'ok',
+      value: { strict: false, json: false, agent: true, batchSize: 3 },
     });
   });
 
   it('[FA-03] --format=text reads as the text output', () => {
     expect(parseCheckArgs(['--format=text'])).toStrictEqual({
-      ok: true,
-      options: { strict: false, json: false },
+      kind: 'ok',
+      value: { strict: false, json: false },
     });
   });
 
-  it('[FA-03] [regression] no arguments read as the text output', () => {
-    expect(parseCheckArgs([])).toStrictEqual({ ok: true, options: { strict: false, json: false } });
+  it('[FA-03] no arguments read as the text output', () => {
+    expect(parseCheckArgs([])).toStrictEqual({ kind: 'ok', value: { strict: false, json: false } });
   });
 
   const invalidSizes: readonly (readonly [string, string | undefined])[] = [
@@ -292,7 +292,7 @@ describe('check agent mode', () => {
   }
 
   it(
-    '[FA-17][regression] the largest batch size and its printed command read back',
+    '[FA-17] the largest batch size and its printed command read back',
     async () => {
       const dir = await makeProject(lateFiles(12));
       const args = ['--format=agent', '--batch-size', '9007199254740991'];
@@ -305,8 +305,8 @@ describe('check agent mode', () => {
       );
       const printed = /`better-effect check ([^`]+)`/.exec(last)?.[1] ?? '';
       const options = { strict: false, json: false, agent: true, batchSize: 9_007_199_254_740_991 };
-      expect(parseCheckArgs(printed.split(' '))).toStrictEqual({ ok: true, options });
-      expect(parseCheckArgs(args)).toStrictEqual({ ok: true, options });
+      expect(parseCheckArgs(printed.split(' '))).toStrictEqual({ kind: 'ok', value: options });
+      expect(parseCheckArgs(args)).toStrictEqual({ kind: 'ok', value: options });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

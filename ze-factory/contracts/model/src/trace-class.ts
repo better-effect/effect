@@ -78,6 +78,9 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   resume: 'lease-expired',
   'already-closed': 'stale',
   'stand-on-main': 'runner-fault',
+  'state-failed': 'runner-fault',
+  'code-fault': 'runner-fault',
+  'read-failed': 'outage',
   'provider-wait': 'outage',
 });
 

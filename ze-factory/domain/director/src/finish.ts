@@ -14,6 +14,7 @@ import { enterPool, finishingFrom } from './finish-pool.ts';
 import { madeOrderOf, madeRequest } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
+import { pushWork } from './wip-push.ts';
 import { patchSlot } from '@better-effect/zf-state';
 
 export { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
@@ -62,11 +63,19 @@ function assigned(d: FinishDeps, held: Held, r: FinishRequest): WorkOrder | unde
   return r.from === 'made' && r.made !== undefined ? madeOrderOf(d, held, r.made) : undefined;
 }
 
+function turnKept(d: FinishDeps, slot: string, held: Held): Op<void, StateError> {
+  return op<{ errors: StateError }>('finish-turn-kept')(async (ctx) => {
+    await ctx.use(patchSlot(d.state, slot, finishingFrom));
+    d.wip?.spent.delete(held.run.runId);
+    await ctx.use(timedBy(d.meterOf?.(slot), 'finish:wip', pushWork(d, slot, held.run)));
+  });
+}
+
 function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError> {
   return op<{ errors: StateError }>('finish-run-inner')(async (ctx) => {
     const held = heldOf(d, first.slot);
     if (held === undefined) return { kind: 'no-run' };
-    await ctx.use(patchSlot(d.state, first.slot, finishingFrom));
+    await ctx.use(turnKept(d, first.slot, held));
     const stored = await ctx.use(orderOf(d, held.run.runDir));
     if (resultOfChanged(first, held, stored)) return ctx.use(closeChanged(d, first));
     const r = await ctx.use(madeRequest(d, first, held, stored !== undefined));

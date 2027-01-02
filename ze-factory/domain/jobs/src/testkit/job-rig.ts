@@ -7,12 +7,14 @@ import type {
   JobName,
   SlotRecord,
 } from '@better-effect/zf-model';
+import { vendorPairOf } from '@better-effect/zf-job-contract';
 import { leaseMemory } from '../job-lease.ts';
 import type { LeaseMemory, LeasePorts, LeaseSelf } from '../job-lease.ts';
 import { jobLeaseLine } from '@better-effect/zf-process-rules';
 import { isoOf, leaseUntilOf } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
 import { stateCell } from '@better-effect/zf-state';
+import { SAMPLE_JOBS } from './job-plugins.ts';
 import type { StateCell } from '@better-effect/zf-state';
 import {
   fakeFiles,
@@ -109,6 +111,7 @@ export function jobNode(
     agentId: slot.agentId,
     model: slot.model,
     vendor: slot.vendor,
+    pair: vendorPairOf(SAMPLE_JOBS, slot.role),
   };
   const ports: LeasePorts = { state: cell, tracker, git, clock: world.clock, log };
   return { world, slot, self, cell, files, git, log, memory: leaseMemory(), ports, tracker };

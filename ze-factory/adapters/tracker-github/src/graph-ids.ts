@@ -1,5 +1,5 @@
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { recordField } from './row-fields.ts';
 import type { Row } from './row-fields.ts';
 
@@ -12,15 +12,15 @@ export function fullIDOf(value: unknown): number | undefined {
 }
 
 export function graphDataOf(output: string): Row | undefined {
-  const parsed = parseJson(output);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  return recordField(parsed.value, 'data');
+  const parsed = recordOfJSON(output);
+  if (parsed === undefined) return undefined;
+  return recordField(parsed, 'data');
 }
 
 export function errorPathsOf(output: string): readonly (readonly unknown[])[] {
-  const parsed = parseJson(output);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return [];
-  const errors = parsed.value['errors'];
+  const parsed = recordOfJSON(output);
+  if (parsed === undefined) return [];
+  const errors = parsed['errors'];
   if (errors === undefined) return [];
   if (!Array.isArray(errors)) return [[]];
   return errors.map((each: unknown) => {

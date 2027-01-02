@@ -25,6 +25,7 @@ const SYNC = [
   '09:08:43 [vite] Re-optimizing dependencies because vite config has changed',
   '09:08:43 [content] Syncing content',
   '09:08:43 [types] Generated 405ms',
+  'website/src/content.config.ts:12:3 [WARN] A collection has no entries',
 ];
 const SPEC = 'tools/test/a.spec.ts';
 const INSIDE = 'test/a.spec.ts';
@@ -101,7 +102,7 @@ async function proof(input: Proof): Promise<{ result: GateResult; specs: readonl
 }
 
 describe('the exact judge of RED: unit tests generated from this BDD description: Given the config key gateJudge.exact, When red-repository reads a log in which another task printed clock times, Then only the lines of changed-lint count as findings, so a finding that GREEN repairs passes with its note (GJE-01), a finding in a spec stops RED (GJE-02), and a lint that lost a line stays a fault of the runner (GJE-03), and when red-proof runs, Then an old case that fails on a stub of its own project is an expected failure (GJE-04), a stub outside the change is still a finding (GJE-05), a spec that the change deletes is not run (GJE-06), a change that only deletes specs has no RED spec (GJE-07), and with the key off each judge reads as before', () => {
-  it('[GJE-01] a clock time of another task is no finding, so a finding for GREEN is a note, and with the key off it is a fault (valid)', async () => {
+  it('[GJE-01] [regression] a clock time and a file line of another task are no findings, so a finding for GREEN is a note, and with the key off the file line makes it a fault (valid)', async () => {
     const stdout = lintLog([SOURCE_LINE], 1);
     const exact = await repository(true, stdout);
     expect(exact.kind === 'pass' ? exact.notes.join(' ') : exact).toContain('GREEN repairs them');

@@ -1,12 +1,14 @@
-import { NamedError, op, run, settle } from '@better-effect/core';
+import { NamedError, op, panic, run, settle } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+
+class BrokenOperation extends NamedError('BrokenOperation')<{ readonly message: string }> {}
 
 class Bad extends NamedError('bad') {}
 
 const failing = op<{ errors: Bad }>('failing')(async (c) => c.fail(new Bad()));
 const fine = op('fine')(async () => 1);
 const broken = op('broken')(async (): Promise<number> => {
-  throw new Error('defect');
+  panic(new BrokenOperation({ message: 'defect' }));
 });
 
 // settle turns every ending of an op into a value; the settled op itself cannot fail.

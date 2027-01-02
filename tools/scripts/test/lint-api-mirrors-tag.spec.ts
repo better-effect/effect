@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
+import { API_RULES } from '../lint-api-model.ts';
+import { formatFinding } from '../lint-api.ts';
 import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
 import {
   createFixtureRoot,
@@ -192,14 +193,18 @@ describe('lint:api/mirrors-tag', () => {
       expect(check(REPO_ROOT, mirrorsTag).map(formatFinding)).toStrictEqual([]);
       const standard = mirrored(REPO_ROOT)
         .filter(({ target }) => target === STANDARD_TARGET)
-        .map(({ name }) => name);
-      expect(standard.toSorted()).toStrictEqual([
+        .map(({ packageName, subpath, name }) => `${packageName} ${subpath} ${name}`);
+      const names = [
         'StandardIssue',
         'StandardJSONSchema',
         'StandardJSONSchemaOptions',
         'StandardPathSegment',
         'StandardResult',
         'StandardSchema',
+      ];
+      expect(standard.toSorted()).toStrictEqual([
+        ...names.map((name) => `@better-effect/kit ./schema ${name}`),
+        ...names.map((name) => `@better-effect/schema . ${name}`),
       ]);
     },
     CHECK_TIMEOUT_MS,

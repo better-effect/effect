@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
-import { runLintHost } from '../../../scripts/lint-host-run.ts';
+import { runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
 import { repoRoot } from './expectations.ts';
 
 const FLOATING_RULE = '@typescript-eslint/no-floating-promises';

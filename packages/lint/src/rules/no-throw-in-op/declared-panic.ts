@@ -7,7 +7,7 @@ import {
   visibleBeCallee,
 } from '../../kit/better-effect-imports.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
-import { isOpBody } from '../../kit/core-ops.ts';
+import { isImportedOpBody } from '../../kit/core-callee.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
 import { childOf } from '../../kit/node-guards.ts';
 import { declaresFailure } from '../../kit/op-spec.ts';
@@ -61,7 +61,8 @@ export function declaredPanic(
   if (reached?.name !== 'panic') return undefined;
   const failureClass = panickedClass(call);
   const fn = nearestFunction(call);
-  if (failureClass === undefined || fn === undefined || !isOpBody(fn, names)) return undefined;
+  if (failureClass === undefined || fn === undefined) return undefined;
+  if (!isImportedOpBody(context.sourceCode, fn, names)) return undefined;
   if (!declaresFailure(context, fn, failureClass)) return undefined;
   return { callee, fn, beforeFail: textBeforeFail(call, callee, fn) };
 }

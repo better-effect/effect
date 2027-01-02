@@ -8,6 +8,8 @@ import { copyProblem, sectionsOf, touchedCopyProblems } from './support/spec-cop
 import type { SpecCopy } from './support/spec-copies.ts';
 
 const AGGREGATE = 'docs/specs/api-spec-all.md';
+const CACHE_EXAMPLES = 'docs/specs/api-sources/cache.examples.ts';
+const LOADER_NAMES = ['context', 'signal', 'clock', 'random'] as const;
 const SOURCE = 'export declare const LIMIT: 3;\nexport declare function f(): void;\n';
 
 const sourceOf = (name: string): string => `docs/specs/api-sources/${name}.d.ts`;
@@ -30,6 +32,17 @@ function currentCopies(): readonly SpecCopy[] {
 }
 
 const orEmpty = (found: BaseText): string => (found.kind === 'text' ? found.text : '');
+
+function loaderComment(file: string): string {
+  const lines = read(file).split('\n');
+  const declaration = lines.findIndex((line) => line.startsWith('declare const loadManyOp:'));
+  return lines[declaration - 1] ?? '';
+}
+
+function missingNames(comment: string): readonly string[] {
+  const words = comment.split(/\W+/u);
+  return LOADER_NAMES.filter((name) => !words.includes(name));
+}
 
 describe('the two copies of an API spec', () => {
   it('[SPCO-01] a section that holds the whole source is a copy', () => {
@@ -74,5 +87,17 @@ describe('the two copies of an API spec', () => {
         : { name, section, source: source.text };
     });
     expect(problems).toStrictEqual([]);
+  });
+
+  it('[SPCO-4335-1] the comment of cache example 4 in the source names the loader parameter and its fields', () => {
+    const comment = loaderComment(CACHE_EXAMPLES);
+    expect(comment).toMatch(/^\/\/ 4\. /u);
+    expect(missingNames(comment)).toStrictEqual([]);
+  });
+
+  it('[SPCO-4335-2] the comment of cache example 4 in the aggregate names the loader parameter and its fields', () => {
+    const comment = loaderComment(AGGREGATE);
+    expect(comment).toMatch(/^\/\/ 4\. /u);
+    expect(missingNames(comment)).toStrictEqual([]);
   });
 });

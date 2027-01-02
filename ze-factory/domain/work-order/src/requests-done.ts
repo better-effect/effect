@@ -3,7 +3,7 @@ import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isPositiveSafeInteger, isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { serialLock } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
 import { nextFollowUpIndex } from './order-write.ts';
@@ -85,9 +85,9 @@ function storedOf(
   text: string | undefined,
   open: { readonly next: number; readonly rounds: number },
 ): Stored | undefined {
-  const parsed = parseJson(text ?? '');
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { round, followUp, done } = parsed.value;
+  const parsed = recordOfJSON(text ?? '');
+  if (parsed === undefined) return undefined;
+  const { round, followUp, done } = parsed;
   if (followUp !== open.next || round !== open.rounds) return undefined;
   if (!isPositiveSafeInteger(round) || !isArray(done)) return undefined;
   const entries = done.flatMap((entry): readonly (readonly [string, Kept])[] => {

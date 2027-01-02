@@ -18,8 +18,8 @@
  * `ControlledTransaction`, `IsolationLevel`, `ConnectionBuilder.execute(cb, { signal })`,
  * query `execute({ signal })`.
  *
- * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
- * classes; proposed budget 12, Q-API-schedule-04; D-57 names "three functions and seven classes",
+ * Runtime exports: 11 (`transaction`, `query`, `toDbFailure` and the eight failure
+ * classes; proposed budget 12, Q-API-schedule-04; D-57 with DL-234 gives three functions and eight classes,
  * `isTransient` was dropped 1 Dec, DL-92; core exports its own, DL-169). Type-only exports: 8.
  */
 import type { IsolationLevel as KyselyIsolationLevel, Kysely } from "kysely";
@@ -28,6 +28,7 @@ import type { DbFailure } from "./recipe-sql-common.js";
 
 export {
   ConnectionFailed,
+  CommitOutcomeUnknown,
   Deadlock,
   SerializationFailure,
   DbTimeout,
@@ -86,7 +87,9 @@ export interface KyselyTransactionOptions {
  *   connection; nested calls inside one parent run one at a time (S-sql-07, S-sql-09).
  * - Typed failure of the body: ROLLBACK (or ROLLBACK TO SAVEPOINT), the same failure object.
  *   Defect: rollback, the same thrown value. Abort: rollback, `aborted`.
- * - BEGIN, SAVEPOINT and COMMIT failures are `DbFailure`s from `toDbFailure`. A failing
+ * - Only the runner reports connection loss after COMMIT was sent as `CommitOutcomeUnknown`.
+ *   It keeps the raw driver `code` and never retries that failure (DL-234). BEGIN, SAVEPOINT
+ *   and other COMMIT failures use `toDbFailure(cause)`. A failing
  *   rollback or release is a defect that keeps the earlier ending in `errors`.
  * - The handle is guarded: once its transaction or savepoint has ended, any statement through it
  *   throws (defect) and never reaches the connection (⚑ Q-B-misc02-07, S-sql-11).

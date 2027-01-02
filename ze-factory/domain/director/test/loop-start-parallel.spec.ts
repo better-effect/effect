@@ -66,10 +66,7 @@ describe('start in parallel: unit tests generated from this BDD description: Giv
     const prepared: Claimed[] = [];
     const order: string[] = [];
     const claim = sampleClaimed();
-    let release: (() => void) | undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, resolve: release } = Promise.withResolvers<undefined>();
     const parts = build({
       claimForFreeSlots: (() => {
         let given = false;
@@ -94,7 +91,7 @@ describe('start in parallel: unit tests generated from this BDD description: Giv
     const driven = drive(parts);
     expect(await driven.until(() => prepared.length > 0, 6)).toBe(true);
     expect(order).toStrictEqual(['first-slot-claimed', 'prepare']);
-    release?.();
+    release(undefined);
     await driven.until(() => order.includes('claim-step-ends'), 6);
     await driven.tick();
     expect(prepared).toStrictEqual([claim]);
@@ -117,7 +114,7 @@ describe('start in parallel: unit tests generated from this BDD description: Giv
       parts.log.events
         .filter((event) => event.event === 'start-timing')
         .map((e) => e.detail?.['step']),
-    ).toStrictEqual(['walk-started', 'first-cleanup']);
+    ).toStrictEqual(['adoption-checked', 'director-ready', 'walk-started', 'first-cleanup']);
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined, 40);

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { airlock, err, ok, run } from '@better-effect/kernel';
+import { airlock, causeOf, err, ok, run } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import type { Airlock, Result } from '@better-effect/kernel';
 import { LintParityError } from '../errors.ts';
@@ -73,14 +73,13 @@ export async function resolveModule(fromFile: string, specifier: string): Answer
   return await run(door(() => createRequire(fromFile).resolve(specifier)));
 }
 
-export async function parseJson(text: string, label: string): Answer<unknown> {
+export async function parseJSON(text: string, label: string): Answer<unknown> {
   const parsed = await run(door((): unknown => JSON.parse(text)));
   if (parsed.kind === 'ok') return parsed;
   if (parsed.kind === 'failure') {
     return err(new LintParityError({ message: `${label}: ${parsed.error.message}` }));
   }
-  const reason =
-    parsed.kind === 'defect' ? errorMessage(parsed.defect) : errorMessage(parsed.reason);
+  const reason = errorMessage(causeOf(parsed));
   return err(new LintParityError({ message: `${label}: ${reason}` }));
 }
 

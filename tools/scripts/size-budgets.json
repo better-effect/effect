@@ -8,11 +8,17 @@
   "cache": {
     "entry": "packages/cache/dist/index.js"
   },
+  "config": {
+    "entry": "packages/config/dist/index.js"
+  },
   "wire": {
     "entry": "packages/wire/dist/index.js"
   },
   "schema": {
     "entry": "packages/schema/dist/index.js"
+  },
+  "sql-pg": {
+    "entry": "packages/sql-pg/dist/index.js"
   },
   "sync": {
     "entry": "packages/sync/dist/index.js"
@@ -22,6 +28,10 @@
   },
   "kit/cache": {
     "entry": "packages/kit/dist/cache.js",
+    "standalone": true
+  },
+  "kit/config": {
+    "entry": "packages/kit/dist/config.js",
     "standalone": true
   },
   "kit/core": {
@@ -34,6 +44,10 @@
   },
   "kit/schema": {
     "entry": "packages/kit/dist/schema.js",
+    "standalone": true
+  },
+  "kit/sql-pg": {
+    "entry": "packages/kit/dist/sql-pg.js",
     "standalone": true
   },
   "kit/sync": {

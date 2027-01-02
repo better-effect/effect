@@ -12,7 +12,7 @@ export const OFF_GEMINI = 'AI harness gemini (gemini) not found in PATH; the pol
 export const NOTICE_CODEX = `better-effect upgrade: polish loop on: codex (codex) runs headless after the deterministic pass and may edit source files`;
 export const BROKEN = 'broken stage';
 const UPGRADE_USAGE =
-  'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]';
+  'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]';
 
 export function unknownOption(flag: string): string {
   return `Unknown option: ${flag}. ${UPGRADE_USAGE}`;

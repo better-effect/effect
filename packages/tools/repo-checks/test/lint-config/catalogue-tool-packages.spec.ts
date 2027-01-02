@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { causeOf, panic } from '@better-effect/kernel';
 import { findBorder } from '../../../../lint/src/airlocks/border-search.ts';
@@ -32,12 +33,9 @@ const ROOT_GATE_ROWS: readonly string[] = [
 const settingsOf = (id: string, gate: InternalSetting['gate']): readonly InternalSetting[] =>
   (rowOf(id)?.internal ?? []).filter((setting) => setting.gate === gate);
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
 function dirsOf(setting: InternalSetting, option: string): readonly string[] {
   const first = expandOptions(setting.options?.[0], REPO_SCOPES);
-  const dirs = isRecord(first) ? first[option] : undefined;
+  const dirs = isRecordOrArray(first) ? first[option] : undefined;
   return Array.isArray(dirs) ? dirs.filter((dir): dir is string => typeof dir === 'string') : [];
 }
 

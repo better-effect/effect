@@ -1,3 +1,4 @@
+import { isTaskPage } from '@better-effect/tools-process-docs';
 import type { ProcessDocs, ProcessPlaces } from '@better-effect/tools-process-docs';
 import { expectedPath } from './expected-path.ts';
 import type { ExpectedPath } from './expected-path.ts';
@@ -25,8 +26,7 @@ export function entryTaskOf(
   places: ProcessPlaces,
 ): string | undefined {
   const start = reads.findIndex((read) => read.path === places.entry);
-  return reads.slice(Math.max(start, 0)).find((read) => read.path.startsWith(`${places.tasks}/`))
-    ?.path;
+  return reads.slice(Math.max(start, 0)).find((read) => isTaskPage(read.path, places))?.path;
 }
 
 function childrenOf(walk: Walk, file: string): readonly string[] {

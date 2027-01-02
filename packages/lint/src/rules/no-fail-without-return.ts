@@ -11,7 +11,6 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const noFailWithoutReturnRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -21,9 +20,7 @@ export const noFailWithoutReturnRule: YagniRule = Object.freeze(
       fixable: 'code',
       schema: [],
       docs: { description: 'Require the op context fail call to be returned.' },
-      messages: messagesOf('no-fail-without-return'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
 

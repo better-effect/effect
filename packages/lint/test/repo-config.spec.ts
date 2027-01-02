@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
@@ -37,7 +38,7 @@ const IN = {
 } as const satisfies Readonly<Record<string, Scope>>;
 const CORE_FILE = 'packages/core/src/index.ts';
 const SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
-const OTHER_SPEC_FILE = 'packages/core/test/named-error.spec.ts';
+const OTHER_SPEC_FILE = 'packages/core/test/named-error-reexport.spec.ts';
 
 const buildHostBlocks = (
   host: LintHost,
@@ -45,9 +46,6 @@ const buildHostBlocks = (
   borrowedRows: readonly RuleRow[],
   gate: InternalGate,
 ): readonly HostBlock[] => buildScopedBlocks(host, rows, borrowedRows, gate, FIXTURE_LAYOUT);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const setting = (fields: Partial<InternalSetting> = {}): InternalSetting => ({
   gate: 'root',

@@ -39,12 +39,14 @@
     "Q74": "AsymmetricAlgorithm, JwsAlgorithm, RegisteredClaims and WorkloadIdentityOptions, were SigAlg, Alg, Registered and Wif.",
     "DL-335": "Errors are told apart by name, not by tag: NameOf, was TagOf (owner decision Q249).",
     "DL-381": "A Sync suffix is allowed only on the synchronous twin of a callable that the same entry exports under the base name (owner decision Q295).",
+    "DL-395": "A waiting receiver takes the first send by default and can take the newest for migrated Effect code.",
     "DL-452": "New lint rule no-untyped-failure reports an op whose declared failure type is unknown or any (owner decision Q381).",
     "DL-157": "Naming rule: the platform or JavaScript name first, then Effect's, then Rust's; a new name needs a written reason.",
     "DL-78": "Lint rule ids name the purpose in a verb phrase; rules are renamed with no alias before v1.",
     "DL-467": "Q400 A: the rename hold is lifted; #677, #678 and #679 each add their vocabulary row.",
     "DL-65": "Lint rule bans start with no- and name the bug; no require- prefix (Q-P3-04).",
-    "DL-454": "Shipped ID dep: IdSource, cryptoIds and fakeIds({ seed }); no ctx.randomUUID, no own ID wrapper (owner decision Q383 A)."
+    "DL-454": "Shipped ID dep: IdSource, cryptoIds and fakeIds({ seed }); no ctx.randomUUID, no own ID wrapper (owner decision Q383 A).",
+    "DL-621": "BatchLoaderContext and BatchLoaderResult name the two loader types. DEFAULT_MAX_BATCH and DEFAULT_BATCH_WINDOW keep their names."
   },
   "entries": [
     {
@@ -341,7 +343,7 @@
     {
       "meaning": "wait until a task map or slot is empty",
       "name": "whenEmpty",
-      "banned": ["awaitEmpty"],
+      "banned": ["awaitEmpty", "idle"],
       "context": "On TaskMap and TaskSlot.",
       "where": [
         {
@@ -611,6 +613,45 @@
       "banned": [],
       "context": "A method of IdSource, with the name that Node uses; the table row only, no synonym is banned.",
       "decision": "DL-454"
+    },
+    {
+      "meaning": "the type of a batch loader's shared signal and opening clock and random source",
+      "name": "BatchLoaderContext",
+      "banned": ["LoaderContext"],
+      "context": "The context type belongs to BatchLoader.",
+      "where": [{ "kind": "export" }],
+      "decision": "DL-621"
+    },
+    {
+      "meaning": "the per-key results or wrapped result returned by a batch loader",
+      "name": "BatchLoaderResult",
+      "banned": ["BatchResult"],
+      "context": "The result type describes the loader's answer, not the result of batch.",
+      "where": [{ "kind": "export" }],
+      "decision": "DL-621"
+    },
+    {
+      "meaning": "the default maximum number of keys in a batch loader call",
+      "name": "DEFAULT_MAX_BATCH",
+      "banned": [],
+      "context": "Named default for maxBatch.",
+      "where": [{ "kind": "export" }],
+      "decision": "DL-621"
+    },
+    {
+      "meaning": "the default window for collecting batch loader keys",
+      "name": "DEFAULT_BATCH_WINDOW",
+      "banned": [],
+      "context": "Named default for window.",
+      "where": [{ "kind": "export" }],
+      "decision": "DL-621"
+    },
+    {
+      "meaning": "which send a waiting receiver takes on a zero-capacity sliding channel",
+      "name": "handOff",
+      "banned": [],
+      "context": "The newest mode is for migrated Effect code only.",
+      "decision": "DL-395"
     }
   ]
 }

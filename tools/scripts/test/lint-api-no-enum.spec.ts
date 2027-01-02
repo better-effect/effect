@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { ok } from 'node:assert/strict';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api.ts';
+import { API_RULES } from '../lint-api-model.ts';
+import { formatFinding } from '../lint-api.ts';
+import type { ApiFinding } from '../lint-api-types.ts';
 import { noEnum } from '../lint-api-no-enum.ts';
 import {
   createFixtureRoot,

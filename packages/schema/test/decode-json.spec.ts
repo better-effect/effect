@@ -4,7 +4,8 @@ import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { decode, decodeJSON, ParseError } from '../src/index.ts';
 import { expectType } from './support/expect-type.ts';
-import { defectOf, failureOf, throwNow, valueOf } from '../../kernel/test/support/ops.ts';
+import { defectOf, throwNow } from '../../kernel/test/support/ops.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 import { thenableOf } from '../../kernel/test/support/thenable.ts';
 import { countingValidator, validator } from './support/validators.ts';
 import { Event } from './airlocks/zod-fixtures.ts';
@@ -21,18 +22,18 @@ describe('schema/decodeJSON', () => {
   it("[DJ-01] valid JSON text ends ok with the schema's decoded output @DL-455", async () => {
     const decoded = decodeJSON(Successor)('{"a":1}');
     expectType<Op<number, ParseError>>()(decoded);
-    expect(valueOf(await run(decoded))).toBe(2);
+    expect(assertOk(await run(decoded))).toBe(2);
   });
 
   it('[DJ-02] text that is not JSON fails with one invalid-JSON issue and the schema is not called @DL-455', async () => {
     const counting = countingValidator<unknown>((value) => ({ value }));
     for (const text of ['{', '', '{"a":1']) {
-      const failure = failureOf(await run(decodeJSON(counting.schema)(text)));
+      const failure = assertFailure(await run(decodeJSON(counting.schema)(text)));
       expect(failure).toBeInstanceOf(ParseError);
-      expect(failure.issues).toEqual([{ message: INVALID_JSON_MESSAGE, path: [] }]);
+      expect(failure.issues).toStrictEqual([{ message: INVALID_JSON_MESSAGE, path: [] }]);
       expect(failure.message).toBe(INVALID_JSON_MESSAGE);
     }
-    expect(counting.seen).toEqual([]);
+    expect(counting.seen).toStrictEqual([]);
   });
 
   it('[DJ-03] a text that is not a string fails like invalid JSON and is not parsed @DL-455', async () => {
@@ -40,21 +41,21 @@ describe('schema/decodeJSON', () => {
     const wrongTexts: readonly unknown[] = [null, 1, Buffer.from('1')];
     for (const text of wrongTexts) {
       // @ts-expect-error -- not a string, on purpose
-      const failure = failureOf(await run(decodeJSON(counting.schema)(text)));
+      const failure = assertFailure(await run(decodeJSON(counting.schema)(text)));
       expect(failure).toBeInstanceOf(ParseError);
-      expect(failure.issues).toEqual([{ message: INVALID_JSON_MESSAGE, path: [] }]);
+      expect(failure.issues).toStrictEqual([{ message: INVALID_JSON_MESSAGE, path: [] }]);
     }
-    expect(counting.seen).toEqual([]);
+    expect(counting.seen).toStrictEqual([]);
   });
 
   it('[DJ-04] JSON of the wrong shape fails with the issues and paths that decode reports @DL-455', async () => {
     const text = '{"at":"1970-01-01T00:00:00.000Z","tags":[1]}';
     const value: unknown = { at: '1970-01-01T00:00:00.000Z', tags: [1] };
-    const expected = failureOf(await run(decode(Event)(value)));
-    const failure = failureOf(await run(decodeJSON(Event)(text)));
+    const expected = assertFailure(await run(decode(Event)(value)));
+    const failure = assertFailure(await run(decodeJSON(Event)(text)));
     expect(failure).toBeInstanceOf(ParseError);
-    expect(failure.issues).toEqual(expected.issues);
-    expect(failure.issues.map((issue) => issue.path)).toEqual([['tags', 0]]);
+    expect(failure.issues).toStrictEqual(expected.issues);
+    expect(failure.issues.map((issue) => issue.path)).toStrictEqual([['tags', 0]]);
   });
 
   it('[DJ-05] a validator that throws is a defect holding the thrown value @DL-455', async () => {
@@ -69,7 +70,7 @@ describe('schema/decodeJSON', () => {
     const then = rs.spyOn(thenable, 'then');
     const schema = validator<unknown, PromiseLike<number>>(() => ({ value: thenable }));
     const outcome = await run(decodeJSON(schema)('1'));
-    expect(valueOf(outcome) === thenable).toBe(true);
+    expect(assertOk(outcome) === thenable).toBe(true);
     expect(then).not.toHaveBeenCalled();
   });
 
@@ -89,7 +90,7 @@ describe('schema/decodeJSON', () => {
   it('[DJ-09] [regression] decode gets the raw string and does not parse it @DL-455', async () => {
     const counting = countingValidator<unknown>((value) => ({ value }));
     const outcome = await run(decode(counting.schema)('{"a":1}'));
-    expect(valueOf(outcome)).toBe('{"a":1}');
-    expect(counting.seen).toEqual(['{"a":1}']);
+    expect(assertOk(outcome)).toBe('{"a":1}');
+    expect(counting.seen).toStrictEqual(['{"a":1}']);
   });
 });

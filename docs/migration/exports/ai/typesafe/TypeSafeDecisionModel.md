@@ -32,7 +32,7 @@ Longer equivalents from the table, as readable code (better-effect TypeScript, e
 
 ### `make`
 
-```ts
+```ts reference
 const typeSafeDecider = (ts: TypeSafe, model: string): Decider => ({
   provider: 'typesafe',
   decide: async (req, signal) => {

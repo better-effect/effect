@@ -19,8 +19,8 @@ describe('wire/wire-inputs compiler', () => {
   it(
     '[wire-inputs:1] a sound map and its exported check types compile clean',
     () => {
-      expect(accepted().diagnostics).toEqual([]);
-      expect(accepted().unlocated).toEqual([]);
+      expect(accepted().diagnostics).toStrictEqual([]);
+      expect(accepted().unlocated).toStrictEqual([]);
       expect(accepted().status).toBe(0);
     },
     COMPILE_TIMEOUT_MS,
@@ -80,12 +80,12 @@ describe('wire/wire-inputs compiler', () => {
     '[wire-inputs:8] only the marked uses are refused, every diagnostic is in the refused file, and the compiler ran',
     () => {
       expect(accepted().status).toBe(0);
-      expect(accepted().diagnostics).toEqual([]);
-      expect(refused().status).toEqual(expect.any(Number));
+      expect(accepted().diagnostics).toStrictEqual([]);
+      expect(refused().status).toStrictEqual(expect.any(Number));
       expect(refused().status).not.toBe(0);
       for (const compiled of [accepted(), refused()]) {
         expect(compiled.stderr).toBe('');
-        expect(compiled.unlocated).toEqual([]);
+        expect(compiled.unlocated).toStrictEqual([]);
       }
       const marked = REFUSED_SOURCE.split('\n').flatMap((text, index) =>
         text.includes('// refuse:') ? [index + 1] : [],
@@ -93,7 +93,7 @@ describe('wire/wire-inputs compiler', () => {
       const stray = refused().diagnostics.filter(
         (found) => found.file !== REFUSED_NAME || !marked.includes(found.line),
       );
-      expect(stray).toEqual([]);
+      expect(stray).toStrictEqual([]);
     },
     COMPILE_TIMEOUT_MS * 2,
   );
@@ -102,9 +102,11 @@ describe('wire/wire-inputs compiler', () => {
     '[wire-inputs:9] [regression] an unannotated dependency read is refused on the read',
     () => {
       const found = refusedAt(markedLine(REFUSED_SOURCE, 'unannotated'));
-      expect(found.map((diagnostic) => diagnostic.code)).toEqual(['TS2339']);
-      expect(found[0]?.message).toContain("Property 'db' does not exist on type 'never'");
-      expect(refusedAt(lineEnding(REFUSED_SOURCE, 'export const untyped = wire({'))).toEqual([]);
+      expect(found.map((diagnostic) => diagnostic.code)).toStrictEqual(['TS2339']);
+      expect(found[0]?.message).toBe("Property 'db' does not exist on type 'never'.");
+      expect(refusedAt(lineEnding(REFUSED_SOURCE, 'export const untyped = wire({'))).toStrictEqual(
+        [],
+      );
     },
     COMPILE_TIMEOUT_MS,
   );

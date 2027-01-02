@@ -3,13 +3,14 @@ import { op, recover, run } from '@better-effect/core';
 import { decode, formatIssues, ParseError } from '../src/index.ts';
 import type { Issue, StandardIssue } from '../src/index.ts';
 import { typeOnly } from './support/expect-type.ts';
-import { failureOf, throwNow, valueOf } from '../../kernel/test/support/ops.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 import { validator } from './support/validators.ts';
 import { LoginForm } from './airlocks/zod-fixtures.ts';
 
 async function parseFailure(issues: readonly StandardIssue[]): Promise<ParseError> {
   const rejecting = validator<unknown, never>(() => ({ issues }));
-  return failureOf(await run(decode(rejecting)('input')));
+  return assertFailure(await run(decode(rejecting)('input')));
 }
 
 describe('schema/parse-error', () => {
@@ -30,7 +31,7 @@ describe('schema/parse-error', () => {
       { message: 'b', path: [{ key: 'user' }, { key: 1 }, 'x'] },
       { message: 'c', path: [symbol] },
     ]);
-    expect(failure.issues.map((issue) => issue.path)).toEqual([
+    expect(failure.issues.map((issue) => issue.path)).toStrictEqual([
       ['user', 0, 'tags'],
       ['user', 1, 'x'],
       [symbol],
@@ -44,7 +45,7 @@ describe('schema/parse-error', () => {
 
   it('[D-32] a missing or empty path is the root', async () => {
     const failure = await parseFailure([{ message: 'no path' }, { message: 'empty', path: [] }]);
-    expect(failure.issues.map((issue) => issue.path)).toEqual([[], []]);
+    expect(failure.issues.map((issue) => issue.path)).toStrictEqual([[], []]);
   });
 
   it('[D-32] only message and path are copied from the validator issues', async () => {
@@ -58,7 +59,7 @@ describe('schema/parse-error', () => {
     };
     const failure = await parseFailure([vendorIssue]);
     const [issue] = failure.issues;
-    expect(Object.keys(issue ?? {}).toSorted()).toEqual(['message', 'path']);
+    expect(Object.keys(issue ?? {}).toSorted()).toStrictEqual(['message', 'path']);
     expect(JSON.stringify(failure)).not.toContain('secret-token');
   });
 
@@ -67,7 +68,7 @@ describe('schema/parse-error', () => {
     const source = { message: 'm', path };
     const failure = await parseFailure([source]);
     path.push('z');
-    expect(failure.issues[0]?.path).toEqual(['a']);
+    expect(failure.issues[0]?.path).toStrictEqual(['a']);
     expect(failure.issues[0]).not.toBe(source);
   });
 
@@ -91,7 +92,7 @@ describe('schema/parse-error', () => {
   });
 
   it('[D-32] by default the rejected input never appears in the message', async () => {
-    const failure = failureOf(await run(decode(LoginForm)({ password: 'hunter2' })));
+    const failure = assertFailure(await run(decode(LoginForm)({ password: 'hunter2' })));
     expect(failure.message).toBe('password: too short');
     expect(failure.message).not.toContain('hunter2');
     expect(JSON.stringify(failure)).not.toContain('hunter2');
@@ -144,7 +145,7 @@ describe('schema/parse-error', () => {
   it('[D-32] the wire form of a ParseError', async () => {
     const failure = await parseFailure([{ message: 'm', path: ['a'] }]);
     // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
-    expect(JSON.parse(JSON.stringify(failure))).toEqual({
+    expect(JSON.parse(JSON.stringify(failure))).toStrictEqual({
       name: 'ParseError',
       issues: [{ message: 'm', path: ['a'] }],
       message: 'a: m',
@@ -157,7 +158,7 @@ describe('schema/parse-error', () => {
     expect(made.name).toBe('ParseError');
     const failing = op<{ errors: ParseError }>('failing')((ctx) => ctx.fail(made));
     const recovered = recover(failing, { ParseError: (error) => `handled ${error.message}` });
-    expect(valueOf(await run(recovered))).toBe('handled a: x');
+    expect(assertOk(await run(recovered))).toBe('handled a: x');
     typeOnly(() => {
       // @ts-expect-error -- issues are required
       new ParseError({ message: 'x' });

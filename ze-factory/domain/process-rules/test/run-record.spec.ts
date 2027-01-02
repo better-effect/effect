@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { freshTiming } from '@better-effect/zf-model';
+import type { StepMark } from '@better-effect/zf-model';
 import { sampleRun } from '@better-effect/zf-testkit';
 import { runRecordLines } from '../src/run-record.ts';
 
@@ -66,6 +67,22 @@ describe('run record: unit tests generated from this BDD description: Given the 
       gate: 'none',
     });
     expect(lines.steps).toStrictEqual([]);
+  });
+
+  it('[ADRR-34] a wait above the wall time of the run prints the seconds from claimed to ended, and an unknown claim sets no bound (invalid, exceptional)', () => {
+    const waitOf = (runId: string, steps: readonly StepMark[]) =>
+      runRecordLines({
+        run: sampleRun({
+          runId,
+          timing: { ...freshTiming('a', 'x'), heavyWaitMs: 9_000_000, steps },
+        }),
+        stage: 'red-review',
+        harness: 'claude',
+        failureClass: 'none',
+        now: NOW + 900,
+      }).record.heavyWaitS;
+    expect(waitOf(RUN, [{ step: 'a', at: '2026-12-18T10:00:00.400Z' }])).toBe(1800);
+    expect(waitOf('no stamp', [])).toBe(9000);
   });
 
   it('[ADRR-03] a timing with no order gives round none and stage-since unknown, and a run id with no stamp and no timing gives claimed unknown (invalid)', () => {

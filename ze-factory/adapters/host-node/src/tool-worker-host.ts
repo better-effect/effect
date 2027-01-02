@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads';
 import { op, panic, runMain } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { writeAll } from './airlocks/write-all.ts';
 
 const STDOUT = 1;
@@ -20,9 +20,9 @@ interface HostJob {
 }
 
 function jobOf(line: string): HostJob | undefined {
-  const parsed = parseJson(line);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { mark, entry, args, cwd, env } = parsed.value;
+  const parsed = recordOfJSON(line);
+  if (parsed === undefined) return undefined;
+  const { mark, entry, args, cwd, env } = parsed;
   if (!isString(mark) || !isString(entry) || !isString(cwd)) return undefined;
   if (!isArray(args) || !args.every(isString) || !isRecord(env)) return undefined;
   const pairs = Object.entries(env).map(([name, value]) => [name, String(value)] as const);

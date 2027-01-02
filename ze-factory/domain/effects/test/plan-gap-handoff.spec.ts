@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, ResultFile } from '@better-effect/zf-model';
 import { disputeHandoff, planGapHandoff } from '../src/plan-gap-handoff.ts';
-import { checkSequence, tableOf } from '../src/transitions.ts';
+import { tableOf } from '@better-effect/zf-process-rules';
+import { checkSequence } from '../src/transitions.ts';
 
 const TABLE = tableOf();
 const HANDED: Pick<ResultFile, 'outcome' | 'releaseReason'> = {
@@ -19,7 +20,7 @@ function comment(marker: string): ResultEffect {
 
 const PUSH: ResultEffect = { kind: 'push' };
 
-describe('plan gap hand-off: unit tests generated from this BDD description. Given the effects of a result, When the runner asks whether the result hands unfinished work back to plan, Then a swap to plan by the row red-to-plan, green-plan-gap or lint-plan-gap counts, with or without the marker comment in this result, and a swap to plan with the marker comment plan-gap or lint-plan-gap counts for any row, while a swap to another stage, a marker with no swap and a swap to plan by a row that is no plan-gap row do not count. When such a result has a push, Then the intake refuses it with one message, for every plan-gap row.', () => {
+describe('a hand-off back to plan', () => {
   it('[PGHO-01] a swap to plan by a plan-gap row counts with no marker comment in the result (valid)', () => {
     expect(planGapHandoff([swap('red-to-plan', 'red', 'plan')])).toBe(true);
     expect(planGapHandoff([swap('green-plan-gap', 'green', 'plan')])).toBe(true);

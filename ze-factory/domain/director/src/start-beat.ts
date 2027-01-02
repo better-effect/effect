@@ -2,7 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { SlotPass } from '@better-effect/zf-claims';
 import { BEAT_EVERY_MS, messageOf } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
-import { isoStamp } from '@better-effect/zf-jobs';
+import { isoStamp } from '@better-effect/zf-team-log';
 import type { SlotLine, SlotState } from '@better-effect/zf-process-rules';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 

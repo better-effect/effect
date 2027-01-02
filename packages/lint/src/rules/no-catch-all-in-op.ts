@@ -11,7 +11,6 @@ import {
   narrowsCaught,
 } from './no-catch-all-in-op/handler.ts';
 import { narrowByName } from './no-catch-all-in-op/suggest.ts';
-import { messagesOf } from '../catalogue.ts';
 
 function catchProperty(call: NodeRecord): NodeRecord | undefined {
   const callee = call['callee'];
@@ -67,19 +66,12 @@ export const noCatchAllInOpRule: YagniRule = Object.freeze(
       hasSuggestions: true,
       schema: [],
       docs: { description: 'Report a catch-all that turns defects into typed failures in an op.' },
-      messages: messagesOf('no-catch-all-in-op'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
-      let names: CoreNames = new Map();
-
       return {
-        Program(program: Node): void {
-          names = coreNames(program);
-        },
         CatchClause(node: Node): void {
           const clause = asRecord(node);
-          if (!reportedCatchClause(clause, names)) return;
+          if (!reportedCatchClause(clause, coreNames(context.sourceCode.ast))) return;
           const param = clause['param'] === null ? undefined : clause['param'];
           const suggestion = narrowByName(context.sourceCode, {
             block: clause['body'],
@@ -96,9 +88,8 @@ export const noCatchAllInOpRule: YagniRule = Object.freeze(
           const call = asRecord(node);
           const property = catchProperty(call);
           const callback = catchCallback(call);
-          if (property === undefined || callback === undefined || !reportedCatchCall(call, names)) {
-            return;
-          }
+          if (property === undefined || callback === undefined) return;
+          if (!reportedCatchCall(call, coreNames(context.sourceCode.ast))) return;
           const params = callback['params'];
           const first: unknown = Array.isArray(params) ? params[0] : undefined;
           const suggestion =

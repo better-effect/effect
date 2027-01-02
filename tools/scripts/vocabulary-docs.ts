@@ -14,6 +14,8 @@ import {
 } from './vocabulary-surface.ts';
 import type { Declared, Published } from './vocabulary-surface.ts';
 
+const REFERENCE_MARKER = 'reference';
+
 function importedNames(statement: ts.ImportDeclaration): readonly Declared[] {
   const bindings = statement.importClause?.namedBindings;
   if (bindings === undefined || !ts.isNamedImports(bindings)) return [];
@@ -54,7 +56,9 @@ function snippetOccurrences(file: string, block: Block): readonly Occurrence[] {
 }
 
 export function docOccurrences(file: string, text: string): readonly Occurrence[] {
-  return fencedBlocks(text).flatMap((block) => snippetOccurrences(file, block));
+  return fencedBlocks(text)
+    .filter((block) => !block.info.split(/\s+/u).includes(REFERENCE_MARKER))
+    .flatMap((block) => snippetOccurrences(file, block));
 }
 
 function propertyNamed(

@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -70,17 +71,32 @@ function declaredOnlyCopy(folder: string, omit?: string): string {
   return root;
 }
 
-function entryOf(root: string): string {
-  const parsed: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const entry = record(record(record(parsed)['exports'])['.'])[SOURCE_CONDITION];
-  assert(typeof entry === 'string', `${root}: the root export has no "${SOURCE_CONDITION}" file`);
-  return path.join(root, entry);
+function sourceFiles(root: string, exportsMap: Manifest): readonly string[] {
+  const rootSource = record(exportsMap['.'])[SOURCE_CONDITION];
+  if (typeof rootSource === 'string') return [path.join(root, rootSource)];
+  const keys = Object.keys(exportsMap).filter((key) => key !== './package.json');
+  if (keys.length === 0 || keys.includes('.')) {
+    const fallback = path.join(root, 'src', 'index.ts');
+    assert(existsSync(fallback), `${root}: no "${SOURCE_CONDITION}" entry and no src/index.ts`);
+    return [fallback];
+  }
+  return keys.map((key) => {
+    const source = record(exportsMap[key])[SOURCE_CONDITION];
+    assert(
+      typeof source === 'string' && source !== '',
+      `${root}: ${key} has no "${SOURCE_CONDITION}" source`,
+    );
+    return path.join(root, source);
+  });
 }
 
 const textOf = (output: unknown): string => (typeof output === 'string' ? output : '');
 
 function loadCopy(root: string): string {
-  const script = `await import(${JSON.stringify(pathToFileURL(entryOf(root)).href)});`;
+  const parsed: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const script = sourceFiles(root, record(record(parsed)['exports']))
+    .map((file) => `await import(${JSON.stringify(pathToFileURL(file).href)});`)
+    .join('\n');
   const run = spawnSync(
     process.execPath,
     [`--conditions=${SOURCE_CONDITION}`, '--input-type=module', '--eval', script],
@@ -112,6 +128,7 @@ describe('each published package loads with only its declared dependencies', () 
           '@better-effect/lint',
           '@better-effect/cli',
           '@better-effect/wire',
+          '@better-effect/kit',
         ]),
       );
       const results = Object.fromEntries(
@@ -146,5 +163,60 @@ describe('each published package loads with only its declared dependencies', () 
     });
     expect(sectionOf('lint', 'devDependencies')).toMatchObject({ typescript: CATALOG });
     expect(dependenciesOf('lint')).not.toHaveProperty('typescript');
+  });
+
+  it(
+    '[DD-06] [regression] an entry without the root source condition falls back to src/index.ts and a copy without both fails',
+    () => {
+      const copy = declaredOnlyCopy('wire');
+      const manifestPath = path.join(copy, 'package.json');
+      const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      writeFileSync(
+        manifestPath,
+        JSON.stringify({ ...record(manifest), exports: { './package.json': './package.json' } }),
+      );
+      expect(loadCopy(copy)).toBe(LOADS);
+
+      const bare = mkdtempSync(path.join(tmpdir(), 'declared-entry-'));
+      tempDirs.push(bare);
+      writeFileSync(
+        path.join(bare, 'package.json'),
+        JSON.stringify({
+          name: '@better-effect/bare',
+          exports: { './package.json': './package.json' },
+        }),
+      );
+      expect(() => loadCopy(bare)).toThrow('src/index.ts');
+    },
+    LOAD_TIMEOUT_MS,
+  );
+
+  it(
+    '[DD-2142-1] [regression] does not load the kit without the link of its last subpath',
+    () => {
+      const result = loadCopy(declaredOnlyCopy('kit', '@better-effect/wire'));
+      expect(result).not.toBe(LOADS);
+      expect(result).toContain(`${NOT_FOUND} '@better-effect/wire'`);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it.each([
+    ['missing', {}],
+    ['empty', { [SOURCE_CONDITION]: '' }],
+    ['null', { [SOURCE_CONDITION]: null }],
+    ['false', { [SOURCE_CONDITION]: false }],
+  ])('[DD-2142-2] [regression] refuses a later subpath whose source is %s', (_what, second) => {
+    const bare = mkdtempSync(path.join(tmpdir(), 'declared-subpath-'));
+    tempDirs.push(bare);
+    writeFileSync(path.join(bare, 'first.ts'), 'export {};\n');
+    writeFileSync(
+      path.join(bare, 'package.json'),
+      JSON.stringify({
+        name: '@better-effect/bare',
+        exports: { './first': { [SOURCE_CONDITION]: './first.ts' }, './second': second },
+      }),
+    );
+    expect(() => loadCopy(bare)).toThrow(`${bare}: ./second has no "${SOURCE_CONDITION}" source`);
   });
 });

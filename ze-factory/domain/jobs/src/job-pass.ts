@@ -2,22 +2,24 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   CORE_LABELS,
+  MINUTE_MS,
   NO_LIMIT,
   causeNoted,
   causesCleared,
   holdLifted,
+  isCodeHarness,
   isoOf,
   traceClassOf,
 } from '@better-effect/zf-model';
 import type { Usage, StateError, JSONValue, SlotRecord } from '@better-effect/zf-model';
 import { isUncountedCause } from '@better-effect/zf-claims';
 import { releaseLease } from './job-beat.ts';
-import { MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
+import { passStartOf } from './job-kit.ts';
 import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
 import { postJobTrace } from './job-trace.ts';
 import type { Log } from '@better-effect/zf-ports';
-import { holdsOf, parkSlot, patchSlot, updateHolds } from '@better-effect/zf-state';
+import { holdsOf, parkSlot, patchSlot, slotOf, updateHolds } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
 
 function failedInRowAfter(record: SlotRecord, input: EndInput): number {
@@ -91,9 +93,21 @@ function lifted(ports: JobPorts, slot: string): Op<void, StateError> {
   });
 }
 
+function endSession(ports: JobPorts, slot: string): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-end-session')(async (ctx) => {
+    const record = slotOf(ports.state.get(), slot);
+    if (record === undefined || isCodeHarness(record.harness)) return;
+    await ctx.use(ports.clear(slot, `Job order ${record.run?.runId ?? ''}`));
+  });
+}
+
+function hasUsage(record: SlotRecord, start: number | undefined): boolean {
+  return start !== undefined && !isCodeHarness(record.harness);
+}
+
 function trip(ports: JobPorts, input: EndInput, record: SlotRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('job-trip')(async (ctx) => {
-    await ctx.use(ports.clear(input.slot, `Job order ${record.run?.runId ?? ''}`));
+    await ctx.use(endSession(ports, input.slot));
     const failed = tripText(record, ports.failedPasses);
     await ctx.use(
       parkSlot(ports.state, {
@@ -163,16 +177,15 @@ function endDetail(facts: {
 
 export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-end-pass')(async (ctx) => {
-    const before = recordOf(ports, input.slot);
+    const before = slotOf(ports.state.get(), input.slot);
     const run = before?.run;
     if (before === undefined || run === null || run === undefined) return;
     const now = ports.clock.now();
     input.memory.blocked.delete(run.runId);
     const start = passStartOf(run.runId);
-    const usage =
-      start === undefined
-        ? undefined
-        : await ctx.use(ports.usageOf({ slot: input.slot, run, endedAt: now }));
+    const usage = hasUsage(before, start)
+      ? await ctx.use(ports.usageOf({ slot: input.slot, run, endedAt: now }))
+      : undefined;
     ports.log.event({
       slot: input.slot,
       runId: run.runId,
@@ -186,12 +199,12 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
     }
     await ctx.use(closeRecord(ports, input, now));
     if (input.outcome === 'completed') await ctx.use(lifted(ports, input.slot));
-    const after = recordOf(ports, input.slot);
+    const after = slotOf(ports.state.get(), input.slot);
     if (after !== undefined && passesTripped(after, ports.failedPasses)) {
       await ctx.use(trip(ports, input, after));
       return;
     }
-    await ctx.use(ports.clear(input.slot, `Job order ${run.runId}`));
+    await ctx.use(endSession(ports, input.slot));
   });
 }
 
@@ -215,7 +228,7 @@ export function abandonPass(
   input: { readonly slot: string; readonly now: number; readonly cause: PassCause },
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('job-abandon-pass')(async (ctx) => {
-    const record = state.get().slots.find((each) => each.slot === input.slot);
+    const record = slotOf(state.get(), input.slot);
     if (record === undefined || record.run === null) return;
     log.event({
       slot: input.slot,

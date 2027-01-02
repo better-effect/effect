@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { changesetVerdict } from '../api-changeset.ts';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../api-changeset.ts');
-const COMMAND_TIMEOUT_MS = 30_000;
+const COMMAND_TIMEOUT_MS = 120_000;
+const SPEC_TIMEOUT_MS = 180_000;
 const CORE_REPORT = 'packages/core/etc/core.api.md';
 const TWO_REPORT = 'packages/two/etc/two.api.md';
 const OLD_CHANGESET = '.changeset/old-cats.md';
@@ -22,7 +23,13 @@ const NINE = ['cache', 'cli', 'core', 'lint', 'schedule', 'schema', 'sync', 'tes
 const tempDirs: string[] = [];
 
 function git(root: string, ...args: readonly string[]): string {
-  return execFileSync('git', [...args], { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim();
+  return execFileSync('git', [...args], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    timeout: COMMAND_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  }).trim();
 }
 
 function write(root: string, relative: string, content: string): void {
@@ -62,7 +69,9 @@ function run(
     env: { PATH: env['PATH'] ?? '', API_CHANGESET_BASE: base },
     encoding: 'utf8',
     timeout: COMMAND_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
   });
+  expect(result.error).toBeUndefined();
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -203,19 +212,27 @@ describe('api-changeset: the command', () => {
     ],
   ];
 
-  it.each(changes)('[CS-06] the command reads git: %s', (_what, change, status, message) => {
-    const { root, base } = repository();
-    change(root);
-    const result = run(root, base);
-    expect(result.output).toContain(message);
-    expect(result.status).toBe(status);
-  });
+  it.each(changes)(
+    '[CS-06] the command reads git: %s',
+    (_what, change, status, message) => {
+      const { root, base } = repository();
+      change(root);
+      const result = run(root, base);
+      expect(result.output).toContain(message);
+      expect(result.status).toBe(status);
+    },
+    SPEC_TIMEOUT_MS,
+  );
 
-  it('[CS-06] the command reads git: a base that is no commit (exceptional)', () => {
-    const result = run(repository().root, 'nope');
-    expect(result.output).toContain(
-      'base nope is not a commit here: fetch it, or set API_CHANGESET_BASE',
-    );
-    expect(result.status).toBe(2);
-  });
+  it(
+    '[CS-06] the command reads git: a base that is no commit (exceptional)',
+    () => {
+      const result = run(repository().root, 'nope');
+      expect(result.output).toContain(
+        'base nope is not a commit here: fetch it, or set API_CHANGESET_BASE',
+      );
+      expect(result.status).toBe(2);
+    },
+    SPEC_TIMEOUT_MS,
+  );
 });

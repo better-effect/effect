@@ -915,9 +915,13 @@ describe('finish: invalid input and refusals', () => {
         const bench = await started(
           completedSeed({
             git,
-            effects: [{ kind: 'add-label', label: 'wait:owner' }],
+            effects: [
+              { kind: 'comment', on: 'issue', marker: 'needs-a-person', bodyFile: BODY },
+              { kind: 'add-label', label: 'wait:owner' },
+            ],
             result: { outcome, releaseReason: 'blocked', cause: 'asks' },
           }),
+          { [BODY]: 'NEEDS-HUMAN' },
         );
         await (outcome === 'failed'
           ? runFinish(bench, { from: 'release', outcome })

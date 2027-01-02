@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isRecordOrArray as isObject } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { lineCount, moduleTargets } from './support/module-split.ts';
 import type { ModuleTarget } from './support/module-split.ts';
@@ -59,10 +60,6 @@ const rulePath = (name: string): string => join(RULES_DIR, name);
 
 const missingModules = (): readonly string[] =>
   MODULE_NAMES.filter((name) => !existsSync(rulePath(name)));
-
-function isObject(value: unknown): value is Loaded {
-  return typeof value === 'object' && value !== null;
-}
 
 async function load(name: string): Promise<Loaded> {
   const loaded: unknown = await import(pathToFileURL(rulePath(name)).href);

@@ -1,6 +1,11 @@
 export const HARNESS_ID_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9-]{0,31}$/u);
 
-export const JOB_NAMES = Object.freeze(['sweep', 'watch', 'polish', 'heal', 'triage'] as const);
+export const CODE_HARNESS = 'code';
+export const CODE_MODEL = 'none';
+
+export const JOB_NAME_PATTERN: Readonly<RegExp> = Object.freeze(
+  /^(?!worker$)[a-z][a-z0-9-]{0,19}$/u,
+);
 
 export const WORK_STATE_NAMES = Object.freeze([
   'plan',
@@ -66,7 +71,6 @@ export const MAX_NUDGES = 2;
 export const DEFAULT_BASE_REF = 'origin/main';
 export const HOME_FOLDER = '.better-effect/agent-director';
 export const HOME_VARIABLE = 'AGENT_DIRECTOR_HOME';
-export const CHILD_VARIABLE = 'AGENT_DIRECTOR_CHILD';
 export const RESTART_VARIABLE = 'AGENT_DIRECTOR_RESTART';
 export const BAD_COMMIT_VARIABLE = 'AGENT_DIRECTOR_BAD_COMMIT';
 export const HANDOVER_VARIABLE = 'AGENT_DIRECTOR_HANDOVER';
@@ -98,6 +102,7 @@ export const HOME_FILES = Object.freeze({
   bodies: 'bodies',
   etags: 'gh-etags.json',
   keptWorktrees: 'kept-worktrees.txt',
+  cleanupPlace: 'cleanup-place.json',
   jobs: 'jobs',
 } as const);
 export const RUN_FILES = Object.freeze({

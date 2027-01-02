@@ -49,7 +49,7 @@ function dropEntry(
   name: string,
 ): Readonly<Record<string, unknown>> {
   const map = holder[key];
-  if (!isRecord(map)) return holder;
+  if (!isRecord(map) || !Object.hasOwn(map, name)) return holder;
   const rest = Object.fromEntries(Object.entries(map).filter(([entry]) => entry !== name));
   return { ...holder, [key]: rest };
 }
@@ -59,16 +59,21 @@ function withRemovals(
   removed: readonly DependencyChange[],
 ): Record<string, unknown> {
   let top: Readonly<Record<string, unknown>> = manifest;
-  let pnpm: Readonly<Record<string, unknown>> = isRecord(manifest['pnpm']) ? manifest['pnpm'] : {};
+  const initial = manifest['pnpm'];
+  let pnpm: Readonly<Record<string, unknown>> = isRecord(initial) ? initial : {};
+  const touched = new Set<string>();
   for (const change of removed) {
-    if (change.field === 'pnpm.overrides') pnpm = dropEntry(pnpm, 'overrides', change.name);
-    else top = dropEntry(top, change.field, change.name);
+    if (change.field === 'pnpm.overrides') {
+      const next = dropEntry(pnpm, 'overrides', change.name);
+      if (next !== pnpm) touched.add('pnpm');
+      pnpm = next;
+    } else {
+      const next = dropEntry(top, change.field, change.name);
+      if (next !== top) touched.add(change.field);
+      top = next;
+    }
   }
-  const touched = new Set<string>(removed.map((change) => change.field.split('.')[0] ?? ''));
-  const withPnpm = {
-    ...top,
-    ...(isRecord(manifest['pnpm']) ? { pnpm: pnpmWithout(pnpm) } : {}),
-  };
+  const withPnpm = touched.has('pnpm') ? { ...top, pnpm: pnpmWithout(pnpm) } : top;
   return Object.fromEntries(
     Object.entries(withPnpm).filter(([key, value]) => !(touched.has(key) && isEmptyRecord(value))),
   );

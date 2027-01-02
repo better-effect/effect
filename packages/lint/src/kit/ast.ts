@@ -231,6 +231,11 @@ export function nameOrValueOf(node: unknown): string | undefined {
   return typeof node['value'] === 'string' ? node['value'] : undefined;
 }
 
+export function keyTextOf(member: NodeRecord): string | undefined {
+  const key = member['key'];
+  return member['computed'] === true ? stringTextOf(key) : nameOrValueOf(key);
+}
+
 export function rootIdentifier(node: unknown): NodeRecord | undefined {
   let current = node;
   while (isRecord(current)) {

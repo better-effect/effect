@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/no-zod-classic-in-mini",
+    "file": "src/zod-classic-in-mini.ts",
+    "line": 3,
+    "col": 32
+  }
+]

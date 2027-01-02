@@ -59,6 +59,7 @@ interface NeverLine {
   readonly pattern: Readonly<RegExp>;
 }
 
+export const ANSWER_START: Readonly<RegExp> = Object.freeze(/^ANSWER(?:$|:| (?!to\b))/u);
 export const MARKER_LINES: readonly MarkerLine[] = Object.freeze([
   Object.freeze({
     key: 'plan-ready',
@@ -126,7 +127,7 @@ const NEVER_LINES: readonly NeverLine[] = Object.freeze([
   Object.freeze({ key: 'claim', pattern: /^CLAIM /u }),
   Object.freeze({ key: 'released', pattern: /^RELEASED /u }),
   Object.freeze({ key: 'trace', pattern: /^TRACE /u }),
-  Object.freeze({ key: 'answer', pattern: /^ANSWER \(/u }),
+  Object.freeze({ key: 'answer', pattern: ANSWER_START }),
   Object.freeze({ key: 'approved-by-a-person', pattern: /^APPROVED BY A PERSON/u }),
   Object.freeze({ key: 'rejected-by-a-person', pattern: /^REJECTED BY A PERSON/u }),
   Object.freeze({ key: 'review-grant', pattern: /^REVIEW GRANT /u }),
@@ -211,7 +212,9 @@ function allFields(body: string): ReadonlyMap<string, string> {
   return fields;
 }
 
-export function itemMarkersOf(snapshot: ItemSnapshot): readonly ItemMarker[] {
+export function itemMarkersOf(
+  snapshot: Pick<ItemSnapshot, 'issueComments' | 'pullComments'>,
+): readonly ItemMarker[] {
   const issue = snapshot.issueComments
     .filter((comment) => comment.trusted)
     .map((comment) => ({ comment, on: 'issue' as const }));

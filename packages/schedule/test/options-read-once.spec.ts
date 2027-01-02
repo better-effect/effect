@@ -10,7 +10,7 @@ describe('schedule/retry options are read once at the call (PC-019)', () => {
     const subject = scripted(() => failWith('x'));
     const target = retry(subject.op, options);
     Reflect.set(options, 'retryOnError', () => false);
-    expect(await run(target)).toEqual({ kind: 'failure', error: 'x' });
+    expect(await run(target)).toStrictEqual({ kind: 'failure', error: 'x' });
     expect(subject.runs()).toBe(3);
   });
 
@@ -19,7 +19,7 @@ describe('schedule/retry options are read once at the call (PC-019)', () => {
     const subject = scripted(() => succeed(1));
     const target = retry(subject.op, options);
     Reflect.set(options, 'retryIf', () => false);
-    expect(await run(target)).toEqual({ kind: 'ok', value: 1 });
+    expect(await run(target)).toStrictEqual({ kind: 'ok', value: 1 });
     expect(subject.runs()).toBe(2);
   });
 
@@ -28,7 +28,7 @@ describe('schedule/retry options are read once at the call (PC-019)', () => {
     const subject = scripted(() => failWith('x'));
     const target = retry(subject.op, options);
     Reflect.set(options, 'policy', () => undefined);
-    expect(await run(target)).toEqual({ kind: 'failure', error: 'x' });
+    expect(await run(target)).toStrictEqual({ kind: 'failure', error: 'x' });
     expect(subject.runs()).toBe(4);
   });
 
@@ -40,9 +40,9 @@ describe('schedule/retry options are read once at the call (PC-019)', () => {
     Reflect.set(options, 'delay', 5000);
     const pending = run(target, {}, { clock });
     await flush();
-    expect(clock.pending).toEqual([250]);
+    expect(clock.pending()).toStrictEqual([250]);
     await clock.advance(250);
-    expect(await pending).toEqual({ kind: 'failure', error: 'x' });
+    expect(await pending).toStrictEqual({ kind: 'failure', error: 'x' });
     expect(subject.runs()).toBe(2);
   });
 });

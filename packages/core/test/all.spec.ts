@@ -9,20 +9,17 @@ import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { expectType } from '../../kernel/test/support/expect-type.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { delayed, failAfter, failing, returning } from '../../kernel/test/support/ops.ts';
+import { delayed, failAfter, failing, onAbort, returning } from '../../kernel/test/support/ops.ts';
 import { start } from './support/started.ts';
-import { lingering, valueOf } from './support/all.ts';
+import { lingering } from './support/all.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 
 function child(index: number, ms: number, log: string[]): Op<number> {
   return op('all-468')(async (ctx) => {
     log.push(`start ${String(index)}`);
-    ctx.signal.addEventListener(
-      'abort',
-      () => {
-        log.push(`abort ${String(index)}`);
-      },
-      { once: true },
-    );
+    onAbort(ctx.signal, () => {
+      log.push(`abort ${String(index)}`);
+    });
     await ctx.sleep(ms);
     log.push(`done ${String(index)}`);
     return index;
@@ -97,7 +94,7 @@ describe('core/all', () => {
       const options: AllOptions = { concurrency };
       const result = await run(all({ a: returning(1), [sym]: returning(2) }, options));
       expect(result.kind).toBe('ok');
-      const value = valueOf(result);
+      const value = assertOk(result);
       expect(Reflect.ownKeys(value)).toStrictEqual(['a', sym]);
       expect(Reflect.get(value, 'a')).toBe(1);
       expect(Reflect.get(value, sym)).toBe(2);
@@ -105,7 +102,7 @@ describe('core/all', () => {
       const failed = await run(all({ a: returning(1), [sym]: failing('boom') }, options));
       expect(failed).toStrictEqual({ kind: 'failure', error: 'boom' });
 
-      const settledRecord = valueOf(
+      const settledRecord = assertOk(
         await run(allSettled({ a: returning(1), [sym]: returning(2) })),
       );
       expect(Reflect.ownKeys(settledRecord)).toStrictEqual(['a', sym]);
@@ -166,7 +163,7 @@ describe('core/all', () => {
       { tag: 'T' },
       { clock: manualClock(100), signal: controller.signal },
     );
-    const seen = valueOf(result);
+    const seen = assertOk(result);
     expect(seen).toHaveLength(3);
     for (const entry of seen) {
       expect(entry).toStrictEqual({ tag: 'T', at: 100, aborted: false });

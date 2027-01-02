@@ -12,6 +12,11 @@ import {
   writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
+import type { Linter } from 'eslint';
+import { repoLint } from '@better-effect/tools-lint-config';
+import type { RuleEntry } from '../../../../packages/lint/src/presets.ts';
+import { LINT_CONFIG } from '../../../config/lint/index.ts';
+import type { ChangedBlock } from '../../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
@@ -68,7 +73,14 @@ export const NO_MERGE_BASE =
 export const NOT_ENFORCED =
   'changed-lint: not enforced until packages/kernel is on the base (DL-224)';
 
-export const KERNEL: Readonly<Record<string, string>> = { 'packages/kernel/package.json': '{}\n' };
+export const KERNEL: Readonly<Record<string, string>> = {
+  'packages/kernel/package.json':
+    '{"exports":{".":"./src/index.ts","./internal":"./src/internal/index.ts"}}\n',
+};
+
+const SYNC_MANIFEST: Readonly<Record<string, string>> = {
+  'packages/sync/package.json': '{"exports":{".":"./src/index.ts"}}\n',
+};
 
 export const NO_KERNEL: Readonly<Record<string, string>> = {};
 
@@ -201,6 +213,24 @@ export function spawnChangedLint(
   return result;
 }
 
+function changedEntry(entry: RuleEntry): Linter.RuleEntry {
+  if (typeof entry !== 'object') return entry;
+  const [level, ...ruleOptions] = entry;
+  return [level, ...ruleOptions];
+}
+
+export function rootBlocksFor(ids: readonly string[]): readonly ChangedBlock[] {
+  const { gateBlocks } = repoLint(ROOT, LINT_CONFIG);
+  return gateBlocks('eslint', 'root', []).map((block) => ({
+    ...block,
+    rules: Object.fromEntries(
+      Object.entries(block.rules)
+        .filter(([id]) => ids.includes(id))
+        .map(([id, entry]) => [id, changedEntry(entry)]),
+    ),
+  }));
+}
+
 interface FixtureSet {
   readonly repository: (
     files?: Readonly<Record<string, string>>,
@@ -233,7 +263,7 @@ export function createFixtures(): FixtureSet {
     });
     symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
     fixtureGit(root, ['init', '--quiet'], environment);
-    const base = { ...kernel, ...files };
+    const base = { ...SYNC_MANIFEST, ...kernel, ...files };
     commitAll(root, config === NO_CONFIG ? base : { ...base, [CONFIG_FILE]: config }, environment);
     fixtureGit(root, ['update-ref', BASE_REF, 'HEAD'], environment);
     return { folder, root, environment };

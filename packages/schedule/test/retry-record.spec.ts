@@ -8,7 +8,7 @@ import { fail, project } from './support/retry.ts';
 import type { Fail, Seen } from './support/retry.ts';
 
 describe('schedule/retry', () => {
-  it('[B-Schedule-coreconc03-02] [regression] policy and onAttempt receive a full decision record', async () => {
+  it('[B-Schedule-coreconc03-02] [regression] policy receives a full decision record', async () => {
     const F1 = fail(1);
     const F2 = fail(2);
     const F3 = fail(3);
@@ -16,16 +16,12 @@ describe('schedule/retry', () => {
     const randomSource = (): number => 0.42;
     const s = scripted<never, Fail>((attempt) => failWith([F1, F2, F3][attempt - 1] ?? F3));
     const records: Seen[] = [];
-    const seen: Seen[] = [];
     const pending = run(
       retry(s.op, {
         times: 2,
         policy: (info) => {
           records.push(info);
           return 250;
-        },
-        onAttempt: (info) => {
-          seen.push(info);
         },
       }),
       {},
@@ -34,13 +30,12 @@ describe('schedule/retry', () => {
     await flush();
     await clock.advance(250);
     await clock.advance(250);
-    expect(await pending).toEqual({ kind: 'failure', error: F3 });
-    expect(records.map(project)).toEqual([
+    expect(await pending).toStrictEqual({ kind: 'failure', error: F3 });
+    expect(records.map(project)).toStrictEqual([
       { attempt: 1, elapsed: 0, error: F1 },
       { attempt: 2, elapsed: 250, error: F2 },
     ]);
     for (const record of records) expect(record.random()).toBe(0.42);
-    expect(seen.map(project)).toEqual(records.map(project));
 
     const valueClock = fakeClock();
     const values = scripted(sequence([succeed('first'), succeed('second')]));
@@ -59,8 +54,8 @@ describe('schedule/retry', () => {
     );
     await flush();
     await valueClock.advance(5);
-    expect(await valuePending).toEqual({ kind: 'ok', value: 'second' });
-    expect(valueRecords.map(project)).toEqual([{ attempt: 1, elapsed: 0, value: 'first' }]);
+    expect(await valuePending).toStrictEqual({ kind: 'ok', value: 'second' });
+    expect(valueRecords.map(project)).toStrictEqual([{ attempt: 1, elapsed: 0, value: 'first' }]);
     expect('error' in (valueRecords[0] ?? {})).toBe(false);
   });
 
@@ -86,8 +81,8 @@ describe('schedule/retry', () => {
     await flush();
     await clock.advance(250);
     await clock.advance(250);
-    expect(await pending).toEqual({ kind: 'failure', error: fail(3) });
-    expect(records.map((info) => [info.attempt, info.elapsed, info.startedAt])).toEqual([
+    expect(await pending).toStrictEqual({ kind: 'failure', error: fail(3) });
+    expect(records.map((info) => [info.attempt, info.elapsed, info.startedAt])).toStrictEqual([
       [1, 40, 5_000],
       [2, 290, 5_000],
     ]);
@@ -100,17 +95,17 @@ describe('schedule/retry', () => {
       return 0;
     };
     const failing = scripted(sequence([failWith(fail(1)), succeed('done')]));
-    expect(await run(retry(failing.op, { times: 1, policy }))).toEqual({
+    expect(await run(retry(failing.op, { times: 1, policy }))).toStrictEqual({
       kind: 'ok',
       value: 'done',
     });
     const valued = scripted(sequence([succeed('first'), succeed('second')]));
     const retryIf = (value: string): boolean => value === 'first';
-    expect(await run(retry(valued.op, { times: 1, retryIf, policy }))).toEqual({
+    expect(await run(retry(valued.op, { times: 1, retryIf, policy }))).toStrictEqual({
       kind: 'ok',
       value: 'second',
     });
-    expect(records.map((info) => ['error' in info, 'value' in info])).toEqual([
+    expect(records.map((info) => ['error' in info, 'value' in info])).toStrictEqual([
       [true, false],
       [false, true],
     ]);
@@ -118,20 +113,20 @@ describe('schedule/retry', () => {
 
   it('[schedule-policy-info:3] [regression] a throwing policy is a defect after one run', async () => {
     const broken = new Error('policy broke');
-    const seen: Seen[] = [];
+    let asked = 0;
     const failing = scripted(sequence([failWith(fail(1))]));
     const outcome = await run(
       retry(failing.op, {
         times: 3,
-        policy: () => throwNow(broken),
-        onAttempt: (info) => {
-          seen.push(info);
+        policy: () => {
+          asked += 1;
+          return throwNow(broken);
         },
       }),
     );
     expect(failing.runs()).toBe(1);
-    expect(seen).toHaveLength(1);
-    expect(outcome).toEqual({ kind: 'defect', defect: broken });
+    expect(asked).toBe(1);
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: broken });
   });
 
   it('[B-Schedule-coreconc03-06] [regression] count limit and elapsed limit, whichever first, inclusive', async () => {
@@ -154,7 +149,7 @@ describe('schedule/retry', () => {
     await inclusive.advance(500);
     await inclusive.advance(500);
     await atPending;
-    expect(atLog).toEqual([0, 500, 1000, 1500]);
+    expect(atLog).toStrictEqual([0, 500, 1000, 1500]);
     expect(atLimit.runs()).toBe(4);
 
     const beyond = fakeClock();
@@ -172,7 +167,7 @@ describe('schedule/retry', () => {
     await beyond.advance(500);
     await beyond.advance(1);
     await beyondPending;
-    expect(beyondLog).toEqual([0, 500, 1001]);
+    expect(beyondLog).toStrictEqual([0, 500, 1001]);
     expect(slowThird.runs()).toBe(3);
 
     const mixed = fakeClock();

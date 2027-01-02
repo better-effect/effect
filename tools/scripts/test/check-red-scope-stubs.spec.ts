@@ -253,7 +253,7 @@ describe('check-red-scope reports logic that a RED commit adds to a function bod
     expect(result.output).not.toContain(LOGIC_MESSAGE);
   });
 
-  it('[RSS-17] a stub property that shares its line with an arrow property reports the arrow once (invalid, edge)', () => {
+  it('[RSS-17] [regression] a stub property that shares its line with an arrow property reports the arrow once (invalid, edge)', () => {
     const repo = makeRepo({
       base: { [CORE_CTX]: ctxSource('', KERNEL_IMPORT) },
       red: { [CORE_CTX]: ctxSource('    yield: notImplemented, next: () => 2,\n', KERNEL_IMPORT) },

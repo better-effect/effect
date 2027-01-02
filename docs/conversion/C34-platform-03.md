@@ -239,7 +239,7 @@ Package fate: see package summary (`index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `stream` | const | `out-of-scope` | `for await (const part of parseMultipartRequest(request, { maxFileSize })) { if (part.isFile) await save(part); else fields[part.name!] = part.text }` from `@remix-run/multipart-parser`; small forms: `const form = await request.formData()` | A multipart parser is not ours to ship (C22 `http/MultipartParser` → out-of-scope). Size-limit and malformed-body errors from the parser become a `NamedError` `BadUpload` through `airlock` |
+| `stream` | const | `out-of-scope` | `for await (const part of parseMultipartRequest(request, { maxFileSize })) { if (part.isFile) await save(part); else fields[part.name!] = part.text }` from `@remix-run/multipart-parser`; small forms: `const form = await request.formData()` | A multipart parser is not ours to ship (C22 `http/MultipartParser` → out-of-scope). Size-limit and malformed-body errors from the parser become a `NamedError` `MultipartError` with its `kind` through `airlock` |
 | `persisted` | const | `out-of-scope` | `const dir = await Deno.makeTempDir({ prefix: 'upload-' }); await using _ = { [Symbol.asyncDispose]: () => Deno.remove(dir, { recursive: true }) }; for await (const part of parseMultipartRequest(request)) if (part.isFile) await Deno.writeFile(dir + '/' + crypto.randomUUID(), part.bytes)` | Same shape as C22 `Multipart.toPersisted`, with Deno's file calls. The directory goes away when the block exits (CC-05). Never use the client's file name as a path |
 
 ## You already have this
@@ -485,7 +485,7 @@ Nothing to install: `Deno.connect`, `Deno.startTls`, `WebSocket`.
 
 Recipe used by the rows (better-effect TypeScript, a sketch against the `@better-effect/core` prototype; the failure tag is the one from C30 `socket/Socket`):
 
-```ts
+```ts reference
 import { NamedError, op } from '@better-effect/core';
 
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}
@@ -903,7 +903,7 @@ process.on('message', ({ id, file, args, cwd }: Request) => {
 });
 ```
 
-```ts
+```ts reference
 // parent
 import { fork } from 'node:child_process';
 const helper = fork(new URL('./spawn-helper.ts', import.meta.url));
@@ -1194,7 +1194,7 @@ Nothing to install: `node:dns/promises`.
 
 The failure class, the classifier and the cancellation wrapper that every DNS page in this guide refers to, in one piece. `toDnsError(hostname)` reads Node's error code; `toDnsError(hostname, DENO_DNS_ERROR_KIND, readDenoDnsName)` reads Deno's error name. `queryDns` hands the op's `signal` to the resolver and keeps a cancelled query an abort, not a failure:
 
-```ts
+```ts reference
 import { NamedError } from '@better-effect/core';
 
 type DnsErrorKind = 'NotFound' | 'Timeout' | 'Refused' | 'Temporary' | 'Unknown';

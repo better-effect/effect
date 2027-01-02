@@ -11,8 +11,8 @@ The releaser runs the vendor checks using their own vendor accounts. The project
 
 ## Build the probe
 
-1. Check out the candidate and run `pnpm nx build core`.
-2. Build one handler per vendor. Import `op` and `run` from the built `@better-effect/core` package. Define a succeeding op that returns a known value. Run it once normally and once with a signal that has already been aborted.
+1. Check out the candidate. At its root, run `pnpm install --frozen-lockfile` and then `pnpm nx build core`.
+2. Build one handler per vendor. Import `op` and `run` from the built `@better-effect/core` package. Define an op that returns a known value with `const body = async () => 42` and `const probe = op('probe')(body)`. Run it once normally with `await run(probe)`. Then create `const controller = new AbortController()`, call `controller.abort()`, take `const signal = controller.signal`, and run it with the already aborted signal using `await run(probe, {}, { signal })`. The second argument of `run` supplies dependencies and the third supplies the context, which carries the signal.
 3. Expect the built package to load, the first run to return kind `ok` with the known value, and the second run to return kind `aborted`. Have the handler return the outcome kinds, the value from the first run, and the runtime version so the response can be recorded.
 
 ### Fastly Compute and Akamai: the shim

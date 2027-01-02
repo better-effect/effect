@@ -49,7 +49,7 @@ function pushSeed(patch: FinishSeed = {}): FinishSeed {
   };
 }
 
-function waitingQueue(): HeavyQueue {
+function waitingQueue(bench: () => FinishBench): HeavyQueue {
   return {
     waitingSince: () => undefined,
     run: <A, E>(
@@ -58,6 +58,7 @@ function waitingQueue(): HeavyQueue {
       work: Op<A, E>,
     ): Op<Queued<A>, E> =>
       op<{ errors: E }>('waiting-queue')(async (ctx): Promise<Queued<A>> => {
+        await bench().clock.advance(WAIT_MS);
         const value = await ctx.use(work);
         return { kind: 'ran', value, waitMs: WAIT_MS, runMs: 0 };
       }),
@@ -114,13 +115,15 @@ describe('finish timing: unit tests generated from this BDD description: Given a
   });
 
   it('[FIN-90] a gate run counts its seconds without the heavy-queue wait, and the wait shows in heavy-wait-s (valid)', async () => {
-    const bench = await started(pushSeed({ queue: waitingQueue(), run: { timing: timingOf() } }));
+    const bench: FinishBench = await started(
+      pushSeed({ queue: waitingQueue(() => bench), run: { timing: timingOf() } }),
+    );
     const end = await run(
       finishRun(slowGates(bench), { slot: bench.input.slot, from: 'result', stopping: 'none' }),
     );
     expect(end.kind).toBe('ok');
     expect(firstLine(bench)).toContain(
-      ' agent-s=600 gates-s=15 heavy-wait-s=15 class=none gate=none',
+      ' agent-s=600 gates-s=30 heavy-wait-s=15 class=none gate=none',
     );
   });
 

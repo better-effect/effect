@@ -1,7 +1,6 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
@@ -112,8 +111,9 @@ function isVanished(error: unknown): boolean {
 }
 
 const resolveTarget = (realpath: Realpath, file: string) =>
-  op('resolveTarget')(async (): Promise<string> => {
-    const resolved = await attempt(async () => realpath(file));
+  op('resolveTarget')(async (ctx): Promise<string> => {
+    const resolved = await ctx.use(settle(op('realPathOfTarget')(async () => realpath(file))));
+    if (resolved.kind === 'aborted') return panic(resolved.reason);
     if (resolved.kind === 'ok') return resolved.value;
     if (!isMissing(causeOf(resolved))) return panic(causeOf(resolved));
     return join(await realpath(dirname(file)), basename(file));
@@ -142,8 +142,10 @@ function snapshotReader(
   read: Set<string>,
 ): FixContext['read'] {
   const firstRead = (key: string, file: string) =>
-    op('firstRead')(async (): Promise<string | undefined> => {
-      const outcome = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
+    op('firstRead')(async (ctx): Promise<string | undefined> => {
+      const outcome = await ctx.use(
+        settle(op('readSnapshot')(async () => readIfPresent(ports, resolve(cwd, file)))),
+      );
       if (outcome.kind === 'ok') return outcome.value;
       collected.snapshot.delete(key);
       return panic(causeOf(outcome));
@@ -180,17 +182,22 @@ const runGenerator = (
   scope: readonly string[],
   generator: FixGenerator,
 ) =>
-  op('runGenerator')(async (): Promise<void> => {
+  op('runGenerator')(async (ctx): Promise<void> => {
     const read = new Set<string>();
-    const generated = await attempt(async () =>
-      generator.generate({
-        cwd,
-        ports,
-        scope,
-        read: snapshotReader(cwd, ports, collected, read),
-        site: (site) => void collected.sites.push(site),
-      }),
+    const generated = await ctx.use(
+      settle(
+        op('generateEdits')(async () =>
+          generator.generate({
+            cwd,
+            ports,
+            scope,
+            read: snapshotReader(cwd, ports, collected, read),
+            site: (site) => void collected.sites.push(site),
+          }),
+        ),
+      ),
     );
+    if (generated.kind === 'aborted') return panic(generated.reason);
     if (generated.kind !== 'ok') {
       return panic(
         new CheckFixError({
@@ -336,9 +343,8 @@ const matchesOriginal = (
 
 const isUnchanged = (ports: Ports, file: string, target: string, original: string | undefined) =>
   op('isUnchanged')(async (ctx): Promise<boolean> => {
-    const checked = await attempt(async () =>
-      ctx.use(matchesOriginal(ports, file, target, original)),
-    );
+    const checked = await ctx.use(settle(matchesOriginal(ports, file, target, original)));
+    if (checked.kind === 'aborted') return panic(checked.reason);
     if (checked.kind === 'ok') return checked.value;
     return isVanished(causeOf(checked)) ? false : panic(causeOf(checked));
   });
@@ -367,7 +373,8 @@ export const applyMechanicalFixes = (
     for (const [key, target] of fixes.targets) {
       const text = fixes.texts.get(key);
       if (text === undefined) continue;
-      const written = await attempt(async () => ctx.use(writeAtomic(ports, target, text)));
+      const written = await ctx.use(settle(writeAtomic(ports, target, text)));
+      if (written.kind === 'aborted') return panic(written.reason);
       if (written.kind !== 'ok') {
         return panic(
           new CheckFixError({

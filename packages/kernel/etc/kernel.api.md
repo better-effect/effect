@@ -44,11 +44,12 @@ export interface AirlockBaseOptions<E> {
 
 // @public
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
+    readonly abandonOnAbort?: boolean;
     readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
 } & RetryDelay<NoInfer<E>>;
 
-// @public (undocumented)
+// @public
 export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
 
 // @public (undocumented)
@@ -60,7 +61,7 @@ export interface AllOptions {
 // @public (undocumented)
 export type AnyOp = Op<unknown, unknown, never>;
 
-// @public (undocumented)
+// @public
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
@@ -78,6 +79,9 @@ export interface Clock {
 
 // @public
 export const DEFAULT_ABANDON_AFTER: number;
+
+// @public
+export const DEFAULT_ABANDON_ON_ABORT = false;
 
 // @public (undocumented)
 export const DEFAULT_ATTEMPT = 1;
@@ -138,7 +142,7 @@ export interface FakeClock extends Clock {
     // (undocumented)
     readonly monotonic: () => number;
     // (undocumented)
-    readonly pending: readonly number[];
+    readonly pending: () => number[];
     // (undocumented)
     readonly setTime: (time: number) => Promise<void>;
 }
@@ -182,6 +186,16 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const isTransient: (failure: unknown) => boolean;
 
 // @public
+export interface KeyValueStore<V = unknown> {
+    // (undocumented)
+    readonly delete: (key: string) => unknown;
+    // (undocumented)
+    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+    // (undocumented)
+    readonly set: (key: string, value: V, ttl?: number) => unknown;
+}
+
+// @public
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
     readonly deps: R;
 }];
@@ -204,7 +218,9 @@ export interface MainOptions<A, E, R> {
     // (undocumented)
     readonly report?: false | ((result: Result<A, E>) => void);
     // (undocumented)
-    readonly signals?: readonly MainSignal[];
+    readonly signals?: readonly MainSignal[] | {
+        readonly once: readonly MainSignal[];
+    };
 }
 
 // @public
@@ -252,7 +268,7 @@ export function ok<A>(value: A): Ok<A>;
 // @public (undocumented)
 export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
-// @public (undocumented)
+// @public
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
 // @public (undocumented)
@@ -428,7 +444,7 @@ export interface ScopeOptions {
     readonly onExit?: 'abort' | 'join';
 }
 
-// @public (undocumented)
+// @public
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
@@ -461,7 +477,7 @@ export type SpecErrors<S> = S extends {
     readonly errors: infer E;
 } ? E : never;
 
-// @public (undocumented)
+// @public
 export type SyncResult<A, E> = Exclude<Result<A, E>, {
     readonly kind: 'aborted';
 }>;

@@ -186,7 +186,7 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
       ],
       docs: {
         description:
-          'Report a throw inside an op body; return the failure with fail or call unreachable.',
+          'Report a throw, or a panic of a declared failure, in an op body; return the failure with fail or call unreachable.',
       },
       messages: messagesOf('no-throw-in-op'),
     },

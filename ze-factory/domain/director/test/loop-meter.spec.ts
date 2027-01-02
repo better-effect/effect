@@ -65,11 +65,14 @@ describe('operation times of a slot: unit tests generated from this BDD descript
   it('[OTL-04] the finish times each stage and each close step into the meter of its slot (valid)', async () => {
     const seed: FinishSeed = {
       state: 'plan',
-      effects: [{ kind: 'add-label', label: 'wait:owner' }],
+      effects: [
+        { kind: 'comment', on: 'issue', marker: 'needs-a-person', bodyFile: 'bodies/ask.md' },
+        { kind: 'add-label', label: 'wait:owner' },
+      ],
       result: { outcome: 'completed', releaseReason: 'done' },
     };
     const bench = finishBench(seed);
-    await prepareFiles(bench, seed);
+    await prepareFiles(bench, seed, { 'bodies/ask.md': 'NEEDS-HUMAN' });
     const meter = opMeter(() => bench.clock.now());
     const deps = {
       ...bench.deps,
@@ -79,7 +82,7 @@ describe('operation times of a slot: unit tests generated from this BDD descript
     const names = Object.keys(meter.steps());
     expect(names).toContain('finish:ownership');
     expect(names).toContain('finish:effects');
-    expect(names).toContain('effects:0:add-label');
+    expect(names).toContain('effects:1:add-label');
     expect(names).toContain('close:release');
     expect(names).toContain('close:worktrees');
   });

@@ -102,7 +102,7 @@ A circuit breaker with a pluggable distributed store, a generation counter and a
 
 Recipe under the current assumption (library). One breaker per key, typed rejection, defects and aborts not counted:
 
-```ts
+```ts reference
 import { circuitBreaker, handleWhenResult, ConsecutiveBreaker, BrokenCircuitError } from 'cockatiel';
 import { op, run, NamedError, type Op, type Result } from '@better-effect/core';
 

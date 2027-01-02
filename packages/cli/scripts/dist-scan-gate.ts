@@ -1,7 +1,6 @@
-import { causeOf, panic, run } from '@better-effect/core';
+import { causeOf, op, panic, run } from '@better-effect/core';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFinding } from '../src/dist-scan.ts';
 import { nodeDistFs } from '../src/node-host.ts';
@@ -53,7 +52,7 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     console.error(`${project}: no ${PACKAGES_DIR}/${project}/${MANIFEST_FILE}`);
     return EXIT_NOT_SCANNED;
   }
-  const scanned = await attempt(async () => report(project, folder));
+  const scanned = await run(op('reportScan')(async () => report(project, folder)));
   if (scanned.kind === 'ok') return scanned.value;
   console.error(messagesOf(causeOf(scanned)).join('\n'));
   return EXIT_NOT_SCANNED;

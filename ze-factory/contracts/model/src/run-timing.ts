@@ -1,3 +1,6 @@
+import { spansLength, withSpan } from './wait-spans.ts';
+import type { WaitSpan } from './wait-spans.ts';
+
 export interface StepMark {
   readonly step: string;
   readonly at: string;
@@ -15,6 +18,7 @@ export interface RunTiming {
   readonly agentMs: number;
   readonly gatesMs: number;
   readonly heavyWaitMs: number;
+  readonly waits?: readonly WaitSpan[];
   readonly refusedGate: string | null;
   readonly steps: readonly StepMark[];
 }
@@ -80,10 +84,15 @@ export function roundClosed(timing: RunTiming | undefined, now: number): RunTimi
   };
 }
 
-export function withWait(timing: RunTiming | undefined, waitMs: number): RunTiming | undefined {
-  return timing === undefined
-    ? undefined
-    : { ...timing, heavyWaitMs: timing.heavyWaitMs + atLeastZero(waitMs) };
+export function withWait(timing: RunTiming | undefined, wait: WaitSpan): RunTiming | undefined {
+  if (timing === undefined) return undefined;
+  const claimed = timeOf(timing.steps[0]?.at ?? '');
+  const from = Number.isNaN(claimed) ? wait.from : Math.max(wait.from, claimed);
+  if (!(wait.to > from)) return timing;
+  const known = timing.waits ?? [];
+  const waits = withSpan(known, { from, to: wait.to });
+  const added = spansLength(waits) - spansLength(known);
+  return { ...timing, heavyWaitMs: timing.heavyWaitMs + added, waits };
 }
 
 export function withGates(

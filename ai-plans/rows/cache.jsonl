@@ -18,7 +18,7 @@
 {"id":"B-Cache-coreconc01-13","kind":"open"}
 {"id":"B-Cache-coreconc01-14","kind":"spec","target":"Memoized.set"}
 {"id":"B-Cache-coreconc01-15","kind":"open"}
-{"id":"B-Cache-coreconc01-16","kind":"spec","target":"Memoized.invalidate + Memoized.clear + Memoized.peek"}
+{"id":"B-Cache-coreconc01-16","kind":"spec","target":"Memoized.invalidate + Memoized.invalidateAll + Memoized.peek"}
 {"id":"B-Cache-coreconc01-17","kind":"spec","target":"Memoized.peek + Memoized.invalidate"}
 {"id":"B-Cache-coreconc01-18","kind":"spec","target":"Memoized.refresh"}
 {"id":"B-Cache-coreconc01-19","kind":"spec","target":"Memoized.refresh"}

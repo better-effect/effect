@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { renderPackage } from '../new-package.ts';
+import { layoutArgs, renderPackage } from '../../../packages/tools/new-package/src/index.ts';
 import {
   bootstrapAlpha,
   majorChangesets,
@@ -10,6 +11,7 @@ import {
   readVersionConstants,
   syncVersionConstants,
 } from '../../../packages/tools/release-version/src/index.ts';
+import { nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 import {
   REPO_ROOT,
   ALPHA_LINE,
@@ -93,11 +95,13 @@ describe('release-versions: the repository', () => {
     ).toStrictEqual([]);
     expect([...new Set(constants.map((entry) => entry.version))]).toStrictEqual([version]);
     expect([...new Set(spelledLiterals(REPO_ROOT))]).toStrictEqual([version]);
+    const parsed = layoutArgs(nxRunArgs('packages/tools/new-package'));
     const scaffolded = renderPackage({
       name: 'probe',
       kind: 'package',
       peers: [],
       description: 'probe',
+      layout: parsed?.layout ?? unreachable('the run target of new-package names no layout'),
     }).find((file) => file.path === 'packages/probe/package.json');
     expect(JSON.parse(String(scaffolded?.content))).toMatchObject({ version });
   });

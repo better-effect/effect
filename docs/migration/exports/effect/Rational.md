@@ -111,7 +111,7 @@ Exact fractions, bundled with your error handling in case a retry ever needs to 
 Arbitrary-precision fractions are a fine thing to need and an odd thing to get from an effect system.
 
 - Nothing to install: `bigint` for the numerator and denominator; integer minor units cover most money and ratio code without any fraction type
-- [fraction.js](https://www.npmjs.com/package/fraction.js): exact rational arithmetic on bigint (`new Fraction(1, 3).add('1/6')`). Fits because: immutable values, parsing and formatting included, no runtime of its own; MIT
+- A reduced `{ num: bigint; den: bigint }` pair with a positive `den`, in your own `src/migrated/rational.ts`: the default of the migration, which adds no package for fractions. Fits because: exact, and only the functions that you use
 - [mathjs](https://www.npmjs.com/package/mathjs): full maths toolkit with `fraction`, `bignumber` and expression parsing. Fits because: when fractions are one part of a larger numeric problem; plain synchronous functions; Apache-2.0
 
 ## Notes and gaps

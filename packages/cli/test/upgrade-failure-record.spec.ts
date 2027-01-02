@@ -31,7 +31,8 @@ const RESTORE_NOTE =
 const THROUGH_DEPS = ['preflight', 'codemod', 'compose', 'generate', 'deps'];
 const QUIET_STAGE = 'init';
 
-const quietInit = async () => Promise.resolve({ detections: [], lines: [] });
+const quietInit = async () =>
+  Promise.resolve({ detections: [], airlocks: [], changedFiles: [], lines: [] });
 
 function codemodWithError(): CodemodResult {
   return {

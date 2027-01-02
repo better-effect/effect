@@ -7,7 +7,6 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isUnderRootDir } from '../kit/edges.ts';
 import { BORDER_EXPORT_SOURCES, exportCallees } from '../kit/export-calls.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const AIRLOCK_SOURCES: readonly string[] = BORDER_EXPORT_SOURCES;
 
@@ -54,9 +53,7 @@ function airlockAtEdges(): YagniRule {
       docs: {
         description: 'Report airlock and airlockSync calls outside a border folder and the kernel.',
       },
-      messages: messagesOf('airlock-at-edges'),
     },
-    defaultOptions: [DEFAULT_AIRLOCK_AT_EDGES_OPTIONS],
     createOnce: (context) => {
       let options = DEFAULT_AIRLOCK_AT_EDGES_OPTIONS;
       let exempt = false;

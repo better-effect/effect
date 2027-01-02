@@ -3,8 +3,8 @@ import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, valueOp } from '@better-effect/zf-model';
 import type { StateError, RunRecord } from '@better-effect/zf-model';
-import { parseJson } from '@better-effect/tools-io';
-import { errorMessage, isRecord, isString } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
+import { errorMessage, isString } from '@better-effect/kernel/guards';
 import { runFilesOf } from '@better-effect/zf-state';
 import type { FinishDeps } from './finish-types.ts';
 import { scratchListText } from './finish-scratch-bases.ts';
@@ -153,8 +153,7 @@ function listedScratches(d: FinishDeps, run: RunRecord): Op<readonly string[]> {
     const text = await ctx.use(attempt(scratchListText(d, run)));
     const lines = text.kind === 'ok' ? (text.value ?? '').split('\n') : [];
     return lines.flatMap((line) => {
-      const parsed = parseJson(line);
-      const listed = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['path'] : '';
+      const listed = recordOfJSON(line)?.['path'];
       return isString(listed) && listed !== '' ? [listed] : [];
     });
   });

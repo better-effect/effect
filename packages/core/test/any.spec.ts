@@ -14,7 +14,6 @@ import {
   early,
   failAfter,
   failing,
-  failureOf,
   flush,
   flushAll,
   onAbort,
@@ -22,6 +21,7 @@ import {
   throwAfter,
   throwing,
 } from '../../kernel/test/support/ops.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { markSettled, racer, recorder, recording, sorted } from './support/race-any-fixtures.ts';
 import { start } from './support/started.ts';
 
@@ -183,7 +183,7 @@ describe('core/any', () => {
     await raceClock.advance(20);
     const raced = await racePending;
     expect(raced).toStrictEqual({ kind: 'failure', error: 'boom' });
-    expect(failureOf(raced)).toBe('boom');
+    expect(assertFailure(raced)).toBe('boom');
 
     const anyClock = manualClock();
     const anyPending = early(

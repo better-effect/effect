@@ -70,8 +70,8 @@ describe('comment sites', () => {
   });
 
   it('[regression] [KC-04] a doc block with one summary line, @internal and one @see link is not a site', () => {
-    expect(sitesOf(docBlock(SUMMARY, '@internal', SEE))).toEqual([]);
-    expect(sitesOf(docBlock(SUMMARY, '@deprecated use another export', SEE))).toEqual([]);
+    expect(sitesOf(docBlock(SUMMARY, '@internal', SEE))).toStrictEqual([]);
+    expect(sitesOf(docBlock(SUMMARY, '@deprecated use another export', SEE))).toStrictEqual([]);
   });
 
   it('[regression] [KC-05] a disable directive with a reason and a workaround link are not sites', () => {
@@ -82,7 +82,7 @@ describe('comment sites', () => {
       DECLARATION,
       '/* eslint-enable no-var */',
     ].join('\n');
-    expect(sitesOf(text)).toEqual([]);
+    expect(sitesOf(text)).toStrictEqual([]);
   });
 
   for (const [label, text] of UNREASONED) {
@@ -93,13 +93,13 @@ describe('comment sites', () => {
 
   for (const [label, text] of LITERALS) {
     it(`[regression] [KC-06] a slash pair inside ${label} is not a site`, () => {
-      expect(sitesOf(text)).toEqual([]);
+      expect(sitesOf(text)).toStrictEqual([]);
     });
   }
 
   it('[regression] [KC-07] the site names the line where the comment starts', () => {
     const text = `${DECLARATION}\n\n/* first\n   second */\nexport const b = 2; // last`;
-    expect(sitesOf(text)).toEqual([
+    expect(sitesOf(text)).toStrictEqual([
       { file: SAMPLE_FILE, line: 3 },
       { file: SAMPLE_FILE, line: 5 },
     ]);
@@ -111,7 +111,7 @@ describe('swept kernel files', () => {
     it(`[new] [KC-08] ${file} holds no comment site`, () => {
       const source = kernelSources().find((candidate) => candidate.file === file);
       expect(source?.file).toBe(file);
-      expect(commentSitesOf(file, source?.text ?? '')).toEqual([]);
+      expect(commentSitesOf(file, source?.text ?? '')).toStrictEqual([]);
     });
   }
 });

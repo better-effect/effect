@@ -13,6 +13,7 @@ import {
   unknownEffect,
 } from './effect-kinds.ts';
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
+import { labelsOfNewIssue } from './effect-event.ts';
 import { closeWrite } from './effect-close.ts';
 import { pushWrite } from './effect-push.ts';
 import { threadWrite } from './effect-thread.ts';
@@ -133,7 +134,7 @@ function issueA(job: WriteJob, e: IssueA): Out {
 
 function fileIssue(job: WriteJob, e: EffectOf<'file-issue'>): Out {
   return op<{ errors: TrackerError }>('write-file-issue')(async (ctx) => {
-    const input = { title: e.title, body: job.body, labels: e.labels };
+    const input = { title: e.title, body: job.body, labels: labelsOfNewIssue(e) };
     const made = await ctx.use(
       job.d.tracker.fileIssue(e.parent === undefined ? input : { ...input, linkFollows: true }),
     );
@@ -223,7 +224,7 @@ function pullB(job: WriteJob, e: PullB): Out {
   const { tracker } = job.d;
   switch (e.kind) {
     case 'rerun-verdict':
-      return withPull(job, (pr) => unit(tracker.rerunVerdict(pr)));
+      return withPull(job, (pr) => unit(tracker.rerunVerdict(pr, job.rerunHead ?? '')));
     case 'rerun-failed-jobs':
       return unit(tracker.rerunFailedJobs(e.run));
     case 'dismiss-review':

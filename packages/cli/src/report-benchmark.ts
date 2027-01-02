@@ -49,6 +49,8 @@ export function benchmarkLines(
   harness: Readonly<Record<string, unknown>> | undefined,
 ): readonly string[] {
   if (harness === undefined) return [];
+  const entryError = textField(harness['entryError']);
+  if (entryError !== undefined) return ['## Benchmark', '', entryError, ''];
   const raw = harness['gateMisses'];
   if (!isArray(raw)) return [];
   const misses: BenchmarkMiss[] = [];

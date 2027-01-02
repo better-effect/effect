@@ -213,7 +213,7 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<A | string> {
 
 const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
-describe('the pull read in one GraphQL query: unit tests generated from this BDD description: Given a pull request with a review, a review comment, a work commit, a merge commit, a check run and a commit status, When the adapter reads it through GraphQL, Then it gives the same snapshot as the six REST reads, the work model comes from the newest commits, a null check rollup with no error is no checks, and a failed, partial, cut or stale answer falls back to the REST reads, also an answer with an error at, above or inside the pull, an error with no path, or a null node in the checks, the reviews or the review comments', () => {
+describe('the pull read in one GraphQL query', () => {
   it('[GQP-01] the GraphQL answer maps to the same snapshot as the REST reads of the same pull (valid)', async () => {
     const graph = graphPullOf(graphAnswer(graphRow()), NO_TRUSTED_LOGINS);
     const rest = await settled(restPull(context(runOf(undefined).run))(9));
@@ -375,5 +375,69 @@ describe('the pull read in one GraphQL query: unit tests generated from this BDD
       const pull = graphPullOf(graphAnswer(graphRow(headWith(null)), errors), NO_TRUSTED_LOGINS);
       expect(pull?.checks).toStrictEqual([]);
     }
+  });
+
+  it('[GQP-11] [regression] a check run gives the time of its start and a status the time of its creation, the same through GraphQL and REST (valid)', async () => {
+    const link = 'https://github.com/octo/repo/actions/runs/51/job/158';
+    const later = '2026-12-23T17:20:00Z';
+    const nodes = [
+      {
+        __typename: 'CheckRun',
+        name: 'Verdict',
+        conclusion: 'FAILURE',
+        status: 'COMPLETED',
+        detailsUrl: link,
+        url: link,
+        startedAt: AT,
+      },
+      {
+        __typename: 'StatusContext',
+        context: 'review/verdict',
+        state: 'SUCCESS',
+        targetUrl: link,
+        createdAt: later,
+      },
+    ];
+    const rest = {
+      ...REST,
+      checks: JSON.stringify({ name: 'Verdict', conclusion: 'failure', started_at: AT }),
+      statuses: JSON.stringify({ context: 'review/verdict', state: 'success', created_at: later }),
+    };
+    const graph = graphPullOf(graphAnswer(graphRow(contextsOf(nodes))), NO_TRUSTED_LOGINS);
+    const pull = await settled(restPull(context(runOf(undefined, rest).run))(9));
+    expect(graph?.checks.map((check) => check.at)).toStrictEqual([AT, later]);
+    expect(typeof pull === 'string' ? pull : pull.checks.map((check) => check.at)).toStrictEqual([
+      AT,
+      later,
+    ]);
+    expect(pullQuery(9)).toContain('detailsUrl url startedAt');
+    expect(pullQuery(9)).toContain('targetUrl createdAt');
+  });
+
+  it('[GQP-12] [regression]a check run and a commit status keep their source, the same through GraphQL and REST, also when each has the name of the other (valid)', async () => {
+    const nodes = [
+      {
+        __typename: 'CheckRun',
+        name: 'review/verdict',
+        conclusion: 'SUCCESS',
+        status: 'COMPLETED',
+      },
+      { __typename: 'StatusContext', context: 'Verdict', state: 'FAILURE' },
+    ];
+    const rest = {
+      ...REST,
+      checks: JSON.stringify({ name: 'review/verdict', conclusion: 'success' }),
+      statuses: JSON.stringify({ context: 'Verdict', state: 'failure' }),
+    };
+    const wanted = [
+      ['review/verdict', 'job'],
+      ['Verdict', 'status'],
+    ];
+    const graph = graphPullOf(graphAnswer(graphRow(contextsOf(nodes))), NO_TRUSTED_LOGINS);
+    const pull = await settled(restPull(context(runOf(undefined, rest).run))(9));
+    expect(graph?.checks.map((check) => [check.name, check.source])).toStrictEqual(wanted);
+    expect(
+      typeof pull === 'string' ? pull : pull.checks.map((check) => [check.name, check.source]),
+    ).toStrictEqual(wanted);
   });
 });

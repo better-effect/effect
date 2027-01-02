@@ -85,7 +85,7 @@ A request-id counter, a map of pending callbacks and a restart loop: every worke
 
 ### Recipe: browser database as two deps
 
-```ts
+```ts reference
 import { Kysely } from 'kysely';
 import { SQLocalKysely } from 'sqlocal/kysely';
 import { NamedError, airlock, op } from '@better-effect/core';

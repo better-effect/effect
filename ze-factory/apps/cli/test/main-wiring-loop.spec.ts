@@ -1,10 +1,14 @@
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { err, fakeClock, ok, run } from '@better-effect/kernel';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import { DEFAULT_TUNING, gitExtrasOf } from '@better-effect/zf-model';
 import { PricingError } from '@better-effect/zf-pricing';
 import { fakeExec, fakeTracker, sampleConfig, samplePlan } from '@better-effect/zf-testkit';
-import { dailyChecksFor, gitMakerOf, retentionOf } from '../src/main-wiring.ts';
+import { gitMakerOf } from '../src/git-wiring.ts';
+import { dailyChecksFor, retentionOf } from '../src/main-wiring.ts';
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
 const SHA = 'a'.repeat(40);
@@ -129,5 +133,36 @@ describe('main wiring of the loop: unit tests generated from this BDD descriptio
     if (result.kind !== 'ok') return;
     expect(result.value.harnessVersions).toStrictEqual({});
     expect(result.value.login).toBe('octo');
+  });
+
+  it('[ZFC-5282-1] the daily checks look at the telemetry folder that the environment names, and at none without an environment (valid)', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'wiring-telemetry-spec.'));
+    try {
+      const file = path.join(folder, 'logs-2026-10-01T10-00-00.000-size.jsonl');
+      writeFileSync(file, 'x');
+      utimesSync(file, new Date(0), new Date(0));
+      const filesWith = async (env?: Readonly<Record<string, string>>) => {
+        const checks = dailyChecksFor({
+          plan: samplePlan(),
+          plugins: [],
+          prices: { file: '/x/none.json', read: () => err(new PricingError({ message: 'none' })) },
+          now: () => NOW,
+          exec: fakeExec([]),
+          tracker: (repository: string) =>
+            fakeTracker({ repository, login: 'octo' }, fakeClock({ now: NOW })),
+          ...(env === undefined ? {} : { env }),
+        });
+        const result = await run(checks());
+        return result.kind === 'ok' ? result.value.telemetryFiles : result.kind;
+      };
+      expect(await filesWith({ BE_OTEL_HOME: folder })).toMatchObject({
+        folder,
+        files: 1,
+        removed: 0,
+      });
+      expect(await filesWith()).toBeUndefined();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

@@ -128,13 +128,11 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-04] maxWorkers is no tuning key: a config that still holds it decodes, whatever its value, and the config has no such field (valid)', () => {
+  it('[AD-CFT-04] maxWorkers is no tuning key: a config that still holds it is refused, whatever its value (invalid)', () => {
     expect(TUNING_KEYS).not.toContain('maxWorkers');
-    expect(problemOf({ maxWorkers: 0 })).toBeUndefined();
-    expect(problemOf({ maxWorkers: 500 })).toBeUndefined();
-    expect(problemOf({ maxWorkers: '9' })).toBeUndefined();
-    const found = decodeConfig(JSON.stringify({ ...sampleConfig(), maxWorkers: 9 }));
-    expect(found.kind === 'ok' ? Object.keys(found.value) : []).not.toContain('maxWorkers');
+    for (const maxWorkers of [0, 500, '9']) {
+      expect(problemOf({ maxWorkers })).toBe(invalidText('maxWorkers (an unknown key)'));
+    }
   });
 
   it('[AD-CFT-05] breakers that is not a record is refused by name (invalid)', () => {

@@ -108,9 +108,14 @@ function runnerOf(world: World, name: string, slots: number, tuning: Tuning): Ru
 
 async function driven<A>(clock: FakeClock, work: Promise<A>): Promise<A> {
   const state = { done: false };
-  const ended = work.finally(() => {
-    state.done = true;
-  });
+  const watchWork = async (): Promise<A> => {
+    try {
+      return await work;
+    } finally {
+      state.done = true;
+    }
+  };
+  const ended = watchWork();
   while (!state.done) await clock.advance(STEP_MS);
   return ended;
 }

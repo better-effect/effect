@@ -1,11 +1,12 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isBoolean, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { attempt, isUnsent, RUN_FILES, withBudget } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import type { EndedFacts } from './finish-ended.ts';
+import { endCommit, traceComment } from './wip-end.ts';
 import { keepUnposted, tracePostedEvent } from './finish-post.ts';
 import type { PostDeps } from './finish-post.ts';
 import {
@@ -63,9 +64,8 @@ function factsIn(value: unknown): EndedFacts | undefined {
 }
 
 export function parseTailRecord(text: string): TailRecord | undefined {
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const row = parsed.value;
+  const row = recordOfJSON(text);
+  if (row === undefined) return undefined;
   const facts = factsIn(row['facts']);
   const made = row['made'];
   const noWrite = row['noWrite'];
@@ -128,12 +128,15 @@ function postPending(d: PostDeps, at: TailAt, record: TailRecord): Op<string> {
   return op('tail-recover-post')(async (ctx) => {
     const text = await ctx.use(pendingText(d, at.runDir));
     if (text === undefined || !isTraceOf(text, at.runId)) return ctx.use(refused(d, at, 'text'));
-    const { issue } = record.facts;
+    const { issue, state, outcome } = record.facts;
     const marks = await ctx.use(marksOf(d, issue, at.runId, !record.noWrite));
     if (marks.kind === 'unreadable') return 'unreadable';
     if (marks.trace) return 'present';
     if (!marks.claim) return ctx.use(refused(d, at, 'no-claim'));
-    const posted = await ctx.use(attempt(d.tracker.postComment(issue, text)));
+    const ask = { ...at, issue, state, outcome, text };
+    const end = await ctx.use(endCommit(d, ask));
+    const body = traceComment(ask, end, text);
+    const posted = await ctx.use(attempt(d.tracker.postComment(issue, body)));
     if (posted.kind === 'ok') return 'posted';
     await ctx.use(keepUnposted(d, at, posted.error.class, text));
     return isUnsent(posted.error) ? 'owed' : 'kept';

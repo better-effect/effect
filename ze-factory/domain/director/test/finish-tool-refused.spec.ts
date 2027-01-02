@@ -5,7 +5,7 @@ import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-benc
 import type { FinishSeed } from '../src/testkit/finish-bench.ts';
 
 const CAUSE =
-  'gate-tool-fault: clean-room: refused the command line of the agent-director (unknown option: --size)';
+  'gate-tool-fault: clean-room: refused the command line of the agent-director (CleanRoomUsageError: unknown option: --size)';
 
 function seedOf(stderr: string): FinishSeed {
   return {
@@ -21,7 +21,7 @@ function seedOf(stderr: string): FinishSeed {
 
 describe('a gate tool that refuses the command line: unit tests generated from this BDD description: Given a push whose clean-room tool refuses the command line of the agent-director, When the gate ends, Then the run fails with a cause of the agent-director, the model gets no follow-up and no round, and the failure counts for the agent-director only', () => {
   it('[FTR-01] a refusal of the clean-room tool ends the run as failed with a cause of the agent-director, with no follow-up and no gate round (valid)', async () => {
-    const seed = seedOf('unknown option: --size');
+    const seed = seedOf('CleanRoomUsageError: unknown option: --size');
     const bench = finishBench(seed);
     await prepareFiles(bench, seed, {});
     const end = await runFinish(bench);

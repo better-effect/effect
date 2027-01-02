@@ -8,8 +8,8 @@ import { bodySigOf } from '../src/effect-normalize.ts';
 import { gather } from '../src/effect-gather.ts';
 import type { Gathered } from '../src/effect-gather.ts';
 import { demandedRow, wantedOn } from '../src/effect-resolve.ts';
-import { tableOf } from '../src/transitions.ts';
-import type { RowRule } from '../src/transitions.ts';
+import { tableOf } from '@better-effect/zf-process-rules';
+import type { RowRule } from '@better-effect/zf-process-rules';
 import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
 import {
@@ -111,7 +111,7 @@ const readyEffect: ResultEffect = {
   bodyFile: 'bodies/ready.md',
 };
 
-describe('effect resolve: unit tests generated from this BDD description: Given a result whose effect names a wrong target, a wrong row or a marker field that the director computes, When the director applies the result, Then it writes on the one right target, uses the one row that the table demands for the same from and to, writes the normalized body, signs what the model wrote and refuses what it cannot decide', () => {
+describe('the target and the row of an effect', () => {
   it('[RSV-01] a none comment that names the pr is written on the issue (valid)', async () => {
     const bench = seedBench({
       state: 'plan',

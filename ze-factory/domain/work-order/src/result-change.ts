@@ -1,9 +1,18 @@
+import { createHash } from 'node:crypto';
 import type { EffectKind, ResultFile, WorkState } from '@better-effect/zf-model';
+
+export interface SettledChange {
+  readonly settledBase?: string | undefined;
+  readonly settledDigest?: string | undefined;
+}
 
 interface ChangeProblem {
   readonly path: string;
   readonly message: string;
 }
+
+const FORMATTER_LINE = 'Formatter-only: true';
+const RENAME_KEY = 'Rename-only: ';
 
 export const CHANGE_HANDOFF_KINDS: readonly EffectKind[] = Object.freeze([
   'push',
@@ -21,15 +30,30 @@ export function isChangeHandoff(result: ResultFile): boolean {
   return result.change !== undefined && result.outcome === 'handed-off';
 }
 
+export function changeDigest(change: NonNullable<ResultFile['change']>): string {
+  const { base, message, patch = null, remove = [], trailers = [] } = change;
+  const parts = [base, message, patch, remove];
+  return createHash('sha256')
+    .update(JSON.stringify(trailers.length === 0 ? parts : [...parts, trailers]))
+    .digest('hex');
+}
+
+export function isSettledHandoff(result: ResultFile, settled: SettledChange): boolean {
+  const { change } = result;
+  if (change === undefined || !isChangeHandoff(result)) return false;
+  const { settledBase, settledDigest } = settled;
+  const plain = (change.trailers?.length ?? 0) === 0;
+  return (plain && change.base === settledBase) || changeDigest(change) === settledDigest;
+}
+
 export function changeScopeProblems(
   result: ResultFile,
-  ctx: {
+  ctx: SettledChange & {
     readonly done: readonly unknown[];
     readonly state: WorkState;
-    readonly settledBase?: string | undefined;
   },
 ): readonly ChangeProblem[] {
-  const settled = isChangeHandoff(result) && result.change?.base === ctx.settledBase;
+  const settled = isSettledHandoff(result, ctx);
   const late = ctx.done.length > 0 && !settled;
   return result.change && (late || !['green', 'red'].includes(ctx.state))
     ? [
@@ -79,8 +103,30 @@ export function changeShapeProblems(
       ];
 }
 
-export function changeBodyProblems(result: ResultFile): readonly ChangeProblem[] {
-  return result.change?.patch === ''
+function trailerProblems(trailers: readonly string[]): readonly ChangeProblem[] {
+  const formatter = trailers[0] === FORMATTER_LINE;
+  const seen = new Set<string>();
+  const index = trailers.findIndex((line, at) => {
+    if (formatter) return at > 0;
+    if (line === FORMATTER_LINE) return true;
+    const [from = '', to] = line.slice(RENAME_KEY.length).split(' -> ');
+    const bad = from === to || seen.has(from);
+    seen.add(from);
+    return bad;
+  });
+  return index === -1
+    ? []
+    : [
+        {
+          path: `/change/trailers/${String(index)}`,
+          message:
+            'Send one rename line per distinct old name, each with a new name that differs, or the formatter line alone.',
+        },
+      ];
+}
+
+function patchProblems(patch: string | undefined): readonly ChangeProblem[] {
+  return patch === ''
     ? [
         {
           path: '/change/patch',
@@ -89,4 +135,9 @@ export function changeBodyProblems(result: ResultFile): readonly ChangeProblem[]
         },
       ]
     : [];
+}
+
+export function changeBodyProblems(result: ResultFile): readonly ChangeProblem[] {
+  const { change } = result;
+  return [...trailerProblems(change?.trailers ?? []), ...patchProblems(change?.patch)];
 }

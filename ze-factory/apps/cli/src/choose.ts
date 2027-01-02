@@ -1,12 +1,12 @@
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { mapError } from '@better-effect/core';
-import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON, parseJson } from '@better-effect/tools-io';
 import { SETUP_FIX, answerFailure, ask, choiceParser, isEndedInput } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
-import { decodeJobLines } from './choose-jobs.ts';
+import { codeLinesOf, decodeJobLines } from './choose-jobs.ts';
+import type { JobPlugin } from '@better-effect/zf-job-contract';
 import { ALL_STAGES, askStages } from './choose-stages.ts';
 import type { CheckFailed, StateError, Answer, AnswerLine, JobLine } from '@better-effect/zf-model';
 import {
@@ -16,20 +16,10 @@ import {
   WORK_STATE_NAMES,
   answerProblems,
   isAnswer,
+  isJobName,
 } from '@better-effect/zf-model';
 import type { Prompter } from '@better-effect/zf-ports';
 import { offeredModel } from '@better-effect/zf-eligibility';
-
-export { ANSWER_CHECK, MAX_WRONG_ANSWERS, SETUP_FIX } from './ask-kit.ts';
-export type { AskDeps } from './ask-kit.ts';
-export {
-  JOB_VENDOR_SAY,
-  askJobs,
-  decodeJobLines,
-  jobChoiceOf,
-  mergeJobLines,
-  vendorClash,
-} from './choose-jobs.ts';
 
 export const MACHINE_LENGTH = 16;
 export const HASH_LENGTH = 4;
@@ -38,14 +28,6 @@ const FNV_PRIME = 0x01_00_01_93;
 export const DEFAULT_MACHINE = 'machine';
 export const PREFIX_QUESTION =
   'Prefix of your slots ([a-z][a-z0-9]{0,15}). Choose a prefix that no slot of your other session tool uses on this machine:';
-
-export {
-  ALL_STAGES,
-  STAGES_QUESTION,
-  STAGE_OPTION_LINES,
-  askStages,
-  stagesParser,
-} from './choose-stages.ts';
 
 export interface AskInput {
   readonly setup: boolean;
@@ -57,10 +39,13 @@ const WHOLE_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 const YES: readonly string[] = Object.freeze(['y', 'yes']);
 const NO: readonly string[] = Object.freeze(['n', 'no']);
 
-export function decodeAnswer(text: string): OpResult<Answer, CheckFailed> {
+export function decodeAnswer(
+  text: string,
+  plugins?: readonly JobPlugin[],
+): OpResult<Answer, CheckFailed> {
   const parsed = parseJson(text);
   if (parsed.kind !== 'ok') return err(answerFailure('answer.json is not JSON', SETUP_FIX));
-  if (isAnswer(parsed.value)) return ok(parsed.value);
+  if (isAnswer(parsed.value)) return ok(codeLinesOf(parsed.value, plugins));
   return err(
     answerFailure(
       `answer.json is not valid: ${answerProblems(parsed.value).join('; ')}`,
@@ -268,10 +253,7 @@ function questions(
 
 function savedJobsOf(text: string | undefined, saved: Answer | undefined): readonly JobLine[] {
   if (saved !== undefined) return saved.jobs;
-  const parsed = text === undefined ? undefined : parseJson(text);
-  return parsed?.kind === 'ok' && isRecord(parsed.value)
-    ? decodeJobLines(parsed.value['jobs'])
-    : [];
+  return decodeJobLines(recordOfJSON(text ?? '')?.['jobs'], isJobName);
 }
 
 function refusalOf(

@@ -55,13 +55,13 @@ function exportedTypeNames(url: URL): readonly string[] {
 
 describe('erased op aliases', () => {
   it('[regression] the detector finds Op<unknown, unknown, unknown> as a runnable spelling', () => {
-    expect(spellingsOf('export type A = Op<unknown, unknown, unknown>;\n')).toEqual([
+    expect(spellingsOf('export type A = Op<unknown, unknown, unknown>;\n')).toStrictEqual([
       { file: SAMPLE_FILE, line: 1, shape: 'runnable' },
     ]);
   });
 
   it('[regression] the detector finds Op<unknown, unknown, never> as a holding spelling', () => {
-    expect(spellingsOf('export type A = Op<unknown, unknown, never>;\n')).toEqual([
+    expect(spellingsOf('export type A = Op<unknown, unknown, never>;\n')).toStrictEqual([
       { file: SAMPLE_FILE, line: 1, shape: 'holding' },
     ]);
   });
@@ -74,7 +74,7 @@ describe('erased op aliases', () => {
       'export type D = Op<unknown, unknown>;',
       'export type E = Other<unknown, unknown, unknown>;',
     ].join('\n');
-    expect(spellingsOf(text)).toEqual([]);
+    expect(spellingsOf(text)).toStrictEqual([]);
   });
 
   it('[regression] the detector ignores a string and a comment that spell an op', () => {
@@ -84,7 +84,7 @@ describe('erased op aliases', () => {
       '/** Op<unknown, unknown, unknown> */',
       'export const other = 1;',
     ].join('\n');
-    expect(spellingsOf(text)).toEqual([]);
+    expect(spellingsOf(text)).toStrictEqual([]);
   });
 
   it('[regression] the detector reports the line of the spelling', () => {
@@ -94,7 +94,7 @@ describe('erased op aliases', () => {
       'export function f(op: Op<unknown, unknown, never>): void {}',
       'export const g = (op: Op<unknown, unknown, unknown>): void => {};',
     ].join('\n');
-    expect(spellingsOf(text)).toEqual([
+    expect(spellingsOf(text)).toStrictEqual([
       { file: SAMPLE_FILE, line: 3, shape: 'holding' },
       { file: SAMPLE_FILE, line: 4, shape: 'runnable' },
     ]);
@@ -106,7 +106,7 @@ describe('erased op aliases', () => {
       'export type RunnableOp = Op<unknown, unknown, unknown>;',
       'export type Mine = Op<unknown, unknown, never>;',
     ].join('\n');
-    expect(erasedOpSpellingsOf(ALIAS_FILE, text)).toEqual([
+    expect(erasedOpSpellingsOf(ALIAS_FILE, text)).toStrictEqual([
       { file: ALIAS_FILE, line: 3, shape: 'holding' },
     ]);
   });
@@ -116,7 +116,7 @@ describe('erased op aliases', () => {
       'export type AnyOp = Op<unknown, unknown, never>;',
       'export type RunnableOp = Op<unknown, unknown, unknown>;',
     ].join('\n');
-    expect(spellingsOf(text)).toEqual([
+    expect(spellingsOf(text)).toStrictEqual([
       { file: SAMPLE_FILE, line: 1, shape: 'holding' },
       { file: SAMPLE_FILE, line: 2, shape: 'runnable' },
     ]);
@@ -129,7 +129,7 @@ describe('erased op aliases', () => {
       '  type RunnableOp = Op<unknown, unknown, unknown>;',
       '}',
     ].join('\n');
-    expect(erasedOpSpellingsOf(ALIAS_FILE, text)).toEqual([
+    expect(erasedOpSpellingsOf(ALIAS_FILE, text)).toStrictEqual([
       { file: ALIAS_FILE, line: 1, shape: 'runnable' },
       { file: ALIAS_FILE, line: 3, shape: 'runnable' },
     ]);
@@ -142,17 +142,17 @@ describe('erased op aliases', () => {
     ];
     expect(sources.length).toBeGreaterThan(0);
     const spellings = sources.flatMap(({ file, text }) => erasedOpSpellingsOf(file, text));
-    expect(spellings.map(({ file, line, shape }) => `${file}:${String(line)} ${shape}`)).toEqual(
-      [],
-    );
+    expect(
+      spellings.map(({ file, line, shape }) => `${file}:${String(line)} ${shape}`),
+    ).toStrictEqual([]);
   });
 
   it('[regression] types.ts declares AnyOp and RunnableOp once each, with their shapes', () => {
     const types = typesFile();
     const [anyOp, ...extraAny] = aliasesNamed(types, 'AnyOp');
     const [runnable, ...extraRunnable] = aliasesNamed(types, 'RunnableOp');
-    expect(extraAny).toEqual([]);
-    expect(extraRunnable).toEqual([]);
+    expect(extraAny).toStrictEqual([]);
+    expect(extraRunnable).toStrictEqual([]);
     expect(anyOp?.type.getText(types)).toBe('Op<unknown, unknown, never>');
     expect(runnable?.type.getText(types)).toBe('Op<unknown, unknown, unknown>');
   });
@@ -175,7 +175,7 @@ describe('erased op aliases', () => {
 
   it('[new] internal/join.ts imports Work and does not declare it', () => {
     const join = sourceFileOf(new URL('internal/join.ts', KERNEL_SRC));
-    expect(aliasesNamed(join, 'Work')).toEqual([]);
+    expect(aliasesNamed(join, 'Work')).toStrictEqual([]);
     const importedFromTypes = join.statements.flatMap((statement) => {
       if (!ts.isImportDeclaration(statement)) return [];
       if (!ts.isStringLiteral(statement.moduleSpecifier)) return [];
@@ -204,6 +204,6 @@ describe('erased op aliases', () => {
         ? [statement.moduleSpecifier.text]
         : [];
     });
-    expect(sources).toEqual(['../types.ts']);
+    expect(sources).toStrictEqual(['../types.ts']);
   });
 });

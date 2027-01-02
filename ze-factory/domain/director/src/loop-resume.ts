@@ -1,4 +1,5 @@
 import { op, settle } from '@better-effect/kernel';
+import { onAborted } from '@better-effect/kernel/internal';
 import type { Op, Result, Scope } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
@@ -45,31 +46,30 @@ function isDue(asked: Asked, memory: LoopMemory): asked is Asked & { signal: Sto
 
 function stopReader(context: LoopContext, memory: LoopMemory, asked: Asked): Op<void> {
   return op('resume-stop-reader')(async (task) => {
-    const closed = new Promise<void>((resolve) => {
-      task.signal.addEventListener(
-        'abort',
-        () => {
-          resolve();
-        },
-        { once: true },
-      );
+    const closed = Promise.withResolvers<undefined>();
+    const detach = onAborted(task.signal, () => {
+      closed.resolve(undefined);
     });
-    let seen = countOf(context.deps);
-    while (!task.signal.aborted && asked.signal === undefined) {
-      const arrival = context.deps.signals.arrival();
-      const found = await task.use(resumeAsked(context, memory));
-      if (found !== undefined) {
-        asked.signal = found;
-        asked.wake();
-        return;
+    try {
+      let seen = countOf(context.deps);
+      while (!task.signal.aborted && asked.signal === undefined) {
+        const arrival = context.deps.signals.arrival();
+        const found = await task.use(resumeAsked(context, memory));
+        if (found !== undefined) {
+          asked.signal = found;
+          asked.wake();
+          return;
+        }
+        await Promise.race([arrival, closed.promise]);
+        const count = countOf(context.deps);
+        if (count > seen) {
+          context.deps.log.event({ event: 'signal-arrived', detail: { count } });
+          wakeTick(memory);
+        }
+        seen = count;
       }
-      await Promise.race([arrival, closed]);
-      const count = countOf(context.deps);
-      if (count > seen) {
-        context.deps.log.event({ event: 'signal-arrived', detail: { count } });
-        wakeTick(memory);
-      }
-      seen = count;
+    } finally {
+      detach();
     }
   });
 }
@@ -91,15 +91,19 @@ export function watchResume(
           reader.abort('end');
         };
       }
-      asked.signal ??= await task.use(resumeAsked(context, memory));
+      if (asked.signal === undefined) {
+        const found = await task.use(resumeAsked(context, memory));
+        asked.signal ??= found;
+      }
       if (asked.signal !== undefined) {
         return task.use(settle(resumeEnd(context, memory, asked.signal)));
       }
-      const woken = new Promise<void>((resolve) => {
-        asked.wake = resolve;
-      });
+      const woken = Promise.withResolvers<undefined>();
+      asked.wake = () => {
+        woken.resolve(undefined);
+      };
       const running = scope.spawn(settle(tick));
-      await Promise.race([running.done, woken]);
+      await Promise.race([running.done, woken.promise]);
       if (isDue(asked, memory)) {
         running.abort('stop resume');
         return task.use(settle(resumeEnd(context, memory, asked.signal)));

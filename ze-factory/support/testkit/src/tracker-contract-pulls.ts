@@ -157,6 +157,20 @@ export function queueContract(): readonly ContractCase<MergeQueuePort>[] {
         ),
     },
     {
+      id: 'ADTK-5264-1',
+      title: 'mergeGroupRuns of a known time answers a list of runs',
+      kind: 'valid',
+      run: async ({ port }) =>
+        same(Array.isArray(await valueOfOp(port.mergeGroupRuns('2026-12-18T10:00:00Z'))), true),
+    },
+    {
+      id: 'ADTK-5264-2',
+      title: 'mergeGroupRuns of a text that is no time fails with a TrackerError',
+      kind: 'invalid',
+      run: async ({ port }) =>
+        same(await failureOfOp(port.mergeGroupRuns('no time')), 'tracker-error'),
+    },
+    {
       id: 'ADTK-42',
       title: 'queuePull of a known pull completes',
       kind: 'valid',

@@ -9,3 +9,4 @@ export type { SetupOrder } from './setup-otel.ts';
 export { t3Observed, t3TargetFor, t3Want } from './setup-t3.ts';
 export { pathsOf } from './setup-context.ts';
 export type { Setup } from './setup-context.ts';
+export { TELEMETRY_OLD_DAYS, telemetryFilesOf } from './telemetry-files.ts';

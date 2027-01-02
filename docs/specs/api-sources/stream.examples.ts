@@ -9,7 +9,7 @@ import { decode, ParseError } from "./schema.js";
 import { channel } from "./sync.js";
 import type { Channel } from "./sync.js";
 import { withSpan } from "./otel.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import {
   map, filter, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
 } from "./stream.js";
@@ -103,11 +103,11 @@ export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: A
           await use(forEach(events, async (e) => {
             let ch = groups.get(e.user);
             if (ch === undefined) {
-              const fresh = channel<Ev>({ capacity: 16 });
+              const fresh = channel<Ev>(16);
               groups.set(e.user, (ch = fresh));
               group.spawn(op("fresh")(async () => { try { await handle(e.user, fresh); } finally { fresh.close(); } }));
             }
-            await ch.send(e, signal); // false once that group's consumer has stopped: the item is dropped
+            await ch.send(e, { signal }); // false once that group's consumer has stopped: the item is dropped
           }));
         } finally {
           for (const ch of groups.values()) ch.close();

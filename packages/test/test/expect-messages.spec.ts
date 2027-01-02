@@ -15,63 +15,67 @@ function succeeded<A>(value: A): Result<A, Missing> {
   return { kind: 'ok', value };
 }
 
-function messageOf(thrown: unknown): unknown {
+function assertionMessageOf(thrown: unknown): unknown {
   return thrown instanceof Error ? thrown.message : thrown;
 }
 
 describe('test/expect-messages', () => {
   it('[regression] a defect string and an Error defect keep their plain text', async () => {
-    expect(messageOf(await thrownBy(() => assertOk({ kind: 'defect', defect: 'plain' })))).toBe(
-      'defect: plain',
-    );
     expect(
-      messageOf(await thrownBy(() => assertOk({ kind: 'defect', defect: new Error('kaboom') }))),
+      assertionMessageOf(await thrownBy(() => assertOk({ kind: 'defect', defect: 'plain' }))),
+    ).toBe('defect: plain');
+    expect(
+      assertionMessageOf(
+        await thrownBy(() => assertOk({ kind: 'defect', defect: new Error('kaboom') })),
+      ),
     ).toBe('defect: kaboom');
   });
 
   it('[regression] an aborted reason is named after the word aborted', async () => {
     const outcome: Result<never, never> = { kind: 'aborted', reason: 'stop' };
-    expect(messageOf(await thrownBy(() => assertOk(outcome)))).toBe('aborted: stop');
+    expect(assertionMessageOf(await thrownBy(() => assertOk(outcome)))).toBe('aborted: stop');
   });
 
   it('[regression] assertFailure on an ok outcome shows the value as JSON', async () => {
-    expect(messageOf(await thrownBy(() => assertFailure(succeeded(1), 'Missing')))).toBe(
+    expect(assertionMessageOf(await thrownBy(() => assertFailure(succeeded(1), 'Missing')))).toBe(
       'expected a failure but the outcome is ok with value 1',
     );
-    expect(messageOf(await thrownBy(() => assertFailure(succeeded({ n: 1 }), 'Missing')))).toBe(
-      'expected a failure but the outcome is ok with value {"n":1}',
-    );
-    expect(messageOf(await thrownBy(() => assertFailure(succeeded(undefined), 'Missing')))).toBe(
-      'expected a failure but the outcome is ok with value undefined',
-    );
+    expect(
+      assertionMessageOf(await thrownBy(() => assertFailure(succeeded({ n: 1 }), 'Missing'))),
+    ).toBe('expected a failure but the outcome is ok with value {"n":1}');
+    expect(
+      assertionMessageOf(await thrownBy(() => assertFailure(succeeded(undefined), 'Missing'))),
+    ).toBe('expected a failure but the outcome is ok with value undefined');
   });
 
   it('[regression] a failure of another tag names both tags', async () => {
-    expect(messageOf(await thrownBy(() => assertFailure(failed(new Occupied()), 'Missing')))).toBe(
-      'expected failure Missing but got Occupied',
-    );
+    expect(
+      assertionMessageOf(await thrownBy(() => assertFailure(failed(new Occupied()), 'Missing'))),
+    ).toBe('expected failure Missing but got Occupied');
   });
 
   it('[regression] a failure with no tag shows what it is', async () => {
-    expect(messageOf(await thrownBy(() => assertFailure(failed('plain'), 'Missing')))).toBe(
-      'failure has no tag (expected Missing): plain',
-    );
-    expect(messageOf(await thrownBy(() => assertFailure(failed(null), 'Missing')))).toBe(
+    expect(
+      assertionMessageOf(await thrownBy(() => assertFailure(failed('plain'), 'Missing'))),
+    ).toBe('failure has no tag (expected Missing): plain');
+    expect(assertionMessageOf(await thrownBy(() => assertFailure(failed(null), 'Missing')))).toBe(
       'failure has no tag (expected Missing): null',
     );
-    expect(messageOf(await thrownBy(() => assertOk(failed({ code: 7 }))))).toBe('{"code":7}');
+    expect(assertionMessageOf(await thrownBy(() => assertOk(failed({ code: 7 }))))).toBe(
+      '{"code":7}',
+    );
   });
 
   it('[regression] a shared object that is not a cycle prints in full each time', async () => {
     const shared = { n: 1 };
     const outcome = succeeded({ a: shared, b: shared });
-    expect(messageOf(await thrownBy(() => assertFailure(outcome, 'Missing')))).toBe(
+    expect(assertionMessageOf(await thrownBy(() => assertFailure(outcome, 'Missing')))).toBe(
       'expected a failure but the outcome is ok with value {"a":{"n":1},"b":{"n":1}}',
     );
   });
 
   it('[regression] a bare bigint prints as its digits', async () => {
-    expect(messageOf(await thrownBy(() => assertFailure(succeeded(10n), 'Missing')))).toBe(
+    expect(assertionMessageOf(await thrownBy(() => assertFailure(succeeded(10n), 'Missing')))).toBe(
       'expected a failure but the outcome is ok with value 10',
     );
   });
@@ -94,20 +98,20 @@ describe('test/expect-messages', () => {
     loop.self = loop;
     const thrown = await thrownBy(() => assertOk({ kind: 'defect', defect: loop }));
     expect(thrown instanceof Error && thrown.name).toBe('AssertionError');
-    expect(messageOf(thrown)).toBe('defect: {"self":"[Circular]"}');
+    expect(assertionMessageOf(thrown)).toBe('defect: {"self":"[Circular]"}');
     expect(thrown instanceof Error && thrown.cause).toBe(loop);
     const inner: { b?: unknown } = {};
     const outer = { b: inner };
     inner.b = outer;
-    expect(messageOf(await thrownBy(() => assertFailure(succeeded(outer), 'Missing')))).toBe(
-      'expected a failure but the outcome is ok with value {"b":{"b":"[Circular]"}}',
-    );
+    expect(
+      assertionMessageOf(await thrownBy(() => assertFailure(succeeded(outer), 'Missing'))),
+    ).toBe('expected a failure but the outcome is ok with value {"b":{"b":"[Circular]"}}');
   });
 
   it('[new] a nested bigint prints as a string instead of ending the assertion', async () => {
-    expect(messageOf(await thrownBy(() => assertFailure(succeeded({ n: 10n }), 'Missing')))).toBe(
-      'expected a failure but the outcome is ok with value {"n":"10"}',
-    );
+    expect(
+      assertionMessageOf(await thrownBy(() => assertFailure(succeeded({ n: 10n }), 'Missing'))),
+    ).toBe('expected a failure but the outcome is ok with value {"n":"10"}');
   });
 
   it('[new] a failure whose name getter throws surfaces that throw, not an assertion error', async () => {

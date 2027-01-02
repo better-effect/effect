@@ -218,7 +218,7 @@ Thirty utility types to recover, from a tool value, the things you wrote down wh
 
 Type-checked against `ai@7.0.184`. The cast is internal: the SDK's `Tool` type is conditional on the output type, which a generic helper cannot resolve.
 
-```ts
+```ts reference
 import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { FlexibleSchema, Tool } from 'ai';

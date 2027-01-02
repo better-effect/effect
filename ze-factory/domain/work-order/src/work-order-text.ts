@@ -274,6 +274,7 @@ function changeLines(order: WorkOrder): readonly string[] {
   if (base === undefined) return [];
   return [
     '- `change`, with no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.',
+    '- Optional `change.trailers` is a list of up to 100 lines of at most 1000 characters each. Use one `Rename-only: oldName -> newName` per distinct old name, or just `Formatter-only: true`. Keep the subject in `message`. Omit the list for an ordinary commit.',
     CHANGE_HANDOFF_LINE,
     `- Example of a change with no hand-off: \`{"outcome":"needs-input",${order.state === 'red' ? '"expectedRedFailures":true,' : ''}"effects":[],"change":{"base":"${base}","message":"Add the parser for the plan file"}}\`. The file has the other fields too.`,
   ];

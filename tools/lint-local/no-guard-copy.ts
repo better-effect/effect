@@ -1,4 +1,7 @@
 import type { CreateOnceRule, ESTree } from '@oxlint/plugins';
+import { isRecord } from '@better-effect/kernel/guards';
+import { resultOf as erasedResultOf } from './function-shape.ts';
+import { isNode } from './module-state-syntax.ts';
 
 export const SHARED_GUARDS_MODULE = '@better-effect/kernel/guards';
 
@@ -180,6 +183,27 @@ function isErrorMessageTernary(node: ESTree.ConditionalExpression): boolean {
   );
 }
 
+function copyMessageOf(
+  fn: FunctionNode,
+  { name }: Judged,
+): 'sharedName' | 'recordShape' | undefined {
+  if (SHARED_GUARD_NAMES.includes(name) && takesUnknown(fn)) return 'sharedName';
+  return isRecordOnly(fn) ? 'recordShape' : undefined;
+}
+
+export function isGuardCopy(node: ESTree.Node): boolean {
+  if (!isFunctionNode(node)) return false;
+  const bound = boundName(node);
+  if (bound !== undefined && copyMessageOf(node, bound) !== undefined) return true;
+  const whole = isRecord(node) ? erasedResultOf(node) : undefined;
+  return (
+    isNode(whole) &&
+    whole.type === 'ConditionalExpression' &&
+    isErrorMessageTernary(whole) &&
+    !isSharedFunction(node)
+  );
+}
+
 export const noGuardCopy: CreateOnceRule = {
   meta: {
     type: 'problem',
@@ -197,11 +221,9 @@ export const noGuardCopy: CreateOnceRule = {
     function judge(fn: FunctionNode): void {
       const bound = boundName(fn);
       if (bound === undefined) return;
-      if (SHARED_GUARD_NAMES.includes(bound.name) && takesUnknown(fn)) {
-        context.report({ node: bound.node, messageId: 'sharedName', data: { name: bound.name } });
-      } else if (isRecordOnly(fn)) {
-        context.report({ node: bound.node, messageId: 'recordShape' });
-      }
+      const messageId = copyMessageOf(fn, bound);
+      if (messageId === undefined) return;
+      context.report({ node: bound.node, messageId, data: { name: bound.name } });
     }
     return {
       before(): boolean {

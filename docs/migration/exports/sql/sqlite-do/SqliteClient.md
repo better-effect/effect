@@ -63,7 +63,7 @@ A semaphore guarding a synchronous call inside a single-threaded object. Belt, b
 
 ### Recipe: a Durable Object with typed queries and typed failures
 
-```ts
+```ts reference
 import { DurableObject } from 'cloudflare:workers';
 import { NamedError, op, run } from '@better-effect/core';
 import { drizzle, type DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';

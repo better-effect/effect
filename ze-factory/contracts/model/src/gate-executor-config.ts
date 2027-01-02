@@ -12,6 +12,9 @@ export interface GateExecutorConfig {
   readonly pollSeconds: number;
   readonly readPriority?: GateReadPriority;
   readonly shareReads?: boolean;
+  readonly startNeedsJob?: boolean;
+  readonly cancelLostRuns?: boolean;
+  readonly backOffMinutes?: number;
   readonly maxLocalWaitSeconds?: number;
   readonly alwaysCi?: readonly string[];
 }

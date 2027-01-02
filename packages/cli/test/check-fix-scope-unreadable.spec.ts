@@ -1,7 +1,7 @@
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { resolveScope } from '../src/check/fix-agent-scope.ts';
+import { selectedScope } from '../src/check/fix-selected-scope.ts';
 import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 
@@ -17,11 +17,11 @@ describe('check --fix scope with a path the file system cannot read', () => {
     const dir = await makeProject({ 'src/a.ts': 'export const a = 1;\n' });
     await loopIn(dir);
 
-    const scope = await valueOfOp(resolveScope(await projectInfo(dir), realPorts, ['first']));
+    const scope = await valueOfOp(selectedScope(await projectInfo(dir), realPorts, ['first']));
 
     expect(scope).toStrictEqual({
-      ok: false,
-      line: 'check --fix: first cannot be read (ELOOP); nothing was written',
+      kind: 'failure',
+      error: 'check --fix: first cannot be read (ELOOP); nothing was written',
     });
   });
 
@@ -29,25 +29,25 @@ describe('check --fix scope with a path the file system cannot read', () => {
     const dir = await makeProject({});
     const name = 'x'.repeat(5000);
 
-    const scope = await valueOfOp(resolveScope(await projectInfo(dir), realPorts, [name]));
+    const scope = await valueOfOp(selectedScope(await projectInfo(dir), realPorts, [name]));
 
     expect(scope).toStrictEqual({
-      ok: false,
-      line: `check --fix: ${name} cannot be read (ENAMETOOLONG); nothing was written`,
+      kind: 'failure',
+      error: `check --fix: ${name} cannot be read (ENAMETOOLONG); nothing was written`,
     });
   });
 
-  it('[ACL-42] a readable file argument and a missing one keep their earlier answers [regression]', async () => {
+  it('[ACL-42] a readable file argument and a missing one keep their earlier answers', async () => {
     const dir = await makeProject({ 'src/a.ts': 'export const a = 1;\n' });
     const project = await projectInfo(dir);
 
-    expect(await valueOfOp(resolveScope(project, realPorts, ['src/a.ts']))).toStrictEqual({
-      ok: true,
-      scope: ['src/a.ts'],
+    expect(await valueOfOp(selectedScope(project, realPorts, ['src/a.ts']))).toStrictEqual({
+      kind: 'ok',
+      value: ['src/a.ts'],
     });
-    expect(await valueOfOp(resolveScope(project, realPorts, ['src/missing.ts']))).toStrictEqual({
-      ok: false,
-      line: 'check --fix: src/missing.ts does not exist; nothing was written',
+    expect(await valueOfOp(selectedScope(project, realPorts, ['src/missing.ts']))).toStrictEqual({
+      kind: 'failure',
+      error: 'check --fix: src/missing.ts does not exist; nothing was written',
     });
   });
 });

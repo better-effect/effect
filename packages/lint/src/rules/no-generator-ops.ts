@@ -6,7 +6,6 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const EFFECT_GENERATOR_MEMBERS: ReadonlySet<string> = new Set(['gen', 'fn', 'fnUntraced']);
 
@@ -17,9 +16,7 @@ export const noGeneratorOpsRule: YagniRule = Object.freeze(
       type: 'problem',
       schema: [],
       docs: { description: 'Report generator op bodies and leftover Effect generators.' },
-      messages: messagesOf('no-generator-ops'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       const core = createCoreImports(context);
       let bindings: ReadonlyMap<string, EffectBinding> = new Map();

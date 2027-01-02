@@ -89,4 +89,13 @@ describe('reload port: unit tests generated from this BDD description: Given the
       leftOut: [{ job: 'triage', reason: JOB_NOT_OFFERED }],
     });
   });
+
+  it('[AD-RLP-06] a job line with the harness code needs no price, and the line of a real harness with no price is still refused by its model (valid, invalid)', () => {
+    const later = { job: 'later-job', harness: 'code', model: 'none', everyMinutes: 10 } as const;
+    const team = sampleAnswer({ machine: 'mbp', prefix: 'mbp', lines: GOOD });
+    const textOf = (jobs: Answer['jobs']) => JSON.stringify({ ...team, login: 'octo', jobs });
+    expect(saidOf(textOf([later]))).toBe('ok');
+    const unpriced = { ...later, job: 'triage', harness: 'claude', model: 'claude-free' };
+    expect(saidOf(textOf([later, unpriced]))).toContain('claude-free');
+  });
 });

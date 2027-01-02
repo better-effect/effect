@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { op, run, yieldNow } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -37,6 +38,11 @@ import {
 } from '../src/index.ts';
 import { scanWorker } from '../src/scan-worker-path.ts';
 import type { GhRead } from '../src/index.ts';
+
+rs.mock('node:os', () => ({
+  ...rs.requireActual<object>('node:os'),
+  availableParallelism: rs.fn(() => 0),
+}));
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const MINUTE = 60_000;
@@ -167,6 +173,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
   });
 
   afterEach(() => {
+    rs.mocked(availableParallelism).mockReturnValue(0);
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -273,6 +280,17 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
     expect(together.value.usage.length).toBeGreaterThan(0);
   });
 
+  it('[WCS-5624-1] reads the no-prompt fixture without dispatching a scan to a worker', async () => {
+    const dispatch = rs.spyOn(Worker.prototype, 'postMessage');
+    try {
+      const rows = await costRows(['--runs', RUNS_NO_PROMPT]);
+      expect(rows.get('#102')?.['label']).toBe('#102');
+      expect(dispatch).not.toHaveBeenCalled();
+    } finally {
+      dispatch.mockRestore();
+    }
+  });
+
   it('[WCS-08] [regression] counts the usage of a session without a prompt line in the same row as before', async () => {
     const withoutExtra = await costRows(['--runs', RUNS_NO_PROMPT]);
     copyFileSync(
@@ -330,6 +348,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
   });
 
   it('[WCS-11] reads the files on worker threads, answers in the order of the jobs and fails only the job of a missing file', async () => {
+    rs.mocked(availableParallelism).mockReturnValue(1);
     const jobs = [
       { kind: 'logs', file: path.join(directory, 'logs.jsonl'), since: 0 },
       { kind: 'traces', file: path.join(directory, 'traces.jsonl'), since: 0 },
@@ -339,6 +358,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
     const result = await scanInThreads({ entries: OTEL_ENTRIES, worker: scanWorker() }, jobs);
     expect(result.answers).toHaveLength(jobs.length);
     expect(result.threads).toBe(Math.min(jobs.length, availableParallelism()));
+    expect(result.threads).toBe(1);
     for (const [index, job] of jobs.entries()) {
       if (job.file.endsWith('missing.jsonl')) continue;
       expect(result.answers[index]).toStrictEqual(scanFile(OTEL_ENTRIES, job));
@@ -347,6 +367,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
   });
 
   it('[WCS-12] scans a window of several files with the same usage events and the same slots as the full read', async () => {
+    rs.mocked(availableParallelism).mockReturnValue(1);
     const extra = path.join(directory, 'logs-extra.jsonl');
     copyFileSync(path.join(FIXTURES, 'logs-no-prompt.jsonl'), extra);
     utimesSync(extra, (NOW + MINUTE) / 1000, (NOW + MINUTE) / 1000);

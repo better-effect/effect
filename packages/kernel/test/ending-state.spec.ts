@@ -25,8 +25,8 @@ describe('kernel/ending-state', () => {
     const value = {};
     reportEnding(ctx, { kind: 'failure', value, errors: [] });
     const descriptorAfter = Object.getOwnPropertyDescriptor(ctx, ENDING_SINK);
-    expect(received([first, second], value)).toEqual([true, true]);
-    expect(Reflect.ownKeys(ctx)).toEqual(before);
+    expect(received([first, second], value)).toStrictEqual([true, true]);
+    expect(Reflect.ownKeys(ctx)).toStrictEqual(before);
     expect(descriptorAfter).toMatchObject({
       configurable: descriptorBefore?.configurable,
       enumerable: descriptorBefore?.enumerable,
@@ -41,7 +41,7 @@ describe('kernel/ending-state', () => {
     const second = withSink(copy);
     const value = {};
     reportEnding(copy, { kind: 'failure', value, errors: [] });
-    expect(received([first, second], value)).toEqual([false, true]);
+    expect(received([first, second], value)).toStrictEqual([false, true]);
   });
 
   it('[MW-04] a descriptor copy receives reports through its own sink', () => {
@@ -51,7 +51,7 @@ describe('kernel/ending-state', () => {
     const second = withSink(copy);
     const value = {};
     reportEnding(copy, { kind: 'failure', value, errors: [] });
-    expect(received([first, second], value)).toEqual([false, true]);
+    expect(received([first, second], value)).toStrictEqual([false, true]);
   });
 
   it('[MW-04] [regression] an object child receives reports through its own sink', () => {
@@ -61,7 +61,7 @@ describe('kernel/ending-state', () => {
     const second = withSink(child);
     const value = {};
     reportEnding(child, { kind: 'failure', value, errors: [] });
-    expect(received([first, second], value)).toEqual([false, true]);
+    expect(received([first, second], value)).toStrictEqual([false, true]);
   });
 
   it('[MW-04] [regression] a spread context without a sink still reaches its parent sink', () => {
@@ -77,7 +77,7 @@ describe('kernel/ending-state', () => {
     const ctx: RunContext = Object.freeze({});
     const sink = withSink(ctx);
     expect(sink.ctx).not.toBe(ctx);
-    expect(Reflect.ownKeys(ctx)).toEqual([]);
+    expect(Reflect.ownKeys(ctx)).toStrictEqual([]);
   });
 
   it('[MW-04] attaching through a proxy does not run its get trap', () => {
@@ -133,7 +133,7 @@ describe('kernel/ending-state', () => {
     const second = withSink(ctx);
     const value = {};
     reportEnding(ctx, { kind: 'failure', value, errors: [] });
-    expect(received([first, second], value)).toEqual([false, true]);
+    expect(received([first, second], value)).toStrictEqual([false, true]);
   });
 
   it('[MW-04] a target and its proxy do not share the target dispatcher', () => {
@@ -144,6 +144,6 @@ describe('kernel/ending-state', () => {
     const last = withSink(ctx);
     const value = {};
     reportEnding(ctx, { kind: 'failure', value, errors: [] });
-    expect(received([first, middle, last], value)).toEqual([false, false, true]);
+    expect(received([first, middle, last], value)).toStrictEqual([false, false, true]);
   });
 });

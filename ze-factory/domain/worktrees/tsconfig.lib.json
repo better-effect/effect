@@ -28,6 +28,9 @@
     },
     {
       "path": "../process-rules/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/tools/io/tsconfig.lib.json"
     }
   ]
 }

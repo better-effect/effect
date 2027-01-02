@@ -1,7 +1,7 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
-import { beatStartLine, followSweepLog, postStartLine } from '@better-effect/zf-jobs';
-import type { SweepDeps } from '@better-effect/zf-jobs';
+import { beatStartLine, followSweepLog, postStartLine } from '@better-effect/zf-team-log';
+import type { SweepDeps } from '@better-effect/zf-team-log';
 import { holdsOf } from '@better-effect/zf-state';
 import type { StartLineFields } from '@better-effect/zf-process-rules';
 import { startNotesOf } from './hold-report.ts';

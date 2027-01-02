@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isNumber, isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { parseJson, recordOfJSON } from '@better-effect/tools-io';
 import { RUN_FILES, tried } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
 
@@ -82,9 +82,9 @@ function swapOf(effects: unknown): Readonly<Record<string, unknown>> {
 type AcceptedFacts = Pick<FolderFacts, 'swapTo' | 'swapRow' | 'summary'>;
 
 export function acceptedFactsOf(text: string | undefined): AcceptedFacts {
-  const parsed = text === undefined ? undefined : parseJson(text);
-  if (parsed?.kind !== 'ok' || !isRecord(parsed.value)) return {};
-  const { effects, summary } = parsed.value;
+  const parsed = recordOfJSON(text ?? '');
+  if (parsed === undefined) return {};
+  const { effects, summary } = parsed;
   const { to, row } = swapOf(effects);
   return {
     ...(isString(to) ? { swapTo: to } : {}),

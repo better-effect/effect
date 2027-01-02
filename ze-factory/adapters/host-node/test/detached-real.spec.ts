@@ -138,6 +138,11 @@ describe('detached jobs with real processes: unit tests generated from this BDD 
         value: { code: 3, stdout: 'begun\ndone\n', stderr: 'note\n' },
       });
       expect(jobFile()).toBe('');
+      expect(next.running()).toStrictEqual([]);
+      expect(await run(next.collect(owner(), input))).toStrictEqual({
+        kind: 'ok',
+        value: undefined,
+      });
     },
     TEST_MS,
   );

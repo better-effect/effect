@@ -57,7 +57,7 @@ describe('scanDist under the path rules of Windows', () => {
   it('[HP-01] [regression] the scan builds and compares paths in the form of the host', async () => {
     const fs = windowsFs(FILES);
     const message: unknown = expect.any(String);
-    expect(await valueOfOp(scanDist(PKG, fs))).toEqual([
+    expect(await valueOfOp(scanDist(PKG, fs))).toStrictEqual([
       {
         id: 'be/no-top-level-await',
         file: 'dist/nested/late.js',
@@ -66,6 +66,6 @@ describe('scanDist under the path rules of Windows', () => {
       },
     ]);
     expect(fs.asked).toContain('\\pkg\\dist\\nested\\late.js');
-    expect(fs.asked.filter((path) => path.includes('/'))).toEqual([]);
+    expect(fs.asked.filter((path) => path.includes('/'))).toStrictEqual([]);
   });
 });

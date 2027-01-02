@@ -11,7 +11,7 @@ import { DAY_MS } from '../src/housekeeping.ts';
 import type { StartPruneInput } from '../src/wiring-leftovers.ts';
 import { newCleanupMemory, worktreeCleanupOf } from '../src/worktree-cleanup.ts';
 import type { CleanupReport } from '../src/worktree-cleanup.ts';
-import { tidyPass } from '../src/worktree-tidy.ts';
+import { recentPaths, tidyPass } from '../src/worktree-tidy.ts';
 import { done } from './support/quiet-steps.ts';
 
 const ROOT = '/main/.worktrees';
@@ -272,5 +272,17 @@ describe('worktree tidy pass: unit tests generated from this BDD description: Gi
     const slots = state.slots.map((slot) => ({ ...slot, phase: 'finishing' as const }));
     await reportOf(git, paths, { state: { ...state, slots } });
     expect(removals(git)).toStrictEqual([]);
+  });
+
+  it('[ADWT-209] recentPaths names only the young worktrees, and an age that cannot be read is not young (valid, exceptional)', async () => {
+    const many = Array.from({ length: 120 }, (_, at) => `${ROOT}/red-${String(200 + at)}`);
+    const read = recentOf();
+    const rule = {
+      ...read,
+      modifiedAt: (path: string) =>
+        path === EMPTY ? done<number | undefined>(undefined) : read.modifiedAt(path),
+    };
+    const found = await run(recentPaths(rule, [...many, EMPTY, YOUNG]));
+    expect(found.kind === 'ok' ? [...found.value] : undefined).toStrictEqual([YOUNG]);
   });
 });

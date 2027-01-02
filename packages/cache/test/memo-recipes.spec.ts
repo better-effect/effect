@@ -86,7 +86,7 @@ describe('cache/memo', () => {
     const failed = await call(m());
     expect(failed.kind).toBe('failure');
     const next = await call(m());
-    expect(next).toEqual({ kind: 'ok', value: ['item'] });
+    expect(next).toStrictEqual({ kind: 'ok', value: ['item'] });
     expect(l.loads).toHaveLength(3);
     expect(keys.every((key) => key === undefined)).toBe(true);
   });

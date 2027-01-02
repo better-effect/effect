@@ -1,6 +1,6 @@
 # RuleOptions
 
-The options of each rule that takes options.
+Rule options include `flagConcurrency` (default: `false`) and `anywhere` (default: `false`).
 
 ```dts
 export interface RuleOptions {
@@ -10,6 +10,10 @@ export interface RuleOptions {
         readonly airlockModules?: readonly string[];
     };
     'fallible-returns-result': {
+        readonly airlockDirs?: readonly string[];
+        readonly airlockModules?: readonly string[];
+    };
+    'no-generic-airlock': {
         readonly airlockDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
@@ -38,6 +42,9 @@ export interface RuleOptions {
     'no-instant-network-retry': {
         readonly networkCallees?: readonly string[];
     };
+    'no-error-reporting-fields': {
+        readonly fieldNames?: readonly string[];
+    };
     'no-duplicate-error-name': {
         readonly scope?: 'package' | 'workspace';
         readonly platformNames?: 'errors' | 'all';
@@ -58,4 +65,10 @@ export interface RuleOptions {
 
 ## Examples
 
-No examples yet.
+```ts
+import { strict as assert } from 'node:assert';
+import type { RuleOptions } from '@better-effect/lint';
+
+const options: RuleOptions['no-error-reporting-fields'] = { fieldNames: ['retryable'] };
+assert.deepEqual(options.fieldNames, ['retryable']);
+```

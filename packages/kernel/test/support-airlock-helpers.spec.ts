@@ -16,7 +16,7 @@ describe('kernel/support-airlock-helpers', () => {
   it('[new] a thenable is no promise and has only a then key', () => {
     const thenable = thenableOf(1);
     expect(thenable).not.toBeInstanceOf(Promise);
-    expect(Object.keys(thenable)).toEqual(['then']);
+    expect(Object.keys(thenable)).toStrictEqual(['then']);
   });
 
   it('[new] two awaits of the same thenable give the same value', async () => {

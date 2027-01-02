@@ -2,6 +2,7 @@ import { ok } from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isFunction, isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 
@@ -19,7 +20,6 @@ const THEN_RULE = 'promise/prefer-await-to-then';
 const PARAM_NAMES_RULE = 'promise/param-names';
 const OXLINT_FOR_EACH = 'unicorn/no-array-for-each';
 const TS_FILES: readonly string[] = ['**/*.ts'];
-const TEST_FILES: readonly string[] = ['**/test/**', '**/*.spec.ts'];
 const GLOBALS: readonly string[] = ['__dirname', '__filename', 'exports', 'module', 'require'];
 const ENTRIES: readonly Entry[] = [
   ['unicorn/no-for-each', []],
@@ -48,10 +48,7 @@ const CATCH_FIXED = [
   '',
 ].join('\n');
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isBlocksOf = (value: unknown): value is BlocksOf => typeof value === 'function';
+const isBlocksOf = (value: unknown): value is BlocksOf => isFunction(value);
 
 const asList = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {
@@ -171,13 +168,8 @@ describe('modern-way rules in the root configs', () => {
     );
   });
 
-  it('[MW-03] promise/prefer-await-to-then is off only for test files, with a reason', async () => {
-    const offs = await offSettingsOf(THEN_RULE);
-    expect(offs).toHaveLength(1);
-    expect(offs[0]?.['gate']).toBe('root');
-    expect(offs[0]?.['files']).toStrictEqual(TEST_FILES);
-    expect(typeof offs[0]?.['reason']).toBe('string');
-    expect(String(offs[0]?.['reason']).length).toBeGreaterThan(0);
+  it('[MW-2757-1] promise/prefer-await-to-then has no off setting, so test files get it too', async () => {
+    expect(await offSettingsOf(THEN_RULE)).toStrictEqual([]);
   });
 
   it('[MW-04] promise/param-names has no off setting', async () => {

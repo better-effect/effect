@@ -11,7 +11,7 @@ import {
   SAMPLE_MAIN_CLONE,
   realTables,
 } from '@better-effect/zf-testkit';
-import type { DirectorEnd } from '../../src/loop.ts';
+import type { DirectorEnd } from '../../src/loop-context.ts';
 import { runDirector } from '../../src/loop.ts';
 import type { Steps, WatchMemory, WatchOutcome } from '../../src/steps.ts';
 import { testDeps } from './context.ts';

@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { ok, op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import type { Op, Result } from '@better-effect/kernel';
-import { parseJson, readTextFile, realPath, resolveModule } from './airlocks/lint-parity-io.ts';
+import { parseJSON, readTextFile, realPath, resolveModule } from './airlocks/lint-parity-io.ts';
 import { LintParityError } from './errors.ts';
 import { PLUGIN_PREFIX, PRESET_OF } from './model.ts';
 import type { FixtureName, HostName, ParityFinding, ParityPlaces } from './model.ts';
@@ -55,7 +55,7 @@ export const oxlintRules = (
     const preset = PRESET_OF[fixture];
     const text = await readTextFile(path.join(presetsDir, `${preset}.json`));
     if (text.kind !== 'ok') return text;
-    const parsed = await parseJson(text.value, `${preset} preset`);
+    const parsed = await parseJSON(text.value, `${preset} preset`);
     if (parsed.kind !== 'ok') return parsed;
     if (!isRecord(parsed.value) || !isRecord(parsed.value['rules'])) {
       return {
@@ -128,7 +128,7 @@ export const parseRslint = (
     const out: ParityFinding[] = [];
     for (const line of stdout.split('\n')) {
       if (!line.startsWith('{')) continue;
-      const entry = await parseJson(line, 'rslint output');
+      const entry = await parseJSON(line, 'rslint output');
       if (entry.kind !== 'ok') return entry;
       if (!isRecord(entry.value) || !isRecord(entry.value['range'])) continue;
       const start = entry.value['range']['start'];
@@ -150,7 +150,7 @@ export const parseEslint = (
   cwd: string,
 ): Op<Result<readonly ParityFinding[], LintParityError>> =>
   op('parseEslint')(async (ctx) => {
-    const parsed = await parseJson(stdout, 'eslint output');
+    const parsed = await parseJSON(stdout, 'eslint output');
     if (parsed.kind !== 'ok') return parsed;
     const out: ParityFinding[] = [];
     for (const file of asArray(parsed.value)) {
@@ -182,7 +182,7 @@ export const parseOxlint = (
   cwd: string,
 ): Op<Result<readonly ParityFinding[], LintParityError>> =>
   op('parseOxlint')(async (ctx) => {
-    const parsed = await parseJson(stdout, 'oxlint output');
+    const parsed = await parseJSON(stdout, 'oxlint output');
     if (parsed.kind !== 'ok') return parsed;
     const out: ParityFinding[] = [];
     const diagnostics = isRecord(parsed.value) ? parsed.value['diagnostics'] : [];

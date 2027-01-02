@@ -5,24 +5,21 @@ import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { StateError } from '@better-effect/zf-model';
-import type { MarkerKey } from '@better-effect/zf-process-rules';
+import type { MarkerKey, Stage } from '@better-effect/zf-process-rules';
 import {
+  NO_EVIDENCE,
   allowedEffectsOf,
-  checkClose,
   checkMirror,
-  checkSequence,
-  checkSwap,
   eventMarkersOf,
   notWorkerRows,
   parseTable,
   parseTransitions,
   readTable,
-  releasePlan,
   rowRules,
   tableOf,
-} from '../src/transitions.ts';
-import { NO_EVIDENCE } from '@better-effect/zf-process-rules';
-import type { RowCheck, Stage, SwapFacts } from '../src/transitions.ts';
+} from '@better-effect/zf-process-rules';
+import { checkClose, checkSequence, checkSwap, releasePlan } from '../src/transitions.ts';
+import type { RowCheck, SwapFacts } from '../src/transitions.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const FILES = [
@@ -77,7 +74,7 @@ function realTexts(): Record<string, string> {
   return Object.fromEntries(FILES.map((file) => [file, realText(file)]));
 }
 
-describe('transitions: unit tests generated from this BDD description: Given the transition table files and the effects of a result, When a swap, a close or a whole list is checked, Then only a row that starts in the state, ends in its target, has its events and its evidence is accepted, the release order follows the row, and a table that drifts from ROW_RULES stops the start', () => {
+describe('the transitions and their table', () => {
   it('[TRN-01] parseTable on the real files gives every row', () => {
     const keys = docRows().map((row) => row.key);
     expect(keys.length).toBeGreaterThan(50);

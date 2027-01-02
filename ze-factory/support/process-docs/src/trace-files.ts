@@ -3,7 +3,7 @@ import type { SyncResult } from '@better-effect/kernel';
 import { listEntries, parseJson, readText } from '@better-effect/tools-io';
 import type { ToolIoError } from '@better-effect/tools-io';
 import path from 'node:path';
-import type { ProcessLayout } from './model.ts';
+import type { ProcessLayout } from './layout.ts';
 import { pathsIn } from './trace.ts';
 import type { Read } from './trace.ts';
 

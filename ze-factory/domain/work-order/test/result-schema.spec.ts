@@ -86,4 +86,67 @@ describe('result schema: unit tests generated from this BDD description. Given a
       0,
     );
   });
+
+  const withTrailers = (trailers: unknown): unknown => ({
+    ...sampleResult({ outcome: 'needs-input', effects: [] }),
+    change: { base: 'a'.repeat(40), message: 'Edit x', trailers },
+  });
+
+  it('[RSC-06] a change takes rename lines, the formatter line or an empty list (valid)', () => {
+    const accepted = [
+      ['Rename-only: guideUrl -> guideURL', 'Rename-only: _old1 -> $new2'],
+      ['Formatter-only: true'],
+      [],
+    ];
+    expect(accepted.map((trailers) => resultProblems(withTrailers(trailers)))).toStrictEqual([
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it('[RSC-07] [regression] a bad line or a bad list is one problem under the trailers of the change (invalid, exceptional)', () => {
+    const lines: readonly unknown[] = [
+      '',
+      'Rename-only: 1old -> next',
+      'Rename-only: old -> 2next',
+      'Rename-only: "src/a.ts" -> b',
+      'Rename-only:old -> next',
+      'Rename-only: old->next',
+      'Rename-only: old -> next and more',
+      ' Rename-only: old -> next',
+      'Co-authored-by: someone',
+      'Formatter-only: false',
+      'Formatter-only: true ',
+      'Rename-only: old -> next\r\n',
+      'Rename-only: old -> next\n',
+      'Formatter-only: true\nCo-authored-by: someone',
+      'Rename-only: old -> next\0',
+      'Rename-only: old -> next\n\nA second message',
+      null,
+      7,
+    ];
+    const lists: readonly unknown[] = [null, 'Formatter-only: true', {}];
+    const bad = [...lines.map((line) => [line]), ...lists];
+    for (const trailers of bad) {
+      expect(resultProblems(withTrailers(trailers))).toStrictEqual([
+        expect.stringMatching(/^#\/change\/trailers[/:]/u),
+      ]);
+    }
+  });
+
+  it('[RSC-08] 100 lines and 1000 characters pass, one more of either is refused (valid, invalid)', () => {
+    const head = 'Rename-only: a -> ';
+    const long = (size: number): string => `${head}${'b'.repeat(size - head.length)}`;
+    const many = (count: number): readonly string[] =>
+      Array.from({ length: count }, (_, i) => `Rename-only: old${String(i)} -> new${String(i)}`);
+    expect(resultProblems(withTrailers(many(100)))).toStrictEqual([]);
+    expect(resultProblems(withTrailers(many(101)))).toStrictEqual([
+      '#/change/trailers: more than 100 items',
+    ]);
+    expect(resultProblems(withTrailers([long(1000)]))).toStrictEqual([]);
+    expect(resultProblems(withTrailers([long(1001)]))).toStrictEqual([
+      '#/change/trailers/0: longer than 1000 characters',
+    ]);
+  });
 });

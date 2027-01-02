@@ -58,6 +58,26 @@ function probeOf(
 
 const eventsOf = (probe: Probe): readonly string[] => probe.log.events.map((each) => each.event);
 
+async function saidWith(removed: number, unremoved = 0): Promise<string> {
+  const telemetryFiles = {
+    folder: '/t',
+    files: 69,
+    bytes: 5_242_880,
+    oldest: '2026-12-14',
+    names: ['a'],
+    removed,
+    unremoved,
+    unread: 0,
+  };
+  const probe = probeOf(() => done(reportOf({ telemetryFiles })));
+  await run(dailyChecksStepOf(probe.ports, { versions: undefined })());
+  expect(probe.log.events).toStrictEqual([
+    { event: 'telemetry-files-old', detail: telemetryFiles },
+  ]);
+  expect(probe.log.said).toHaveLength(1);
+  return probe.log.said.join('');
+}
+
 describe('daily checks: unit tests generated from this BDD description: Given the daily report of the start checks (price age, harness versions, telemetry and login), When the housekeeping asks for it once a day, Then an old price table, a down telemetry, a changed harness version and a changed login are logged and acted on without any exit, a report with no change logs nothing, a missing or failing check is told in one line and the loop goes on, and the step runs once a day', () => {
   it('[ADDC-01] a price table older than the limit logs price-old with its age (valid)', async () => {
     const probe = probeOf(() => done(reportOf({ priceAgeDays: PRICE_OLD_DAYS + 1 })));
@@ -218,5 +238,39 @@ describe('daily checks: unit tests generated from this BDD description: Given th
     const empty = stateCell(files.state, sampleState({ holds: [], slots: [] }));
     await run(parksDueNow({ cell: empty, now: () => 5 * DAY }, 'grok'));
     expect(holdsOf(empty.get())).toStrictEqual([]);
+  });
+
+  it('[ADDC-5282-1] old telemetry files give one event and one line, with the hint only when none was removed (valid)', async () => {
+    const kept = await saidWith(0);
+    expect(kept).toContain('69 old telemetry files (5 MB, the oldest of 2026-12-14) are in /t.');
+    expect(kept).toContain('otel.removeFilesAfterDays');
+    const gone = await saidWith(3);
+    expect(gone).toContain('The runner removed 3 of them.');
+    expect(gone).not.toContain('otel.removeFilesAfterDays');
+  });
+
+  it('[ADDC-5282-2] a folder that cannot be read gives its own event, and the login check still runs (exceptional)', async () => {
+    const telemetryFiles = { folder: '/t', problem: 'no' };
+    const probe = probeOf(() => done(reportOf({ telemetryFiles, login: 'other' })));
+    await run(dailyChecksStepOf(probe.ports, { versions: undefined })());
+    expect(eventsOf(probe)).toStrictEqual(['telemetry-files-unread', 'login-changed']);
+    expect(probe.log.said).toStrictEqual([]);
+  });
+
+  it('[ADDC-5282-3] a removal that failed is said with its count, with no hint to set the key (exceptional)', async () => {
+    const rows = [
+      { removed: 0, unremoved: 3, has: ['The runner could not remove 3 of them.'] },
+      {
+        removed: 2,
+        unremoved: 1,
+        has: ['The runner removed 2 of them.', 'The runner could not remove 1 of them.'],
+      },
+    ];
+    for (const { removed, unremoved, has } of rows) {
+      const line = await saidWith(removed, unremoved);
+      for (const part of has) expect(line).toContain(part);
+      expect(line).not.toContain('No file was removed');
+      expect(line).not.toContain('otel.removeFilesAfterDays');
+    }
   });
 });

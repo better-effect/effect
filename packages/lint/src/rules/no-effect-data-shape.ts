@@ -3,7 +3,6 @@ import { asNode, asRecord, isRecord, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { messagesOf } from '../catalogue.ts';
 import { isTagKey, keyName } from '../kit/failure-provenance.ts';
 import { listOf } from '../kit/node-guards.ts';
 
@@ -48,9 +47,7 @@ export const noEffectDataShapeRule: YagniRule = Object.freeze(
       docs: {
         description: 'Report objects and comparisons that use an Effect data shape (`_tag`).',
       },
-      messages: messagesOf('no-effect-data-shape'),
     },
-    defaultOptions: [{ allowTags: DEFAULT_ALLOW_TAGS }],
     createOnce: (context) => {
       let allowTags: readonly string[] = DEFAULT_ALLOW_TAGS;
 

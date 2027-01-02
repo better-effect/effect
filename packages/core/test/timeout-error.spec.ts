@@ -1,3 +1,4 @@
+import { isFunction } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { recover } from '../src/recover.ts';
@@ -13,7 +14,7 @@ const SPEC_TIMEOUT_MS = 3000;
 
 type TimeoutClass = new (fields: { readonly ms: number; readonly message?: string }) => Error;
 
-const isTimeoutClass = (value: unknown): value is TimeoutClass => typeof value === 'function';
+const isTimeoutClass = (value: unknown): value is TimeoutClass => isFunction(value);
 
 async function loadClass(): Promise<TimeoutClass> {
   const loaded: Record<string, unknown> = await import('../src/index.ts');

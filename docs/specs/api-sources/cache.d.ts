@@ -6,10 +6,10 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 4 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
+ * Runtime exports: 6 (no export limit, DL-356). Type-only exports: 13.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
-import type { Clock, Op, Result, RunOptions } from "./core.js";
+import type { Clock, Op, Result } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Key-value port (type only, ⚑ D-23 / Q-C25-01)
@@ -102,7 +102,7 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   readonly inFlight?: 'share' | 'separate';
   /** Most entries kept; least recently used leaves first. Positive integer or `Infinity`. Default 1 000 (⚑ Q-API-cache-03). */
   readonly capacity?: number;
-  /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
+  /** The clock that dates entries and that every expiry check reads, inside or outside a run. Default: the platform clock (DL-230). */
   readonly clock?: Clock;
   /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
   readonly persist?: MemoPersistOptions<A, E>;
@@ -119,11 +119,9 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
   (...args: Args): Op<A, E, R>;
   /** Removes the entry (memory and store). A load in flight keeps serving its own callers only. No-op for an unknown key. */
   invalidate(...key: KeyArg<K>): void;
-  /** Removes every in-memory entry; store entries are left to expire (⚑ Q-B-misc01-04). */
-  clear(): void;
   /** An op that always runs a fresh load for these arguments, replaces the entry and returns the new outcome. Never shared. */
   refresh(...args: Args): Op<A, E, R>;
-  /** The live stored `Result`, or `undefined` (missing, expired, cleared or still loading). Synchronous; starts nothing (⚑ D-49 / Q-B-coreconc01-02). */
+  /** The live stored `Result`, or `undefined` (missing, expired, invalidated or still loading). Synchronous; starts nothing (⚑ D-49 / Q-B-coreconc01-02). */
   peek(...key: KeyArg<K>): Result<A, E> | undefined;
   /** Stores `ok(value)` with the memo's TTL, without running the loader; latest write wins. */
   set(key: K, value: A): void;
@@ -136,7 +134,7 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
    * `invalidate_entries_if`). There is no general key listing (D-23 decided 1 Dec, DL-112).
    */
   invalidateIf(predicate: (key: K, result: Result<A, E>) => boolean): void;
-  /** Removes every entry, in memory and in the store (DL-112). */
+  /** Removes every entry in memory and deletes the store key of each; an entry that only the store holds (evicted by `capacity`, or written by another process) stays until it expires or `invalidate(key)` deletes it (DL-112). */
   invalidateAll(): void;
 }
 
@@ -161,35 +159,38 @@ export declare function memo<Args extends readonly [] | readonly [key: MemoKey],
 // 3. batch
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** No limit on the number of keys in a loader call. */
+export declare const DEFAULT_MAX_BATCH: number;
+
+/** The default batching window: one host macrotask turn. */
+export declare const DEFAULT_BATCH_WINDOW: 0;
+
 /**
- * What a loader returns: one `Result` per key, in key order; or one `Result` that wraps that
- * array (a whole-batch typed failure is `err(e)`), which is also what `run` resolves to for an
- * op that yields that array, so that `run(loadOp(keys), deps, { signal })` is a loader as it
- * stands (DL-27, DL-62: one result type). For the wrapped form: `failure` is the whole-batch
- * typed failure; `defect` ends every waiting call with that defect (same object); `aborted` is
- * treated as the loader's abort. A per-key result of kind `defect` or `aborted` ends that
- * key's callers the same way (⚑ D-49 / Q-C11-02; the wrapped form is ⚑ Q-API-cache-01).
+ * One result per key in key order, or one Result wrapping the array. Errors and defects
+ * preserve their identity; malformed row counts and holes become defects. An aborted result
+ * while the shared signal is live is a defect with its reason.
  */
-export type BatchResult<V, E> =
+export type BatchLoaderResult<V, E> =
   | readonly Result<V, E>[]
   | Result<readonly Result<V, E>[], E>;
 
 /**
- * What a loader is told about the call that opened its window: that call's run context without
- * its signal (the loader gets the shared signal separately). Fields that other packages add to
- * `RunOptions` travel with it, such as `otelContext` from `@better-effect/opentelemetry`, so
- * `run(withSpan('users.batch', load(keys)), deps, { ...ctx, signal })` parents the loader's span under
- * the first caller's span on every runtime. Later callers in the same window do not change it.
- * ⚑ Q-API-cache-10 (new, consistency pass 29 Nov; recommended, not decided).
+ * The shared signal of a loader chunk, with the opening caller's clock and random source.
+ * Pass this context directly to `run` when the loader wraps an op.
  */
-export type LoaderContext = Omit<RunOptions, "signal">;
+export interface BatchLoaderContext {
+  readonly signal: AbortSignal;
+  readonly clock?: Clock;
+  readonly random?: () => number;
+}
 
 /**
- * The loader: a plain function of the keys, one shared signal and the opening call's context,
- * built where its deps are known (inside a `wire` factory) (⚑ D-49 / Q-C11-02, Q-C20-02).
- * A loader written with two parameters fits as well.
+ * The function that loads a chunk of keys with its shared context.
  */
-export type BatchLoader<K, V, E> = (keys: readonly K[], signal: AbortSignal, ctx: LoaderContext) => PromiseLike<BatchResult<V, E>>;
+export type BatchLoader<K, V, E> = (
+  keys: readonly K[],
+  context: BatchLoaderContext,
+) => PromiseLike<BatchLoaderResult<V, E>>;
 
 /** Options of `batch`. */
 export interface BatchOptions<K> {

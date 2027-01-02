@@ -1,5 +1,6 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { isFunction } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { createProgramRegistries } from '../../src/kit/program-registries.ts';
 import type { Registry } from '../../src/kit/program-registry.ts';
@@ -9,7 +10,7 @@ type Collector = (options: {
   readonly execution: 'async';
 }) => Promise<void>;
 
-const isCollector = (value: unknown): value is Collector => typeof value === 'function';
+const isCollector = (value: unknown): value is Collector => isFunction(value);
 
 async function collectGarbage(): Promise<void> {
   setFlagsFromString('--expose-gc');

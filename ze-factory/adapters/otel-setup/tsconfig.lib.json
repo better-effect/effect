@@ -12,6 +12,9 @@
       "path": "../../contracts/harness/tsconfig.lib.json"
     },
     {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
       "path": "../../../packages/kernel/tsconfig.lib.json"
     }
   ]

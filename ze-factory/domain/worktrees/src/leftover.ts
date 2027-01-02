@@ -15,6 +15,8 @@ import { idleOf, ownedEnded } from './leftover-owner.ts';
 import type { WorkedFolders } from './leftover-owner.ts';
 import { operationReason } from './operation.ts';
 import { holdsWork, inspectWork } from './leftover-work.ts';
+import { boundedTidy } from './tidy-bound.ts';
+import type { TidyBound } from './tidy-bound.ts';
 import { noteTidy } from './tidy-note.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
 import type { ResumeFacts } from './leftover-text.ts';
@@ -44,6 +46,7 @@ export interface PruneInput {
   readonly kept?: Pruned[];
   readonly aside?: AsidePrune;
   readonly worked?: WorkedFolders | undefined;
+  readonly bound?: TidyBound | undefined;
 }
 export interface LeftoverRead {
   readonly resumed: Resumed | undefined;
@@ -281,7 +284,8 @@ export function pruneLeftovers(
       const name = nameOf(entry.path);
       if (issueOfName(name) === undefined || entry.path !== `${input.root}/${name}`) continue;
       if (input.keep.has(entry.path)) continue;
-      const gone = await ctx.use(pruneOne(git, scope, entry, input));
+      const one = pruneOne(git, scope, entry, input);
+      const gone = await ctx.use(boundedTidy(scope, entry.path, input.bound, one));
       if (gone !== undefined) pruned.push(gone);
     }
     return pruned;

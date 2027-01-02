@@ -1,4 +1,4 @@
-import { panic } from '@better-effect/core';
+import { op, panic, run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -29,14 +29,23 @@ const SMALL: RuntimeOptions = {
 };
 
 describe('cli/bench-failure-paths', () => {
-  it('[regression] a bench error has an error shape with its name, message, code and exit code', () => {
-    const error = new BenchError('runner/unknown', 2, 'unknown runner');
+  it('[BEX-01] a two-argument runner error keeps its code and message and carries no exit code', () => {
+    const error = new BenchError('runner/unknown', 'unknown runner');
+    const prototype: unknown = Object.getPrototypeOf(error);
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('BenchError');
     expect(error.message).toBe('unknown runner');
     expect(error.code).toBe('runner/unknown');
-    expect(error.exitCode).toBe(2);
     expect(String(error)).toBe('BenchError: unknown runner');
+    expect('exitCode' in error).toBe(false);
+    expect(typeof prototype === 'object' && prototype !== null).toBe(true);
+    if (typeof prototype !== 'object' || prototype === null) return;
+    expect('exitCode' in prototype).toBe(false);
+    expect(error.toJSON()).toStrictEqual({
+      name: 'BenchError',
+      code: 'runner/unknown',
+      message: 'unknown runner',
+    });
   });
 
   it('[regression] an invocation that throws before it returns a promise is counted as a failure and frees its slot', async () => {
@@ -58,6 +67,7 @@ describe('cli/bench-failure-paths', () => {
     const dir = await makeProject({
       'rslib.config.ts': 'export default {;',
       'package.json': JSON.stringify({ name: 'x', main: 'dist/lambda.js' }),
+      'src/lambda.ts': 'export const lambda = 1;\n',
     });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
     expect(await valueOfOp(readEntries(side, realPorts))).toStrictEqual({
@@ -66,7 +76,10 @@ describe('cli/bench-failure-paths', () => {
   });
 
   it('[regression] a package.json that is not valid JSON falls back to the default entry', async () => {
-    const dir = await makeProject({ 'package.json': '{ not json' });
+    const dir = await makeProject({
+      'package.json': '{ not json',
+      'src/index.ts': 'export const index = 1;\n',
+    });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
     expect(await valueOfOp(readEntries(side, realPorts))).toStrictEqual({
       index: 'src/index.ts',
@@ -105,12 +118,14 @@ describe('cli/bench-failure-paths', () => {
   it('[regression] disposing a fake upstream with a request still waiting finishes within a second and the request settles', async () => {
     const upstream = await startFakeUpstreams(50);
     const waiter = await startFakeUpstreams(10);
-    const waiting = Promise.allSettled([fetch(upstream.url)]);
+    const waiting = run(
+      op('waitingFetch')(async (ctx) => fetch(upstream.url, { signal: ctx.signal })),
+    );
     await fetch(waiter.url);
     const started = performance.now();
     await upstream[Symbol.asyncDispose]();
     expect(performance.now() - started).toBeLessThan(1000);
-    expect(await waiting).toHaveLength(1);
+    expect(['ok', 'defect']).toContain((await waiting).kind);
     await waiter[Symbol.asyncDispose]();
   });
 });

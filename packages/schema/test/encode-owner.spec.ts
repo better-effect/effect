@@ -2,7 +2,7 @@ import { run } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { codec, encode } from '../src/index.ts';
 import type { StandardSchema } from '../src/index.ts';
-import { valueOf } from '../../kernel/test/support/ops.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { unreachable } from '../../kernel/src/unreachable.ts';
 import { validator } from './support/validators.ts';
 
@@ -46,7 +46,7 @@ const ENCODER_KEY = Symbol.for('@better-effect/schema/encoder');
 describe('schema/encode-owner', () => {
   it('[MW-05] [regression] the codec encodes its validator value', async () => {
     const outcome = await run(encode(Paired)({ cents: 5 }));
-    expect(valueOf(outcome)).toEqual({ cents: '5' });
+    expect(assertOk(outcome)).toStrictEqual({ cents: '5' });
   });
 
   it('[MW-05] [regression] a spread copy has no encoder', () => {
@@ -95,7 +95,7 @@ describe('schema/encode-owner', () => {
       enumerable: false,
       writable: false,
     });
-    expect(Object.keys(Paired)).toEqual(['~standard']);
+    expect(Object.keys(Paired)).toStrictEqual(['~standard']);
     expect(JSON.stringify(Paired)).toBe('{"~standard":{"version":1,"vendor":"fixture"}}');
   });
 });

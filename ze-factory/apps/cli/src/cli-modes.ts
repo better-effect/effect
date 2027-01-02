@@ -22,7 +22,7 @@ export function noDirectorLine(home: string): string {
 
 export function readConfig(
   flags: Flags,
-  deps: ContributeDeps,
+  deps: Pick<ContributeDeps, 'cwd' | 'files' | 'useLogin'>,
 ): Op<DirectorConfig, UsageError | StateError> {
   return op<{ errors: UsageError | StateError }>('read-config')(async (ctx) => {
     if (flags.config === undefined) return ctx.fail(new UsageError({ message: CONFIG_MISSING }));

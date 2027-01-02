@@ -1,16 +1,16 @@
 import { describe, expect, it } from '@rstest/core';
-import { portableOf } from '../src/upgrade/portable.ts';
+import { portablePathsOf } from '../src/upgrade/portable-paths.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 const PROJECT = '/work/app';
 
 async function scrubbed(value: unknown): Promise<string> {
-  const portable = await valueOfOp(portableOf(PROJECT, fakeWorld().ports));
-  return portable.scrubJson(JSON.stringify(value));
+  const portable = await valueOfOp(portablePathsOf(PROJECT, fakeWorld().ports));
+  return portable.scrubJSON(JSON.stringify(value));
 }
 
-describe('portable scrubJson', () => {
+describe('portable scrubJSON', () => {
   it('[PS-01] makes an absolute project path inside a JSON string value relative', async () => {
     const parsed: unknown = JSON.parse(await scrubbed({ file: `${PROJECT}/src/a.ts` }));
     expect(parsed).toStrictEqual({ file: 'src/a.ts' });
@@ -46,8 +46,8 @@ describe('portable scrubJson', () => {
 
   it('[PS-07] makes a Windows path in escaped JSON relative and keeps the text valid', async () => {
     const windows = 'C:\\Users\\jane\\proj';
-    const portable = await valueOfOp(portableOf(windows, fakeWorld().ports));
-    const text = portable.scrubJson(
+    const portable = await valueOfOp(portablePathsOf(windows, fakeWorld().ports));
+    const text = portable.scrubJSON(
       JSON.stringify({ file: `${windows}\\src\\a.ts`, [`${windows}\\x`]: 1 }),
     );
     expect(text).not.toContain('jane');
@@ -56,12 +56,12 @@ describe('portable scrubJson', () => {
 
   it('[PS-08] turns the before-worktree directory into <before> and keeps the project path relative', async () => {
     const portable = await valueOfOp(
-      portableOf(PROJECT, fakeWorld().ports, {
+      portablePathsOf(PROJECT, fakeWorld().ports, {
         root: '/tmp/be-before-1',
         path: '/tmp/be-before-1/lambda',
       }),
     );
-    const text = portable.scrubJson(
+    const text = portable.scrubJSON(
       JSON.stringify({ a: '/tmp/be-before-1/lambda/dist/a.js', b: `${PROJECT}/src/a.ts` }),
     );
     expect(JSON.parse(text)).toStrictEqual({ a: '<before>/dist/a.js', b: 'src/a.ts' });

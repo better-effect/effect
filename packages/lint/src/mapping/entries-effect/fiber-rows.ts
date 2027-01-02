@@ -196,7 +196,7 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      '`const loadUser = batch(async (ids: string[]) => fetchUsers(ids)); await use(loadUser(id))` from `@better-effect/cache`',
+      '`const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache`',
     line: 2655,
   }),
   Object.freeze({
@@ -204,7 +204,7 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      '`const loadUser = batch(async (ids: string[]) => fetchUsers(ids)); await use(loadUser(id))` from `@better-effect/cache`',
+      '`const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache`',
     line: 2656,
   }),
   Object.freeze({

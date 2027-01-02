@@ -1,7 +1,6 @@
-import { causeOf, op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset, CheckResult } from '../types.ts';
@@ -85,9 +84,14 @@ export function reportText(entries: readonly OutputEntry[]): string {
 
 export const writeOutputFile = (ports: Ports, cwd: string, text: string): Op<string | undefined> =>
   op('writeOutputFile')(async (ctx): Promise<string | undefined> => {
-    const written = await attempt(async () =>
-      ctx.use(writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text)),
+    const written = await ctx.use(
+      settle(
+        op('writeCheckReport')(async (inner) =>
+          inner.use(writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text)),
+        ),
+      ),
     );
+    if (written.kind === 'aborted') return panic(written.reason);
     if (written.kind === 'ok') return undefined;
     return errorMessage(causeOf(written));
   });

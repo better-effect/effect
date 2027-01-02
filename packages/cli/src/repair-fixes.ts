@@ -9,7 +9,10 @@ import {
   isPropertyAssignment,
   isSourceFile,
 } from 'typescript';
-import { applyEdits, importEdit, importedNames, relativeSpecifier } from './repair-spec-text.ts';
+import { encodedSpecifier } from './airlock-imports.ts';
+import { airlockSpecifier } from './init/placement.ts';
+import type { AirlockPlacement } from './init/placement.ts';
+import { applyEdits, importEdit, importedNames } from './repair-spec-text.ts';
 import type { TextEdit } from './repair-spec-text.ts';
 import { isNamedCall } from './repair-type-names.ts';
 import type { ImportExtension, ImportStyle, TsDiagnostic } from './types.ts';
@@ -23,6 +26,10 @@ export interface FixContext {
   readonly file: string;
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;
+}
+
+export interface UnknownFixContext extends FixContext {
+  readonly airlocks: AirlockPlacement;
 }
 
 function closest(node: Node, test: (candidate: Node) => boolean): Node | undefined {
@@ -85,7 +92,7 @@ function unknownBodyEdit(arrow: ArrowFunction, file: SourceFile): TextEdit | und
 export function fixUnknownFailure(
   source: string,
   diagnostics: readonly TsDiagnostic[],
-  context: FixContext,
+  context: UnknownFixContext,
 ): FileFix {
   const file = createSourceFile(context.file, source, ScriptTarget.Latest, true);
   const edits: TextEdit[] = [];
@@ -98,8 +105,14 @@ export function fixUnknownFailure(
   }
   if (edits.length === 0) return { text: undefined, unknownLines: [] };
   if (!importedNames(file).has('UnknownFailure')) {
-    const specifier = relativeSpecifier(context.file, 'airlocks/unknown.ts', context.extension);
-    edits.push(importEdit(file, `import { UnknownFailure } from '${specifier}';`));
+    const specifier = airlockSpecifier(
+      context.airlocks,
+      context.file,
+      'unknown',
+      context.extension,
+    );
+    const encoded = encodedSpecifier(specifier, "'");
+    edits.push(importEdit(file, `import { UnknownFailure } from '${encoded}';`));
   }
   return { text: applyEdits(source, edits), unknownLines: lines.toSorted((a, b) => a - b) };
 }

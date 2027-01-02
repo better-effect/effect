@@ -1,10 +1,10 @@
-import { causeOf, panic } from '@better-effect/core';
+import { causeOf, op, panic, run } from '@better-effect/core';
+import { cancellation } from '@better-effect/kernel/internal';
 import { access, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import { writeExclusive } from '../src/airlocks/node.ts';
 import { nodeFs } from '../src/node-host.ts';
 import { writeAtomic } from '../src/atomic-write.ts';
@@ -70,7 +70,7 @@ const pathsOf = (calls: readonly Call[], method: string): readonly string[] =>
 const rejecting = (error: Error) => async (): Promise<never> => Promise.reject(error);
 
 async function aggregateOf(running: () => Promise<void>): Promise<AggregateError | undefined> {
-  const caught = await attempt(running);
+  const caught = await run(op('aggregateOf')(running));
   if (caught.kind === 'ok') return undefined;
   const cause = causeOf(caught);
   return cause instanceof AggregateError ? cause : undefined;
@@ -160,6 +160,24 @@ describe('writeAtomic', () => {
     expect(working.renamed).toStrictEqual([TARGET]);
     expect(pathsOf(failing.calls, 'remove')).toStrictEqual(pathsOf(failing.calls, 'writeText'));
     expect(pathsOf(failing.calls, 'remove')).toHaveLength(1);
+  });
+
+  it('[AW-4454-1] [regression] an abort during the create still renames, and leaves no temporary file', async () => {
+    const controller = cancellation();
+    const { ports, calls, renamed } = recording({
+      createText: async () => {
+        controller.abort(new Error('stop now'));
+        return Promise.resolve();
+      },
+    });
+
+    const ended = await run(writeAtomic(ports, TARGET, 'text'), {}, { signal: controller.signal });
+
+    const created = pathsOf(calls, 'createText');
+    expect(created).toHaveLength(1);
+    expect([ended.kind, pathsOf(calls, 'rename'), renamed, pathsOf(calls, 'remove')]).toStrictEqual(
+      ['ok', created, [TARGET], []],
+    );
   });
 
   it('[AW-05] the Node port creates a new file and refuses an existing file or link', async () => {

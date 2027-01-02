@@ -1,5 +1,5 @@
-import { KNOWN_NAMES, callSpecOf } from '@better-effect/lint';
-import type { CoreCallee } from '@better-effect/lint';
+import { KNOWN_NAMES, callSpecOf } from '@better-effect/lint/internal';
+import type { CoreCallee } from '@better-effect/lint/internal';
 import type { BindingName, Block, CallExpression, Expression, Node, SourceFile } from 'typescript';
 import {
   ScriptTarget,

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["npm"],
+  "timezone": "Etc/UTC",
+  "schedule": ["* 0-5 * * 1"],
+  "updateNotScheduled": false,
+  "automerge": false,
+  "packageRules": [
+    { "matchPackageNames": ["*"], "enabled": false },
+    {
+      "matchFileNames": ["packages/recipes/package.json"],
+      "matchDepTypes": ["devDependencies"],
+      "matchDatasources": ["npm"],
+      "matchCurrentValue": "/^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$/",
+      "enabled": true,
+      "rangeStrategy": "pin",
+      "groupName": null
+    }
+  ]
+}

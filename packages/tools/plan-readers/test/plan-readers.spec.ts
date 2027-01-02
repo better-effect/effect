@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import {
   findReaders,
   parsePlan,
@@ -70,7 +70,9 @@ function diskSources(issue: string): Sources {
 }
 
 async function outcomeOf(args: readonly string[], root: string, issue = ''): Promise<Outcome> {
-  return valueOf(await runOp(run(['--guide', GUIDE, ...args, '--root', root], diskSources(issue))));
+  return assertOk(
+    await runOp(run(['--guide', GUIDE, ...args, '--root', root], diskSources(issue))),
+  );
 }
 
 function planFile(text: string): string {
@@ -296,7 +298,7 @@ describe('plan-readers', () => {
     const noInput = await outcomeOf([], root);
     const noFile = await outcomeOf(['--plan', missingPlan], root);
     const untracked = await outcomeOf(['--paths', 'packages/a/src/never-added.ts'], root);
-    const noGuide = valueOf(
+    const noGuide = assertOk(
       await runOp(run(['--paths', CHANGED, '--root', root], diskSources(''))),
     );
     for (const outcome of [badOption, repeated, noInput, noFile, untracked, noGuide]) {
@@ -485,7 +487,7 @@ describe('plan-readers', () => {
       'packages/a/test/space.spec.ts':
         "import * as Core from '../src/index.ts';\nCore.provide(value);\n",
     });
-    const index = valueOf(await runOp(readRepository(root, diskSources(''))));
+    const index = assertOk(await runOp(readRepository(root, diskSources(''))));
     expect([...index.words.keys()].toSorted()).toEqual([
       DIRECT_SPEC,
       'packages/a/test/space.spec.ts',
@@ -566,7 +568,7 @@ describe('plan-readers', () => {
       }),
       'packages/a/scripts/three.ts': 'export const three = 3;\n',
     });
-    const index = valueOf(await runOp(readRepository(root, diskSources(''))));
+    const index = assertOk(await runOp(readRepository(root, diskSources(''))));
     expect(index.configs).toEqual([
       {
         path: 'packages/a/project.json',
@@ -630,7 +632,7 @@ describe('plan-readers', () => {
         '{"name":"@x/a","exports":{".":{"@better-effect/source":"./src/index.ts"}}}',
       'packages/kit/src/a.ts': "export { provide } from '@x/a';\n",
     });
-    const index = valueOf(await runOp(readRepository(root, diskSources(''))));
+    const index = assertOk(await runOp(readRepository(root, diskSources(''))));
     expect(findReaders([CHANGED], index)).toContainEqual({
       path: 'packages/kit/src/a.ts',
       reason: 're-exports packages/a/src/index.ts: a new export needs its line',
@@ -646,7 +648,7 @@ describe('plan-readers', () => {
       'packages/a/src/names.ts': "export const own = 'docs/page.md';\n",
       'tools/config/pages/pages.json': '{"pages":["docs/page.md","not a/path here"]}\n',
     });
-    const index = valueOf(await runOp(readRepository(root, diskSources(''))));
+    const index = assertOk(await runOp(readRepository(root, diskSources(''))));
     expect(findReaders(['docs/page.md'], index)).toEqual([
       { path: 'tools/config/pages/pages.json', reason: 'holds this path as text' },
       { path: 'tools/scripts/render.ts', reason: 'holds this path as text' },

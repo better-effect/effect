@@ -1,0 +1,13 @@
+{
+  "check": {
+    "pages": ["docs/**/*.md", "packages/*/README.md", "packages/*/docs/*.md"],
+    "sources": ["docs/**/*.ts", "docs/**/*.tsx"]
+  },
+  "run": {
+    "pages": ["packages/*/docs/*.md", "docs/**/*.md"],
+    "packagesFolder": "packages",
+    "baseConfig": "tsconfig.base.json",
+    "dependencies": ["zod", "drizzle-orm", "drizzle-zod"],
+    "dependencyHost": "packages/schema"
+  }
+}

@@ -142,10 +142,6 @@ export function markersFor(snapshot: ItemSnapshot): readonly Marker[] {
 
 export const REPOSITORY = SAMPLE_REPOSITORY;
 
-export function valueOf<A, E>(result: Result<A, E>): A {
-  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
-}
-
 export function failureOf<A, E>(result: Result<A, E>): E {
   return result.kind === 'failure'
     ? result.error

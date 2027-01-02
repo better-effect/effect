@@ -307,11 +307,11 @@ describe('export-drift', () => {
     expect(section(report, UNKNOWN)).toStrictEqual([`fix/space.${DUMMY}`]);
   });
 
-  it('[ED-26] modules that star each other share the outside mark', async () => {
+  it('[ED-26] [regression] modules that star each other share the outside mark', async () => {
     const files = pack('fix', {
-      'cycA.ts': "export * from './cycB.ts';",
+      'cycA.ts': "export * from './cycB.ts';\nexport * from 'outside';",
       'cycB.ts': "export * from './cycC.ts';",
-      'cycC.ts': "export * from './cycA.ts';\nexport * from 'outside';",
+      'cycC.ts': "export * from './cycA.ts';",
       'loopA.ts': "export * from './loopB.ts';",
       'loopB.ts': "export * from './loopA.ts';",
     });

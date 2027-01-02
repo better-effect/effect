@@ -86,14 +86,34 @@ function tsconfigFindings(file: string, text: string): readonly CheckFinding[] {
   });
 }
 
-export async function checkConfigs(cwd: string, ports: Ports): Promise<readonly CheckFinding[]> {
+export type LintSource = 'eslint' | 'oxlint';
+
+type ReadLintConfig = (source: LintSource, path: string) => Promise<string | undefined>;
+
+function lintSourceOf(name: string): LintSource | undefined {
+  if (name === '.oxlintrc.json') return 'oxlint';
+  return /^eslint\.config\.[cm]?[jt]s$/.test(name) ? 'eslint' : undefined;
+}
+
+export async function checkConfigs(
+  cwd: string,
+  ports: Ports,
+  readLintConfig?: ReadLintConfig,
+): Promise<readonly CheckFinding[]> {
   const names = [...(await ports.fs.list(cwd))].toSorted();
   const findings: CheckFinding[] = [];
   for (const name of names) {
     if (TSCONFIGS.test(name)) {
       findings.push(...tsconfigFindings(name, await ports.fs.readText(join(cwd, name))));
     } else if (TEXT_CONFIGS.test(name)) {
-      findings.push(...textFindings(name, await ports.fs.readText(join(cwd, name))));
+      const path = join(cwd, name);
+      const source = lintSourceOf(name);
+      if (source === undefined || readLintConfig === undefined) {
+        findings.push(...textFindings(name, await ports.fs.readText(path)));
+        continue;
+      }
+      const text = await readLintConfig(source, path);
+      if (text !== undefined) findings.push(...textFindings(name, text));
     }
   }
   for (const path of SETUP_PATHS) {

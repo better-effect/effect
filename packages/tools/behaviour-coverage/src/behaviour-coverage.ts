@@ -1,72 +1,43 @@
 import path from 'node:path';
-import { causeOf, ok, op, panic, run } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import { parseArgs } from 'node:util';
+import { causeOf, err, ok, op, panic, settleSync } from '@better-effect/kernel';
+import type { Err, Ok } from '@better-effect/kernel';
+import type { ToolMain } from '@better-effect/tools-entry';
 import { readText } from '@better-effect/tools-io';
+import { BehaviourCoverageFindingsError, BehaviourCoverageUsageError } from './errors.ts';
+import type { CoverageFailure } from './errors.ts';
 import { collectSpecIDs, fromIo, loadRowsByPackage, ROWS_SUFFIX } from './files.ts';
-import type { Failure, Options, Paths, RowsByPackage, Step } from './files.ts';
+import type { Options, Paths, RowsByPackage, Step } from './files.ts';
 import { computeCoverage, parseRows } from './ledger.ts';
 import type { PackageCoverage } from './ledger.ts';
 import { loadReports, missingExports } from './targets.ts';
 import type { Reports } from './targets.ts';
 import { changedPaths, DEFAULT_BASE, isTouched } from './touched.ts';
-import { outcomeMessage } from '@better-effect/kernel/guards';
+import { errorMessage } from '@better-effect/kernel/guards';
 
-const EXIT_PASSED = 0;
-const EXIT_FAILED = 1;
-const EXIT_USAGE = 2;
-
-const VALUE_FLAGS: readonly string[] = Object.freeze([
-  '--rows',
-  '--ledger',
-  '--packages-root',
-  '--base',
-]);
-
-const REQUIRED_FLAGS: readonly string[] = Object.freeze(['--rows', '--ledger', '--packages-root']);
-
-function optionsFrom(values: ReadonlyMap<string, string>, json: boolean): Options | string {
-  const missing = REQUIRED_FLAGS.find((flag) => !values.has(flag));
-  if (missing !== undefined) return `missing argument: ${missing}`;
-  return {
-    rows: values.get('--rows') ?? '',
-    ledger: values.get('--ledger') ?? '',
-    packagesRoot: values.get('--packages-root') ?? '',
-    base: values.get('--base') ?? DEFAULT_BASE,
-    json,
-  };
+function refused(message: string): Err<BehaviourCoverageUsageError> {
+  return err(new BehaviourCoverageUsageError({ message }));
 }
 
-function storeValueFlag(
-  values: Map<string, string>,
-  arg: string,
-  value: string | undefined,
-): string | undefined {
-  if (!VALUE_FLAGS.includes(arg)) {
-    return `unknown argument: ${arg}`;
-  }
-  if (value === undefined) {
-    return `missing value for ${arg}`;
-  }
-  values.set(arg, value);
-  return undefined;
-}
-
-function parseArgs(args: readonly string[]): Options | string {
-  const values = new Map<string, string>();
-  let json = false;
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index] ?? '';
-    if (arg === '--json') {
-      json = true;
-      continue;
-    }
-    const problem = storeValueFlag(values, arg, args[index + 1]);
-    if (problem !== undefined) {
-      return problem;
-    }
-    index++;
-  }
-  return optionsFrom(values, json);
+function optionsOf(args: readonly string[]): Ok<Options> | Err<BehaviourCoverageUsageError> {
+  const parsed = settleSync(() =>
+    parseArgs({
+      args,
+      options: {
+        rows: { type: 'string' },
+        ledger: { type: 'string' },
+        'packages-root': { type: 'string' },
+        base: { type: 'string', default: DEFAULT_BASE },
+        json: { type: 'boolean', default: false },
+      },
+    }),
+  );
+  if (parsed.kind !== 'ok') return refused(errorMessage(parsed.defect));
+  const { rows, ledger, 'packages-root': packagesRoot, base, json } = parsed.value.values;
+  if (rows === undefined) return refused('missing argument: --rows');
+  if (ledger === undefined) return refused('missing argument: --ledger');
+  if (packagesRoot === undefined) return refused('missing argument: --packages-root');
+  return ok({ rows, ledger, packagesRoot, base, json });
 }
 
 interface Finding {
@@ -168,8 +139,7 @@ function finish(
   findings: readonly Finding[],
 ): number {
   report(coverage, found, findings, options.json);
-  const failed = found.length > 0 || findings.some((finding) => isFailure(finding));
-  return failed ? EXIT_FAILED : EXIT_PASSED;
+  return found.length + findings.filter((finding) => isFailure(finding)).length;
 }
 
 function headCoverage(options: Options, paths: Paths): Step<Head> {
@@ -199,25 +169,24 @@ function execute(options: Options, paths: Paths): Step<number> {
   return ok(finish(options, coverage, errors, findings));
 }
 
-const program = (options: Options, paths: Paths): Op<number, Failure> =>
-  // eslint-disable-next-line @typescript-eslint/require-await -- an op handler must return a promise, and the checks are synchronous
-  op<{ errors: Failure }>('behaviour-coverage')(async (ctx) => {
-    const result = execute(options, paths);
+export const checkBehaviourCoverage: ToolMain<CoverageFailure> = Object.freeze(
+  op<{
+    errors: CoverageFailure;
+    deps: { readonly args: readonly string[]; readonly cwd: string };
+    // eslint-disable-next-line @typescript-eslint/require-await -- an op handler must return a promise, and the checks are synchronous
+  }>('behaviour-coverage')(async (ctx) => {
+    const { args, cwd } = ctx.deps;
+    const options = optionsOf(args);
+    if (options.kind !== 'ok') return ctx.fail(options.error);
+    const resolve = (target: string): string => path.resolve(cwd, target);
+    const display = (target: string): string => path.relative(cwd, resolve(target));
+    const result = execute(options.value, { cwd, resolve, display });
     if (result.kind === 'failure') return ctx.fail(result.error);
     if (result.kind !== 'ok') return panic(causeOf(result));
-    return result.value;
-  });
-
-export async function main(args: readonly string[], cwd: string): Promise<number> {
-  const options = parseArgs(args);
-  if (typeof options === 'string') {
-    console.error(options);
-    return EXIT_USAGE;
-  }
-  const resolve = (target: string): string => path.resolve(cwd, target);
-  const display = (target: string): string => path.relative(cwd, resolve(target));
-  const outcome = await run(program(options, { cwd, resolve, display }));
-  if (outcome.kind === 'ok') return outcome.value;
-  console.error(outcomeMessage(outcome));
-  return EXIT_USAGE;
-}
+    if (result.value > 0) {
+      const message = `${String(result.value)} findings`;
+      return ctx.fail(new BehaviourCoverageFindingsError({ message }));
+    }
+    return undefined;
+  }),
+);

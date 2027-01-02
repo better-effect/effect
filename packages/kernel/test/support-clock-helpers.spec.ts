@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { HOST_START, controlledHost, drain } from './support/controlled-host.ts';
-import { activeTimeouts, afterTask, nextTask, trackTimers } from './support/host-timers.ts';
+import {
+  activeTimeouts,
+  afterTask,
+  deadline,
+  hostWait,
+  nextTask,
+  trackTimers,
+} from './support/host-timers.ts';
 import { abortController } from './support/abort-controller.ts';
 import { deferred } from './support/deferred.ts';
 import { flush, onAbort } from './support/ops.ts';
@@ -28,7 +35,7 @@ describe('kernel/support-clock-helpers', () => {
       calls += 1;
     }, 5);
     await drain();
-    expect(host.delays()).toEqual([5]);
+    expect(host.delays()).toStrictEqual([5]);
     expect(host.live()).toBe(1);
     expect(calls).toBe(0);
   });
@@ -41,9 +48,9 @@ describe('kernel/support-clock-helpers', () => {
     }, 40);
     expect(performance.now()).toBe(HOST_START);
     await host.fireOnTime();
-    expect(readings).toEqual([HOST_START + 40]);
+    expect(readings).toStrictEqual([HOST_START + 40]);
     expect(host.live()).toBe(0);
-    expect(host.timers.map((timer) => timer.state)).toEqual(['fired']);
+    expect(host.timers.map((timer) => timer.state)).toStrictEqual(['fired']);
   });
 
   it('[new] controlledHost fireAt sets the reading to the start plus the elapsed time', async () => {
@@ -53,7 +60,7 @@ describe('kernel/support-clock-helpers', () => {
       readings.push(performance.now());
     }, 10);
     await host.fireAt(123);
-    expect(readings).toEqual([HOST_START + 123]);
+    expect(readings).toStrictEqual([HOST_START + 123]);
     expect(performance.now()).toBe(HOST_START + 123);
   });
 
@@ -69,7 +76,7 @@ describe('kernel/support-clock-helpers', () => {
     await host.fireOnTime();
     setTimeout(read, Number.NaN);
     await host.fireOnTime();
-    expect(readings).toEqual([HOST_START + 30, HOST_START + 30, HOST_START + 30]);
+    expect(readings).toStrictEqual([HOST_START + 30, HOST_START + 30, HOST_START + 30]);
   });
 
   it('[new] controlledHost marks a live timer cleared and leaves a fired timer fired', async () => {
@@ -77,11 +84,11 @@ describe('kernel/support-clock-helpers', () => {
     const dropped = setTimeout(noop, 10);
     const kept = setTimeout(noop, 20);
     clearTimeout(dropped);
-    expect(host.timers.map((timer) => timer.state)).toEqual(['cleared', 'live']);
+    expect(host.timers.map((timer) => timer.state)).toStrictEqual(['cleared', 'live']);
     expect(host.live()).toBe(1);
     await host.fireOnTime();
     clearTimeout(kept);
-    expect(host.timers.map((timer) => timer.state)).toEqual(['cleared', 'fired']);
+    expect(host.timers.map((timer) => timer.state)).toStrictEqual(['cleared', 'fired']);
   });
 
   it('[new] controlledHost restore puts back setTimeout, clearTimeout and performance.now', () => {
@@ -176,11 +183,11 @@ describe('kernel/support-clock-helpers', () => {
     });
     await Promise.resolve();
     log.push('continuation');
-    expect(log).toEqual(['continuation']);
+    expect(log).toStrictEqual(['continuation']);
     await nextTask();
-    expect(log).toEqual(['continuation', 'task']);
+    expect(log).toStrictEqual(['continuation', 'task']);
     await nextTask();
-    expect(log).toEqual(['continuation', 'task']);
+    expect(log).toStrictEqual(['continuation', 'task']);
   });
 
   it('[new] activeTimeouts counts a pending timeout and goes back after it fired or was cleared', async () => {
@@ -195,18 +202,72 @@ describe('kernel/support-clock-helpers', () => {
     expect(activeTimeouts()).toBe(before);
   });
 
+  it('[HTW-01] [regression] nextTask arms one timer of the global setTimeout, and trackTimers drops it when it fires', async () => {
+    const timers = installing(trackTimers());
+    const pending = nextTask();
+    expect(timers.created()).toBe(1);
+    expect(timers.live()).toBe(1);
+    await pending;
+    expect(timers.live()).toBe(0);
+  });
+
+  it('[HTW-02] [regression] hostWait stays pending until a timer of its own delay fires', async () => {
+    const host = installing(controlledHost());
+    const readWait = observe(hostWait(30));
+    await drain();
+    expect(host.delays()).toStrictEqual([30]);
+    expect(readWait()).toStrictEqual({ state: 'pending' });
+    await host.fireOnTime();
+    expect(readWait()).toStrictEqual({ state: 'resolved', value: undefined });
+  });
+
+  it('[HTW-03] [regression] deadline gives the value of a promise that settles first and clears its timer', async () => {
+    const host = installing(controlledHost());
+    const held = deferred<number>();
+    const readResult = observe(deadline(held.promise, 50));
+    expect(host.delays()).toStrictEqual([50]);
+    held.resolve(7);
+    await drain();
+    expect(readResult()).toStrictEqual({ state: 'resolved', value: 7 });
+    expect(host.timers.map((timer) => timer.state)).toStrictEqual(['cleared']);
+  });
+
+  it('[HTW-04] [regression] deadline gives undefined once its limit passes', async () => {
+    const host = installing(controlledHost());
+    const held = deferred<number>();
+    const readResult = observe(deadline(held.promise, 50));
+    await drain();
+    expect(readResult()).toStrictEqual({ state: 'pending' });
+    await host.fireOnTime();
+    expect(readResult()).toStrictEqual({ state: 'resolved', value: undefined });
+    expect(host.live()).toBe(0);
+  });
+
+  it('[HTW-05] [regression] deadline passes a rejection through and clears its timer', async () => {
+    const host = installing(controlledHost());
+    const held = deferred<number>();
+    const readResult = observe(deadline(held.promise, 50));
+    const reason = { code: 'no' };
+    held.reject(reason);
+    await drain();
+    const seen = readResult();
+    expect(seen.state).toBe('rejected');
+    expect(seen.state === 'rejected' ? seen.reason : undefined).toBe(reason);
+    expect(host.timers.map((timer) => timer.state)).toStrictEqual(['cleared']);
+  });
+
   it('[new] observe reads pending, then resolved with the value, then rejected with the reason', async () => {
     const resolving = deferred<number>();
     const readResolving = observe(resolving.promise);
-    expect(readResolving()).toEqual({ state: 'pending' });
+    expect(readResolving()).toStrictEqual({ state: 'pending' });
     resolving.resolve(7);
     await resolving.promise;
-    expect(readResolving()).toEqual({ state: 'resolved', value: 7 });
+    expect(readResolving()).toStrictEqual({ state: 'resolved', value: 7 });
 
     const rejecting = deferred<number>();
     const readRejecting = observe(rejecting.promise);
     const reason = { code: 'no' };
-    expect(readRejecting()).toEqual({ state: 'pending' });
+    expect(readRejecting()).toStrictEqual({ state: 'pending' });
     rejecting.reject(reason);
     await expect(rejecting.promise).rejects.toBe(reason);
     const seen = readRejecting();
@@ -221,7 +282,7 @@ describe('kernel/support-clock-helpers', () => {
       rejecting.reject(undefined);
       await flush();
     });
-    expect(unhandled).toEqual([]);
+    expect(unhandled).toStrictEqual([]);
     expect(readRejecting()).toStrictEqual({ state: 'rejected', reason: undefined });
   });
 

@@ -2,12 +2,11 @@ import { op, panic, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { StateError, WORK_STATE_NAMES } from '@better-effect/zf-model';
 import type { WorkState } from '@better-effect/zf-model';
-import { realText } from '@better-effect/zf-testkit';
+import { realText, valueOf } from '@better-effect/zf-testkit';
 import { DOC_CONCURRENCY, docLookup, readPackDocs } from '../src/pack-docs.ts';
 import { PACK_LIMIT, RULES_LABEL, leftOutNote, statePackOf } from '../src/state-pack.ts';
 import { packBytes, packLines } from '../src/pack-text.ts';
 import type { StatePack } from '../src/pack-text.ts';
-import { valueOf } from '../src/testkit/route-fixtures.ts';
 import { ROUTE_LINES } from '../src/route-lines.ts';
 import { allowedEffectsOf } from '../src/transition-rows.ts';
 

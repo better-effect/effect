@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { list } from './ui.tsx';
-import type { FactoryBoardState } from '../model/types.ts';
-import type { Workspace } from '../model/workflow.ts';
+import type { CapReading } from '@better-effect/zf-process-rules';
+import type { WorkItem, Workspace } from '../model/workflow.ts';
 import { forecast } from '../model/forecast.ts';
+import type { ForecastRow } from '../model/forecast.ts';
 import { issueURL } from '../model/texts.ts';
-import type { RunnerCard, SlotRow } from '../model/types.ts';
-import { anchor, clip, elementKey, hhmm, link, sinceAt, table, untilAt } from './ui.tsx';
+import type { FactoryBoardState, RunnerCard, RunnerStop, SlotRow } from '../model/types.ts';
+import { anchor, clip, elementKey, hhmm, link, list, sinceAt, table, untilAt } from './ui.tsx';
 
 const NONE = '-';
 const SLOT_HEADERS = Object.freeze([
@@ -61,7 +61,7 @@ export function untilSpan(iso: string, now: number): ReactNode {
 }
 
 export function text(value: string | undefined): string {
-  return value === undefined ? NONE : value;
+  return value ?? NONE;
 }
 
 function itemView(row: SlotRow): ReactNode {
@@ -141,7 +141,7 @@ function metaLines(card: RunnerCard, now: number): readonly ReactNode[] {
 }
 
 function cardView(card: RunnerCard, now: number): ReactNode {
-  const machine = card.machine === undefined ? 'machine unknown' : card.machine;
+  const machine = card.machine ?? 'machine unknown';
   const title = (
     <h3>
       {card.login} / {machine} {statusBadge(card.status)}
@@ -165,55 +165,61 @@ export function renderRunners(runners: readonly RunnerCard[], now: number): Reac
   return (
     <>
       <h2>RUNNERS</h2>
-      {list(runners.map((card) => cardView(card, now)))}
+      {list(runners.map((card): ReactNode => cardView(card, now)))}
     </>
   );
 }
 
-export function limitAdvice(card: RunnerCard, ws: Workspace): ReactNode {
-  const stop = card.stop;
-  if (!stop || stop.reason !== 'cap') return '';
+const LIMIT_UNITS: Readonly<Record<string, string>> = Object.freeze({
+  'max-minutes': 'minutes',
+  'max-items-per-slot': 'runs for the least busy worker',
+});
+interface LimitReading extends CapReading {
+  readonly measured: boolean;
+}
+function limitOf(card: RunnerCard, stop: RunnerStop, ws: Workspace): LimitReading | undefined {
+  if (stop.cap) return { ...stop.cap, measured: true };
   const timer = ws.localTimer;
-  const elapsed =
-    timer && timer.startId === card.startID
-      ? Math.floor((Date.parse(stop.at) - Date.parse(timer.startedAt)) / 60000)
-      : 0;
-  const legacy = !stop.cap && timer && elapsed >= timer.minutes;
-  const cap =
-    stop.cap ??
-    (legacy ? { flag: 'max-minutes', current: elapsed, configured: timer.minutes } : undefined);
-  const label =
-    cap?.flag === 'max-minutes'
-      ? 'minutes'
-      : cap?.flag === 'max-items-per-slot'
-        ? 'runs for the least busy worker'
-        : 'runs';
-  const reading = cap ? (
+  if (!timer) return undefined;
+  const elapsed = Date.parse(stop.at) - Date.parse(timer.startedAt);
+  const current = timer.startId === card.startID ? Math.floor(elapsed / 60_000) : 0;
+  return current >= timer.minutes
+    ? { flag: 'max-minutes', current, configured: timer.minutes, measured: false }
+    : undefined;
+}
+function readingOf(limit: LimitReading | undefined): ReactNode {
+  if (!limit)
+    return 'This older stop record omits the limit. Check the matching director state before changing any flags.';
+  const unit = LIMIT_UNITS[limit.flag] ?? 'runs';
+  return (
     <>
       <strong>
-        --{cap.flag} · {String(cap.current)} / {String(cap.configured)} {label}
+        --{limit.flag} · {String(limit.current)} / {String(limit.configured)} {unit}
       </strong>{' '}
       ·{' '}
-      {legacy
-        ? 'Elapsed at shutdown, from matching local state. The original trigger time was not recorded.'
-        : 'Measured when the director stopped taking new work.'}
+      {limit.measured
+        ? 'Measured when the director stopped taking new work.'
+        : 'Elapsed at shutdown, from matching local state. The original trigger time was not recorded.'}
     </>
-  ) : (
-    'This older stop record omits the limit. Check the matching director state before changing any flags.'
   );
+}
+export function limitAdvice(card: RunnerCard, ws: Workspace): ReactNode {
+  const stop = card.stop;
+  if (stop?.reason !== 'cap') return '';
+  const limit = limitOf(card, stop, ws);
   return (
     <section className="restart">
       <h3>
         {card.login} / {card.machine ?? 'unknown'} · Limit reached
       </h3>
-      <p>{reading}</p>
+      <p>{readingOf(limit)}</p>
       <p>
         On that machine, use the same director home and run <code>pnpm contribute --status</code>.
         If stopped, rerun your previous <code>pnpm contribute</code> command
-        {cap ? (
+        {limit ? (
           <>
             {' '}
-            with a higher <code>--{cap.flag}</code> value or omit the flag
+            with a higher <code>--{limit.flag}</code> value or omit the flag
           </>
         ) : (
           ''
@@ -223,124 +229,101 @@ export function limitAdvice(card: RunnerCard, ws: Workspace): ReactNode {
     </section>
   );
 }
+interface PickerCheck {
+  readonly failed: boolean;
+  readonly rows: readonly ForecastRow[] | undefined;
+}
+function pickerCheck(state: FactoryBoardState, ws: Workspace): PickerCheck {
+  const failed = ws.catalogError === true;
+  const verified = ws.catalog?.verified === true && !failed;
+  return { failed, rows: verified ? forecast(state, ws.catalog) : undefined };
+}
+function skipsOf(rows: readonly ForecastRow[]): string {
+  const reasons = new Map<string, number>();
+  for (const { skip: why = '' } of rows)
+    if (why !== '') reasons.set(why, (reasons.get(why) ?? 0) + 1);
+  return [...reasons]
+    .toSorted((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([why, count]) => `${why} · ${String(count)}`)
+    .join(' / ');
+}
+function matchOf(rows: readonly ForecastRow[], id: string): WorkItem | undefined {
+  return rows.find(
+    ({ issue, skip = '' }) =>
+      skip === '' && issue?.checked === true && issue.eligible?.includes(id) === true,
+  )?.issue;
+}
+function itemLink(issue: number): ReactNode {
+  return <a href={`?#/journey/${String(issue)}`}>#{String(issue)}</a>;
+}
+function idleReason(slot: SlotRow, { failed, rows }: PickerCheck): ReactNode {
+  if (slot.model === '' || slot.model === 'unknown')
+    return 'Model unknown. The picker cannot check this worker.';
+  if (failed) return 'Picker refresh failed. Retrying automatically.';
+  if (!rows) return 'Waiting for the picker to check available work.';
+  const match = matchOf(rows, slot.agentID);
+  if (!match) return 'No match in the checked shortlist. Inspect skipped work in Picker.';
+  return <>First match {itemLink(match.number)} · waiting for a claim</>;
+}
+function idleText(slot: SlotRow, check: PickerCheck, now: number): ReactNode {
+  const { lastAt = '', outcome = 'released' } = slot;
+  const reason = idleReason(slot, check);
+  if (lastAt === '') return reason;
+  const since = sinceAt(Date.parse(lastAt), now);
+  return list([reason, ` Last result · ${outcome} · `, since, ' ago.']);
+}
+function worksText(slot: SlotRow, now: number): ReactNode {
+  const { issue = 0, leaseUntil = '', runStartedAt } = slot;
+  return (
+    <>
+      {issue !== 0 && <>{itemLink(issue)} · </>}
+      {slot.step ?? slot.stage ?? 'Reserved'}
+      {runStartedAt !== undefined && <> · started {sinceAt(runStartedAt, now)} ago</>}
+      {leaseUntil !== '' && <> · lease {untilAt(Date.parse(leaseUntil), now)}</>}
+    </>
+  );
+}
+function stopText(reason: string): string {
+  if (reason === 'cap') return 'Limit reached. See restart instructions above.';
+  if (reason === 'once') return 'Single pass finished. Start another pass to continue.';
+  return `Reason · ${reason}`;
+}
+function stoppedText(stop: RunnerStop | undefined, now: number): ReactNode {
+  if (!stop) return 'No stop reason reported. Check the local director log.';
+  const since = sinceAt(Date.parse(stop.at), now);
+  const rest = ` ago after ${String(stop.runs)} runs · ${stopText(stop.reason)}`;
+  return list(['Stopped ', since, rest]);
+}
+function slotText(card: RunnerCard, slot: SlotRow, check: PickerCheck, now: number): ReactNode {
+  switch (slot.status) {
+    case 'IDLE':
+      return idleText(slot, check, now);
+    case 'WORKS':
+      return worksText(slot, now);
+    case 'EXPIRED':
+      return 'Lease expired. Check the newest claim and whether the runner is still reporting.';
+    case 'STOPPED':
+      return stoppedText(card.stop, now);
+    case 'NOT STARTED':
+      return 'No run reported yet. Check the local director and session host.';
+    case 'JOB':
+      return 'Running a background job. This slot is busy.';
+  }
+}
 export function workerCheck(state: FactoryBoardState, ws: Workspace, now: number): ReactNode {
   const catalog = ws.catalog;
-  const verified = catalog?.verified && !ws.catalogError;
-  const checks = verified && catalog ? forecast(state, catalog) : [];
-  const reasons = new Map<string, number>();
-  for (const row of checks) if (row.skip) reasons.set(row.skip, (reasons.get(row.skip) ?? 0) + 1);
-  const blocks = [...reasons]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([why, count]) => why + ' · ' + String(count))
-    .join(' / ');
-  const limits = list(state.runners.map((c) => limitAdvice(c, ws)));
+  const check = pickerCheck(state, ws);
+  const blocks = skipsOf(check.rows ?? []);
+  const limits = list(state.runners.map((card): ReactNode => limitAdvice(card, ws)));
   const rows = state.runners.flatMap((card) =>
-    card.rows.map((slot) => {
-      let detail: ReactNode = '';
-      const id = slot.agentID;
-      const match = checks.find(
-        (r) => !r.skip && r.issue?.checked && r.issue.eligible?.includes(id),
-      )?.issue;
-      switch (slot.status) {
-        case 'IDLE':
-          detail =
-            !slot.model || slot.model === 'unknown' ? (
-              'Model unknown. The picker cannot check this worker.'
-            ) : ws.catalogError ? (
-              'Picker refresh failed. Retrying automatically.'
-            ) : !verified ? (
-              'Waiting for the picker to check available work.'
-            ) : match ? (
-              <>
-                First match{' '}
-                <a href={`?#/journey/${String(match.number)}`}>#{String(match.number)}</a> · waiting
-                for a claim
-              </>
-            ) : (
-              'No match in the checked shortlist. Inspect skipped work in Picker.'
-            );
-          break;
-        case 'WORKS':
-          detail = (
-            <>
-              {slot.issue ? (
-                <>
-                  <a href={`?#/journey/${String(slot.issue)}`}>#{String(slot.issue)}</a> ·{' '}
-                </>
-              ) : (
-                ''
-              )}
-              {slot.step ?? slot.stage ?? 'Reserved'}
-              {slot.runStartedAt !== undefined ? (
-                <>
-                  {' · started '}
-                  {sinceAt(slot.runStartedAt, now)}
-                  {' ago'}
-                </>
-              ) : (
-                ''
-              )}
-              {slot.leaseUntil ? (
-                <>
-                  {' · lease '}
-                  {untilAt(Date.parse(slot.leaseUntil), now)}
-                </>
-              ) : (
-                ''
-              )}
-            </>
-          );
-          break;
-        case 'EXPIRED':
-          detail =
-            'Lease expired. Check the newest claim and whether the runner is still reporting.';
-          break;
-        case 'STOPPED':
-          detail = card.stop ? (
-            <>
-              {'Stopped '}
-              {sinceAt(Date.parse(card.stop.at), now)}
-              {' ago after '}
-              {String(card.stop.runs)}
-              {' runs · '}
-              {card.stop.reason === 'cap'
-                ? 'Limit reached. See restart instructions above.'
-                : card.stop.reason === 'once'
-                  ? 'Single pass finished. Start another pass to continue.'
-                  : 'Reason · ' + card.stop.reason}
-            </>
-          ) : (
-            'No stop reason reported. Check the local director log.'
-          );
-          break;
-        case 'NOT STARTED':
-          detail = 'No run reported yet. Check the local director and session host.';
-          break;
-        case 'JOB':
-          detail = 'Running a background job. This slot is busy.';
-          break;
-      }
-      if (slot.status === 'IDLE' && slot.lastAt) {
-        detail = (
-          <>
-            {detail}
-            {' Last result · '}
-            {slot.outcome ?? 'released'}
-            {' · '}
-            {sinceAt(Date.parse(slot.lastAt), now)}
-            {' ago.'}
-          </>
-        );
-      }
-      return (
-        <div>
-          <strong>{[card.login, card.machine, slot.slot].filter(Boolean).join(' / ')}</strong>
-          {statusBadge(slot.status)}
-          <span>{detail}</span>
-        </div>
-      );
-    }),
+    card.rows.map((slot) => (
+      <div>
+        <strong>{[card.login, card.machine, slot.slot].filter(Boolean).join(' / ')}</strong>
+        {statusBadge(slot.status)}
+        <span>{slotText(card, slot, check, now)}</span>
+      </div>
+    )),
   );
   return (
     <section className="box health">
@@ -353,13 +336,15 @@ export function workerCheck(state: FactoryBoardState, ws: Workspace, now: number
         Use the contributor filter to find your workers. Check the last successful read at the
         bottom first. If it is stale, the board may be behind GitHub.
       </p>
-      {list(rows) || (
+      {rows.length === 0 ? (
         <p>
           No worker slots reported for this view. Check the contributor filter and the runner
           startup record.
         </p>
+      ) : (
+        list(rows)
       )}
-      {blocks ? (
+      {blocks !== '' ? (
         <p>
           <b>Common skips across the factory</b> · {blocks}
         </p>

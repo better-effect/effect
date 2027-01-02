@@ -3,9 +3,8 @@ import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { causeOf, run } from '@better-effect/core';
+import { causeOf, op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../src/airlocks/attempt.ts';
 import {
   NodeFsError,
   NodeProcessError,
@@ -244,7 +243,7 @@ describe('airlocks/node: exists', () => {
     await symlink('second', first);
     await symlink('first', join(folder, 'second'));
 
-    const caught = await attempt(async () => nodeFs.exists(first));
+    const caught = await run(op('exists')(async () => nodeFs.exists(first)));
 
     const error = caught.kind === 'ok' ? undefined : causeOf(caught);
     expect(error).toBeInstanceOf(NodeFsError);
@@ -263,7 +262,7 @@ describe('airlocks/node: the ports keep their behaviour', () => {
   it('[ACL-22] nodeFs.readText of a missing file rejects with a NodeFsError that keeps the Node error as its cause', async () => {
     const path = join(await scratch(), 'absent.txt');
 
-    const caught = await attempt(async () => nodeFs.readText(path));
+    const caught = await run(op('readText')(async () => nodeFs.readText(path)));
 
     const error = caught.kind === 'ok' ? undefined : causeOf(caught);
     expect(error).toBeInstanceOf(NodeFsError);
@@ -286,7 +285,9 @@ describe('airlocks/node: the ports keep their behaviour', () => {
   it('[ACL-23] nodeExec.run with a NUL byte rejects with a NodeProcessError that keeps the Node TypeError', async () => {
     const folder = await scratch();
 
-    const caught = await attempt(async () => nodeExec.run(NUL_COMMAND, [], folder));
+    const caught = await run(
+      op('execNul')(async (ctx) => nodeExec.run(NUL_COMMAND, [], folder, { signal: ctx.signal })),
+    );
 
     const error = caught.kind === 'ok' ? undefined : causeOf(caught);
     expect(error).toBeInstanceOf(NodeProcessError);

@@ -206,6 +206,13 @@ describe('otel-report', () => {
     expect(slotOf('Reply with the word ok.')).toBeUndefined();
   });
 
+  it('[OTR-25] names the slot of any job session from the start of its job order line, and a line that only holds such words later gives none (valid, invalid)', () => {
+    const order =
+      'model claude-opus-5-5. Job order octo/mbp/mbp-pr-care@20261218T100000Z, care: read it';
+    expect(slotOf(`You are pr-care octo/mbp/mbp-pr-care, ${order}`)).toBe('pr-care');
+    expect(slotOf(`Hello. You are pr-care octo/mbp/mbp-pr-care, ${order}`)).toBeUndefined();
+  });
+
   it('[OTR-03] a tool decision with no result for 20 minutes gives HUNG-TOOL with the tool name', async () => {
     const sessions = await sessionsOf([
       line(CLAUDE, [

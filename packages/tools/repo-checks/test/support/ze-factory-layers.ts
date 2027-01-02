@@ -17,14 +17,16 @@ const DOMAIN_ORDER: readonly string[] = Object.freeze([
   'work-order',
   'effects',
   'sessions',
+  'team-log',
   'jobs',
   'director',
 ]);
-const SIBLING_GROUPS: readonly string[] = Object.freeze(['harnesses', 'adapters']);
+const SIBLING_GROUPS: readonly string[] = Object.freeze(['harnesses', 'adapters', 'jobs']);
 const DIRECTOR_FORBIDDEN_GROUPS: readonly string[] = Object.freeze([
   'adapters',
   'harnesses',
   'apps',
+  'jobs',
 ]);
 const CONTRACT_GROUP = 'contracts';
 const CONTRACT_FORBIDDEN_GROUPS: readonly string[] = Object.freeze([
@@ -33,6 +35,7 @@ const CONTRACT_FORBIDDEN_GROUPS: readonly string[] = Object.freeze([
   'adapters',
   'apps',
   'harnesses',
+  'jobs',
 ]);
 const TOOLS_PREFIX = '@better-effect/tools-';
 const NODE_IO = /^(?:node:)?(?:fs|child_process|net)(?:\/.*)?$/u;
@@ -77,6 +80,28 @@ export function siblingProblems(root: string = ZE_FACTORY_ROOT): readonly string
             `ze-factory/${found.folder}: a ${found.group} package depends on the same-group package ${name}`,
         ),
     );
+}
+
+const JOB_GROUP = 'jobs';
+const RUNTIME_FOLDER = 'domain/jobs';
+const RUNTIME_NAME = `${PACKAGE_PREFIX}jobs`;
+
+export function jobRuntimeProblems(root: string = ZE_FACTORY_ROOT): readonly string[] {
+  const jobs = readPackages(root).filter((found) => found.group === JOB_GROUP);
+  const linked = jobs
+    .filter((found) => found.runtimeDependencies.includes(RUNTIME_NAME))
+    .map((found) => `ze-factory/${found.folder}: depends on ${RUNTIME_NAME} at run time`);
+  const names = jobs.map((found) => found.folder.slice(JOB_GROUP.length + 1));
+  const named = sourceFilesOf(root, RUNTIME_FOLDER)
+    .filter((file) => !file.includes('/src/testkit/'))
+    .flatMap((file) => {
+      const source = readSource(root, file);
+      if (source.kind === 'unreadable') return [`ze-factory/${file}: the file cannot be read`];
+      return names
+        .filter((name) => source.text.includes(`'${name}'`))
+        .map((name) => `ze-factory/${file}: names the job ${name}`);
+    });
+  return [...linked, ...named];
 }
 
 export function directorProblems(root: string = ZE_FACTORY_ROOT): readonly string[] {

@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { map } from '@better-effect/core';
 import type { Op } from '@better-effect/kernel';
 import type {
   BeatPorts,
@@ -9,7 +8,7 @@ import type {
   RecoverPorts,
 } from '@better-effect/zf-claims';
 import { startBeat, beatInputOf } from '@better-effect/zf-claims';
-import type { StateError, HarnessID, SlotRecord, WorktreeRecord } from '@better-effect/zf-model';
+import type { StateError, HarnessID } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import type { PrepareContext, RequestContext } from '@better-effect/zf-work-order';
 import {
@@ -29,23 +28,24 @@ import {
   DEFAULT_UNSTAFFED_MINUTES,
   homeOf,
   privateFolderOf,
-  withWait,
 } from '@better-effect/zf-model';
-import { timed } from './finish-common.ts';
+import { patchOf, waitNoted } from './wiring-run-patch.ts';
+import { flowPortsOf, walkPortsOf } from './wiring-candidate-options.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
-import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
+import { orderConfigOf, orderTimesOf, wipPushOf } from './wiring-order-tuning.ts';
 import { startRefusalOf } from './wiring-gate-start.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
-import type { ProcessLayout } from '@better-effect/zf-process-rules';
-import { runFilesOf, patchSlot } from '@better-effect/zf-state';
+import { processLayoutOf } from '@better-effect/tools-process-docs';
+import type { ProcessLayout } from '@better-effect/tools-process-docs';
+import { runFilesOf, slotOf } from '@better-effect/zf-state';
 import type { RunFiles } from '@better-effect/zf-state';
-import { checkSlotNames, postEndLine } from '@better-effect/zf-jobs';
-import type { SweepDeps } from '@better-effect/zf-jobs';
-import { createStopMemory } from './stop.ts';
+import { checkSlotNames, postEndLine } from '@better-effect/zf-team-log';
+import type { SweepDeps } from '@better-effect/zf-team-log';
+import { createStopMemory } from './stop-ports.ts';
 import { markerHeadsOf } from './stop-policy.ts';
-import type { StopPorts } from './stop.ts';
+import type { StopPorts } from './stop-ports.ts';
 import type { AttemptLedger, Exec, TelemetryReader } from '@better-effect/zf-ports';
 import type { WatchContext } from './watch-slot.ts';
 import { instanceOf, standingOf } from './wiring-leftovers.ts';
@@ -58,7 +58,6 @@ import { adoptOf } from './wiring-ahead.ts';
 import { takeRoomOf } from './wiring-pool.ts';
 import { requestExecutorOf } from './wiring-requests.ts';
 import { keptFor } from './kept.ts';
-import { waitUnion } from './wait-union.ts';
 
 const launchMemoryFor = Object.freeze(keptFor(launchMemory));
 const stopMemoryFor = Object.freeze(keptFor(createStopMemory));
@@ -80,7 +79,7 @@ export interface Owned {
 }
 
 export function layoutOf(c: WiringContext): ProcessLayout {
-  return { folder: c.plan.config.processFolder, entry: c.plan.config.processEntry };
+  return processLayoutOf(c.plan.config);
 }
 
 function shellPathOf(env: WiringContext['deps']['env']): string {
@@ -194,40 +193,6 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
   };
 }
 
-type DirectorConfig = WiringContext['plan']['config'];
-
-function walkPortsOf({
-  claimWalk,
-}: DirectorConfig): Pick<
-  CandidatePorts,
-  'warmWidth' | 'stopOnLimit' | 'listSlots' | 'writeWidth' | 'laneWaitMs' | 'shareNewWork'
-> {
-  const { warmWidth, stopOnLimit, listSlots, shareNewWork } = claimWalk ?? {};
-  const { writeWidth = 0, laneWaitSeconds = 0 } = claimWalk ?? {};
-  return {
-    ...(warmWidth === undefined ? {} : { warmWidth }),
-    stopOnLimit: stopOnLimit === true,
-    listSlots: listSlots === true,
-    writeWidth,
-    laneWaitMs: laneWaitSeconds * 1000,
-    shareNewWork: shareNewWork === true,
-  };
-}
-
-function flowPortsOf({
-  flow,
-  stall,
-  stageViews,
-  prLines,
-}: DirectorConfig): Pick<CandidatePorts, 'flow' | 'stall' | 'stageViews' | 'prLines'> {
-  return {
-    ...(flow === undefined ? {} : { flow }),
-    ...(stall === undefined ? {} : { stall }),
-    ...(stageViews === undefined ? {} : { stageViews }),
-    ...(prLines === undefined ? {} : { prLines }),
-  };
-}
-
 export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   const startRefusal = startRefusalOf(c);
@@ -296,55 +261,8 @@ export function launchDepsOf(c: WiringContext, session: SessionDeps): LaunchDeps
   };
 }
 
-export function recordOf(c: WiringContext, slot: string): SlotRecord | undefined {
-  return c.cell.get().slots.find((record) => record.slot === slot);
-}
-
 export function runFilesFor(c: WiringContext): RunFiles {
   return runFilesOf(c.deps.files.runs);
-}
-
-interface RunPatch {
-  readonly worktree?: WorktreeRecord;
-  readonly rounds?: number;
-  readonly progressMarks?: readonly string[];
-  readonly inputRepeated?: boolean;
-}
-
-function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, StateError> {
-  return (patch) =>
-    map(
-      patchSlot(c.cell, slot, (record) => ({
-        ...record,
-        run:
-          record.run === null
-            ? null
-            : {
-                ...record.run,
-                ...(patch.worktree === undefined ? {} : { worktree: patch.worktree }),
-                ...(patch.rounds === undefined ? {} : { rounds: patch.rounds }),
-                ...(patch.progressMarks === undefined
-                  ? {}
-                  : {
-                      progressMarks: patch.progressMarks,
-                      inputRepeated: patch.inputRepeated === true,
-                    }),
-              },
-      })),
-      () => undefined,
-    );
-}
-
-function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void, StateError> {
-  return (waitMs) =>
-    map(
-      patchSlot(c.cell, slot, (record) =>
-        record.run === null
-          ? record
-          : { ...record, run: timed(record.run, withWait(record.run.timing, waitMs)) },
-      ),
-      () => undefined,
-    );
 }
 
 export function privateDirOf(c: WiringContext, runID: string): string {
@@ -363,7 +281,7 @@ export function prepareContextOf(
     readonly signal: PrepareContext['signal'];
   },
 ): PrepareContext {
-  const record = recordOf(c, input.claimed.slot);
+  const record = slotOf(c.cell.get(), input.claimed.slot);
   const adopt = adoptOf(c);
   return {
     tracker: c.tracker,
@@ -407,11 +325,17 @@ export function prepareContextOf(
     log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
-    leaseUntil: () => recordOf(c, input.claimed.slot)?.run?.leaseUntil,
+    leaseUntil: () => slotOf(c.cell.get(), input.claimed.slot)?.run?.leaseUntil,
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
-    ...takeRoomOf(c),
+    wip: wipPushOf(c.plan.config),
+    ...takeRoomOf(c, {
+      slot: input.claimed.slot,
+      issue: input.claimed.issue,
+      follows: false,
+      noteWait: waitNoted(c, input.claimed.slot),
+    }),
     privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
@@ -419,21 +343,17 @@ export function prepareContextOf(
 }
 
 function requestExecOf(c: WiringContext, slot: string): Exec {
-  const beside = runsParallel(c);
-  const note = waitNoted(c, slot);
-  const added = waitUnion();
   const queued = queuedExec(
     c.heavy,
     {
       kind: 'request',
       slot,
-      issue: recordOf(c, slot)?.run?.issue ?? 0,
+      issue: slotOf(c.cell.get(), slot)?.run?.issue ?? 0,
       cancelled: () => false,
-      beside,
-      noteWait: (waitMs, runMs) => {
-        const to = c.deps.clock.now() - runMs;
-        return note(beside ? added(to - waitMs, to) : waitMs);
-      },
+      beside: runsParallel(c),
+      endsWithRunner: true,
+      stepsApart: c.plan.config.heavyQueue.prepareStepsApart === true,
+      noteWait: waitNoted(c, slot),
     },
     c.deps.exec,
   );
@@ -445,7 +365,7 @@ export function requestContextOf(
   slot: string,
   signal: RequestContext['signal'],
 ): RequestContext {
-  const run = recordOf(c, slot)?.run;
+  const run = slotOf(c.cell.get(), slot)?.run;
   return {
     tracker: c.tracker,
     git: c.git,
@@ -467,7 +387,12 @@ export function requestContextOf(
     record: patchOf(c, slot),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
-    ...takeRoomOf(c),
+    ...takeRoomOf(c, {
+      slot,
+      issue: run?.issue ?? 0,
+      follows: true,
+      noteWait: waitNoted(c, slot),
+    }),
     ...requestExecutorOf(c),
   };
 }

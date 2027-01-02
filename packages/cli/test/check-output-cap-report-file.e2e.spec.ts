@@ -74,7 +74,7 @@ describe('check text output cap and be-check.jsonl', () => {
   );
 
   it(
-    '[CO-04] each line has whole-word keys, and line only when the finding has one',
+    '[CO-04] [regression] each line has whole-word keys, and line only when the finding has one',
     async () => {
       const { dir, project } = await fixtureOf({
         'package.json': JSON.stringify({
@@ -91,11 +91,13 @@ describe('check text output cap and be-check.jsonl', () => {
       const keysOf = (file: string): string[] =>
         Object.keys(
           entries.find((entry) => entry['file'] === file && entry['severity'] === 'error') ?? {},
-        );
-      expect(keysOf('src/late.ts')).toStrictEqual(['severity', 'rule', 'file', 'line', 'message']);
-      expect(keysOf('package.json')).toStrictEqual(['severity', 'rule', 'file', 'message']);
+        ).toSorted();
+      expect(entries).toHaveLength(3);
+      expect(keysOf('src/late.ts')).toStrictEqual(['file', 'line', 'message', 'rule', 'severity']);
+      expect(keysOf('package.json')).toStrictEqual(['file', 'message', 'rule', 'severity']);
       const warning = entries.find((entry) => entry['severity'] === 'warn');
       expect(warning?.['rule']).toBe(UNAVAILABLE_RULE);
+      expect(Object.keys(warning ?? {}).toSorted()).toStrictEqual(keysOf('package.json'));
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -114,14 +116,15 @@ describe('check text output cap and be-check.jsonl', () => {
   );
 
   it(
-    '[CO-06] checking the same project twice writes byte-identical files',
+    '[CO-06] [regression] checking the same project twice writes byte-identical files',
     async () => {
       const { dir, project } = await projectWith(5, 3);
       await valueOfOp(runCheckCommand([], project, ports));
       const first = await readFileText(dir, REPORT_FILE);
+      expect(first).not.toBe('');
+      await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
       await valueOfOp(runCheckCommand([], project, ports));
       const second = await readFileText(dir, REPORT_FILE);
-      expect(first).not.toBe('');
       expect(second).toBe(first);
     },
     PIPELINE_TEST_TIMEOUT_MS,

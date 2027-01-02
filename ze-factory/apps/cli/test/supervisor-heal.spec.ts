@@ -3,7 +3,7 @@ import { ok, op, run } from '@better-effect/kernel';
 import type { ChildEnd } from '@better-effect/zf-host-node';
 import { GitError } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
-import { baseRefOf, branchOfBase, healer, repositoryOfOrigin } from '../src/supervisor-heal.ts';
+import { branchOfBase, healer, repositoryOfOrigin } from '../src/supervisor-heal.ts';
 import type { HealGit, HealTarget } from '../src/supervisor-heal.ts';
 import { supervise } from '../src/supervisor.ts';
 import type { SupervisorPorts } from '../src/supervisor.ts';
@@ -313,10 +313,7 @@ describe('supervisor heal: unit tests generated from this BDD description: Given
     expect(world.calls.some((call) => call.startsWith('fetch'))).toBe(false);
   });
 
-  it('[AD-HEAL-11] the base ref comes from --base-ref and falls back to origin/main, and the branch is read after origin/ (valid)', () => {
-    expect(baseRefOf(['--base-ref', 'origin/dev'])).toBe('origin/dev');
-    expect(baseRefOf([])).toBe('origin/main');
-    expect(baseRefOf(['--base-ref'])).toBe('origin/main');
+  it('[AD-HEAL-11] the branch is read after origin/ (valid)', () => {
     expect(branchOfBase('origin/dev')).toBe('dev');
     expect(branchOfBase('origin/')).toBeUndefined();
     expect(branchOfBase('main')).toBeUndefined();

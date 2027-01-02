@@ -32,7 +32,7 @@ afterAll(cleanupProjects);
 for (const library of LIBRARIES) {
   describe(`cli/templates-transaction: ${library} savepoints`, () => {
     it(
-      `[TXS-01] ${library}: a nested value is released into the outer transaction and its handle ends (valid)`,
+      `[TXS-01] [regression] [B-transaction-misc02-10] S-sql-07 ${library}: a nested value is released into the outer transaction and its handle ends (valid)`,
       TIMEOUT,
       async () => {
         expect(await at(`${library}:value`)).toMatchObject({
@@ -46,7 +46,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TXS-02] ${library}: a nested failure, throw or abort undoes only the savepoint (invalid)`,
+      `[TXS-02] [regression] S-drizzle-03 ${library}: a nested failure, throw or abort undoes only the savepoint (invalid)`,
       TIMEOUT,
       async () => {
         const expected = {
@@ -81,7 +81,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TXS-07] ${library}: a handle of an ended transaction refuses each member and sends nothing (invalid)`,
+      `[TXS-07] [regression] [B-transaction-misc02-12] S-sql-11 ${library}: a handle of an ended transaction refuses each member and sends nothing (invalid)`,
       TIMEOUT,
       async () => {
         const quiet = { after: REFUSED_HANDLE, sentAfter: 0 };
@@ -112,7 +112,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TXS-11] ${library}: a failed savepoint cleanup is the nested defect and rolls the root back (exceptional)`,
+      `[TXS-11] [regression] [B-transaction-misc02-11] S-sql-08 ${library}: a failed savepoint cleanup is the nested defect and rolls the root back (exceptional)`,
       TIMEOUT,
       async () => {
         const expected = {
@@ -162,18 +162,22 @@ for (const library of LIBRARIES) {
 }
 
 describe('cli/templates-transaction: the savepoint commands of each library', () => {
-  it('[TXS-04] kysely: two nested calls use two savepoint names (valid)', TIMEOUT, async () => {
-    expect((await at('kysely:twice'))['log']).toStrictEqual([
-      ...OPENED,
-      'savepoint be_sp_1',
-      'sub',
-      'release be_sp_1',
-      'savepoint be_sp_2',
-      'sub',
-      'release be_sp_2',
-      'commit',
-    ]);
-  });
+  it(
+    '[TXS-04] [regression] S-kysely-03 kysely: two nested calls use two savepoint names (valid)',
+    TIMEOUT,
+    async () => {
+      expect((await at('kysely:twice'))['log']).toStrictEqual([
+        ...OPENED,
+        'savepoint be_sp_1',
+        'sub',
+        'release be_sp_1',
+        'savepoint be_sp_2',
+        'sub',
+        'release be_sp_2',
+        'commit',
+      ]);
+    },
+  );
 
   it(
     '[TXS-23] kysely: no savepoint command is sent after the outer transaction ended (exceptional)',
@@ -243,7 +247,7 @@ describe('cli/templates-transaction: the savepoint commands of each library', ()
   );
 
   it(
-    '[TXS-31] kysely: a transaction that the app started is a defect and sends nothing (invalid)',
+    '[TXS-31] [regression] S-kysely-05 kysely: a transaction that the app started is a defect and sends nothing (invalid)',
     TIMEOUT,
     async () => {
       expect(await at('kysely:foreign')).toMatchObject({
@@ -257,7 +261,7 @@ describe('cli/templates-transaction: the savepoint commands of each library', ()
   );
 
   it(
-    '[TXS-36] kysely: a function member of an outer and a nested handle keeps its own properties (valid)',
+    '[TXS-36] [regression] S-kysely-01 kysely: a function member of an outer and a nested handle keeps its own properties (valid)',
     TIMEOUT,
     async () => {
       expect(await at('kysely:functionMember')).toMatchObject({

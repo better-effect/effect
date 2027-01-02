@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
-import type { ReportParts } from '../src/report.ts';
+import type { ReportParts } from '../src/report-model.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
 import {

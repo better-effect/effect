@@ -4,6 +4,7 @@ import { err, ok, op } from '@better-effect/kernel';
 import { placesOf, readProcessDocs } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import type { Op, SyncResult } from '@better-effect/kernel';
+import { MINUTE_MS } from '@better-effect/zf-model';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
 import type { PriceTable } from '@better-effect/zf-pricing';
 import { logFilesSince, readLines } from './airlocks/otel-files.ts';
@@ -16,7 +17,7 @@ import { OtelReportError } from './errors.ts';
 import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { sessionEventOf } from './events.ts';
 import { parseFlags, textFlag } from './flags.ts';
-import type { FlagKinds } from './flags.ts';
+import type { FlagKinds, FlagValues } from './flags.ts';
 import type { Limits, SessionEvent, SessionTelemetry } from './model.ts';
 import { slowExtrasOf } from './slow-report.ts';
 import type { SlowExtras } from './slow.ts';
@@ -33,10 +34,9 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'otel-report:';
 export const DEFAULT_WINDOW = 120;
-export const MILLIS_IN_MINUTE = 60_000;
 export const OTEL_HOME_VARIABLE = 'BE_OTEL_HOME';
 export const USAGE =
-  'usage: otel-report --process-folder <folder> --process-entry <file> [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--compare] [--process <folder>] [--all] [--vendors] [--json]';
+  'usage: otel-report --process-folder <folder> --process-entry <file> [--jobs-folder <folder>] [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--compare] [--process <folder>] [--all] [--vendors] [--json]';
 
 export interface Options {
   readonly directory: string;
@@ -70,7 +70,7 @@ export function defaultDirectory(env: Readonly<Record<string, string | undefined
 function minutes(value: string | undefined, fallback: number): number | undefined {
   if (value === undefined) return fallback;
   const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed * MILLIS_IN_MINUTE : undefined;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed * MINUTE_MS : undefined;
 }
 
 function compareOptions(
@@ -95,7 +95,17 @@ const FLAGS: FlagKinds = Object.freeze({
   process: 'string',
   'process-folder': 'string',
   'process-entry': 'string',
+  'jobs-folder': 'string',
 });
+
+function layoutFlags(parsed: FlagValues): ProcessLayout | undefined {
+  const folder = textFlag(parsed, 'process-folder');
+  const entry = textFlag(parsed, 'process-entry');
+  const jobs = textFlag(parsed, 'jobs-folder');
+  if (folder === undefined || entry === undefined) return undefined;
+  if ([folder, entry, jobs].includes('')) return undefined;
+  return jobs === undefined ? { folder, entry } : { folder, entry, jobs };
+}
 
 export function parseOptions(
   args: readonly string[],
@@ -103,14 +113,12 @@ export function parseOptions(
 ): Options | undefined {
   const parsed = parseFlags(args, FLAGS);
   if (parsed === undefined) return undefined;
-  const window = minutes(textFlag(parsed, 'window'), DEFAULT_WINDOW * MILLIS_IN_MINUTE);
+  const window = minutes(textFlag(parsed, 'window'), DEFAULT_WINDOW * MINUTE_MS);
   const hungTool = minutes(textFlag(parsed, 'hung-tool'), DEFAULT_LIMITS.hungTool);
   const hungModel = minutes(textFlag(parsed, 'hung-model'), DEFAULT_LIMITS.hungModel);
   if (window === undefined || hungTool === undefined || hungModel === undefined) return undefined;
-  const folder = textFlag(parsed, 'process-folder');
-  const entry = textFlag(parsed, 'process-entry');
-  if (folder === undefined || entry === undefined || folder === '' || entry === '')
-    return undefined;
+  const layout = layoutFlags(parsed);
+  if (layout === undefined) return undefined;
   return {
     directory: textFlag(parsed, 'dir') ?? defaultDirectory(env),
     window,
@@ -121,7 +129,7 @@ export function parseOptions(
     json: parsed['json'] === true,
     vendors: parsed['vendors'] === true,
     ...compareOptions(textFlag(parsed, 'process'), parsed['compare'] === true),
-    layout: { folder, entry },
+    layout,
   };
 }
 

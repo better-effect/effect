@@ -113,6 +113,16 @@ describe('telemetry: unit tests generated from this BDD description: Given the J
       '--all',
       '--json',
     ]);
+    expect(
+      otelArgs('/r/main.ts', { ...LAYOUT, jobs: 'ze-factory/jobs' }, 12, LIMITS),
+    ).toStrictEqual(
+      otelArgs('/r/main.ts', LAYOUT, 12, LIMITS).toSpliced(
+        6,
+        0,
+        '--jobs-folder',
+        'ze-factory/jobs',
+      ),
+    );
     const input = inputOf({ stdout: reportOf([]) });
     await valueOf(readTelemetry(input, [{ agentId: AGENT, runId: RUN }]));
     const call = input.exec.calls[0];

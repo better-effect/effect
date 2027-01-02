@@ -213,15 +213,19 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     expect(found.kind === 'ok' ? [...found.ids] : []).toStrictEqual([A, C]);
   });
 
-  it('[ADEL-67] a DISPUTE ACCEPTED with no worker id stays unknown for every worker, also right after a red claim, because a takeover can stand between the claim and the marker (invalid)', () => {
-    for (const before of [[claim('red', C)], [claim('red', C), claim('red', B)], []]) {
+  it('[ADEL-67] a DISPUTE ACCEPTED with no worker id bars every worker that claimed red before it, because a takeover can stand between the claim and the marker, and with no claim it stays unknown for every worker (valid, invalid)', () => {
+    const barred = 'no: contributor of the tests';
+    const unknown = 'unknown: author marker without a worker id';
+    for (const [before, forB] of [
+      [[claim('red', C)], 'yes'],
+      [[claim('red', C), claim('red', B)], barred],
+    ] as const) {
       const s = snap([redReady(A, GPT), ...before, 'DISPUTE ACCEPTED']);
-      for (const id of [B, C]) {
-        expect(why(s, worker(id, SONNET), 'green')).toBe(
-          'unknown: author marker without a worker id',
-        );
-      }
+      expect(why(s, worker(C, SONNET), 'green')).toBe(barred);
+      expect(why(s, worker(B, SONNET), 'green')).toBe(forB);
     }
+    const none = snap([redReady(A, GPT), 'DISPUTE ACCEPTED']);
+    for (const id of [B, C]) expect(why(none, worker(id, SONNET), 'green')).toBe(unknown);
   });
 
   it('[ADEL-17] an earlier contributor stays a contributor: A wrote round 1, B wrote round 2', () => {

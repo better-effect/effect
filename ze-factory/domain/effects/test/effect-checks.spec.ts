@@ -227,12 +227,13 @@ describe('effect-checks: unit tests generated from this BDD description: Given a
     expect(expectedVerdictRound(markers, 'plan-review')).toBe(1);
   });
 
-  it('[ECK-11] claim, released, trace, answer and review-grant are never posted', () => {
+  it('[ECK-11] claim, released, trace, an answer in each form and review-grant are never posted', () => {
     for (const line of [
       'CLAIM stage=x',
       'RELEASED stage=x',
       'TRACE worker=x',
       'ANSWER (owner, today): x',
+      'ANSWER Q432 (owner, today): x',
       'REVIEW GRANT stage=x',
     ]) {
       expect(markerKeyOfLine(line)).toBe('never');

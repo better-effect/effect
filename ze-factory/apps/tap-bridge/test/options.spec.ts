@@ -35,4 +35,16 @@ describe('options of the bridge: unit tests generated from this BDD description:
   it('[OP-04] a section that is no object is refused (exceptional)', () => {
     expect(problemOf([])).toBe('the config file has no valid chatBridge');
   });
+
+  it('[CKNK-10] an unknown key in the section is refused and named by its path, after a wrong value (invalid)', () => {
+    expect(problemOf({ pollSecond: 3, statusSeconds: 0 })).toBe(
+      'the config file has no valid chatBridge.statusSeconds, chatBridge.pollSecond (an unknown key)',
+    );
+  });
+
+  it('[CKNK-11] an unknown key alone in the section is refused and named by its path (invalid)', () => {
+    expect(problemOf({ pollSecond: 3 })).toBe(
+      'the config file has no valid chatBridge.pollSecond (an unknown key)',
+    );
+  });
 });

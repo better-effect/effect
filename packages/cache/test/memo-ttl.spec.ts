@@ -29,7 +29,7 @@ describe('cache/memo', () => {
     values.push(await call(mg('k'), { clock }));
     await clock.advance(1000 * HOUR);
     values.push(await call(mg('k'), { clock }));
-    expect(values.map((v) => v.kind === 'ok' && v.value)).toEqual([5, 5, 5]);
+    expect(values.map((v) => v.kind === 'ok' && v.value)).toStrictEqual([5, 5, 5]);
     expect(good.loads).toHaveLength(1);
   });
 
@@ -46,10 +46,10 @@ describe('cache/memo', () => {
     expect(at999.kind === 'failure' && at999.error).toBe(F1);
     await clock.advance(2);
     const at1001 = await call(m('k'));
-    expect(at1001).toEqual({ kind: 'ok', value: 7 });
+    expect(at1001).toStrictEqual({ kind: 'ok', value: 7 });
     expect(l.loads).toHaveLength(2);
     await clock.advance(499);
-    expect(await call(m('k'))).toEqual({ kind: 'ok', value: 7 });
+    expect(await call(m('k'))).toStrictEqual({ kind: 'ok', value: 7 });
     expect(l.loads).toHaveLength(2);
   });
 
@@ -65,8 +65,8 @@ describe('cache/memo', () => {
     const second = await call(m('k'), { clock });
     const third = await call(m('k'), { clock });
     expect(first.kind === 'failure' && first.error).toBe(F1);
-    expect(second).toEqual({ kind: 'ok', value: 7 });
-    expect(third).toEqual({ kind: 'ok', value: 7 });
+    expect(second).toStrictEqual({ kind: 'ok', value: 7 });
+    expect(third).toStrictEqual({ kind: 'ok', value: 7 });
     expect(l.loads).toHaveLength(2);
   });
 
@@ -125,7 +125,7 @@ describe('cache/memo', () => {
     for (const k of ['short', 'long', 'bad']) await call(m(k));
     for (const k of ['short', 'long', 'bad']) await call(m(k));
     expect(calls).toHaveLength(3);
-    expect(calls.map((c) => [c.result.kind === 'ok', c.key])).toEqual([
+    expect(calls.map((c) => [c.result.kind === 'ok', c.key])).toStrictEqual([
       [true, 'short'],
       [true, 'long'],
       [false, 'bad'],
@@ -143,14 +143,14 @@ describe('cache/memo', () => {
     await clock.advance(SECOND + 1);
     await call(m('short'));
     await call(m('long'));
-    expect(l.loads).toEqual(['short', 'long', 'bad']);
+    expect(l.loads).toStrictEqual(['short', 'long', 'bad']);
     await call(m('bad'));
-    expect(l.loads).toEqual(['short', 'long', 'bad', 'bad']);
+    expect(l.loads).toStrictEqual(['short', 'long', 'bad', 'bad']);
     await clock.advance(MINUTE);
     await call(m('long'));
     expect(l.loads).toHaveLength(4);
     await call(m('short'));
-    expect(l.loads).toEqual(['short', 'long', 'bad', 'bad', 'short']);
+    expect(l.loads).toStrictEqual(['short', 'long', 'bad', 'bad', 'short']);
     await clock.advance(HOUR);
     await call(m('long'));
     expect(l.loads.at(-1)).toBe('long');
@@ -163,7 +163,9 @@ describe('cache/memo', () => {
     const waiters = [call(m('k'), { clock }), call(m('k'), { clock })];
     await flush();
     await clock.advance(10);
-    expect((await Promise.all(waiters)).map((o) => o.kind === 'ok' && o.value)).toEqual([3, 3]);
+    expect((await Promise.all(waiters)).map((o) => o.kind === 'ok' && o.value)).toStrictEqual([
+      3, 3,
+    ]);
     const later = call(m('k'), { clock });
     await flush();
     await clock.advance(10);
@@ -179,7 +181,7 @@ describe('cache/memo', () => {
     });
     for (const k of ['a', 'x', 'b']) await call(mc(k), { clock });
     for (const k of ['a', 'b']) await call(mc(k), { clock });
-    expect(capped.loads).toEqual(['a', 'x', 'b']);
+    expect(capped.loads).toStrictEqual(['a', 'x', 'b']);
   });
 
   it('[B-Cache-coreconc01-12] [regression] ttl counts from completion', async () => {
@@ -192,8 +194,8 @@ describe('cache/memo', () => {
     const joiner = call(m('k'), { clock });
     await flush();
     await clock.advance(MINUTE);
-    expect(await first).toEqual({ kind: 'ok', value: 'slow' });
-    expect(await joiner).toEqual({ kind: 'ok', value: 'slow' });
+    expect(await first).toStrictEqual({ kind: 'ok', value: 'slow' });
+    expect(await joiner).toStrictEqual({ kind: 'ok', value: 'slow' });
     await clock.advance(30 * SECOND);
     await call(m('k'), { clock });
     expect(l.loads).toHaveLength(1);

@@ -2,7 +2,6 @@ import type { Node } from '@oxlint/plugins';
 import { asRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
   builtFolder,
@@ -122,4 +121,4 @@ function createRule(): YagniRule {
   });
 }
 
-export const noRepoPathsRule: YagniRule = Object.freeze(withEslintCreate(RULE_NAME, createRule()));
+export const noRepoPathsRule: YagniRule = Object.freeze(createRule());

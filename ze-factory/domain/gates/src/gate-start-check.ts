@@ -5,9 +5,10 @@ import {
   RED_REPOSITORY_COMMAND,
   REPO_CHECKS_COMMAND,
 } from './gate-ci-names.ts';
-import { op, settleSync } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { GateName } from './gate-parse.ts';
@@ -69,9 +70,9 @@ function scriptOf(words: readonly string[]): string | undefined {
 
 function scriptsOf(text: string | undefined): ReadonlySet<string> | undefined {
   if (text === undefined) return undefined;
-  const parsed = settleSync((): unknown => JSON.parse(text));
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { scripts } = parsed.value;
+  const parsed = recordOfJSON(text);
+  if (parsed === undefined) return undefined;
+  const { scripts } = parsed;
   return isRecord(scripts) ? new Set(Object.keys(scripts)) : new Set();
 }
 

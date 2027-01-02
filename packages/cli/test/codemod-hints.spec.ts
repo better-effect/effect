@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { hintRuleOptions, runCodemod } from '../src/codemod.ts';
-import type { FileHintOptions } from '../src/codemod.ts';
+import { runCodemod } from '../src/codemod.ts';
+import { hintRuleOptions } from '../src/codemod-rules.ts';
+import type { FileHintOptions } from '../src/codemod-rules.ts';
 import {
   cleanupProjects,
   loadRealPlugin,

@@ -1,25 +1,22 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import { panic } from '../../src/panic.ts';
 
-export type JsonObject = Readonly<Record<string, unknown>>;
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+export type JSONObject = Readonly<Record<string, unknown>>;
 
 export function readText(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
-export function parseJsonObject(text: string): JsonObject {
+export function parseJSONObject(text: string): JSONObject {
   const parsed: unknown = JSON.parse(text);
-  if (!isJsonObject(parsed)) return panic(new TypeError('expected a JSON object'));
+  if (!isRecord(parsed)) return panic(new TypeError('expected a JSON object'));
   return parsed;
 }
 
-export function readJson(path: string): JsonObject {
-  return parseJsonObject(readText(path));
+export function readJSON(path: string): JSONObject {
+  return parseJSONObject(readText(path));
 }
 
 export function pathExists(path: string): boolean {

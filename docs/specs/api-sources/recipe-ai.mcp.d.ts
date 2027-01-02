@@ -9,12 +9,12 @@
  * Status: specification of RECIPE code, not package exports. ⚑ D-14 / Q-C07-02 (user-owned,
  * recommended, not decided): MCP is a recipe first, on the split v2 SDK packages
  * (`@modelcontextprotocol/server`, `@modelcontextprotocol/client`); it is promoted to a
- * `@better-effect/labs-mcp` package only if the pilot needs `toMcpTool` (DL-06 labs tier). The
+ * `@better-effect/labs-mcp` package only if the pilot needs `toMCPTool` (DL-06 labs tier). The
  * declarations below are the contract of the recipe code on the page "MCP: serve and call tools"
  * and, if promoted, the export list of that labs package. They are NOT exports of
  * `@better-effect/recipe-ai` and do not count toward its budget.
  *
- * If promoted: 3 functions (`toMcpTool`, `toMcpFailure`, `elicit`) + 7 classes (6 `McpFailure`
+ * If promoted: 3 functions (`toMCPTool`, `toMcpFailure`, `elicit`) + 7 classes (6 `McpFailure`
  * classes + `ElicitationDeclined`) = 10 runtime exports (⚑ Q-API-ai-10).
  *
  * Verified against the installed type declarations of `@modelcontextprotocol/server` and
@@ -114,10 +114,10 @@ export type McpFailure = McpUnavailable | McpTimeout | McpUnauthorized | McpProt
 export declare function toMcpFailure(cause: unknown): McpFailure;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. toMcpTool (server side)
+// 2. toMCPTool (server side)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Options of `toMcpTool` besides `deps` and `failures`. */
+/** Options of `toMCPTool` besides `deps` and `failures`. */
 export interface McpToolExtras<A> {
   /**
    * Called once with the original thrown value and the call's context when the op ends in a defect
@@ -138,7 +138,7 @@ export interface McpToolExtras<A> {
   readonly recordArguments?: boolean;
 }
 
-/** Second argument of `toMcpTool`. */
+/** Second argument of `toMCPTool`. */
 export type McpToolOptions<A, E, R, F> = DepsOption<R> & FailuresOption<E, F> & McpToolExtras<A>;
 
 /**
@@ -159,11 +159,11 @@ export type McpToolOptions<A, E, R, F> = DepsOption<R> & FailuresOption<E, F> & 
  *   promise rejects with the abort reason so that the SDK writes nothing for the call.
  * - Keeps no state between calls.
  */
-export declare function toMcpTool<I, A>(
+export declare function toMCPTool<I, A>(
   makeOp: (input: I, ctx: ServerContext) => Op<A, never, {}>,
   options?: McpToolOptions<A, never, {}, {}>,
 ): (input: I, ctx: ServerContext) => Promise<CallToolResult>;
-export declare function toMcpTool<I, A, E, R, F extends FailureTexts<E> = FailureTexts<E>>(
+export declare function toMCPTool<I, A, E, R, F extends FailureTexts<E> = FailureTexts<E>>(
   makeOp: (input: I, ctx: ServerContext) => Op<A, E, R>,
   options: McpToolOptions<A, E, R, F>,
 ): (input: I, ctx: ServerContext) => Promise<CallToolResult>;

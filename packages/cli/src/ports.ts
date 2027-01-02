@@ -2,6 +2,13 @@ export interface ExecResult {
   readonly code: number;
   readonly stdout: string;
   readonly stderr: string;
+  readonly stopped?: 'timeout';
+}
+
+export interface ExecOptions {
+  readonly maxBuffer?: number;
+  readonly signal?: AbortSignal;
+  readonly timeout?: number;
 }
 
 export interface Exec {
@@ -9,7 +16,7 @@ export interface Exec {
     command: string,
     args: readonly string[],
     cwd: string,
-    options?: { readonly maxBuffer?: number; readonly signal?: AbortSignal },
+    options?: ExecOptions,
   ) => Promise<ExecResult>;
 }
 

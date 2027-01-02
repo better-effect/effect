@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isRecordOrArray as isObject } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { lineCount, relativeTargets } from './support/module-split.ts';
 
@@ -45,10 +46,6 @@ const MODULE_PATHS: ReadonlyMap<string, string> = new Map(
 
 const missingFiles = (names: readonly string[]): readonly string[] =>
   names.filter((name) => !existsSync(modulePath(name)));
-
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
 
 async function load(file: string): Promise<Readonly<Record<string, unknown>>> {
   assert(existsSync(file), `${file} does not exist`);

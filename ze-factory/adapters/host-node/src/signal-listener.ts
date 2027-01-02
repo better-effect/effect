@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { onAborted } from '@better-effect/kernel/internal';
 import type { SignalPort, Signals } from '@better-effect/zf-ports';
 
 export type SignalName = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGCONT';
@@ -29,13 +30,14 @@ export const WATCHED_SIGNALS: readonly SignalName[] = Object.freeze([
 ]);
 
 interface Watch {
-  readonly arrival: () => Promise<void>;
+  readonly arrival: (signal?: AbortSignal, ready?: () => boolean) => Promise<void>;
   readonly wake: () => void;
   readonly detach: () => void;
 }
 
 function watching(target: SignalTarget, handlerOf: (name: SignalName) => () => void): Watch {
-  let waiting: (() => void)[] = [];
+  const waiting = new Set<() => void>();
+  let closed = false;
   const handlers = new Map<SignalName, () => void>();
   for (const name of WATCHED_SIGNALS) {
     const handler = handlerOf(name);
@@ -43,16 +45,29 @@ function watching(target: SignalTarget, handlerOf: (name: SignalName) => () => v
     target.on(name, handler);
   }
   return {
-    arrival: async () =>
-      new Promise<void>((resolve) => {
-        waiting.push(resolve);
-      }),
+    arrival: async (signal, ready) => {
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      const finish = (): void => {
+        waiting.delete(check);
+        resolve(undefined);
+      };
+      const check = (): void => {
+        if (closed || ready === undefined || ready()) {
+          unsubscribe();
+          finish();
+        }
+      };
+      waiting.add(check);
+      const unsubscribe = onAborted(signal, finish);
+      if (closed || ready !== undefined) check();
+      return promise;
+    },
     wake: () => {
-      const now = waiting;
-      waiting = [];
-      for (const resolve of now) resolve();
+      for (const check of waiting) check();
     },
     detach: () => {
+      closed = true;
+      for (const check of waiting) check();
       for (const [name, handler] of handlers) target.off(name, handler);
       handlers.clear();
     },
@@ -104,14 +119,12 @@ export function listenSignals(
 export interface SupervisorSignals {
   readonly counts: () => Signals;
   readonly personStopped: () => boolean;
-  readonly arrival: () => Promise<void>;
+  readonly arrival: (signal: AbortSignal) => Promise<void>;
+  readonly termination: (signal: AbortSignal) => Promise<void>;
   readonly close: () => void;
 }
 
-export function listenSupervisorSignals(
-  target: SignalTarget,
-  onTerm: () => void,
-): SupervisorSignals {
+export function listenSupervisorSignals(target: SignalTarget): SupervisorSignals {
   const seen = { sigint: 0, sigterm: 0 };
   const handlerOf =
     (name: SignalName): (() => void) =>
@@ -121,19 +134,17 @@ export function listenSupervisorSignals(
         seen.sigint += 1;
       } else {
         seen.sigterm += 1;
-        if (seen.sigterm === 1) onTerm();
       }
       watch.wake();
     };
   const watch = watching(target, handlerOf);
+  const personStopped = (): boolean => seen.sigint + seen.sigterm > 0;
   return {
     counts: () => countOf(seen),
-    personStopped: () => seen.sigint + seen.sigterm > 0,
-    arrival: watch.arrival,
-    close: () => {
-      watch.detach();
-      watch.wake();
-    },
+    personStopped,
+    arrival: async (signal) => watch.arrival(signal, personStopped),
+    termination: async (signal) => watch.arrival(signal, () => seen.sigterm > 0),
+    close: watch.detach,
   };
 }
 

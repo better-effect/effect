@@ -49,7 +49,7 @@ function rigOf(keepPlacesMs?: number) {
 
 const ALL = (): boolean => true;
 
-describe('kept places of the queue: unit tests generated from this BDD description: Given the places that a stop left, When the next queue gets them, Then a job of the same slot, issue and kind takes its old place before the new jobs (HVQ-200) and its label uses the place up while another label only borrows it (HVQ-201), another run, a background job and a place that is too old get none, also when the clock went back (HVQ-202), a queue with no key keeps none (HVQ-203); When the queue is asked for its places, Then it names the running jobs that the stop ends, the waiting jobs in their order and the places that nobody took, and no background job (HVQ-204); and a place that is given to a job keeps the count of the jobs that passed it (HVQ-205)', () => {
+describe('kept places of the queue: unit tests generated from this BDD description: Given the places that a stop left, When the next queue gets them, Then a job of the same slot, issue and kind takes its old place before the new jobs (HVQ-200) and its label uses the place up while another label only borrows it (HVQ-201), another run, a background job and a place that is too old get none, also when the clock went back (HVQ-202), a queue with no key keeps none (HVQ-203); When the queue is asked for its places, Then it names the running jobs that the stop ends, the waiting jobs in their order and the places that nobody took, and no background job (HVQ-204), and a running job that is marked as one that ends with the runner is named whatever its kind is (HVQ-207); and a place that is given to a job keeps the count of the jobs that passed it (HVQ-205)', () => {
   it('[HVQ-200] the jobs of the old queue start in their old order, before a job that came first after the start (valid)', async () => {
     const { queue, log, ask, pass, started } = rigOf(KEEP_MS);
     expect(queue.restore?.([placeFor('old-1'), placeFor('old-2')])).toBe(2);
@@ -125,6 +125,20 @@ describe('kept places of the queue: unit tests generated from this BDD descripti
     await pass(5 * JOB_MS);
     await Promise.all(jobs);
     expect(placesOf(emptyQueue(), 0, ALL)).toStrictEqual([]);
+  });
+
+  it('[HVQ-207] a running job with the mark endsWithRunner is lost whatever its kind is, and one with no mark follows its kind (valid, invalid)', () => {
+    const none = (): boolean => false;
+    const runningOf = (more: Partial<HeavyRequest>) => {
+      const added = enqueue(emptyQueue(), asked('a', { kind: 'prepare', ...more }), 0);
+      return start(added.state, added.job.id);
+    };
+    const marked = runningOf({ endsWithRunner: true });
+    expect(placesOf(marked, 5, none)).toMatchObject([{ slot: 'a', kind: 'prepare', leftAt: 5 }]);
+    expect(placesOf(runningOf({}), 5, none)).toStrictEqual([]);
+    expect(placesOf(runningOf({}), 5, ALL)).toHaveLength(1);
+    const pooled = runningOf({ endsWithRunner: true, background: true });
+    expect(placesOf(pooled, 5, ALL)).toStrictEqual([]);
   });
 
   it('[HVQ-205] a job that was passed 8 times before the stop goes first after it, and a passed count grows only for the jobs that were before (valid, invalid)', () => {

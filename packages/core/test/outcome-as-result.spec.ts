@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { op } from '../../kernel/src/op.ts';
 import { asResult } from '../../kernel/src/outcome.ts';
 import { recover } from '../src/recover.ts';
@@ -11,14 +12,14 @@ import {
   abortAware,
   defectOf,
   failing,
-  failureOf,
   returning,
   settledPlain,
   spy,
   throwNow,
   throwing,
 } from '../../kernel/test/support/ops.ts';
-import { NotFound, settleAborted } from './support/outcome.ts';
+import { settleAborted } from '../../kernel/test/support/outcome.ts';
+import { NotFound } from './support/outcome.ts';
 
 class Other extends NamedError('Other')<{ n: number }> {}
 
@@ -71,7 +72,7 @@ describe('core/outcome', () => {
   it('[B-SchemaParser-schema05-04] a rejected input is a failure tagged ParseError', async () => {
     const outcome = await settledPlain(decodeLike(() => null)('bad'));
     expect(outcome.kind).toBe('failure');
-    const error = failureOf(outcome);
+    const error = assertFailure(outcome);
     expect(error).toBeInstanceOf(ParseError);
     expect(error instanceof ParseError ? error.name : '').toBe('ParseError');
   });
@@ -84,7 +85,7 @@ describe('core/outcome', () => {
     expect(viaRun.kind).toBe('failure');
     const error = viaRun.kind === 'failure' ? viaRun.error : undefined;
     expect(error).toBeInstanceOf(ParseError);
-    expect(error).toStrictEqual(failureOf(outcome));
+    expect(error).toStrictEqual(assertFailure(outcome));
   });
 
   it('[B-SchemaParser-schema05-04] valid input gives the validator output through all three shapes', async () => {
@@ -151,7 +152,7 @@ describe('core/outcome', () => {
     expect(defectOf(throwsOnBoom)).toBe(thrown);
     const rejectsBoom = await settledPlain(overList((s) => (s === 'boom' ? null : s)));
     expect(rejectsBoom.kind).toBe('failure');
-    expect(failureOf(rejectsBoom)).toBeInstanceOf(ParseError);
+    expect(assertFailure(rejectsBoom)).toBeInstanceOf(ParseError);
   });
 
   it('[B-SchemaParser-schema05-03] a throwing validator under asResult and a custom check', async () => {
@@ -173,7 +174,7 @@ describe('core/outcome', () => {
     const source = op<{ errors: NotFound | Other }>('source')((ctx) => ctx.fail(failure));
     const outcome = await settledPlain(source);
     expect(outcome.kind).toBe('failure');
-    const error = failureOf(outcome);
+    const error = assertFailure(outcome);
     expect(error).toBe(failure);
     expect(failure.name).toBe('NotFound');
     expect(failure.resource).toBe('/test');

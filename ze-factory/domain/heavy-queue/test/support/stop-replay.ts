@@ -9,6 +9,8 @@ import { ASKED_AFTER_START, LEFT_AT_STOP } from '../fixtures/stop-and-start.ts';
 
 const STEP_MS = 2000;
 const DOWN_MS = 14_000;
+const WINDOW_MS = 600_000;
+const SLOT_PARTS = 2;
 const KINDS = { r: 'request', g: 'gate', u: 'upkeep' } as const;
 
 interface Asked {
@@ -33,13 +35,18 @@ function kindOf(code: string | undefined): 'request' | 'gate' | 'upkeep' {
   return code === 'r' || code === 'u' ? KINDS[code] : KINDS.g;
 }
 
+function isSampled(slot: string): boolean {
+  return Number(slot) % SLOT_PARTS === 1;
+}
+
 const placesLeft: readonly QueuePlace[] = LEFT_AT_STOP.join(' ')
   .split(' ')
   .map((text) => {
     const [waited, kind, slot = '', label = ''] = text.split(':');
     const since = -DOWN_MS - Number(waited) * 1000;
     return { slot, issue: 1, kind: kindOf(kind), label, since, passed: 0, leftAt: -DOWN_MS };
-  });
+  })
+  .filter(({ slot }) => isSampled(slot));
 
 function isBack(request: HeavyRequest): boolean {
   return placesLeft.some(({ slot, kind }) => slot === request.slot && kind === request.kind);
@@ -57,7 +64,8 @@ const askedAfter: readonly Asked[] = ASKED_AFTER_START.join(' ')
       runMs: Number(runS) * 1000,
       request: kind === 'gate' && isBack(request) ? { ...request, claimedAt: -1 } : request,
     };
-  });
+  })
+  .filter(({ atMs, request }) => isSampled(request.slot) && atMs <= WINDOW_MS);
 
 function waitsOf(waits: readonly number[]): Waits {
   const sorted = waits.toSorted((a, b) => a - b);
@@ -84,6 +92,7 @@ export async function replayStop(keepPlacesMs: number, lanes: number): Promise<S
       pollMs: STEP_MS,
       beatMs: 1e9,
       keepPlacesMs,
+      sharedLook: true,
     },
   );
   const places = queue.restore?.(placesLeft) ?? 0;

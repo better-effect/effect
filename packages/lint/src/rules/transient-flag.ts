@@ -1,10 +1,11 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode, asRecord, isRecord, nameOrValueOf, stringTextOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, keyTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import type { BeName } from '../kit/better-effect-imports.ts';
 import { returnedClassCallees } from '../kit/classify-returns.ts';
+import { failureBaseOf } from '../kit/const-base.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -56,11 +57,6 @@ function literalFlag(node: unknown): Flag | undefined {
   const value = unwrapped(node);
   if (value?.['type'] !== 'Literal' || typeof value['value'] !== 'boolean') return undefined;
   return value['value'] ? 'transient' : 'lasting';
-}
-
-function keyTextOf(member: NodeRecord): string | undefined {
-  const key = member['key'];
-  return member['computed'] === true ? stringTextOf(key) : nameOrValueOf(key);
 }
 
 function emitsNothing(member: NodeRecord): boolean {
@@ -119,6 +115,7 @@ function createTransientFlag(context: Context) {
       return isCoreCallee(heritage) ? 'undeclared' : undefined;
     }
     if (base['type'] !== 'Identifier') return undefined;
+    if (failureBaseOf(context, cls, state) !== undefined) return 'undeclared';
     const binding = bindingOf(context, base);
     if (binding.kind === 'unbound') return 'undeclared';
     return binding.kind === 'local' ? flagOf(binding.value, seen) : undefined;

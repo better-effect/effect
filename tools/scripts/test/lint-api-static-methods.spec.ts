@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { PublicApi } from '../lint-api.ts';
+import type { PublicApi } from '../lint-api-types.ts';
 import {
   createFixtureRoot,
   removeFixtureRoots,

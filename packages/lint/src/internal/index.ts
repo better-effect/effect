@@ -21,3 +21,16 @@ export type {
   DepDeclaration,
   DepNameConflict,
 } from '../rules/no-conflicting-dep-names/conflicts.ts';
+
+export { PLUGIN_PREFIX, presets } from '../presets.ts';
+export { borrowed } from '../presets/borrowed.ts';
+export type { BorrowedRule } from '../presets/borrowed.ts';
+export type { PresetRules } from '../presets.ts';
+export { CATALOGUE, checkFixMessages } from '../catalogue.ts';
+export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from '../mapping.ts';
+export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../mapping/site-keys.ts';
+export type { KnownName } from '../mapping/entry-types.ts';
+export { callSpecOf } from '../rules/migrate-combinators/suggest.ts';
+export type { CallSpec, TextOf } from '../rules/migrate-combinators/suggest.ts';
+export type { CoreCallee } from '../kit/core-callee.ts';
+export type { NodeRecord } from '../kit/ast.ts';

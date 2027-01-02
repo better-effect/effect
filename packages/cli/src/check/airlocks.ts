@@ -1,12 +1,14 @@
 import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
+import { PROBE_SUFFIX } from './probe-suffix.ts';
+import { airlockPlacementOf } from '../init/placement.ts';
+import { removePath } from '../path-removal.ts';
 import { runTsc } from '../repair.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
-export const PROBE_SUFFIX = '.be-probe.ts';
+export { PROBE_SUFFIX };
 
 export const AIRLOCK_DIR = 'airlocks';
 
@@ -35,11 +37,17 @@ function probeSource(base: string, union: string, extension: string): string {
 interface Probe {
   readonly airlock: string;
   readonly probe: string;
+  readonly path: string;
 }
 
-export const checkAirlocks = (project: ProjectInfo, ports: Ports): Op<readonly CheckFinding[]> =>
-  op('checkAirlocks')(async (): Promise<readonly CheckFinding[]> => {
-    const dir = join(project.cwd, AIRLOCK_DIR);
+export const checkAirlocks = (
+  project: ProjectInfo,
+  ports: Ports,
+  checking = false,
+): Op<readonly CheckFinding[]> =>
+  op('checkAirlocks')(async (ctx): Promise<readonly CheckFinding[]> => {
+    const placement = await ctx.use(airlockPlacementOf(project, ports));
+    const dir = join(project.cwd, placement.moduleFolder);
     if (!(await ports.fs.exists(dir))) return [];
     const names = [...(await ports.fs.list(dir))]
       .filter(
@@ -50,7 +58,7 @@ export const checkAirlocks = (project: ProjectInfo, ports: Ports): Op<readonly C
     const probes: Probe[] = [];
     try {
       for (const name of names) {
-        const airlock = `${AIRLOCK_DIR}/${name}`;
+        const airlock = `${placement.moduleFolder}/${name}`;
         const source = await ports.fs.readText(join(project.cwd, airlock));
         if (!EXPORTS_CLASSIFY.test(source)) continue;
         const union = unionName(source);
@@ -64,15 +72,13 @@ export const checkAirlocks = (project: ProjectInfo, ports: Ports): Op<readonly C
           continue;
         }
         const base = name.slice(0, -'.ts'.length);
-        const probe = `${AIRLOCK_DIR}/${base}${PROBE_SUFFIX}`;
-        await ports.fs.writeText(
-          join(project.cwd, probe),
-          probeSource(base, union, project.extension),
-        );
-        probes.push({ airlock, probe });
+        const probe = `${placement.moduleFolder}/${base}${PROBE_SUFFIX}`;
+        const path = join(project.cwd, probe);
+        await ports.fs.writeText(path, probeSource(base, union, project.extension));
+        probes.push({ airlock, probe, path });
       }
       if (probes.length === 0) return findings;
-      const { diagnostics } = await runTsc(project, ports);
+      const { diagnostics } = await runTsc(project, ports, checking);
       for (const { airlock, probe } of probes) {
         const failing = diagnostics.find((diagnostic) => diagnostic.file === probe);
         if (failing === undefined) continue;
@@ -83,8 +89,8 @@ export const checkAirlocks = (project: ProjectInfo, ports: Ports): Op<readonly C
         });
       }
     } finally {
-      for (const { probe } of probes) {
-        await attempt(async () => ports.fs.remove(join(project.cwd, probe)));
+      for (const { path } of probes) {
+        await removePath(ports, path);
       }
     }
     return findings;

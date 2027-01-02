@@ -1,18 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { afterEach, rs } from '@rstest/core';
 
-import {
-  findBanned,
-  main,
-  parseVocabulary,
-  renderTable,
-  surfaceOccurrences,
-} from '../../vocabulary-check.ts';
-import type { Finding, Occurrence } from '../../vocabulary-check.ts';
+import { main } from '../../vocabulary-check.ts';
+import { findBanned } from '../../vocabulary-match.ts';
+import type { Finding, Occurrence } from '../../vocabulary-model.ts';
+import { parseVocabulary } from '../../vocabulary-parse.ts';
+import { surfaceOccurrences } from '../../vocabulary-surface.ts';
+import { renderTable } from '../../vocabulary-table.ts';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 import {
   createFixtureRoot,
   removeFixtureRoots,
@@ -77,14 +74,6 @@ export function vocabularyOf(entries: readonly Entry[], top: Entry = {}): string
   return JSON.stringify({ version: 1, g4Table: 'pending', decisions, entries, ...top });
 }
 
-function writeFiles(root: string, files: Readonly<Record<string, string>>): void {
-  for (const [relative, content] of Object.entries(files)) {
-    const file = path.join(root, relative);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content);
-  }
-}
-
 function git(root: string, args: readonly string[]): void {
   const done = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   assert(done.status === 0, `git ${args.join(' ')} failed: ${done.stderr}`);
@@ -95,7 +84,7 @@ export function makeRoot(
   files: Readonly<Record<string, string>> = {},
 ): string {
   const root = createFixtureRoot(packages);
-  writeFiles(root, files);
+  writeTree(root, files);
   git(root, ['init', '-q']);
   git(root, [
     '-c',
