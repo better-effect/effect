@@ -77,6 +77,7 @@ export function unparkSlot(
     readonly slot: string;
     readonly session: 'not-started' | 'cleared';
     readonly resume?: (record: SlotRecord) => SlotRecord;
+    readonly still?: (state: DirectorState) => boolean;
   },
 ): Op<DirectorState, StateError> {
   return cell.update((state) => {
