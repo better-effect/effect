@@ -71,7 +71,7 @@ const on = (parent: number): Partial<MergeGroupRun> => ({ baseSha: sha(parent) }
 const three = [seeded(1, 11), seeded(2, 12), seeded(3, 13)];
 const pullsOf = (found: readonly SharedCause[]) => found.map(({ pulls }) => pulls);
 
-describe('the count of shared causes: unit tests generated from this BDD description: Given the failed runs of the merge groups with their notes, When the job counts, Then a cause needs three pull requests in 24 hours and a run behind a failed parent with the same key does not count', () => {
+describe('the count of shared causes', () => {
   it('[QFC-01] three pull requests give a cause and two give none (valid and invalid)', () => {
     expect(pullsOf(causes(three))).toStrictEqual([[11, 12, 13]]);
     expect(causes(three.slice(1))).toStrictEqual([]);

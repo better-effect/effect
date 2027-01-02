@@ -61,7 +61,7 @@ const logOf = (file: string, ...titles: readonly string[]): string =>
 
 const three = (log: string): Readonly<Record<number, string>> => ({ 1: log, 2: log, 3: log });
 
-describe('the issue of a cause: unit tests generated from this BDD description: Given a shared cause and the P0 issues of the tracker, When the job files or says, Then one issue stands for each cause and its evidence is posted once', () => {
+describe('the issue of a cause', () => {
   it('[QFI-01] the new issue has the title, three labels, no stage label, the key line, the runs and the pull requests (valid)', async () => {
     const rig = await ran();
     const issue = rig.tracker.issueOf(14);
@@ -353,5 +353,32 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
       seed: { issues: [low, urgent] },
     });
     expect([5, 6].map((number) => rig.tracker.commentsOf(number).length)).toStrictEqual([0, 1]);
+  });
+
+  it('[QFI-26] [regression] a board outage cannot duplicate a lowered issue without a test label', async () => {
+    const low = issueOf(5, { title: 'HVQ-206 is slow', labels: ['priority:P1'] });
+    const rig = mainCareKit(seeded(low, { seed: { comments: { 5: [commentOf(1, LINE)] } } }));
+    rig.kit.board.issues = [boardIssue(5, low.labels, { title: low.title })];
+    rig.kit.board.failure = 'outage';
+    expect((await mainCareJob.prepare(rig.ports, rig.pass)({})).kind).toBe('failure');
+    expect(filedIn(rig.tracker)).toStrictEqual([]);
+    expect(postedIn(rig.tracker)).toStrictEqual([]);
+    rig.kit.board.failure = undefined;
+    expect(await pass(rig)).toContain('already on #5');
+    expect(filedIn(rig.tracker)).toStrictEqual([]);
+    expect(rig.tracker.commentsOf(5)).toHaveLength(1);
+  });
+
+  it('[QFI-27] [regression] after a board outage the next pass files once without reading logs again', async () => {
+    const rig = mainCareKit();
+    rig.kit.board.failure = 'outage';
+    expect((await mainCareJob.prepare(rig.ports, rig.pass)({})).kind).toBe('failure');
+    expect(filedIn(rig.tracker)).toStrictEqual([]);
+    expect(postedIn(rig.tracker)).toStrictEqual([]);
+    expect(rig.logReads).toStrictEqual([1, 2, 3]);
+    rig.kit.board.failure = undefined;
+    expect(await pass(rig)).toContain('filed #14');
+    expect(filedIn(rig.tracker)).toHaveLength(1);
+    expect(rig.logReads).toStrictEqual([1, 2, 3]);
   });
 });

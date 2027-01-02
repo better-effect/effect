@@ -35,7 +35,7 @@ const row = (over: object = {}) => ({
 
 const SINCE = '2026-12-26T00:00:00Z';
 
-describe('runs of the merge groups: unit tests generated from this BDD description: Given an in-memory gh that answers the run list, When the adapter reads the runs since a time, Then each run of a queue branch gives its pull request, its base and its state', () => {
+describe('runs of the merge groups', () => {
   it('[ADTG-5264-1] rows decode to pull requests, bases and states (valid)', async () => {
     const rows = [
       row(),

@@ -14,7 +14,7 @@ import type {
   QueueState,
   TrackerComment,
 } from '@better-effect/zf-model';
-import type { MergeGroupRun } from '@better-effect/zf-ports';
+import type { CiJob, MergeGroupRun } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, SAMPLE_TIME, fakeTracker } from '@better-effect/zf-testkit';
 import type { FakeTracker, TrackerSeed } from '@better-effect/zf-testkit';
 import { storedNotes } from '../../src/run-notes.ts';
@@ -103,6 +103,7 @@ export const THREE: readonly MergeGroupRun[] = Object.freeze([
 ]);
 
 export interface RigOver {
+  readonly jobs?: (run: number) => readonly CiJob[];
   readonly runs?: readonly MergeGroupRun[];
   readonly logs?: Readonly<Record<number, string>>;
   readonly files?: Readonly<Record<number, readonly string[]>>;
@@ -123,6 +124,7 @@ export interface MainCareKit {
   readonly tracker: FakeTracker;
   readonly kit: JobPortsKit;
   readonly logReads: number[];
+  readonly namesOnly: boolean[];
   readonly ranges: string[];
   readonly clones: string[];
   readonly broken: Set<number>;
@@ -182,6 +184,7 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
     kit.clock,
   );
   const logReads: number[] = [];
+  const namesOnly: boolean[] = [];
   const ranges: string[] = [];
   const clones: string[] = [];
   const broken = new Set<number>();
@@ -190,15 +193,17 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
     runsOf: () => async () => Promise.resolve(ok([])),
     jobsOf: (runID) => async () =>
       Promise.resolve(
-        ok([
-          {
-            id: runID,
-            headSha: sha(runID),
-            started: true,
-            done: true,
-            steps: [{ name: 'Unit tests (nx)', done: true, conclusion: 'failure' }],
-          },
-        ]),
+        ok(
+          over.jobs?.(runID) ?? [
+            {
+              id: runID,
+              headSha: sha(runID),
+              started: true,
+              done: true,
+              steps: [{ name: 'Unit tests (nx)', done: true, conclusion: 'failure' }],
+            },
+          ],
+        ),
       ),
     jobLog: (jobID) => async () => {
       await Promise.resolve();
@@ -218,12 +223,13 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
     },
     revParse: (ref) => async () =>
       Promise.resolve(ok(over.missingHeads?.includes(ref) === true ? undefined : ref)),
-    diff: (cwd, range, namesOnly) => async () => {
+    diff: (cwd, range, onlyNames) => async () => {
+      namesOnly.push(onlyNames);
       ranges.push(range);
       clones.push(cwd);
       const head = Number.parseInt(range.split('...')[1] ?? '', 16);
       const changed = files[head] ?? ['src/other.ts'];
-      if (namesOnly) return Promise.resolve(ok(changed.join('\n')));
+      if (onlyNames) return Promise.resolve(ok(changed.join('\n')));
       return Promise.resolve(ok(over.patches?.[head] ?? patchOf(changed)));
     },
   };
@@ -243,6 +249,7 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
     tracker,
     kit,
     logReads,
+    namesOnly,
     ranges,
     clones,
     broken,
