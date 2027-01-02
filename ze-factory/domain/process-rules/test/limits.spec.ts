@@ -379,11 +379,12 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(broken.missing).toContain('failed-runs');
   });
 
-  it('[ADLI-40] the real limits file gives the triage 5 minutes as 300000 ms next to the sweep of 5 minutes, a text without the line takes 10 minutes and names the key as missing, and TIME_KEYS holds it (valid, exceptional)', () => {
+  it('[ADLI-40] the real limits file gives the triage 5 minutes as 300000 ms without reserving fields for retired jobs, a text without the line takes 10 minutes and names the key as missing, and TIME_KEYS holds it (valid, exceptional)', () => {
     expect(limitOf(REAL_FILE, 'triage')).toStrictEqual({ kind: 'valid', value: 300_000 });
     const real = limitsOf(REAL_FILE);
     expect(real.limits.triage).toBe(300_000);
-    expect(real.limits.sweep).toBe(300_000);
+    expect(real.limits).not.toHaveProperty('sweep');
+    expect(real.limits).not.toHaveProperty('watch');
     expect(real.missing).not.toContain('triage');
     const bare = limitsOf('');
     expect(bare.limits.triage).toBe(600_000);

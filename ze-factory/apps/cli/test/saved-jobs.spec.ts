@@ -5,7 +5,7 @@ import type { Answer, JobLine } from '@better-effect/zf-model';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import type { FakeFiles } from '@better-effect/zf-testkit';
 import { mergeJobLines } from '../src/choose-jobs.ts';
-import { JOB_KEY_OFF, JOB_NOT_OFFERED } from '../src/jobs-to-start.ts';
+import { JOB_KEY_OFF, JOB_NOT_OFFERED, JOB_UNKNOWN } from '../src/jobs-to-start.ts';
 import { CONFIG_FILE, filesOf, REPLIES, started, STUB_RUN } from './support/start-rig.ts';
 import type { Started } from './support/start-rig.ts';
 
@@ -90,10 +90,10 @@ describe('saved jobs at a start: unit tests generated from this BDD description:
 
   it('[AD-SVJ-06] a new choice replaces the line of its job, the known jobs stand in the order of the registry, and a line of a job that the registry does not hold stays at the end as it was (valid, exceptional)', () => {
     const later: JobLine = { ...TRIAGE, job: 'later-job', model: 'none' };
-    const sweep = { ...TRIAGE, job: 'sweep' };
-    const chosen = { ...sweep, everyMinutes: 7, vendor: 'openai' };
-    expect(mergeJobLines([later, TRIAGE, sweep], [chosen])).toStrictEqual([
-      { ...sweep, everyMinutes: 7 },
+    const heal = { ...TRIAGE, job: 'heal' };
+    const chosen = { ...heal, everyMinutes: 7, vendor: 'openai' };
+    expect(mergeJobLines([later, TRIAGE, heal], [chosen])).toStrictEqual([
+      { ...heal, everyMinutes: 7 },
       TRIAGE,
       later,
     ]);
@@ -120,5 +120,64 @@ describe('saved jobs at a start: unit tests generated from this BDD description:
     const found = await started(STUB_RUN, [], { files, restart: 1 });
     expect(planOf(found).jobs).toStrictEqual(['triage']);
     expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'later-job' } }]);
+  });
+
+  it('[AD-SVJ-09] a saved retired job is reported once, preserving its line and running other jobs', async () => {
+    const jobs = [{ ...TRIAGE, job: 'sweep' }, TRIAGE];
+    const files = await savedWith(jobs);
+    const before = await run(files.answers.read());
+    const found = await started(STUB_RUN, ['go'], { files });
+    expect(planOf(found).jobs).toStrictEqual(['triage']);
+    expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'sweep', reason: JOB_UNKNOWN } }]);
+    expect(found.prompter.said.filter((line) => line.includes(JOB_UNKNOWN))).toStrictEqual([
+      `contribute: the sweep job of answer.json is not started: ${JOB_UNKNOWN}`,
+    ]);
+    expect(await run(files.answers.read())).toStrictEqual(before);
+  });
+  it('[AD-SVJ-10] workers continue when the last saved job is retired', async () => {
+    const files = await savedWith([{ ...TRIAGE, job: 'sweep' }]);
+    const found = await started(STUB_RUN, [], { files, restart: 1 });
+    expect(planOf(found).jobs).toStrictEqual([]);
+    expect(planOf(found).answer.lines.length).toBeGreaterThan(0);
+    expect(leftOutOf(files)).toHaveLength(1);
+  });
+  it('[AD-SVJ-11] a dry run explains a retired job without writing an event', async () => {
+    const files = await savedWith([{ ...TRIAGE, job: 'watch' }]);
+    const found = await started([...STUB_RUN, '--dry-run'], [], { files });
+    expect(planOf(found).jobs).toStrictEqual([]);
+    expect(found.prompter.said.some((text) => text.includes(JOB_UNKNOWN))).toBe(true);
+    expect(leftOutOf(files)).toStrictEqual([]);
+  });
+  it('[AD-SVJ-12] unpriced lines are ignored only for unregistered jobs', async () => {
+    const unpriced = { ...TRIAGE, model: 'gone' };
+    const files = await savedWith([{ ...unpriced, job: 'sweep' }, TRIAGE]);
+    expect(planOf(await started(STUB_RUN, [], { files, restart: 1 })).jobs).toStrictEqual([
+      'triage',
+    ]);
+    const known = await savedWith([unpriced]);
+    const result = await started(STUB_RUN, [], { files: known, restart: 1 });
+    expect(result.result).toMatchObject({
+      kind: 'failure',
+      error: { check: 'prices' },
+    });
+  });
+  it('[AD-RSJ-07] old restart arguments cause a single omission and never prompt', async () => {
+    for (const saved of [false, true]) {
+      const files = await savedWith(saved ? [TRIAGE, { ...TRIAGE, job: 'sweep' }] : [TRIAGE]);
+      const found = await started([...STUB_RUN, '--jobs', 'sweep,triage'], [], {
+        files,
+        restart: 1,
+      });
+      expect(planOf(found).jobs).toStrictEqual(['triage']);
+      expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'sweep', reason: JOB_UNKNOWN } }]);
+      expect(found.prompter.asked).toStrictEqual([]);
+      expect(found.prompter.said.filter((text) => text.includes(JOB_UNKNOWN))).toStrictEqual([
+        `contribute: the sweep job${saved ? ' of answer.json' : ''} is not started: ${JOB_UNKNOWN}`,
+      ]);
+    }
+    const files = await savedWith([]);
+    const only = await started([...STUB_RUN, '--jobs', 'watch'], [], { files, restart: 2 });
+    expect(planOf(only).jobs).toStrictEqual([]);
+    expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'watch', reason: JOB_UNKNOWN } }]);
   });
 });

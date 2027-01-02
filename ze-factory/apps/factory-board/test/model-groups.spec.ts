@@ -67,7 +67,7 @@ describe('factory board finding groups: unit tests generated from this BDD descr
       ['D-03', '2 runners gave no sign and have no stop line'],
       ['D-04', '2 issues failed 2 or more times in 24 hours'],
       ['D-05', '2 slots work for more than 2 h'],
-      ['D-06', 'nobody holds the job sweep and slots work'],
+      ['D-06', 'nobody holds the job questions and slots work'],
       ['D-07', '2 PRs are approved and have failed checks'],
       ['D-08', '2 PRs wait in a review stage and nobody holds them · oldest 0 s'],
       ['D-09', '2 PRs wait for the owner'],

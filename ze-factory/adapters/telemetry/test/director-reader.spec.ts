@@ -19,8 +19,6 @@ const LIMITS: Limits = {
   silentRun: 30 * MINUTE,
   activeRun: 120 * MINUTE,
   breaker: 30 * MINUTE,
-  sweep: 5 * MINUTE,
-  watch: 15 * MINUTE,
   heal: 60 * MINUTE,
   polish: 60 * MINUTE,
   triage: 10 * MINUTE,

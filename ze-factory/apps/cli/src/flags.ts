@@ -242,6 +242,10 @@ function firstRefusal(flags: Flags): string | undefined {
   return outside === undefined ? undefined : `--first ${String(outside)} is not in --only`;
 }
 
+export function parseFlags(
+  args: readonly string[],
+  options?: { readonly restart?: boolean },
+): Parsed<Flags>;
 export function parseFlags(args: readonly string[]): Parsed<Flags> {
   const parsed = settleSync(() =>
     parseArgs({

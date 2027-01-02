@@ -98,4 +98,16 @@ describe('reload port: unit tests generated from this BDD description: Given the
     const unpriced = { ...later, job: 'triage', harness: 'claude', model: 'claude-free' };
     expect(saidOf(textOf([later, unpriced]))).toContain('claude-free');
   });
+
+  it('[AD-RLP-07] a reload ignores an unpriced retired job and checks each remaining job', () => {
+    const line = { job: 'sweep', harness: 'claude', model: 'claude-free', everyMinutes: 5 };
+    const text = (job: string) =>
+      JSON.stringify({
+        ...sampleAnswer({ machine: 'mbp', prefix: 'mbp', lines: GOOD }),
+        login: 'octo',
+        jobs: [{ ...line, job }],
+      });
+    expect(saidOf(text('sweep'))).toBe('ok');
+    expect(saidOf(text('triage'))).toContain(line.model);
+  });
 });

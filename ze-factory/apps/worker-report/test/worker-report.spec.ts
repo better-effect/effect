@@ -311,13 +311,13 @@ describe('worker-report', () => {
       { kind: 'queued-behind-failed-run' },
     ]);
     const failed = {
-      slot: 'sweep',
+      slot: 'triage',
       runs: [{ status: 'failed', requestedAt: NOW - MINUTE, completedAt: NOW - MINUTE + 5000 }],
     };
     expect(runVerdicts(failed, DEFAULT_DIAGNOSIS_LIMITS)).toEqual([{ kind: 'failed-at-start' }]);
     expect(
       runVerdicts(
-        { slot: 'sweep', runs: [{ status: 'running', requestedAt: NOW, completedAt: 0 }] },
+        { slot: 'triage', runs: [{ status: 'running', requestedAt: NOW, completedAt: 0 }] },
         DEFAULT_DIAGNOSIS_LIMITS,
       ),
     ).toEqual([]);
@@ -384,13 +384,13 @@ describe('worker-report', () => {
     expect(directoryIn('{}')).toBeUndefined();
     expect(
       slotRunsOfRows([
-        { prompt: 'Run a sweep.', status: 'queued', requested_at: '2026-12-14T10:00:00Z' },
-        { prompt: 'Run a sweep.', status: 'failed', requested_at: NOW, completed_at: NOW },
+        { prompt: 'Triage the backlog.', status: 'queued', requested_at: '2026-12-14T10:00:00Z' },
+        { prompt: 'Triage the backlog.', status: 'failed', requested_at: NOW, completed_at: NOW },
         { prompt: 'no brief', status: 'failed' },
       ]),
     ).toEqual([
       {
-        slot: 'sweep',
+        slot: 'triage',
         runs: [
           { status: 'queued', requestedAt: NOW, completedAt: 0 },
           { status: 'failed', requestedAt: NOW, completedAt: NOW },
@@ -400,13 +400,13 @@ describe('worker-report', () => {
     expect(
       slotRunsOf([
         {
-          slot: 'sweep',
+          slot: 'triage',
           runs: [{ status: 'failed', requested_at: '2026-12-14T10:00:00Z', completedAt: NOW }],
         },
         'x',
       ]),
     ).toEqual([
-      { slot: 'sweep', runs: [{ status: 'failed', requestedAt: NOW, completedAt: NOW }] },
+      { slot: 'triage', runs: [{ status: 'failed', requestedAt: NOW, completedAt: NOW }] },
     ]);
   });
 

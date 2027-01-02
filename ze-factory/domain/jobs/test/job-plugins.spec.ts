@@ -131,4 +131,42 @@ describe('the runtime reads the jobs from its list', () => {
       );
     }
   });
+
+  it('[JPG-05] a pass ends and releases its lease after its plugin leaves the registry', async () => {
+    const node = jobNode(jobWorld(), jobSlot('sweep'));
+    const rig = simRig(node, { passMs: 120_000 });
+    await value(tickJobs(rig.ports, { memory: rig.memory, retiring: new Set() }));
+    const ports = { ...rig.ports, plugins: [], intervals: jobIntervals('', []) };
+    const retiring = new Set(['mbp-sweep']);
+    const tick = async () => value(tickJobs(ports, { memory: rig.memory, retiring }));
+    await node.world.clock.advance(60_000);
+    await tick();
+    expect(node.cell.get().slots[0]?.run?.state).toBe('job');
+    await node.world.clock.advance(120_000);
+    await tick();
+    await tick();
+    expect(rig.sim.sends).toHaveLength(1);
+    expect(node.cell.get().slots[0]?.run).toBeNull();
+    expect(node.world.tracker.refs()).toStrictEqual([]);
+  });
+  it('[JLS-58] live leases of retired jobs do not block triage on the same vendor', async () => {
+    const world = jobWorld();
+    for (const [id, job] of [
+      [700, 'sweep'],
+      [701, 'watch'],
+    ] as const) {
+      seedLease(world, {
+        id,
+        job,
+        holder: `octo/lap/lap-${job}`,
+        vendor: 'claude',
+        leaseUntil: inMinutes(30),
+      });
+    }
+    const node = jobNode(world, jobSlot('triage'));
+    const rig = simRig(node);
+    await value(tickJobs(rig.ports, { memory: rig.memory, retiring: new Set() }));
+    expect(world.tracker.refs()).toContain('claim/job-triage');
+    expect(rig.sim.sends).toHaveLength(1);
+  });
 });
