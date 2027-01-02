@@ -40,6 +40,7 @@ function pullRow(extra: Readonly<Record<string, unknown>>): unknown {
     merged: false,
     mergeable: true,
     mergeable_state: 'clean',
+    base: { ref: 'release' },
     head: { ref: 'issue-7', sha: 'a'.repeat(40), repo: { full_name: 'octo/repo' } },
     ...extra,
   };
@@ -105,6 +106,7 @@ describe('the trust of an author', () => {
       mergeState: 'clean',
       branch: 'issue-7',
       headSha: 'a'.repeat(40),
+      baseBranch: 'release',
       headRepository: 'octo/repo',
       trusted: true,
     });

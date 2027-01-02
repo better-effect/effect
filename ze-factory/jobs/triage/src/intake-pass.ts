@@ -1,3 +1,4 @@
+import { runBatches } from './batch-run.ts';
 import { staysParked } from '@better-effect/zf-claims';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -89,7 +90,9 @@ function finishIntake(
     const { startedAt: now, mayGoOn } = pass;
     const signed = await ctx.use(signedOf(ports, policy, { board: read.board, now, mayGoOn }));
     const pending = read.build.issues.filter((issue) => !signed.has(issue.number));
-    const { issues, ambiguous, evidence } = await ctx.use(classifyIssues(ports, pending, mayGoOn));
+    const classified = await ctx.use(classifyIssues(ports, pending, mayGoOn));
+    const { ambiguous, evidence } = classified;
+    const issues = await ctx.use(runBatches({ ports, pass }, classified.issues, read.board.issues));
     if (!policy.runnerTakes) {
       const confirmed = await ctx.use(modelIntakeIssues(ports, issues));
       return {

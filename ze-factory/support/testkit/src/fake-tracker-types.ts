@@ -16,6 +16,7 @@ import type { ReviewSeed } from './fake-review-methods.ts';
 export interface TrackerSeed extends ReviewSeed {
   readonly repository: string;
   readonly canWrite?: boolean;
+  readonly parents?: Readonly<Record<number, number>>;
   readonly issues?: readonly IssueSnapshot[];
   readonly pulls?: readonly PullSnapshot[];
   readonly refs?: readonly string[];

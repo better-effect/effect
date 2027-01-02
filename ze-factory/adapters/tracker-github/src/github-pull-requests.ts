@@ -225,6 +225,7 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
     rerunVerdict,
     pullComments: (pr) => commentsOf(pr, undefined),
     markReady: (pr) => done(call(['pr', 'ready', String(pr), '-R', repository])),
+    closePull: (pr) => done(call(['pr', 'close', String(pr), '-R', repository])),
     editPullBody: (pr, body) =>
       done(withBody(['pr', 'edit', String(pr), '-R', repository, '--body-file', BODY_FILE], body)),
     postReview: (pr, reviewJSON) =>

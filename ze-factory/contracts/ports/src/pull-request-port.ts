@@ -35,6 +35,7 @@ export interface PullRequestPort extends ReviewThreadPort {
   }) => Op<number, TrackerError>;
   markReady: (pr: number) => Op<void, TrackerError>;
   convertToDraft: (pr: number) => Op<void, TrackerError>;
+  closePull: (pr: number) => Op<void, TrackerError>;
   editPullBody: (pr: number, body: string) => Op<void, TrackerError>;
   postReview: (pr: number, reviewJson: string) => Op<void, TrackerError>;
   setVerdictStatus: (

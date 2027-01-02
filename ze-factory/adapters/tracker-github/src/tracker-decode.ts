@@ -214,6 +214,7 @@ export function toPull(row: unknown, trust: AuthorTrust): PullBase | undefined {
     mergeState: textOrEmpty(row, 'mergeable_state'),
     branch,
     headSha,
+    baseBranch: textOrEmpty(recordField(row, 'base') ?? {}, 'ref'),
     headRepository: headRepositoryOf(head),
     trusted: trustedOf(row, trust),
     ...mergedAtOf(row),
