@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270102T032054Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "No plan is written. The issue says to ask when D-43 (metrics) is open, and it is open. No decision log row, no issue that the searches found, and neither #461 nor #264 holds an answer. Two decisions are filed for models: D-43 with the fate of user counters, and the meter name, which Effect does not give. #5813 waits for both.",
+  "cause": "R5 D-43 is open on origin/main 5873bfbb0ecc830750001c7ae4d28687fd128336, and the issue asks for its answer before the plan. The meter name that the rewrite writes has no source in Effect code and no rule in the repository. No open issue tracks either question.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "decision-meter-name",
+      "title": "decision: the meter name that the codemod writes for a migrated Effect counter",
+      "bodyFile": "bodies/decision-meter-name.md",
+      "labels": ["kind:decision", "decided-by:models", "stage:decide", "scope:lint", "priority:P2"]
+    },
+    {
+      "kind": "file-issue",
+      "id": "decision-metrics",
+      "title": "decision: metrics for ops and the fate of Effect counters (R5 D-43)",
+      "bodyFile": "bodies/decision-metrics.md",
+      "labels": ["kind:decision", "decided-by:models", "stage:decide", "scope:lint", "priority:P2"]
+    },
+    { "kind": "add-dependency", "blocker": { "fromEffect": "decision-metrics" } },
+    { "kind": "add-dependency", "blocker": { "fromEffect": "decision-meter-name" } }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/questions/settle-before-you-ask.md",
+      "ai-sdlc/common-knowledge/questions/self-settle-first.md",
+      "ai-sdlc/common-knowledge/questions/settle-without-a-person.md",
+      "ai-sdlc/common-knowledge/questions/how-to-ask.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/what-an-option-must-follow.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/questions/ai-first.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
