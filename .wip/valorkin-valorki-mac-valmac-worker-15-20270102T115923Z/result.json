@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270102T115923Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "The polish step of upgrade reports one-character names in source files with id-length through the new CLI preset polish; the rule is an internal export of the lint package. A failed version probe gives a check without it.",
+  "verification": "Scenario: scope(async (s) => s.signal) gives one id-length finding with Fix and group (PNL-01). Read test-report-r1-6.md: 8 frozen and related specs, 103 cases, 0 failed, covering criteria 1-3 and 5-8. Read the target-run logs: typecheck and lint of cli and lint exit 0; changed-lint 11 files, 0 findings. Criterion 4 (full check) is not shown by these runs. They ran before .oxlintrc.json was generated again.",
+  "change": {
+    "base": "44c16562ca5f06ef13bbb4a219d95a3f09ac927f",
+    "message": "feat(cli): polish preset enables id-length min 2 with the reviewed short names"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/tracker/pr-body-lines.md"],
+    "offPath": []
+  }
+}
