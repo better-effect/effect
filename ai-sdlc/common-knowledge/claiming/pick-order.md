@@ -5,6 +5,7 @@ This is the one order of the pick list. Every other file that sorts candidates l
 ## Effective priority
 
 - The effective priority of an issue is its priority label: <fact>tracker.labels:priority-hotfix</fact> → <fact>tracker.labels:priority-p0</fact> → <fact>tracker.labels:priority-p1</fact> → <fact>tracker.labels:priority-p2</fact> → <fact>tracker.labels:priority-p3</fact>. An issue with no priority label counts as P2. The meaning of each label: `ai-sdlc/common-knowledge/states/priority.md`.
+- Before sorting, leave a P3 issue parked unless another open issue depends on it. Confirm the dependency again before the claim. A stale count, an open PR or a place on the list of first items cannot lift the park.
 - A PR has the effective priority of the issue that it closes.
 - Nothing else changes the effective priority. Time does not raise it. A skip does not raise it. The priority of an issue that it blocks does not raise it: a P2 blocker of a P0 issue sorts as P2. To move it up, raise its label. During a stall the runner moves the line of a root blocker up, and its priority stays the same.
 

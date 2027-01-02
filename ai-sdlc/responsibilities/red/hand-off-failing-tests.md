@@ -28,7 +28,7 @@
 
 - Add the effect `push`, when no earlier step of this run added it: a result holds one effect `push` only. When the push fails on conflicts in files that only GREEN changes, add no marker: which commit is the RED head is a decision. File it as the case "Blocked by a question that no open issue tracks" of `ai-sdlc/common-knowledge/team-tools/work-order.md` says, and end with the outcome `blocked`.
 - Do not merge main: a branch behind main is no blocker. The gate `main-merge` sends a conflict in a test file or a fixture back: clear it as `inputs/main-conflicts.md` says. When main changed a value that your tests pin, measure it again on the merged tree and commit it.
-- The <fact>tracker.markers:tests-ready</fact> marker is the first line of its comment. An answer, a note or a list goes after the marker lines or in a comment of its own.
+- The <fact>tracker.markers:tests-ready</fact> marker is the first line of its comment. Put each PROPOSE line for a structured finding in that same RED READY comment, below its marker. Additional explanations, notes and lists may be separate comments.
 - Add the effect `comment` with this marker after the effect `push`, also when the branch holds GREEN commits. The `sha` is the remote head after the push, also when that head is a merge commit of main: <action>vcs:read-remote-head</action>. The round is the count of the earlier tests ready markers on all pages of the issue, plus one.
 - The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`).
 - Add the effect `swap-state-label` from `red` to `red-review`, with the row `red-handoff`. It is the last effect of the list. Set `expectedRedFailures` to true when a case fails on purpose at the head.

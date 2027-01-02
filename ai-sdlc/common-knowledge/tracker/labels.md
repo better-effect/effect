@@ -1,5 +1,7 @@
 # Labels
 
+The runner reads the catalog named by labelsFile. It lists every label, who sets it and which paths it covers. Keep unknown labels until the migration is complete.
+
 - `backlog`: It has no stage label, and its history holds no stage marker. This is no label of the tracker: add no label for it.
 - `decide`: `stage:decide`. Only a decision issue has it.
 - `approval`: `stage:approval`. An agreed model decision waits for a person. No work waits for it.

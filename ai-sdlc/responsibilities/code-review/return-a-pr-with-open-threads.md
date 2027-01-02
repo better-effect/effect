@@ -9,7 +9,7 @@
 
 <do>
 
-- Add the effect `comment` with the marker <fact>tracker.markers:not-ready</fact>. List the threads and the comments.
+- Add the effect `comment` with the marker <fact>tracker.markers:not-ready</fact>. List the threads and comments. For the single minor repair pass, group the unanswered finding IDs here.
 - Add the effect `swap-state-label` from `code-review` to `green`, with the row `code-open-threads`.
 - The outcome is `handed-off` with the release reason `handoff`.
 
