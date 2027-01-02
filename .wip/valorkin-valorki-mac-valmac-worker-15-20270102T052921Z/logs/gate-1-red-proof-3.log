@@ -1,0 +1,51 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T05:38:27.809Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5809/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 2,
+    "failedTests": 0,
+    "passedTests": 2,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 111,
+    "build": 26,
+    "tests": 85
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/lint/mapping-table-repo.spec.ts :: mapping table > [mapping] every MODULE_FATES module appears as a bundle heading, and every heading has a fate
+- test/lint/mapping-table-repo.spec.ts :: mapping table > [KNC-01] [regression] core exports every core name of KNOWN_NAMES
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

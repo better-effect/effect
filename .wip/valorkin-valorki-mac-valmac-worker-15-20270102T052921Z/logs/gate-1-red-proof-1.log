@@ -1,0 +1,1498 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T05:38:19.072Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5809/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 24,
+    "failedTests": 23,
+    "passedTests": 1,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2639,
+    "build": 151,
+    "tests": 2488
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-01] two guarded jobs in a generator each hold a permit
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-01\] two guarded jobs in a generator each hold a permit'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-01] two guarded jobs in a generator each hold a permit",
+  "status": "fail",
+  "duration": 590,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-gen/fallbackYield', …(2) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 105,
+        "column": 20,
+        "method": "expectConverted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 105
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-gen/fallbackYield",
++   "migrate-gen/fallbackYield",
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+103 | async function expectConverted(source: string, pattern: RegExp, setup: Setup = {}) {
+104 |   const { dir, options, text, residual } = await migrate(source, setup);
+105 |   expect(residual).toStrictEqual([]);
+    |                    ^
+106 |   expect(rowsWith(text, /from 'effect/)).toStrictEqual([]);
+107 |   expect(await compiled(dir)).toBe('');
+```
+
+### [F02] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-02] a module guard in an op uses the renamed signal of the context
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-02\] a module guard in an op uses the renamed signal of the context'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-02] a module guard in an op uses the renamed signal of the context",
+  "status": "fail",
+  "duration": 74,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 105,
+        "column": 20,
+        "method": "expectConverted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 105
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+103 | async function expectConverted(source: string, pattern: RegExp, setup: Setup = {}) {
+104 |   const { dir, options, text, residual } = await migrate(source, setup);
+105 |   expect(residual).toStrictEqual([]);
+    |                    ^
+106 |   expect(rowsWith(text, /from 'effect/)).toStrictEqual([]);
+107 |   expect(await compiled(dir)).toBe('');
+```
+
+### [F03] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-03] taken names get free ones and the result compiles
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-03\] taken names get free ones and the result compiles'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-03] taken names get free ones and the result compiles",
+  "status": "fail",
+  "duration": 59,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 105,
+        "column": 20,
+        "method": "expectConverted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 105
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+103 | async function expectConverted(source: string, pattern: RegExp, setup: Setup = {}) {
+104 |   const { dir, options, text, residual } = await migrate(source, setup);
+105 |   expect(residual).toStrictEqual([]);
+    |                    ^
+106 |   expect(rowsWith(text, /from 'effect/)).toStrictEqual([]);
+107 |   expect(await compiled(dir)).toBe('');
+```
+
+### [F04] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-06] a kit file imports from the kit and a later pass changes nothing
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-06\] a kit file imports from the kit and a later pass changes nothing'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-06] a kit file imports from the kit and a later pass changes nothing",
+  "status": "fail",
+  "duration": 51,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 105,
+        "column": 20,
+        "method": "expectConverted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 105
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+103 | async function expectConverted(source: string, pattern: RegExp, setup: Setup = {}) {
+104 |   const { dir, options, text, residual } = await migrate(source, setup);
+105 |   expect(residual).toStrictEqual([]);
+    |                    ^
+106 |   expect(rowsWith(text, /from 'effect/)).toStrictEqual([]);
+107 |   expect(await compiled(dir)).toBe('');
+```
+
+### [F05] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-07] one binding converts beside a refused one and stays so
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-07\] one binding converts beside a refused one and stays so'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-07] one binding converts beside a refused one and stays so",
+  "status": "fail",
+  "duration": 53,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 348,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 348
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+346 |       );
+347 |       const { dir, options, text, residual } = await migrate(source);
+348 |       expect(residual).toStrictEqual([MANUAL]);
+    |                        ^
+349 |       expect(rowsWith(text, /const (sem|other) |start\(/)).toStrictEqual([
+350 |         'const sem = semaphore(2);',
+```
+
+### [F06] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-04] a handle that is passed on stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-04\] a handle that is passed on stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-04] a handle that is passed on stays as it is",
+  "status": "fail",
+  "duration": 51,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F07] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-08] a module guard on an imported handle stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-08\] a module guard on an imported handle stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-08] a module guard on an imported handle stays as it is",
+  "status": "fail",
+  "duration": 52,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F08] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-10] mixed weights keep the generator stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-10\] mixed weights keep the generator stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-10] mixed weights keep the generator stays as it is",
+  "status": "fail",
+  "duration": 50,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-gen/fallbackYield', …(1) ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-gen/fallbackYield",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F09] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-11] a manual release keeps the generator stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-11\] a manual release keeps the generator stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-11] a manual release keeps the generator stays as it is",
+  "status": "fail",
+  "duration": 86,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F10] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-12] a typed const has a report at the type and at the maker stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-12\] a typed const has a report at the type and at the maker stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-12] a typed const has a report at the type and at the maker stays as it is",
+  "status": "fail",
+  "duration": 44,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
+-   "migrate-imports/fallbackMemberWithReplacement",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F11] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-13] a local named signal in a generator stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-13\] a local named signal in a generator stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-13] a local named signal in a generator stays as it is",
+  "status": "fail",
+  "duration": 69,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F12] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-14] a signal in a nested block of a generator stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-14\] a signal in a nested block of a generator stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-14] a signal in a nested block of a generator stays as it is",
+  "status": "fail",
+  "duration": 71,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F13] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-15] a module guard on a parameter in a generator stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-15\] a module guard on a parameter in a generator stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-15] a module guard on a parameter in a generator stays as it is",
+  "status": "fail",
+  "duration": 64,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
+-   "migrate-imports/fallbackMemberWithReplacement",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F14] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-16] a weighted module guard on a parameter in a generator stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-16\] a weighted module guard on a parameter in a generator stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-16] a weighted module guard on a parameter in a generator stays as it is",
+  "status": "fail",
+  "duration": 103,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
+-   "migrate-imports/fallbackMemberWithReplacement",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F15] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-17] a maker inside a run call stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-17\] a maker inside a run call stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-17] a maker inside a run call stays as it is",
+  "status": "fail",
+  "duration": 71,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
+-   "migrate-run/pendingInner",
++   "migrate-imports/fallbackModule",
++   "migrate-run/fallbackRunSync",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F16] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-18] a maker that is assigned later stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-18\] a maker that is assigned later stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-18] a maker that is assigned later stays as it is",
+  "status": "fail",
+  "duration": 69,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
+-   "migrate-imports/fallbackMemberWithReplacement",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F17] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-19] a maker stored in an object stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-19\] a maker stored in an object stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-19] a maker stored in an object stays as it is",
+  "status": "fail",
+  "duration": 68,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F18] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-20] a guard through a second name stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-20\] a guard through a second name stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-20] a guard through a second name stays as it is",
+  "status": "fail",
+  "duration": 64,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F19] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-21] work that is assigned again in a generator stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-21\] work that is assigned again in a generator stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-21] work that is assigned again in a generator stays as it is",
+  "status": "fail",
+  "duration": 73,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F20] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-22] an independent handle waits in a refused generator stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-22\] an independent handle waits in a refused generator stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-22] an independent handle waits in a refused generator stays as it is",
+  "status": "fail",
+  "duration": 83,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
+-   "migrate-concurrency/pendingInner",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F21] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-23] a constructor imported as signal stays as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-23\] a constructor imported as signal stays as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-23] a constructor imported as signal stays as it is",
+  "status": "fail",
+  "duration": 87,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 363,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 363
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualSemaphore",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+361 |     async (_name, source, reports) => {
+362 |       const { text, residual } = await migrate(source);
+363 |       expect(residual).toStrictEqual(reports);
+    |                        ^
+364 |       expect(text).toBe(source);
+365 |     },
+```
+
+### [F22] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-09] the converted op keeps the bound on success, failure and cancellation
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-09\] the converted op keeps the bound on success, failure and cancellation'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-09] the converted op keeps the bound on success, failure and cancellation",
+  "status": "fail",
+  "duration": 46,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 380,
+        "column": 24,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 380
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+378 |       );
+379 |       const { dir, residual } = await migrate(source);
+380 |       expect(residual).toStrictEqual([]);
+    |                        ^
+381 |       await writeTree(dir, { 'src/check.ts': CHECK });
+382 |       const ran = await realPorts.exec.run(
+```
+
+### [F23] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-24] a narrowed parameter that is never written compiles
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-24\] a narrowed parameter that is never written compiles'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-24] a narrowed parameter that is never written compiles",
+  "status": "fail",
+  "duration": 50,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-imports/fallbackModule' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 105,
+        "column": 20,
+        "method": "expectConverted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 105
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+103 | async function expectConverted(source: string, pattern: RegExp, setup: Setup = {}) {
+104 |   const { dir, options, text, residual } = await migrate(source, setup);
+105 |   expect(residual).toStrictEqual([]);
+    |                    ^
+106 |   expect(rowsWith(text, /from 'effect/)).toStrictEqual([]);
+107 |   expect(await compiled(dir)).toBe('');
+```
+

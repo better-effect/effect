@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270102T052921Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Added MSEM-118 for the review finding and MSEM-119 to MSEM-124 plus TxSemaphore in MSEM-14 for its notes. The new cases fail because the rule reports nothing for a semaphore yet.",
+  "verification": "Read inputs/test-report-r1-4.md and the spec logs. AC1: a guarded job must become semaphore(n) with a using block (MSEM-15, 118, 119, 120, CSEM-01); they fail with 0 reports or today's fallbackModule. AC2: an unsupported use must stay unchanged with one named reason (MSEM-121 to 124, CSEM-04); they fail with 0 reports or the wrong residual ID. AC3: other modules and shadows stay unchanged (MSEM-14 with TxSemaphore, CSEM-05), tagged regression. AC4: mapping and keys must agree (FM-08, MS-05, site-key-guard); each fails on the old value or missing key. Rule spec: 220 of 302 fail; CLI spec: 23 of 24. target-runs logs: lint:typecheck, lint:lint and changed-lint exit 0. No implementation ran against MSEM-118 to 124, and no full pnpm check ran.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "2734adbde6f635ffc0f28e01c97a9a5edc594758",
+    "message": "test(lint): cover named subpath imports and more semaphore uses"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/red/hand-off-failing-tests.md"],
+    "offPath": []
+  }
+}
