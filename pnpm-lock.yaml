@@ -1406,6 +1406,9 @@ importers:
       '@better-effect/zf-job-pr-care':
         specifier: workspace:*
         version: link:../../jobs/pr-care
+      '@better-effect/zf-job-review-learning':
+        specifier: workspace:*
+        version: link:../../jobs/review-learning
       '@better-effect/zf-job-triage':
         specifier: workspace:*
         version: link:../../jobs/triage
@@ -2174,6 +2177,28 @@ importers:
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../../domain/claims
+      '@better-effect/zf-job-contract':
+        specifier: workspace:*
+        version: link:../../contracts/job
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/jobs/review-learning:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
       '@better-effect/zf-job-contract':
         specifier: workspace:*
         version: link:../../contracts/job

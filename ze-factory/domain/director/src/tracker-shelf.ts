@@ -92,6 +92,7 @@ export const PASS_KEYS: readonly string[] = Object.freeze([
   'dependents',
   'sweepLog',
   'search',
+  'changedComments',
   'issuesCreatedBy',
   'claimRefs',
   'questionRefs',

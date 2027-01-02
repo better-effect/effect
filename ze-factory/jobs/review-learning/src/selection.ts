@@ -1,0 +1,36 @@
+import type { InitialOrder } from '@better-effect/zf-job-contract';
+import type { TrackerComment } from '@better-effect/zf-model';
+import type { Evidence } from './history.ts';
+import type { Window } from './windows.ts';
+import { evidenceOf, latestOf } from './history.ts';
+
+export function inWindow(
+  changed: readonly TrackerComment[],
+  repository: string,
+  window: Window,
+  tracking: number,
+): readonly Evidence[] {
+  const latest = latestOf(changed);
+  const from = Date.parse(window.since);
+  const until = Date.parse(window.until);
+  const selected = [...latest.values()].filter(
+    (c) => Date.parse(c.updatedAt) >= from && Date.parse(c.updatedAt) < until,
+  );
+  return evidenceOf(selected, repository, window.threads).filter((r) => r.source !== tracking);
+}
+
+export function earlierOrders(
+  orders: readonly InitialOrder[],
+  rows: readonly Evidence[],
+): readonly InitialOrder[] {
+  const cutoff = new Map<number, number>();
+  for (const row of rows) {
+    const at = Date.parse(row.createdAt);
+    const prior = cutoff.get(row.source);
+    if (prior === undefined || prior < at) cutoff.set(row.source, at);
+  }
+  return orders.filter(
+    (order) =>
+      order.started < Math.max(cutoff.get(order.issue) ?? 0, cutoff.get(order.pull ?? 0) ?? 0),
+  );
+}

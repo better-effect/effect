@@ -1,6 +1,7 @@
 export type {
   BetweenPasses,
   JobFault,
+  InitialOrder,
   JobFile,
   JobGit,
   JobInput,
