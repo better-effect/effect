@@ -1,15 +1,16 @@
-import { relative, resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { NAME_LENGTH_RULE } from '@better-effect/lint';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
+import { toRelative } from '../codemod-rules.ts';
 import { loadDefaultPlugin } from '../codemod.ts';
-import { TEST_PATH } from '../polish/fence.ts';
+import { ROOT_AIRLOCKS } from '../init/placement.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
-import { POLISH_PRESET, detectPresets, mergedLevels, mergedOptions } from './presets.ts';
+import { detectPresets, mergedLevels, mergedOptions } from './presets.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 const NAMESPACE = '@better-effect';
 
@@ -42,11 +43,48 @@ export interface LintOutcome {
   readonly filesWithEffect: number;
 }
 
-function toRelative(cwd: string, absolute: string): string {
-  return relative(cwd, absolute).split(sep).join('/');
+export interface LintLibrary {
+  readonly folder: string;
+  readonly moduleFolder: string;
 }
 
-function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Linter.RulesRecord {
+const EDGE_MODULES: readonly string[] = Object.freeze(['lambda', 'workers', 'main']);
+
+function edgesIn(moduleFolder: string): readonly string[] {
+  return EDGE_MODULES.map((module) => `${moduleFolder}/${module}`);
+}
+
+function textsIn(value: unknown): readonly string[] | undefined {
+  return isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : undefined;
+}
+
+function libraryOptions(
+  name: string,
+  configured: readonly unknown[],
+  library: LintLibrary | undefined,
+): readonly unknown[] {
+  if (library === undefined) return configured;
+  const given = configured[0];
+  const first: Readonly<Record<string, unknown>> = isRecord(given) ? given : {};
+  const rest = configured.slice(1);
+  if (name === 'airlock-at-edges' || name === 'fallible-returns-result') {
+    const airlockDirs = [...(textsIn(first['airlockDirs']) ?? []), library.folder];
+    return [{ ...first, airlockDirs }, ...rest];
+  }
+  if (name === 'bound-hard-deadlines') {
+    const prior = textsIn(first['edgeFiles']) ?? edgesIn(ROOT_AIRLOCKS.moduleFolder);
+    return [{ ...first, edgeFiles: [...prior, ...edgesIn(library.moduleFolder)] }, ...rest];
+  }
+  return configured;
+}
+
+function sourceRules(
+  plugin: ESLint.Plugin,
+  presets: readonly CheckPreset[],
+  library?: LintLibrary,
+): Linter.RulesRecord {
   const available = Object.keys(plugin.rules ?? {});
   const fromPreset = [...mergedLevels({ ...plugin }, presets)]
     .filter(([, level]) => level !== 'off')
@@ -58,10 +96,8 @@ function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Li
   const rules: Linter.RulesRecord = {};
   for (const name of wanted) {
     if (!available.includes(name)) continue;
-    rules[`${NAMESPACE}/${name}`] = ['error', ...(options.get(name) ?? [])];
-  }
-  if (presets.includes(POLISH_PRESET)) {
-    rules[NAME_LENGTH_RULE.id] = ['error', ...NAME_LENGTH_RULE.options];
+    const args = libraryOptions(name, options.get(name) ?? [], library);
+    rules[`${NAMESPACE}/${name}`] = ['error', ...args];
   }
   return rules;
 }
@@ -90,8 +126,7 @@ function fatalEntry(
 }
 
 function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string): CheckFinding {
-  const fix = ruleId === NAME_LENGTH_RULE.id ? ` Fix: ${NAME_LENGTH_RULE.note}` : '';
-  return { rule: ruleId, file, line: message.line, message: `${message.message}${fix}` };
+  return { rule: ruleId, file, line: message.line, message: message.message };
 }
 
 async function sourceLinter(
@@ -99,9 +134,10 @@ async function sourceLinter(
   fix: boolean,
   scoped: boolean,
   presets: readonly CheckPreset[],
+  library?: LintLibrary,
 ): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
-  const rules = sourceRules(plugin, presets);
+  const rules = sourceRules(plugin, presets, library);
   return new ESLint({
     cwd,
     overrideConfigFile: true,
@@ -174,8 +210,9 @@ export const lintFixes = (
 export async function lintSources(
   cwd: string,
   presets: readonly CheckPreset[],
+  library?: LintLibrary,
 ): Promise<LintOutcome> {
-  const eslint = await sourceLinter(cwd, false, false, presets);
+  const eslint = await sourceLinter(cwd, false, false, presets, library);
   const linted = await lintedRules(presets);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
@@ -190,7 +227,6 @@ export async function lintSources(
         continue;
       }
       if (message.ruleId === null || !linted.has(message.ruleId)) continue;
-      if (message.ruleId === NAME_LENGTH_RULE.id && TEST_PATH.test(file)) continue;
       withEffect.add(file);
       findings.push(ruleFinding(file, message, message.ruleId));
     }

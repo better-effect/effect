@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 import { isRecord } from '../src/kit/ast.ts';
 import { OXLINT_PRESET_FILES, configs, renderOxlintPreset } from '../src/presets.ts';
 
-const ENTRY = '../src/lint.plugin.ts';
+const ENTRY = '../src/internal/index.ts';
 const LISTED: readonly string[] = ['db', 'deps', 'ms', 'op'];
 
 const isLinterConfig = (value: unknown): value is Linter.Config => isRecord(value);

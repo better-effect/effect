@@ -102,7 +102,8 @@ function polishRun(remaining: Remaining, version: () => Promise<string>) {
   };
   const stages = {
     ...fakeStages([], { findings: 0 }, { codemodChanged: [], generated: [], install: INSTALLED }),
-    init: async () => Promise.resolve({ detections: [], lines: [] }),
+    init: async () =>
+      Promise.resolve({ detections: [], airlocks: [], changedFiles: [], lines: [] }),
     check: async (_project: unknown, options: CheckOptions) => {
       seen.push(options.presets);
       const short = options.presets?.includes('polish') === true ? remaining.short : 0;
