@@ -216,7 +216,9 @@ function assignmentRights(variable: MakerVariable): readonly NodeRecord[] | unde
   return values;
 }
 
-function writtenRight(reference: MakerVariable['references'][number]): NodeRecord | undefined {
+export function writtenRight(
+  reference: MakerVariable['references'][number],
+): NodeRecord | undefined {
   if (!isRecord(reference.identifier)) return undefined;
   const assignment = parentOf(reference.identifier);
   if (!isRecord(assignment) || assignment['type'] !== 'AssignmentExpression') return undefined;
@@ -302,17 +304,17 @@ function initialUndefinedValue(sourceCode: SourceCode, first: NodeRecord): strin
   return (variable?.defs.length ?? 0) > 0 ? '(undefined) === true' : undefined;
 }
 
-export function importedGateLocals(sourceCode: SourceCode): readonly string[] {
+export function importedGateLocals(sourceCode: SourceCode, factory = 'gate'): readonly string[] {
   return nodesOf(sourceCode.ast.body)
     .filter(isSyncValueImport)
     .flatMap((statement) => nodesOf(statement['specifiers']))
-    .flatMap((specifier) => gateLocalOf(specifier) ?? []);
+    .flatMap((specifier) => gateLocalOf(specifier, factory) ?? []);
 }
 
-function gateLocalOf(specifier: NodeRecord): string | undefined {
+export function gateLocalOf(specifier: NodeRecord, factory = 'gate'): string | undefined {
   if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type')
     return undefined;
-  return nameOrValueOf(specifier['imported']) === 'gate'
+  return nameOrValueOf(specifier['imported']) === factory
     ? nameOrValueOf(specifier['local'])
     : undefined;
 }
@@ -323,7 +325,7 @@ function isSyncValueImport(statement: NodeRecord): boolean {
   return source === '@better-effect/sync' || source === '@better-effect/kit/sync';
 }
 
-function freshName(
+export function freshName(
   sourceCode: SourceCode,
   nameAt: (attempt: number) => string,
   avoid?: string,
@@ -343,10 +345,10 @@ function freshName(
   return name;
 }
 
-export function freshGateLocal(sourceCode: SourceCode): string {
+export function freshGateLocal(sourceCode: SourceCode, factory = 'gate'): string {
   return freshName(sourceCode, (attempt) => {
-    if (attempt === 0) return 'gate';
-    return attempt === 1 ? 'gateOp' : `gateOp${String(attempt)}`;
+    if (attempt === 0) return factory;
+    return attempt === 1 ? `${factory}Op` : `${factory}Op${String(attempt)}`;
   });
 }
 

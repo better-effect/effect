@@ -211,7 +211,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     disposition: 'package',
     target:
       '`@better-effect/sync` `semaphore(permits)`; permits are `Disposable`, released by `using`',
-    anchor: 'not-yet-covered',
+    anchor: 'concurrency',
     source: 'C11:4005',
   }),
   Object.freeze({
