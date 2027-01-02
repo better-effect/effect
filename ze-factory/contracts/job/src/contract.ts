@@ -1,3 +1,4 @@
+import type { ComparisonPort } from './comparison.ts';
 import type { Clock, Op } from '@better-effect/kernel';
 import type {
   BoardFailure,
@@ -31,6 +32,7 @@ export type PassPlan =
 export type JobFault = StateError | TrackerError | GitError | BoardFailure;
 
 export interface JobPass {
+  readonly stillHeld?: () => Op<boolean>;
   readonly runId: string;
   readonly startedAt: number;
   readonly endsAt: string;
@@ -39,6 +41,7 @@ export interface JobPass {
 
 export type JobGit = Pick<
   GitPort,
+  | 'testHistory'
   | 'fetch'
   | 'revParse'
   | 'mergeBase'
@@ -78,6 +81,16 @@ export interface JobSignals {
   readonly stalledAt: () => number | undefined;
 }
 
+export interface GateSample {
+  readonly gate: string;
+  readonly ms: number;
+  readonly at: number;
+  readonly run: string;
+}
+export interface GateLog {
+  readonly samples: readonly GateSample[];
+  readonly unread: boolean;
+}
 export interface InitialOrder {
   readonly issue: number;
   readonly pull: number | undefined;
@@ -90,12 +103,14 @@ export interface InitialOrder {
   readonly fingerprint: string | undefined;
 }
 export interface JobPassPorts {
+  readonly comparison?: ComparisonPort | undefined;
   readonly initialOrders?:
     | ((
         threads: ReadonlySet<number>,
         mayGoOn: () => boolean,
       ) => Op<readonly InitialOrder[], StateError>)
     | undefined;
+  readonly gateTimes?: (since: number) => Op<GateLog, StateError>;
   readonly tracker: TrackerPort;
   readonly board: BoardSource['board'];
   readonly git: JobGit;

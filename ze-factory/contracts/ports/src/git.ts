@@ -112,6 +112,10 @@ export interface ChangedPath {
 type PatchWhitespace = 'error' | 'nowarn';
 
 export interface GitPort {
+  readonly testHistory: (
+    sha: string,
+    since: string,
+  ) => Op<{ readonly patch: string; readonly lines: string }, GitError>;
   commonDir: (cwd: string) => Op<string, GitError>;
   fetch: (refspec?: string) => Op<void, GitError>;
   status: (cwd: string) => Op<readonly string[], GitError>;
@@ -166,6 +170,7 @@ export interface GitPort {
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;
   mergeBase: (cwd: string, ref: string) => Op<string | undefined, GitError>;
+  archiveSnapshot: (revision: string, target: string) => Op<string, GitError>;
   showFile: (ref: string, path: string) => Op<string | undefined, GitError>;
   changedFiles: (
     from: string,

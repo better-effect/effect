@@ -1,3 +1,4 @@
+import { reviewPanel } from './review-analytics.tsx';
 import { Architecture } from './architecture.tsx';
 import type { ReactNode } from 'react';
 import { itemPage } from './item.tsx';
@@ -384,7 +385,12 @@ const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
   questions: extraPage,
   decisions: extraPage,
   jobs: (state, now): ReactNode => renderJobs(state.jobs, now),
-  analytics: (state): ReactNode => renderTotals(state.totals),
+  analytics: (state): ReactNode => (
+    <>
+      {reviewPanel(state.reviewAnalytics)}
+      {renderTotals(state.totals)}
+    </>
+  ),
   claims: (state, now): ReactNode => (
     <>
       <h2>Reported claims</h2>

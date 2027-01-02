@@ -36,12 +36,8 @@ export { accessOf } from './gh-access.ts';
 export type { GhAccess, GhParts, GhSend, HeldRows } from './gh-access.ts';
 export { actingLogin, botsOf, NO_TRUSTED_LOGINS } from './acting-login.ts';
 export type { AuthorTrust } from './acting-login.ts';
-export {
-  isTrustedAuthor,
-  TRUSTED_ASSOCIATIONS,
-  trustOfConfig,
-  withOwnLogin,
-} from './author-trust.ts';
+export { isTrustedAuthor, TRUSTED_ASSOCIATIONS, withOwnLogin } from './author-trust.ts';
+export { trustOfConfig } from './trust-config.ts';
 export { trustFromFile } from './trust-file.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';

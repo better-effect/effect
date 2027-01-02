@@ -1,7 +1,8 @@
+import type { Source } from './comparison.ts';
 import type { InitialOrder } from '@better-effect/zf-job-contract';
 import type { TrackerComment } from '@better-effect/zf-model';
 import type { Evidence } from './history.ts';
-import type { Window } from './windows.ts';
+import type { LearningWindow as Window } from '@better-effect/zf-process-rules';
 import { evidenceOf, latestOf } from './history.ts';
 
 export function inWindow(
@@ -21,7 +22,7 @@ export function inWindow(
 
 export function earlierOrders(
   orders: readonly InitialOrder[],
-  rows: readonly Evidence[],
+  rows: readonly Pick<Evidence, 'source' | 'createdAt'>[],
 ): readonly InitialOrder[] {
   const cutoff = new Map<number, number>();
   for (const row of rows) {
@@ -33,4 +34,23 @@ export function earlierOrders(
     (order) =>
       order.started < Math.max(cutoff.get(order.issue) ?? 0, cutoff.get(order.pull ?? 0) ?? 0),
   );
+}
+
+export function discoveryLine(rows: readonly Evidence[]): string {
+  const first = new Map<number, number>();
+  for (const row of rows) {
+    if (row.discovery !== true) continue;
+    const at = Date.parse(row.createdAt);
+    first.set(row.source, Math.min(at, first.get(row.source) ?? at));
+  }
+  return `Discoveries ${[...first].map(([n, t]) => `${String(n)}=${String(t)}`).join(' ')}`;
+}
+
+export function previousDiscoveries(earliest: ReadonlyMap<number, number>): readonly Source[] {
+  return [...earliest].map(([source, time]) => ({
+    source,
+    createdAt: new Date(time).toISOString(),
+    discovery: true,
+    url: '',
+  }));
 }

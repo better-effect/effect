@@ -1,3 +1,4 @@
+import { newestFirst } from './cause.ts';
 import type { OpenQuestion } from './model-facts.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -46,10 +47,7 @@ function quorumOf(
 ): Quorum {
   const latest = comments
     .filter((c) => c.trusted && c.body.startsWith('QUORUM '))
-    .toSorted((a, b) => {
-      const delta = Date.parse(touchedAt(b)) - Date.parse(touchedAt(a));
-      return delta === 0 ? b.id - a.id : delta;
-    })[0];
+    .toSorted(newestFirst)[0];
   return {
     u: issue.updatedAt ?? '',
     id: latest?.id ?? 0,

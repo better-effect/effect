@@ -1,3 +1,4 @@
+import { reviewAnalytics } from './review-analytics.ts';
 import { boardEvents } from './events.ts';
 import { findingsOf } from './findings.ts';
 import { jobRows } from './jobs.ts';
@@ -48,6 +49,7 @@ export function factoryBoardState(input: BoardInput): FactoryBoardState {
     ...runs.map((row) => row.login),
   ];
   return {
+    reviewAnalytics: reviewAnalytics(input, runs),
     head,
     runners,
     jobs,

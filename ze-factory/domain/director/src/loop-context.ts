@@ -111,6 +111,8 @@ export interface WiringContext {
 export interface LoopDeps {
   readonly clock: Clock;
   readonly exec: Exec;
+  readonly archiveSnapshot?: GitPort['archiveSnapshot'];
+  readonly offlineExec?: Exec;
   readonly files: DirectorFiles;
   readonly signals: SignalPort;
   readonly watchFile?: WatchFile;

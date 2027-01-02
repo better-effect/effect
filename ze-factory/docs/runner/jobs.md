@@ -20,24 +20,24 @@ The runtime asks a job for its pass (`prepare` of its `JobPlugin`). One pass goe
 2. Only for a job with a model: the main clone stands on the base.
 3. `prepare` runs, with a limit of 15 minutes (`PREPARE_LIMIT_MS` in `ze-factory/domain/jobs/src/job-prepare.ts`). At the limit its signal aborts, and the runtime waits for its end. `mayGoOn` of the pass is true for 10 minutes from the start of the pass.
 4. The files of the plan go to `<run folder>/inputs/<name>`.
-5. "done" ends the pass as `completed` and starts no session. "ask the model" writes the team state and the order and sends it. The order names each input in one line.
+5. "done" ends the pass as `completed` and starts no session. "ask the model" writes the team state and the order and sends it. The order limits each file description (`about`) and each note to one line of 1000 characters.
 
-A `prepare` waits only for operations of its ports, and each of them ends when the signal aborts. A `prepare` that ignores the signal holds the tick of all jobs of the machine.
+A `prepare` waits only for operations of its ports, and each of them ends when the signal aborts. Pass the operation signal to `clock.sleep(ms, { signal: ctx.signal })` so an interrupted wait ends promptly. A `prepare` that ignores the signal holds the tick of all jobs of the machine.
 
 A failed `prepare` logs the event `job-prepare-failed` with `job`, `cause` and `why`:
 
-| End of `prepare`                                                                             | Cause of the failed pass | Counts to the park        |
-| -------------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
-| `TrackerError`                                                                               | its `class`              | only `invalid-transition` |
-| `GhRateLimitError`                                                                           | `rate-limited`           | no                        |
-| `PickError`, `GitError`                                                                      | `read-failed`            | no                        |
-| `StateError`                                                                                 | `state-failed`           | no                        |
-| a throw, "ask the model" with no model, a bad or repeated file name, a value that is no JSON | `code-fault`             | no                        |
-| the write of an input file fails                                                             | `state-failed`           | no                        |
-| 15 minutes are over                                                                          | `pass-too-long`          | yes                       |
-| a stop before the order was written                                                          | `resume`                 | no                        |
+| End of `prepare`                                                                                                                                                                                              | Cause of the failed pass | Counts to the park        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
+| `TrackerError`                                                                                                                                                                                                | its `class`              | only `invalid-transition` |
+| `GhRateLimitError`                                                                                                                                                                                            | `rate-limited`           | no                        |
+| `PickError`, `GitError`                                                                                                                                                                                       | `read-failed`            | no                        |
+| `StateError`                                                                                                                                                                                                  | `state-failed`           | no                        |
+| a throw, "ask the model" with no model, a bad or repeated file name, a value that is no JSON, an unknown plan or input kind, a non-text summary, description or note, or an error outside the job fault types | `code-fault`             | no                        |
+| the write of an input file fails                                                                                                                                                                              | `state-failed`           | no                        |
+| 15 minutes are over                                                                                                                                                                                           | `pass-too-long`          | yes                       |
+| a stop before the order was written                                                                                                                                                                           | `resume`                 | no                        |
 
-A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder.
+A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder. Between passes the `completed` port returns `false` for every run ID.
 
 The runner isolates the work between two passes. A throw of `between()`, of `unheld` or of `next` logs the event `job-between-failed` with `job`, `step` and `why`, and the tick goes on. A throw of the work that `next` returns is a `job-tick-failed` of the slot of the job, and the tick goes on too.
 
@@ -47,7 +47,7 @@ A job plugin with no `model` is a code-only job. Its slot has the harness `code`
 
 - Its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`. The flag `--jobs main-care` writes this line.
 - A pass of it has no main clone step, no order, no session to clear and no usage. It runs `prepare`, which must end with "done". "ask the model" is a `code-fault`.
-- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run.
+- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run. If a restart interrupted a code pass before its order, the terminal opens first. The interrupted pass ends with `resume`, then the next due pass uses the new harness. A parked job that changes to code keeps its hold until the probe allows a pass.
 - When the line of a job changes while the runner runs, a free slot that holds its lease has its next pass on the old model. It changes at the end of that pass.
 - A line with `code` may go into `answer.json` only when the runner of that machine has this code, and its last good commit too. An older runner finds no price for `none` and refuses its whole start.
 - A runner without this code refuses a config file that holds the key `jobRights` or `jobOptions`.
@@ -130,6 +130,32 @@ The runner reads the team state before it writes a job order, and it writes it t
   - `pass-full` and `pass-stopped`: the pass was at its limit, or a tracker error ended it.
 - A taken root is not stopped by `flow.maxOpenPrs`, because it blocks another issue.
 
+### Migrate labels on existing issues
+
+Use `pnpm contribute --migrate-labels` to preview the open issue inventory. This command only reads GitHub and prints the proposed additions, removals and issues left for triage. The runner leaves claims, assignments, owner and batch holds, tracking records, decisions, dependencies and parent links alone. It leaves work beyond planning alone. Unknown flags are preserved.
+
+A matching title prefix, a folder scope and an established origin are required. The runner also recognizes explicit test coverage, title maintenance and dead-code removal requests. For historical review follow-ups it checks the trusted author, the review stage and the filing reference on the linked source. Non-defect follow-ups move from P2 to P3. Higher priorities and existing origins stay in place. The preview prints an issue number and fingerprint for ambiguous legacy issues, including work at `stage:plan`. Earlier issues do not enter new-work classification. Check possible plan notes against the source before deciding whether any separate work is needed.
+
+Only after separate owner authorization, sync the catalog and run `pnpm contribute --apply-label-migration` as a configured maintainer. The first apply reads the inventory again and freezes the eligible changes in `label-migration/<owner>/<repository>/changes.ndjson` under the director home. Keep this journal and `progress.json` together. The catalog names the labels the migration can replace. Each edit checks the current issue and claims, saves the intended step atomically, modifies one label and verifies the result. A conflicting change stops the migration.
+
+Repeat the apply command from the same home to resume after an interruption or rate limit. A completed apply does nothing on a second invocation. To reverse the changes with owner authorization, keep the old labels available and run `pnpm contribute --undo-label-migration` from that home. Undo reconciles the last interrupted write and steps backward through the applied changes. Repeat undo if interrupted. An undone migration cannot be applied again from that journal.
+
+#### Resolve ambiguous legacy issues
+
+Use this optional path only for unresolved issues from the read-only preview. Inspect the original discovery and the intended files. For example, a plan review cited as supporting evidence does not establish where a defect was discovered. Include only issues you have resolved in a Markdown file such as `label-migration/better-effect/effect/round-2.md` under the director home. Replace the placeholder with the fingerprint from the preview.
+
+```md
+# Reviewed issues
+
+- #3781 <fingerprint> type:fix from:plan scope:lint priority:P2 | The answer on #1273 records discovery while planning.
+```
+
+Supply one complete set of type, origin, folder scopes and priority per line, followed by a reason. Keep existing origins, types, current scopes and elevated priorities. Only configured legacy scopes and the documented priority replacement may be removed. Claims, assignments, owner holds and later workflow stages remain protected. A changed fingerprint, duplicate issue, invalid label or issue that no longer needs resolution stops the named run.
+
+1. Preview only these entries with `pnpm contribute --migrate-labels --resolutions round-2`.
+2. After owner authorization, apply or resume with `pnpm contribute --apply-label-migration --resolutions round-2`. The first run freezes the reviewed list in `resolutions-round-2/resolved.md` alongside its own journal. Reuse the same list on retry.
+3. For a later independent set, use a new name. Undo a named set with `pnpm contribute --undo-label-migration --resolutions round-2`. It reads the saved journal and does not need the input Markdown. Routine migration commands without a name use their original journal.
+
 ## The main-care job
 
 The main-care job counts the failed runs of the merge queue of the last 24 hours. It has no model (see "A job with no session"). It turns no test off. It runs every 10 minutes and only with its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`, or with `--jobs main-care`. The code is in `ze-factory/jobs/main-care`.
@@ -137,7 +163,7 @@ The main-care job counts the failed runs of the merge queue of the last 24 hours
 The seven rules:
 
 1. **The key of a cause.** A failed test with an id gives `test <project>:<target> <id>`. A test with no id gives the spec path and its title, cut to 80 characters. A failed task with no `FAIL` line gives `gate <project>:<target> <error>`. The error is the first error line in the order of the text, with its file and without its line number. A task that prints no such line gives only its name. A failed job with no failed task gives `step <name>`. The step `Every job succeeded` gives no key.
-2. **A cause outside the pull request.** Each key of the run names a file, no named file is in the diff of the pull request, and each check of its head passed. Else the whole run counts for nothing. A `step` key never counts.
+2. **A cause outside the pull request.** Each key of the run names a file, no named file is in the diff of the pull request, and no check of its head failed or is pending. Else the whole run counts for nothing. A `step` key never counts.
 3. **The chain.** A group stands on the group before it. A key that a failed parent group holds does not count. For a gate the task is enough, also with another error. A parent that still runs, or whose log is not read, holds the run back. The job reads the runs of 48 hours for this rule, so that a parent does not leave before its child.
 4. **The count.** Three different pull requests in 24 hours. A run that holds the key of a cause with an open issue counts only for that cause. A new cause also needs a run that ended in the last two hours, so that a repaired cause gives no late issue. An older cause takes no run away from a newer one.
 5. **After a repair.** Only runs that started after the merge of the repair count. An issue that closed with no merged pull request stops its cause until it leaves the window.
@@ -145,6 +171,24 @@ The seven rules:
 7. **The P0 issue.** Title `fix(<project>): <id or task> fails the merge queue`, labels `priority:P0`, `scope:tools` and `scope:test`, no stage label. The job posts the keys, the runs and the pull requests once. On an issue that stood before, a key that the issue does not hold gets the line `Also failed:`, and it still counts for a cause of its own. `Related:` names up to five open issues that hold the test or its spec file, so that a person can raise one of them.
 
 The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. A run whose log cannot be read goes behind the runs that it did not try yet. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
+
+### After the queue removes a pull request
+
+Main-care links an open pull request to the shared cause when the queue removed it for failed or timed-out checks. It uses the newest run between entry and removal. A later successful run, competing workflows for one group or an ambiguous timestamp stops the link. The trusted comment names the removal time, the run and each known cause. It asks for no answer. A later link for the same removal retains the earlier causes.
+
+The job considers a retry only after every linked issue closed and its repair merged into main after the removal. It checks all keys of the failed run again, including keys shared with a group ahead. Missing logs, incomplete jobs, an unknown head or an unreadable fact hold the pull request. The job checks both sides of moves against the person-only paths in `jobOptions.main-care.personMerges`. An empty list disables retries.
+
+The job rereads the head, review, threads, blockers, labels, claims and comments after the diff. An owner hold, conflicting review, live claim, pending check, absent successful `review/verdict` or approval for a different head prevents a retry. The job tries higher priorities first, then lower pull request numbers.
+
+The separate right `queue-again` defaults off. Without it the summary counts ready pull requests. With it the job calls `queuePull` for the reviewed head, reads the queue, and calls `enqueuePull` only if the first call succeeded and left the same removal with no entry. After a lost reply the queue must confirm the same head. The job records `QUEUE RETRY` on the issue. A later pass skips a spent removal even if that marker failed.
+
+### Lint rules newer than a branch
+
+After the repair step, main-care looks at every trusted, non-draft pull request from the repository whose issue is in merge. Owner waits count. A pass fetches once and pins main by commit. The job compares the enabled rules in the root and overrides of the configured list with those at the proven fork point. A severity change alone does not count. A changed rule also counts when another pull request failed it in changed-lint during the last 24 hours, it remains enabled, and its configured source changed.
+
+Only a diff with a `.ts` file qualifies. The job names each rule once on the pull request and posts at most once per head. The comment history is shared by machines. A later rule on an unchanged head waits for the next push. A fresh read checks the head, target and author before posting. Missing Git data, malformed lists or an unproved fork defer the notice. This step never merges a branch or invokes a linter.
+
+The list is a partial view. At the plan baseline `cab42c01a`, 33 of the 133 changed-lint rules were absent from the list and 17 listed rules ran outside changed-lint. The warning describes a possible queue failure. Absence of a warning does not predict success.
 
 ## The pr-care job
 
@@ -163,6 +207,12 @@ The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. W
 
 ## The heal job
 
+The stage audit compares the single work stage on an open issue with its trusted issue and PR history. It reads up to 30 records per pass. New records come first, then changed records, then routine refreshes. The audit shares comments with the initial walk. It skips work with a live claim, a claim ref, an owner hold or an ambiguous PR. Missing evidence is reported separately. It never writes a label.
+
+A normal handoff gets an hour. An approved PR can keep the code-review label for 24 hours after approval while checks finish. A later stage answer gets its own hour. Known transitions for added plan files, a spec sync, a plan amendment and a settlement suppress a difference only while that exception is current. A closed decision blocker also excuses a return to plan.
+
+By default the summary gives the number of differences and up to ten issue numbers. The desk reviews a week of summaries after the initial scan has caught up. Set `jobOptions.heal.sendsLabelDiffers` to `true` only after that review. The option puts confirmed differences after ordinary hits. The job remembers each report across temporary holds and failed reads until the stages agree or the difference changes.
+
 Code finds the signs of a sick process in the open issues that have a stage label and a change in the last 7 days. It reads the comments of an issue again only when the issue changed. The job writes nothing on GitHub. A pass of the code runs each hour. A model session starts only for a hit that is new or worse, and 4 hours after the start of the last session at the earliest, also when that session failed. One session gets at most 10 hits, in the input file `hits.json`. A new escalation or a broken gate waits too, so it waits up to 5 hours.
 
 A run is one TRACE comment of a trusted login. A run that ended as `stopped` or `ownership-lost` does not count. The window is 72 hours.
@@ -177,13 +227,13 @@ A run is one TRACE comment of a trusted login. A run that ended as `stopped` or 
 | `two-stage-labels`, `unknown-stage`, `marker-missing` | the state now                                                 |
 | `lone-claim-ref`                                      | a claim ref with no CLAIM marker in two passes                |
 
-The stage of a hit is the stage of its runs, also when the issue is in another stage now. When two stages are over a limit, the one with the newest run counts. A hit also holds the newest `cause:` line of the runs in its stage.
+The stage of a hit is the stage of its runs, also when the issue is in another stage now. When two stages are over a limit, the one with the newest run counts. A hit also holds the newest `cause:` line of the runs in its stage. A note with a `wip:` line keeps its text in `trace.md` on the wip branch. For the hits of a session the job fetches once and reads that file for failed and blocked runs, the newest first, until it finds a cause. When it could not read a newer note, the cause of an older run starts with "of an older run, a newer cause was not read:". When it finds no cause at all and a note could not be read, the cause says "not read".
 
 One gate that stops failed or blocked runs of 3 issues is a hit of its own.
 
 A long claim is a live claim of more than 2 hours with the same commit for 1 hour and no newer comment. A slow run that ends well looks the same, so one or two of them are no hit. Three or more that no session had yet are one hit together, in the list `claims`. A claim with `head=none` never counts. A closed issue with an open PR stands only in the summary of a pass with no session.
 
-A hit that a completed pass had comes again when it has a new sign, a loop or failures in another stage, or a new escalation. It also comes again at the next step: 6, 11, 21 and 41 runs, or 3, 6, 12 and 24 issues of a gate. The summary counts the hits that wait for the next session and the issues that a cut pass did not read. A hit of an issue that was not read has no `comment`: the pass cannot know if the comment stands already, so the model writes none. The store of the job holds the counted runs and what was sent. It holds no text of an issue except the first line of a comment of the job and the `cause:` line of a run, cut to 200 characters.
+A hit that a completed pass had comes again when it has a new sign, a loop or failures in another stage, or a new escalation. It also comes again at the next step: 6, 11, 21 and 41 runs, or 3, 6, 12 and 24 issues of a gate. The summary counts the hits that wait for the next session and the issues that a cut pass did not read. A hit of an issue that was not read has no `comment`: the pass cannot know if the comment stands already, so the model writes none. The store of the job holds the counted runs and what was sent. It holds no text of an issue except the first line of a comment of the job and the `cause:` line of a run, cut to 200 characters. For a failed or blocked run it also holds the lines of the note that start with `wip`.
 
 With `jobOptions.heal.weeklyPart` true, the model also gets the weekly part once in 7 days. The option is off by default.
 
@@ -196,11 +246,11 @@ The entries are the lines `guess in`, `search in` and `stop in` of a trusted `TR
 The rule for a page:
 
 - A page that `issuesOfPage` issues name is taken. The page with the most issues is first. A pass takes at most `pagesInPass` pages.
-- An entry does not count when its page changed on main since the start of its day (24 hours back, 48 or 72).
+- The job divides `windowHours` into 24-hour periods counting back from the pass. It rounds the oldest period up to a full day. An entry does not count if its page changed on main since the start of its period. With the default 72 hours the job checks changes since 24, 48 and 72 hours ago.
 - A line `fix`, `watch`, `ask`, `not-process` or `dropped` of a trusted `POLISH` marker holds its page. So does a pass that completed. A hold ends when the page changes on main, or after `holdDays`.
-- With `waitingFixes` held pages whose newest line is `fix` no session starts. This is a brake on purpose: a person merges each process PR, and more open ones make that slower. It can last for days. It ends when a fix is on main, or when a line is older than `holdDays`. The summary says how many fixes wait, which one is the oldest and how many pages wait behind them.
+- At least `waitingFixes` held pages whose newest line is `fix` stop the job from starting another model session. A person merges each process PR. A fix stops counting when a merge changes its page on main, its line is older than `holdDays`, or a newer trusted `POLISH` line for the same page uses a different word. Closing the PR without a merge leaves the fix waiting until one of these happens. The summary gives the number of waiting fixes, the oldest fix and the number of pages waiting behind them.
 - `work-order-<n>.md`, the order of a later round, counts as `work-order.md`.
-- A page that is a file of the base has `process: true`. A page that is no file and that a commit of the last 96 hours changed is gone: it is counted and not given to the model. Each other page has `process: false`, and its cause is in code.
+- A file present at the base has `process: true`. For a missing file the job looks back `windowHours` plus 24 hours (96 hours by default). If a commit changed that path in this time, the job counts the page as gone and omits it from the model input. Each other missing page has `process: false`, and its cause is in code.
 
 The store holds the pages of the pass that was asked and the pages that were read. The pages of a pass that did not complete go to the model again.
 

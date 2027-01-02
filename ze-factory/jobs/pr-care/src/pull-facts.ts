@@ -1,16 +1,17 @@
 import type { PullLink } from '@better-effect/tools-pick';
 import { isProcessPath } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
-import { LEASE_MS, checkStateOf, firstLineOf } from '@better-effect/zf-model';
+import { LEASE_MS, checkStateOf } from '@better-effect/zf-model';
 import type { BoardIssue, BoardPull, PullCheck, TrackerComment } from '@better-effect/zf-model';
 import type { MergeCheck } from '@better-effect/zf-ports';
 import {
   holderOf,
   itemMarkersOf,
-  markerKeyOfLine,
+  asksAPerson,
+  newestKeyOf,
   parseMarker,
 } from '@better-effect/zf-process-rules';
-import type { ItemMarker, MarkerKey } from '@better-effect/zf-process-rules';
+import type { ItemMarker, MarkerKey, NewestKey } from '@better-effect/zf-process-rules';
 
 export interface PullFactsInput {
   readonly pull: BoardPull;
@@ -44,8 +45,6 @@ export type PullFact =
   | 'for-a-person'
   | 'not-read';
 
-export type NewestKey = MarkerKey | 'other';
-
 export interface PullFacts {
   readonly input: PullFactsInput;
   readonly number: number;
@@ -69,13 +68,6 @@ const STAGE_PREFIX = 'stage:';
 const SYNC_BRANCH = 'sync/';
 const REVIEW_CHECKS = Object.freeze(['review/verdict', 'Verdict', 'CI']);
 const NOT_RED = Object.freeze(['cancelled', 'stale', 'action_required']);
-const RUN_LINE = Object.freeze(/^(?:CLAIM|RELEASED|TRACE) /u);
-const ASKS_A_PERSON: readonly NewestKey[] = Object.freeze([
-  'question',
-  'needs-a-person',
-  'models-disagree',
-  'ready-for-owner-merge',
-]);
 const SHA = Object.freeze(/\b[0-9a-f]{7,40}\b/u);
 const AGENT_PATH = Object.freeze(/^(?:[^/]+\.md$|\.(?:claude|gemini)\/)/iu);
 const WAIT_LABEL = 'wait:owner';
@@ -143,20 +135,6 @@ function isCancelled(check: PullCheck): boolean {
   return check.status.toLowerCase() === 'cancelled' && !REVIEW_CHECKS.includes(check.name);
 }
 
-function newestOf(comments: readonly TrackerComment[]): NewestKey | undefined {
-  return comments
-    .filter((comment) => comment.trusted)
-    .toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-    .flatMap(({ body }): readonly NewestKey[] => {
-      const line = firstLineOf(body);
-      if (RUN_LINE.test(line)) return [];
-      const key = markerKeyOfLine(line);
-      if (key === undefined) return [];
-      return [key === 'never' ? 'other' : key];
-    })
-    .at(-1);
-}
-
 export function markerForHead(
   { markers, headSha }: Pick<PullFacts, 'markers' | 'headSha'>,
   key: MarkerKey,
@@ -195,17 +173,14 @@ function factsOf(
 }
 
 function waitsFor(issue: BoardIssue | undefined, newest: NewestKey | undefined): boolean {
-  return (
-    issue?.labels.includes(WAIT_LABEL) === true ||
-    (newest !== undefined && ASKS_A_PERSON.includes(newest))
-  );
+  return issue?.labels.includes(WAIT_LABEL) === true || asksAPerson(newest);
 }
 
 export function pullFactsOf(input: PullFactsInput): PullFacts {
   const { pull, issue, link, files, layout, merge, comments, checks = [] } = input;
   const conflict = isConflict(input);
   const failedCheck = failedCheckOf(checks);
-  const newest = newestOf(comments ?? []);
+  const newest = newestKeyOf(comments ?? []);
   const waits = waitsFor(issue, newest);
   const markers = itemMarkersOf({ issueComments: comments ?? [], pullComments: [] });
   const { headSha } = pull;

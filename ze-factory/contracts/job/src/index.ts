@@ -1,5 +1,7 @@
 export type {
   BetweenPasses,
+  GateSample,
+  GateLog,
   JobFault,
   InitialOrder,
   JobFile,
@@ -30,3 +32,10 @@ export { ASK_MODEL, askModel } from './ask-model.ts';
 export { sayOnce } from './say-once.ts';
 export type { OnceComment } from './say-once.ts';
 export { traceText } from './trace-text.ts';
+export {
+  settings as learningSettings,
+  optionProblems as learningOptionProblems,
+  promptRevision as learningPromptRevision,
+} from './learning.ts';
+export type { Settings as LearningSettings } from './learning.ts';
+export type { ComparisonPort, WordingChange } from './comparison.ts';

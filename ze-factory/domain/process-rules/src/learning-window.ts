@@ -1,3 +1,4 @@
+import { visibleLines } from './findings.ts';
 import { isoOf } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 
@@ -13,6 +14,7 @@ interface Started {
   readonly key: string;
   readonly threads: readonly number[];
   readonly report: number | undefined;
+  readonly stamps: readonly string[];
 }
 function marker(c: TrackerComment, revision: string, since: string) {
   const parts = c.body.split(/\r?\n/u);
@@ -28,6 +30,9 @@ function marker(c: TrackerComment, revision: string, since: string) {
     .filter((s) => s.startsWith('Threads '))
     .flatMap((s) => s.slice(8).split(' ').map(Number).filter(Number.isSafeInteger));
   return {
+    stamps: parts
+      .filter((line) => line.startsWith('Targets '))
+      .flatMap((line) => line.slice(8).split(' ').filter(Boolean)),
     kind: fields[1],
     until,
     key: String(fields[5]),
@@ -37,10 +42,10 @@ function marker(c: TrackerComment, revision: string, since: string) {
   };
 }
 function receipt(c: TrackerComment, key: string): boolean {
-  const lines = c.body.split(/\r?\n/u);
+  const lines = visibleLines(c.body);
   return (
     c.trusted &&
-    lines[0] === `LEARNING REPORT ${key}` &&
+    c.body.split(/\r?\n/u)[0] === `LEARNING REPORT ${key}` &&
     lines.some((l) => /^(?:Evidence|Excluded): \S/u.test(l))
   );
 }
@@ -64,12 +69,36 @@ function confirmed(
     (c) => c.id === end.report && c.id > begin.id && c.id < end.id && receipt(c, end.key),
   );
 }
+function remember(targets: Map<number, string>, begin: Started | undefined): void {
+  for (const row of begin?.stamps ?? []) {
+    const n = Number(row.split('=')[0]);
+    if (Number.isSafeInteger(n) && n > 0) targets.set(n, row);
+  }
+}
+function keepDiscoveries(body: string, earliest: Map<number, number>): void {
+  for (const line of body.split(/\r?\n/u)) {
+    if (!line.startsWith('Discoveries ')) continue;
+    for (const pair of line.slice(12).split(' ')) {
+      const [n = 0, time = 0] = pair.split('=').map(Number);
+      if (Number.isSafeInteger(n) && n > 0 && Number.isFinite(new Date(time).getTime()))
+        earliest.set(n, Math.min(time, earliest.get(n) ?? time));
+    }
+  }
+}
 export function windowOf(
   comments: readonly TrackerComment[],
   revision: string,
   start: string,
   now: number,
-): Window {
+): Window & {
+  readonly earliest: ReadonlyMap<number, number>;
+  readonly frozen: readonly string[] | undefined;
+  readonly targets: ReadonlyMap<number, string>;
+  readonly reports: ReadonlyMap<string, number>;
+} {
+  const earliest = new Map<number, number>();
+  const targets = new Map<number, string>();
+  const reports = new Map<string, number>();
   let since = start;
   const pending = new Map<string, Started>();
   const threads = new Set<number>();
@@ -77,9 +106,12 @@ export function windowOf(
     const fields = marker(c, revision, since);
     if (!fields) continue;
     if (fields.kind === 'WINDOW') {
+      keepDiscoveries(c.body, earliest);
       pending.set(fields.key, fields);
       for (const n of fields.threads) threads.add(n);
     } else if (confirmed(comments, pending.get(fields.key), fields)) {
+      remember(targets, pending.get(fields.key));
+      if (fields.report !== undefined) reports.set(fields.key, fields.report);
       since = fields.until;
 
       pending.clear();
@@ -89,6 +121,10 @@ export function windowOf(
     since,
     until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
     threads,
+    earliest,
+    targets,
+    frozen: [...pending.values()].at(-1)?.stamps,
+    reports,
     pending: pending.size > 0,
   };
 }

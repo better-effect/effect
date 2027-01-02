@@ -1,3 +1,5 @@
+import { stillHeld } from './job-beat.ts';
+import { comparisonIn } from './offline-replay.ts';
 import { timeout } from '@better-effect/core';
 import type { TimeoutLimitError } from '@better-effect/core';
 import { op, settle, settleSync } from '@better-effect/kernel';
@@ -151,8 +153,10 @@ export function preparePass(ports: JobPorts, input: PrepareInput): Op<Prepared> 
       self: input.self,
       completed: completedIn(ports, input),
       initialOrders: initialOrdersIn(ports, input),
+      comparison: comparisonIn(ports, input),
     });
     const pass: JobPass = {
+      stillHeld: () => stillHeld(ports, input.self, input.runId),
       runId: input.runId,
       startedAt: now,
       endsAt: input.endsAt,

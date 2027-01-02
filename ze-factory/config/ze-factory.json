@@ -119,6 +119,30 @@
   "prLines": { "everyMinutes": 15 },
   "stageViews": { "perPass": 0 },
   "jobOptions": {
+    "main-care": {
+      "lintRules": {
+        "list": ".oxlintrc.json",
+        "sources": {
+          "@better-effect/": [
+            "packages/lint/src/rules/{rule}.ts",
+            "packages/lint/src/rules/{rule}"
+          ],
+          "local/": ["tools/lint-local/{rule}.ts"]
+        }
+      },
+      "personMerges": [
+        "^AGENTS\\.md$",
+        "^CLAUDE\\.md$",
+        "^ai-sdlc/",
+        "^\\.claude/",
+        "^\\.gemini/",
+        "^ze-factory/jobs/[^/]+/docs/",
+        "^\\.github/(workflows/|settings\\.)",
+        "^apps/website/(?:[^/]+\\.(?:toml|jsonc?|ya?ml)|astro\\.config\\.|deploy/)",
+        "^packages/core/src/internal/.*[Rr]egistr",
+        "(^|/)\\.env(?:$|\\.)"
+      ]
+    },
     "questions": {
       "pages": {
         "open-question": "ai-sdlc/responsibilities/waiting-on-a-person/re-route-a-waiting-question.md",
@@ -133,6 +157,7 @@
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
     "polish": "ai-sdlc/tasks/polish-the-process.md",
+    "test-care": "ze-factory/jobs/test-care/docs/task.md",
     "heal": "ai-sdlc/tasks/heal-the-process.md",
     "triage": "ai-sdlc/tasks/triage-the-backlog.md"
   },

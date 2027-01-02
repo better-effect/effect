@@ -15,6 +15,7 @@
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`. It has no `sha=` or `origin-main=` field: the `Base:` line of the plan holds the sha of main. Some older markers hold these fields. Do not copy them.
 - `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
+- After the first line of a PLAN READY, RED READY or GREEN READY comment, include `Author prompt: <revision>`. Copy the revision from the description of the self-review input in the work order. With no self-review input, write `Author prompt: base`. Leave the first line unchanged.
 - The round `<r>` of each marker and verdict: `ai-sdlc/common-knowledge/review/round-number.md`.
 - `verified`: `VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0`. For a delivered issue, add `delivered-by=#<PR>`.
 - `verdict-approved`: `VERDICT: APPROVED`, then the line `ROUND: <n>`.

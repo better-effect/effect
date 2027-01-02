@@ -1,9 +1,10 @@
-import { visibleFindingLines } from '@better-effect/zf-process-rules';
+import { visibleFindingLines, filingTargets as targetsOf } from '@better-effect/zf-process-rules';
 import { createHash } from 'node:crypto';
 import type { TrackerComment } from '@better-effect/zf-model';
 
 export interface Evidence {
   readonly source: number;
+  readonly discovery?: true;
   readonly kind: 'filing' | 'finding' | 'context';
   readonly id: number;
   readonly url: string;
@@ -24,22 +25,6 @@ function sourceOf(comment: TrackerComment, repository: string): number | undefin
   if (Number(match?.[2]) !== comment.id) return undefined;
   const source = Number(match?.[1]);
   return Number.isSafeInteger(source) ? source : undefined;
-}
-function targetsOf(first: string, source: number): number[] {
-  if (!first.startsWith('Follow-up filed:')) return [];
-  const targets = new Set<number>();
-  let rest = first.slice('Follow-up filed:'.length).trimStart();
-  while (rest.length > 0) {
-    const hit = /^#([1-9]\d*)\b/u.exec(rest);
-    if (!hit) break;
-    const target = Number(hit[1]);
-    if (Number.isSafeInteger(target) && target !== source) targets.add(target);
-    rest = rest.slice(hit[0].length);
-    const next = /^(?:\s*\([^()]*\))?(?:,\s*(?:and\s+)?|\s+and\s+|\s+)(?=#)/u.exec(rest);
-    if (!next) break;
-    rest = rest.slice(next[0].length);
-  }
-  return [...targets];
 }
 function findingLines(body: string): boolean {
   if (!/^(?:VERDICT:|PLAN READY|RED READY|GREEN READY)/u.test(body)) return false;
@@ -73,7 +58,21 @@ function collect(
     const kind = kindOf(c, targets, threads.has(source));
     if (kind === undefined) continue;
     const { id, url, createdAt, updatedAt } = c;
-    rows.push({ kind, source, id, url, createdAt, updatedAt, revision: digest(c.body), targets });
+    const discovery =
+      kind === 'filing' ||
+      (kind === 'finding' &&
+        visibleFindingLines(c.body).some((l) => /^FINDING #[1-9]\d*\/F[1-9]\d* /u.test(l)));
+    rows.push({
+      ...(discovery ? { discovery: true as const } : {}),
+      kind,
+      source,
+      id,
+      url,
+      createdAt,
+      updatedAt,
+      revision: digest(c.body),
+      targets,
+    });
   }
   return rows.toSorted((a, b) => a.id - b.id);
 }

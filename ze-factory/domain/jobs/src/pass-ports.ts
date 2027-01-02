@@ -5,6 +5,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { JobPassPorts, JobStore } from '@better-effect/zf-job-contract';
 import { RUN_FILES, ownValue, startedAtOf } from '@better-effect/zf-model';
 import type { JobName, StateError } from '@better-effect/zf-model';
+import { gateTimes } from './gate-times.ts';
 import { minutesOf } from './job-kit.ts';
 import type { JobPorts } from './job-kit.ts';
 import type { LeaseSelf } from './job-lease.ts';
@@ -44,12 +45,12 @@ export function completedIn(
   ports: Pick<JobPorts, 'files'>,
   pass: { readonly runId: string; readonly runDir: string },
 ): (runId: string) => Op<boolean, StateError> {
-  return (runID) =>
+  return (runId) =>
     op<{ errors: StateError }>('job-completed-run')(async (ctx) => {
-      if (startedAtOf(runID) === undefined || runID.split(/[\\/]/u).includes('..')) return false;
+      if (startedAtOf(runId) === undefined || runId.split(/[\\/]/u).includes('..')) return false;
       const root = pass.runDir.slice(0, pass.runDir.length - pass.runId.length);
-      const text = await ctx.use(ports.files.runs.read(`${root}${runID}`, RUN_FILES.result));
-      const parsed = parseJobResult(text ?? '', runID);
+      const text = await ctx.use(ports.files.runs.read(`${root}${runId}`, RUN_FILES.result));
+      const parsed = parseJobResult(text ?? '', runId);
       return parsed.kind === 'ok' && parsed.value.outcome === 'completed';
     });
 }
@@ -59,6 +60,7 @@ export function passPortsOf(
   input: {
     readonly self: Pick<LeaseSelf, 'slot' | 'job' | 'agentId'>;
     readonly completed: JobPassPorts['completed'];
+    readonly comparison?: JobPassPorts['comparison'];
     readonly initialOrders?: JobPassPorts['initialOrders'];
   },
 ): JobPassPorts {
@@ -66,6 +68,7 @@ export function passPortsOf(
   const { login, machine } = ports.state.get();
   const { jobRights = {}, jobOptions = {} } = ports.facts.config;
   return {
+    gateTimes: (since) => gateTimes(ports, since),
     tracker: ports.tracker,
     board: ports.board,
     git: ports.git,
@@ -75,6 +78,7 @@ export function passPortsOf(
     store: storeOf(ports, job),
     completed: input.completed,
     initialOrders: input.initialOrders,
+    comparison: input.comparison,
     signals: ports.signals,
     setup: {
       ...ports.facts,

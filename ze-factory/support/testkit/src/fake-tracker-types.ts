@@ -23,6 +23,7 @@ export interface TrackerSeed extends ReviewSeed {
   readonly repository: string;
   readonly canWrite?: boolean;
   readonly labelTimes?: Readonly<Record<number, Readonly<Record<string, LabelTimes>>>>;
+  readonly parents?: Readonly<Record<number, number>>;
   readonly issues?: readonly IssueSnapshot[];
   readonly pulls?: readonly PullSnapshot[];
   readonly refs?: readonly string[];
@@ -79,6 +80,7 @@ export function endedOf(list: readonly PullSnapshot[], repository: string): Ende
     .at(0);
   if (ended === undefined || ended.state === 'open') return undefined;
   return {
+    ...(ended.baseBranch === undefined ? {} : { baseBranch: ended.baseBranch }),
     number: ended.number,
     state: ended.state,
     closedAt: ended.closedAt ?? '',

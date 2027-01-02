@@ -5,7 +5,7 @@ const passed = [{ status: 'success' }];
 const key = (...paths: string[]) => ({ paths });
 const facts = (files: readonly string[] | undefined, checks = passed) => ({ files, checks });
 
-describe('a cause outside the pull request: unit tests generated from this BDD description: Given the keys of a failed run and the diff and checks of its pull request, When the job asks whether the cause is outside, Then only a run whose named files are all outside the diff and whose head passed counts', () => {
+describe('a cause outside the pull request', () => {
   it('[QFO-01] no named file in the diff and each check passed is outside (valid)', () => {
     expect(isOutsidePull([key('test/a.spec.ts')], facts(['src/b.ts']))).toBe(true);
   });
@@ -45,5 +45,10 @@ describe('a cause outside the pull request: unit tests generated from this BDD d
   it('[QFO-08] an empty diff or an unknown head is not outside (exceptional)', () => {
     expect(isOutsidePull([key('a.ts')], facts([]))).toBe(false);
     expect(isOutsidePull([key('a.ts')], facts(undefined))).toBe(false);
+  });
+
+  it('[QFO-09] [regression] a skipped check alongside a successful check permits an outside cause', () => {
+    const checks = [...passed, { status: 'skipped' }];
+    expect(isOutsidePull([key('a.ts')], facts(['b.ts'], checks))).toBe(true);
   });
 });

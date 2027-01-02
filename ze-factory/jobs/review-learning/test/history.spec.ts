@@ -1,5 +1,7 @@
+import type { ChangeFeedPort } from '@better-effect/zf-ports';
+import { ok } from '@better-effect/kernel';
 import { inWindow, earlierOrders } from '../src/selection.ts';
-import { windowOf } from '../src/windows.ts';
+import { learningWindowOf as windowOf } from '@better-effect/zf-process-rules';
 import { describe, it, expect } from '@rstest/core';
 import type { TrackerComment } from '@better-effect/zf-model';
 import { isoOf } from '@better-effect/zf-model';
@@ -126,6 +128,11 @@ describe('durable coverage', () => {
     const done = windowOf([end, report, begin], revision, start, SAMPLE_TIME);
     expect(done.since).toBe(until);
     expect([...done.threads]).toEqual([3, 17, 18]);
+    const prior = { ...begin, body: `${begin.body}\nDiscoveries 3=15 4=10 3=20` };
+    expect([...windowOf([end, report, prior], revision, start, SAMPLE_TIME).earliest]).toEqual([
+      [3, 15],
+      [4, 10],
+    ]);
   });
   it('preserves pending thread identities when the filing disappears', () => {
     const replacement = note(21, header.replace(key, 'c'.repeat(64)));
@@ -205,5 +212,86 @@ describe('selecting historical evidence', () => {
         evidenceOf([first], SAMPLE_REPOSITORY),
       ),
     ).toEqual([order]);
+  });
+});
+
+describe('target-only changes', () => {
+  it('revisits a closed target with no new comments once and then sleeps', async () => {
+    const kit = jobPortsKit({
+      job: 'review-learning',
+      options: { since: isoOf(SAMPLE_TIME - 120000), tracking: 5, prompts: ['author.md'] },
+      issues: [sampleIssue({ number: 5 })],
+      comments: { 3: [first] },
+    });
+    const { ports, pass, tracker } = kit;
+    let closed = false;
+    let changedAt = before;
+    const git = fakeGit({
+      files: { [`${ports.state().baseRef}:${ports.setup.config.processFolder}/author.md`]: 'old' },
+    });
+    const changes: ChangeFeedPort = {
+      itemsSince: () => async () => Promise.resolve(ok({ rows: [], whole: true })),
+      newestEvents: () => async () => Promise.resolve(ok({ ids: [], edges: [] })),
+      threadStates: (numbers) => async () =>
+        Promise.resolve(
+          ok(
+            numbers.map((number) => ({
+              number,
+              kind: number === 17 ? ('Issue' as const) : ('PullRequest' as const),
+              state: closed && number === 17 ? ('CLOSED' as const) : ('OPEN' as const),
+              updatedAt: changedAt,
+            })),
+          ),
+        ),
+    };
+    const prepare = async (seconds: number) =>
+      reviewLearningJob.prepare(
+        { ...ports, git, tracker: { ...ports.tracker, changes } },
+        { ...pass, startedAt: pass.startedAt + seconds * 1000 },
+      )({});
+    const report = async () => {
+      const header =
+        tracker
+          .commentsOf(5)
+          .filter((c) => c.body.startsWith('LEARNING WINDOW '))
+          .at(-1)
+          ?.body.split('\n')[0] ?? '';
+      await tracker.postComment(
+        5,
+        `LEARNING REPORT ${String(header.split(' ').at(-1))}\nEvidence: reviewed historical targets`,
+      )({});
+    };
+    const seed = await prepare(0);
+    expect(JSON.stringify(seed)).toContain('1 confirmed issue targets, 1 pull references');
+    await report();
+    expect(await prepare(0)).toMatchObject({ value: { kind: 'done' } });
+    changedAt = isoOf(SAMPLE_TIME);
+    expect(await prepare(1)).toMatchObject({ value: { kind: 'done' } });
+    closed = true;
+    await kit.clock.advance(2000);
+    const review = await prepare(2);
+    expect(review).toMatchObject({
+      value: {
+        kind: 'ask-model',
+        inputs: [
+          {
+            value: {
+              targets: [
+                { number: 17, state: 'CLOSED', previous: 'OPEN', origins: [{ url: first.url }] },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    closed = false;
+    expect(await prepare(2)).toEqual(review);
+    await report();
+    expect(await prepare(2)).toMatchObject({ value: { kind: 'done' } });
+    await kit.clock.advance(1000);
+    expect(await prepare(3)).toMatchObject({ value: { kind: 'ask-model' } });
+    await report();
+    expect(await prepare(3)).toMatchObject({ value: { kind: 'done' } });
+    expect(await prepare(4)).toMatchObject({ value: { kind: 'done' } });
   });
 });

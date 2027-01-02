@@ -14,15 +14,28 @@ export interface CountedRun {
   readonly cost: number | 'unknown' | 'unpriced';
   readonly run: string;
   readonly cause: string;
+  readonly note?: string;
 }
 
 export const WINDOW_MS = WINDOW_HOURS * HOUR_MS;
 
 const CAUSE: Readonly<RegExp> = Object.freeze(/^cause: (.+)$/mu);
 const CAUSE_MAX = 200;
+const WIP = 'wip';
+const FAILED: readonly string[] = Object.freeze(['failed', 'blocked']);
 const ENDED_BY_OTHERS: readonly string[] = Object.freeze(['stopped', 'ownership-lost']);
 
 export const isStage = (stage: string): boolean => WORK_STATE_NAMES.some((name) => name === stage);
+
+export const isFailed = ({ outcome }: Pick<CountedRun, 'outcome'>): boolean =>
+  FAILED.includes(outcome);
+
+export const causeIn = (text: string): string => oneLineOf(CAUSE.exec(text)?.[1] ?? '', CAUSE_MAX);
+
+function noteOf(body: string): Pick<CountedRun, 'note'> {
+  const lines = body.split(/\r?\n/u).filter((line) => line.startsWith(WIP));
+  return { note: lines.join('\n') };
+}
 
 function countedOf(marker: TraceMarker, body: string, since: number): CountedRun | undefined {
   const { stage, outcome, createdAt, run, cost, failureClass, gate } = marker;
@@ -38,7 +51,8 @@ function countedOf(marker: TraceMarker, body: string, since: number): CountedRun
     gate: gate ?? 'none',
     cost,
     run,
-    cause: oneLineOf(CAUSE.exec(body)?.[1] ?? '', CAUSE_MAX),
+    cause: causeIn(body),
+    ...(isFailed({ outcome }) ? noteOf(body) : {}),
   };
 }
 

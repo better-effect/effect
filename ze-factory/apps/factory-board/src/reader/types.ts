@@ -1,4 +1,4 @@
-import type { BoardComment, IssueFacts, PullFacts } from '../model/types.ts';
+import type { BoardComment, BoardInput } from '../model/types.ts';
 
 export interface ResponseLike {
   readonly status: number;
@@ -42,12 +42,7 @@ export interface EtagMemory {
   readonly etag: string;
 }
 
-export interface ReaderMemory {
-  readonly comments: readonly BoardComment[];
-  readonly pulls: readonly PullFacts[];
-  readonly issues: readonly IssueFacts[];
-  readonly sweepLog: number;
-  readonly questionsWaiting: number | undefined;
+export interface ReaderMemory extends Omit<BoardInput, 'pullsTotal' | 'now'> {
   readonly pullsTotal: number | undefined;
   readonly etag: EtagMemory | undefined;
   readonly lastFullAt: number | undefined;
@@ -62,6 +57,7 @@ export interface ReadDeps {
 }
 
 export interface StoredBoard {
+  readonly truncated?: boolean;
   readonly comments: readonly BoardComment[];
   readonly lastFullAt: number | undefined;
   readonly lastOkAt: number | undefined;

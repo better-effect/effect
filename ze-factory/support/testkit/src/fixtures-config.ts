@@ -45,6 +45,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     jobTasks: {
       questions: 'process/tasks/questions.md',
       polish: 'process/tasks/polish.md',
+      'test-care': 'process/tasks/test-care.md',
       heal: 'process/tasks/heal.md',
       triage: 'process/tasks/triage.md',
       'review-learning': 'process/tasks/review-learning.md',

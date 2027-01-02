@@ -78,3 +78,56 @@ describe('how a PR is linked to its issue: unit tests generated from this BDD de
     expect(PULL_FIELDS).toContain('base: .base.ref');
   });
 });
+
+describe('pull request links written in prose', () => {
+  it('[PLK-06] [regression] references in alternative closing forms identify the same issue (valid)', () => {
+    const url = 'https://github.com/better-effect/effect/issues/7';
+    for (const body of [
+      'Closes better-effect/effect#7',
+      `Closes ${url}`,
+      'Closes GH-7',
+      `Closes [#7](${url})`,
+      '**Closes** #7',
+      'Closes issue #7',
+      '- Closes #7',
+      'Closes #7.',
+      `Closes [issue](${url})`,
+      'Closes [#7](#8)',
+      'Closes**:__ #7',
+      'Closes [[#7](#8)',
+      'Closes _____/repo#7',
+      'Closes GH-8/name#7',
+    ]) {
+      expect(pullLinkOf(body, isOpen)).toStrictEqual({ kind: 'other-form', issues: [7] });
+    }
+    for (const body of [
+      'See #7',
+      'Part of #7',
+      'It encloses #7',
+      'prefix #7',
+      '',
+      '```\nCloses #7\n```',
+    ]) {
+      expect(pullLinkOf(body, isOpen)).toStrictEqual({ kind: 'no-issue' });
+    }
+    expect(pullLinkOf('Closes #7, #8 and #9 & #7', isOpen)).toStrictEqual({
+      kind: 'other-form',
+      issues: [7, 8, 9],
+    });
+  });
+  it('[PLK-07] long unfinished markup is read in a single pass (exceptional)', () => {
+    for (const pattern of ['*', '[', '[](', ' ', 'Closes ', 'word ', '_']) {
+      const prefix =
+        new Map([
+          ['*', 'Closes'],
+          ['_', 'Closes '],
+        ]).get(pattern) ?? '';
+      const body = (prefix + pattern.repeat(Math.ceil(64000 / pattern.length))).slice(0, 64000);
+      const start = performance.now();
+      const link = pullLinkOf(body, isOpen);
+      const elapsed = performance.now() - start;
+      expect(link).toStrictEqual({ kind: 'no-issue' });
+      expect(elapsed, pattern).toBeLessThan(200);
+    }
+  });
+});

@@ -286,6 +286,30 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         ],
         toBodyHistory,
       ),
+    parentIssue: (n) =>
+      decoded<number | null>(
+        'issue parent',
+        [
+          'api',
+          'graphql',
+          '-f',
+          'query=query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){number parent{number}}}}',
+          '-f',
+          `o=${owner}`,
+          '-f',
+          `r=${name}`,
+          '-F',
+          `n=${String(n)}`,
+          '--jq',
+          '.data.repository.issue',
+        ],
+        (row) => {
+          if (!isRecord(row) || row['number'] !== n) return undefined;
+          const parent = row['parent'];
+          if (parent === null) return null;
+          return isRecord(parent) ? numberField(parent, 'number') : undefined;
+        },
+      ),
     dependents: (n) =>
       pagedRows(
         'dependents',
