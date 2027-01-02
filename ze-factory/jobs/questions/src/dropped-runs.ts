@@ -21,12 +21,12 @@ const RESTART: readonly string[] = Object.freeze([
   'verdict-changes-requested',
 ]);
 export function inOrder(comments: readonly TrackerComment[]): readonly TrackerComment[] {
-  return comments
-    .filter((c) => c.trusted)
-    .toSorted((a, b) => {
-      const age = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-      return age === 0 ? a.id - b.id : age;
-    });
+  const trusted = comments.filter((c) => c.trusted);
+  return trusted.toSorted(byCreation);
+}
+function byCreation(a: TrackerComment, b: TrackerComment): number {
+  const age = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+  return age === 0 ? a.id - b.id : age;
 }
 export function turnOf(comment: TrackerComment): string | undefined {
   const key = markerKeyOfLine(comment.body.split('\n')[0] ?? '');
