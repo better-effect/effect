@@ -6,7 +6,7 @@ import type { DirectorState } from '@better-effect/zf-model';
 import type { HeavyJobs, HeavyKind } from '@better-effect/zf-ports';
 import { sampleConfig, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { parseResume } from '../src/resume-file.ts';
-import { stopKind } from '../src/stop.ts';
+import { stopKind } from '../src/stop-policy.ts';
 import type { TestDeps } from './support/context.ts';
 import { build, drive, WATCH_MEMORY } from './support/drive.ts';
 import type { Driven } from './support/drive.ts';
