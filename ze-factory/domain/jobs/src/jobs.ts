@@ -232,9 +232,9 @@ function leaseStage(ports: JobPorts, input: StageInput): Op<'go' | 'stop', State
 
 function workStage(ports: JobPorts, input: StageInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-work-stage')(async (ctx) => {
-    const slot = input.self.slot;
-    const record = slotOf(ports.state.get(), slot);
+    const record = slotOf(ports.state.get(), input.self.slot);
     if (record === undefined) return;
+    const slot = record.slot;
     if (record.phase !== 'free') {
       await ctx.use(watchPass(ports, { slot, memory: input.memory }));
       return;

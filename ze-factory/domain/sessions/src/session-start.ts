@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError, HarnessID } from '@better-effect/zf-model';
+import type { StateError, HarnessID, SlotRecord } from '@better-effect/zf-model';
 import { bottomOf } from './dialogs.ts';
 import type { HarnessPlace, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { booted, coreWhy, envProven, GO, notStarted, stop } from './session-boot.ts';
@@ -273,15 +273,19 @@ function preparing(
   });
 }
 
+function recordWithTerminal(deps: SessionDeps, slot: string): SlotRecord | undefined {
+  const record = slotOf(deps.book.get(), slot);
+  if (record === undefined || record.terminal === null) return undefined;
+  return record;
+}
+
 export function prepareSession(
   deps: SessionDeps,
   input: { readonly slot: string; readonly coreId: string | undefined },
 ): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('prepare-session')(async (ctx) => {
-    const record = slotOf(deps.book.get(), input.slot);
-    if (record === undefined || record.terminal === null) {
-      return notStarted('no terminal for the slot');
-    }
+    const record = recordWithTerminal(deps, input.slot);
+    if (record === undefined) return notStarted('no terminal for the slot');
     if (deps.harnessOf(record.harness) === undefined) {
       return notStarted(unregisteredWhy(record.harness));
     }
@@ -294,10 +298,8 @@ export function retryStart(
   input: { readonly slot: string; readonly coreId: string | undefined },
 ): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('retry-start')(async (ctx) => {
-    const record = slotOf(deps.book.get(), input.slot);
-    if (record === undefined || record.terminal === null) {
-      return notStarted('no terminal for the slot');
-    }
+    const record = recordWithTerminal(deps, input.slot);
+    if (record === undefined) return notStarted('no terminal for the slot');
     const last = Date.parse(record.session.lastTryAt ?? '');
     if (!Number.isNaN(last) && deps.clock.now() - last < RETRY_START_MS) return notStarted('waits');
     await ctx.use(markTry(deps, input.slot));

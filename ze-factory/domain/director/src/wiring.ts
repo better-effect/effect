@@ -53,6 +53,7 @@ import { recoverTailsOf } from './wiring-tail.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms } from './wiring-rooms-end.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
+import { runRecordOf } from './wiring-place.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
 import { roomPoolStepOf } from './wiring-pool.ts';
 import { readyStepOf } from './wiring-ready.ts';
@@ -107,8 +108,8 @@ function watchStepOf(context: WiringContext): Steps['watchSlot'] {
   return (input) =>
     op<{ errors: StateError }>('wiring-watch-slot')(async (ctx) => {
       const record = slotOf(context.cell.get(), input.slot);
-      const run = record?.run;
-      if (record === undefined || run === null || run === undefined || record.terminal === null) {
+      const run = record?.run ?? undefined;
+      if (record === undefined || run === undefined || record.terminal === null) {
         return ctx.fail(refused(input.slot, 'no running run'));
       }
       const view = runViewOf(run);
@@ -194,11 +195,9 @@ export function stepsOf(context: WiringContext): Steps {
     },
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {
-        const record = slotOf(context.cell.get(), input.slot);
-        const run = record?.run;
-        if (record === undefined || run === null || run === undefined) {
-          return ctx.fail(refused(input.slot, 'no run'));
-        }
+        const found = runRecordOf(context, input.slot);
+        if (found === undefined) return ctx.fail(refused(input.slot, 'no run'));
+        const { record, run } = found;
         const order = await ctx.use(orderOfRun(context, run));
         if (order === undefined) return ctx.fail(refused(input.slot, 'no work order'));
         const signal = { aborted: false };

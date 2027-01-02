@@ -147,12 +147,22 @@ function openPass(ports: JobPorts, input: PassInput, start: PassStart): Op<void,
   });
 }
 
+function jobSelfOf(
+  ports: JobPorts,
+  slot: string,
+): { readonly record: SlotRecord; readonly self: LeaseSelf } | undefined {
+  const record = slotOf(ports.state.get(), slot);
+  if (record === undefined) return undefined;
+  const self = leaseSelfOf(record, vendorPairOf(ports.plugins, record.role));
+  if (self === undefined) return undefined;
+  return { record, self };
+}
+
 export function runJob(ports: JobPorts, input: PassInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-run')(async (ctx) => {
-    const record = slotOf(ports.state.get(), input.slot);
-    if (record === undefined) return;
-    const self = leaseSelfOf(record, vendorPairOf(ports.plugins, record.role));
-    if (self === undefined) return;
+    const opened = jobSelfOf(ports, input.slot);
+    if (opened === undefined) return;
+    const { record, self } = opened;
     const now = ports.clock.now();
     const runID = runIDOf(self.agentId, now);
     const held = await ctx.use(
