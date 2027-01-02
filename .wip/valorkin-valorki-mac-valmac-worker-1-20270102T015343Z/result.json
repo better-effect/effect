@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270102T015343Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 1: 2 critical findings and 3 notes. (1) AC 2: a generator is converted although its semaphore guard is refused (a local named signal, or a data-first guard with an unknown maker). (2) AC 1: the fix does not type-check when the guarded work is a reassigned variable. Both come from reading the proof patch with the code; the failing inputs were not run.",
+  "verification": "Read: the plan in inputs/issue.md, the whole inputs/plan-proof.patch (its 26 paths match the 26 file blocks), and on 0ce8be88 the files gate.ts, gate-bindings.ts, scan.ts, bare-calls.ts, body-renderer.ts, migrate-gen.ts, migrate-pipe.ts, run-calls.ts, call-spec.ts, query.ts and packages/sync/src/semaphore.ts, and the nine cited decisions in D1.md. Reports: inputs/plan-base-check.txt exit 0, no listed file changed since the base; inputs/changed-lint.txt exit 0, 18 files, 0 findings; inputs/plan-proof.md: rule spec 250 of 250, CLI spec 12 of 12, mapping-frozen 8, site-keys 10, comments 41, site guard 8, hostile variants 686, repository mapping 2, export pages 24, all passed, and templates-sse 1 of 9 failed (SSE-03 timeout). Scenario, expected result and evidence for each criterion are in the table of bodies/verdict.md: AC 1 is open by finding 2, AC 2 is open by finding 1, AC 3 is shown by the proof run and, for the gate specs, only by the text of the plan, AC 4 is not shown. I requested no new run: both findings are by reading, and their failing inputs and fixes are marked not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
