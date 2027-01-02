@@ -1,7 +1,6 @@
 import {
   asNode,
   isRecord,
-  keyTextOf,
   nameOrValueOf,
   nodesOf,
   parentOf,
@@ -14,11 +13,7 @@ import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import { importDeclarations } from '../../kit/imports.ts';
 import { declaredVariablesAt, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import { someOutsideFunctions } from '../../kit/scan.ts';
-import {
-  freshName,
-  resolvedCallMember,
-  unwrapGateValue,
-} from '../migrate-concurrency/gate-bindings.ts';
+import { freshName, resolvedCallMember } from '../migrate-concurrency/gate-bindings.ts';
 import type { GateEnv } from '../migrate-concurrency/gate-bindings.ts';
 import {
   awaitedUseOf,
@@ -45,6 +40,7 @@ import {
   TWICE,
 } from './counter-options.ts';
 import type { CounterMethod, CounterOptions, Refusal, Tags } from './counter-options.ts';
+import { valuesMadeHere } from './counter-values.ts';
 
 export interface CounterEnv extends GateEnv {
   readonly filename: string;
@@ -113,58 +109,13 @@ function metricOperand(call: NodeRecord): NodeRecord | undefined {
   return args.length === 1 ? (pipedReceiver(call) ?? args[0]) : args[0];
 }
 
-type Binding = NonNullable<ReturnType<typeof visibleVariable>>;
-
-function readValue(env: GateEnv, node: NodeRecord, seen: Set<Binding>): NodeRecord | undefined {
-  const value = unwrapGateValue(node);
-  if (value['type'] === 'Identifier') return readBinding(env, value, seen);
-  return value['type'] === 'MemberExpression' ? readMember(env, value, seen) : value;
-}
-function readMember(env: GateEnv, node: NodeRecord, seen: Set<Binding>): NodeRecord | undefined {
-  const key = memberKey(node);
-  const object = node['object'];
-  if (key === undefined || !isRecord(object)) return undefined;
-  const owner = readValue(env, object, seen);
-  if (owner === undefined || metricMember(env, owner) !== undefined) return undefined;
-  const found = fieldsOf(owner).find((item) => keyTextOf(item) === key);
-  const field = found?.['value'];
-  return isRecord(field) ? readValue(env, field, seen) : undefined;
-}
-function memberKey(member: NodeRecord): string | undefined {
-  const property = member['property'];
-  if (!isRecord(property) || property['type'] === 'PrivateIdentifier') return undefined;
-  return member['computed'] === true ? stringTextOf(property) : nameOrValueOf(property);
-}
-function readBinding(env: GateEnv, node: NodeRecord, seen: Set<Binding>): NodeRecord | undefined {
-  const variable = visibleVariable(scopeAt(env.sourceCode, node), String(node['name']));
-  if (variable === undefined || seen.has(variable)) return undefined;
-  seen.add(variable);
-  const init = variable.defs.map((definition) => definedValue(definition.node)).find(isRecord);
-  return init === undefined ? undefined : readValue(env, init, seen);
-}
-
-function definedValue(node: unknown): NodeRecord | undefined {
-  if (!isRecord(node)) return undefined;
-  const init = node['init'];
-  if (node['type'] === 'VariableDeclarator') return isRecord(init) ? init : undefined;
-  const type = node['type'];
-  return type === 'ClassDeclaration' || type === 'ClassExpression' ? node : undefined;
-}
-
-function fieldsOf(owner: NodeRecord): readonly NodeRecord[] {
-  if (owner['type'] === 'ObjectExpression') return nodesOf(owner['properties']);
-  const body = owner['body'];
-  const isClass = owner['type'] === 'ClassDeclaration' || owner['type'] === 'ClassExpression';
-  if (!isRecord(body) || !isClass) return [];
-  return nodesOf(body['body']).filter((item) => item['static'] === true);
-}
-
 export function isOwnedMetricCall(env: GateEnv, call: NodeRecord): boolean {
   if (metricMember(env, call) === undefined) return false;
   const argument = metricOperand(call);
   if (argument === undefined) return false;
-  const given = readValue(env, argument, new Set<Binding>());
-  return given !== undefined && metricMember(env, given) !== undefined;
+  const isMetric = (node: NodeRecord): boolean => metricMember(env, node) !== undefined;
+  const values = valuesMadeHere(env, argument, isMetric);
+  return values.length > 0 && values.every(isMetric);
 }
 
 interface TaggedCounter {
