@@ -8,7 +8,7 @@ import type {
   RecoverPorts,
 } from '@better-effect/zf-claims';
 import { startBeat, beatInputOf } from '@better-effect/zf-claims';
-import type { StateError, HarnessID, SlotRecord } from '@better-effect/zf-model';
+import type { StateError, HarnessID } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import type { PrepareContext, RequestContext } from '@better-effect/zf-work-order';
 import {
@@ -39,13 +39,13 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
 import { processLayoutOf } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
-import { runFilesOf } from '@better-effect/zf-state';
+import { runFilesOf, slotOf } from '@better-effect/zf-state';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checkSlotNames, postEndLine } from '@better-effect/zf-team-log';
 import type { SweepDeps } from '@better-effect/zf-team-log';
-import { createStopMemory } from './stop.ts';
+import { createStopMemory } from './stop-ports.ts';
 import { markerHeadsOf } from './stop-policy.ts';
-import type { StopPorts } from './stop.ts';
+import type { StopPorts } from './stop-ports.ts';
 import type { AttemptLedger, Exec, TelemetryReader } from '@better-effect/zf-ports';
 import type { WatchContext } from './watch-slot.ts';
 import { instanceOf, standingOf } from './wiring-leftovers.ts';
@@ -261,10 +261,6 @@ export function launchDepsOf(c: WiringContext, session: SessionDeps): LaunchDeps
   };
 }
 
-export function recordOf(c: WiringContext, slot: string): SlotRecord | undefined {
-  return c.cell.get().slots.find((record) => record.slot === slot);
-}
-
 export function runFilesFor(c: WiringContext): RunFiles {
   return runFilesOf(c.deps.files.runs);
 }
@@ -285,7 +281,7 @@ export function prepareContextOf(
     readonly signal: PrepareContext['signal'];
   },
 ): PrepareContext {
-  const record = recordOf(c, input.claimed.slot);
+  const record = slotOf(c.cell.get(), input.claimed.slot);
   const adopt = adoptOf(c);
   return {
     tracker: c.tracker,
@@ -329,7 +325,7 @@ export function prepareContextOf(
     log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
-    leaseUntil: () => recordOf(c, input.claimed.slot)?.run?.leaseUntil,
+    leaseUntil: () => slotOf(c.cell.get(), input.claimed.slot)?.run?.leaseUntil,
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
@@ -352,7 +348,7 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
     {
       kind: 'request',
       slot,
-      issue: recordOf(c, slot)?.run?.issue ?? 0,
+      issue: slotOf(c.cell.get(), slot)?.run?.issue ?? 0,
       cancelled: () => false,
       beside: runsParallel(c),
       endsWithRunner: true,
@@ -369,7 +365,7 @@ export function requestContextOf(
   slot: string,
   signal: RequestContext['signal'],
 ): RequestContext {
-  const run = recordOf(c, slot)?.run;
+  const run = slotOf(c.cell.get(), slot)?.run;
   return {
     tracker: c.tracker,
     git: c.git,

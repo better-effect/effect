@@ -1,18 +1,43 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { isBoolean, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { AUTO_SIZE } from '@better-effect/zf-model';
 import { decodeConfig } from '../src/cli-config.ts';
 import {
   flag,
   fractionIn,
+  harnesses,
+  list,
   optional,
+  pattern,
+  poolSize,
   poolSizeIn,
+  ratio,
   section,
   sectionOf,
   whole,
   wholeIn,
 } from '../src/cli-config-section.ts';
-import { readSection } from '../src/cli-config-sections.ts';
+import { readSection, ROOT_SECTIONS } from '../src/cli-config-sections.ts';
+import { knownKeys } from '../src/cli-config-known-table.ts';
+
+const STARTS = Object.freeze(['leanPnpm', 'dropEmptyHooks', 'skipMatchedInstall']);
+
+function messageOf(result: ReturnType<typeof decodeConfig>): string {
+  return result.kind === 'failure' ? result.error.message : 'ok';
+}
+
+function keysOf(table: unknown): string {
+  return Object.keys(propertyOf(table, 'keys', isRecord) ?? {}).join(' ');
+}
+
+function decodeWith(queue: object, patch: object = {}) {
+  const sample = sampleConfig();
+  const heavyQueue = { ...sample.heavyQueue, ...queue };
+  return decodeConfig(JSON.stringify({ ...sample, ...patch, heavyQueue }));
+}
 
 describe('the shared section reader and the section tables of the config', () => {
   it('[CSTBL-01] a whole number at its minimum is taken, one below is refused, and a missing key gives the fallback (valid, invalid)', () => {
@@ -186,59 +211,189 @@ describe('the shared section reader and the section tables of the config', () =>
   });
 
   it('[CSTBL-10] [regression] a config with many wrong keys names them all in the order of the readers, then the unknown keys (invalid)', () => {
-    const sample = sampleConfig();
-    const found = decodeConfig(
-      JSON.stringify({
-        ...sample,
-        heavyQueue: {
-          ...sample.heavyQueue,
-          width: 0,
-          followWindowSeconds: -1,
-          prepareWidth: '2',
-          shortByCores: 'x',
-          machineLoadPerCore: -1,
-          cpuTarget: 3,
-          backgroundAgeSeconds: 0,
-          zzQueue: 1,
-        },
-        cleanup: { removeMerged: 1, passSeconds: -1, zzOdd: 1 },
-        prLines: { everyMinutes: -1 },
-        jobs: { fromAnswer: 1 },
-        jobsFolder: '../bad',
-        detachedJobs: { enabled: 1 },
-        stageViews: { perPass: -1 },
-        earlyGates: { enabled: 1 },
-        gateJudge: { exact: 1 },
-      }),
-    );
-    expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
+    const queue = {
+      width: 0,
+      followWindowSeconds: -1,
+      prepareWidth: '2',
+      shortByCores: 'x',
+      machineLoadPerCore: -1,
+      cpuTarget: 3,
+      backgroundAgeSeconds: 0,
+      zzQueue: 1,
+    };
+    const found = decodeWith(queue, {
+      cleanup: { removeMerged: 1, passSeconds: -1, zzOdd: 1 },
+      prLines: { everyMinutes: -1 },
+      jobs: { fromAnswer: 1 },
+      jobsFolder: '../bad',
+      detachedJobs: { enabled: 1 },
+      stageViews: { perPass: -1 },
+      earlyGates: { enabled: 1 },
+      gateJudge: { exact: 1 },
+    });
+    expect(messageOf(found)).toBe(
       'the config file has no valid heavyQueue.width, heavyQueue.followWindowSeconds, heavyQueue.prepareWidth, heavyQueue.shortByCores, heavyQueue.machineLoadPerCore, heavyQueue.cpuTarget, heavyQueue.backgroundAgeSeconds, gateJudge.exact, earlyGates.enabled, stageViews.perPass, cleanup.removeMerged, cleanup.passSeconds, detachedJobs.enabled, jobs.fromAnswer, jobsFolder, prLines.everyMinutes, heavyQueue.zzQueue (an unknown key), cleanup.zzOdd (an unknown key)',
     );
   });
 
   it('[CSTBL-11] [regression] an absent section and an absent or zero queue field leave no key on the decoded config (valid)', () => {
-    const sample = sampleConfig();
-    const found = decodeConfig(
-      JSON.stringify({
-        ...sample,
-        heavyQueue: { ...sample.heavyQueue, followWindowSeconds: 0, prepareWidth: 0 },
-      }),
-    );
+    const found = decodeWith({ followWindowSeconds: 0, prepareWidth: 0 });
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
     const { value } = found;
+    const absent = 'cleanup detachedJobs earlyGates gateJudge jobs jobsFolder prLines stageViews';
+    expect(absent.split(' ').filter((key) => Object.hasOwn(value, key))).toStrictEqual([]);
+    const unset = ['followWindowSeconds', 'prepareWidth', 'backgroundAgeSeconds'];
+    expect(unset.filter((key) => Object.hasOwn(value.heavyQueue, key))).toStrictEqual([]);
+  });
+
+  it('[CSTBL-12] root tables, nested keys and start flags keep their declared order (valid)', () => {
+    const expected = {
+      heavyQueue:
+        'width shortWidth longGates slowWaitMinutes loadLimit staggerSeconds followWindowSeconds prepareWidth shortByCores machineLoadPerCore cpuTarget backgroundAgeSeconds sharedLook upkeepLane prepareStepsApart keepPlacesMinutes',
+      roomPool:
+        'size everySeconds maxAgeMinutes minFreeGb parallel maxSize loadPerCore minFreeMemoryPercent mendFirst clone cloneOnAsk',
+      finish: 'holdSlot poolSize carryFacts',
+      warmStart: 'enabled harnesses reviewTrees',
+      profiles: 'harnesses',
+      orderSpeed:
+        'nextQuestionCacheMs upfrontScratch nextQuestionWaitMs lazyRoomHarnesses prepareSteps parallelRuns requestSteps keepUntouchedBuild',
+      cloneCare: 'everyHours mergedBranches mergedBranchDays',
+      lintParts: 'beside alone',
+    };
+    const tables = Object.keys(expected).map((name) => [
+      name,
+      keysOf(propertyOf(ROOT_SECTIONS, name, isRecord)),
+    ]);
+    expect(Object.fromEntries(tables)).toStrictEqual(expected);
+    const queue = propertyOf(knownKeys(), 'heavyQueue', isRecord);
+    const nested = propertyOf(queue, 'keys', isRecord);
     expect([
-      Object.hasOwn(value, 'cleanup'),
-      Object.hasOwn(value, 'detachedJobs'),
-      Object.hasOwn(value, 'earlyGates'),
-      Object.hasOwn(value, 'gateJudge'),
-      Object.hasOwn(value, 'jobs'),
-      Object.hasOwn(value, 'jobsFolder'),
-      Object.hasOwn(value, 'prLines'),
-      Object.hasOwn(value, 'stageViews'),
-      Object.hasOwn(value.heavyQueue, 'followWindowSeconds'),
-      Object.hasOwn(value.heavyQueue, 'prepareWidth'),
-      Object.hasOwn(value.heavyQueue, 'backgroundAgeSeconds'),
-    ]).toStrictEqual([false, false, false, false, false, false, false, false, false, false, false]);
+      keysOf(queue),
+      keysOf(propertyOf(nested, 'shortByCores', isRecord)),
+      keysOf(propertyOf(nested, 'cpuTarget', isRecord)),
+    ]).toStrictEqual([
+      expected.heavyQueue,
+      'loadPerCore minFreeMemoryPercent ownJobLanes widthEverySeconds',
+      'maxLanes busyShare band everySeconds minFreeMemoryPercent eventEverySeconds',
+    ]);
+    expect(Object.keys(knownKeys()).filter((key) => STARTS.includes(key))).toStrictEqual(STARTS);
+  });
+
+  it('[CSTBL-13] bounded ratios keep inclusive values and refuse excluded, missing and nonfinite values (valid, invalid)', () => {
+    const source = { zero: 0, half: 0.5, over: 0.51, negative: -1, load: 7 };
+    const problems: string[] = [];
+    const at = sectionOf({ ...source, nan: NaN, infinite: Infinity }, 'q', problems);
+    const read = (bounds: Partial<Parameters<typeof ratio>[1]>, keys: string) =>
+      keys.split(' ').map((key) => ratio(0.25, { min: 0, max: 0.5, ...bounds })(at, key));
+    expect([
+      read({}, 'zero half over negative nan infinite absent'),
+      read({ max: Infinity }, 'load infinite'),
+      read({ excludeMin: true }, 'zero half'),
+      read({ excludeMax: true }, 'half zero'),
+      read({ required: true }, 'missing'),
+    ]).toStrictEqual([
+      [0, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25],
+      [7, 0.25],
+      [0.25, 0.5],
+      [0.25, 0],
+      [0.25],
+    ]);
+    expect(problems.join(' ')).toBe(
+      'q.over q.negative q.nan q.infinite q.infinite q.zero q.half q.missing',
+    );
+  });
+
+  it('[CSTBL-14] bounded pools and pattern and harness lists keep exact values and refuse bad entries (valid, invalid)', () => {
+    const fields = section({
+      pool: poolSize(12, 64),
+      open: poolSize(0),
+      names: harnesses([]),
+      patterns: list([], pattern),
+    });
+    const problems: string[] = [];
+    const good = { pool: 0, open: 65, names: ['claude', 'grok'], patterns: ['^apps/', 'x$'] };
+    const empty = { pool: 12, open: 0, names: [], patterns: [] };
+    const inputs = [
+      good,
+      { pool: 64, names: [], patterns: [] },
+      { pool: AUTO_SIZE, open: AUTO_SIZE },
+      { pool: 65, open: 65 },
+      { pool: 1.5, open: 1.5 },
+      { names: ['claude', 'claude'] },
+      ...[['('], [''], ['x$', '\\q']].map((patterns) => ({ patterns })),
+    ];
+    expect(inputs.map((input) => fields.read(input, 'q', problems))).toStrictEqual([
+      good,
+      { ...empty, pool: 64 },
+      { ...empty, pool: AUTO_SIZE, open: AUTO_SIZE },
+      { ...empty, open: 65 },
+      ...Array.from({ length: 5 }, () => empty),
+    ]);
+    expect(problems.join(' ')).toBe(
+      'q.pool q.pool q.open q.names q.patterns q.patterns q.patterns',
+    );
+  });
+
+  it('[CSTBL-15] [regression] empty short bounds and CPU and order speed errors stay exact and ordered (invalid)', () => {
+    const cpuTarget = { busyShare: 0, band: 0.6, everySeconds: 0, minFreeMemoryPercent: 100 };
+    const late = { eventEverySeconds: 0, maxLanes: 257, zzCpu: 1 };
+    const steps = { prepareSteps: { green: [] }, parallelRuns: 'yes' };
+    const found = decodeWith(
+      { shortByCores: {}, cpuTarget: { ...cpuTarget, ...late } },
+      { orderSpeed: { ...sampleConfig().orderSpeed, ...steps } },
+    );
+    expect(messageOf(found)).toBe(
+      'the config file has no valid heavyQueue.shortByCores.loadPerCore, heavyQueue.shortByCores.minFreeMemoryPercent, heavyQueue.cpuTarget.maxLanes, heavyQueue.cpuTarget.busyShare, heavyQueue.cpuTarget.band, heavyQueue.cpuTarget.everySeconds, heavyQueue.cpuTarget.minFreeMemoryPercent, heavyQueue.cpuTarget.eventEverySeconds, orderSpeed.prepareSteps.green (an unknown key), orderSpeed.parallelRuns, heavyQueue.cpuTarget.zzCpu (an unknown key)',
+    );
+  });
+
+  it('[CSTBL-16] [regression] lane output order, distinct memory limits, both pools and false values stay intact (valid, invalid)', () => {
+    const shortByCores = { loadPerCore: 1, minFreeMemoryPercent: 99.5 };
+    const flags = { sharedLook: false, prepareStepsApart: false, shortByCores };
+    const lanes = { maxLanes: 256, minFreeMemoryPercent: 99 };
+    const roomPool = { size: 65, minFreeMemoryPercent: 100, maxSize: 0 };
+    const finish = { poolSize: 64, carryFacts: false };
+    const speed = { upfrontScratch: false, nextQuestionWaitMs: 0, parallelRuns: false };
+    const orderSpeed = { ...speed, keepUntouchedBuild: false };
+    const cpuTarget = { ...sampleConfig().heavyQueue.cpuTarget, ...lanes };
+    const found = decodeWith(
+      { ...flags, cpuTarget },
+      { roomPool, finish, orderSpeed, warmStart: { reviewTrees: false } },
+    );
+    expect(found).toMatchObject({
+      value: { heavyQueue: { ...flags, cpuTarget: lanes }, roomPool, finish, orderSpeed },
+    });
+    const value = propertyOf(found, 'value', isRecord);
+    const target = propertyOf(propertyOf(value, 'heavyQueue', isRecord), 'cpuTarget', isRecord);
+    expect(Object.keys(target ?? {}).join(' ')).toBe(
+      'busyShare band everySeconds minFreeMemoryPercent eventEverySeconds maxLanes',
+    );
+    const warm = propertyOf(value, 'warmStart', isRecord);
+    expect(warm).toStrictEqual({ enabled: false, harnesses: [] });
+    const refused = [99.5, 100].map((minFreeMemoryPercent) =>
+      messageOf(decodeWith({ cpuTarget: { ...cpuTarget, minFreeMemoryPercent } })),
+    );
+    const memory = 'the config file has no valid heavyQueue.cpuTarget.minFreeMemoryPercent';
+    expect(refused).toStrictEqual([memory, memory]);
+  });
+
+  it('[CSTBL-17] [regression] the committed config decodes every converted section and root start flag (valid)', () => {
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const text = readFileSync(file, 'utf8');
+    const source: unknown = JSON.parse(text);
+    const { followWindowSeconds, ...queue } = propertyOf(source, 'heavyQueue', isRecord) ?? {};
+    const order = propertyOf(source, 'orderSpeed', isRecord);
+    const orderSpeed = { nextQuestionCacheMs: 0, upfrontScratch: true, ...order };
+    const changed: Record<string, unknown> = { heavyQueue: queue, orderSpeed };
+    const decoded = propertyOf(decodeConfig(text), 'value', isRecord);
+    const names =
+      'heavyQueue roomPool finish warmStart profiles orderSpeed cloneCare lintParts'.split(' ');
+    expect(followWindowSeconds).toBe(0);
+    expect(names.map((key) => propertyOf(decoded, key, isRecord))).toStrictEqual(
+      names.map((key) => changed[key] ?? propertyOf(source, key, isRecord)),
+    );
+    const switches = (from: unknown) => STARTS.map((key) => propertyOf(from, key, isBoolean));
+    expect(switches(decoded)).toStrictEqual(switches(source));
   });
 });

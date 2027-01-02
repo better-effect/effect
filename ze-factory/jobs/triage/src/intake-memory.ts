@@ -42,12 +42,11 @@ function decoded(value: unknown): TriageMemory | undefined {
   if (!isRecord(value)) return undefined;
   const { version, read, sent } = value;
   if (version !== 1) return undefined;
-  const runID = isRecord(sent) ? sent['runId'] : undefined;
+  const runId = isRecord(sent) ? sent['runId'] : undefined;
   return {
     version,
     read: digestsOf(read),
-    sent:
-      isRecord(sent) && isString(runID) ? { runId: runID, items: digestsOf(sent['items']) } : null,
+    sent: isRecord(sent) && isString(runId) ? { runId, items: digestsOf(sent['items']) } : null,
   };
 }
 

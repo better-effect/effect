@@ -15,7 +15,6 @@ import {
   passStamped,
   setRun,
   slotMemory,
-  slotOf,
 } from './job-lease.ts';
 import type {
   JobLease,
@@ -29,6 +28,7 @@ import type {
 import { confirmLease, postLease } from './job-post.ts';
 import { forget, openLog, readLeases } from './lease-read.ts';
 import { isUnsent, tried } from '@better-effect/zf-model';
+import { slotOf } from '@better-effect/zf-state';
 
 export interface BeatInput {
   readonly self: LeaseSelf;
@@ -157,7 +157,7 @@ function ownedBy(seen: Seen, rec: RunRecord): JobLease | undefined {
 
 export function beatLease(ports: LeasePorts, input: BeatInput): Op<LeaseState, StateError> {
   return op<{ errors: StateError }>('lease-beat')(async (ctx) => {
-    const rec = slotOf(ports.state, input.self.slot)?.run;
+    const rec = slotOf(ports.state.get(), input.self.slot)?.run;
     if (rec?.state !== 'job') return { kind: 'lost', why: 'no lease record' };
     if (notDue(input, slotMemory(input.memory, input.self.slot))) {
       return { kind: 'held', leaseUntil: rec.leaseUntil };
@@ -200,7 +200,7 @@ export function releaseLease(
 ): Op<ReleaseResult, StateError> {
   return op<{ errors: StateError }>('lease-release')(async (ctx): Promise<ReleaseResult> => {
     const { self, memory, now } = input;
-    const rec = slotOf(ports.state, self.slot)?.run;
+    const rec = slotOf(ports.state.get(), self.slot)?.run;
     if (rec?.state !== 'job') return 'none';
     forget(memory);
     const read = await ctx.use(tried(readLeases(ports, memory, [rec.issue], now)));
