@@ -1,5 +1,6 @@
 import { childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { keyName } from '../../kit/failure-provenance.ts';
 import type { GateEnv } from './gate-bindings.ts';
 import {
   NOT_SIGNAL,
@@ -23,7 +24,6 @@ import {
   hidesSignal,
   isOptional,
   isRewritten,
-  literalMethod,
   onlyArgument,
   plainName,
   positiveLiteral,
@@ -94,8 +94,8 @@ function permitAttempt(call: NodeRecord, optional: boolean): Attempt {
 }
 
 function permitsAttempt(call: NodeRecord, optional: boolean): Attempt {
-  const outer = parentOf(call);
-  if (outer?.['type'] !== 'CallExpression' || outer['callee'] !== call) return refused(call);
+  const outer = calledMember(call);
+  if (outer === undefined) return refused(call);
   const args = nodesOf(call['arguments']);
   const work = onlyArgument(outer);
   return attemptOf(
@@ -111,7 +111,7 @@ function permitsAttempt(call: NodeRecord, optional: boolean): Attempt {
 function instanceAttempt(identifier: NodeRecord): Attempt | undefined {
   const member = memberOfReceiver(identifier);
   if (member === undefined) return undefined;
-  const name = literalMethod(member);
+  const name = keyName(member);
   if (name !== 'withPermit' && name !== 'withPermits') return undefined;
   const call = calledMember(member);
   if (call === undefined) return refused(member);
@@ -168,8 +168,8 @@ function moduleCurried(
   spread: boolean,
   optional: boolean,
 ): Attempt {
-  const outer = parentOf(call);
-  if (outer?.['type'] !== 'CallExpression' || outer['callee'] !== call) return refused(call);
+  const outer = calledMember(call);
+  if (outer === undefined) return refused(call);
   const work = onlyArgument(outer);
   return attemptOf(
     outer,
@@ -199,7 +199,7 @@ function isGuardCallee(callee: unknown): boolean {
   if (!isRecord(callee)) return false;
   const node = callee['type'] === 'CallExpression' ? callee['callee'] : callee;
   if (!isRecord(node) || node['type'] !== 'MemberExpression') return false;
-  const member = literalMethod(node);
+  const member = keyName(node);
   return member === 'withPermit' || member === 'withPermits';
 }
 

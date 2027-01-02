@@ -2,8 +2,11 @@ import { asNode, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { writtenApartFromDeclaration } from '../../kit/core-callee.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
+import { keyName } from '../../kit/failure-provenance.ts';
+import { unwrapped } from '../../kit/local-binding.ts';
 import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
-import { resolvedCallMember } from './gate-bindings.ts';
+import { propertyKeyName } from '../../kit/options.ts';
+import { resolvedCallMember, writtenRight } from './gate-bindings.ts';
 import type { GateBindings, GateEnv } from './gate-bindings.ts';
 
 export const OUTSIDE = 'it is used outside a supported guard';
@@ -25,14 +28,6 @@ export const GUARDS: ReadonlySet<string> = new Set([
   'Semaphore.withPermit',
   'Semaphore.withPermits',
 ]);
-const WRAPPERS: ReadonlySet<string> = new Set([
-  'ParenthesizedExpression',
-  'TSAsExpression',
-  'TSTypeAssertion',
-  'TSSatisfiesExpression',
-  'TSNonNullExpression',
-]);
-const PARENS: ReadonlySet<string> = new Set(['ParenthesizedExpression']);
 
 interface Counted {
   readonly text: string;
@@ -44,33 +39,16 @@ const makerKey = (key: string | undefined): boolean => key !== undefined && MAKE
 export const effectfulKey = (key: string | undefined): boolean =>
   key === 'Semaphore.make' || key === 'Effect.makeSemaphore';
 
-function peel(node: NodeRecord, wrappers: ReadonlySet<string>): NodeRecord {
-  let current = node;
-  while (wrappers.has(String(current['type'])) && isRecord(current['expression'])) {
-    current = current['expression'];
-  }
-  return current;
+export function unwrapParens(node: NodeRecord): NodeRecord {
+  const inner = node['expression'];
+  return node['type'] === 'ParenthesizedExpression' && isRecord(inner) ? unwrapParens(inner) : node;
 }
-
-export const unwrapParens = (node: NodeRecord): NodeRecord => peel(node, PARENS);
-const unwrapValue = (node: NodeRecord): NodeRecord => peel(node, WRAPPERS);
 
 export function plainName(node: NodeRecord | undefined): string | undefined {
   if (node === undefined) return undefined;
   const value = unwrapParens(node);
   return value['type'] === 'Identifier' && typeof value['name'] === 'string'
     ? value['name']
-    : undefined;
-}
-
-export function literalMethod(member: NodeRecord): string | undefined {
-  const property = member['property'];
-  if (!isRecord(property)) return undefined;
-  if (member['computed'] !== true) {
-    return typeof property['name'] === 'string' ? property['name'] : undefined;
-  }
-  return property['type'] === 'Literal' && typeof property['value'] === 'string'
-    ? property['value']
     : undefined;
 }
 
@@ -118,22 +96,6 @@ export function isSemaphoreMaker(call: NodeRecord, bindings: GateBindings): bool
 
 export const isMaker = (env: GateEnv, call: NodeRecord): boolean => makerKey(fullKey(env, call));
 
-function assignedValue(reference: {
-  readonly isWrite: () => boolean;
-  readonly identifier: unknown;
-}): NodeRecord | undefined {
-  if (!reference.isWrite() || !isRecord(reference.identifier)) return undefined;
-  const assignment = parentOf(reference.identifier);
-  if (
-    assignment?.['type'] !== 'AssignmentExpression' ||
-    assignment['left'] !== reference.identifier ||
-    !isRecord(assignment['right'])
-  ) {
-    return undefined;
-  }
-  return assignment['right'];
-}
-
 function boundValues(env: GateEnv, identifier: NodeRecord): readonly NodeRecord[] {
   const name = identifier['name'];
   if (typeof name !== 'string') return [];
@@ -147,7 +109,7 @@ function boundValues(env: GateEnv, identifier: NodeRecord): readonly NodeRecord[
     if (isRecord(init)) values.push(init);
   }
   for (const reference of variable.references) {
-    const value = assignedValue(reference);
+    const value = reference.isWrite() ? writtenRight(reference) : undefined;
     if (value !== undefined) values.push(value);
   }
   return values;
@@ -177,15 +139,6 @@ function calledOnce(value: NodeRecord): NodeRecord | undefined {
   const only = args[0];
   if (args.length !== 1 || only === undefined || only['type'] === 'SpreadElement') return undefined;
   return plainName(only) === undefined ? only : undefined;
-}
-
-function propertyName(property: NodeRecord): string | undefined {
-  const key = property['key'];
-  if (!isRecord(key)) return undefined;
-  if (property['computed'] === true) {
-    return key['type'] === 'Literal' && typeof key['value'] === 'string' ? key['value'] : undefined;
-  }
-  return typeof key['name'] === 'string' ? key['name'] : undefined;
 }
 
 function propertyChild(property: NodeRecord): NodeRecord | undefined {
@@ -253,7 +206,7 @@ function walk(
   seen: Set<NodeRecord>,
   want: Walk,
 ): NodeRecord | undefined {
-  const value = unwrapValue(node);
+  const value = unwrapped(node) ?? node;
   if (seen.has(value)) return undefined;
   if (want === 'object' && value['type'] === 'ObjectExpression') return value;
   seen.add(value);
@@ -273,7 +226,7 @@ function memberHolds(
   member: NodeRecord,
   seen: Set<NodeRecord>,
 ): NodeRecord | undefined {
-  const name = literalMethod(member);
+  const name = keyName(member);
   const object = member['object'];
   if (name === undefined || !isRecord(object)) return undefined;
   const holder = walk(env, object, seen, 'object');
@@ -281,7 +234,7 @@ function memberHolds(
   for (const property of nodesOf(holder['properties'])) {
     if (
       property['type'] !== 'Property' ||
-      propertyName(property) !== name ||
+      propertyKeyName(property) !== name ||
       !isRecord(property['value'])
     ) {
       continue;

@@ -1,6 +1,7 @@
 import { asNode, childNodes, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../../kit/effect-bindings.ts';
+import { keyName } from '../../kit/failure-provenance.ts';
 import { freshName, importedGateLocals } from './gate-bindings.ts';
 import type { GateEnv } from './gate-bindings.ts';
 import {
@@ -27,7 +28,6 @@ import {
   effectfulKey,
   fullKey,
   isMaker,
-  literalMethod,
   makerIn,
   onlyArgument,
   plainName,
@@ -188,7 +188,7 @@ function moduleMethod(env: GateEnv, node: NodeRecord): GuardMethod | undefined {
 
 function instanceMethod(env: GateEnv, node: NodeRecord): GuardMethod | undefined {
   if (!isRecord(node['object'])) return undefined;
-  const name = literalMethod(node);
+  const name = keyName(node);
   if (!isGuardName(name)) return undefined;
   const resolved = resolveEffectMember(asNode(node), env.bindings);
   const same = resolved?.module === 'Semaphore' && resolved.member === name;
