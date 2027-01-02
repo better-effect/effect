@@ -148,7 +148,7 @@ describe('independent pairs of model jobs', () => {
     everyMinutes: 7,
   }));
   const answer = sampleAnswer({ jobs });
-  it('reports one omission per pair on a start or reload and prefers the flagged job in each pair', () => {
+  it('[CJC-5378-1] a start or reload leaves out one job of each pair, and a flag turns only its own pair (valid)', () => {
     const input = { flagged: [], fromAnswer: true, answer, usable: [CLAUDE], leftOut: [], plugins };
     expect(jobsToStart(input)).toStrictEqual({
       jobs: ['sweep', 'polish'],
@@ -157,12 +157,22 @@ describe('independent pairs of model jobs', () => {
         { job: 'check', reason: 'it runs on the vendor of the polish' },
       ],
     });
-    expect(jobsToStart({ ...input, flagged: ['watch', 'check'] }).jobs).toStrictEqual([
-      'watch',
-      'check',
-    ]);
+    expect(jobsToStart({ ...input, flagged: ['check'] })).toStrictEqual({
+      jobs: ['sweep', 'check'],
+      leftOut: [
+        { job: 'watch', reason: 'it runs on the vendor of the sweep' },
+        { job: 'polish', reason: 'it runs on the vendor of the check' },
+      ],
+    });
+    expect(jobsToStart({ ...input, flagged: ['watch', 'check'] })).toStrictEqual({
+      jobs: ['watch', 'check'],
+      leftOut: [
+        { job: 'sweep', reason: 'it runs on the vendor of the watch' },
+        { job: 'polish', reason: 'it runs on the vendor of the check' },
+      ],
+    });
   });
-  it('reports both restart omissions without prompting or changing the saved choices', async () => {
+  it('[CJC-5378-2] a restart reports one omission of each pair in order, asks nothing and keeps the saved answer (valid)', async () => {
     const prompter = fakePrompter([]);
     const events: string[] = [];
     const ended = await run(
@@ -183,9 +193,12 @@ describe('independent pairs of model jobs', () => {
         { prompter, answers: fakeFiles({}).answers, now: () => SAMPLE_TIME },
       ),
     );
-    expect(ended).toMatchObject({
-      kind: 'ok',
-      value: { answer, choices: [{ job: 'sweep' }, { job: 'polish' }] },
+    expect(ended.kind === 'ok' ? ended.value : ended).toStrictEqual({
+      answer,
+      choices: [
+        { job: 'sweep', harness: 'claude', model: SONNET, everyMinutes: 7, vendor: 'Anthropic' },
+        { job: 'polish', harness: 'claude', model: SONNET, everyMinutes: 7, vendor: 'Anthropic' },
+      ],
     });
     expect(events).toStrictEqual([
       'watch it runs on the vendor of the sweep',
@@ -193,7 +206,7 @@ describe('independent pairs of model jobs', () => {
     ]);
     expect(prompter.asked).toHaveLength(0);
   });
-  it('lets each independent pair correct its vendor after one repeated clash', async () => {
+  it('[CJC-5378-3] a prompted start lets each pair correct its vendor after one repeated clash (valid)', async () => {
     const prompter = fakePrompter(['claude', '1', 'codex', '1', 'claude', '1', 'codex', '1']);
     const codex: UsableHarness = {
       harness: fakeHarness('codex'),
@@ -208,21 +221,24 @@ describe('independent pairs of model jobs', () => {
           jobs: jobs.map((row) => row.job),
           usable: [CLAUDE, codex],
           setup: false,
-          minutes: {},
+          minutes: { watch: 11, check: 13 },
         },
         { prompter, answers: fakeFiles({}).answers, now: () => SAMPLE_TIME },
       ),
     );
-    expect(ended).toMatchObject({
-      kind: 'ok',
-      value: {
-        choices: [
-          { job: 'sweep', harness: 'claude' },
-          { job: 'watch', harness: 'codex' },
-          { job: 'polish', harness: 'claude' },
-          { job: 'check', harness: 'codex' },
-        ],
-      },
-    });
+    const saved = { harness: 'claude', model: SONNET, everyMinutes: 7, vendor: 'Anthropic' };
+    const corrected = { harness: 'codex', model: 'gpt-6-luna', vendor: 'OpenAI' };
+    expect(ended.kind === 'ok' ? ended.value.choices : ended).toStrictEqual([
+      { job: 'sweep', ...saved },
+      { job: 'watch', ...corrected, everyMinutes: 11 },
+      { job: 'polish', ...saved },
+      { job: 'check', ...corrected, everyMinutes: 13 },
+    ]);
+    expect(prompter.asked).toStrictEqual(
+      ['watch', 'watch', 'check', 'check'].flatMap((job) => [
+        `Harness for the ${job} job (claude, codex):`,
+        `Which model for the ${job} job? (number):`,
+      ]),
+    );
   });
 });
