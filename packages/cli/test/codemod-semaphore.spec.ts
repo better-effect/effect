@@ -33,8 +33,20 @@ const WAITING = 'migrate-concurrency/pendingInner';
 const REPLACEMENT = 'migrate-imports/fallbackMemberWithReplacement';
 const RUN_WAITING = 'migrate-run/pendingInner';
 
-const held = (options: string, names = { guarded: 'guarded', permit: 'permit' }): string =>
-  `await (async () => { const ${names.guarded} = job; using ${names.permit} = await sem.acquire({ ${options} }); return await use(${names.guarded}); })()`;
+interface Names {
+  readonly work?: string;
+  readonly guarded?: string;
+  readonly permit?: string;
+  readonly use?: string;
+}
+
+const block = (
+  options: string,
+  { work = 'job', guarded = 'guarded', permit = 'permit', use = 'use' }: Names = {},
+): string =>
+  `(async () => { const ${guarded} = ${work}; using ${permit} = await sem.acquire({ ${options} }); return await ${use}(${guarded}); })()`;
+
+const held = (options: string, names: Names = {}): string => `await ${block(options, names)}`;
 
 const gen = (body: string): string => `export const task = Effect.gen(function* () { ${body} });`;
 
@@ -407,6 +419,84 @@ describe('codemod over semaphores', () => {
         'const sem = semaphore(1);',
         'return await (async () => { const guarded = work; using permit = await sem.acquire({ signal }); return await use(guarded); })();',
       ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CSEM-25] a generator with its own use calls the renamed use of the op',
+    async () => {
+      const source = probe(
+        MADE,
+        'export const program = Effect.gen(function* () {',
+        '  const use = 1;',
+        '  const value = yield* sem.withPermit(job);',
+        '  return value + use;',
+        '});',
+      );
+      const { rows } = await expectConverted(source, /acquire/);
+      expect(rows).toStrictEqual([`const value = ${held('signal', { use: 'ctxUse' })};`]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CSEM-26] a comment after return await keeps the result of the job',
+    async () => {
+      const source = probe(
+        MADE,
+        "export const work = op('work')(async ({ use }) => {",
+        '  return await // why',
+        '  use(sem.withPermit(job));',
+        '});',
+      );
+      const { dir, rows } = await expectConverted(source, /why|acquire/);
+      expect(rows).toStrictEqual(['return await // why', `${block('signal')};`]);
+      await writeTree(dir, {
+        'src/check.ts': lines(
+          "import { run } from '@better-effect/core';",
+          "import { work } from './doors.ts';",
+          'const result = await run(work);',
+          "console.log(result.kind, result.kind === 'ok' ? result.value : result);",
+        ),
+      });
+      const ran = await realPorts.exec.run(
+        process.execPath,
+        ['--conditions=@better-effect/source', 'src/check.ts'],
+        dir,
+      );
+      expect(ran.stdout).toBe('ok 42\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CSEM-27] a guarded result of a generator is an argument of a call',
+    async () => {
+      const source = probe(
+        MADE,
+        'export const program = Effect.gen(function* () {',
+        '  return JSON.stringify(yield* sem.withPermit(job));',
+        '});',
+      );
+      const { rows } = await expectConverted(source, /acquire/);
+      expect(rows).toStrictEqual([`return JSON.stringify(${held('signal')});`]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CSEM-28] a guarded result of a generator is read as an object',
+    async () => {
+      const source = probe(
+        "const row = op('row')(async () => ({ id: 42 }));",
+        MADE,
+        'export const program = Effect.gen(function* () {',
+        '  return (yield* sem.withPermit(row)).id;',
+        '});',
+      );
+      const { rows } = await expectConverted(source, /acquire/);
+      expect(rows).toStrictEqual([`return (${held('signal', { work: 'row' })}).id;`]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
