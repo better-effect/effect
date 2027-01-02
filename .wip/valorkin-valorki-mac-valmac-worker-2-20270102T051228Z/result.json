@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T051228Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 3 answers the finding of plan review round 2: each use of the ConfigProvider module itself gets one report, through the code in scan.ts that Latch already uses. All five notes are taken in. The refreshed prototype passes the full lint:test and cli:test on the Base commit.",
+  "verification": "Read: the issue, its comments, the verdict of round 2, scan.ts, plan.ts, support.ts and effect-bindings.ts at 827afcf120. Scenarios with the prototype (inputs/test-report-r1.md, ten specs, 0 failed): criterion 1, a make provider with two pure paths becomes a source function and compiles (MCPR-51); criterion 2, a plain record becomes the source (MCPR-52, 75, 77); criterion 3, a provider with no source form and each use of the module keep their text and get their reports (MCPR-53 to 68, 78 to 94); criterion 4, lint:test 19247 tests and cli:test 3249 tests, 0 failed (inputs/target-runs/r1-3 and r1-4), and lint:typecheck exit 0 (r1-2). Criterion 5 is not measured: it is pnpm check in CI after GREEN. Main without the change (inputs/test-report-r1-5.md): MCPR-78 to 88 pass, MCPR-89 to 95 fail on assertions. inputs/plan-base-check.txt: exit 0, no listed file changed on main. inputs/changed-lint.txt: 22 files, 0 findings. Not measured: the split of the prototype into three files, lint on the prototype, MCPR-77 at RED. The prototype is inputs/plan-proof.patch, which I edited in place in this run, so inputs/plan-proof.md describes its older form.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/plan/answer-plan-findings.md",
+        "missing": "how to send a changed form of the proof patch: only inputs/plan-proof.patch is read by its path, so that file was edited in place"
+      }
+    ]
+  }
+}
