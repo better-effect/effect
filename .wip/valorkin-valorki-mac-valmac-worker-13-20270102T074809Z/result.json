@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T074809Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 3 requests changes with 2 critical findings. The plan is stale: the merge of main stops in six files, the polish code moved to packages/cli/src/upgrade/check-stage.ts, which the plan does not list, and cli.api.md is gone. NAME_LENGTH_RULE is a public root export, but DL-304 puts internal-only names under @better-effect/lint/internal. Both need new RED and GREEN edits.",
+  "verification": "Read: the plan in inputs/issue.md, the earlier verdicts and answers, inputs/diff.patch, and the planned source files on origin/main at 8c7ddac38ed9f6fceda6d272e45870de09356e76. inputs/plan-base-check.txt: exit code 1, 5 listed files changed. The merge of main in the scratch worktree stopped in 6 files (work-order-2.md). inputs/changed-lint.txt: 6 files, 0 findings. inputs/plan-proof.md: 8, 33 and 3 cases, 0 failed, on the old head 262e8f3274211ce7b7daa5697b8cd4a6737a3e01. No spec was run again, because the base is stale. The verdict has a table with the scenario, the expected result and the evidence of each of the 8 criteria. Criterion 4 is not met; the edits for criteria 1 and 8 have no valid place in the plan on main. DL-304 and DL-519 were read in docs/architecture/arc42/D1.md.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
