@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T085802Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan splits the generated HTTP recipe: airlocks/http.ts keeps only send, and a new generated src/http-response.ts holds the failures and helpers. Imports stay the same. The planned specs, type checks, lint and changed-lint pass. The full cli suite had one failed case, a timeout of SSE-03 that looks unrelated and was not run again alone. One follow-up issue covers strict check in an airlocks library.",
+  "verification": "Reproduce: render the recipe into its own project with the real packages and lint it with the root configs (http-recipe-lint.spec.ts). Expected: no error. Actual at 79af5149c0 (inputs/test-runs/r3-1-http-recipe-lint.spec.ts.log): ESLint 2 errors (promise/prefer-await-to-then); oxlint 14 errors (12 fallible-returns-result, 1 migrate-services, 1 no-raw-throw) and 4 warnings. Fails before: the RED part alone (inputs/test-report-r3.md), 6 specs, 115 tests, 11 failed, each with an AssertionError: HRL-01, HRL-02, HRS-01 to HRS-06, RP-17, ATD-10, TR-13. Passes after: the whole patch (inputs/test-report-r4-8.md), 10 specs, 167 tests, 0 failed. Whole patch, targets (inputs/target-runs/r4-*.log): tools-repo-checks:test exit 0, 1214 tests; typecheck and lint of cli and tools-repo-checks exit 0; tools:changed-lint exit 0, 14 files, 0 findings. cli:test exit 1: 3215 of 3216 tests pass, and SSE-03 of templates-sse.spec.ts timed out in 5000 ms after 12 assertions. Its template imports nothing from the HTTP recipe, and the body of #376 records the same timeout on another branch. It was not run again alone, so that it is unrelated is not proven. Not run: pnpm check, the type check of the RED part alone, and lint of the library layout. inputs/plan-base-check.txt has exit code 1, because the saved body had no Base line; the new body has one.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "library-check",
+      "title": "fix(cli): strict check reports no generated helper of an airlocks library",
+      "bodyFile": "bodies/library-check.md",
+      "labels": ["scope:docs", "priority:P2"],
+      "parent": 5533
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/repository/knowledge/planning.md",
+        "missing": "It names the API report packages/cli/etc/cli.api.md for a new CLI template, and no such file exists on origin/main."
+      }
+    ]
+  }
+}
