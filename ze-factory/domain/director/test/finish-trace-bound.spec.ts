@@ -6,9 +6,11 @@ import {
   SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
 } from '@better-effect/zf-testkit';
+import { isRunLine } from '@better-effect/zf-process-rules';
 import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import { traceBody, TRACE_MAX } from '../src/finish-trace.ts';
 import type { TraceInput } from '../src/finish-trace.ts';
+import { traceComment } from '../src/wip-end.ts';
 
 function inputOf(patch: Partial<TraceInput>): TraceInput {
   return {
@@ -63,5 +65,36 @@ describe('trace body bound: unit tests generated from this BDD description: Give
     const body = traceBody(inputOf({ read: ['ai-sdlc/a.md'], summary: 'ok' }));
     expect(body).toContain('read: a.md');
     expect(body).not.toContain('[cut');
+  });
+
+  it('[TRB-04] each part that the runner writes into a TRACE is one that the jobs know as a line of a run, apart from two that hold an issue (valid, invalid)', () => {
+    const body = traceBody(
+      inputOf({
+        read: ['ai-sdlc/a.md'],
+        offPath: (['guess', 'search', 'stop'] as const).map((kind) => ({
+          kind,
+          file: 'a.md',
+          missing: 'a rule',
+        })),
+        cause: 'gate-tool-fault',
+        summary: 'handed off the plan',
+        kept: ['worktree kept: /a (1 file)'],
+        route: 'in-plan',
+        retry: 'retry in handle-a-refused-write: outage gather attempt 4 of 4',
+      }),
+    );
+    expect(isRunLine(body)).toBe(true);
+    const ask = { issue: 1, runId: SAMPLE_RUN };
+    const lines = ['wip push failed: timed out', 'wip file not kept: a (the mask failed)'];
+    for (const whole of [true, false]) {
+      expect(isRunLine(traceComment(ask, { kind: 'kept', sha: 'a', lines, whole }, body))).toBe(
+        true,
+      );
+    }
+    expect(isRunLine(traceComment(ask, { kind: 'failed', why: 'timed out' }, body))).toBe(true);
+    const stop = 'effect 3 was refused after the release: the label is gone';
+    expect(isRunLine(traceBody(inputOf({ stop })))).toBe(false);
+    const kept = ['dispute patch: /runs/1/dispute-abc1234.patch (base abc1234, head def5678)'];
+    expect(isRunLine(traceBody(inputOf({ kept })))).toBe(false);
   });
 });

@@ -1,0 +1,30 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../domain/process-rules/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/job/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/claims/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/testkit/tsconfig.lib.json"
+    }
+  ]
+}

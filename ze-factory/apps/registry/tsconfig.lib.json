@@ -21,6 +21,9 @@
       "path": "../../jobs/triage/tsconfig.lib.json"
     },
     {
+      "path": "../../jobs/close-finished/tsconfig.lib.json"
+    },
+    {
       "path": "../../jobs/main-care/tsconfig.lib.json"
     },
     {

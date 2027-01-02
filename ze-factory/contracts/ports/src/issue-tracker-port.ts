@@ -24,7 +24,16 @@ export interface LabelledIssue {
   readonly closedAt?: string;
   readonly trusted: boolean;
 }
+
+export interface IssueStanding {
+  readonly open: boolean;
+  readonly reopened: boolean;
+  readonly author: string;
+  readonly trusted: boolean;
+}
+
 export interface IssueTrackerPort {
+  issueStanding: (n: number) => Op<IssueStanding, TrackerError>;
   login: () => Op<string, TrackerError>;
   canWrite: () => Op<boolean, TrackerError>;
   issue: (n: number) => Op<IssueSnapshot, TrackerError>;
