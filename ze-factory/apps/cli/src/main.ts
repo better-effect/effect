@@ -14,6 +14,18 @@ import { mainRuntime } from './main-runtime.ts';
 import type { MainRuntime } from './main-runtime.ts';
 import { supervisorCommand } from './supervisor-main.ts';
 
+function isLabelSync(mode: string): mode is 'labels' | 'sync-labels' {
+  return mode === 'labels' || mode === 'sync-labels';
+}
+
+function isMigration(
+  mode: string,
+): mode is 'migrate-labels' | 'apply-label-migration' | 'undo-label-migration' {
+  return (
+    mode === 'migrate-labels' || mode === 'apply-label-migration' || mode === 'undo-label-migration'
+  );
+}
+
 function command(runtime: MainRuntime): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-command')(async (ctx) => {
     if (env[HANDOVER_VARIABLE] !== undefined) return ctx.use(supervisorCommand(runtime, true));
@@ -28,9 +40,13 @@ function command(runtime: MainRuntime): Op<number, ContributeExit> {
       );
     }
     const { flags, mode } = parsed.value;
-    if (mode === 'labels' || mode === 'sync-labels') {
+    if (isLabelSync(mode)) {
       const { syncLabels } = await import('./label-sync.ts');
       return ctx.use(syncLabels(flags, runtime, mode === 'sync-labels'));
+    }
+    if (isMigration(mode)) {
+      const { migrateLabels } = await import('./label-migration.ts');
+      return ctx.use(migrateLabels(flags, runtime, mode, parsed.value.resolutions));
     }
     const request = { ...parsed.value, mode };
     if (mode !== 'start') {

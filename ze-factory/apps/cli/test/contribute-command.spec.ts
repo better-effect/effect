@@ -3,12 +3,25 @@ import { parseCommand } from '../src/contribute-command.ts';
 
 describe('contribute command: Given machine options, When parsing, Then setup and supervisor commands cannot mix', () => {
   it('keeps configuration and distinguishes an omitted target from explicit tools', () => {
-    for (const mode of ['doctor', 'install', 'update', 'labels', 'sync-labels']) {
+    for (const mode of [
+      'doctor',
+      'install',
+      'update',
+      'labels',
+      'sync-labels',
+      'migrate-labels',
+      'apply-label-migration',
+      'undo-label-migration',
+    ]) {
       expect(parseCommand(['--config', 'config.json', `--${mode}`])).toMatchObject({
         kind: 'ok',
         value: { mode, targets: [], flags: { config: 'config.json' } },
       });
     }
+    expect(parseCommand(['--apply-label-migration', '--resolutions', 'round-2'])).toMatchObject({
+      kind: 'ok',
+      value: { resolutions: 'round-2' },
+    });
     expect(parseCommand(['--install', 'hc,codex', '--config=file'])).toMatchObject({
       kind: 'ok',
       value: { mode: 'install', targets: ['hc', 'codex'], flags: { config: 'file' } },
@@ -22,6 +35,12 @@ describe('contribute command: Given machine options, When parsing, Then setup an
   it('rejects invalid requests before any probe or installation', () => {
     for (const args of [
       ['--labels', '--sync-labels'],
+      ['--labels', '--resolutions', 'round'],
+      ['--migrate-labels', '--resolutions', '../outside'],
+      ['--migrate-labels', '--resolutions', 'first', '--resolutions', 'second'],
+      ['--apply-label-migration', '--migrate-labels'],
+      ['--undo-label-migration', '--once'],
+      ['--apply-label-migration', 'all'],
       ['--sync-labels', 'extra'],
       ['--sync-labels', '--dry-run'],
       ['--install', 'all'],

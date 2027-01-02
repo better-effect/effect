@@ -3,7 +3,7 @@ import { mapError } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ghCall } from '@better-effect/tools-pick';
-import { labelCatalog, labelDrift } from '@better-effect/zf-process-rules';
+import { classifyFrom, labelCatalog, labelDrift } from '@better-effect/zf-process-rules';
 import type { LabelChange, RemoteLabel } from '@better-effect/zf-process-rules';
 import type { Flags } from '@better-effect/zf-model';
 import { repositoryOf } from '@better-effect/zf-eligibility';
@@ -13,7 +13,7 @@ import { ContributeExit } from './exit-report.ts';
 import type { MainRuntime } from './main-runtime.ts';
 import { toExit } from './main-wiring.ts';
 
-function request(args: readonly string[]): Op<string, ContributeExit> {
+export function request(args: readonly string[]): Op<string, ContributeExit> {
   return mapError(
     ghCall(['api', ...args]),
     (error) => new ContributeExit({ code: 1, line: error.message }),
@@ -45,7 +45,25 @@ function inventory(
   });
 }
 
-function source(flags: Flags, runtime: MainRuntime) {
+function replacements(text: string): readonly string[] {
+  return /^Migration replaces: (.+)$/mu.exec(text)?.[1]?.split(', ') ?? [];
+}
+
+function authors(acts: Readonly<Record<string, string>> = {}) {
+  return { bots: Object.keys(acts), maintainers: Object.values(acts) };
+}
+
+export interface LabelSource {
+  readonly classifyFrom?: number | undefined;
+  readonly repository: string;
+  readonly endpoint: string;
+  readonly catalog: ReturnType<typeof labelCatalog>;
+  readonly replacements: readonly string[];
+  readonly bots: readonly string[];
+  readonly maintainers: readonly string[];
+}
+
+export function labelSource(flags: Flags, runtime: MainRuntime): Op<LabelSource, ContributeExit> {
   return op<{ errors: ContributeExit }>('label-source')(async (ctx) => {
     const files = runtime.ownFiles;
     const config = await ctx.use(mapError(readConfig(flags, { cwd: cwd(), files }), toExit));
@@ -53,18 +71,34 @@ function source(flags: Flags, runtime: MainRuntime) {
     const named = repositoryOf((await ctx.use(read(config.repositoryFile))) ?? '');
     if (named.kind !== 'ok') return ctx.fail(toExit(named.error));
     const repository = named.value;
-    const catalog = labelCatalog(
-      config.labelsFile !== undefined ? ((await ctx.use(read(config.labelsFile))) ?? '') : '',
-    );
+    const text =
+      config.labelsFile !== undefined ? ((await ctx.use(read(config.labelsFile))) ?? '') : '';
+    const catalog = labelCatalog(text);
     if (catalog.length === 0)
       return ctx.fail(new ContributeExit({ code: 1, line: 'Missing or malformed label catalog' }));
     const endpoint = `repos/${repository}/labels`;
     return {
       repository,
+      classifyFrom: classifyFrom(config.jobOptions?.['triage']),
       catalog,
       endpoint,
-      maintainers: Object.values(config.github?.actsFor ?? {}),
+      replacements: replacements(text),
+      ...authors(config.github?.actsFor),
     };
+  });
+}
+
+export function maintainer(maintainers: readonly string[]): Op<string, ContributeExit> {
+  return op<{ errors: ContributeExit }>('label-maintainer')(async (ctx) => {
+    const login = (await ctx.use(request(['user', '--jq', '.login']))).trim();
+    if (!maintainers.includes(login))
+      return ctx.fail(
+        new ContributeExit({
+          code: 1,
+          line: `The GitHub CLI user ${login} is not a configured maintainer`,
+        }),
+      );
+    return login;
   });
 }
 
@@ -74,16 +108,11 @@ export function syncLabels(
   apply: boolean,
 ): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('sync-labels')(async (ctx) => {
-    const { repository, catalog, endpoint, maintainers } = await ctx.use(source(flags, runtime));
+    const { repository, catalog, endpoint, maintainers } = await ctx.use(
+      labelSource(flags, runtime),
+    );
     if (apply) {
-      const login = (await ctx.use(request(['user', '--jq', '.login']))).trim();
-      if (!maintainers.includes(login))
-        return ctx.fail(
-          new ContributeExit({
-            code: 1,
-            line: `The GitHub CLI user ${login} is not a configured maintainer`,
-          }),
-        );
+      const login = await ctx.use(maintainer(maintainers));
       runtime.terminal.out(`Synchronizing ${repository} labels as ${login}`);
     }
     const changes = await ctx.use(inventory(endpoint, catalog));
