@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270102T032719Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "New spec doc-page-link-label.spec.ts: 12 of 14 cases fail on an assertion because the reader joins the name and the label of an inline link; the 2 [DLK-07] regression cases pass.",
+  "verification": "inputs/test-report-r1.md: the new spec at 5873bfbb0ecc830750001c7ae4d28687fd128336 with the RED edits gives 14 cases, 12 AssertionErrors. Reproduction: 'Gives {@link add | the sum} back.' renders as 'Gives {@link addthe sum} back.', expected 'Gives the sum (`add`) back.'. The 2 [DLK-07] cases are not in the failed list. Pass after the fix is not shown on this tree: the plan review reports the planner's run with the whole patch on 66ed3da with 212 cases and 0 failures.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "5873bfbb0ecc830750001c7ae4d28687fd128336",
+    "message": "test(repo-checks): doc-page-link-label red"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": true, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
