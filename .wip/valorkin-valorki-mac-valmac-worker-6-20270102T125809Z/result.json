@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20270102T125809Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Hand off the HTTP client recipe at 62da3b4eb6482505d5116f3301ab7bd8a905a93a. The generator writes src/http-response.ts, the airlock reads each rendering option once, and cancel is a property signature. Push that commit, mark PR 6121 ready, drop the failing-tests section, and move green to code review.",
+  "verification": "Before the repair, inputs/test-report-r1-4.md: http-recipe-lint 4 tests, 1 failed, [HRL-01] expected [] and received src/http-response.ts:127 @typescript-eslint/method-signature-style. Passed with 0 failed: templates-http-response 10, templates-http 41, templates-http-problem 27, airlock-templates 24, tested-reuse 14, generate 16, recipe-conventions 25. templates-policies 6 tests, 2 failed: [POL311-01] timed out at 5062ms with no assertion, [POL311-32] expected [] and received ['airlocks/http.ts']. inputs/target-runs/r1-5-cli-test.log: 3244 tests, 3242 passed; failed [POL311-32] and [SSE-03] after 12 assertions. inputs/target-runs/r1-6-tools-repo-checks-test.log failed [HRL-01]. logs/gate-1-green-repository.log: jscpd found 1 new clone, http-response.ts [212:31-216:10] and unknown.ts [5:30-9:10]. After 62da3b4eb6482505d5116f3301ab7bd8a905a93a, logs/gate-2-lint-types-repository.log: format-check says all matched files use the correct format, changed-lint 14 files, 0 findings. logs/gate-2-lint-types.log: cli eslint 0 errors, 3 warnings. logs/gate-2-green-repository.log: jscpd found 731 clones and the log has no [NEW] line. logs/gate-2-api-report.log: packages/cli/etc/cli.api.md unchanged. logs/gate-2-clean-room.log: clean-room 0 shared lines. work-order-4.md names that commit as the handoff head. The run folder has no later spec log.",
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "mark-pr-ready"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
