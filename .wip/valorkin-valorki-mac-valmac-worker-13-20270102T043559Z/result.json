@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T043559Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two counted picks of two worker ids name spans-only-rewrite-counters, and the pick of this run is the newer one. The decision is agreed and moves to approval, where a person approves or rejects it. The label decided-by:models was on the issue in inputs/issue.md, so no effect adds it.",
+  "verification": "Read inputs/issue-comments.json and inputs/markers.txt: two pick markers, valmac-worker-2 at 2027-01-02T04:22:26Z and valmac-worker-13 at 2027-01-02T04:37:19Z, both with option=spans-only-rewrite-counters. Neither worker is the asker, valmac-worker-1, in inputs/issue.md. Both run on claude-opus-5-6, a top model under the quorum top-models of the work order. Each pick has an evidence list with full shas and a valid confidence. The cited files exist in the main clone, which the work order places at 8c3e5ba5c9805658f986eeb1216d8f19a785621d, and the cited issues are in inputs/linked-issues.json. The question is on no line of what-models-never-decide.md. The owner has not decided yet: the state approval waits for that. No test was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "pick",
+      "bodyFile": "bodies/pick.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "picked-by:Anthropic"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "decided-by-models",
+      "bodyFile": "bodies/decided.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "decide",
+      "to": "approval",
+      "row": "agreed-pick"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}

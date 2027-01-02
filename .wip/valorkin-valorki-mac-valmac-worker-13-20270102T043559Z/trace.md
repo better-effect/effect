@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-13 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-13@20270102T043559Z outcome=handed-off off-path=0 tokens=1366395 tokens-in=81179 tokens-cached=1273948 tokens-out=11268 cost=0.8860 price=2026-12-24 usage=reported issue=6090 stage=decide round=none harness=claude stage-since=unknown claimed=2027-01-02T04:36:11Z ended=2027-01-02T04:38:33Z agent-s=92 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/decisions/decision-policy.md common-knowledge/decisions/what-models-never-decide.md common-knowledge/places/decision-log.md common-knowledge/decisions/decision-quorum.md common-knowledge/team-tools/work-order.md
+steps: claim-an-item:21,pick-an-option:121
+self-check: no worktree
+summary: Two counted picks of two worker ids name spans-only-rewrite-counters, and the pick of this run is the newer one. The decision is agreed and moves to approval, where a person approves or rejects it. The label decided-by:models was on the issue in inputs/issue.md, so no effect adds it.
