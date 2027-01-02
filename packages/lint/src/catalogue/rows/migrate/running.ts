@@ -108,6 +108,18 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
           'A forked fiber is a child of a `scope`',
           "Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`",
         ],
+        autoGate: [
+          'A latch is a gate with plain methods, where only the wait is async',
+          'Write `gate({ startOpen })`, call its methods directly, and wait with `await g.wait({ signal })`; see `#concurrency`',
+        ],
+        pendingGateImport: [
+          'This file has no import that selects the source of `gate`',
+          'Run `migrate-imports` with `migrate-concurrency` to add `gate` in the configured style before rewriting the latch',
+        ],
+        manualGate: [
+          'The latch `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}',
+          'Rewrite each use of `{{name}}` by hand with `gate` from `@better-effect/sync`; see `#concurrency`',
+        ],
         fallbackTimeoutFallback: [
           'The `orElse` fallback is not a plain value',
           'Rewrite it by hand as `() => value`; see `#timeout`',

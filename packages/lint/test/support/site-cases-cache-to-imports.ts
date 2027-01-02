@@ -84,6 +84,11 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-concurrency',
+    messageId: 'autoGate',
+    code: "import { op } from '@better-effect/core';\nimport { Latch } from 'effect';\nconst g = Latch.makeUnsafe(true);\ng.openUnsafe();",
+  },
+  {
+    rule: 'migrate-concurrency',
     messageId: 'autoAny',
     code: "import { Duration, Effect, Fiber } from 'effect';\nEffect.raceAll([a, b]);\nEffect.race(a, b);\nEffect.raceAll(xs);",
   },

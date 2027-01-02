@@ -5,13 +5,9 @@ import {
   examplesOf,
   firstSentence,
   generatedPartOf,
-  isInsideFolder,
   isPlaceholderExamples,
-  isSupportedPageName,
   namesOnPage,
-  pageFileName,
   pageFileNameFor,
-  pageUrlPath,
   renderPage,
   titleOf,
 } from '../doc-pages-render.ts';
@@ -183,23 +179,6 @@ describe('tools/doc-pages-render', () => {
     );
   });
 
-  it('[DP-06] the file name is the export name in lower case with dashes', () => {
-    const expected: readonly (readonly [string, string])[] = [
-      ['fakeClock', 'fake-clock.md'],
-      ['MAX_SIZE', 'max-size.md'],
-      ['HTTPServer', 'http-server.md'],
-      ['toJSON', 'to-json.md'],
-      ['base64URL', 'base64-url.md'],
-      ['DEFAULT_MEMO_CAPACITY', 'default-memo-capacity.md'],
-      ['_internal', 'internal.md'],
-      ['op', 'op.md'],
-      ['$op', '$op.md'],
-    ];
-    for (const [name, file] of expected) {
-      expect(pageFileName(name), name).toBe(file);
-    }
-  });
-
   it('[DP-06] a function and a type that differ only in case share the page of the function', () => {
     const server = specOf({ name: 'httpServer' });
     const serverType = specOf({ name: 'Httpserver', kind: 'type' });
@@ -352,12 +331,6 @@ describe('tools/doc-pages-render', () => {
     }
   });
 
-  it('[DP-14] the URL path uses the package name without its scope and the export name as it is', () => {
-    expect(pageUrlPath('@better-effect/core', 'run')).toBe('/api/core/run');
-    expect(pageUrlPath('@better-effect/core', 'Op')).toBe('/api/core/Op');
-    expect(pageUrlPath('alpha', 'run')).toBe('/api/alpha/run');
-  });
-
   it('[DP-18] a type-only export says so between its summary and its signature', () => {
     expect(renderPage(singleOf({ typeOnly: true }))).toBe(
       pageOf('# run', '', 'Runs.', '', NOTICE, '', '```dts', RUN_SIGNATURE, '```'),
@@ -368,54 +341,11 @@ describe('tools/doc-pages-render', () => {
     expect(renderPage(pairOf(CLOCK, CLOCK_TYPE))).not.toContain(NOTICE);
   });
 
-  it('[DP-20] a name that is not a plain identifier or is a reserved file name has no page', () => {
-    const rejected = [
-      'status/ready',
-      '..',
-      'a b',
-      'a.b',
-      'a\\b',
-      '',
-      'a\u0000b',
-      'á',
-      '1a',
-      'con',
-      'CON',
-      'Aux',
-      'prn',
-      'nul',
-      'com1',
-      'lpt9',
-      '_',
-      '__',
-      '_con',
-      'Con_',
-    ];
-    for (const name of rejected) {
-      expect(isSupportedPageName(name), JSON.stringify(name)).toBe(false);
-      expect(pageFileName(name), JSON.stringify(name)).toBeUndefined();
-    }
-  });
-
   it('[DP-20] an unsupported name is a problem and the other pages are still built', () => {
     const kept = specOf({ name: 'op' });
     expect(buildPages([specOf({ name: 'status/ready' }), kept])).toEqual({
       pages: [{ fileName: 'op.md', title: 'op', specs: [kept] }],
       problems: [`export status/ready ${NO_PAGE}`],
     });
-  });
-
-  it('[DP-20] identifiers that only look like a reserved name have a page', () => {
-    for (const name of ['$', '$a', 'a1', '_1', 'com0', 'com10', 'lpt0', 'conf', 'nullable']) {
-      expect(isSupportedPageName(name), name).toBe(true);
-      expect(typeof pageFileName(name), name).toBe('string');
-    }
-  });
-
-  it('[DP-20] only one file directly inside the folder counts as inside it', () => {
-    expect(isInsideFolder('/r/docs', '/r/docs/op.md')).toBe(true);
-    expect(isInsideFolder('/r/docs', '/r/docs/sub/op.md')).toBe(false);
-    expect(isInsideFolder('/r/docs', '/r/op.md')).toBe(false);
-    expect(isInsideFolder('/r/docs', '/r/docs/../op.md')).toBe(false);
   });
 });

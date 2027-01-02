@@ -254,10 +254,13 @@ function countsOf(seen: Seen, { gone }: PageList, folder: string): readonly stri
 
 function waitTextOf({ waitingFixes, rest }: PageList): readonly string[] {
   const [oldest = ''] = waitingFixes;
+  const single = waitingFixes.length === 1;
+  const subject = single ? '1 fix waits' : `${String(waitingFixes.length)} fixes wait`;
+  const target = single ? 'it' : 'them';
   return [
-    `${String(waitingFixes.length)} fixes wait for a person to merge them, so no session starts`,
+    `${subject} for a person to merge ${target}, so no session starts`,
     `the oldest is the fix of ${oldest}`,
-    ...counted(rest, 'page waits behind them', 'pages wait behind them'),
+    ...counted(rest, `page waits behind ${target}`, `pages wait behind ${target}`),
   ];
 }
 

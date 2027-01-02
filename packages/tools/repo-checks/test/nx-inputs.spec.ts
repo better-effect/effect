@@ -106,6 +106,15 @@ describe('[nx-inputs] tools test group cache inputs', () => {
     expect(lacking).toStrictEqual([]);
   });
 
+  it('[NXI-3423-1] [regression] the process group watches the pick sources at both depths', () => {
+    const inputs = effective('test-pr-process');
+    const sources = [
+      'ze-factory/support/pick/src/choose.ts',
+      'ze-factory/support/pick/src/airlocks/gh.ts',
+    ];
+    expect(sources.filter((file) => !watches(inputs, file))).toStrictEqual([]);
+  });
+
   it('[nx-inputs] every name a group input uses is a named input that exists', () => {
     const raw = groupNames.flatMap((name) => unknownNames(inputsOf(targets[name]) ?? []));
     expect(raw.filter((entry) => !Object.hasOwn(named, entry))).toStrictEqual([]);

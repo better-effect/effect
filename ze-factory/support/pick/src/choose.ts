@@ -29,7 +29,8 @@ import { markersOf, newest, pickMarkersOf } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 import {
   sameWorker,
-  reviewedBefore,
+  countedVerdicts,
+  stagesOf,
   reviewReason,
   reviewDone,
   testsRefused,
@@ -202,18 +203,7 @@ function readinessReason(candidate: Candidate): string {
 }
 const DONE_REASON = 'Verdict already recorded after the latest handoff';
 const HELD_REASON = 'Another worker holds the claim';
-const LATE_REASON = 'Repeat reviewer in a late round';
 const PROFILE_REASON = 'Stage outside worker profile';
-
-function countedVerdicts(
-  markers: readonly Marker[],
-  worker: Worker | undefined,
-): readonly Marker[] {
-  if (worker?.sameVendorAllowed === true) return markers;
-  return markers.filter(
-    (marker) => marker.word !== 'VERDICT' || marker.fields.get('independence') !== 'waived',
-  );
-}
 
 function categoryPick(
   part: Candidate,
@@ -221,7 +211,6 @@ function categoryPick(
   board: Board,
   worker: Worker | undefined,
 ): Pick | string {
-  if (worker !== undefined && reviewedBefore(part, markers, worker)) return LATE_REASON;
   const held = claimState(part, markers, board, worker);
   if (held === 'live') return HELD_REASON;
   if (held === 'mine') return pickFrom(part, OWN_HINT);
@@ -304,11 +293,6 @@ function picksOf(
     if (typeof found === 'string') return skip(found);
     return more.whole ? wholePicks(found) : found;
   });
-}
-
-function stagesOf(state: string): readonly string[] {
-  const categories = REVIEW_CATEGORIES.get(state) ?? [];
-  return [state, ...categories.map((category) => stageOf(state, category))];
 }
 
 interface ChooseInput {
