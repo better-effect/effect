@@ -9,6 +9,7 @@ import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
 import { fsTemplate } from './templates/fs.ts';
 import { httpTemplate } from './templates/http.ts';
+import { httpResponseTemplate } from './templates/http-response.ts';
 import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
 import { mainTemplate } from './templates/main.ts';
@@ -23,8 +24,13 @@ import { eventLogTemplate } from './templates/event-log.ts';
 import { bunSqliteTemplate } from './templates/bun-sqlite.ts';
 import { poolTemplate } from './templates/pool.ts';
 import { entityRegistryTemplate } from './templates/entity-registry.ts';
-import { withVersionLine } from './template-version.ts';
-import { ROOT_AIRLOCKS, airlockSpecifier, readAirlockPlacement } from './init/placement.ts';
+import { hasVersionLine, withVersionLine } from './template-version.ts';
+import {
+  ROOT_AIRLOCKS,
+  airlockSpecifier,
+  generatedPath,
+  readAirlockPlacement,
+} from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import type { Ports } from './ports.ts';
 import type {
@@ -58,6 +64,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
   'airlocks/http.ts': httpTemplate,
+  'src/http-response.ts': httpResponseTemplate,
   'airlocks/sql-failures.ts': Object.freeze(sqlTemplate('sql-failures')),
   'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
   'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
@@ -210,7 +217,7 @@ export async function generateAtPath(
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
     for (const path of importedPaths(file, text)) {
-      if (isModuleID(path)) wanted.add(path);
+      if (isModuleID(path) && path !== httpResponseTemplate.path) wanted.add(path);
     }
     addWantedFromImports(wanted, file, text, placement);
   }
@@ -340,12 +347,10 @@ async function writeTemplate(
   placement: AirlockPlacement,
   ports: Ports,
 ): Promise<GeneratedFile> {
-  const targetPath = id.startsWith('airlocks/')
-    ? `${placement.moduleFolder}/${id.slice('airlocks/'.length)}`
-    : id;
+  const targetPath = generatedPath(placement, id);
   const rendered = textOfModule(id, project, placement);
   const text = replaceImports(targetPath, rendered, placement, project.extension);
-  const content = id.startsWith('airlocks/') ? withVersionLine(id, text) : text;
+  const content = hasVersionLine(id) ? withVersionLine(id, text) : text;
   const created = await operationValue(createGenerated(project.cwd, targetPath, content, ports));
   const status = created === 'collision' ? 'present' : created;
   return { module: id, path: targetPath, status };
