@@ -10,7 +10,7 @@ import type { MachineReport } from './checks.ts';
 import { answerProblem, decodeAnswer } from './choose.ts';
 import { decodeConfig } from './cli-config.ts';
 import type { PriceSource } from './cli-types.ts';
-import { jobsToStart } from './jobs-to-start.ts';
+import { jobsToStart, knownJobLines } from './jobs-to-start.ts';
 import { priceCheck } from './price-check.ts';
 
 export const RELOAD_FIX = 'correct answer.json, or run pnpm contribute --setup at the next start';
@@ -37,7 +37,7 @@ function answerOf(input: ReloadInput, text: string): OpResult<Answer, CheckFaile
       : answerProblem({ ...answer, lines }, input.login, usable);
   if (problem !== undefined) return err(answerFailure(problem, RELOAD_FIX));
   const { refusal } = priceCheck({
-    lines: [...answer.lines, ...answer.jobs],
+    lines: [...answer.lines, ...knownJobLines(answer)],
     prices: input.prices.read(),
     file: input.prices.file,
     allowUnpriced: input.flags.allowUnpriced,

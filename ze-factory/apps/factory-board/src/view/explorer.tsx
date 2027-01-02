@@ -40,13 +40,7 @@ const phases: readonly Phase[] = Object.freeze([
   Object.freeze([
     'Operations & recovery',
     'Maintain the queue, monitor sessions and investigate recurring failures.',
-    Object.freeze([
-      'work-a-job-order',
-      'run-a-sweep',
-      'triage-the-backlog',
-      'watch-the-team',
-      'heal-the-process',
-    ] as const),
+    Object.freeze(['work-a-job-order', 'triage-the-backlog', 'heal-the-process'] as const),
   ] as const),
   Object.freeze([
     'Process improvement',

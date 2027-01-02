@@ -106,7 +106,8 @@ it('[FBW-5295-1] a job task in the docs folder of its package links to its page 
 
 it('[FBW-02] a task that the process index does not hold shows its name with no link, also when a route has the same file name (exceptional)', async () => {
   const html = await homePage();
-  expect(html).toContain('<span>run a sweep</span>');
+  expect(html).not.toContain('<span>run a sweep</span>');
+  expect(html).not.toContain('<span>watch the team</span>');
   expect(html).toContain('<span>record a request</span>');
   expect(html).not.toContain('/blob/HEAD/');
   expect(html).not.toContain(ROUTE_LINK);

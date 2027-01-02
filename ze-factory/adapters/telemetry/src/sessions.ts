@@ -28,8 +28,6 @@ export const JOB_BRIEF: Readonly<RegExp> = Object.freeze(
   /^you are ([a-z][a-z0-9-]{0,19}) \S+, model \S+ job order /iu,
 );
 export const ROLE_PHRASES: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  sweep: Object.freeze(['run a sweep', 'continue the sweep']),
-  watch: Object.freeze(['watch the team']),
   polish: Object.freeze(['polish the process']),
   heal: Object.freeze(['heal the process']),
   triage: Object.freeze(['triage the backlog']),

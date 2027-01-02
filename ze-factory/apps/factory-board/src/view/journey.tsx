@@ -8,7 +8,7 @@ const steps = Object.freeze({
   created: Object.freeze([
     'Report the bug',
     'Reporter',
-    'Someone opens a GitHub issue describing the problem. A regular check called a sweep looks for requests ready to plan. The picker can also start a new urgent fix.',
+    'Someone opens a GitHub issue describing the problem. The triage job looks for requests ready to plan. The picker can also start a new urgent fix.',
     '“I click Save, refresh the page and my changes are gone.”',
   ] as const),
   plan: Object.freeze([

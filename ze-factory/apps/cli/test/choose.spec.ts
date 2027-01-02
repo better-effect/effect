@@ -12,7 +12,7 @@ import {
 } from '../src/choose.ts';
 import { askJobs, decodeJobLines, jobChoiceOf, vendorSay } from '../src/choose-jobs.ts';
 import { STAGES_QUESTION, stagesParser } from '../src/choose-stages.ts';
-import { vendorLineOf } from '@better-effect/zf-job-contract';
+import { askModel, vendorLineOf } from '@better-effect/zf-job-contract';
 import { CheckFailed, MACHINE_PATTERN } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobName } from '@better-effect/zf-model';
 import { fakeFiles, fakePrompter, sampleAnswer, SAMPLE_TIME } from '@better-effect/zf-testkit';
@@ -89,8 +89,6 @@ function saved(over: Partial<Answer> = {}): string {
 }
 
 const MINUTES: Readonly<Record<JobName, number>> = {
-  sweep: 5,
-  watch: 15,
   polish: 360,
   heal: 60,
   triage: 10,
@@ -108,7 +106,7 @@ interface JobsAsked {
 async function jobsAsked(
   replies: readonly string[],
   jobs: readonly JobName[],
-  over: { readonly answer?: Answer; readonly setup?: boolean } = {},
+  over: { readonly answer?: Answer; readonly setup?: boolean; readonly pair?: boolean } = {},
 ): Promise<JobsAsked> {
   const prompter = fakePrompter(replies);
   const files = fakeFiles({});
@@ -128,6 +126,25 @@ async function jobsAsked(
         usable: USABLE,
         setup: over.setup ?? false,
         minutes: MINUTES,
+        ...(over.pair
+          ? {
+              plugins: [
+                {
+                  name: 'polish',
+                  model: { phrase: 'polish' },
+                  prepare: askModel,
+                  fallbackMinutes: 360,
+                },
+                {
+                  name: 'heal',
+                  model: { phrase: 'heal' },
+                  otherVendorThan: 'polish',
+                  prepare: askModel,
+                  fallbackMinutes: 60,
+                },
+              ],
+            }
+          : {}),
       },
       { prompter, answers, now: () => SAMPLE_TIME },
     ),
@@ -149,18 +166,18 @@ function jobFailure(found: JobsAsked): CheckFailed {
     : unreachable('expected a CheckFailed');
 }
 
-const PAIR = { job: 'watch', other: 'sweep' } as const;
-const SWEEP_LINE = {
-  job: 'sweep',
+const PAIR = { job: 'heal', other: 'polish' } as const;
+const POLISH_LINE = {
+  job: 'polish',
   harness: 'claude',
   model: 'claude-sonnet-5-5',
-  everyMinutes: 5,
+  everyMinutes: 360,
 } as const;
-const WATCH_LINE = {
-  job: 'watch',
+const HEAL_LINE = {
+  job: 'heal',
   harness: 'codex',
   model: 'gpt-6-luna',
-  everyMinutes: 15,
+  everyMinutes: 60,
 } as const;
 const TRIAGE_LINE = {
   job: 'triage',
@@ -325,7 +342,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
 
   it('[AD-CHO-12] --setup asks again although the saved answer is valid, and keeps its jobs (valid)', async () => {
     const jobs = [
-      { job: 'sweep', harness: 'claude', model: 'claude-sonnet-5-5', everyMinutes: 30 },
+      { job: 'polish', harness: 'claude', model: 'claude-sonnet-5-5', everyMinutes: 30 },
     ] as const;
     const found = await asked(TWO_LINES, { saved: saved({ jobs }), setup: true });
     expect(found.prompter.asked).toHaveLength(9);
@@ -597,48 +614,52 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     expect(defaultMachine('Valorkins-MacBook-Pro.local').startsWith('valorkins-')).toBe(true);
   });
 
-  it('[AD-CHO-14] --jobs sweep,watch: sweep on claude, watch on codex, one write with both job lines (valid)', async () => {
-    const found = await jobsAsked(['claude', '1', 'codex', '1'], ['sweep', 'watch']);
+  it('[AD-CHO-14] --jobs polish,heal: polish on claude, heal on codex, one write with both job lines (valid)', async () => {
+    const found = await jobsAsked(['claude', '1', 'codex', '1'], ['polish', 'heal']);
     const { answer, choices } = jobsOf(found);
     expect(found.prompter.asked).toStrictEqual([
-      'Harness for the sweep job (claude, codex):',
-      'Which model for the sweep job? (number):',
-      'Harness for the watch job (claude, codex):',
-      'Which model for the watch job? (number):',
+      'Harness for the polish job (claude, codex):',
+      'Which model for the polish job? (number):',
+      'Harness for the heal job (claude, codex):',
+      'Which model for the heal job? (number):',
     ]);
-    expect(answer.jobs).toStrictEqual([SWEEP_LINE, WATCH_LINE]);
+    expect(answer.jobs).toStrictEqual([POLISH_LINE, HEAL_LINE]);
     expect(choices.map((choice) => choice.vendor)).toStrictEqual(['Anthropic', 'OpenAI']);
     expect(found.writes).toHaveLength(1);
   });
 
   it('[AD-CHO-15] a saved answer with the same jobs asks nothing and writes nothing (valid)', async () => {
-    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [SWEEP_LINE, WATCH_LINE] });
-    const found = await jobsAsked([], ['sweep', 'watch'], { answer });
+    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [POLISH_LINE, HEAL_LINE] });
+    const found = await jobsAsked([], ['polish', 'heal'], { answer });
     expect(found.prompter.asked).toStrictEqual([]);
     expect(jobsOf(found).choices).toHaveLength(2);
     expect(found.writes).toHaveLength(0);
   });
 
-  it('[AD-CHO-16] a saved sweep and --jobs sweep,watch: only the watch is asked (valid)', async () => {
-    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [SWEEP_LINE] });
-    const found = await jobsAsked(['codex', '1'], ['sweep', 'watch'], { answer });
+  it('[AD-CHO-16] a saved polish and --jobs polish,heal: only the heal is asked (valid)', async () => {
+    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [POLISH_LINE] });
+    const found = await jobsAsked(['codex', '1'], ['polish', 'heal'], { answer });
     expect(found.prompter.asked).toStrictEqual([
-      'Harness for the watch job (claude, codex):',
-      'Which model for the watch job? (number):',
+      'Harness for the heal job (claude, codex):',
+      'Which model for the heal job? (number):',
     ]);
-    expect(jobsOf(found).answer.jobs).toStrictEqual([SWEEP_LINE, WATCH_LINE]);
+    expect(jobsOf(found).answer.jobs).toStrictEqual([POLISH_LINE, HEAL_LINE]);
   });
 
   it('[AD-CHO-17] no --jobs: no question, the saved job lines stay and no choice is made (valid)', async () => {
-    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [SWEEP_LINE] });
+    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [POLISH_LINE] });
     const found = await jobsAsked([], [], { answer });
     expect(jobsOf(found)).toStrictEqual({ answer, choices: [] });
     expect(found.prompter.asked).toStrictEqual([]);
     expect(found.writes).toHaveLength(0);
   });
 
-  it('[AD-CHO-18] sweep and watch on two Anthropic models: the vendor line is printed and the watch is asked again (invalid)', async () => {
-    const found = await jobsAsked(['claude', '1', 'claude', '2', 'codex', '1'], ['sweep', 'watch']);
+  it('[AD-CHO-18] polish and heal on two Anthropic models: the vendor line is printed and the heal is asked again (invalid)', async () => {
+    const found = await jobsAsked(
+      ['claude', '1', 'claude', '2', 'codex', '1'],
+      ['polish', 'heal'],
+      { pair: true },
+    );
     expect(found.prompter.said).toContain(vendorSay(PAIR));
     expect(jobsOf(found).choices.map((choice) => choice.model)).toStrictEqual([
       'claude-sonnet-5-5',
@@ -647,76 +668,79 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
   });
 
   it('[AD-CHO-19] a saved job model that the harness no longer offers is asked again (invalid)', async () => {
-    const old = { ...SWEEP_LINE, model: 'claude-opus-4' };
+    const old = { ...POLISH_LINE, model: 'claude-opus-4' };
     const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [old] });
-    const found = await jobsAsked(['claude', '1'], ['sweep'], { answer });
+    const found = await jobsAsked(['claude', '1'], ['polish'], { answer });
     expect(found.prompter.asked).toHaveLength(2);
-    expect(jobsOf(found).answer.jobs).toStrictEqual([SWEEP_LINE]);
+    expect(jobsOf(found).answer.jobs).toStrictEqual([POLISH_LINE]);
   });
 
   it('[AD-CHO-20] three vendor clashes: CheckFailed with the vendor rule (invalid)', async () => {
     const replies = ['claude', '1', 'claude', '2', 'claude', '2', 'claude', '2'];
-    const found = await jobsAsked(replies, ['sweep', 'watch']);
+    const found = await jobsAsked(replies, ['polish', 'heal'], { pair: true });
     expect(jobFailure(found).message).toBe(vendorLineOf(PAIR));
     expect(jobFailure(found).check).toBe('jobs');
     expect(found.writes).toHaveLength(0);
   });
 
   it('[AD-CHO-21] a job item with the job clean or the malformed harness Vim is dropped, and a saved vim line that no usable harness offers is asked again (exceptional)', async () => {
-    const raw = [SWEEP_LINE, { ...SWEEP_LINE, job: 'clean' }, { ...WATCH_LINE, harness: 'Vim' }, 7];
-    expect(decodeJobLines(raw)).toStrictEqual([SWEEP_LINE]);
+    const raw = [
+      POLISH_LINE,
+      { ...POLISH_LINE, job: 'clean' },
+      { ...HEAL_LINE, harness: 'Vim' },
+      7,
+    ];
+    expect(decodeJobLines(raw)).toStrictEqual([POLISH_LINE]);
     expect(decodeJobLines('x')).toStrictEqual([]);
     const text = JSON.stringify({
       ...sampleAnswer({ machine: 'mbp', prefix: 'mbp' }),
       jobs: [
-        { ...SWEEP_LINE, job: 'clean' },
-        { ...WATCH_LINE, harness: 'vim' },
+        { ...POLISH_LINE, job: 'clean' },
+        { ...HEAL_LINE, harness: 'vim' },
       ],
     });
     const base = await asked(TWO_LINES, { saved: text });
-    const found = await jobsAsked(['claude', '1'], ['sweep'], { answer: answerOf(base) });
+    const found = await jobsAsked(['claude', '1'], ['polish'], { answer: answerOf(base) });
     expect(found.prompter.asked).toHaveLength(2);
   });
 
   it('[AD-CHO-24] a saved job line with an unregistered harness id is decoded as foreign and offered no choice, a malformed id is dropped (invalid)', () => {
-    const foreign = { ...WATCH_LINE, harness: 'pi' };
-    expect(decodeJobLines([SWEEP_LINE, foreign])).toStrictEqual([SWEEP_LINE, foreign]);
-    expect(
-      jobChoiceOf(foreign, USABLE, { sweep: 5, watch: 15, polish: 30, heal: 30, triage: 10 }),
-    ).toBeUndefined();
-    expect(decodeJobLines([{ ...WATCH_LINE, harness: 'Pi' }])).toStrictEqual([]);
-    expect(decodeJobLines([{ ...WATCH_LINE, harness: '' }])).toStrictEqual([]);
+    const foreign = { ...HEAL_LINE, harness: 'pi' };
+    expect(decodeJobLines([POLISH_LINE, foreign])).toStrictEqual([POLISH_LINE, foreign]);
+    expect(jobChoiceOf(foreign, USABLE, { polish: 30, heal: 30, triage: 10 })).toBeUndefined();
+    expect(decodeJobLines([{ ...HEAL_LINE, harness: 'Pi' }])).toStrictEqual([]);
+    expect(decodeJobLines([{ ...HEAL_LINE, harness: '' }])).toStrictEqual([]);
   });
 
   it('[AD-CHO-22] the input ends during a job question: CheckFailed "run pnpm contribute --setup in a terminal" (exceptional)', async () => {
-    const found = await jobsAsked(['claude'], ['sweep']);
+    const found = await jobsAsked(['claude'], ['polish']);
     expect(jobFailure(found).message).toBe('the input ended');
     expect(jobFailure(found).fix).toBe('run pnpm contribute --setup in a terminal');
   });
 
-  it('[AD-CHO-60] --jobs sweep,watch,triage: the triage asks its own harness and model, may run on the vendor of the sweep with no clash, and the saved lines keep the order of the job names (valid)', async () => {
+  it('[AD-CHO-60] --jobs polish,heal,triage: the triage asks its own harness and model, may run on the vendor of the polish with no clash, and the saved lines keep the order of the job names (valid)', async () => {
     const found = await jobsAsked(
       ['claude', '1', 'codex', '1', 'claude', '1'],
-      ['triage', 'sweep', 'watch'],
+      ['triage', 'polish', 'heal'],
     );
     const { answer, choices } = jobsOf(found);
     expect(found.prompter.asked).toStrictEqual([
-      'Harness for the sweep job (claude, codex):',
-      'Which model for the sweep job? (number):',
-      'Harness for the watch job (claude, codex):',
-      'Which model for the watch job? (number):',
+      'Harness for the polish job (claude, codex):',
+      'Which model for the polish job? (number):',
+      'Harness for the heal job (claude, codex):',
+      'Which model for the heal job? (number):',
       'Harness for the triage job (claude, codex):',
       'Which model for the triage job? (number):',
     ]);
     expect(found.prompter.said).not.toContain(vendorSay(PAIR));
     expect(choices.map((choice) => [choice.job, choice.vendor, choice.everyMinutes])).toStrictEqual(
       [
-        ['sweep', 'Anthropic', 5],
-        ['watch', 'OpenAI', 15],
+        ['polish', 'Anthropic', 360],
+        ['heal', 'OpenAI', 60],
         ['triage', 'Anthropic', 10],
       ],
     );
-    expect(answer.jobs).toStrictEqual([SWEEP_LINE, WATCH_LINE, TRIAGE_LINE]);
+    expect(answer.jobs).toStrictEqual([POLISH_LINE, HEAL_LINE, TRIAGE_LINE]);
     expect(found.writes).toHaveLength(1);
   });
 

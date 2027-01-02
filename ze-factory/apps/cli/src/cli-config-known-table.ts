@@ -10,6 +10,8 @@ type KnownKeyEntry =
   | { readonly keys: Readonly<Record<string, KnownKeyEntry>> };
 export type KeyTable = Readonly<Record<string, KnownKeyEntry>>;
 
+const OLD_JOB_TASKS = Object.freeze(['sweep', 'watch']);
+
 export function knownKeys(): KeyTable {
   return {
     breakers: {
@@ -103,7 +105,10 @@ export function knownKeys(): KeyTable {
     questionQueue: 'value',
     jobTasks: {
       keys: Object.fromEntries(
-        JOBS.filter((job) => job.model !== undefined).map(({ name }) => [name, 'value' as const]),
+        [
+          ...OLD_JOB_TASKS,
+          ...JOBS.filter((job) => job.model !== undefined).map(({ name }) => name),
+        ].map((name) => [name, 'value' as const]),
       ),
     },
     jobRights: 'own-reader',

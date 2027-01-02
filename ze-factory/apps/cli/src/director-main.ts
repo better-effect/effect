@@ -16,7 +16,7 @@ import { directorStart } from './director-start.ts';
 
 function director(runtime: MainRuntime): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-child')(async (ctx) => {
-    const parsed = parseFlags(argv.slice(2));
+    const parsed = parseFlags(argv.slice(2), { restart: restartOf(env) > 0 });
     if (parsed.kind !== 'ok' || isDirect(parsed.value))
       return ctx.fail(
         new ContributeExit({

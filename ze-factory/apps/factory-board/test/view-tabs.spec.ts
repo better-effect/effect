@@ -106,12 +106,7 @@ const CARD_LOST: RunnerCard = {
   rows: [],
 };
 
-const JOBS: readonly JobRow[] = [
-  { job: 'sweep' },
-  { job: 'watch' },
-  { job: 'polish' },
-  { job: 'heal' },
-];
+const JOBS: readonly JobRow[] = [{ job: 'polish' }, { job: 'heal' }];
 
 function pull(number: number, stage: string): PullRow {
   return {
@@ -270,7 +265,7 @@ const FINDINGS: readonly Finding[] = [
   FIRST_FINDING,
   finding('D-01', 'HIGH', 'vl-luna-5 holds #454 with a lease that ended 7 min ago · run 2 h 6 min'),
   finding('D-04', 'HIGH', '#2170 failed 2 times in 24 hours'),
-  finding('D-06', 'MEDIUM', 'nobody holds the job sweep and 4 slots work'),
+  finding('D-06', 'MEDIUM', 'nobody holds the job questions and 4 slots work'),
   finding('D-08', 'MEDIUM', '#1175 waits in code-review for 1 d 1 h and nobody holds it'),
   finding('D-11', 'LOW', '#3024 of #3610 has no stage'),
   finding('D-17', 'LOW', '3 comments are not read'),
@@ -404,7 +399,7 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     const lines = [
       group('D-01', 'HIGH', '2 slots hold an item with a lease that ended'),
       group('D-04', 'HIGH', '#2170 failed 2 times in 24 hours'),
-      group('D-06', 'MEDIUM', 'nobody holds the job sweep and 4 slots work'),
+      group('D-06', 'MEDIUM', 'nobody holds the job questions and 4 slots work'),
       group('D-08', 'MEDIUM', '#1175 waits in code-review for 1 d 1 h and nobody holds it'),
       group('D-11', 'LOW', '#3024 of #3610 has no stage'),
     ];
@@ -423,7 +418,7 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
       '<p class="runner"><a id="runner-viktoriialurie_unknown" href="#/runners/viktoriialurie_unknown">viktoriialurie / machine unknown</a> <span class="status no-start-line">NO START LINE</span> · slots 2 work · 1 idle · 1 expired</p>',
     );
     expect(html).toContain(
-      '<p class="line"><span class="label">JOBS</span> sweep nobody · watch nobody · polish nobody · heal nobody</p>',
+      '<p class="line"><span class="label">JOBS</span> polish nobody · heal nobody</p>',
     );
     expect(html).toContain(
       '<p class="line"><span class="label">OPEN PRS</span> 2: <a id="stage-merge" href="?contributor=valorkin&amp;stage=merge#/prs">merge 1</a> · <a id="stage-green" href="?contributor=valorkin&amp;stage=green#/prs">green 1</a></p>',
@@ -547,7 +542,7 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
   it('[FBT-08] Diagnostics shows one block for each rule in order: a group of one with its level, rule, sentence, evidence link and advice, a group of many with the group sentence, the advice once and a table of its findings with an evidence link for each; then the table of stages in order; and says no finding when it is empty (valid and exceptional)', () => {
     const html = renderDiagnostics(STATE, NOW);
     expect(html).toContain('<h2>FINDINGS (7)</h2>');
-    const todo = 'Look at the machine of the runner. The sweep releases the claim when it runs.';
+    const todo = 'Look at the machine of the runner. The next worker takes the item over.';
     expect(html).toContain(
       `<div class="finding"><p><span class="level level-high">HIGH</span> <span class="meta">D-01</span> 2 slots hold an item with a lease that ended</p><p class="meta">${todo}</p><div class="scroll"><table><thead><tr><th>finding</th><th>evidence</th></tr></thead><tbody><tr><td>vl-luna-2 holds #662 with a lease that ended 8 min ago · run 2 h 9 min</td><td><a id="finding-D-01-1" href="${urlOf(9, 662)}" target="_blank" rel="noopener noreferrer">evidence</a></td></tr><tr><td>vl-luna-5 holds #454 with a lease that ended 7 min ago · run 2 h 6 min</td><td><a id="finding-D-01-2" href="${urlOf(9, 662)}" target="_blank" rel="noopener noreferrer">evidence</a></td></tr></tbody></table></div></div>`,
     );

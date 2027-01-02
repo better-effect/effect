@@ -194,8 +194,8 @@ describe('otel-report', () => {
 
   it('[OTR-02] names the slot of a session from its brief', () => {
     expect(slotOf(BRIEF)).toBe('worker-13');
-    expect(slotOf('Read AGENTS.md again from the disk. Run a sweep.')).toBe('sweep');
-    expect(slotOf('Read AGENTS.md again from the disk. Watch the team.')).toBe('watch');
+    expect(slotOf('Read AGENTS.md again from the disk. Run a sweep.')).toBeUndefined();
+    expect(slotOf('Read AGENTS.md again from the disk. Watch the team.')).toBeUndefined();
     expect(slotOf('Polish the process from the traces.')).toBe('polish');
     expect(slotOf('Heal the process.')).toBe('heal');
     expect(slotOf('Job order a@20261218T100000Z, triage the backlog: read the file.')).toBe(

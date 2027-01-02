@@ -87,7 +87,7 @@ function flagAndFlowCases(): void {
         '--only',
         '12,13,14',
         '--jobs',
-        'sweep,heal',
+        'triage,heal',
         '--hc',
         'node stub.ts',
         '--base-ref',
@@ -112,7 +112,7 @@ function flagAndFlowCases(): void {
         anyReviewer: true,
         first: [12, 13],
         only: [12, 13, 14],
-        jobs: ['sweep', 'heal'],
+        jobs: ['triage', 'heal'],
         hostCommand: ['node', 'stub.ts'],
         baseRef: 'origin/issue-3562',
         pinnedBase: true,
@@ -180,7 +180,7 @@ function flagAndFlowCases(): void {
       [['--status', '--first', '12'], '--status takes no run flag: --first'],
       [['--status', '--only', '12'], '--status takes no run flag: --only'],
       [['--status', '--states', 'red'], '--status takes no run flag: --states'],
-      [['--status', '--jobs', 'sweep'], '--status takes no run flag: --jobs'],
+      [['--status', '--jobs', 'triage'], '--status takes no run flag: --jobs'],
       [['--status', '--space', 'a'], '--status takes no run flag: --space'],
       [['--status', '--base-ref', 'dev'], '--status takes no run flag: --base-ref'],
       [['--status', '--max-items', '2'], '--status takes no run flag: --max-items'],
@@ -232,7 +232,7 @@ function flagAndFlowCases(): void {
     for (const args of [
       ['--stop', 'later'],
       ['--jobs', 'clean'],
-      ['--jobs', 'sweep,sweep'],
+      ['--jobs', 'triage,triage'],
       ['--base-ref=-x'],
       ['--base-ref', 'a b'],
     ]) {
@@ -824,32 +824,32 @@ function configAndStartCases(): void {
     return undefined;
   });
 
-  it('[AD-CLI-20] --jobs sweep asks the job, saves it, prints its line and the warning, and the plan keeps the flag (valid)', async () => {
+  it('[AD-CLI-20] --jobs triage asks the job, saves it, prints its line and the warning, and the plan keeps the flag (valid)', async () => {
     const found = await started(
-      [...WITH_CONFIG, '--hc', 'node stub.ts', '--jobs', 'sweep'],
+      [...WITH_CONFIG, '--hc', 'node stub.ts', '--jobs', 'triage'],
       [...REPLIES, 'claude', '1', 'go'],
     );
     const end = endOf(found);
     if (end.kind !== 'go') return unreachable('expected go');
-    expect(end.plan.flags.jobs).toStrictEqual(['sweep']);
-    expect(end.plan.answer.jobs.map((line) => line.job)).toStrictEqual(['sweep']);
-    expect(found.prompter.asked).toContain('Harness for the sweep job (claude, codex):');
-    expect(found.prompter.said.some((line) => line.startsWith('Job sweep  claude'))).toBe(true);
+    expect(end.plan.flags.jobs).toStrictEqual(['triage']);
+    expect(end.plan.answer.jobs.map((line) => line.job)).toStrictEqual(['triage']);
+    expect(found.prompter.asked).toContain('Harness for the triage job (claude, codex):');
+    expect(found.prompter.said.some((line) => line.startsWith('Job triage  claude'))).toBe(true);
     expect(found.prompter.said.some((line) => line.startsWith('WARN a job session keeps gh'))).toBe(
       true,
     );
-    expect(found.prompter.said.some((line) => line.startsWith('Lease sweep'))).toBe(false);
+    expect(found.prompter.said.some((line) => line.startsWith('Lease triage'))).toBe(false);
     return undefined;
   });
 
-  it('[AD-CLI-21] a dry run with --jobs sweep reads the lease of the log and prints that the lease is free (valid)', async () => {
+  it('[AD-CLI-21] a dry run with --jobs triage reads the lease of the log and prints that the lease is free (valid)', async () => {
     const found = await started(
-      [...WITH_CONFIG, '--hc', 'node stub.ts', '--dry-run', '--jobs', 'sweep'],
+      [...WITH_CONFIG, '--hc', 'node stub.ts', '--dry-run', '--jobs', 'triage'],
       [...REPLIES, 'claude', '1'],
       { world: { sweepLog: 900 } },
     );
     expect(endOf(found).kind).toBe('go');
-    expect(found.prompter.said).toContain('Lease sweep: free; this machine takes it after go.');
+    expect(found.prompter.said).toContain('Lease triage: free; this machine takes it after go.');
     return undefined;
   });
 

@@ -321,24 +321,24 @@ describe('factory board findings: unit tests generated from this BDD description
     ]);
   });
 
-  it('[FND-11] D-06: a job sweep with no holder and one slot that works give one MEDIUM finding with no login (valid)', () => {
-    const jobs: readonly JobRow[] = [{ job: 'sweep' }, { job: 'watch' }];
+  it('[FND-11] D-06: a job questions with no holder and one slot that works give one MEDIUM finding with no login (valid)', () => {
+    const jobs: readonly JobRow[] = [{ job: 'questions' }, { job: 'sweep' }];
     const head = { ...HEAD, slotsWork: 1 };
     expect(of('D-06', input({ jobs, head }))).toStrictEqual([
       {
         rule: 'D-06',
         level: 'MEDIUM',
-        text: 'nobody holds the job sweep and 1 slot works',
+        text: 'nobody holds the job questions and 1 slot works',
         url: SWEEP_URL,
         at: NOW,
       },
     ]);
   });
 
-  it('[FND-12] D-06: no slot that works, a sweep with a holder give none, and a board with no sweep row and one slot that works gives one (invalid and exceptional)', () => {
-    const idle: readonly JobRow[] = [{ job: 'sweep' }];
+  it('[FND-12] D-06: no slot that works, a report job with a holder give none, and a board with no questions row and one slot that works gives one (invalid and exceptional)', () => {
+    const idle: readonly JobRow[] = [{ job: 'questions' }];
     expect(of('D-06', input({ jobs: idle }))).toStrictEqual([]);
-    const held: readonly JobRow[] = [{ job: 'sweep', holder: 'valorkin/mac/hd-sweep' }];
+    const held: readonly JobRow[] = [{ job: 'questions', holder: 'valorkin/mac/hd-questions' }];
     expect(of('D-06', input({ jobs: held, head: { ...HEAD, slotsWork: 2 } }))).toStrictEqual([]);
     expect(of('D-06', input({ jobs: [], head: { ...HEAD, slotsWork: 1 } }))).toHaveLength(1);
   });
@@ -582,12 +582,12 @@ describe('factory board findings: unit tests generated from this BDD description
 
   it('[FND-36] each of the 17 rules has one fixed sentence that says what to do, and D-01 has the sentence of the issue (valid)', () => {
     const todo: Readonly<Record<FindingRule, string>> = {
-      'D-01': 'Look at the machine of the runner. The sweep releases the claim when it runs.',
+      'D-01': 'Look at the machine of the runner. The next worker takes the item over.',
       'D-02': 'Start the runner again, or release the claim by hand.',
       'D-03': 'Look at the machine of the runner. Stop it with a stop line, or start it again.',
       'D-04': 'Read the TRACE markers of the issue and fix the cause before the next run.',
       'D-05': 'Read the newest markers of the run. Stop the run when it makes no progress.',
-      'D-06': 'Start a runner with a sweep slot, or run the sweep by hand.',
+      'D-06': 'Start a runner with the job questions: it writes the morning report.',
       'D-07': 'Fix the failed checks. The verdict stands for the reviewed head only.',
       'D-08': 'Start a runner for this stage, or take the item by hand.',
       'D-09': 'Answer the question of the issue.',
@@ -685,9 +685,9 @@ describe('factory board findings: unit tests generated from this BDD description
     expect(of('D-16', input({ runners: [old] })).map((item) => item.text)).toStrictEqual([
       'zed runs 1 slot with the old worker id',
     ]);
-    const jobs: readonly JobRow[] = [{ job: 'sweep' }];
+    const jobs: readonly JobRow[] = [{ job: 'questions' }];
     expect(
       of('D-06', input({ jobs, head: { ...HEAD, slotsWork: 2 } })).map((item) => item.text),
-    ).toStrictEqual(['nobody holds the job sweep and 2 slots work']);
+    ).toStrictEqual(['nobody holds the job questions and 2 slots work']);
   });
 });

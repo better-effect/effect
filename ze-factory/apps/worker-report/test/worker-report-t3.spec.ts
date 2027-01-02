@@ -211,13 +211,13 @@ describe('worker-report, the T3 data and the remaining verdicts', () => {
     ]);
     expect(linksOf(undefined)).toBeUndefined();
     const file = runFactsOf({
-      slots: [{ slot: 'sweep', threadID: 't9', pendingRequests: 2, runs: [] }],
+      slots: [{ slot: 'triage', threadID: 't9', pendingRequests: 2, runs: [] }],
       links: rows,
     });
-    expect(file.runs).toEqual([{ slot: 'sweep', threadID: 't9', pendingRequests: 2, runs: [] }]);
+    expect(file.runs).toEqual([{ slot: 'triage', threadID: 't9', pendingRequests: 2, runs: [] }]);
     expect(file.links).toHaveLength(2);
-    expect(runFactsOf([{ slot: 'sweep', runs: [] }])).toEqual({
-      runs: [{ slot: 'sweep', runs: [] }],
+    expect(runFactsOf([{ slot: 'triage', runs: [] }])).toEqual({
+      runs: [{ slot: 'triage', runs: [] }],
       links: undefined,
     });
     expect(linksQuery(NOW)).toContain("p.updated_at > '2026-12-12T10:00:00.000Z'");
@@ -263,10 +263,10 @@ describe('worker-report, the T3 data and the remaining verdicts', () => {
       ),
     ).toEqual([]);
     const row = diagnose(
-      facts({ sessions: [], runs: [slotRuns({ slot: 'sweep', runs: broken })] }),
+      facts({ sessions: [], runs: [slotRuns({ slot: 'triage', runs: broken })] }),
     )[0];
     expect(row?.verdicts).toEqual([{ kind: 'restart-loop' }]);
-    expect(row?.next).toBe('do not restart again; name the slot as stuck in the watch note');
+    expect(row?.next).toBe('do not restart again; name the slot as stuck to the owner');
   });
 
   it('[WRT-06] gives the queue wait of a run, and prints it in the detail of a row', () => {

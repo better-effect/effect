@@ -380,6 +380,7 @@ export interface Flags {
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;
   readonly jobs: readonly JobName[];
+  readonly unknownJobs?: readonly JobName[];
   readonly hostCommand: readonly string[] | undefined;
   readonly placement: string | undefined;
   readonly baseRef: string;

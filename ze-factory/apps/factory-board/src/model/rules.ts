@@ -28,7 +28,7 @@ const RULES: Readonly<Record<FindingRule, Rule>> = Object.freeze({
   'D-01': Object.freeze(
     rule(
       'HIGH',
-      'Look at the machine of the runner. The sweep releases the claim when it runs.',
+      'Look at the machine of the runner. The next worker takes the item over.',
       (items) => `${many(items)} slots hold an item with a lease that ended`,
     ),
   ),
@@ -64,8 +64,8 @@ const RULES: Readonly<Record<FindingRule, Rule>> = Object.freeze({
   'D-06': Object.freeze(
     rule(
       'MEDIUM',
-      'Start a runner with a sweep slot, or run the sweep by hand.',
-      () => 'nobody holds the job sweep and slots work',
+      `Start a runner with the job ${BOARD_CONFIG.reportJob}: it writes the morning report.`,
+      () => `nobody holds the job ${BOARD_CONFIG.reportJob} and slots work`,
     ),
   ),
   'D-07': Object.freeze(

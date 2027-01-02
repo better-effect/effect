@@ -9,11 +9,8 @@ import { questionsJob } from '@better-effect/zf-job-questions';
 import { triageJob } from '@better-effect/zf-job-triage';
 import { reviewLearningJob } from '@better-effect/zf-job-review-learning';
 import { polishJob } from '@better-effect/zf-job-polish';
-import { sweepJob, watchJob } from './model-only-jobs.ts';
 
 export const JOBS: readonly JobPlugin[] = Object.freeze([
-  sweepJob,
-  watchJob,
   polishJob,
   healJob,
   triageJob,

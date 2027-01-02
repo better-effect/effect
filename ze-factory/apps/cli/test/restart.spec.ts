@@ -99,7 +99,7 @@ describe('restart: unit tests generated from this BDD description: Given a runne
 
   it('[AD-RST-06] a dry run with jobs builds the lease tracker with the logins of the config and the own login (valid)', async () => {
     const found = await started(
-      [...STUB_RUN, '--dry-run', '--jobs', 'sweep'],
+      [...STUB_RUN, '--dry-run', '--jobs', 'triage'],
       [...REPLIES, 'claude', '1'],
       { world: { sweepLog: 900 } },
     );
@@ -131,7 +131,7 @@ describe('restart: unit tests generated from this BDD description: Given a runne
 
   it('[AD-RST-09] a restart with --jobs and no saved job line, and an answer that is not JSON, fail with the fix and ask nothing (exceptional)', async () => {
     const { files } = await firstStart();
-    const noJobs = await started([...STUB_RUN, '--jobs', 'sweep'], [], { files, restart: 1 });
+    const noJobs = await started([...STUB_RUN, '--jobs', 'triage'], [], { files, restart: 1 });
     expect(failureOf(noJobs).check).toBe('answer');
     expect(noJobs.prompter.asked).toStrictEqual([]);
     const broken = fakeFiles({ texts: textsOf(), answer: 'not json' });

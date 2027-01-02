@@ -241,7 +241,7 @@ describe('factory board totals, jobs and events: unit tests generated from this 
     expect(totalsOf([])).toStrictEqual({ rows: [], byModel: [], stops: [] });
   });
 
-  it('[FBM-17] each job shows the newest live lease as its holder with model, vendor, lease and run, a job with no live lease shows no holder and the lease of its newest lease, a lease line that is not valid is ignored, and the rows keep the order sweep, watch, polish, heal, triage, main-care, pr-care, close-finished, questions, review-learning (valid, invalid and exceptional)', () => {
+  it('[FBM-17] each job shows the newest live lease as its holder with model, vendor, lease and run, a job with no live lease shows no holder and the lease of its newest lease, a lease line that is not valid is ignored, and the rows keep the order polish, heal, triage, main-care, pr-care, close-finished, questions, review-learning (valid, invalid and exceptional)', () => {
     const rows = jobsOf([
       lease(1, 'sweep', 'a/mac/hd-sweep', '2026-12-21T19:30:00Z', '2026-12-21T18:00:00Z'),
       lease(
@@ -261,16 +261,6 @@ describe('factory board totals, jobs and events: unit tests generated from this 
       comment(8, SWEEP_LOG, 'valorkin', 'a plain comment on the sweep log', '2026-12-21T18:40:00Z'),
     ]);
     expect(rows).toStrictEqual([
-      {
-        job: 'sweep',
-        holder: 'valorkin/mac/hd-sweep',
-        model: 'claude-opus-5-5',
-        vendor: 'anthropic',
-        leaseUntil: '2026-12-21T19:13:03Z',
-        run: 'valorkin/mac/hd-sweep@20261221T184500Z',
-        url: urlOf(2, SWEEP_LOG),
-      },
-      { job: 'watch' },
       { job: 'polish', lastLease: '2026-12-21T14:00:00Z', url: urlOf(5, SWEEP_LOG) },
       {
         job: 'heal',
@@ -293,10 +283,17 @@ describe('factory board totals, jobs and events: unit tests generated from this 
       { job: 'close-finished' },
       { job: 'questions' },
       { job: 'review-learning' },
+      {
+        job: 'sweep',
+        holder: 'valorkin/mac/hd-sweep',
+        model: 'claude-opus-5-5',
+        vendor: 'anthropic',
+        leaseUntil: '2026-12-21T19:13:03Z',
+        run: 'valorkin/mac/hd-sweep@20261221T184500Z',
+        url: urlOf(2, SWEEP_LOG),
+      },
     ]);
     expect(jobsOf([]).map((row) => row.job)).toStrictEqual([
-      'sweep',
-      'watch',
       'polish',
       'heal',
       'triage',
@@ -310,17 +307,17 @@ describe('factory board totals, jobs and events: unit tests generated from this 
 
   it('[FBM-33] a job row carries the url of the comment of its live lease, else the url of the comment of its newest lease, and no url when the job has no lease, and a lease that is not valid gives no url (valid and invalid)', () => {
     const live = jobsOf([
-      lease(31, 'sweep', 'a/mac/hd-sweep', '2026-12-21T19:30:00Z', '2026-12-21T18:00:00Z'),
-      lease(32, 'sweep', 'b/mac/hd-sweep', '2026-12-21T19:40:00Z', '2026-12-21T18:30:00Z'),
-      lease(33, 'sweep', 'c/mac/hd-sweep', '2026-12-21T18:00:00Z', '2026-12-21T18:50:00Z'),
+      lease(31, 'polish', 'a/mac/hd-polish', '2026-12-21T19:30:00Z', '2026-12-21T18:00:00Z'),
+      lease(32, 'polish', 'b/mac/hd-polish', '2026-12-21T19:40:00Z', '2026-12-21T18:30:00Z'),
+      lease(33, 'polish', 'c/mac/hd-polish', '2026-12-21T18:00:00Z', '2026-12-21T18:50:00Z'),
     ]);
     expect(live.at(0)?.url).toBe(urlOf(32, SWEEP_LOG));
     const past = jobsOf([
-      lease(34, 'watch', 'a/mac/hd-watch', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
-      lease(35, 'watch', 'b/mac/hd-watch', '2026-12-21T12:00:00Z', '2026-12-21T11:00:00Z'),
+      lease(34, 'heal', 'a/mac/hd-heal', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
+      lease(35, 'heal', 'b/mac/hd-heal', '2026-12-21T12:00:00Z', '2026-12-21T11:00:00Z'),
     ]);
     expect(past.at(1)).toStrictEqual({
-      job: 'watch',
+      job: 'heal',
       lastLease: '2026-12-21T12:00:00Z',
       url: urlOf(35, SWEEP_LOG),
     });
@@ -333,13 +330,13 @@ describe('factory board totals, jobs and events: unit tests generated from this 
 
   it('[FBM-41] a job outside the list of the board gets a row while its lease is live and none after its end (valid, invalid)', () => {
     const live = jobsOf([
-      lease(40, 'later-job', 'a/mac/hd-later-job', '2026-12-21T19:30:00Z', '2026-12-21T18:50:00Z'),
+      lease(40, 'sweep', 'a/mac/hd-sweep', '2026-12-21T19:30:00Z', '2026-12-21T18:50:00Z'),
     ]);
-    expect(live.at(-1)).toMatchObject({ job: 'later-job', holder: 'a/mac/hd-later-job' });
+    expect(live.at(-1)).toMatchObject({ job: 'sweep', holder: 'a/mac/hd-sweep' });
     const ended = jobsOf([
-      lease(41, 'later-job', 'a/mac/hd-later-job', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
+      lease(41, 'sweep', 'a/mac/hd-sweep', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
     ]);
-    expect(ended).toHaveLength(10);
+    expect(ended).toHaveLength(8);
   });
 
   it('[FBM-18] the events list CLAIM at its first write only, RELEASED, TRACE, START and END of the last 24 hours with their fields, newest creation time first, and leave out an event older than 24 hours (valid and exceptional)', () => {

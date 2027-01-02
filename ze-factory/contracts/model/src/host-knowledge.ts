@@ -22,8 +22,6 @@ export interface Limits {
   readonly silentRun: number;
   readonly activeRun: number;
   readonly breaker: number;
-  readonly sweep: number;
-  readonly watch: number;
   readonly heal: number;
   readonly polish: number;
   readonly triage: number;

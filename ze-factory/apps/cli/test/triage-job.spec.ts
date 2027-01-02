@@ -16,20 +16,14 @@ function withoutTriage(): string {
   return JSON.stringify({ ...sampleConfig(), jobTasks: kept });
 }
 
-describe('triage job in the cli: unit tests generated from this BDD description: Given the flag --jobs, the usage text and the config file of the runner, When the start reads them, Then the name triage is a job like sweep, watch, polish and heal, each of the five names parses once and in any order, an unknown or repeated name is a usage error that lists the five names, the usage text names the triage, the config needs the path of the task of the triage, and the config of the repository points the triage to a task file that exists', () => {
-  it('[TRJ-01] --jobs accepts triage alone, in a list of the five jobs, and in any order (valid)', () => {
+describe('triage job in the cli: unit tests generated from this BDD description: Given the flag --jobs, the usage text and the config file of the runner, When the start reads them, Then the name triage is a registered job, each of the names parses once and in any order, an unknown or repeated name is a usage error that lists the registered names, the usage text names the triage, the config needs the path of the task of the triage, and the config of the repository points the triage to a task file that exists', () => {
+  it('[TRJ-01] --jobs accepts triage alone, in a list of the registered jobs, and in any order (valid)', () => {
     const alone = parseFlags(['--jobs', 'triage']);
     expect(alone.kind === 'ok' ? alone.value.jobs : undefined).toStrictEqual(['triage']);
-    const all = parseFlags(['--jobs', 'sweep,watch,polish,heal,triage']);
-    expect(all.kind === 'ok' ? all.value.jobs : undefined).toStrictEqual([
-      'sweep',
-      'watch',
-      'polish',
-      'heal',
-      'triage',
-    ]);
-    const order = parseFlags(['--jobs', 'triage,sweep']);
-    expect(order.kind === 'ok' ? order.value.jobs : undefined).toStrictEqual(['triage', 'sweep']);
+    const all = parseFlags(['--jobs', JOB_NAMES.join(',')]);
+    expect(all.kind === 'ok' ? all.value.jobs : undefined).toStrictEqual(JOB_NAMES);
+    const order = parseFlags(['--jobs', 'triage,heal']);
+    expect(order.kind === 'ok' ? order.value.jobs : undefined).toStrictEqual(['triage', 'heal']);
   });
 
   it('[TRJ-02] --jobs refuses a repeated triage and a name that is no job, and the message lists triage (invalid)', () => {
@@ -80,5 +74,22 @@ describe('triage job in the cli: unit tests generated from this BDD description:
         /^(?:ai-sdlc|ze-factory\/jobs\/[\w-]+\/docs)\//u,
       );
     }
+  });
+
+  it('[TRJ-07] only a restart tolerates a retired job in either position', () => {
+    for (const names of ['sweep,triage', 'triage,sweep', 'sweep']) {
+      const fresh = parseFlags(['--jobs', names]);
+      expect(fresh.kind === 'failure' ? fresh.error.message : '').toContain(JOB_NAMES.join(', '));
+      expect(parseFlags(['--jobs', names], { restart: true })).toMatchObject({
+        kind: 'ok',
+        value: { jobs: names === 'sweep' ? [] : ['triage'], unknownJobs: ['sweep'] },
+      });
+    }
+  });
+  it('[TRJ-08] even on a restart every name must be well formed and unique', () => {
+    for (const names of ['Sweep', 'worker', 'triage,,sweep', 'triage,triage', 'sweep,sweep', '']) {
+      expect(parseFlags(['--jobs', names], { restart: true }).kind, names).toBe('failure');
+    }
+    expect(parseFlags(['--status', '--jobs', 'sweep'], { restart: true }).kind).toBe('failure');
   });
 });

@@ -179,10 +179,10 @@ function missingPrices(input: FindingInput): readonly Finding[] {
   );
 }
 
-function sweepHolder(input: FindingInput): readonly Finding[] {
-  const sweep = input.jobs.find((job) => job.job === 'sweep');
-  if (sweep?.holder !== undefined || input.head.slotsWork < 1) return [];
-  const text = `nobody holds the job sweep and ${counted(input.head.slotsWork, 'slot')} ${input.head.slotsWork === 1 ? 'works' : 'work'}`;
+function reportHolder(input: FindingInput): readonly Finding[] {
+  const report = input.jobs.find((job) => job.job === BOARD_CONFIG.reportJob);
+  if (report?.holder !== undefined || input.head.slotsWork < 1) return [];
+  const text = `nobody holds the job ${BOARD_CONFIG.reportJob} and ${counted(input.head.slotsWork, 'slot')} ${input.head.slotsWork === 1 ? 'works' : 'work'}`;
   return [made('D-06', { text, url: issueURL(BOARD_CONFIG.sweepLog), at: input.now })];
 }
 
@@ -268,7 +268,7 @@ const CHECKS: readonly Check[] = Object.freeze([
   slotChecks,
   noStopLine,
   repeatedFailures,
-  sweepHolder,
+  reportHolder,
   pullChecks,
   offPath,
   missingPrices,

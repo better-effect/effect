@@ -106,7 +106,7 @@ const SCENE: readonly BoardComment[] = [
     103,
     SWEEP_LOG,
     'valorkin',
-    'JOB LEASE job=sweep holder=valorkin/mac/hd-sweep model=claude-opus-5-5 vendor=anthropic lease-until=2026-12-21T19:13:03Z run=valorkin/mac/hd-sweep@20261221T184500Z',
+    'JOB LEASE job=questions holder=valorkin/mac/hd-questions model=claude-opus-5-5 vendor=anthropic lease-until=2026-12-21T19:13:03Z run=valorkin/mac/hd-sweep@20261221T184500Z',
     '2026-12-21T18:45:00Z',
   ),
   comment(
@@ -149,15 +149,13 @@ describe('factory board state and filter: unit tests generated from this BDD des
       ['viktoriialurie', 'NO START LINE'],
     ]);
     expect(state.jobs.map((row) => row.holder)).toStrictEqual([
-      'valorkin/mac/hd-sweep',
       undefined,
       undefined,
       undefined,
       undefined,
       undefined,
       undefined,
-      undefined,
-      undefined,
+      'valorkin/mac/hd-questions',
       undefined,
     ]);
     expect(state.pulls.map((row) => row.number)).toStrictEqual([1, 2, 3]);
@@ -219,8 +217,6 @@ describe('factory board state and filter: unit tests generated from this BDD des
     expect(state.head.firstSkippedURL).toBe(urlOf(3, 6));
     expect(state.runners).toStrictEqual([]);
     expect(state.jobs.map((row) => row.holder)).toStrictEqual([
-      undefined,
-      undefined,
       undefined,
       undefined,
       undefined,
