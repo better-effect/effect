@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { op } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
@@ -10,6 +10,7 @@ import { ROOT_AIRLOCKS } from '../init/placement.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
 import { detectPresets, mergedLevels, mergedOptions } from './presets.ts';
+import { unreadableLinkOf } from './unreadable-links.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 const NAMESPACE = '@better-effect';
@@ -129,12 +130,21 @@ function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string):
   return { rule: ruleId, file, line: message.line, message: message.message };
 }
 
+interface LinterSetup {
+  readonly cwd: string;
+  readonly fix: boolean;
+  readonly scoped: boolean;
+  readonly presets: readonly CheckPreset[];
+  readonly library?: LintLibrary | undefined;
+}
+
+function literalPattern(file: string): string {
+  return file.replaceAll(/[!#()*+?@[\\\]{|}]/gu, String.raw`\$&`);
+}
+
 async function sourceLinter(
-  cwd: string,
-  fix: boolean,
-  scoped: boolean,
-  presets: readonly CheckPreset[],
-  library?: LintLibrary,
+  { cwd, fix, scoped, presets, library }: LinterSetup,
+  links: readonly CheckFinding[],
 ): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
   const rules = sourceRules(plugin, presets, library);
@@ -142,9 +152,9 @@ async function sourceLinter(
     cwd,
     overrideConfigFile: true,
     fix,
-    errorOnUnmatchedPattern: !scoped,
+    errorOnUnmatchedPattern: !scoped && links.length === 0,
     overrideConfig: [
-      { ignores: [...IGNORED] },
+      { ignores: [...IGNORED, ...links.map(({ file }) => literalPattern(file))] },
       { linterOptions: { reportUnusedDisableDirectives: 'off' } },
       {
         files: [SOURCE_GLOB],
@@ -181,6 +191,33 @@ function readingOnce(ports: Ports): Ports {
   };
 }
 
+interface ReadableLint {
+  readonly eslint: ESLint;
+  readonly results: readonly ESLint.LintResult[];
+  readonly links: readonly CheckFinding[];
+}
+
+const lintReadable = (
+  setup: LinterSetup,
+  ports: Ports,
+  inputs: readonly string[],
+): Op<ReadableLint> =>
+  op('lintReadable')(async (ctx): Promise<ReadableLint> => {
+    const links: CheckFinding[] = [];
+    for (;;) {
+      const eslint = await sourceLinter(setup, links);
+      const linted = await ctx.use(
+        settle(op('lintFiles')(async () => eslint.lintFiles([...inputs]))),
+      );
+      if (linted.kind === 'aborted') return panic(linted.reason);
+      if (linted.kind === 'ok') return { eslint, results: linted.value, links };
+      const cause = causeOf(linted);
+      const link = await unreadableLinkOf(setup.cwd, ports, cause);
+      if (link === undefined || links.some(({ file }) => file === link.file)) return panic(cause);
+      links.push(link);
+    }
+  });
+
 export const lintFixes = (
   cwd: string,
   uncached: Ports,
@@ -189,9 +226,9 @@ export const lintFixes = (
   op('lintFixes')(async (ctx): Promise<ReadonlyMap<string, LintFix>> => {
     const ports = readingOnce(uncached);
     const { presets } = await ctx.use(detectPresets(cwd, ports, scope));
-    const eslint = await sourceLinter(cwd, true, scope.length > 0, presets);
     const inputs = scope.length === 0 ? [resolve(cwd)] : scope.map((entry) => resolve(cwd, entry));
-    const results = await eslint.lintFiles(inputs);
+    const setup: LinterSetup = { cwd, fix: true, scoped: scope.length > 0, presets };
+    const { eslint, results } = await ctx.use(lintReadable(setup, ports, inputs));
     const candidates = results
       .filter((result) => result.output !== undefined)
       .map((result) => result.filePath)
@@ -207,15 +244,13 @@ export const lintFixes = (
     return fixes;
   });
 
-export async function lintSources(
+async function lintOutcomeOf(
   cwd: string,
   presets: readonly CheckPreset[],
-  library?: LintLibrary,
+  { results, links }: ReadableLint,
 ): Promise<LintOutcome> {
-  const eslint = await sourceLinter(cwd, false, false, presets, library);
   const linted = await lintedRules(presets);
-  const results = await eslint.lintFiles([resolve(cwd)]);
-  const findings: CheckFinding[] = [];
+  const findings: CheckFinding[] = [...links];
   const warnings: CheckFinding[] = [];
   const withEffect = new Set<string>();
   for (const result of results) {
@@ -233,3 +268,15 @@ export async function lintSources(
   }
   return { findings, warnings, files: results.length, filesWithEffect: withEffect.size };
 }
+
+export const lintSources = (
+  cwd: string,
+  ports: Ports,
+  presets: readonly CheckPreset[],
+  library?: LintLibrary,
+): Op<LintOutcome> =>
+  op('lintSources')(async (ctx): Promise<LintOutcome> => {
+    const setup: LinterSetup = { cwd, fix: false, scoped: false, presets, library };
+    const linted = await ctx.use(lintReadable(setup, ports, [resolve(cwd)]));
+    return lintOutcomeOf(cwd, presets, linted);
+  });
