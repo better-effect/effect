@@ -27,6 +27,7 @@ export function importRemoval(
 interface ListCut {
   readonly start: number;
   readonly end: number;
+  readonly lead: '' | ' ';
 }
 
 function listCutOf(
@@ -57,7 +58,7 @@ function defaultListCut(
 ): ListCut | undefined {
   const brace = sourceCode.getTokenBefore(asNode(namedSpecifier));
   return brace?.value === '{'
-    ? { start: rangeOf(defaultSpecifier)[0], end: brace.range[0] }
+    ? { start: rangeOf(defaultSpecifier)[0], end: brace.range[0], lead: '' }
     : undefined;
 }
 
@@ -70,12 +71,12 @@ function namedListCut(
   if (source === undefined) return undefined;
   const from = sourceCode.getTokenBefore(asNode(source));
   return from?.value === 'from'
-    ? { start: rangeOf(defaultSpecifier)[1], end: from.range[0] }
+    ? { start: rangeOf(defaultSpecifier)[1], end: from.range[0], lead: ' ' }
     : undefined;
 }
 
 function importGap(sourceCode: SourceCode, declaration: NodeRecord, cut: ListCut): string {
-  let gap = ' ';
+  let gap: string = cut.lead;
   const comments = sourceCode
     .getCommentsInside(asNode(declaration))
     .filter((comment) => cut.start <= comment.range[0] && comment.range[1] <= cut.end);
