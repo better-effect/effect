@@ -1,5 +1,7 @@
-import { handoff, evidenceLines } from './trials.ts';
-import { inspectTargets, targetCounts } from './targets.ts';
+import { handoff } from './trials.ts';
+import { publish, canPublish } from './records.ts';
+import { settle, sealedWindow } from './settle.ts';
+import { inspectTargets, targetCounts, withKnownTargets } from './targets.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
@@ -9,11 +11,8 @@ import type {
   JobPlugin,
   PassPlan,
 } from '@better-effect/zf-job-contract';
-import { sayOnce } from '@better-effect/zf-job-contract';
-import {
-  learningWindowOf as windowOf,
-  learningReported as reported,
-} from '@better-effect/zf-process-rules';
+import { learningRecords, sayOnce } from '@better-effect/zf-job-contract';
+import { learningWindowOf as windowOf } from '@better-effect/zf-process-rules';
 import type { TrackerComment } from '@better-effect/zf-model';
 import type { Evidence } from './history.ts';
 import type { Selection } from './archives.ts';
@@ -60,15 +59,21 @@ function readInputs(ports: JobPassPorts, pass: JobPass, scan: Scan): Op<Inputs, 
       };
       return ctx.use(readInputs(ports, pass, { ...scan, window: availableWindow }));
     }
-    return { window, changedRows, ...targets, ...archives };
+    return {
+      window,
+      changedRows,
+      ...withKnownTargets(targets, archives.recovered, window.targets, ports.setup.repository),
+      ...archives,
+    };
   });
 }
-function canPublish(pass: JobPass): Op<boolean> {
-  return op('learning-still-held')(
-    async (ctx) => pass.mayGoOn() && (!pass.stillHeld || (await ctx.use(pass.stillHeld()))),
-  );
+function orderLineOf(orders: Selection['orders']): string {
+  const keys = orderKeys(orders);
+  return keys.length === 0 ? 'Orders -' : `Orders ${keys.join(' ')}`;
 }
-
+function discoveries(recovered: readonly Evidence[]): readonly string[] {
+  return recovered.length > 0 ? ['Recovered orders'] : [];
+}
 function learn(
   ports: JobPassPorts,
   pass: JobPass,
@@ -78,8 +83,12 @@ function learn(
   return op<{ errors: JobFault }>('learning-read')(async (ctx) => {
     const { tracker } = ports;
     const { tracking } = options;
-    const notes = await ctx.use(tracker.comments(tracking));
+    const notes = learningRecords(await ctx.use(tracker.comments(tracking)));
     const prior = windowOf(notes, revision, options.since, pass.startedAt);
+    const completed = await ctx.use(
+      settle(ports, pass, { notes, ids: prior.pendingIds, tracking }),
+    );
+    if (completed !== undefined) return quiet(completed);
     if (Date.parse(prior.until) <= Date.parse(prior.since)) return quiet(coverage([]));
     const changed = await ctx.use(tracker.changedComments(isoOf(Date.parse(prior.since) - 1000)));
     const { window, changedRows, orders, recovered, inspected, stamps } = await ctx.use(
@@ -93,21 +102,18 @@ function learn(
     const header = `LEARNING WINDOW ${revision} ${since} ${until} ${key}`;
     const touched = [...new Set(rows.flatMap((r) => [r.source, ...r.targets]))];
     const summary = targetCounts(rows, inspected);
-    if (!(await ctx.use(canPublish(pass)))) return quiet('Lease ended before publication');
-
-    await ctx.use(
-      sayOnce(ports, {
-        item: tracking,
-        firstLine: header,
-        lines: [
-          summary,
-          discoveryLine(rows),
-          ...(recovered.length > 0 ? ['Recovered orders'] : []),
-          `Threads ${touched.join(' ')}`,
-          `Targets ${stamps.join(' ')}`,
-        ],
-      }),
-    );
+    const orderLine = orderLineOf(orders);
+    const windowLines = sealedWindow([
+      header,
+      summary,
+      discoveryLine(rows),
+      ...discoveries(recovered),
+      `Threads ${touched.join(' ')}`,
+      `Targets ${stamps.join(' ')}`,
+      orderLine,
+    ]);
+    if (!(await ctx.use(publish(ports, pass, tracking, windowLines))))
+      return quiet('Window publication interrupted');
     if (!pass.mayGoOn()) return quiet('Lease ended after collecting evidence');
     if (empty)
       await ctx.use(
@@ -120,7 +126,7 @@ function learn(
         }),
       );
 
-    const fresh = await ctx.use(tracker.comments(tracking));
+    const fresh = learningRecords(await ctx.use(tracker.comments(tracking)));
     if (!(await ctx.use(canPublish(pass)))) return quiet('Lease ended before handoff');
     const data = {
       notes: fresh,
@@ -135,23 +141,12 @@ function learn(
         ...previousDiscoveries(window.earliest),
       ],
     };
-    const report = reported(fresh, header, key);
-    if (report === undefined)
-      return ctx.use(
-        handoff(ports, pass, data, { since, until, summary, rows, targets: inspected }),
-      );
-    await ctx.use(
-      sayOnce(ports, {
-        item: tracking,
-        firstLine: `LEARNING COVERAGE ${revision} ${since} ${until} ${key} report=${String(report)}`,
-        lines: [
-          summary,
-          `Orders ${orderKeys(orders).join(' ')}`,
-          ...evidenceLines(data, ports.comparison, report),
-        ],
-      }),
+    const updated = windowOf(fresh, revision, options.since, pass.startedAt);
+    const result = await ctx.use(
+      settle(ports, pass, { notes: fresh, ids: updated.pendingIds, tracking }),
     );
-    return quiet(summary);
+    if (result !== undefined) return quiet(result);
+    return ctx.use(handoff(ports, pass, data, { since, until, summary, rows, targets: inspected }));
   });
 }
 function prepare(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {

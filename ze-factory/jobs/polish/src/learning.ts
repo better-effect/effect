@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { learningPromptRevision, learningSettings } from '@better-effect/zf-job-contract';
+import {
+  learningRecords,
+  learningPromptRevision,
+  learningSettings,
+} from '@better-effect/zf-job-contract';
 import type { JobFault, JobInput, JobPassPorts } from '@better-effect/zf-job-contract';
 import { attempt } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
@@ -54,11 +58,12 @@ function needsPolish(
   );
 }
 export function recommendations(
-  notes: readonly TrackerComment[],
+  comments: readonly TrackerComment[],
   revision: string,
   since: string,
   now: number,
 ): readonly JobInput[] {
+  const notes = learningRecords(comments);
   const { reports } = learningWindowOf(notes, revision, since, now);
   const inputs: JobInput[] = [];
   for (const [key, id] of reports) {

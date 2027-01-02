@@ -91,6 +91,21 @@ export function inspectTargets(
     return describe(stamps, prior, repository);
   });
 }
+export function withKnownTargets(
+  changes: TargetChanges,
+  recovered: readonly Evidence[],
+  prior: ReadonlyMap<number, string>,
+  repository: string,
+): TargetChanges {
+  const known = new Set(changes.inspected.map((t) => t.number));
+  const restored: string[] = [];
+  for (const n of new Set(recovered.flatMap((r) => r.targets))) {
+    const stored = prior.get(n);
+    if (stored !== undefined && !known.has(n)) restored.push(stored);
+  }
+  const { inspected } = describe(restored, prior, repository);
+  return { inspected: [...changes.inspected, ...inspected], stamps: changes.stamps };
+}
 export function targetCounts(rows: readonly Evidence[], states: readonly Target[]): string {
   const refs = new Set([...rows.flatMap((r) => r.targets), ...states.map((s) => s.number)]);
   const issues = states.filter((s) => s.kind === 'Issue').length;

@@ -19,6 +19,7 @@ interface Started {
 }
 function marker(c: TrackerComment, revision: string, since: string) {
   const parts = c.body.split(/\r?\n/u);
+  if (parts[1]?.startsWith('Parts ')) return undefined;
   const fields =
     /^LEARNING (COVERAGE|WINDOW) ([a-f0-9]{64}) (\S+) (\S+) ([a-f0-9]{64})(?: report=([1-9]\d*))?$/u.exec(
       parts[0] ?? '',
@@ -100,6 +101,7 @@ export function windowOf(
   start: string,
   now: number,
 ): Window & {
+  readonly pendingIds: ReadonlySet<number>;
   readonly coveredOrders: ReadonlySet<string>;
   readonly awaitingArchives: boolean;
   readonly earliest: ReadonlyMap<number, number>;
@@ -135,6 +137,7 @@ export function windowOf(
     threads,
     earliest,
     coveredOrders,
+    pendingIds: new Set([...pending.values()].map((v) => v.id)),
     targets,
     reports,
     ...pendingState(pending, now),

@@ -1,3 +1,4 @@
+import { learningRecords, learningRecord } from '@better-effect/zf-job-contract';
 import { ok } from '@better-effect/kernel';
 import { jobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import type { InitialOrder } from '@better-effect/zf-job-contract';
@@ -27,12 +28,12 @@ const order: InitialOrder = {
   fingerprint: 'b'.repeat(64),
 };
 const done = { value: { kind: 'done' } };
-function rig() {
+function rig(filing = false) {
   const { ports, pass, tracker, clock } = jobPortsKit({
     job: 'review-learning',
     options: { since: isoOf(SAMPLE_TIME - 60000), tracking: 5, prompts: ['self.md'] },
     issues: [sampleIssue({ number: 5 })],
-    comments: { 3: [finding] },
+    comments: { 3: [filing ? { ...finding, body: 'Follow-up filed: #17' } : finding] },
   });
   const git = fakeGit({
     files: {
@@ -41,12 +42,27 @@ function rig() {
     },
   });
   const notes = () => tracker.commentsOf(5);
+  const changes = {
+    itemsSince: () => async () => Promise.resolve(ok({ rows: [], whole: true })),
+    newestEvents: () => async () => Promise.resolve(ok({ ids: [], edges: [] })),
+    threadStates: (ids: readonly number[]) => async () =>
+      Promise.resolve(
+        ok(
+          ids.map((number) => ({
+            number,
+            kind: 'Issue' as const,
+            state: 'CLOSED' as const,
+            updatedAt: finding.updatedAt,
+          })),
+        ),
+      ),
+  };
   const review = async (archive: readonly InitialOrder[], active = true, held = true) => {
     await clock.advance(1000);
     const initialOrders = (threads: ReadonlySet<number>) => async () =>
       Promise.resolve(ok(archive.filter((o) => threads.has(o.issue) || threads.has(o.pull ?? 0))));
     return reviewLearningJob.prepare(
-      { ...ports, git, initialOrders },
+      { ...ports, git, initialOrders, tracker: { ...tracker, changes } },
       {
         ...pass,
         startedAt: clock.now(),
@@ -176,5 +192,90 @@ describe('durable archive link recovery', () => {
     expect(line.length).toBeLessThan(65536);
     expect(await review(many.slice(50))).toMatchObject(done);
     expect(notes()).toHaveLength(3);
+  });
+});
+
+describe('durable replay manifests', () => {
+  it('finalizes the reported inventory even when the next host has only a subset', async () => {
+    const { review, settle, notes } = rig();
+    const all = [order, { ...order, runId: 'second' }];
+    expect(await review(all)).toMatchObject({ value: { kind: 'ask-model' } });
+    await settle([order]);
+    expect(await review(all)).toMatchObject(done);
+    expect(notes()).toHaveLength(3);
+  });
+  it('settles an interrupted late report without asking another host to repeat it', async () => {
+    const { review, settle, notes } = rig();
+    await review([]);
+    await settle([]);
+    const all = [order, { ...order, runId: 'second' }];
+    await review(all);
+    await settle([order]);
+    expect(await review(all)).toMatchObject(done);
+    expect(notes()).toHaveLength(6);
+  });
+  it('includes the known target of a late filing without claiming a new change', async () => {
+    const { review, settle } = rig(true);
+    await review([]);
+    await settle([]);
+    const late = await review([order]);
+    expect(late).toMatchObject({
+      value: {
+        kind: 'ask-model',
+        inputs: [{ value: { targets: [{ number: 17, previous: 'CLOSED', state: 'CLOSED' }] } }],
+      },
+    });
+    expect(JSON.stringify(late)).toContain(
+      '1 confirmed issue targets, 0 pull references, 0 unresolved, 0 target changes',
+    );
+    expect(await review([order])).toEqual(late);
+    await settle([order]);
+    expect(await review([order])).toMatchObject(done);
+  });
+  it('splits a receipt larger than one comment before advancing coverage', async () => {
+    const { review, settle, notes } = rig();
+    const all = Array.from({ length: 1009 }, (_, i) => ({ ...order, runId: String(i) }));
+    await review(all);
+    await settle(all);
+    expect(Math.max(...notes().map((n) => n.body.length))).toBeLessThan(65536);
+    expect(await review(all)).toMatchObject(done);
+  });
+});
+
+describe('paged learning records', () => {
+  it('repairs a lost page acknowledgement without repeating the model or duplicating the page', async () => {
+    const { review, tracker, notes } = rig();
+    const all = Array.from({ length: 1009 }, (_, i) => ({ ...order, runId: String(i) }));
+    await review(all);
+    const window = notes().at(-1)?.body.split('\n')[0] ?? '';
+    const key = window.split(' ').at(-1) ?? '';
+    await tracker.postComment(5, `LEARNING REPORT ${key}\nEvidence: reviewed`)({});
+    tracker.failNext('postComment', 'outage', { applied: true });
+    const failed = await review([]);
+    expect(failed.kind).not.toBe('ok');
+    expect(notes().at(-1)?.body).toMatch(/^LEARNING PART /u);
+    expect(notes().some((n) => n.body.startsWith('LEARNING COVERAGE '))).toBe(false);
+    const count = notes().length;
+    expect(await review([], true, false)).toMatchObject(done);
+    expect(notes()).toHaveLength(count);
+    expect(await review([])).toMatchObject(done);
+    expect(notes()).toHaveLength(count + 2);
+    expect(await review(all)).toMatchObject(done);
+    expect(learningRecords(notes())).toHaveLength(3);
+  });
+  it('requires all trusted pages before reading oversized targets or comparisons', () => {
+    for (const kind of ['WINDOW', 'COVERAGE', 'LINKS']) {
+      const record = `LEARNING ${kind} value\n${'🐣'.repeat(70000)}`;
+      const parts = learningRecord(record).map((body, i) => ({ ...finding, id: i + 1, body }));
+      expect(Math.max(...parts.map((p) => p.body.length))).toBeLessThan(65536);
+      expect(learningRecords(parts.toReversed()).map((n) => n.body)).toEqual([record]);
+      expect(learningRecords(parts.slice(1))).toEqual([]);
+      expect(
+        learningRecords(parts.map((n) => (n.id === 2 ? { ...n, trusted: false } : n))),
+      ).toEqual([]);
+      expect(
+        learningRecords(parts.map((n) => (n.id === 1 ? { ...n, body: `${n.body}edited` } : n))),
+      ).toEqual([]);
+    }
   });
 });
