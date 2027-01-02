@@ -1,8 +1,14 @@
-import { notImplemented } from '@better-effect/kernel';
-import { isArray, isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import { AUTO_SIZE } from '@better-effect/zf-model';
-import type { HarnessID } from '@better-effect/zf-model';
-import type { PoolSize } from '@better-effect/zf-model';
+import { settleSync } from '@better-effect/kernel';
+import {
+  isArray,
+  isBoolean,
+  isNumber,
+  isRecord,
+  isString,
+  propertyOf,
+} from '@better-effect/kernel/guards';
+import { AUTO_SIZE, isHarnessID } from '@better-effect/zf-model';
+import type { HarnessID, PoolSize } from '@better-effect/zf-model';
 
 type ReadValue<Value> = (found: unknown, path: string, problems: string[]) => Value;
 
@@ -60,10 +66,17 @@ export function wholeIn(
   return valid ? found : undefined;
 }
 
+function sizeOf(found: unknown, max?: number): PoolSize | undefined {
+  if (found === AUTO_SIZE) return AUTO_SIZE;
+  if (!isNumber(found) || !Number.isInteger(found) || found < 0) return undefined;
+  if (max !== undefined && found > max) return undefined;
+  return found;
+}
+
 export function poolSizeIn(source: unknown, key: string, fallback: PoolSize): PoolSize | undefined {
   if (isRecord(source) && source[key] === AUTO_SIZE) return AUTO_SIZE;
   if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
-  return wholeIn(source, key, 0, 0);
+  return sizeOf(source[key]);
 }
 
 export function fractionIn(source: unknown, key: string, fallback: number): number | undefined {
@@ -75,7 +88,10 @@ export function fractionIn(source: unknown, key: string, fallback: number): numb
 export function sectionOf(source: unknown, path: string, problems: string[]): Section {
   const named = (key: string): string => (path === '' ? key : `${path}.${key}`);
   return {
-    read: notImplemented,
+    read: <Value>(key: string, take: ReadValue<Value>): Value => {
+      const found = isRecord(source) && Object.hasOwn(source, key) ? source[key] : undefined;
+      return take(found, named(key), problems);
+    },
     has: (key) => isRecord(source) && Object.hasOwn(source, key),
     whole: (key, fallback, min) => {
       const found = wholeIn(source, key, fallback, min);
@@ -173,8 +189,70 @@ export function sectionListIn(
   return undefined;
 }
 
-export const ratio: (fallback: number, bounds: RatioBounds) => Field<number> = notImplemented;
-export const poolSize: (fallback: PoolSize, max?: number) => Field<PoolSize> = notImplemented;
-export const pattern: Accept<string> = notImplemented;
-export const harnesses: (fallback: readonly HarnessID[]) => Field<readonly HarnessID[]> =
-  notImplemented;
+function ratioOutside(
+  value: number,
+  min: number,
+  max: number,
+  excludeMin: boolean,
+  excludeMax: boolean,
+): boolean {
+  const below = excludeMin ? value <= min : value < min;
+  const above = excludeMax ? value >= max : value > max;
+  return below || above;
+}
+
+export function ratio(fallback: number, bounds: RatioBounds): Field<number> {
+  const min = bounds.min;
+  const max = bounds.max;
+  const excludeMin = bounds.excludeMin === true;
+  const excludeMax = bounds.excludeMax === true;
+  const required = bounds.required === true;
+  return (at, key) =>
+    at.read(key, (found, path, problems) => {
+      const value = isNumber(found) && Number.isFinite(found) ? found : undefined;
+      if (value !== undefined && !ratioOutside(value, min, max, excludeMin, excludeMax)) {
+        return value;
+      }
+      if (found !== undefined || required) problems.push(path);
+      return fallback;
+    });
+}
+
+export function poolSize(fallback: PoolSize, max?: number): Field<PoolSize> {
+  return (at, key) =>
+    at.read(key, (found, path, problems) => {
+      if (found === undefined) return fallback;
+      const size = sizeOf(found, max);
+      if (size !== undefined) return size;
+      problems.push(path);
+      return fallback;
+    });
+}
+
+function isPatternSource(value: unknown): value is string {
+  return isString(value) && value !== '' && settleSync(() => new RegExp(value, 'u')).kind === 'ok';
+}
+
+export function pattern(found: readonly unknown[]): readonly string[] | undefined {
+  const sources: string[] = [];
+  for (const item of found) {
+    if (!isPatternSource(item)) return undefined;
+    sources.push(item);
+  }
+  return sources;
+}
+
+function uniqueHarnesses(found: readonly unknown[]): readonly HarnessID[] | undefined {
+  const names: HarnessID[] = [];
+  const seen = new Set<HarnessID>();
+  for (const item of found) {
+    if (!isHarnessID(item) || seen.has(item)) return undefined;
+    seen.add(item);
+    names.push(item);
+  }
+  return names;
+}
+
+export function harnesses(fallback: readonly HarnessID[]): Field<readonly HarnessID[]> {
+  return (at, key) => at.list(key, fallback, uniqueHarnesses);
+}
