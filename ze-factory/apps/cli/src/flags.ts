@@ -6,9 +6,10 @@ import {
   UsageError,
   DEFAULT_BASE_REF,
   isHarnessID,
+  isJobName,
   WORK_STATE_NAMES,
 } from '@better-effect/zf-model';
-import type { Flags, HarnessID, JobName, WorkState } from '@better-effect/zf-model';
+import type { Flags, HarnessID, WorkState } from '@better-effect/zf-model';
 import { JOB_NAMES } from '@better-effect/zf-registry';
 import { reportFlagsOf } from './report-flags.ts';
 
@@ -55,14 +56,22 @@ function statesOf(text: string | undefined): Parsed<readonly WorkState[] | undef
   return ok(states);
 }
 
-function jobsOf(text: string | undefined): Parsed<readonly JobName[]> {
-  if (text === undefined) return ok([]);
-  const named = text.split(',').map((word) => JOB_NAMES.find((job) => job === word));
-  const jobs = named.filter((job): job is JobName => job !== undefined);
-  if (jobs.length !== named.length || new Set(jobs).size !== jobs.length) {
+function jobsOf(text: string | undefined, restart: boolean): Parsed<Partial<Flags>> {
+  if (text === undefined) return ok({ jobs: [] });
+  const names = text.split(',');
+  const unknownJobs = names.filter((name) => !JOB_NAMES.includes(name));
+  if (
+    new Set(names).size !== names.length ||
+    !names.every(isJobName) ||
+    (!restart && unknownJobs.length > 0)
+  ) {
     return usage(`--jobs needs names from ${JOB_NAMES.join(', ')}, each once`);
   }
-  return ok(jobs);
+  return ok(
+    unknownJobs.length === 0
+      ? { jobs: names }
+      : { jobs: names.filter((name) => JOB_NAMES.includes(name)), unknownJobs },
+  );
 }
 
 function commandOf(text: string | undefined): Parsed<readonly string[] | undefined> {
@@ -95,7 +104,7 @@ function stopOf(asked: boolean, positionals: readonly string[]): Parsed<Flags['s
 }
 
 type Raw = Readonly<Record<string, string | boolean | undefined>>;
-type Field = (raw: Raw, words: readonly string[]) => Parsed<Partial<Flags>>;
+type Field = (raw: Raw, words: readonly string[], restart: boolean) => Parsed<Partial<Flags>>;
 
 function textOf(raw: Raw, key: string): string | undefined {
   const value = raw[key];
@@ -111,7 +120,7 @@ const FIELDS: readonly Field[] = Object.freeze([
   (raw) => embed(issuesOf('--first', textOf(raw, 'first')), (list) => ({ first: list ?? [] })),
   (raw) => embed(issuesOf('--only', textOf(raw, 'only')), (only) => ({ only })),
   (raw) => embed(statesOf(textOf(raw, 'states')), (states) => ({ states })),
-  (raw) => embed(jobsOf(textOf(raw, 'jobs')), (jobs) => ({ jobs })),
+  (raw, _words, restart) => jobsOf(textOf(raw, 'jobs'), restart),
   (raw) => embed(commandOf(textOf(raw, 'hc')), (hostCommand) => ({ hostCommand })),
   (raw) => embed(placementOf(textOf(raw, 'space')), (placement) => ({ placement })),
   (raw) =>
@@ -209,7 +218,7 @@ function setRunFlag(flags: Flags): string | undefined {
     ['--first', flags.first.length > 0],
     ['--only', flags.only !== undefined],
     ['--states', flags.states !== undefined],
-    ['--jobs', flags.jobs.length > 0],
+    ['--jobs', flags.jobs.length > 0 || flags.unknownJobs !== undefined],
     ['--otel', flags.otel === true],
     ['--space', flags.placement !== undefined],
     ['--base-ref', flags.baseRef !== DEFAULT_BASE_REF],
@@ -244,9 +253,8 @@ function firstRefusal(flags: Flags): string | undefined {
 
 export function parseFlags(
   args: readonly string[],
-  options?: { readonly restart?: boolean },
-): Parsed<Flags>;
-export function parseFlags(args: readonly string[]): Parsed<Flags> {
+  options: { readonly restart?: boolean } = {},
+): Parsed<Flags> {
   const parsed = settleSync(() =>
     parseArgs({
       args: [...args],
@@ -294,7 +302,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
   const { values, positionals } = parsed.value;
   const merged: Partial<Flags> = {};
   for (const field of FIELDS) {
-    const part = field(values, positionals);
+    const part = field(values, positionals, options.restart === true);
     if (part.kind !== 'ok') return part;
     Object.assign(merged, part.value);
   }

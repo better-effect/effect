@@ -12,6 +12,7 @@ import { earlyRun, readConfig } from './cli-modes.ts';
 import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd, ContributeError } from './cli-types.ts';
 import type { TrackerPort } from '@better-effect/zf-ports';
+import { knownJobLines } from './jobs-to-start.ts';
 import { readJobs } from './cli-jobs.ts';
 import { branchPart, startBranchOf } from './default-branch.ts';
 import { USAGE } from './cli-usage.ts';
@@ -63,7 +64,7 @@ function priceStep(
   },
 ): PriceCheck {
   const priced = priceCheck({
-    lines: [...input.answer.lines, ...input.answer.jobs],
+    lines: [...input.answer.lines, ...knownJobLines(input.answer)],
     prices: deps.prices.read(),
     file: deps.prices.file,
     allowUnpriced: input.flags.allowUnpriced,
@@ -196,7 +197,7 @@ function answerInputOf(input: {
 }
 
 function leftOutOf(report: MachineReport, answer: Answer): readonly string[] {
-  const lines = [...answer.lines, ...answer.jobs];
+  const lines = [...answer.lines, ...knownJobLines(answer)];
   return (report.leftOut ?? []).filter((id) => lines.some((line) => line.harness === id));
 }
 
@@ -326,7 +327,7 @@ export function contribute(
   deps: ContributeDeps,
 ): Op<ContributeEnd, ContributeError> {
   return op<{ errors: ContributeError }>('contribute')(async (ctx) => {
-    const parsed = parseFlags(args);
+    const parsed = parseFlags(args, { restart: deps.restart > 0 });
     if (parsed.kind !== 'ok') {
       deps.prompter.say(USAGE);
       return ctx.fail(parsed.error);

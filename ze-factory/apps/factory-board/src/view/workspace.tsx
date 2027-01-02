@@ -542,7 +542,7 @@ const KIND_TEXT: Record<WorkKind, string> = Object.freeze({
   'Bug fixes':
     'Matches fix, bugfix or bug title prefixes and bug labels. The issue’s routing label determines the next step. Plan review decides whether a regression test is needed.',
   'Tech debt':
-    'Matches explicit mentions of tech debt or technical debt in titles, labels or issue bodies. Deferred work is filed as a linked P2 issue without a stage. The sweep routes it into delivery.',
+    'Matches explicit mentions of tech debt or technical debt in titles, labels or issue bodies. Deferred work is filed as a linked P2 issue without a stage. The triage job routes it into delivery.',
   Hotfixes:
     'Hotfixes outrank P0 and bypass work limits. Workers finish their current step first. A free worker checks for missing stages and can start planning a new unblocked hotfix. Open PRs can still go first.',
   Refactors:

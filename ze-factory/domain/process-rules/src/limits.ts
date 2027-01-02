@@ -31,8 +31,6 @@ export type TimeField =
   | 'silentRun'
   | 'activeRun'
   | 'breaker'
-  | 'sweep'
-  | 'watch'
   | 'heal'
   | 'polish'
   | 'triage'
@@ -93,8 +91,6 @@ export const DEFAULT_TIMES: Readonly<Record<TimeField, number>> = Object.freeze(
   silentRun: 30 * MINUTE_MS,
   activeRun: 120 * MINUTE_MS,
   breaker: 5 * MINUTE_MS,
-  sweep: 5 * MINUTE_MS,
-  watch: 15 * MINUTE_MS,
   heal: HEAL_EVERY_MS,
   polish: POLISH_EVERY_MS,
   triage: 10 * MINUTE_MS,
@@ -114,8 +110,6 @@ const KEY_FIELDS: Readonly<Record<string, TimeField>> = Object.freeze({
   'silent-run': 'silentRun',
   'active-run': 'activeRun',
   breaker: 'breaker',
-  sweep: 'sweep',
-  watch: 'watch',
   heal: 'heal',
   polish: 'polish',
   triage: 'triage',

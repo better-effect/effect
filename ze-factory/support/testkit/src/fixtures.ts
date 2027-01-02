@@ -153,8 +153,6 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
     silentRun: 1_800_000,
     activeRun: 7_200_000,
     breaker: 1_800_000,
-    sweep: 300_000,
-    watch: 900_000,
     heal: HEAL_EVERY_MS,
     polish: POLISH_EVERY_MS,
     triage: 600_000,

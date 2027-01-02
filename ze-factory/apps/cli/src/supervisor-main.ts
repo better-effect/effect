@@ -17,7 +17,9 @@ export function supervisorCommand(
   return op<{ errors: ContributeExit }>('supervisor-command')(async (ctx) => {
     const text = env[HANDOVER_VARIABLE] ?? '';
     Reflect.deleteProperty(env, HANDOVER_VARIABLE);
-    const parsed = parseFlags(argv.slice(2));
+    const launch = legacy ? undefined : readLaunch(text);
+    const from = legacy ? readLegacy(text) : launch?.from;
+    const parsed = parseFlags(argv.slice(2), { restart: from !== undefined });
     if (parsed.kind !== 'ok' || isDirect(parsed.value)) {
       return ctx.fail(
         new ContributeExit({
@@ -26,8 +28,6 @@ export function supervisorCommand(
         }),
       );
     }
-    const launch = legacy ? undefined : readLaunch(text);
-    const from = legacy ? readLegacy(text) : launch?.from;
     if (launch === undefined && from === undefined) {
       return ctx.fail(
         new ContributeExit({

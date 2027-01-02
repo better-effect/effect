@@ -64,6 +64,7 @@ function leftOutEvent(
 function planOf(start: JobStart, answer: Answer): JobsPlan {
   return jobsToStart({
     flagged: start.flags.jobs,
+    unknown: start.flags.unknownJobs ?? [],
     fromAnswer: (start.config.jobs ?? DEFAULT_JOBS).fromAnswer,
     answer,
     usable: start.report.usable,
@@ -75,7 +76,8 @@ function leftOutLines(start: JobStart, deps: JobDeps, planned: JobsPlan): Op<voi
   return op('jobs-left-out')(async (ctx) => {
     const unsaid = planned.leftOut.filter(({ job }) => !start.flags.jobs.includes(job));
     for (const { job, reason } of unsaid) {
-      deps.ask.prompter.say(`contribute: the ${job} job of answer.json is not started: ${reason}`);
+      const origin = start.answer.jobs.some((line) => line.job === job) ? ' of answer.json' : '';
+      deps.ask.prompter.say(`contribute: the ${job} job${origin} is not started: ${reason}`);
       if (deps.event === undefined || start.flags.dryRun) continue;
       await ctx.use(leftOutEvent(deps.event, deps.ask.now)(job, reason));
     }
@@ -101,7 +103,7 @@ function choicesOf(
 export function readJobs(start: JobStart, deps: JobDeps): Op<JobsRead, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('read-jobs')(async (ctx) => {
     const { flags, answer } = start;
-    if (flags.jobs.length === 0 && answer.jobs.length === 0) {
+    if (flags.jobs.length === 0 && flags.unknownJobs === undefined && answer.jobs.length === 0) {
       return { answer, summary: undefined, jobs: [] };
     }
     const limits = await ctx.use(

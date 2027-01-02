@@ -6,8 +6,6 @@ import type { BoardComment, JobRow } from './types.ts';
 type JobLease = NonNullable<ReturnType<typeof parseJobLease>>;
 
 const LISTED_JOBS: readonly JobName[] = Object.freeze([
-  'sweep',
-  'watch',
   'polish',
   'heal',
   'triage',

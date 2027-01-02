@@ -55,11 +55,14 @@ function clashOf(pair: VendorPair, flagged: readonly JobName[]): LeftOutJob {
   return { job, reason: `it runs on the vendor of the ${partnerIn(pair, job)}` };
 }
 
+export function knownJobLines(answer: Answer): readonly JobLine[] {
+  return answer.jobs.filter(({ job }) => jobOf(JOBS, job) !== undefined);
+}
 function unknownIn(
-  lines: readonly JobLine[],
+  { answer, unknown = [] }: JobsToStart,
   plugins: readonly JobPlugin[],
 ): readonly LeftOutJob[] {
-  return [...new Set(lines.map(({ job }) => job))]
+  return [...new Set([...answer.jobs.map(({ job }) => job), ...unknown])]
     .filter((job) => jobOf(plugins, job) === undefined)
     .map((job) => ({ job, reason: JOB_UNKNOWN }));
 }
@@ -81,6 +84,6 @@ export function jobsToStart(input: JobsToStart): JobsPlan {
   leftOut.push(...clashes);
   return {
     jobs: kept.map((each) => each.job).filter((job) => !clashes.some((clash) => clash.job === job)),
-    leftOut: [...leftOut, ...unknownIn(answer.jobs, plugins)],
+    leftOut: [...leftOut, ...unknownIn(input, plugins)],
   };
 }
