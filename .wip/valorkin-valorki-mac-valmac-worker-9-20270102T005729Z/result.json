@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270102T005729Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 2 requests changes to #5351 for three reproduced defects. The CLI can borrow a marker from a nested binding, local factory lookup accepts invisible or reassigned values, and the callback captures helper aliases named use. Round 1's operand-binding finding is resolved.",
+  "verification": "Read the original request, amended issue, prior verdict and reply, 34-file proof patch, factory-deps.ts, provide-calls.ts, layer-maps.ts, importers-runtime.ts, importers-modules.ts and their binding and wrapper helpers. inputs/plan-base-check.txt exited 0 with no listed change. inputs/changed-lint.txt exited 0 with 32 files and 0 findings. On 2a0b3483, inputs/test-report-r1-2.md shows the two planned tests-only specs failed 134/182 lint and 3/4 CLI. Run or provide an op reading deps.now() with { now: () => 37 }. The original prints 37. Main's codemod introduces wire, TS2345 and TypeError. The supplied amended proof on de9f4a9a passes 182/182 lint, 4/4 CLI and 746/746 overall in inputs/plan-proof.md. Rebuilt the three relevant source edits with sibling probes. inputs/test-report-r1.md on 2a0b3483 records 16/28 lint and 12/17 CLI failures. In inputs/test-runs/r1-2-review-5351.spec.ts.log F11 and F12 a nested marked services before an ordinary exported services causes both working calls to go from 37 to TS2345 and TypeError after migration. Both lint hosts also proposed unsafe fixes for default parameters, reassigned builders and helpers imported as use. Corrections for these additional cases have not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
