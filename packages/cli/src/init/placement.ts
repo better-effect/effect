@@ -3,7 +3,7 @@ import { causeOf, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { isMissingPath } from '../node-support.ts';
 import type { Ports } from '../ports.ts';
-import type { ImportExtension, ProjectInfo } from '../types.ts';
+import type { GeneratedModuleId, ImportExtension, ProjectInfo } from '../types.ts';
 import { relativeSpecifier } from '../repair-spec-text.ts';
 import { MONOREPO_FILES, detectLayout } from './detect.ts';
 import { overridePath, readInitOverrides } from './overrides.ts';
@@ -247,6 +247,14 @@ export const airlockPlacementOf = (project: ProjectInfo, ports: Ports): Op<Airlo
     if (placed.kind === 'aborted') return panic(placed.reason);
     return placed.kind === 'ok' ? placed.value : ROOT_AIRLOCKS;
   });
+
+export function generatedPath(placement: AirlockPlacement, id: GeneratedModuleId): string {
+  if (id.startsWith('src/migrated/')) return id;
+  if (id.startsWith('airlocks/')) {
+    return `${placement.moduleFolder}/${id.slice('airlocks/'.length)}`;
+  }
+  return `${posix.dirname(placement.policiesFile)}/${posix.basename(id)}`;
+}
 
 export function airlockSpecifier(
   placement: AirlockPlacement,
