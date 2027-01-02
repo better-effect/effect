@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20270102T083439Z",
+  "outcome": "paused",
+  "step": "implement-a-change",
+  "summary": "The change is committed by the director at f257fbed, not pushed. Gate tools:jscpd failed on 3 clones outside this change. origin/main has since removed all three with shared helpers, so the branch needs main merged. The next run then writes the hand-off again.",
+  "cause": "tools:jscpd fails on f257fbed only for code in ze-factory/domain/director and ze-factory/domain/sessions that origin/main repaired after the base of this branch (helpers runRecordOf and recordWithTerminal). The next run starts with main merged.",
+  "effects": [],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/green/implement-a-change.md",
+        "missing": "The plan does not spell out the mapping row texts that the frozen hash [FM-08] pins, and this session has no shell for git show on origin/wip/5811. I used the planner's source patch of this item from the run folder of the approving red review (valmac-worker-2@20270102T082530Z/source-only.patch), and split its code to respect module-lines."
+      },
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md",
+        "missing": "Step 1 asks for the failing target on origin/main, but the run-target names do not include jscpd. I compared the code in a scratch worktree of origin/main instead; jscpd itself did not run there."
+      }
+    ]
+  }
+}
