@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20270102T091714Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "An inline link with a label now shows in a doc page as the label, then the name as code. referenceTarget is one shared function, and the copies in the lint-api and vocabulary scripts are gone.",
+  "verification": "Before: CI log 53249683191 at 43f400b shows 12 failed DLK cases (`{@link addthe sum}`) and 6 failed TSR-5776 cases. After, on the worktree at 707ee550 with these edits: test reports r1-7, r1-8, r1-9 show 21 spec files, 369 cases, 0 failed, among them doc-page-link-label 14/0 and typescript-source 14/0. Target logs r1-1 to r1-6: exit code 0 for typecheck (tools-io, tools, tools-repo-checks), lint (tools-io, tools, with warnings) and changed-lint (12 files, 0 findings). The clone check and tools:vocabulary were not run by request.",
+  "change": {
+    "base": "707ee55000fe7ed80288d995986b2044041565bf",
+    "message": "fix(tools): share referenceTarget so that the inline link fix of doc pages adds no clone"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
