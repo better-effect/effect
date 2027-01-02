@@ -1,0 +1,10 @@
+HEAD:packages/cli/test/templates-http-response.spec.ts
+HEAD:packages/cli/test/templates-http.spec.ts
+HEAD:packages/lint/test/kit/rooted-paths.spec.ts
+HEAD:packages/tools/lint-rules/test/render-rules-page.spec.ts
+HEAD:packages/tools/repo-checks/test/http-recipe-lint.spec.ts
+HEAD:packages/tools/repo-checks/test/lint-rules/render-rules-page-repo.spec.ts
+origin/main:packages/cli/test/templates-http.spec.ts
+origin/main:packages/lint/test/kit/rooted-paths.spec.ts
+origin/main:packages/tools/lint-rules/test/render-rules-page.spec.ts
+origin/main:packages/tools/repo-checks/test/lint-rules/render-rules-page-repo.spec.ts

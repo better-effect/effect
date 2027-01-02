@@ -1,0 +1,838 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T12:29:56.540Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5533/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 4,
+    "failedFiles": 3,
+    "tests": 102,
+    "failedTests": 8,
+    "passedTests": 94,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 52051,
+    "build": 390,
+    "tests": 51661
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/airlock-templates.spec.ts :: check: generated airlocks against the latest template > [ATD-10] an edit that changes the code is a difference
+
+repro:
+
+```bash
+pnpm exec rstest 'test/airlock-templates.spec.ts' --testNamePattern 'check: generated airlocks against the latest template > \[ATD-10\] an edit that changes the code is a difference'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/airlock-templates.spec.ts",
+  "project": "rstest",
+  "fullName": "check: generated airlocks against the latest template > [ATD-10] an edit that changes the code is a difference",
+  "status": "fail",
+  "duration": 128,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { NamedError, airlock, op } fr…' to contain 'source?.cancel()'",
+      "topFrame": {
+        "file": "test/airlock-templates.spec.ts",
+        "line": 78,
+        "column": 29,
+        "method": "reported"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/airlock-templates.spec.ts",
+      "line": 78
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- source?.cancel()
++ import { NamedError, airlock, op } from '@better-effect/core';
++ import type { Op } from '@better-effect/core';
++ import { network } from '../src/policies.ts';
++
++ export const TRANSIENT_STATUSES = [408, 429, 500, 502, 503, 504] as const;
++
++ export const PROBLEM_BYTES_MAX = 65_536;
++
++ export interface HTTPProblem {
++   readonly type: string;
++   readonly title?: string | undefined;
++   readonly status?: number | undefined;
++   readonly detail?: string | undefined;
++   readonly instance?: string | undefined;
++ }
++
++ export class HTTPUnavailable extends NamedError('HTTPUnavailable')<{
++   readonly status: number;
++   readonly retryAfter?: number;
++   readonly problem?: HTTPProblem;
++ }> {
++   readonly transient = true;
++ }
++
++ export class HTTPStatus extends NamedError('HTTPStatus')<{
++   readonly status: number;
++   readonly problem?: HTTPProblem;
++ }> {
++   readonly transient = false;
++ }
++
++ export class HTTPNoResponse extends NamedError('HTTPNoResponse')<{ readonly cause: unknown }> {
++   readonly transient = true;
++ }
++
++ export type HTTPFailure = HTTPUnavailable | HTTPStatus | HTTPNoResponse;
++
++ export interface HTTPDeps {
++   readonly fetch: typeof fetch;
++ }
++
++ interface CalendarTime {
++   readonly month: number;
++   readonly day: number;
++   readonly hour: number;
++   readonly minute: number;
++   readonly second: number;
++ }
++
++ const MONTHS: readonly string[] = Object.freeze(
++   'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
++ );
++
++ const HTTP_DATE_FORMS: readonly RegExp[] = Object.freeze([
++   /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?<day>\d{2}) (?<month>[A-Z][a-z]{2}) (?<year>\d{4}) (?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2}) GMT$/,
++   /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (?<day>\d{2})-(?<month>[A-Z][a-z]{2})-(?<year>\d{2}) (?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2}) GMT$/,
++   /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?<month>[A-Z][a-z]{2}) (?<day>[ \d]\d) (?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2}) (?<year>\d{4})$/,
++ ]);
++
++ function dayOf(at: CalendarTime, year: number): Date {
++   const date = new Date(0);
++   date.setUTCFullYear(year, at.month, at.day);
++   return date;
++ }
++
++ function epochOf(at: CalendarTime, year: number): number {
++   return dayOf(at, year).setUTCHours(at.hour, at.minute, at.second);
++ }
++
++ function isOnCalendar(at: CalendarTime, year: number): boolean {
++   const date = dayOf(at, year);
++   const dayExists = date.getUTCMonth() === at.month && date.getUTCDate() === at.day;
++   return dayExists && at.hour < 24 && at.minute < 60 && at.second <= 60;
++ }
++
++ function fullYear(at: CalendarTime, shortYear: number, now: number): number {
++   const latest = new Date(now);
++   latest.setUTCFullYear(latest.getUTCFullYear() + 50);
++   const year = Math.floor(latest.getUTCFullYear() / 100) * 100 + shortYear;
++   return epochOf(at, year) > latest.getTime() ? year - 100 : year;
++ }
++
++ function dateOf(header: string, now: number): number | undefined {
++   const parts = HTTP_DATE_FORMS.map((form) => form.exec(header)?.groups).find(Boolean);
++   if (parts === undefined) return undefined;
++   const at: CalendarTime = {
++     month: MONTHS.indexOf(parts['month'] ?? ''),
++     day: Number(parts['day']),
++     hour: Number(parts['hour']),
++     minute: Number(parts['minute']),
++     second: Number(parts['second']),
++   };
++   const digits = parts['year'] ?? '';
++   const year = digits.length === 2 ? fullYear(at, Number(digits), now) : Number(digits);
++   return isOnCalendar(at, year) ? epochOf(at, year) : undefined;
++ }
++
++ function retryAfterOf(header: string | null, now: number): number | undefined {
++   if (header === null) return undefined;
++   if (/^\d+$/.test(header)) {
++     const wait = Number(header) * 1000;
++     return Number.isFinite(wait) ? wait : undefined;
++   }
++   const date = dateOf(header, now);
++   return date === undefined ? undefined : Math.max(0, date - now);
++ }
++
++ const PROBLEM_TYPE = /^application\/problem\+json\s*(?:;|$)/i;
++
++ function textField(parsed: object, field: string): string | undefined {
++   const value: unknown = Reflect.get(parsed, field);
++   return typeof value === 'string' ? value : undefined;
++ }
++
++ function problemOf(text: string): HTTPProblem | undefined {
++   const parsed: unknown = JSON.parse(text);
++   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
++   const status: unknown = Reflect.get(parsed, 'status');
++   return {
++     type: textField(parsed, 'type') ?? 'about:blank',
++     title: textField(parsed, 'title'),
++     status: typeof status === 'number' ? status : undefined,
++     detail: textField(parsed, 'detail'),
++     instance: textField(parsed, 'instance'),
++   };
++ }
++
++ async function readText(
++   body: NonNullable<Response['body']>,
++   signal: AbortSignal,
++ ): Promise<string | undefined> {
++   const reader = body.getReader();
++   const stop = (): void => {
++     reader.cancel().catch(() => undefined);
++   };
++   signal.addEventListener('abort', stop, { once: true });
++   if (signal.aborted) stop();
++   const decoder = new TextDecoder();
++   let text = '';
++   let size = 0;
++   try {
++     for (;;) {
++       const { done, value } = await reader.read();
++       if (done) return text + decoder.decode();
++       size += value.byteLength;
++       if (size > PROBLEM_BYTES_MAX) return undefined;
++       text += decoder.decode(value, { stream: true });
++     }
++   } finally {
++     signal.removeEventListener('abort', stop);
++     stop();
++   }
++ }
++
++ async function readProblem(
++   response: Response,
++   signal: AbortSignal,
++ ): Promise<HTTPProblem | undefined> {
++   const type = response.headers.get('content-type') ?? '';
++   if (!PROBLEM_TYPE.test(type)) {
++     response.body?.cancel().catch(() => undefined);
++     return undefined;
++   }
++   const { body } = response;
++   if (body === null) return undefined;
++   let problem: HTTPProblem | undefined;
++   try {
++     const text = await readText(body, signal);
++     problem = text === undefined ? undefined : problemOf(text);
++   } catch {
++     problem = undefined;
++   }
++   signal.throwIfAborted();
++   return problem;
++ }
++
++ function statusFailure(
++   response: Response,
++   now: number,
++   problem: HTTPProblem | undefined,
++ ): HTTPUnavailable | HTTPStatus {
++   const { status } = response;
++   const fields = problem === undefined ? { status } : { status, problem };
++   if (!TRANSIENT_STATUSES.some((listed) => listed === status)) return new HTTPStatus(fields);
++   const retryAfter = retryAfterOf(response.headers.get('retry-after'), now);
++   return new HTTPUnavailable(retryAfter === undefined ? fields : { ...fields, retryAfter });
++ }
++
++ function isStatusFailure(thrown: unknown): thrown is HTTPUnavailable | HTTPStatus {
++   if (!(thrown instanceof Error)) return false;
++   return thrown.name === 'HTTPUnavailable' || thrown.name === 'HTTPStatus';
++ }
++
++ const http = airlock<HTTPFailure>({
++   classify: (thrown) => (isStatusFailure(thrown) ? thrown : new HTTPNoResponse({ cause: thrown })),
++   retryOnError: false,
++   times: network.times,
++   policy: network.policy,
++ });
++
++ export function send(
++   input: string | URL | Request,
++   init?: Omit<RequestInit, 'signal'>,
++ ): Op<Response, HTTPFailure, HTTPDeps> {
++   return op<{ errors: HTTPFailure; deps: HTTPDeps }>('http.send')(async ({ deps, use, now }) => {
++     return await use(
++       http(async (signal) => {
++         const request = input instanceof Request && init?.body == null ? input.clone() : input;
++         const response = await deps.fetch(request, { ...init, signal });
++         if (response.ok) return response;
++         const receivedAt = now();
++         throw statusFailure(response, receivedAt, await readProblem(response, signal));
++       }),
++     );
++   });
++ }
++
+```
+
+codeFrame (error 1):
+
+```text
+76 |   const found: string[] = [];
+77 |   for (const [from, to] of edits) {
+78 |     expect(httpText(STYLE)).toContain(from);
+   |                             ^
+79 |     const [path, text] = files.find(([, held]) => held.includes(from)) ?? ['', ''];
+80 |     if ((await drift({ [path]: OLD + text.replace(from, to) })).length > 0) found.push(to);
+```
+
+### [F02] test/templates-http-response.spec.ts :: templates-http: src/http-response.ts > [HRS-01] an import of airlocks/http.ts writes both files in a single app @DL-555
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-http-response.spec.ts' --testNamePattern 'templates-http: src/http-response\.ts > \[HRS-01\] an import of airlocks/http\.ts writes both files in a single app @DL-555'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-http-response.spec.ts",
+  "project": "rstest",
+  "fullName": "templates-http: src/http-response.ts > [HRS-01] an import of airlocks/http.ts writes both files in a single app @DL-555",
+  "status": "fail",
+  "duration": 28,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { result: [ { …(3) } ], …(3) } to strictly equal { Object (result, http, ...) }",
+      "topFrame": {
+        "file": "test/templates-http-response.spec.ts",
+        "line": 137,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-http-response.spec.ts",
+      "line": 137
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -215,23 +215,15 @@
+        }),
+      );
+    });
+  }
+  ",
+-   "response": "// better-effect template src/http-response.ts 0.1.0-alpha.0
+- ",
++   "response": undefined,
+    "result": [
+      {
+        "module": "airlocks/http.ts",
+        "path": "airlocks/http.ts",
+-       "status": "written",
+-     },
+-     {
+-       "module": "src/http-response.ts",
+-       "path": "src/http-response.ts",
+        "status": "written",
+      },
+    ],
+-   "specifiers": [
+-     "../src/http-response.ts",
+-   ],
++   "specifiers": [],
+  }
+```
+
+codeFrame (error 1):
+
+```text
+135 |   it('[HRS-01] an import of airlocks/http.ts writes both files in a single app @DL-555', async () => {
+136 |     const paths = { http: HTTP_ID, response: RESPONSE_ID, specifier: '../src/http-response.ts' };
+137 |     expect(await writtenBy(APP, paths)).toStrictEqual(bothFiles(APP_STYLE, paths));
+    |                                         ^
+138 |   });
+139 | 
+```
+
+### [F03] test/templates-http-response.spec.ts :: templates-http: src/http-response.ts > [HRS-02] in a single app an edit of the response file is reported, an older version or another rendering is not
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-http-response.spec.ts' --testNamePattern 'templates-http: src/http-response\.ts > \[HRS-02\] in a single app an edit of the response file is reported, an older version or another rendering is not'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-http-response.spec.ts",
+  "project": "rstest",
+  "fullName": "templates-http: src/http-response.ts > [HRS-02] in a single app an edit of the response file is reported, an older version or another rendering is not",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(5) } to strictly equal { rendered: [ …(2) ], …(4) }",
+      "topFrame": {
+        "file": "test/templates-http-response.spec.ts",
+        "line": 141,
+        "column": 60,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-http-response.spec.ts",
+      "line": 141
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+    "current": [],
+-   "edited": [
+-     "src/http-response.ts",
+-   ],
+-   "isOtherDifferent": true,
++   "edited": [],
++   "isOtherDifferent": false,
+    "other": [],
+    "rendered": [
+      "airlocks/http.ts",
+-     "src/http-response.ts",
+    ],
+  }
+```
+
+codeFrame (error 1):
+
+```text
+139 | 
+140 |   it('[HRS-02] in a single app an edit of the response file is reported, an older version or another rendering is not', async () => {
+141 |     expect(await driftReport(APP, APP_STYLE, RESPONSE_ID)).toStrictEqual(onlyTheEdit(RESPONSE_ID));
+    |                                                            ^
+142 |   });
+143 | 
+```
+
+### [F04] test/templates-http-response.spec.ts :: templates-http: src/http-response.ts > [HRS-03] an import of airlocks/http.ts writes both files into an airlocks library @DL-43
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-http-response.spec.ts' --testNamePattern 'templates-http: src/http-response\.ts > \[HRS-03\] an import of airlocks/http\.ts writes both files into an airlocks library @DL-43'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-http-response.spec.ts",
+  "project": "rstest",
+  "fullName": "templates-http: src/http-response.ts > [HRS-03] an import of airlocks/http.ts writes both files into an airlocks library @DL-43",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { result: [ { …(3) } ], …(3) } to strictly equal { Object (result, http, ...) }",
+      "topFrame": {
+        "file": "test/templates-http-response.spec.ts",
+        "line": 150,
+        "column": 45,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-http-response.spec.ts",
+      "line": 150
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -215,23 +215,15 @@
+        }),
+      );
+    });
+  }
+  ",
+-   "response": "// better-effect template src/http-response.ts 0.1.0-alpha.0
+- ",
++   "response": undefined,
+    "result": [
+      {
+        "module": "airlocks/http.ts",
+        "path": "libs/airlocks/src/http.ts",
+-       "status": "written",
+-     },
+-     {
+-       "module": "src/http-response.ts",
+-       "path": "libs/airlocks/src/http-response.ts",
+        "status": "written",
+      },
+    ],
+-   "specifiers": [
+-     "./http-response.ts",
+-   ],
++   "specifiers": [],
+  }
+```
+
+codeFrame (error 1):
+
+```text
+148 |       specifier: './http-response.ts',
+149 |     };
+150 |     expect(await writtenBy(LIBRARY, paths)).toStrictEqual(bothFiles(LIBRARY_STYLE, paths));
+    |                                             ^
+151 |   });
+152 | 
+```
+
+### [F05] test/templates-http-response.spec.ts :: templates-http: src/http-response.ts > [HRS-04] in a library an edit of the response file is reported, an older version or another rendering is not
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-http-response.spec.ts' --testNamePattern 'templates-http: src/http-response\.ts > \[HRS-04\] in a library an edit of the response file is reported, an older version or another rendering is not'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-http-response.spec.ts",
+  "project": "rstest",
+  "fullName": "templates-http: src/http-response.ts > [HRS-04] in a library an edit of the response file is reported, an older version or another rendering is not",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(5) } to strictly equal { rendered: [ …(2) ], …(4) }",
+      "topFrame": {
+        "file": "test/templates-http-response.spec.ts",
+        "line": 154,
+        "column": 73,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-http-response.spec.ts",
+      "line": 154
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+    "current": [],
+-   "edited": [
+-     "libs/airlocks/src/http-response.ts",
+-   ],
+-   "isOtherDifferent": true,
++   "edited": [],
++   "isOtherDifferent": false,
+    "other": [],
+    "rendered": [
+      "airlocks/http.ts",
+-     "src/http-response.ts",
+    ],
+  }
+```
+
+codeFrame (error 1):
+
+```text
+152 | 
+153 |   it('[HRS-04] in a library an edit of the response file is reported, an older version or another rendering is not', async () => {
+154 |     expect(await driftReport(LIBRARY, LIBRARY_STYLE, LIBRARY_RESPONSE)).toStrictEqual(
+    |                                                                         ^
+155 |       onlyTheEdit(LIBRARY_RESPONSE),
+156 |     );
+```
+
+### [F06] test/templates-http-response.spec.ts :: templates-http: src/http-response.ts > [HRS-05] an existing src/http-response.ts of the user is left as it is
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-http-response.spec.ts' --testNamePattern 'templates-http: src/http-response\.ts > \[HRS-05\] an existing src/http-response\.ts of the user is left as it is'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-http-response.spec.ts",
+  "project": "rstest",
+  "fullName": "templates-http: src/http-response.ts > [HRS-05] an existing src/http-response.ts of the user is left as it is",
+  "status": "fail",
+  "duration": 8,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(1) ] to strictly equal [ { …(3) }, { …(3) } ]",
+      "topFrame": {
+        "file": "test/templates-http-response.spec.ts",
+        "line": 161,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-http-response.spec.ts",
+      "line": 161
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -2,11 +2,6 @@
+    {
+      "module": "airlocks/http.ts",
+      "path": "airlocks/http.ts",
+      "status": "written",
+    },
+-   {
+-     "module": "src/http-response.ts",
+-     "path": "src/http-response.ts",
+-     "status": "present",
+-   },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+159 |   it('[HRS-05] an existing src/http-response.ts of the user is left as it is', async () => {
+160 |     const { dir, result } = await generated({ ...APP, 'src/a.ts': IMPORT, [RESPONSE_ID]: MINE });
+161 |     expect(result).toStrictEqual([
+    |                    ^
+162 |       { module: HTTP_ID, path: HTTP_ID, status: 'written' },
+163 |       { module: RESPONSE_ID, path: RESPONSE_ID, status: 'present' },
+```
+
+### [F07] test/templates-http-response.spec.ts :: templates-http: src/http-response.ts > [HRS-06] check --fix applies no edit to a generated response file and names it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-http-response.spec.ts' --testNamePattern 'templates-http: src/http-response\.ts > \[HRS-06\] check --fix applies no edit to a generated response file and names it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-http-response.spec.ts",
+  "project": "rstest",
+  "fullName": "templates-http: src/http-response.ts > [HRS-06] check --fix applies no edit to a generated response file and names it",
+  "status": "fail",
+  "duration": 6233,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected '// better-effect template src/http-re…' to be '// better-effect template src/http-re…' // Object.is equality",
+      "topFrame": {
+        "file": "test/templates-http-response.spec.ts",
+        "line": 181,
+        "column": 52,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-http-response.spec.ts",
+      "line": 181
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  // better-effect template src/http-response.ts 0.1.0-alpha.0
+  import { sleep } from '@better-effect/core';
+- export const wait = () => sleep('5 seconds');
++ export const wait = () => sleep(5_000);
+
+```
+
+codeFrame (error 1):
+
+```text
+179 |         runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietTscPorts),
+180 |       );
+181 |       expect(await readFileText(dir, RESPONSE_ID)).toBe(held);
+    |                                                    ^
+182 |       expect(await readFileText(dir, 'src/own.ts')).not.toContain('5 seconds');
+183 |       expect(
+```
+
+### [F08] test/templates-http.spec.ts :: templates-http: airlocks/http.ts > [RP-17] an import of airlocks/http.ts with no file writes both files; an existing file is left alone @D-55
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-http.spec.ts' --testNamePattern 'templates-http: airlocks/http\.ts > \[RP-17\] an import of airlocks/http\.ts with no file writes both files; an existing file is left alone @D-55'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-http.spec.ts",
+  "project": "rstest",
+  "fullName": "templates-http: airlocks/http.ts > [RP-17] an import of airlocks/http.ts with no file writes both files; an existing file is left alone @D-55",
+  "status": "fail",
+  "duration": 26,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(1) ] to strictly equal [ { …(3) }, { …(3) } ]",
+      "topFrame": {
+        "file": "test/templates-http.spec.ts",
+        "line": 319,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-http.spec.ts",
+      "line": 319
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -2,11 +2,6 @@
+    {
+      "module": "airlocks/http.ts",
+      "path": "airlocks/http.ts",
+      "status": "written",
+    },
+-   {
+-     "module": "src/http-response.ts",
+-     "path": "src/http-response.ts",
+-     "status": "written",
+-   },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+317 |     const dir = await makeProject({ 'src/a.ts': IMPORT });
+318 |     const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
+319 |     expect(result).toStrictEqual([
+    |                    ^
+320 |       { module: HTTP_ID, path: HTTP_ID, status: 'written' },
+321 |       { module: RESPONSE_ID, path: RESPONSE_ID, status: 'written' },
+```
+
