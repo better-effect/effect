@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T133457Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, one critical finding. Without its export, LambdaContext breaks each project that emits declarations: the handler that compose writes fails with TS4023. Measured: today's form passes, the planned form fails, the shape inline in the return type passes. The plan needs the inline shape, its snapshot text and a regression case. Five notes and one base refresh line, no follow-up issue.",
+  "verification": "Reproduced the defect of the plan: inputs/test-report-r1.md and its log show packages/cli/test/throwaway-lambda-declarations.spec.ts at 81a0382b89ef11b255ff8ad6e363ec5d2e97ea48, exit code 1, 3 tests, 1 failed. Expected: an entry that exports lambdaHandler({...}) emits declarations with no error. Actual for the planned form: TS4023 on `handler`. Today's exported form and the inline form pass. Lint of the inline form was not run. The bug of the issue and the RED failures were not run again in this review: they come from the measurements of the plan. inputs/plan-proof.md shows the run of the planner with the whole patch at 0337f63832c3a762035aec9b7470aeb5598c7177: 10 specs, 0 failed. inputs/plan-base-check.txt: exit code 0, no listed file changed in a way that the plan must follow. inputs/changed-lint.txt: 12 files, 0 findings. Read: the issue, its comments, #6108, the proof patch, the decision rows, and in packages/cli and packages/lint the template, generate.ts, compose.ts, compose/rewrite.ts, check/lint.ts, check/airlock-templates.ts, bound-hard-deadlines.ts and the lint rules that exempt airlocks/.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/claiming/what-you-may-work.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
