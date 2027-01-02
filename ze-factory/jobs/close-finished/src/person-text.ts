@@ -14,7 +14,7 @@ const JOB_FORMS: readonly Readonly<RegExp>[] = Object.freeze([
   /^Happened: .+\n(?:Head: [0-9a-f]{40}\nCheck:(?: \S+)?|Commit: [0-9a-f]{40}\nLine \d+ of .+)$/u,
 ]);
 const SENTENCES: Readonly<RegExp> = Object.freeze(
-  /\n\s*\n|\n(?=\s*(?:[-*|#>]|\d+[.)]\s))|(?<=[.!?])(?<!\b(?:[eE]\.g|[iI]\.e|etc|cf|vs|incl|approx|[nN]o|Mrs?|Ms|Dr|\p{Lu})\.)\s(?!\s*\p{Ll})/u,
+  /\n\s*\n|\n(?=\s*(?:[|>]|(?:[-*]|#{1,6}|\d+[.)])\s))|(?<=[.!?])(?<!\b(?:[eE]\.g|[iI]\.e|etc|cf|vs|incl|approx|[nN]o|Mrs?|Ms|Dr|\p{Lu})\.)\s(?!\s*\p{Ll})/u,
 );
 const ANSWER_MAX = 2000;
 const LIST_SIGN: Readonly<RegExp> = Object.freeze(/^\s*(?:(?:[-*+]|\d+[.)])\s+)?/u);
@@ -72,6 +72,7 @@ function unmarked(text: string): string {
   return text
     .replaceAll(/<br\s*\/?>/giu, ' ')
     .replaceAll(/^ *(?:> *)+/gmu, '')
+    .replaceAll(/&(?:nbsp|#0*160|#x0*a0);/giu, ' ')
     .replaceAll(/&(?:#(?:x[\da-f]+|\d+)|[a-z]+);/giu, '')
     .replaceAll(/<[^<>\n]*>|[*_~\p{Cf}]/gu, '')
     .replaceAll(/:\s*\n\s*/gu, ': ');
