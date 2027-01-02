@@ -135,8 +135,9 @@ interface Check {
   readonly pass: JobPass;
   readonly at: number;
 }
-function matchesTarget(pull: PullSnapshot, issue: number): boolean {
-  return pull.baseBranch === 'main' && closesLineOf(pull.body) === issue;
+function targetProblem(pull: PullSnapshot, issue: number): Result | undefined {
+  if ((pull.baseBranch ?? '') === '') return 'not read';
+  return pull.baseBranch === 'main' && closesLineOf(pull.body) === issue ? undefined : 'not ready';
 }
 function hasReceipt(comments: readonly TrackerComment[], link: Link): boolean {
   const body = retryMarker(link);
@@ -181,7 +182,8 @@ function recheck(
     const open = await ctx.use(openIssueOf(ports, rows, keys));
     const pull = await ctx.use(tracker.pull(pr));
     if (headSha !== pull.headSha) return 'not read';
-    if (!matchesTarget(pull, issue)) return 'not ready';
+    const target = targetProblem(pull, issue);
+    if (target !== undefined) return target;
     const facts = {
       ...pullFactsOf(known(pull)),
       paths,
