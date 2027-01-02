@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T042133Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 2, with one critical finding: a line comment inside a returned SubscriptionRef read makes the migrated function return undefined, with no report and no compiler error. The three findings of round 1 are fixed in the plan. Two notes.",
+  "verification": "Read: the plan in inputs/issue.md, the verdict of round 1 and the answers in inputs/issue-comments.json, and inputs/plan-proof.patch against the file list. inputs/plan-base-check.txt: exit code 0, no listed file changed since 2ed7585d. inputs/changed-lint.txt: 16 files, 0 findings. inputs/plan-proof.md: 202 rule cases and 19 codemod cases passed, 0 failed. Probe that I asked for, inputs/test-report-r1.md: 12 tests, 1 failed, on 2ed7585d with the planned source files. Evidence for each criterion: AC 1 (a service upgrades a counter, each use is rewritten and type-checks): not met, the failed probe case shows `return // the counter` and then `c.current;` on the next line. AC 2 (a late subscriber gets the current value first): OBV-52 passed in inputs/plan-proof.md. AC 3 (a use with no rewrite keeps the code and gives one report): the refusal cases passed there. AC 4 (a project with no SubscriptionRef is unchanged): the regression cases and the 98 cases of migrate-concurrency passed there. AC 5 (every gate passes): not proven, and the plan says so. The sibling forms in the finding are read from the code and marked not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
