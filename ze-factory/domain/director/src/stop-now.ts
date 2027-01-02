@@ -18,6 +18,7 @@ import {
 import { leaseLeftLine, pressEscape, releaseJobLeases } from './stop-jobs.ts';
 import type { LeaseLeft } from './stop-jobs.ts';
 import type { StopPorts } from './stop-ports.ts';
+import { slotOf } from '@better-effect/zf-state';
 import { isReleased, releaseWithin } from './stop-release.ts';
 import type {
   EndAllInput,
@@ -46,8 +47,7 @@ function endSessions(ports: StopPorts, slots: readonly SlotRecord[]): Op<void> {
     const deadline = ports.clock.now() + CLEAR_BUDGET_MS;
     const server = ports.state.get().coreId ?? undefined;
     const used = slots.filter(
-      (slot) =>
-        ports.state.get().slots.find((each) => each.slot === slot.slot)?.session.state === 'used',
+      (slot) => slotOf(ports.state.get(), slot.slot)?.session.state === 'used',
     );
     const ends = used.map((slot) =>
       ports.end({

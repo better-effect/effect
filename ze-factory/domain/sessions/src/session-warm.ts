@@ -3,12 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import { slotParked } from '@better-effect/zf-model';
 import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
-import { holdsOf } from '@better-effect/zf-state';
+import { holdsOf, slotOf } from '@better-effect/zf-state';
 import { forgetLaunch, rememberLaunch } from './launch-key.ts';
 import type { LaunchDeps } from './launch-kit.ts';
 import { startOutcomeOf } from './launch-start-outcome.ts';
 import { occupantOf } from './session-occupant.ts';
-import { recordOf, WHY_MAX } from './session-kit.ts';
+import { WHY_MAX } from './session-kit.ts';
 import { startSession } from './session-start.ts';
 import type { SendOutcome } from './launch-types.ts';
 import type { StartResult } from './session-types.ts';
@@ -35,7 +35,7 @@ function workerRun(record: SlotRecord | undefined): RunRecord | undefined {
 }
 
 function eligibleOf(deps: LaunchDeps, slot: string): Eligible | undefined {
-  const record = recordOf(deps, slot);
+  const record = slotOf(deps.book.get(), slot);
   const run = workerRun(record);
   if (record === undefined || run === undefined) return undefined;
   if (record.session.state === 'needs-person') return undefined;

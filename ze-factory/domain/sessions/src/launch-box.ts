@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readInputBox, squashed } from '@better-effect/zf-harness-contract';
 import type { InputBoxShape } from '@better-effect/zf-harness-contract';
+import { slotOf } from '@better-effect/zf-state';
 import type { LaunchDeps, Target } from './launch-kit.ts';
-import { recordOf } from './session-kit.ts';
 
 export const SUBMIT_KEY = 'enter';
 export const HASH_LENGTH = 12;
@@ -25,7 +25,7 @@ export function lineMark(line: string): LineMark {
 }
 
 export function shapeOf(deps: LaunchDeps, slot: string): InputBoxShape | undefined {
-  const record = recordOf(deps, slot);
+  const record = slotOf(deps.book.get(), slot);
   return record === undefined ? undefined : deps.harnessOf(record.harness)?.session.inputBox;
 }
 

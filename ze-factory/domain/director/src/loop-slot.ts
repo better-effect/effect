@@ -7,7 +7,6 @@ import {
   endUsed,
   finishSlot,
   prepareClaimed,
-  recordOf,
   sendFirst,
   sendFollow,
   startBeatOf,
@@ -16,7 +15,7 @@ import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { noteResultWait, timedStep } from './loop-meter.ts';
 import { heldFollow } from './loop-follow.ts';
 import { finishBeats, recoveredClaimed } from '@better-effect/zf-claims';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import { rowFor } from './loop-telemetry.ts';
 import { STUCK_REASONS, memoryOf, runViewOf } from './watch.ts';
 import { providerStep, vendorAnswered } from './holds.ts';
@@ -275,7 +274,7 @@ function stepOf(context: LoopContext, memory: LoopMemory, current: SlotRecord): 
 
 export function slotTask(record: SlotRecord, memory: LoopMemory, context: LoopContext): Step {
   return op<{ errors: StateError }>('slot-task')(async (task) => {
-    const current = recordOf(context, record.slot) ?? record;
+    const current = slotOf(context.cell.get(), record.slot) ?? record;
     await task.use(ensureBeat(context, memory, current));
     const step = endedEarly(context, memory, current) ?? stepOf(context, memory, current);
     if (step !== undefined) await task.use(step);

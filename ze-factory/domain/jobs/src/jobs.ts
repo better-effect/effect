@@ -7,7 +7,7 @@ import type { StateError, DirectorState, JobName, SlotRecord } from '@better-eff
 import { vendorPairOf } from '@better-effect/zf-job-contract';
 import type { BetweenPasses, JobPlugin } from '@better-effect/zf-job-contract';
 import { beatLease, releaseLease } from './job-beat.ts';
-import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, holdsLease, isJobSlot, recordOf } from './job-kit.ts';
+import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, holdsLease, isJobSlot } from './job-kit.ts';
 import type { JobIntervals, JobMemory, JobPorts, JobTraceState, OwedTrace } from './job-kit.ts';
 import {
   LEASE_BEAT_MS,
@@ -25,6 +25,7 @@ import { takeLease } from './job-take.ts';
 import { escPass, watchPass } from './job-watch.ts';
 import { betweenStage, noteUnheld } from './between-stage.ts';
 import { intervalOf } from '@better-effect/zf-process-rules';
+import { slotOf } from '@better-effect/zf-state';
 
 type Mode = 'normal' | 'pass-only';
 interface TickInput {
@@ -161,7 +162,7 @@ function loseLease(
 ): Op<'stop', StateError> {
   return op<{ errors: StateError }>('job-lose-lease')(async (ctx): Promise<'stop'> => {
     const slot = input.self.slot;
-    const record = recordOf(ports, slot);
+    const record = slotOf(ports.state.get(), slot);
     if (record !== undefined && record.phase !== 'free' && record.phase !== 'claimed') {
       await ctx.use(escPass(ports, slot));
       await ctx.use(failPass(ports, { slot, memory: input.memory, cause: input.cause }));
@@ -219,7 +220,7 @@ function acquireLease(
 
 function leaseStage(ports: JobPorts, input: StageInput): Op<'go' | 'stop', StateError> {
   return op<{ errors: StateError }>('job-lease-stage')(async (ctx): Promise<'go' | 'stop'> => {
-    const run = recordOf(ports, input.self.slot)?.run;
+    const run = slotOf(ports.state.get(), input.self.slot)?.run;
     if (run?.state === 'job' && run.claimCommentId !== null) {
       return ctx.use(keepLease(ports, input, run.leaseUntil));
     }
@@ -232,7 +233,7 @@ function leaseStage(ports: JobPorts, input: StageInput): Op<'go' | 'stop', State
 function workStage(ports: JobPorts, input: StageInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-work-stage')(async (ctx) => {
     const slot = input.self.slot;
-    const record = recordOf(ports, slot);
+    const record = slotOf(ports.state.get(), slot);
     if (record === undefined) return;
     if (record.phase !== 'free') {
       await ctx.use(watchPass(ports, { slot, memory: input.memory }));
@@ -251,7 +252,7 @@ function workStage(ports: JobPorts, input: StageInput): Op<void, StateError> {
 
 export function tickJob(ports: JobPorts, input: TickInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-tick')(async (ctx) => {
-    const record = recordOf(ports, input.slot);
+    const record = slotOf(ports.state.get(), input.slot);
     const self =
       record === undefined
         ? undefined

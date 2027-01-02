@@ -2,8 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isCodeHarness, slotParked } from '@better-effect/zf-model';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
-import { holdsOf, patchSlot } from '@better-effect/zf-state';
-import { recordOf } from './session-kit.ts';
+import { holdsOf, patchSlot, slotOf } from '@better-effect/zf-state';
 import type { SessionDeps } from './session-kit.ts';
 import { recordFor, upserted } from './session-place.ts';
 import type { Planned, View } from './session-place.ts';
@@ -58,7 +57,7 @@ export function becomeCodeSlot(
   next: NonNullable<EndInput['next']>,
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('become-code-slot')(async (ctx) => {
-    const terminal = recordOf(deps, slot)?.terminal ?? null;
+    const terminal = slotOf(deps.book.get(), slot)?.terminal ?? null;
     if (terminal !== null) {
       deps.log.event({ slot, event: 'terminal-left', detail: { terminal: terminal.name } });
     }

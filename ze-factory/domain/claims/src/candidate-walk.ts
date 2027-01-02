@@ -10,7 +10,7 @@ import type { PullFound } from './candidate-pull.ts';
 import { PREFETCH_LIMIT, prefetchSnapshots } from './candidate-prefetch.ts';
 import type { Prefetched } from './candidate-prefetch.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
-import type { ClaimInput } from './claim.ts';
+import type { ClaimInput } from './claim-io.ts';
 import { markersOf } from './claim-io.ts';
 import { notePeers } from './claim-share.ts';
 import type { ClaimTurns } from './claim-turn.ts';

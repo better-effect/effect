@@ -6,7 +6,7 @@ import { holdPolicyOf } from '@better-effect/zf-model';
 import type { HoldScope, StateError, JobName, SlotRecord } from '@better-effect/zf-model';
 import { releaseLease, leaseMemory, leaseSelfOf, abandonPass } from '@better-effect/zf-jobs';
 import type { StopPorts } from './stop-ports.ts';
-import { parkSlot } from '@better-effect/zf-state';
+import { parkSlot, slotOf } from '@better-effect/zf-state';
 
 const ESC_TRIES = 2;
 
@@ -89,7 +89,7 @@ function releaseOne(
     const self = leaseSelfOf(slot);
     if (self === undefined) return undefined;
     if (input.escPasses) await ctx.use(endPass(ports, slot));
-    const rec = ports.state.get().slots.find((each) => each.slot === slot.slot)?.run;
+    const rec = slotOf(ports.state.get(), slot.slot)?.run;
     if (rec?.state !== 'job') return undefined;
     const done = await ctx.use(
       releaseLease(ports, { self, memory: leaseMemory(), now: ports.clock.now() }),

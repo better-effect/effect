@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { RUN_FILES, opMeter, opTimesOf, timedBy } from '@better-effect/zf-model';
 import type { OpMeter, RunRecord } from '@better-effect/zf-model';
+import { slotOf } from '@better-effect/zf-state';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
 export const RESULT_WAIT = 'result-wait';
@@ -23,7 +24,7 @@ export function timedStep<A, E>(
 }
 
 export function runIDOf(context: LoopContext, key: string): string | undefined {
-  return context.cell.get().slots.find((record) => record.slot === key)?.run?.runId;
+  return slotOf(context.cell.get(), key)?.run?.runId;
 }
 
 export function endMeter(

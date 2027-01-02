@@ -1,3 +1,4 @@
+import { slotOf } from '@better-effect/zf-state';
 import type { FollowUp } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
 import type { SendOutcome } from '@better-effect/zf-sessions';
@@ -9,7 +10,7 @@ export function followOf(
   slot: string,
   answered: Answered,
 ): FollowUp | undefined {
-  const run = context.cell.get().slots.find((candidate) => candidate.slot === slot)?.run;
+  const run = slotOf(context.cell.get(), slot)?.run;
   if (answered.kind !== 'follow-up' || run === null || run === undefined) return undefined;
   return {
     kind: answered.cause.kind === 'inputs' ? 'inputs' : 'gate',

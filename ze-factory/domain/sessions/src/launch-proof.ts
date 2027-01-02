@@ -18,8 +18,8 @@ import type { Sight } from './launch-box.ts';
 import { matchDialog, showsDialog } from './dialogs.ts';
 import { answerDialog } from './launch-dialog.ts';
 import { agentNow, resultThere, started, waitTurn } from './launch-turn.ts';
-import { dialogsOf, recordOf, startedHere } from './session-kit.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { dialogsOf, startedHere } from './session-kit.ts';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import type { SendOutcome } from './launch-types.ts';
 
 export type Proved = SendOutcome | { readonly kind: 'resend' };
@@ -46,7 +46,7 @@ function say(
   event: string,
   detail: Readonly<Record<string, JSONValue>>,
 ): void {
-  const record = recordOf(deps, target.slot);
+  const record = slotOf(deps.book.get(), target.slot);
   deps.log.event({
     slot: target.slot,
     ...(record?.run === null || record?.run === undefined ? {} : { runId: record.run.runId }),
@@ -56,7 +56,7 @@ function say(
 }
 
 function lineFor(deps: LaunchDeps, target: Target): string {
-  const record = recordOf(deps, target.slot);
+  const record = slotOf(deps.book.get(), target.slot);
   if (record?.run === null || record?.run === undefined) return '';
   const made = lineOf(record, record.run, target.mode);
   return 'line' in made ? made.line : '';
@@ -67,7 +67,7 @@ function stale(deps: LaunchDeps, target: Target): boolean {
     const first = deps.memory.unproven.get(target.key) ?? deps.clock.now();
     return deps.clock.now() - first >= notReadyMsOf(deps);
   }
-  const sentAt = Date.parse(recordOf(deps, target.slot)?.run?.promptSentAt ?? '');
+  const sentAt = Date.parse(slotOf(deps.book.get(), target.slot)?.run?.promptSentAt ?? '');
   const from = Number.isNaN(sentAt)
     ? (deps.memory.firstTry.get(target.key) ?? deps.clock.now())
     : sentAt;
@@ -88,7 +88,7 @@ function unverified(deps: LaunchDeps, target: Target, why: string, line: string)
 function resent(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
   return op<{ errors: StateError }>('launch-resend')(async (ctx): Promise<Proved> => {
     deps.memory.unproven.delete(target.key);
-    const run = recordOf(deps, target.slot)?.run;
+    const run = slotOf(deps.book.get(), target.slot)?.run;
     const used =
       target.mode.kind === 'order'
         ? (run?.promptAttempts ?? MAX_ORDER_SENDS)
@@ -106,7 +106,7 @@ function resent(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
 
 function dialogOnScreen(deps: LaunchDeps, slot: string, screen: string): boolean {
   if (showsDialog(screen)) return true;
-  const record = recordOf(deps, slot);
+  const record = slotOf(deps.book.get(), slot);
   if (record === undefined) return false;
   return matchDialog(screen, deps.dialogs ?? dialogsOf(deps, record.harness), 'run') !== undefined;
 }
@@ -195,7 +195,7 @@ function hostCheck(deps: LaunchDeps, target: Target): Op<Proved | undefined> {
   return op('launch-host-check')(async (ctx): Promise<Proved | undefined> => {
     const instance = await ctx.use(tried(deps.core.instanceID()));
     if (!instance.ok) return unverified(deps, target, 'host id unread', lineFor(deps, target));
-    const record = recordOf(deps, target.slot);
+    const record = slotOf(deps.book.get(), target.slot);
     if (record === undefined || !startedHere(record, instance.value)) return failed('session-lost');
     return undefined;
   });

@@ -22,7 +22,8 @@ import {
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { proveTurn } from './launch-proof.ts';
 import { sameTarget, started } from './launch-turn.ts';
-import { nowIso, patchSession, recordOf } from './session-kit.ts';
+import { slotOf } from '@better-effect/zf-state';
+import { nowIso, patchSession } from './session-kit.ts';
 import type { BegunSend, FollowSend, SendInput, SendOutcome } from './launch-types.ts';
 
 type FollowInput = SendInput & Pick<FollowSend, 'onSend'>;
@@ -31,7 +32,7 @@ type Go = Extract<Ready, { go: true }>;
 function exhausted(deps: LaunchDeps, target: Target): Op<boolean> {
   return op('launch-exhausted')(async () => {
     if (target.mode.kind === 'order') {
-      const run = recordOf(deps, target.slot)?.run;
+      const run = slotOf(deps.book.get(), target.slot)?.run;
       return Promise.resolve((run?.promptAttempts ?? 0) >= MAX_ORDER_SENDS);
     }
     return Promise.resolve((deps.memory.followSends.get(target.key) ?? 0) >= MAX_FOLLOW_SENDS);
@@ -72,7 +73,7 @@ function sentRun(
 
 function delivered(deps: LaunchDeps, target: Target): Op<void, StateError> {
   return op<{ errors: StateError }>('launch-delivered')(async (ctx) => {
-    const record = recordOf(deps, target.slot);
+    const record = slotOf(deps.book.get(), target.slot);
     const at = nowIso(deps);
     const newRound = target.mode.kind === 'order' || target.mode.followUp.kind !== 'nudge';
     await ctx.use(
@@ -162,7 +163,7 @@ function dispatch(
 
 function resumed(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-resume')(async (ctx): Promise<SendOutcome> => {
-    const run = recordOf(deps, input.slot)?.run;
+    const run = slotOf(deps.book.get(), input.slot)?.run;
     if (run === null || run === undefined) return waiting('no run');
     if (input.ownership === 'unknown') return waiting('ownership unknown');
     if (input.ownership === 'lost') return failed('ownership-lost');
@@ -192,7 +193,7 @@ function proven(
 }
 
 function followTarget(deps: LaunchDeps, input: SendInput, mode: Mode): Target | undefined {
-  const run = recordOf(deps, input.slot)?.run;
+  const run = slotOf(deps.book.get(), input.slot)?.run;
   if (mode.kind !== 'follow' || run?.runId !== mode.followUp.runId) return undefined;
   const made = followUpLine(mode.followUp);
   if (!('line' in made)) return undefined;
@@ -207,7 +208,7 @@ function unprovenFollow(deps: LaunchDeps, input: SendInput, mode: Mode): Target 
 
 function deliver(deps: LaunchDeps, input: FollowInput, mode: Mode): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-deliver')(async (ctx): Promise<SendOutcome> => {
-    const record = recordOf(deps, input.slot);
+    const record = slotOf(deps.book.get(), input.slot);
     if (mode.kind === 'order' && record?.phase === 'launched') {
       return ctx.use(resumed(deps, input, mode));
     }
@@ -225,7 +226,7 @@ function deliver(deps: LaunchDeps, input: FollowInput, mode: Mode): Op<SendOutco
 
 function answered(deps: LaunchDeps, target: Target): Op<boolean> {
   return op('launch-follow-answered')(async (ctx) => {
-    const run = recordOf(deps, target.slot)?.run;
+    const run = slotOf(deps.book.get(), target.slot)?.run;
     if (run === null || run === undefined) return false;
     return ctx.use(deps.exists(runFile(run, RUN_FILES.result)));
   });
@@ -268,7 +269,7 @@ export function sendFollowUp(
   const { followUp, begun, ...rest } = input;
   const mode: Mode = { kind: 'follow', followUp };
   return op<{ errors: StateError }>('launch-follow')(async (ctx): Promise<SendOutcome> => {
-    const run = recordOf(deps, input.slot)?.run;
+    const run = slotOf(deps.book.get(), input.slot)?.run;
     if (run === undefined || run === null) return waiting('no run');
     if (run.runId !== followUp.runId) return failed('ownership-lost');
     return ctx.use(

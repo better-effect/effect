@@ -4,15 +4,15 @@ import type { StateError, JobName, SlotRecord } from '@better-effect/zf-model';
 import { jobOf, oneLineOf, vendorPairOf } from '@better-effect/zf-job-contract';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
 import { beatLease } from './job-beat.ts';
-import { minutesOf, nextPickAfter, orderFileOf, passLimitMs, recordOf } from './job-kit.ts';
+import { minutesOf, nextPickAfter, orderFileOf, passLimitMs } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
-import { LEASE_STEP, leaseSelfOf, slotOf } from './job-lease.ts';
+import { LEASE_STEP, leaseSelfOf } from './job-lease.ts';
 import type { LeaseSelf } from './job-lease.ts';
 import { NO_NOTE, SUMMARY_MAX, jobLine, writeJobOrder } from './job-order.ts';
 import { preparePass } from './job-prepare.ts';
 import { endPass, failPass } from './job-pass.ts';
 import { RUN_FILES, freshTiming, isoOf, ownValue, runIDOf, tried } from '@better-effect/zf-model';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 
 interface PassInput {
   readonly slot: string;
@@ -29,7 +29,7 @@ function taskFileOf(ports: JobPorts, job: JobName): string {
 
 export function sendPass(ports: JobPorts, input: PassInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-send-pass')(async (ctx) => {
-    const record = recordOf(ports, input.slot);
+    const record = slotOf(ports.state.get(), input.slot);
     if (record === undefined) return;
     const { run } = record;
     if (run === null) return;
@@ -139,7 +139,7 @@ function openPass(ports: JobPorts, input: PassInput, start: PassStart): Op<void,
         mainClone: ports.config.mainClone,
         taskFile: taskFileOf(ports, self.job),
         passEndsAt,
-        logIssue: slotOf(ports.state, input.slot)?.run?.issue ?? 0,
+        logIssue: slotOf(ports.state.get(), input.slot)?.run?.issue ?? 0,
         inputs: plan.inputs,
       }),
     );
@@ -149,7 +149,7 @@ function openPass(ports: JobPorts, input: PassInput, start: PassStart): Op<void,
 
 export function runJob(ports: JobPorts, input: PassInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-run')(async (ctx) => {
-    const record = recordOf(ports, input.slot);
+    const record = slotOf(ports.state.get(), input.slot);
     if (record === undefined) return;
     const self = leaseSelfOf(record, vendorPairOf(ports.plugins, record.role));
     if (self === undefined) return;

@@ -296,10 +296,6 @@ export function leaseEnd(now: number, ms: number = LEASE_MS): string {
   return leaseUntilOf(now, ms);
 }
 
-export function slotOf(state: StateCell, slot: string): SlotRecord | undefined {
-  return state.get().slots.find((record) => record.slot === slot);
-}
-
 export function setRun(
   ports: LeasePorts,
   slot: string,

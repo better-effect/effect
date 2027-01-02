@@ -28,7 +28,6 @@ import {
   patchSession,
   PROOF_MS,
   POLL_MS,
-  recordOf,
   RETRY_START_MS,
   unregisteredWhy,
   setSummary,
@@ -36,7 +35,7 @@ import {
 } from './session-kit.ts';
 import type { CoreSight, SessionDeps } from './session-kit.ts';
 import type { StartResult } from './session-types.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import { tried } from '@better-effect/zf-model';
 
 export interface StartInput {
@@ -94,7 +93,7 @@ function envOf(
   harness: HarnessPlugin,
   nonce: string,
 ): EnvLineInput {
-  const role = recordOf(deps, input.slot)?.role ?? 'worker';
+  const role = slotOf(deps.book.get(), input.slot)?.role ?? 'worker';
   if (role === 'worker') {
     const env = sessionEnv({
       textReply: input.place.textReply === true,
@@ -241,7 +240,7 @@ function vacate(deps: SessionDeps, slot: string, sight: CoreSight): Op<Mid, Stat
     if (deps.harnessOf(agent.kind) === undefined) {
       return stop(notStarted('another program holds the terminal'));
     }
-    const record = recordOf(deps, slot);
+    const record = slotOf(deps.book.get(), slot);
     const own = record !== undefined && startedHere(record, sight.id);
     if (!own && sight.unread) return stop(notStarted(`${deps.core.name} id unread`));
     const ended = await ctx.use(endHarness(deps, { target: slot, harness: agent.kind }));
@@ -279,7 +278,7 @@ export function prepareSession(
   input: { readonly slot: string; readonly coreId: string | undefined },
 ): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('prepare-session')(async (ctx) => {
-    const record = recordOf(deps, input.slot);
+    const record = slotOf(deps.book.get(), input.slot);
     if (record === undefined || record.terminal === null) {
       return notStarted('no terminal for the slot');
     }
@@ -295,7 +294,7 @@ export function retryStart(
   input: { readonly slot: string; readonly coreId: string | undefined },
 ): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('retry-start')(async (ctx) => {
-    const record = recordOf(deps, input.slot);
+    const record = slotOf(deps.book.get(), input.slot);
     if (record === undefined || record.terminal === null) {
       return notStarted('no terminal for the slot');
     }

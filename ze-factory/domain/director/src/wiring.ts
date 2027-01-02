@@ -1,6 +1,7 @@
 import { map } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
-import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
+import { applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
+import { endAll, stopNow } from './stop-now.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
 import { claimForFreeSlots, holdAll, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
 import { StateError, homeOf, valueOp } from '@better-effect/zf-model';
@@ -16,6 +17,7 @@ import {
 } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
 import type { SweepDeps } from '@better-effect/zf-team-log';
+import { slotOf } from '@better-effect/zf-state';
 import { jobMemory } from '@better-effect/zf-jobs';
 import { startBeatStepsOf } from './wiring-start-beat.ts';
 import { healMainClone } from '@better-effect/zf-worktrees';
@@ -70,7 +72,7 @@ function clearIfUsed(
   input: Parameters<Steps['clearIfUsed']>[0],
 ): ReturnType<Steps['clearIfUsed']> {
   return op<{ errors: StateError }>('wiring-clear-if-used')(async (ctx) => {
-    const record = context.cell.get().slots.find((each) => each.slot === input.slot);
+    const record = slotOf(context.cell.get(), input.slot);
     if (record?.session.state !== 'used') return 'kept';
     if ((record.run?.promptAttempts ?? 0) > 0) return 'kept';
     const ended = await ctx.use(
@@ -92,7 +94,7 @@ function warmStartOf(
 ): ReturnType<Steps['warmStart']> {
   return op<{ errors: StateError }>('wiring-warm-start')(async (ctx) => {
     const config = context.plan.config.warmStart;
-    const record = context.cell.get().slots.find((each) => each.slot === input.slot);
+    const record = slotOf(context.cell.get(), input.slot);
     if (!config.enabled || record === undefined) return 'skipped';
     if (!config.harnesses.includes(record.harness)) return 'skipped';
     const place = await ctx.use(plannedPlaceFor(context)(input.slot));
@@ -104,7 +106,7 @@ function warmStartOf(
 function watchStepOf(context: WiringContext): Steps['watchSlot'] {
   return (input) =>
     op<{ errors: StateError }>('wiring-watch-slot')(async (ctx) => {
-      const record = context.cell.get().slots.find((each) => each.slot === input.slot);
+      const record = slotOf(context.cell.get(), input.slot);
       const run = record?.run;
       if (record === undefined || run === null || run === undefined || record.terminal === null) {
         return ctx.fail(refused(input.slot, 'no running run'));
@@ -192,7 +194,7 @@ export function stepsOf(context: WiringContext): Steps {
     },
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {
-        const record = context.cell.get().slots.find((each) => each.slot === input.slot);
+        const record = slotOf(context.cell.get(), input.slot);
         const run = record?.run;
         if (record === undefined || run === null || run === undefined) {
           return ctx.fail(refused(input.slot, 'no run'));

@@ -3,7 +3,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CHECK_LIMIT_MS, messageOf } from '@better-effect/zf-model';
 import type { DirectorState, HoldCause, HoldRecord, StateError } from '@better-effect/zf-model';
-import { holdsOf, unparkSlot } from '@better-effect/zf-state';
+import { holdsOf, slotOf, unparkSlot } from '@better-effect/zf-state';
 import { showsDialog } from '@better-effect/zf-sessions';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { holdStands, resumption, scopeHolds } from './hold-state.ts';
@@ -92,7 +92,7 @@ function firstLineOf(text: string): string {
   return line.trim().slice(0, FIRST_LINE_MAX);
 }
 
-function slotOf(record: HoldRecord): string {
+function slotNameOf(record: HoldRecord): string {
   return record.scope.slice('slot:'.length);
 }
 
@@ -126,7 +126,7 @@ function resumeSlot(
       live.stands = held.length === seen.length && held.every((each) => holdStands(seen, each));
       return live.stands;
     };
-    await task.use(unparkSlot(context.cell, { slot: slotOf(record), session, resume, still }));
+    await task.use(unparkSlot(context.cell, { slot: slotNameOf(record), session, resume, still }));
     if (!live.stands) return STALE;
     told();
     return { kind: 'passed' };
@@ -146,7 +146,7 @@ function screenProbe(context: LoopContext, record: HoldRecord): Op<OwnResult, St
   return op<{ errors: StateError }>('holds-screen-probe')(async (task): Promise<OwnResult> => {
     const seen = scopeHolds(context.cell.get(), record);
     if (!holdStands(seen, record)) return STALE;
-    const screen = await task.use(screenOf(context, slotOf(record)));
+    const screen = await task.use(screenOf(context, slotNameOf(record)));
     if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
     if (!screen.gone) return { kind: 'failed', evidence: screen.line };
     return task.use(resumeSlot(context, record, seen, 'not-started'));
@@ -155,10 +155,10 @@ function screenProbe(context: LoopContext, record: HoldRecord): Op<OwnResult, St
 
 function leftOutProbe(context: LoopContext, record: HoldRecord): Op<OwnResult, StateError> {
   return op<{ errors: StateError }>('holds-left-out-probe')(async (task): Promise<OwnResult> => {
-    const slot = slotOf(record);
+    const slot = slotNameOf(record);
     const seen = standingScope(context, record);
     if (seen === undefined) return STALE;
-    const harness = context.cell.get().slots.find((each) => each.slot === slot)?.harness;
+    const harness = slotOf(context.cell.get(), slot)?.harness;
     const plugin = context.deps.harnesses.find((each) => each.id === harness);
     if (plugin === undefined) return { kind: 'failed', evidence: 'the harness is not known' };
     const kind = await task.use(settle(plugin.auth.loginKind()));
@@ -181,7 +181,7 @@ function harnessScreenProbe(context: LoopContext, record: HoldRecord): Op<ProbeR
       return each.cause === 'start-screen' && owner?.harness === harness;
     });
     if (first === undefined) return { kind: 'passed' };
-    const screen = await task.use(screenOf(context, slotOf(first)));
+    const screen = await task.use(screenOf(context, slotNameOf(first)));
     if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
     return screen.gone ? { kind: 'passed' } : { kind: 'failed', evidence: screen.line };
   });
@@ -197,7 +197,7 @@ function exitProbe(
     if (seen === undefined) return STALE;
     const ended = await task.use(
       context.steps.endSession({
-        slot: slotOf(record),
+        slot: slotNameOf(record),
         next: undefined,
         deadline: undefined,
         coreId: memory.coreID,

@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { CORE_LABELS, slotParked, tried } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
-import { holdsOf, patchSlot } from '@better-effect/zf-state';
+import { holdsOf, patchSlot, slotOf } from '@better-effect/zf-state';
 import { showsDialog } from './dialogs.ts';
 import { endHarnessState, transientCode } from './session-harness-exit.ts';
 import type { ExitState } from './session-harness-exit.ts';
@@ -14,7 +14,6 @@ import {
   nowIso,
   parkOf,
   patchSession,
-  recordOf,
   setSummary,
   unregisteredWhy,
 } from './session-kit.ts';
@@ -144,7 +143,7 @@ function freed(deps: SessionDeps, input: EndInput, how: string): Op<EndOutcome, 
       return 'ended';
     }
     await ctx.use(patchSession(deps, input.slot, { state: 'cleared', clearedAt: nowIso(deps) }));
-    const record = recordOf(deps, input.slot);
+    const record = slotOf(deps.book.get(), input.slot);
     if (record !== undefined) {
       await ctx.use(setSummary(deps, record.slot, 'free'));
       const named = await ctx.use(
@@ -214,7 +213,7 @@ function decided(deps: SessionDeps, input: EndInput, sight: Seen): Op<EndOutcome
 
 export function endSession(deps: SessionDeps, input: EndInput): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('end-session')(async (ctx): Promise<EndOutcome> => {
-    const record = recordOf(deps, input.slot);
+    const record = slotOf(deps.book.get(), input.slot);
     if (record === undefined || record.terminal === null) return 'skipped';
     if (deps.harnessOf(record.harness) === undefined) {
       return ctx.use(failedEnd(deps, input.slot, unregisteredWhy(record.harness)));

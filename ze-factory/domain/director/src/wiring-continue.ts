@@ -4,7 +4,8 @@ import type { FinishDeps } from './finish-types.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { RunRecord, SlotRecord, WorkState, StateError } from '@better-effect/zf-model';
 import type { ContinueResult } from '@better-effect/zf-claims';
-import { claimPortsOf, recordOf } from './wiring-deps.ts';
+import { slotOf } from '@better-effect/zf-state';
+import { claimPortsOf } from './wiring-deps.ts';
 
 interface Continuable {
   readonly record: SlotRecord;
@@ -13,7 +14,7 @@ interface Continuable {
 }
 
 function continuable(c: WiringContext, slot: string): Continuable | undefined {
-  const record = recordOf(c, slot);
+  const record = slotOf(c.cell.get(), slot);
   const run = record?.run;
   if (record === undefined || run === null || run === undefined || run.state === 'job') {
     return undefined;

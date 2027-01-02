@@ -3,10 +3,10 @@ import type { Op } from '@better-effect/kernel';
 import { RUN_FILES, tried } from '@better-effect/zf-model';
 import type { AgentStatus, SlotRecord, StateError } from '@better-effect/zf-model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import { PROOF_POLL_MS, runFile } from './launch-kit.ts';
 import type { LaunchDeps, Target } from './launch-kit.ts';
-import { nowIso, recordOf } from './session-kit.ts';
+import { nowIso } from './session-kit.ts';
 import type { SendOutcome } from './launch-types.ts';
 
 export type Turn = 'turn' | 'lost' | 'none';
@@ -26,7 +26,7 @@ export function sameOccupant(record: SlotRecord | undefined, agent: Agent): bool
 }
 
 export function sameTarget(deps: LaunchDeps, target: Target, agent: Agent): boolean {
-  const record = recordOf(deps, target.slot);
+  const record = slotOf(deps.book.get(), target.slot);
   const runId = target.mode.kind === 'order' ? target.key : target.mode.followUp.runId;
   return record?.run?.runId === runId && sameOccupant(record, agent);
 }
@@ -74,7 +74,7 @@ export function started(deps: LaunchDeps, target: Target): Op<SendOutcome, State
 
 export function resultThere(deps: LaunchDeps, target: Target): Op<boolean> {
   return op('launch-result-there')(async (ctx) => {
-    const run = recordOf(deps, target.slot)?.run;
+    const run = slotOf(deps.book.get(), target.slot)?.run;
     if (target.mode.kind !== 'order' || run === null || run === undefined) return false;
     return ctx.use(deps.exists(runFile(run, RUN_FILES.result)));
   });

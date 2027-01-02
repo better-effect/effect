@@ -8,7 +8,7 @@ import { headIsOnlyMainMerge } from '@better-effect/zf-worktrees';
 import type { FinishDeps } from './finish-types.ts';
 import { branchOf } from './finish-worktree.ts';
 import { parseMarker, releasedLine } from '@better-effect/zf-process-rules';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 
 export interface Unclean {
   readonly files: number;
@@ -154,7 +154,7 @@ export function selfCheckText(check: SelfCheck, commits: number): string {
 }
 
 function agentOf(d: FinishDeps, slot: string): string {
-  return d.state.get().slots.find((record) => record.slot === slot)?.agentId ?? slot;
+  return slotOf(d.state.get(), slot)?.agentId ?? slot;
 }
 
 function releasedMarkerOf(

@@ -13,7 +13,7 @@ import { jobIntervals, jobMemory } from '../jobs.ts';
 import type { JobMemory, JobPorts, PassView } from '../job-kit.ts';
 import type { JobConfig } from '../job-order.ts';
 import type { SendOutcome, EndOutcome } from '@better-effect/zf-sessions';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { fakeExec, sampleConfig, sampleFlags } from '@better-effect/zf-testkit';
@@ -130,7 +130,7 @@ export function simRig(
   const observe: JobPorts['observe'] = (slot) =>
     op<{ errors: StateError }>('sim-observe')(async (ctx): Promise<PassView> => {
       if (sim.view !== undefined) return sim.view;
-      const run = node.cell.get().slots.find((record) => record.slot === slot)?.run;
+      const run = slotOf(node.cell.get(), slot)?.run;
       const started = sim.started.get(slot);
       if (run === null || run === undefined || started === undefined) return { kind: 'lost' };
       if (node.world.clock.now() - started < sim.passMs) return { kind: 'working' };
@@ -156,7 +156,7 @@ export function simRig(
     });
   const clear: JobPorts['clear'] = (slot, proofText) =>
     op<{ errors: StateError }>('sim-clear')(async (ctx): Promise<EndOutcome> => {
-      const held = node.cell.get().slots.find((record) => record.slot === slot)?.run;
+      const held = slotOf(node.cell.get(), slot)?.run;
       sim.clears.push({ slot, proofText, runHeld: held !== null && held !== undefined });
       await ctx.use(
         patchSlot(node.cell, slot, (record) => ({

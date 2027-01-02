@@ -72,10 +72,6 @@ export function unregisteredWhy(harness: HarnessID): string {
   return `harness ${harness} is not registered`;
 }
 
-export function recordOf(deps: SessionDeps, slot: string): SlotRecord | undefined {
-  return deps.book.get().slots.find((record) => record.slot === slot);
-}
-
 export function nowIso(deps: SessionDeps): string {
   return isoOf(deps.clock.now()).replace(/\.\d{3}Z$/u, 'Z');
 }

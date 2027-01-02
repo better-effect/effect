@@ -1,3 +1,4 @@
+import { slotOf } from '@better-effect/zf-state';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { claimSoon, launchSlot } from './loop-work.ts';
 import { syncResultWatches } from './loop-results.ts';
@@ -8,7 +9,7 @@ export function wakeSlot(context: LoopContext, memory: LoopMemory, slot: string)
     return;
   }
   memory.slotWakes.delete(slot);
-  const record = context.cell.get().slots.find((each) => each.slot === slot);
+  const record = slotOf(context.cell.get(), slot);
   if (record !== undefined) launchSlot(context, memory, record);
 }
 
@@ -18,7 +19,7 @@ export function afterTask(
   input: { readonly key: string; readonly hadRun: boolean },
 ): void {
   const { key, hadRun } = input;
-  const record = context.cell.get().slots.find((each) => each.slot === key);
+  const record = slotOf(context.cell.get(), key);
   if (record === undefined) return;
   if (memory.tick > 0) syncResultWatches(context, memory);
   if (hadRun && record.run === null) {

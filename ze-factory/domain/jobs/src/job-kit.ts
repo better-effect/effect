@@ -170,10 +170,6 @@ export function nextPickAfter(start: number, minutes: number): string {
   return leaseUntilOf(start, minutes * MINUTE_MS);
 }
 
-export function recordOf(ports: JobPorts, slot: string): SlotRecord | undefined {
-  return ports.state.get().slots.find((record) => record.slot === slot);
-}
-
 export function orderFileOf(runDir: string): string {
   return `${runDir}/job-order.md`;
 }

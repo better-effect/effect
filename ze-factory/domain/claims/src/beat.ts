@@ -29,7 +29,7 @@ import { heldAtOf, heldOf } from '@better-effect/zf-ports';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { StateCell } from '@better-effect/zf-state';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import type { BeatEnd, BeatHandle, BeatResult, Claimed } from './claim-types.ts';
 
 export const BEAT_INTERVAL_MS = BEAT_EVERY_MS;
@@ -98,9 +98,9 @@ export function beatInputOf(
   claimed: Claimed,
   onEnd: (end: BeatEnd) => void,
 ): BeatInput {
-  const record = ports.cell.get().slots.find((slot) => slot.slot === claimed.slot);
+  const record = slotOf(ports.cell.get(), claimed.slot);
   const progress = (): { readonly step: string; readonly head: string } => {
-    const held = ports.cell.get().slots.find((slot) => slot.slot === claimed.slot)?.run;
+    const held = slotOf(ports.cell.get(), claimed.slot)?.run;
     return { step: held?.step ?? 'claim-an-item', head: held?.head ?? 'none' };
   };
   return {
@@ -283,7 +283,7 @@ function unknownStep(error: TrackerError): Op<Step> {
 }
 
 function finishing(input: BeatInput): boolean {
-  const slot = input.cell.get().slots.find((each) => each.slot === input.slot);
+  const slot = slotOf(input.cell.get(), input.slot);
   return slot?.phase === 'finishing';
 }
 
@@ -323,22 +323,20 @@ export function holdOnce(input: BeatInput): Op<BeatResult> {
 
 export function startBeat(input: BeatInput): BeatHandle {
   const startedAt = input.clock.now();
-  const lease = input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil;
+  const lease = slotOf(input.cell.get(), input.slot)?.run?.leaseUntil;
   const memory = newMemory(leaseEndOf(lease, startedAt + input.leaseMs));
   if (Number.isNaN(leaseEndOf(lease, Number.NaN))) memory.brokenAt = startedAt;
   const ended = (): boolean => memory.status === 'lost' || memory.stopped || memory.gaveUp;
   const serial = <A, E>(work: Op<A, E>): Op<A, E> =>
     op<{ errors: E }>('beat-serial')(async (ctx) => {
       const previous = memory.tail;
-      let release: () => void = () => undefined;
-      memory.tail = new Promise<void>((resolve) => {
-        release = resolve;
-      });
+      const release = Promise.withResolvers<undefined>();
+      memory.tail = release.promise;
       await previous;
       try {
         return await ctx.use(work);
       } finally {
-        release();
+        release.resolve(undefined);
       }
     });
   const beat = op('beat-now')(async (ctx): Promise<BeatResult> => {

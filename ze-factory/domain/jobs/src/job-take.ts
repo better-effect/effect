@@ -13,7 +13,6 @@ import {
   leaseRecord,
   setRun,
   slotMemory,
-  slotOf,
   takeDecision,
 } from './job-lease.ts';
 import type {
@@ -28,6 +27,7 @@ import type {
 import { confirmLease, postLease } from './job-post.ts';
 import { openLog, readLeases } from './lease-read.ts';
 import { isUnsent, tried } from '@better-effect/zf-model';
+import { slotOf } from '@better-effect/zf-state';
 
 const EXPIRY_GRACE_MS = 1000;
 
@@ -207,7 +207,7 @@ export function takeLease(ports: LeasePorts, input: TakeInput): Op<LeaseState, S
     if (log === undefined) return standby(mem, now, 'no-log');
     const read = await ctx.use(tried(readLeases(ports, memory, [log], now)));
     if (!read.ok) return standby(mem, now, 'no-log');
-    const ownLeaseID = slotOf(ports.state, self.slot)?.run?.claimCommentId ?? undefined;
+    const ownLeaseID = slotOf(ports.state.get(), self.slot)?.run?.claimCommentId ?? undefined;
     const decision = takeDecision({
       leases: read.value,
       self,

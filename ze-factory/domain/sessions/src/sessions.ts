@@ -14,7 +14,7 @@ import { prepareSession } from './session-start.ts';
 import { diffSlots, whereLabel } from './slots.ts';
 import type { SlotPlan } from './slots.ts';
 import { pendingOf, teamPlansOf } from './team-change.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import type { EnsureInput, EnsureReport, SlotReport } from './session-types.ts';
 
 export const WORKER_LIMIT = 10;
@@ -43,7 +43,7 @@ function reuseOf(
   coreID: string | undefined,
 ): Op<SlotReport, StateError> {
   return op<{ errors: StateError }>('ensure-reuse')(async (ctx) => {
-    const record = deps.book.get().slots.find((each) => each.slot === action.plan.slot);
+    const record = slotOf(deps.book.get(), action.plan.slot);
     if (record?.session.state === 'needs-person') {
       return reportOf(action.plan, 'needs-person', WAITING_WHY);
     }
@@ -75,7 +75,7 @@ function restartOf(
 ): Op<SlotReport, StateError> {
   return op<{ errors: StateError }>('ensure-restart')(async (ctx) => {
     const { plan } = action;
-    const old = deps.book.get().slots.find((each) => each.slot === plan.slot);
+    const old = slotOf(deps.book.get(), plan.slot);
     const harness: HarnessID = old?.harness ?? plan.harness;
     const ended = await ctx.use(endHarness(deps, { target: plan.slot, harness }));
     if (!ended) return reportOf(plan, 'not-started', 'the old harness did not exit');
@@ -115,7 +115,7 @@ function leftOutReport(deps: SessionDeps, plan: SlotPlan): Op<SlotReport, StateE
 
 function leftOutAction(deps: SessionDeps, action: Action, leftOut: readonly string[]): boolean {
   if (action.kind === 'blocked' || !leftOut.includes(action.plan.harness)) return false;
-  const record = deps.book.get().slots.find((each) => each.slot === action.plan.slot);
+  const record = slotOf(deps.book.get(), action.plan.slot);
   return record === undefined || record.run === null;
 }
 

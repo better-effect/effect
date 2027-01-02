@@ -11,6 +11,7 @@ import {
 import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
 import type { ClaimRefsPort, IssueTrackerPort, OwnerProof } from '@better-effect/zf-ports';
+import { slotOf } from '@better-effect/zf-state';
 import type { Backed, EffectDeps, EffectInput } from './effect-types.ts';
 import { newestOf, parseMarker } from '@better-effect/zf-process-rules';
 import type { MarkerComment, ParsedMarker, Stage } from '@better-effect/zf-process-rules';
@@ -33,7 +34,7 @@ type OwnerDeps = Pick<EffectDeps, 'git' | 'budgets' | 'wait'> & {
 };
 
 export function currentRun(d: Pick<EffectDeps, 'state'>, i: EffectInput): RunRecord {
-  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
+  const slot = slotOf(d.state.get(), i.slot);
   return slot?.run ?? i.run;
 }
 

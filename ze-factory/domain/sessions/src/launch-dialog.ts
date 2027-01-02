@@ -6,7 +6,8 @@ import { bottomOf, lastLine, showsDialog } from './dialogs.ts';
 import type { StateError } from '@better-effect/zf-model';
 import type { LaunchDeps } from './launch-kit.ts';
 import { patchRun } from './launch-kit.ts';
-import { parkOf, recordOf, setSummary } from './session-kit.ts';
+import { slotOf } from '@better-effect/zf-state';
+import { parkOf, setSummary } from './session-kit.ts';
 import type { DialogOutcome } from './launch-types.ts';
 import { tried, valueOp } from '@better-effect/zf-model';
 
@@ -29,7 +30,7 @@ function tellPerson(deps: LaunchDeps, slot: string, screen: string): Op<void> {
     const notice = noticeOf(slot);
     if (deps.notices.has(notice)) return;
     deps.notices.add(notice);
-    const record = recordOf(deps, slot);
+    const record = slotOf(deps.book.get(), slot);
     if (record?.terminal !== null && record !== undefined) {
       const issue = record.run === null ? '' : `#${String(record.run.issue)} `;
       await ctx.use(setSummary(deps, record.slot, `${issue}needs you`));
@@ -55,7 +56,7 @@ function escalate(deps: LaunchDeps, slot: string, since: number): Op<DialogOutco
 
 function handle(deps: LaunchDeps, slot: string, screen: string): Op<DialogOutcome, StateError> {
   return op<{ errors: StateError }>('dialog-handle')(async (ctx): Promise<DialogOutcome> => {
-    const key = recordOf(deps, slot)?.run?.runId ?? slot;
+    const key = slotOf(deps.book.get(), slot)?.run?.runId ?? slot;
     const since = deps.memory.blockedSince.get(key) ?? deps.clock.now();
     deps.memory.blockedSince.set(key, since);
     await ctx.use(tellPerson(deps, slot, screen));
@@ -160,7 +161,7 @@ function denyPrompt(
 ): Op<DialogOutcome | undefined, StateError> {
   return op<{ errors: StateError }>('dialog-deny-prompt')(
     async (ctx): Promise<DialogOutcome | undefined> => {
-      const record = recordOf(deps, slot);
+      const record = slotOf(deps.book.get(), slot);
       if (record?.run === null || record === undefined) return undefined;
       const denial = denialFor(screen, deps.harnessOf(record.harness)?.session.denyPrompts ?? []);
       if (denial === undefined) return undefined;
@@ -177,7 +178,7 @@ export function answerDialog(
 ): Op<DialogOutcome, StateError> {
   return op<{ errors: StateError }>('answer-dialog')(async (ctx): Promise<DialogOutcome> => {
     const { slot } = input;
-    const key = recordOf(deps, slot)?.run?.runId ?? slot;
+    const key = slotOf(deps.book.get(), slot)?.run?.runId ?? slot;
     const found = await ctx.use(tried(deps.core.agent(slot)));
     if (!found.ok) return { kind: 'still-blocked' };
     if (found.value === undefined) return release(deps, key, slot);

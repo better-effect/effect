@@ -17,7 +17,7 @@ import type {
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
 import { endedText, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import type { Claimed } from './claim-types.ts';
 import { sharedOf } from '@better-effect/zf-ports';
 import {
@@ -258,7 +258,7 @@ export function markFinishing(
 }
 
 export function afterContinue(ports: RecoverPorts, slot: SlotRecord): void {
-  const current = ports.state.get().slots.find((each) => each.slot === slot.slot);
+  const current = slotOf(ports.state.get(), slot.slot);
   const kept = current?.run;
   if (current !== undefined && kept !== null && kept !== undefined) {
     ports.onContinue(recoveredClaimed(current, kept));
