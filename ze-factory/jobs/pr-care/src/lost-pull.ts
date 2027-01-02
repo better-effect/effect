@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { sayOnce } from '@better-effect/zf-job-contract';
-import type { JobPassPorts } from '@better-effect/zf-job-contract';
-import type { TrackerError } from '@better-effect/zf-model';
+import type { JobPassPorts, JobFault } from '@better-effect/zf-job-contract';
+import { freshPullStands } from './link.ts';
 import type { PullFacts } from './pull-facts.ts';
 import { WRITTEN_BY } from './return-item.ts';
 
@@ -26,8 +26,8 @@ function firstLineFor({ link }: PullFacts): string | undefined {
 export function sayLost(
   ports: JobPassPorts,
   facts: PullFacts,
-): Op<'said' | 'stands' | 'changed', TrackerError> {
-  return op<{ errors: TrackerError }>('pr-care-lost')(
+): Op<'said' | 'stands' | 'changed', JobFault> {
+  return op<{ errors: JobFault }>('pr-care-lost')(
     async (ctx): Promise<'said' | 'stands' | 'changed'> => {
       const firstLine = firstLineFor(facts);
       if (firstLine === undefined) return 'changed';
@@ -37,6 +37,7 @@ export function sayLost(
         const issue = await ctx.use(ports.tracker.issue(facts.link.issue));
         if (issue.state !== 'closed') return 'changed';
       }
+      if (!(await ctx.use(freshPullStands(ports, facts)))) return 'changed';
       return await ctx.use(sayOnce(ports, { item: facts.number, firstLine, lines: [RULE] }));
     },
   );

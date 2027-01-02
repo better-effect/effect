@@ -101,13 +101,17 @@ function failureStage(m: ItemMarker, prior: readonly ItemMarker[]): string | und
   return m.key === 'conflict' ? 'red' : undefined;
 }
 
-export function historyStage(s: ItemSnapshot): string | undefined {
+export function pullCommentsWithReviews(s: ItemSnapshot): readonly TrackerComment[] {
   const reviews = (s.pull?.reviews ?? []).map((r) => ({
     ...r,
     createdAt: r.submittedAt,
     updatedAt: r.submittedAt,
   }));
-  const snapshot = { ...s, pullComments: [...s.pullComments, ...reviews] };
+  return [...s.pullComments, ...reviews];
+}
+
+export function historyStage(s: ItemSnapshot): string | undefined {
+  const snapshot = { ...s, pullComments: pullCommentsWithReviews(s) };
   const belongs = (body: string): boolean => isMarkerOf(body, s.issue.number);
   const markers = itemMarkersOf(snapshot).filter((m) => belongs(m.body));
   const comments = [...s.issueComments, ...snapshot.pullComments].filter((c) => belongs(c.body));

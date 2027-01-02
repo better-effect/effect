@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { TEAM_SLOT } from '../src/cost.ts';
+import { TEAM_SLOT, teamSlotPattern } from '../src/cost.ts';
 
 describe('team slot of the cost report: unit tests generated from this BDD description: Given the slot name of a session, When the cost report sorts the usage, Then the slot of each single job (sweep, watch, polish, heal, triage) and of the desk is a team slot with or without a machine prefix, and a worker slot, a name that only holds a job word, and an unknown job are no team slot', () => {
   it('[TSL-01] each job slot and the desk, with or without a prefix, is a team slot (valid)', () => {
@@ -29,4 +29,19 @@ describe('team slot of the cost report: unit tests generated from this BDD descr
       expect(TEAM_SLOT.test(name)).toBe(false);
     }
   });
+});
+
+it('escapes only the whole numeric worker name in a job slot', () => {
+  const pattern = teamSlotPattern(['worker-1', 'worker-12', 'worker-1a', 'my-worker-1']);
+  for (const name of [
+    'worker-1',
+    'mbp-worker_1',
+    'mbp-worker_12',
+    'mbp-worker-1a',
+    'mbp-my-worker-1',
+  ])
+    expect(pattern.test(name), name).toBe(true);
+  expect(pattern.test('my-worker-1')).toBe(false);
+  expect(pattern.test('mbp-worker-1')).toBe(false);
+  expect(pattern.test('mbp-worker-12')).toBe(false);
 });

@@ -1,7 +1,7 @@
 import { DAY_MS, HOUR_MS } from '@better-effect/zf-model';
 import type { HealOptions } from './options.ts';
 import type { IssueRecord } from './record.ts';
-import { WINDOW_MS, isStage } from './runs.ts';
+import { WINDOW_MS, isFailed, isStage } from './runs.ts';
 import type { CountedRun } from './runs.ts';
 
 export type HealSign =
@@ -12,11 +12,13 @@ export type HealSign =
   | 'two-states'
   | 'two-stage-labels'
   | 'marker-missing'
+  | 'label-differs'
   | 'closed-issue-open-pr'
   | 'unknown-stage'
   | 'lone-claim-ref';
 
 export interface IssueFacts extends IssueRecord {
+  readonly labelDiffers?: string | undefined;
   readonly labels: readonly string[];
   readonly loneStages: readonly string[];
   readonly old: boolean;
@@ -53,7 +55,6 @@ type SignOf = (facts: IssueFacts, options: HealOptions) => Found | undefined;
 
 const STAGE_PREFIX = 'stage:';
 const APPROVAL = 'approval';
-const FAILED: readonly string[] = Object.freeze(['failed', 'blocked']);
 const REPEATS = 3;
 const MOVES = 4;
 const EXPIRIES = 3;
@@ -74,11 +75,10 @@ export const stagesOf = (labels: readonly string[]): readonly string[] =>
     .filter((label) => label.startsWith(STAGE_PREFIX))
     .map((label) => label.slice(STAGE_PREFIX.length));
 
-const windowRuns = ({ runs, now }: IssueFacts): readonly CountedRun[] =>
+export const windowRuns = ({ runs, now }: IssueFacts): readonly CountedRun[] =>
   runs.filter((run) => Date.parse(run.at) >= now - WINDOW_MS);
 
-const failedRuns = (facts: IssueFacts): readonly CountedRun[] =>
-  windowRuns(facts).filter((run) => FAILED.includes(run.outcome));
+const failedRuns = (facts: IssueFacts): readonly CountedRun[] => windowRuns(facts).filter(isFailed);
 
 function loopIn(runs: readonly CountedRun[], least: number): RunLoop | undefined {
   const counts = new Map<string, number>();
@@ -122,45 +122,46 @@ export function longClaimOf(facts: IssueFacts): ClaimHit | undefined {
   return { issue: number, stage: stagesOf(labels)[0] ?? '', since: claim.since, head: claim.head };
 }
 
-const SIGNS: Readonly<Record<Exclude<HealSign, 'closed-issue-open-pr'>, SignOf>> = Object.freeze({
-  'too-many-runs': (facts, options) => {
-    const loop = runLoopOf(facts, options);
-    if (loop === undefined) return undefined;
-    const { stage, count } = loop;
-    const step = stepOf((count - 1) / options.runsInStage);
-    return { stage, step, facts: `${String(count)} runs in ${stage}` };
-  },
-  escalation: ({ askedAt }) => (askedAt === '' ? undefined : { facts: `asked ${askedAt}` }),
-  'repeated-failure': (facts) => {
-    const loop = loopIn(failedRuns(facts), REPEATS);
-    if (loop === undefined) return undefined;
-    return { stage: loop.stage, facts: `${String(loop.count)} failed in ${loop.stage}` };
-  },
-  'expired-claims': ({ releases, now }) => {
-    const count = releases.filter((at) => Date.parse(at) >= now - 7 * DAY_MS).length;
-    return count < EXPIRIES ? undefined : { facts: `${String(count)} claims expired` };
-  },
-  'two-states': twoStates,
-  'two-stage-labels': ({ labels }) => {
-    const stages = stagesOf(labels).toSorted();
-    return stages.length > 1 ? { facts: stages.join(', ') } : undefined;
-  },
-  'marker-missing': ({ labels, markers, old }) => {
-    const [stage = '', ...others] = stagesOf(labels);
-    const wanted = MARKERS_OF[stage];
-    if (old || others.length > 0 || wanted === undefined) return undefined;
-    if (markers.some((key) => wanted.includes(key))) return undefined;
-    return { facts: `${stage} has no marker` };
-  },
-  'unknown-stage': ({ labels }) => {
-    const unknown = stagesOf(labels).filter((stage) => !isStage(stage) && stage !== APPROVAL);
-    return unknown.length === 0 ? undefined : { facts: unknown.join(', ') };
-  },
-  'lone-claim-ref': ({ loneStages }) =>
-    loneStages.length === 0
-      ? undefined
-      : { facts: `claim ref with no marker: ${loneStages.join(', ')}` },
-});
+const SIGNS: Readonly<Record<Exclude<HealSign, 'closed-issue-open-pr' | 'label-differs'>, SignOf>> =
+  Object.freeze({
+    'too-many-runs': (facts, options) => {
+      const loop = runLoopOf(facts, options);
+      if (loop === undefined) return undefined;
+      const { stage, count } = loop;
+      const step = stepOf((count - 1) / options.runsInStage);
+      return { stage, step, facts: `${String(count)} runs in ${stage}` };
+    },
+    escalation: ({ askedAt }) => (askedAt === '' ? undefined : { facts: `asked ${askedAt}` }),
+    'repeated-failure': (facts) => {
+      const loop = loopIn(failedRuns(facts), REPEATS);
+      if (loop === undefined) return undefined;
+      return { stage: loop.stage, facts: `${String(loop.count)} failed in ${loop.stage}` };
+    },
+    'expired-claims': ({ releases, now }) => {
+      const count = releases.filter((at) => Date.parse(at) >= now - 7 * DAY_MS).length;
+      return count < EXPIRIES ? undefined : { facts: `${String(count)} claims expired` };
+    },
+    'two-states': twoStates,
+    'two-stage-labels': ({ labels }) => {
+      const stages = stagesOf(labels).toSorted();
+      return stages.length > 1 ? { facts: stages.join(', ') } : undefined;
+    },
+    'marker-missing': ({ labels, markers, old }) => {
+      const [stage = '', ...others] = stagesOf(labels);
+      const wanted = MARKERS_OF[stage];
+      if (old || others.length > 0 || wanted === undefined) return undefined;
+      if (markers.some((key) => wanted.includes(key))) return undefined;
+      return { facts: `${stage} has no marker` };
+    },
+    'unknown-stage': ({ labels }) => {
+      const unknown = stagesOf(labels).filter((stage) => !isStage(stage) && stage !== APPROVAL);
+      return unknown.length === 0 ? undefined : { facts: unknown.join(', ') };
+    },
+    'lone-claim-ref': ({ loneStages }) =>
+      loneStages.length === 0
+        ? undefined
+        : { facts: `claim ref with no marker: ${loneStages.join(', ')}` },
+  });
 
 const isSign = (name: string): name is keyof typeof SIGNS => Object.hasOwn(SIGNS, name);
 

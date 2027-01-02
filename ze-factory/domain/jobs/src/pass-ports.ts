@@ -45,12 +45,12 @@ export function completedIn(
   ports: Pick<JobPorts, 'files'>,
   pass: { readonly runId: string; readonly runDir: string },
 ): (runId: string) => Op<boolean, StateError> {
-  return (runID) =>
+  return (runId) =>
     op<{ errors: StateError }>('job-completed-run')(async (ctx) => {
-      if (startedAtOf(runID) === undefined || runID.split(/[\\/]/u).includes('..')) return false;
+      if (startedAtOf(runId) === undefined || runId.split(/[\\/]/u).includes('..')) return false;
       const root = pass.runDir.slice(0, pass.runDir.length - pass.runId.length);
-      const text = await ctx.use(ports.files.runs.read(`${root}${runID}`, RUN_FILES.result));
-      const parsed = parseJobResult(text ?? '', runID);
+      const text = await ctx.use(ports.files.runs.read(`${root}${runId}`, RUN_FILES.result));
+      const parsed = parseJobResult(text ?? '', runId);
       return parsed.kind === 'ok' && parsed.value.outcome === 'completed';
     });
 }

@@ -13,7 +13,7 @@ import { tried } from '@better-effect/zf-model';
 import type { Board, BoardPull, TrackerComment } from '@better-effect/zf-model';
 import { limitOf } from '@better-effect/zf-process-rules';
 import { adoptIssue } from './adopt.ts';
-import { linkPull, showsClosing } from './link.ts';
+import { linkPull, mayWriteOn, showsClosing } from './link.ts';
 import { sayLost } from './lost-pull.ts';
 import { moveOf } from './move.ts';
 import type { Move } from './move.ts';
@@ -155,19 +155,15 @@ function mayDo(ports: JobPassPorts, move: Move): boolean {
   return move.row !== 'code-conflict' || ports.setup.may(RIGHT);
 }
 
-function isLost({ link, process, input }: PullFacts): boolean {
+function isLost(facts: PullFacts): boolean {
+  const { link, input } = facts;
   const { body } = input.pull;
   if (link.kind === 'not-open' && !showsClosing(body, link.issue)) return false;
   if (link.kind === 'other-form' && body.includes('<!--')) {
     const visible = pullLinkOf(visibleLines(body).join('\n'), () => true);
     if (visible.kind !== 'other-form') return false;
   }
-  return (
-    link.kind !== 'linked' &&
-    !process &&
-    input.pull.sameRepository &&
-    !input.pull.branch.startsWith('sync/')
-  );
+  return link.kind !== 'linked' && mayWriteOn(facts);
 }
 
 interface Acted {

@@ -5,7 +5,7 @@ import type { JobPass, PassPlan } from '@better-effect/zf-job-contract';
 import { boardIssue, jobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import type { JobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import { HOUR_MS } from '@better-effect/zf-model';
-import { SAMPLE_REPOSITORY, SAMPLE_TIME, sampleIssue } from '@better-effect/zf-testkit';
+import { SAMPLE_REPOSITORY, SAMPLE_TIME, fakeGit, sampleIssue } from '@better-effect/zf-testkit';
 import { healJob } from '../../src/job.ts';
 
 export const HOUR = HOUR_MS;
@@ -77,6 +77,7 @@ export interface Seed {
   readonly items?: readonly Item[];
   readonly options?: JSONValue;
   readonly stored?: unknown;
+  readonly files?: Readonly<Record<string, string>>;
 }
 
 export const labelsOf = (item: Item): readonly string[] => item.labels ?? ['stage:green'];
@@ -105,7 +106,8 @@ export interface Rig extends Omit<JobPortsKit, 'pass'> {
 
 export function rig(seed: Seed = {}): Rig {
   const items = seed.items ?? [];
-  const kit = jobPortsKit({
+  const git = fakeGit(seed.files === undefined ? {} : { files: seed.files });
+  const plain = jobPortsKit({
     job: 'heal',
     issues: items.map((item) =>
       sampleIssue({
@@ -118,6 +120,7 @@ export function rig(seed: Seed = {}): Rig {
     ...(seed.options === undefined ? {} : { options: seed.options }),
     stored: seed.stored,
   });
+  const kit = { ...plain, git, ports: { ...plain.ports, git } };
   kit.board.issues = items.map(boardOf);
   let passes = 0;
   const nextPass = (): JobPass => {

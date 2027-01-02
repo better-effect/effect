@@ -10,10 +10,13 @@ function windows(comments: readonly TrackerComment[]) {
   const starts = [];
   for (const c of comments) {
     if (!c.trusted) continue;
+    const start = parseStartLine(c.body);
+    if (start) {
+      starts.push(start);
+      continue;
+    }
     const end = parseEndLine(c.body);
     if (end && end.reason !== 'crash') ends.set(end.startId, Date.parse(end.at));
-    const start = parseStartLine(c.body);
-    if (start) starts.push(start);
   }
   return { starts, ends };
 }
