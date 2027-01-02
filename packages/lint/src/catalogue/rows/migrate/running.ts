@@ -20,6 +20,10 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         '`run` takes the deps as its second argument',
         'Write `run(op, deps)` instead of providing them with `Effect.provide`; see `#running`',
       ],
+      fallbackLayerList: [
+        'The layer list in `Effect.provide` cannot supply a deps object',
+        'Pass the built services by hand in `provide(op, { db, log })`; see `#running`',
+      ],
       autoRunSyncUnwrap: [
         'The operand of the synchronous runner is already a plain function',
         'Replace the synchronous runner call with a direct call, as in `fn()`; see `#running`',
