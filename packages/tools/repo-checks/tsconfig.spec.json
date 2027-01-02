@@ -31,6 +31,7 @@
     "../../kernel/test/support/node-child.ts",
     "../../kernel/test/support/scratch-compile.ts",
     "../../../tools/scripts/changed-lint-public.ts",
+    "../../../tools/scripts/doc-pages-exports.ts",
     "../../../tools/scripts/doc-pages-model.ts",
     "../../../tools/scripts/doc-pages-render.ts",
     "../../../tools/scripts/lint-api.ts",
