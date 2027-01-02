@@ -1,0 +1,15 @@
+plan-base-check: no listed file changed on main since the plan base de9f4a9a.
+plan-measures: 0 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+plan-readers: 10 changed files have 12 readers that the plan does not list.
+  ze-factory/jobs/pr-care/test/job.spec.ts (imports ../src/job.ts)
+  ze-factory/jobs/pr-care/test/move.spec.ts (names PullLink (via ze-factory/support/pick/src/index.ts))
+  ze-factory/domain/claims/src/candidate-order.ts (re-exports ze-factory/support/pick/src/index.ts: a new export needs its line)
+  ze-factory/domain/claims/src/index.ts (re-exports ze-factory/support/pick/src/index.ts: a new export needs its line)
+  ze-factory/jobs/pr-care/src/lost-pull.ts (imports ./return-item.ts)
+  ze-factory/jobs/pr-care/src/update.ts (imports ./link.ts)
+  ze-factory/jobs/pr-care/test/support/rig.ts (imports ../../src/job.ts)
+  ze-factory/jobs/pr-care/tsconfig.lib.json (names ze-factory/jobs/pr-care/src/**/*.ts)
+  ze-factory/jobs/pr-care/tsconfig.spec.json (names ze-factory/jobs/pr-care/test/**/*.ts)
+  ze-factory/support/pick/tsconfig.lib.json (names ze-factory/support/pick/src/**/*.ts)
+  ze-factory/support/pick/tsconfig.spec.json (names ze-factory/support/pick/test/**/*.ts)
+  ze-factory/support/process-docs/test/m2.spec.ts (holds the folder ze-factory/support/pick as text)
