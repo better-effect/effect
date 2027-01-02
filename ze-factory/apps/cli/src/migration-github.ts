@@ -4,7 +4,7 @@ import { fingerprint, resolvedRow, sameResolution } from './migration-resolution
 import { recordOfJSON } from '@better-effect/tools-io';
 import { request } from './label-sync.ts';
 import { ContributeExit } from './exit-report.ts';
-import { visibleFindingLines } from '@better-effect/zf-process-rules';
+import { visibleFindingLines, filingTargets } from '@better-effect/zf-process-rules';
 import { evidence, available, reviewSource, migrationRow, parseIssue } from './migration-plan.ts';
 import type { MigrationPolicy, MigrationRow, OpenIssue } from './migration-plan.ts';
 
@@ -34,16 +34,6 @@ function claims(repository: string) {
 
 type References = Map<number, ReadonlySet<number>>;
 
-function filedNumbers(body: string): number[] {
-  const targets: number[] = [];
-  for (const line of visibleFindingLines(body)) {
-    const list = /^Follow-up filed:[ \t]+(#[1-9]\d*(?:[ \t]*,[ \t]*#[1-9]\d*)*)/u.exec(line)?.[1];
-    if (list === undefined) continue;
-    for (const hit of list.matchAll(/#(\d+)/gu)) targets.push(Number(hit[1]));
-  }
-  return targets;
-}
-
 function filings(policy: MigrationPolicy, source: number, cache: References) {
   return op<{ errors: ContributeExit }>('migration-follow-up')(async (ctx) => {
     const found = cache.get(source);
@@ -57,7 +47,9 @@ function filings(policy: MigrationPolicy, source: number, cache: References) {
       const message = recordOfJSON(line)?.['body'];
       if (typeof message !== 'string')
         return ctx.fail(migrationFailure('Missing source comment body'));
-      for (const number of filedNumbers(message)) targets.add(number);
+      for (const text of visibleFindingLines(message)) {
+        for (const number of filingTargets(text, source)) targets.add(number);
+      }
     }
     cache.set(source, targets);
     return targets;

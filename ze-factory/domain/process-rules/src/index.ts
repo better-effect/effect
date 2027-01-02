@@ -142,3 +142,4 @@ export type { LabelChange, LabelDefinition, RemoteLabel } from './label-catalog.
 export { findingsOf, visibleLines as visibleFindingLines } from './findings.ts';
 export type { Finding, FindingEvent, FindingHistory } from './findings.ts';
 export { workLabelAdditions } from './work-labels.ts';
+export { targetsOf as filingTargets } from './filing-targets.ts';

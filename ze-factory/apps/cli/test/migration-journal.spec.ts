@@ -32,7 +32,7 @@ function fixture(person = false) {
   const local = fakeFiles();
   const labels = new Set(person ? ['scope:tools', 'from:person'] : original);
   const writes: string[] = [];
-  const flags = { lost: false, claimed: false, confirmed: true };
+  const flags = { lost: false, claimed: false, confirmed: true, filing: 'Follow-up filed: #77' };
   const text = () =>
     JSON.stringify({ ...issue, body: person ? 'Person request' : issue.body, labels: [...labels] });
   const journal = {
@@ -46,7 +46,7 @@ function fixture(person = false) {
     if (target.includes('/comments?'))
       return JSON.stringify({
         body: flags.confirmed
-          ? 'Follow-up filed: #77'
+          ? flags.filing
           : 'Follow-up filed: #777 (related to #77)\n```md\nFollow-up filed: #77\n```',
       });
     if (target.includes('/git/matching-refs/'))
@@ -127,6 +127,15 @@ describe('one-time issue migration', () => {
     ).toBe('failure');
     expect((await run(replayMigration(journal, true))).kind).toBe('ok');
     expect(labels).toEqual(new Set(before));
+  });
+  it('recognizes two explained filings without counting a cited issue as a filing', async () => {
+    const { journal, flags, writes } = fixture();
+    const dry = async () => run(preview(policy, journal.out));
+    flags.filing = 'Follow-up filed: #76 (node guard) and #77 (test coverage), both for G02.';
+    expect(await dry()).toMatchObject({ kind: 'ok', value: [{ number: 77 }] });
+    flags.filing = 'Follow-up filed: #76 (related to #77) and #78 (tests).';
+    expect(await dry()).toMatchObject({ kind: 'ok', value: [] });
+    expect(writes).toEqual([]);
   });
   it('only previews confirmed sources without local or remote writes', async () => {
     const { journal, flags, writes, local } = fixture();
