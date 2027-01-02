@@ -2,12 +2,14 @@ import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
+import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { freshName, hoistableStatement } from '../kit/hoist.ts';
 import { listOf, scopeAt } from '../kit/node-guards.ts';
 import { wrapperChain } from '../kit/wrappers.ts';
 import type { WrapperLink } from '../kit/wrappers.ts';
+import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_MAX_WRAPPER_DEPTH = 2;
 
@@ -45,10 +47,16 @@ export const maxWrapperDepthRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report wrappers nested deeper than the limit.' },
+      messages: messagesOf('max-wrapper-depth'),
     },
+    defaultOptions: [DEFAULT_MAX_WRAPPER_DEPTH_OPTIONS],
     createOnce: (context) => {
-      let chainOf: (call: NodeRecord) => readonly WrapperLink[] = () => [];
+      let names: ReadonlyMap<string, BeName> = new Map();
+      let namespaces: ReadonlyMap<string, string> = new Map();
       let max = DEFAULT_MAX_WRAPPER_DEPTH;
+
+      const chainOf = (call: NodeRecord): readonly WrapperLink[] =>
+        wrapperChain(call, names, namespaces);
 
       const isInnerLink = (call: NodeRecord): boolean => {
         const parent = call['parent'];
@@ -98,9 +106,8 @@ export const maxWrapperDepthRule: YagniRule = Object.freeze(
           max = options.max;
         },
         Program(program: Node): void {
-          const names = betterEffectNames(program);
-          const namespaces = betterEffectNamespaces(program);
-          chainOf = (call) => wrapperChain(call, names, namespaces);
+          names = betterEffectNames(program);
+          namespaces = betterEffectNamespaces(program);
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);

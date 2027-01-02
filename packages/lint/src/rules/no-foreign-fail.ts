@@ -1,5 +1,6 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node, SourceCode } from '@oxlint/plugins';
+import { messagesOf } from '../catalogue.ts';
 import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
@@ -96,7 +97,9 @@ function noForeignFail(): YagniRule {
       type: 'problem',
       schema: [],
       docs: { description: 'Report a fail call taken from an enclosing op inside a sub-op.' },
+      messages: messagesOf('no-foreign-fail'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
       const imports = createCoreImports(context);
       return {

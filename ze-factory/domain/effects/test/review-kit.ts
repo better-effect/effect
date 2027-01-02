@@ -3,8 +3,7 @@ import type { PullSnapshot, ResultEffect } from '@better-effect/zf-model';
 import type { EffectDeps, EffectEnd } from '../src/effect-types.ts';
 import { runEffects } from '../src/effects.ts';
 import type { Bench, BenchSeed } from '../src/testkit/effects-bench.ts';
-import { releasePlan } from '../src/transitions.ts';
-import { tableOf } from '@better-effect/zf-process-rules';
+import { releasePlan, tableOf } from '../src/transitions.ts';
 import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_MODEL, SAMPLE_SHA } from '@better-effect/zf-testkit';
 
 export const PULL = 7;

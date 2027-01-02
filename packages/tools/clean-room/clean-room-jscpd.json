@@ -3,6 +3,5 @@
   "absolute": true,
   "noGitignore": true,
   "noTips": true,
-  "silent": true,
-  "maxSize": "10mb"
+  "silent": true
 }

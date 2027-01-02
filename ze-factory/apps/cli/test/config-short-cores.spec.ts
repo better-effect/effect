@@ -8,7 +8,7 @@ function decoded(heavyQueue: Record<string, unknown>) {
   return decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue }));
 }
 
-function configMessageOf(shortByCores: unknown): string | undefined {
+function messageOf(shortByCores: unknown): string | undefined {
   const found = decoded({ shortByCores });
   return found.kind === 'failure' ? found.error.message : undefined;
 }
@@ -35,12 +35,12 @@ describe('config key heavyQueue.shortByCores: unit tests generated from this BDD
 
   it('[CFSC-03] a bound that is missing, out of range or no number is refused with its name (invalid)', () => {
     for (const loadPerCore of [0, -1, '1', undefined]) {
-      expect(configMessageOf({ ...GOOD, loadPerCore })).toBe(
+      expect(messageOf({ ...GOOD, loadPerCore })).toBe(
         'the config file has no valid heavyQueue.shortByCores.loadPerCore',
       );
     }
     for (const minFreeMemoryPercent of [-1, 100, '10', undefined]) {
-      expect(configMessageOf({ ...GOOD, minFreeMemoryPercent })).toBe(
+      expect(messageOf({ ...GOOD, minFreeMemoryPercent })).toBe(
         'the config file has no valid heavyQueue.shortByCores.minFreeMemoryPercent',
       );
     }
@@ -48,7 +48,7 @@ describe('config key heavyQueue.shortByCores: unit tests generated from this BDD
 
   it('[CFSC-05] an ownJobLanes that is no whole number from 1 up is refused with its name (invalid)', () => {
     for (const ownJobLanes of [0, -1, 1.5, '10', null]) {
-      expect(configMessageOf({ ...GOOD, ownJobLanes })).toBe(
+      expect(messageOf({ ...GOOD, ownJobLanes })).toBe(
         'the config file has no valid heavyQueue.shortByCores.ownJobLanes',
       );
     }
@@ -56,7 +56,7 @@ describe('config key heavyQueue.shortByCores: unit tests generated from this BDD
 
   it('[CFSC-06] a widthEverySeconds that is no whole number from 1 up is refused with its name (invalid)', () => {
     for (const widthEverySeconds of [0, -1, 1.5, '15', null]) {
-      expect(configMessageOf({ ...GOOD, widthEverySeconds })).toBe(
+      expect(messageOf({ ...GOOD, widthEverySeconds })).toBe(
         'the config file has no valid heavyQueue.shortByCores.widthEverySeconds',
       );
     }
@@ -64,7 +64,7 @@ describe('config key heavyQueue.shortByCores: unit tests generated from this BDD
 
   it('[CFSC-04] a value that is no object is refused (exceptional)', () => {
     for (const value of [null, true, 5, []]) {
-      expect(configMessageOf(value)).toBe('the config file has no valid heavyQueue.shortByCores');
+      expect(messageOf(value)).toBe('the config file has no valid heavyQueue.shortByCores');
     }
   });
 });

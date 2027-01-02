@@ -12,9 +12,6 @@
   "references": [
     {
       "path": "./tsconfig.lib.json"
-    },
-    {
-      "path": "../../kernel/tsconfig.spec.json"
     }
   ]
 }

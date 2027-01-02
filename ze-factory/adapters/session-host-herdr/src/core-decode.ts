@@ -6,7 +6,7 @@ import {
   isString,
   propertyOf,
 } from '@better-effect/kernel/guards';
-import { recordOfJSON } from '@better-effect/tools-io';
+import { parseJson } from '@better-effect/tools-io';
 import { CORE_LABELS, CORE_CODES } from '@better-effect/zf-model';
 import { isShellName, ownedBy } from '@better-effect/zf-session-host-contract';
 import type { ProgramLookup, Agent, HostTerminal } from '@better-effect/zf-session-host-contract';
@@ -85,8 +85,9 @@ function failureOf(error: Readonly<Record<string, unknown>>): ReplyFailure {
 }
 
 export function decodeReply(text: string): Reply {
-  const body = recordOfJSON(text.trim());
-  if (body === undefined) return 'bad-json';
+  const parsed = parseJson(text.trim());
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return 'bad-json';
+  const body = parsed.value;
   if (body['jsonrpc'] !== JSONRPC_VERSION) return 'bad-json';
   const error = body['error'];
   if (isRecord(error)) return failureOf(error);
@@ -94,9 +95,9 @@ export function decodeReply(text: string): Reply {
 }
 
 export function decodeFailure(text: string): ReplyFailure | undefined {
-  const parsed = recordOfJSON(text.trim());
-  if (parsed === undefined) return undefined;
-  const error = parsed['error'];
+  const parsed = parseJson(text.trim());
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
+  const error = parsed.value['error'];
   return isRecord(error) ? failureOf(error) : undefined;
 }
 

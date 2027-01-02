@@ -3,14 +3,13 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { isArray, propertyOf } from '@better-effect/kernel/guards';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PAGE = 'docs/migration/exports/platform/browser/Geolocation.md';
 const SECTION = '\n## Use these instead\n';
-const FENCE = /^```ts(?: reference)?\n([\s\S]*?)^```$/m;
+const FENCE = /^```ts\n([\s\S]*?)^```$/m;
 const CHILD_TIMEOUT_MS = 120_000;
 const SETUP_TIMEOUT_MS = 300_000;
 
@@ -175,7 +174,7 @@ const PROBE_KEYS: readonly string[] = ['known', 'unknown', 'operation', 'watch']
 const isProbeReport = (value: unknown): value is ProbeReport =>
   typeof value === 'object' &&
   value !== null &&
-  PROBE_KEYS.every((key) => propertyOf(value, key, isArray) !== undefined);
+  PROBE_KEYS.every((key) => Array.isArray(Reflect.get(value, key)));
 
 const classifiedAs = (name: string): Classified => ({
   classes: [name],
@@ -233,19 +232,19 @@ describe('the Geolocation migration recipe', () => {
     expect(unions).toHaveLength(5);
   });
 
-  it('[GL-4169-1] the current-position airlock and the watch callback both call the full classifier name', () => {
+  it('[GL-01] the current-position airlock and the watch callback both call the full classifier name', () => {
     expect(watchForwardsClassifier()).toBe(true);
     expect(sample).toContain('classify: toGeolocationFailure');
   });
 
-  it('[GL-4169-2] the recipe introduces a flat union of three error classes with no wrapper around it', () => {
+  it('[GL-01] the recipe introduces a flat union of three error classes with no wrapper around it', () => {
     expect(introduction).toMatch(/\bflat\b/i);
     expect(introduction).toMatch(/\bunion\b/i);
     expect(introduction).toMatch(/\bthree\b/i);
     expect(introduction).not.toMatch(/\bfourth\b|\bwrapped in\b/i);
   });
 
-  it('[GL-4169-3] the sample type-checks on its own under the strict and DOM settings', () => {
+  it('[GL-01] the sample type-checks on its own under the strict and DOM settings', () => {
     expect(compiled.status, compiled.output).toBe(0);
   });
 
@@ -272,7 +271,7 @@ describe('the Geolocation migration recipe', () => {
     ]);
   });
 
-  it('[GL-4169-4] the watch stream errors with the classified error of a fake port', () => {
+  it('[GL-04] the watch stream errors with the classified error of a fake port', () => {
     expect(report().watch).toEqual([
       { kind: 'rejected', ...classifiedAs('PermissionDenied') },
       { kind: 'rejected', ...classifiedAs('PositionUnavailable') },

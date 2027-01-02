@@ -13,7 +13,6 @@ const ROW_NAME = /^\| <a id="([^"]+)"><\/a>/;
 const CELL_BREAK = /(?<!\\)\|/;
 const USE_INSTEAD_FROM_END = -5;
 const BECOMES = /^\*\*What the module becomes\.\*\* (.+)$/m;
-const GUIDE_LABELS = /^standard → | \(C\d+\)$/g;
 
 function pageText(page: string): string {
   return readFileSync(path.join(REPOSITORY_ROOT, page), 'utf8');
@@ -32,7 +31,7 @@ function barrelRows(page: string): [string, string][] {
 
 function moduleRow(name: string): [string, string] {
   const text = BECOMES.exec(pageText(`docs/migration/exports/opentelemetry/${name}.md`))?.[1];
-  return [name, text?.trim().replaceAll('\\|', '|').replaceAll(GUIDE_LABELS, '') ?? ''];
+  return [name, text?.trim().replaceAll('\\|', '|') ?? ''];
 }
 
 function guideReplacements(): ReadonlyMap<string, string> {

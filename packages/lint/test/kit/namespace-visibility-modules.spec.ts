@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isRecordOrArray as isObject } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { lineCount, relativeTargets } from '../support/module-split.ts';
 
@@ -30,11 +29,9 @@ const READER_EXPORTS: readonly string[] = [
   'GLOBAL_HOLDERS',
   'chainResult',
   'globalRoots',
-  'isErased',
   'isWriteOnly',
   'memberOn',
   'unwrapped',
-  'withConstAliases',
 ];
 
 const KIT_NAMES: readonly string[] = [AST_NAME, MODULE_NAME, READER_NAME];
@@ -61,6 +58,10 @@ const KIT_PATHS: ReadonlyMap<string, string> = new Map(
 
 const missingFiles = (): readonly string[] =>
   KIT_NAMES.filter((name) => !existsSync(kitPath(name)));
+
+function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
 
 async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(kitPath(name)).href);
@@ -111,7 +112,7 @@ describe('lint/namespace-visibility-modules', () => {
     expect(Object.keys(loaded).toSorted()).toStrictEqual([...MODULE_EXPORTS].toSorted());
   });
 
-  it('[NV-02] [regression] the reader keeps only the global reading, the member helpers and the alias helper, and nodesOf moves to the AST module (valid)', async () => {
+  it('[NV-02] the reader keeps only the global reading and the member helpers, and nodesOf moves to the AST module (valid)', async () => {
     const reader = await load(READER_NAME);
     expect(Object.keys(reader).toSorted()).toStrictEqual([...READER_EXPORTS].toSorted());
     const ast = await load(AST_NAME);

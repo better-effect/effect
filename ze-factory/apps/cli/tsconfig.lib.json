@@ -18,9 +18,6 @@
       "path": "../../adapters/tracker-github/tsconfig.lib.json"
     },
     {
-      "path": "../../adapters/tracing/tsconfig.lib.json"
-    },
-    {
       "path": "../../domain/state/tsconfig.lib.json"
     },
     {
@@ -75,6 +72,9 @@
       "path": "../../harnesses/claude/tsconfig.lib.json"
     },
     {
+      "path": "../../adapters/tracing/tsconfig.lib.json"
+    },
+    {
       "path": "../../adapters/git/tsconfig.lib.json"
     },
     {
@@ -105,9 +105,6 @@
       "path": "../../../packages/tools/io/tsconfig.lib.json"
     },
     {
-      "path": "../../../packages/tools/entry/tsconfig.lib.json"
-    },
-    {
       "path": "../../../packages/kernel/tsconfig.lib.json"
     },
     {
@@ -117,16 +114,10 @@
       "path": "../../support/testkit/tsconfig.lib.json"
     },
     {
-      "path": "../../domain/team-log/tsconfig.lib.json"
-    },
-    {
       "path": "../../domain/heavy-queue/tsconfig.lib.json"
     },
     {
       "path": "../../support/process-docs/tsconfig.lib.json"
-    },
-    {
-      "path": "../../contracts/job/tsconfig.lib.json"
     }
   ]
 }

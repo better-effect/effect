@@ -13,7 +13,7 @@ const HEADER = lines(
 );
 const DECODE_IMPORT = "import { decode } from './validation';";
 const ALIASED_IMPORT = "import { decode as read } from './validation';";
-const READERS_IMPORT = "import { readBody, readNote } from './validation';";
+const READERS_IMPORT = "import { readNote, readBody } from './validation';";
 
 const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const derived = (name: string): string =>
@@ -113,11 +113,11 @@ const invalid: InvalidCase[] = [
       HEADER,
       READERS_IMPORT,
       'export const handleFeedbackPost = Effect.gen(function* () {',
-      '  const note = yield* readNote(request);',
-      '  return yield* readBody(note);',
+      '  const body = yield* readBody(request);',
+      '  return yield* readNote(body);',
       '});',
     ),
-    errors: [waits('readNote', 'readBody')],
+    errors: [waits('readBody', 'readNote')],
     output: null,
   },
   {

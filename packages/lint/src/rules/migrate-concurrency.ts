@@ -11,10 +11,11 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { getTypedServices } from '../kit/typed.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { guideURL } from '../mapping.ts';
 import { isForkCall, planFork } from './migrate-concurrency/fork.ts';
 import { planOptions } from './migrate-concurrency/options.ts';
-import { planGate } from './migrate-concurrency/gate.ts';
+import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -194,7 +195,9 @@ const createMigrateConcurrencyRule = (): YagniRule =>
           'Replace Effect forEach, all, race, timeout and fork with all, any, timeout and scope.',
         url: guideURL('concurrency'),
       },
+      messages: messagesOf('migrate-concurrency'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let consumed = new WeakSet<object>();
@@ -330,42 +333,8 @@ const createMigrateConcurrencyRule = (): YagniRule =>
         else if (member === 'timeoutOrElse') migrateTimeoutOrElse(record);
       };
 
-      const migrateGate = (record: NodeRecord): boolean => {
-        const plan = planGate({ sourceCode: context.sourceCode, bindings }, record);
-        if (plan === undefined) return false;
-        if (plan.kind === 'manual') {
-          context.report({
-            node: asNode(record),
-            messageId: 'manualGate',
-            data: { name: plan.name, reason: plan.reason },
-          });
-          return true;
-        }
-        if (plan.kind === 'pending-import') {
-          context.report({ node: asNode(record), messageId: 'pendingGateImport' });
-          return true;
-        }
-        if (plan.kind === 'pending') {
-          context.report({ node: asNode(record), messageId: 'pendingInner' });
-          return true;
-        }
-        context.report({
-          node: asNode(record),
-          messageId: 'autoGate',
-          fix: (fixer: Fixer) =>
-            plan.edits.map((edit) => fixer.replaceTextRange(toFixRange(edit.range), edit.text)),
-        });
-        return true;
-      };
-
-      const toFixRange = (range: readonly [number, number]): [number, number] => [
-        range[0],
-        range[1],
-      ];
-
       const check = (node: Node): void => {
         const record = asRecord(node);
-        if (migrateGate(record)) return;
         const use = resolveCallee(record, bindings);
         if (use === undefined) return;
         if (use.module === 'Fiber') {
@@ -387,4 +356,6 @@ const createMigrateConcurrencyRule = (): YagniRule =>
     },
   });
 
-export const migrateConcurrencyRule: YagniRule = Object.freeze(createMigrateConcurrencyRule());
+export const migrateConcurrencyRule: YagniRule = Object.freeze(
+  withEslintCreate('migrate-concurrency', createMigrateConcurrencyRule()),
+);

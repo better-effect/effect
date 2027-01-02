@@ -1,6 +1,7 @@
 import { join } from 'node:path';
-import { op, panic, settle } from '@better-effect/core';
+import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { attempt } from './airlocks/attempt.ts';
 import { runtimeVersions } from './process-info.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
@@ -171,22 +172,8 @@ function enginesNode(manifest: Readonly<Record<string, unknown>>): string | unde
 
 const gitState = (project: ProjectInfo, ports: Ports) =>
   op('gitState')(async (ctx): Promise<{ readonly clean: boolean; readonly gitSha: string }> => {
-    const tree = await ctx.use(
-      settle(
-        op('askTreeClean')(async (inner) =>
-          ports.git.isClean(project.cwd, { signal: inner.signal }),
-        ),
-      ),
-    );
-    if (tree.kind === 'aborted') return panic(tree.reason);
-    const head = await ctx.use(
-      settle(
-        op('readHeadSha')(async (inner) =>
-          ports.git.headSha(project.cwd, { signal: inner.signal }),
-        ),
-      ),
-    );
-    if (head.kind === 'aborted') return panic(head.reason);
+    const tree = await attempt(async () => ports.git.isClean(project.cwd, { signal: ctx.signal }));
+    const head = await attempt(async () => ports.git.headSha(project.cwd, { signal: ctx.signal }));
     return {
       clean: tree.kind === 'ok' && tree.value,
       gitSha: head.kind === 'ok' ? head.value : '',
@@ -210,7 +197,7 @@ function nodeStatus(
   version: string,
   options: PreflightOptions | undefined,
 ): PreflightResult['node'] & { readonly problem: string | undefined } {
-  const engines = enginesNode(project.packageJSON);
+  const engines = enginesNode(project.packageJson);
   const mismatch = engines !== undefined && !satisfiesRange(version, engines);
   const allowed = mismatch && options?.allowNodeMismatch === true;
   const problem =

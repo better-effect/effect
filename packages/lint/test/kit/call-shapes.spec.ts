@@ -57,7 +57,7 @@ describe('effectMemberOf and isMember', () => {
     expect(isMember(member, 'Cache', 'gen')).toBe(false);
   });
 
-  it('[CME-27] gives a pair for a literal key and undefined for what does not resolve', () => {
+  it('gives undefined for values that are not resolvable nodes', () => {
     const parsed = parse(
       ["import { Effect } from 'effect';", 'local(f);', "Effect['gen'](f);"].join('\n'),
     );
@@ -65,10 +65,7 @@ describe('effectMemberOf and isMember', () => {
     expect(effectMemberOf(undefined, bindings)).toBeUndefined();
     expect(effectMemberOf('Effect.gen', bindings)).toBeUndefined();
     expect(effectMemberOf(calleeOf(parsed, 'local(f)'), bindings)).toBeUndefined();
-    expect(effectMemberOf(calleeOf(parsed, "Effect['gen'](f)"), bindings)).toStrictEqual({
-      module: 'Effect',
-      member: 'gen',
-    });
+    expect(effectMemberOf(calleeOf(parsed, "Effect['gen'](f)"), bindings)).toBeUndefined();
     expect(isMember(undefined, 'Effect', 'gen')).toBe(false);
   });
 });

@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { toComment, toReview } from '../src/author-decode.ts';
-import { toCreatedIssue, toPull } from '../src/tracker-decode.ts';
+import { toComment, toCreatedIssue, toPull, toReview } from '../src/airlocks/tracker-decode.ts';
 
 const TRUST = Object.freeze({ trustedLogins: Object.freeze(['Bot-One']) });
 const NOBODY = Object.freeze({ trustedLogins: Object.freeze([]) });
@@ -45,7 +44,7 @@ function pullRow(extra: Readonly<Record<string, unknown>>): unknown {
   };
 }
 
-describe('the trust of an author', () => {
+describe('author-decode: unit tests generated from this BDD description: Given the rows of a comment, a review and a pull request from GitHub and the trusted logins of the config, When the adapter decodes them, Then each record says whether its author is trusted by the association OWNER, MEMBER or COLLABORATOR or by a listed login in any case, an author with no user or no association is untrusted, and a pull names its head repository', () => {
   it('[ADTG-30] toComment sets trusted for OWNER, MEMBER and COLLABORATOR and for a login of trustedLogins in another case (valid)', () => {
     expect(toComment(commentRow('alice', 'OWNER'), NOBODY)).toStrictEqual(
       wholeComment('alice', true),

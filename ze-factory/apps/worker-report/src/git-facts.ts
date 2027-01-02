@@ -7,14 +7,6 @@ import type { GitAnswer, GitRun, ListedWorktree, Worktree } from './model.ts';
 import { parseWorktreeList } from './worktree-list.ts';
 
 export const SUBMODULE_WORD = '--ignore-submodules=dirty';
-const UNPUSHED_COUNT: readonly string[] = Object.freeze([
-  'rev-list',
-  '--count',
-  'HEAD',
-  '--not',
-  '--exclude=origin/wip/[0-9]*',
-  '--remotes',
-]);
 
 function linesOf(answer: GitAnswer): readonly string[] {
   return answer.stdout.split('\n').filter((line) => line !== '');
@@ -51,7 +43,7 @@ export function inspectOne(
         SUBMODULE_WORD,
         ...(trackedOnly ? ['--untracked-files=no'] : []),
       ]),
-      run(listed.path, UNPUSHED_COUNT),
+      run(listed.path, ['rev-list', '--count', 'HEAD', '--not', '--remotes']),
     ]);
     if (status.failed || count.failed) return undefined;
     const broken = brokenIn(gitDirectory.value);
@@ -96,7 +88,7 @@ export async function inspectMain(clone: string, run: GitRun): Promise<Worktree 
   }
   const [status, count] = await Promise.all([
     run(clone, ['status', '--porcelain', SUBMODULE_WORD, '--untracked-files=no']),
-    run(clone, UNPUSHED_COUNT),
+    run(clone, ['rev-list', '--count', 'HEAD', '--not', '--remotes']),
   ]);
   if (status.failed || count.failed) return undefined;
   return {

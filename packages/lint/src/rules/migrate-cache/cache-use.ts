@@ -101,7 +101,7 @@ function memberReplacement(file: CacheFile, node: NodeRecord, member: string): s
   const [cache, key] = args;
   if (cache === undefined || args.some((arg) => arg['type'] === 'SpreadElement')) return undefined;
   if (args.length === 1) {
-    return member === 'invalidateAll' ? `${receiverText(file, cache)}.invalidateAll()` : undefined;
+    return member === 'invalidateAll' ? `${receiverText(file, cache)}.clear()` : undefined;
   }
   return args.length === 2 && key !== undefined
     ? keyedReplacement(file, node, member, cache, key)

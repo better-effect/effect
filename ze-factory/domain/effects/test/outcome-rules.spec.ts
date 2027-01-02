@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, ResultFile } from '@better-effect/zf-model';
-import { tableOf } from '@better-effect/zf-process-rules';
-import { checkSequence } from '../src/transitions.ts';
+import { checkSequence, tableOf } from '../src/transitions.ts';
 
 const TABLE = tableOf();
 
@@ -25,7 +24,7 @@ function messages(
 
 const HANDED: Outcome = { outcome: 'handed-off', releaseReason: 'handoff' };
 
-describe('an outcome against its effects', () => {
+describe('outcome rules: unit tests generated from this BDD description. Given a result with effects and an outcome, When the runner checks the sequence, Then an outcome that contradicts the effects is refused, an event that moves the stage with no swap is refused, a plan-gap hand-off with a push is refused, and a decide result with no effect passes.', () => {
   it('[ORL-01] a swap with the outcome completed is refused (invalid)', () => {
     expect(
       messages(

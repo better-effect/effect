@@ -7,6 +7,7 @@ import { plan } from '../src/catalogue/rows/factory.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import {
   OXLINT_PRESET_FILES,
+  borrowed,
   buildPresets,
   configs,
   plugin,
@@ -15,7 +16,6 @@ import {
   renderOxlintPreset,
 } from '../src/presets.ts';
 import type { FlatConfigEntry, PresetRules, RuleEntry } from '../src/presets.ts';
-import { borrowed } from '../src/presets/borrowed.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const PREFIX = '@better-effect';

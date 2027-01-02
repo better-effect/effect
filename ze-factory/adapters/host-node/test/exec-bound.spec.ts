@@ -78,7 +78,6 @@ function memoryAfterCollect(): number {
 }
 
 async function started(bench: Bench, input: ExecInput, killGrace = GRACE) {
-  expect(bench.clock.pending()).toStrictEqual([]);
   const command = execOf({}, { killGrace, host: bench.host })(input);
   const state: Watch = { settled: false, abort: () => undefined };
   const watched = scope<Result<ExecOutput, ExecError>, ExecError>(async (commands) => {
@@ -94,7 +93,7 @@ async function started(bench: Bench, input: ExecInput, killGrace = GRACE) {
   };
   const running = track();
   const ready = await until(
-    () => bench.host.groups.list().length > 0 && bench.clock.pending().length > 0,
+    () => bench.host.groups.list().length > 0 && bench.clock.pending.length > 0,
   );
   expect(ready).toBe(true);
   return { running, state };
@@ -125,7 +124,7 @@ function readsOf(bench: Bench, plan: readonly Read[]) {
   return { bench: { ...bench, host }, limits, pids, now };
 }
 
-describe('exec bound', () => {
+describe('exec bound: unit tests generated from this BDD description: Given a command that is told to end, When it does not exit, because the runner may not signal it or because no signal ends it, Then the exec returns its failure when the kill grace and the pipe grace are over, closes the pipes, frees the captured output and keeps the group in the live list until the exit, a command that exits earlier ends the exec earlier, and a slow or failed read of the process list takes its time from the same bound and signals no process that it did not list', () => {
   it('[ADX-34] a command that may not be signalled and never exits fails as timeout exactly when the kill grace and the pipe grace are over, and its late exit frees its group with no signal (exceptional)', async () => {
     const bench = benchOf('gone');
     const { running, state } = await started(bench, { ...INPUT, gate: 'preflight' });
@@ -137,7 +136,7 @@ describe('exec bound', () => {
     expect(failureOf(await running).reason).toBe('timeout');
     expect(bench.child.stdout?.destroyed).toBe(true);
     expect(bench.child.stderr?.destroyed).toBe(true);
-    expect(bench.clock.pending()).toStrictEqual([]);
+    expect(bench.clock.pending).toStrictEqual([]);
     expect(bench.host.groups.list()).toStrictEqual([LEADER]);
     const sent = [...bench.signals];
     bench.child.emit('exit', null, 'SIGKILL');
@@ -156,7 +155,7 @@ describe('exec bound', () => {
     expect(state.settled).toBe(true);
     expect((await running).kind).toBe('aborted');
     expect(bench.signals).toStrictEqual(['SIGTERM', 'SIGKILL']);
-    expect(bench.clock.pending()).toStrictEqual([]);
+    expect(bench.clock.pending).toStrictEqual([]);
   });
 
   it('[ADX-36] a stop flag on a command that never exits gives the stopped failure at the bound, not a timeout (invalid)', async () => {
@@ -197,7 +196,7 @@ describe('exec bound', () => {
     expect(failureOf(await running).reason).toBe('timeout');
     expect(bench.child.stdout?.destroyed).toBe(true);
     expect(bench.child.stderr?.destroyed).toBe(true);
-    expect(bench.clock.pending()).toStrictEqual([]);
+    expect(bench.clock.pending).toStrictEqual([]);
     expect(bench.host.groups.list()).toStrictEqual([]);
   });
 

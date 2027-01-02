@@ -13,7 +13,12 @@ import type {
 } from './render-guide-input.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
-export { CATALOGUE_SOURCE, DEVIATIONS_FILES, MAPPING_SOURCE } from './render-guide-input.ts';
+export {
+  CATALOGUE_SOURCE,
+  DEVIATIONS_FILE,
+  MAPPING_SOURCE,
+  parseDeviations,
+} from './render-guide-input.ts';
 export type {
   GuideCatalogueRow,
   GuideDeviation,

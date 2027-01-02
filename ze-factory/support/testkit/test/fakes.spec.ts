@@ -279,10 +279,9 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
       [{ event: 'd' }],
     ]);
     const signals = fakeSignals();
-    const arrival = signals.arrival();
+    const arrived = signals.arrival().then(() => signals.counts());
     signals.send('SIGINT');
-    await arrival;
-    expect(signals.counts()).toStrictEqual({ sigint: 1, sigterm: 0 });
+    expect(await arrived).toStrictEqual({ sigint: 1, sigterm: 0 });
     signals.send('SIGTERM');
     expect(signals.counts()).toStrictEqual({ sigint: 1, sigterm: 1 });
   });

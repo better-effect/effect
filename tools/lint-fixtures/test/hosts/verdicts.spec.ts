@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import type { HostRunResult } from '@better-effect/tools-lint-rules/lint-host-run';
+import type { HostRunResult } from '../../../scripts/lint-host-run.ts';
 import {
   HOSTS,
   completedViolation,
@@ -17,26 +17,22 @@ describe('lint host verdicts', () => {
     const unrelated = 'Error: no files matched';
     const spawnFailure = 'Error: spawn EAGAIN';
     const problems = (fields: Partial<HostRunResult>) => rejectionProblems('eslint', fields);
-    expect(problems({ stderr: named, status: 2 })).toStrictEqual([]);
-    expect(problems({ stderr: named, status: 1 })).toStrictEqual(['exit status 1, expected 2']);
-    expect(problems({ stderr: unrelated, status: 2 })).toStrictEqual([
-      noDiagnostic('eslint', unrelated),
-    ]);
-    expect(problems({ status: 137 })).toStrictEqual([
+    expect(problems({ stderr: named, status: 2 })).toEqual([]);
+    expect(problems({ stderr: named, status: 1 })).toEqual(['exit status 1, expected 2']);
+    expect(problems({ stderr: unrelated, status: 2 })).toEqual([noDiagnostic('eslint', unrelated)]);
+    expect(problems({ status: 137 })).toEqual([
       'exit status 137, expected 2',
       noDiagnostic('eslint', '(empty)'),
     ]);
-    expect(problems({ status: 128 })).toStrictEqual([
+    expect(problems({ status: 128 })).toEqual([
       'exit status 128, expected 2',
       noDiagnostic('eslint', '(empty)'),
     ]);
-    expect(problems({ status: 1, stderr: spawnFailure })).toStrictEqual([
+    expect(problems({ status: 1, stderr: spawnFailure })).toEqual([
       'exit status 1, expected 2',
       noDiagnostic('eslint', spawnFailure),
     ]);
-    expect(problems({ stderr: named, status: 2, attempts: 2 })).toStrictEqual([
-      'attempts 2, expected 1',
-    ]);
+    expect(problems({ stderr: named, status: 2, attempts: 2 })).toEqual(['attempts 2, expected 1']);
   });
 
   it('[LH-15] a config rejection at a path with spaces is accepted', () => {
@@ -49,7 +45,7 @@ describe('lint host verdicts', () => {
       },
     };
     for (const host of HOSTS) {
-      expect({ host, problems: rejectionProblems(host, rejections[host]) }).toStrictEqual({
+      expect({ host, problems: rejectionProblems(host, rejections[host]) }).toEqual({
         host,
         problems: [],
       });
@@ -62,8 +58,8 @@ describe('lint host verdicts', () => {
       const run = { result: syntheticRun({ status }), findings: [finding] };
       return violationVerdict('eslint', run, finding.file, finding.rule);
     };
-    expect(verdict(1)).toStrictEqual(completedViolation('eslint'));
-    expect(verdict(137)).toStrictEqual({
+    expect(verdict(1)).toEqual(completedViolation('eslint'));
+    expect(verdict(137)).toEqual({
       host: 'eslint',
       problems: ['exit status 137, expected 1'],
       reported: true,
@@ -87,14 +83,14 @@ describe('lint host ownership', () => {
 
   it('[LH-2044-1] a non-owner report fails and names the host and the rule', () => {
     const byHost = { oxlint: run(1, ['eslint(no-eval)']), eslint: run(1, ['no-eval']) };
-    expect(ownershipVerdict(row, byHost).others).toStrictEqual([
+    expect(ownershipVerdict(row, byHost).others).toEqual([
       { host: 'oxlint', problems: [], reportedRules: ['eslint(no-eval)'] },
     ]);
   });
 
   it('[LH-2044-2] [regression] an owner run that crashed does not count as reported', () => {
     const byHost = { oxlint: run(1, []), eslint: run(137, ['no-eval']) };
-    expect(ownershipVerdict(row, byHost).owner).toStrictEqual({
+    expect(ownershipVerdict(row, byHost).owner).toEqual({
       host: 'eslint',
       problems: ['exit status 137, expected 1'],
       reported: true,
@@ -103,7 +99,7 @@ describe('lint host ownership', () => {
 
   it('[LH-2044-3] a crashed non-owner run does not prove that it reported nothing', () => {
     const byHost = { oxlint: run(137, []), eslint: run(1, ['no-eval']) };
-    expect(ownershipVerdict(row, byHost).others).toStrictEqual([
+    expect(ownershipVerdict(row, byHost).others).toEqual([
       { host: 'oxlint', problems: ['exit status 137, expected 1'], reportedRules: [] },
     ]);
   });

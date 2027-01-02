@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { sqlTemplate } from '../../src/templates/sql.ts';
 import { transactionTemplate } from '../../src/templates/transaction.ts';
-import { TEMPLATES } from '../../src/generate.ts';
 import { FAKES, KYSELY_SHAPE } from './templates-transaction-fakes.ts';
 import { KIT } from './templates-transaction-kit.ts';
 import type { TransactionLibrary } from '../../src/templates/transaction.ts';
@@ -11,7 +10,6 @@ import { isRecord } from './json-read.ts';
 import { linkWorkspace, makeProject, PACKAGES_DIR, readFileText, realPorts } from './project.ts';
 import { PACKAGES_STYLE, tscPath } from './templates-sql-cases.ts';
 import { PROBE } from './templates-transaction-probe.ts';
-import { policyFiles } from './policies.ts';
 
 export const LIBRARIES: readonly TransactionLibrary[] = ['kysely', 'drizzle'];
 export const PAGE = 'docs/migration/sql-transaction-airlocks.md';
@@ -20,21 +18,15 @@ export const GUIDE = 'docs/migration/effect-to-better-effect.md';
 export const textOf = (library: TransactionLibrary): string =>
   transactionTemplate(library).text(PACKAGES_STYLE);
 
-export const guardText = (): string =>
-  TEMPLATES['airlocks/transaction-guard.ts'].text(PACKAGES_STYLE);
-
 export const repositoryText = async (path: string): Promise<string> =>
   await readFile(join(dirname(PACKAGES_DIR), path), 'utf8');
 
 const OXFMT_CLI = join(PACKAGES_DIR, '..', 'node_modules', 'oxfmt', 'bin', 'oxfmt');
 
-export async function pageTextOf(
-  library: TransactionLibrary | 'airlocks/transaction-guard.ts',
-): Promise<string> {
-  const text = library === 'airlocks/transaction-guard.ts' ? guardText() : textOf(library);
+export async function pageTextOf(library: TransactionLibrary): Promise<string> {
   const dir = await makeProject({
     '.oxfmtrc.json': await repositoryText('.oxfmtrc.json'),
-    'page.md': `\`\`\`ts\n${text}\`\`\`\n`,
+    'page.md': `\`\`\`ts\n${textOf(library)}\`\`\`\n`,
   });
   const formatted = await realPorts.exec.run(process.execPath, [OXFMT_CLI, 'page.md'], dir);
   assert(formatted.code === 0, `oxfmt failed: ${formatted.stderr}`);
@@ -146,10 +138,8 @@ const isPlayed = (value: unknown): value is Played =>
   isRecord(value) && Array.isArray(value['log']) && typeof value['kind'] === 'string';
 
 const templates = (): Readonly<Record<string, string>> => ({
-  ...policyFiles(),
   'airlocks/kysely.ts': textOf('kysely'),
   'airlocks/drizzle.ts': textOf('drizzle'),
-  'airlocks/transaction-guard.ts': guardText(),
   'airlocks/sql-failures.ts': sqlTemplate('sql-failures').text(PACKAGES_STYLE),
   'airlocks/pg.ts': sqlTemplate('pg').text(PACKAGES_STYLE),
   'package.json': '{"type":"module"}',

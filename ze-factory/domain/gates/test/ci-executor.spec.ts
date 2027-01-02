@@ -53,7 +53,7 @@ function pushesOf(bench: ReturnType<typeof ciBench>): number {
   return bench.git.calls.filter((call) => call.method === 'pushSha').length;
 }
 
-describe('the CI executor of a gate: unit tests generated from this BDD description: Given a gate that the config sends to CI, When no run exists for the head, Then the runner pushes the head to a gate branch, waits for the step of the gate and passes with it, and a second gate of the head starts no second run (CIX-01, CIX-02), a failed step gives its own part of the log (CIX-03), and a run that PR CI made for the head is used and nothing is pushed (CIX-04); When a run is of another sha, repository, event, workflow or branch, Then it is refused (CIX-05, CIX-06); When no run starts, the run is late, the step is skipped or cancelled, or the PR step failed, Then the answer is a fallback with its cause (CIX-07 to CIX-10); When the branch changes .github, holds no workflow, cannot be pushed or the tracker refuses a read, Then the answer is a fallback (CIX-11 to CIX-13); When a gate is not listed or the run is stopped, Then CI is not asked or no longer awaited (CIX-14, CIX-15); When the round ends, Then only a branch that this runner pushed is deleted (CIX-16); When an older gate branch of the item refuses the push, Then it is deleted and the head is pushed once more (CIX-17); When two gates of one item ask at the same time, Then they share one push (CIX-18); When the workflow has two jobs, Then a step is found in either job, and a failed step is answered when its own job ended while the other job still runs (CIX-19); Given shareReads, When more gates of one head wait, Then one read of the jobs serves them all, an answer that a read already holds costs no read, and an old read is made again (CIX-20, CIX-21), and without the key each gate reads for itself (CIX-22); Given the clean room, whose command is no nx target, Then only its own step answers it (CIX-23), a commit whose workflow has no such step falls back at once with no push (CIX-24), and a run of the PR never answers it (CIX-25); Given a GitHub that is slow, When no machine takes a job of the run, Then with startNeedsJob the gate falls back after the start time, and without it after the whole limit (CIX-26), a job that started or that was not read is no such loss (CIX-27); Given cancelLostRuns, When a run that the runner started is late or did not start, Then the runner cancels it once and says so (CIX-28), a cancel that fails or a port that cannot cancel changes no answer (CIX-29), and a run of the PR, a run that is not found, a run that gave an answer and a config with no key are never cancelled (CIX-30); When a gate comes after the loss, Then its answer does not count as a new one (CIX-31)', () => {
+describe('the CI executor of a gate: unit tests generated from this BDD description: Given a gate that the config sends to CI, When no run exists for the head, Then the runner pushes the head to a gate branch, waits for the step of the gate and passes with it, and a second gate of the head starts no second run (CIX-01, CIX-02), a failed step gives its own part of the log (CIX-03), and a run that PR CI made for the head is used and nothing is pushed (CIX-04); When a run is of another sha, repository, event, workflow or branch, Then it is refused (CIX-05, CIX-06); When no run starts, the run is late, the step is skipped or cancelled, or the PR step failed, Then the answer is a fallback with its cause (CIX-07 to CIX-10); When the branch changes .github, holds no workflow, cannot be pushed or the tracker refuses a read, Then the answer is a fallback (CIX-11 to CIX-13); When a gate is not listed or the run is stopped, Then CI is not asked or no longer awaited (CIX-14, CIX-15); When the round ends, Then only a branch that this runner pushed is deleted (CIX-16); When an older gate branch of the item refuses the push, Then it is deleted and the head is pushed once more (CIX-17); When two gates of one item ask at the same time, Then they share one push (CIX-18); When the workflow has two jobs, Then a step is found in either job, and a failed step is answered when its own job ended while the other job still runs (CIX-19); Given shareReads, When more gates of one head wait, Then one read of the jobs serves them all, an answer that a read already holds costs no read, and an old read is made again (CIX-20, CIX-21), and without the key each gate reads for itself (CIX-22); Given the clean room, whose command is no nx target, Then only its own step answers it (CIX-23), a commit whose workflow has no such step falls back at once with no push (CIX-24), and a run of the PR never answers it (CIX-25)', () => {
   it('[CIX-01] a passing step of the started run is a pass with code 0, and the log is not read (valid)', async () => {
     const { bench, answer } = await answered({
       runs: [[], [], [runRow()]],
@@ -115,7 +115,6 @@ describe('the CI executor of a gate: unit tests generated from this BDD descript
       expect(answer).toStrictEqual({
         kind: 'fallback',
         why: 'no workflow run started in time',
-        queued: true,
       });
       expect(bench.calls.filter((call) => call.startsWith('jobs'))).toStrictEqual([]);
     }
@@ -410,99 +409,5 @@ describe('the CI executor of a gate: unit tests generated from this BDD descript
       why: 'the commit holds no .github/workflows/runner-gates.yml',
     });
     expect(pushesOf(none.bench)).toBe(0);
-  });
-
-  const QUEUED = [jobRow([], { started: false, done: false })];
-  const OPEN = [jobRow([stepRow(STEP, '')], { done: false }), ...QUEUED];
-  const NOT_STARTED = 'no job of the workflow run started in time';
-  const LATE = 'the workflow run is late';
-  const TIMES = { startSeconds: 90, limitMinutes: 20, pollSeconds: 40 };
-
-  it('[CIX-26] a run whose jobs all wait for a machine falls back after the start time with startNeedsJob, and only after the whole limit without it (exceptional)', async () => {
-    const seed: CiSeed = { runs: [[runRow()]], jobs: [QUEUED] };
-    const early = await answered({ ...seed, config: { ...TIMES, startNeedsJob: true } });
-    expect(early.answer).toStrictEqual({ kind: 'fallback', why: NOT_STARTED, queued: true });
-    expect(early.bench.clock.slept).toStrictEqual([40_000, 40_000, 40_000]);
-    const old = await answered({ ...seed, config: TIMES });
-    expect(old.answer).toStrictEqual({ kind: 'fallback', why: LATE, queued: true });
-    expect(old.bench.clock.slept).toHaveLength(30);
-  });
-
-  it('[CIX-27] a run with one started job is awaited to its limit, and jobs that were never read are no proof of a queue (valid, exceptional)', async () => {
-    const config = { ...TIMES, startNeedsJob: true };
-    const passed = await answered({
-      runs: [[runRow()]],
-      jobs: [OPEN, OPEN, OPEN, OPEN, [jobRow([stepRow(STEP)])]],
-      config,
-    });
-    expect(passed.answer).toMatchObject({ kind: 'ran', code: 0 });
-    const unread = await answered({
-      runs: [[runRow()]],
-      jobs: [trackerFault(), trackerFault(), [jobRow([stepRow(STEP)])]],
-      config: { ...config, startSeconds: 30 },
-    });
-    expect(unread.answer).toMatchObject({ kind: 'ran', code: 0 });
-  });
-
-  it('[CIX-28] a lost run that the runner started is cancelled once, also when two gates wait for it (valid)', async () => {
-    const bench = ciBench({
-      runs: [[], [runRow()]],
-      jobs: [QUEUED],
-      config: { ...TIMES, startNeedsJob: true, cancelLostRuns: true },
-    });
-    const both = await Promise.all([asked(bench), asked(bench, VOCABULARY)]);
-    expect(both).toMatchObject([{ kind: 'fallback' }, { kind: 'fallback' }]);
-    expect(bench.cancelled).toStrictEqual([41]);
-    expect(bench.log.events).toMatchObject([
-      { event: 'gate-remote-cancelled', detail: { issue: ISSUE, runId: 41, why: NOT_STARTED } },
-    ]);
-    const late = await answered({
-      runs: [[runRow()]],
-      jobs: [OPEN],
-      config: { ...TIMES, cancelLostRuns: true },
-    });
-    expect(late.answer).toMatchObject({ kind: 'fallback', why: LATE });
-    expect(late.bench.cancelled).toStrictEqual([41]);
-  });
-
-  it('[CIX-29] a cancel that fails is an event and the answer is the same, and a port that cannot cancel gives no event (exceptional)', async () => {
-    const seed: CiSeed = {
-      runs: [[runRow()]],
-      jobs: [QUEUED],
-      config: { ...TIMES, startNeedsJob: true, cancelLostRuns: true },
-    };
-    const lost = { kind: 'fallback', why: NOT_STARTED, queued: true };
-    const failed = await answered({ ...seed, cancel: 'fails' });
-    expect(failed.answer).toStrictEqual(lost);
-    expect(failed.bench.log.events).toMatchObject([
-      { event: 'gate-remote-cancel-failed', detail: { runId: 41, error: 'gh: HTTP 502' } },
-    ]);
-    const absent = await answered({ ...seed, cancel: 'absent' });
-    expect(absent.answer).toStrictEqual(lost);
-    expect(absent.bench.log.events).toStrictEqual([]);
-  });
-
-  it('[CIX-30] a run of the PR, a run that is not found, a run that answered and a config with no key are never cancelled (invalid)', async () => {
-    const config = { ...TIMES, startNeedsJob: true, cancelLostRuns: true };
-    const seeds: readonly CiSeed[] = [
-      { runs: [[PR_RUN]], jobs: [QUEUED], config },
-      { config },
-      { runs: [[runRow()]], jobs: [[jobRow([stepRow(STEP, 'cancelled')])]], config },
-      { runs: [[runRow()]], jobs: [[jobRow([stepRow(STEP)])]], config },
-      { runs: [[runRow()]], jobs: [QUEUED], config: { ...TIMES, startNeedsJob: true } },
-    ];
-    const kinds: (string | undefined)[] = [];
-    for (const seed of seeds) {
-      const { bench, answer } = await answered(seed);
-      kinds.push(answer?.kind);
-      expect(bench.cancelled).toStrictEqual([]);
-    }
-    expect(kinds).toStrictEqual(['fallback', 'fallback', 'fallback', 'ran', 'fallback']);
-  });
-
-  it('[CIX-31] a gate that comes after the loss of its head falls back at once and is no new sign of a queue (invalid)', async () => {
-    const bench = ciBench({ runs: [[runRow()]], jobs: [QUEUED], config: TIMES });
-    expect(await asked(bench)).toMatchObject({ queued: true });
-    expect(await asked(bench, VOCABULARY)).toStrictEqual({ kind: 'fallback', why: LATE });
   });
 });

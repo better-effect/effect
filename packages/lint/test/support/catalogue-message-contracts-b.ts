@@ -1,12 +1,6 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
-  'no-manual-cause': {
-    manualCause: [
-      'This code reads the cause of `{{result}}` by hand, so a new failed `Result` kind can be missed',
-      'call `causeOf({{result}})` from `@better-effect/core`',
-    ],
-  },
   'no-foreign-fail': {
     foreignFail: [
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
@@ -224,16 +218,6 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
     ],
   },
-  'no-race-with-sleep': {
-    raceWithSleep: [
-      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
-      "Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`",
-    ],
-    raceWithUnnamedDelay: [
-      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
-      "Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`",
-    ],
-  },
   'bound-hard-deadlines': {
     missingAbandonAfter: [
       'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
@@ -347,6 +331,32 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     mixedRateLimiters: [
       'This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules',
       'remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter',
+    ],
+  },
+  'no-hand-rolled-cache': {
+    handRolledCache: [
+      '`{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)',
+      'move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op',
+    ],
+  },
+  'fallible-returns-result': {
+    fallibleNotResult: [
+      'The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature',
+      'declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect',
+    ],
+    airlockNotResult: [
+      'The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw',
+      'declare `Result<T, E>` as the return type of `{{fn}}`',
+    ],
+    airlockWrapper: [
+      'The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour',
+      'call `{{callee}}` directly and delete `{{fn}}`',
+    ],
+  },
+  'no-io-outside-op': {
+    ioOutsideOp: [
+      'The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`',
+      "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
     ],
   },
 };

@@ -4,9 +4,7 @@ import type { Op, Result } from '@better-effect/kernel';
 import {
   CORE_LABELS,
   DEFAULT_START,
-  MINUTE_MS,
   TELEMETRY_EVERY_MS,
-  isCodeHarness,
   messageOf,
   RETRY_START_EVERY_MS,
   runnerHeld,
@@ -15,7 +13,7 @@ import {
 } from '@better-effect/zf-model';
 import type { DirectorState, HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
 import { recoveredClaimed, slotReady } from '@better-effect/zf-claims';
-import { holdsOf, patchSlot } from '@better-effect/zf-state';
+import { holdsOf } from '@better-effect/zf-state';
 import type { Claimed, ClaimTick } from '@better-effect/zf-claims';
 import { problemOf, stateBroken } from './loop-contain.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -31,6 +29,7 @@ import { coreHealthOf } from './watch.ts';
 import type { CoreHealth } from './watch.ts';
 
 const HEALTH_MISSED = 1;
+const MS_PER_MINUTE = 60_000;
 export const LABEL_WIDTH = 8;
 export const CLAIM_TICK_LIMIT_MS = 300_000;
 
@@ -74,50 +73,7 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
   }
 }
 
-function canRecoverJob(context: LoopContext, memory: LoopMemory, record: SlotRecord): boolean {
-  if (record.phase !== 'free' || record.session.state !== 'not-started') return false;
-  if (memory.signal.kind !== 'none' || memory.retiring.includes(record.slot)) return false;
-  if (teamChanging(memory, record.slot)) return false;
-  const state = context.cell.get();
-  const holds = holdsOf(state);
-  const held = slotParked(holds, record.slot) || vendorHeld(holds, record.harness);
-  return state.hold === null && !held && !vendorHeld(holds, record.vendor);
-}
-
-function clearCode(original: SlotRecord, live: SlotRecord): SlotRecord {
-  const same = live.role === original.role && live.harness === original.harness;
-  const waiting = same && isCodeHarness(live.harness) && live.phase === 'free';
-  const open = waiting && live.session.state === 'not-started';
-  return open ? { ...live, session: { ...live.session, state: 'cleared' } } : live;
-}
-
-function startJob(context: LoopContext, memory: LoopMemory, record: SlotRecord): void {
-  const now = context.deps.clock.now();
-  if (memory.tasks.has(record.slot) || !canRecoverJob(context, memory, record)) return;
-  if (!freeNeeds(record, memory, now)) return;
-  memory.lastTry.set(record.slot, now);
-  memory.start(
-    record.slot,
-    op<{ errors: StateError }>('job-recover')(async (task) => {
-      const current = recordOf(context, record.slot);
-      if (current === undefined) return;
-      if (current.role !== record.role || current.harness !== record.harness) return;
-      if (!canRecoverJob(context, memory, current)) return;
-      const step: Op<unknown, StateError> = isCodeHarness(current.harness)
-        ? patchSlot(context.cell, current.slot, (live) => clearCode(record, live))
-        : context.steps.retryStart({ slot: current.slot, coreId: memory.coreID });
-      const ended = await task.use(settle(step));
-      if (ended.kind === 'ok') return;
-      context.deps.log.warn(`contribute: a job start failed: ${messageOf(ended)}`);
-    }),
-  );
-}
-
 export function launchSlot(context: LoopContext, memory: LoopMemory, record: SlotRecord): void {
-  if (record.role !== 'worker') {
-    startJob(context, memory, record);
-    return;
-  }
   const now = context.deps.clock.now();
   if (!needsTask(record, memory, now)) return;
   if (record.phase === 'free' && record.session.state === 'not-started') {
@@ -218,7 +174,7 @@ function claimFailed(
 }
 
 function firstBoardAgeMs(context: LoopContext): number {
-  return (context.plan.config.start ?? DEFAULT_START).boardMaxAgeMinutes * MINUTE_MS;
+  return (context.plan.config.start ?? DEFAULT_START).boardMaxAgeMinutes * MS_PER_MINUTE;
 }
 
 export function launchClaim(context: LoopContext, memory: LoopMemory): void {

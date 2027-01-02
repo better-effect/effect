@@ -31,14 +31,13 @@ function found(
 ): { readonly text: string } | undefined {
   let current: unknown = input;
   for (const key of path) {
-    if (typeof current !== 'object' || current === null) return undefined;
+    if (typeof current !== 'object' || current === null || !Object.hasOwn(current, key)) {
+      return undefined;
+    }
     const holder = current;
-    const step = settleSync((): { readonly value: unknown } | undefined =>
-      Object.hasOwn(holder, key) ? { value: Reflect.get(holder, key) } : undefined,
-    );
+    const step = settleSync<unknown>(() => Reflect.get(holder, key));
     if (step.kind !== 'ok') return { text: UNREADABLE };
-    if (step.value === undefined) return undefined;
-    current = step.value.value;
+    current = step.value;
   }
   return { text: show(current) };
 }

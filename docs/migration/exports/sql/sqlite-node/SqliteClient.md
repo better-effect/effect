@@ -74,7 +74,7 @@ A statement cache with a time-to-live, a semaphore and a retry schedule, so that
 
 Kysely's `SqliteDialect` was written against the `better-sqlite3` statement shape. `node:sqlite` differs in two small ways (variadic parameters, no `reader` flag), so the wiring is a ten-line object. Run against Node 22.23 and kysely 0.29.9: inserts, a transaction, `execute({ signal })`, `stream()` and `backup` all work.
 
-```ts reference
+```ts
 import { DatabaseSync, backup, type SQLInputValue } from 'node:sqlite';
 import { Kysely, SqliteDialect, type SqliteDatabase } from 'kysely';
 import { NamedError, airlock, op } from '@better-effect/core';

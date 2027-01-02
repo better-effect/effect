@@ -1,8 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { plugin } from '../src/presets.ts';
-import { borrowed } from '../src/presets/borrowed.ts';
+import { borrowed, plugin } from '../src/presets.ts';
 import { changedHints } from '../src/repo/repo-configs.ts';
 
 const ID = 'consistent-type-assertions';

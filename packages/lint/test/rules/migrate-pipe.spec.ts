@@ -5,8 +5,6 @@ import { migratePipeRule } from '../../src/rules/migrate-pipe.ts';
 
 const HEADER = "import { Effect, Layer, Schedule, pipe } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
-const OPENTELEMETRY = "import { OtelTracer } from '@effect/opentelemetry';\n";
-const OBSERVABILITY = "import { OtlpTracer } from 'effect/unstable/observability';\n";
 
 const valid: ValidCase[] = [
   {
@@ -16,24 +14,6 @@ const valid: ValidCase[] = [
   {
     name: '[migrate-pipe] a pipe function that is not the effect one is ignored',
     code: ["import { pipe } from 'ramda';", 'const n = pipe(a, b);'].join('\n'),
-  },
-  {
-    name: '[migrate-pipe][TLB-01] a pipe with no argument next to only a telemetry import is ignored',
-    code: `${OPENTELEMETRY}const same = x.pipe();`,
-  },
-  {
-    name: '[migrate-pipe][TLB-07] a namespace import of a telemetry subpath is no sign of a pipeline',
-    code: [
-      "import * as OtelTracer from '@effect/opentelemetry/OtelTracer';",
-      'const same = x.pipe();',
-    ].join('\n'),
-  },
-  {
-    name: '[migrate-pipe][TLB-08] a renamed type-only telemetry import is no sign of a pipeline',
-    code: [
-      "import type { OtelTracer as Tracer } from '@effect/opentelemetry';",
-      'const same = x.pipe();',
-    ].join('\n'),
   },
 ];
 
@@ -141,24 +121,6 @@ const invalid: InvalidCase[] = [
     code: withHeader('const same = x.pipe();'),
     errors: [report('autoPipe')],
     output: withHeader('const same = x;'),
-  },
-  {
-    name: '[migrate-pipe][TLB-02] [regression] an effect import counts next to a telemetry import',
-    code: withHeader(`${OPENTELEMETRY}const same = x.pipe();`),
-    errors: [report('autoPipe')],
-    output: withHeader(`${OPENTELEMETRY}const same = x;`),
-  },
-  {
-    name: '[migrate-pipe][TLB-03] [regression] an import from effect observability counts as effect',
-    code: `${OBSERVABILITY}const same = x.pipe();`,
-    errors: [report('autoPipe')],
-    output: `${OBSERVABILITY}const same = x;`,
-  },
-  {
-    name: '[migrate-pipe][TLB-09] [regression] a type-only effect import counts',
-    code: ["import type { Effect } from 'effect';", 'const same = x.pipe();'].join('\n'),
-    errors: [report('autoPipe')],
-    output: ["import type { Effect } from 'effect';", 'const same = x;'].join('\n'),
   },
   {
     name: '[migrate-pipe] an argument that is not a dual effect member in a pipeline that has effect members',

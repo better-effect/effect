@@ -1,5 +1,4 @@
-import { emittedName, hidesValueAt } from '../../kit/emitted-names.ts';
-import { scopeAt } from '../../kit/node-guards.ts';
+import { emittedName } from '../../kit/emitted-names.ts';
 import {
   asNode,
   identifierName,
@@ -19,8 +18,6 @@ import type { Fix, Plan } from './plan.ts';
 import { durationArgument, memberOf } from './duration.ts';
 import { argumentsOf, textOf } from './clock-context.ts';
 import type { ClockContext } from './clock-context.ts';
-import { isClockVariable, valueAt } from './clock-binding.ts';
-import { runOptionsEdit } from './run-options.ts';
 
 const RUN_NAME = 'run';
 
@@ -36,26 +33,52 @@ function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
   return use?.module === 'Effect' && use.member.startsWith('run');
 }
 
-function visibleClockName(call: NodeRecord, context: ClockContext): string | undefined {
-  const innermost = scopeAt(context.sourceCode, call);
-  for (let scope = innermost; scope !== null; scope = scope.upper) {
-    const around = scope;
-    const clocks = around.variables.filter(
-      (variable) =>
-        hidesValueAt(around, variable, call) &&
-        isClockVariable(variable, context.sourceCode, context.bindings),
-    );
-    const [first] = clocks;
-    if (first === undefined) continue;
-    const isUsable = clocks.length === 1 && valueAt(context.sourceCode, call, first.name) === first;
-    return isUsable ? first.name : undefined;
+function runOptionEntryEdit(
+  context: ClockContext,
+  options: NodeRecord,
+  option: string,
+): Edit | undefined {
+  if (options['type'] !== 'ObjectExpression') {
+    return { range: rangeOf(options), text: `{ ...${textOf(context, options)}, ${option} }` };
   }
-  return undefined;
+  const members = nodesOf(options['properties']);
+  if (members.some((member) => identifierName(member['key']) === 'clock')) return undefined;
+  const last = members.at(-1);
+  if (last === undefined) return { range: rangeOf(options), text: `{ ${option} }` };
+  const end = rangeOf(last)[1];
+  return { range: [end, end], text: `, ${option}` };
+}
+
+function runOptionsEdit(
+  context: ClockContext,
+  run: NodeRecord,
+  clockName: string,
+): readonly Edit[] | undefined {
+  const args = argumentsOf(run);
+  const program = args[0];
+  const provide = isRecord(program) ? argumentsOf(program) : [];
+  const programText = provide[0];
+  if (program === undefined || programText === undefined) return undefined;
+  const option = clockName === 'clock' ? 'clock' : `clock: ${clockName}`;
+  const [programStart, programEnd] = rangeOf(program);
+  const unwrapped = textOf(context, programText);
+  const second = args[1];
+  const third = args[2];
+  if (second === undefined) {
+    return [{ range: [programStart, programEnd], text: `${unwrapped}, {}, { ${option} }` }];
+  }
+  const head: Edit = { range: [programStart, programEnd], text: unwrapped };
+  if (third === undefined) {
+    const end = rangeOf(second)[1];
+    return [head, { range: [end, end], text: `, { ${option} }` }];
+  }
+  const entry = runOptionEntryEdit(context, third, option);
+  return entry === undefined ? undefined : [head, entry];
 }
 
 export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
-  const clockName = providedName(call, context);
-  if (clockName === undefined || clockName !== visibleClockName(call, context)) return undefined;
+  const clockName = context.clockName;
+  if (clockName === undefined || !isProvideOf(call, clockName, context)) return undefined;
   const parent = parentOf(call);
   if (parent?.['type'] !== 'CallExpression' || argumentsOf(parent)[0] !== call) {
     return fallbackClock();
@@ -64,23 +87,23 @@ export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan 
   if (identifierName(parent['callee']) !== emittedName(context.sourceCode, RUN_NAME)) {
     return fallbackClock();
   }
-  const option = clockName === 'clock' ? 'clock' : `clock: ${clockName}`;
-  const edits = runOptionsEdit(context, parent, { key: 'clock', text: option });
+  const edits = runOptionsEdit(context, parent, clockName);
   if (edits === undefined) return fallbackClock();
   const outer = rangeOf(parent);
   const text = applyEdits(context.sourceCode, outer, edits);
   return { messageId: 'autoFakeClock', auto: true, fix: { range: outer, text } };
 }
 
-function calledUse(call: NodeRecord, context: ClockContext): ReturnType<typeof memberOf> {
-  return call['type'] === 'CallExpression' ? memberOf(call['callee'], context.bindings) : undefined;
-}
-
-function providedName(call: NodeRecord, context: ClockContext): string | undefined {
-  const use = calledUse(call, context);
-  if (use?.module !== 'Effect' || use.member !== 'provide') return undefined;
+function isProvideOf(call: NodeRecord, clockName: string, context: ClockContext): boolean {
+  if (call['type'] !== 'CallExpression') return false;
+  const use = memberOf(call['callee'], context.bindings);
   const args = argumentsOf(call);
-  return args.length === 2 ? identifierName(args[1]) : undefined;
+  return (
+    use?.module === 'Effect' &&
+    use.member === 'provide' &&
+    args.length === 2 &&
+    identifierName(args[1]) === clockName
+  );
 }
 
 interface MoverSite {
@@ -91,7 +114,8 @@ interface MoverSite {
 }
 
 function moverMember(call: NodeRecord, context: ClockContext): string | undefined {
-  const use = calledUse(call, context);
+  if (call['type'] !== 'CallExpression') return undefined;
+  const use = memberOf(call['callee'], context.bindings);
   if (use?.module !== 'TestClock') return undefined;
   return MOVER_OF[use.member] === undefined ? undefined : use.member;
 }
@@ -144,7 +168,7 @@ function siteOf(
   pending: (node: NodeRecord) => boolean,
 ): MoverSite | undefined {
   const member = moverMember(call, context);
-  const clockName = visibleClockName(call, context);
+  const clockName = context.clockName;
   const argument = onlyArgumentOf(call);
   const wrapper = useWrapperOf(call);
   if (

@@ -1,30 +1,37 @@
-import type { Template } from '../generate.ts';
-import type { ImportExtension, ImportStyle } from '../types.ts';
-import { importLines } from './imports.ts';
+import type { TransactionLibrary } from './transaction.ts';
 
-function stateLines(): readonly string[] {
+function rootFields(library: TransactionLibrary): readonly string[] {
+  if (library === 'drizzle') return [];
+  return [
+    '  savepoints: number;',
+    '  readonly control: (step: SavepointStep, name: string) => Promise<unknown>;',
+  ];
+}
+
+function stateLines(library: TransactionLibrary): readonly string[] {
   return [
     "const TRANSACTION: unique symbol = Symbol.for('better-effect/airlocks/transaction');",
     "const empty = op('transactionCleanup')(async () => undefined);",
     '',
-    'export type Caught = { readonly error: unknown } | undefined;',
-    'export type Ending<A, E> =',
+    'type Caught = { readonly error: unknown } | undefined;',
+    'type Ending<A, E> =',
     "  | { readonly kind: 'ok'; readonly value: A }",
     "  | { readonly kind: 'failure'; readonly error: E }",
     "  | { readonly kind: 'threw'; readonly thrown: unknown };",
     '',
     '/** What an outer transaction and its savepoints share; a failed savepoint cleanup breaks it. */',
-    'export interface TransactionRoot {',
+    'interface TransactionRoot {',
     '  broken: Caught;',
+    ...rootFields(library),
     '}',
     '',
-    'export interface TransactionState {',
+    'interface TransactionState {',
     '  ended: boolean;',
     '  readonly parent: TransactionState | undefined;',
     '  readonly root: TransactionRoot;',
     '}',
     '',
-    'export interface TransactionRun<R extends { readonly db: object }> {',
+    'interface TransactionRun<R extends { readonly db: object }> {',
     '  readonly deps: R;',
     "  readonly db: R['db'];",
     '  readonly signal: AbortSignal;',
@@ -40,23 +47,24 @@ function stateLines(): readonly string[] {
     '  return isState(state) ? state : undefined;',
     '}',
     '',
-    'export function hasEnded(state: TransactionState | undefined): boolean {',
+    'function hasEnded(state: TransactionState | undefined): boolean {',
     '  return state !== undefined && (state.ended || hasEnded(state.parent));',
     '}',
     '',
   ];
 }
 
-function handleLines(): readonly string[] {
+export function guardLines(library: TransactionLibrary): readonly string[] {
   return [
-    'export function endedError(): Error {',
+    ...stateLines(library),
+    'function endedError(): Error {',
     '  return new Error(',
     "    'This transaction has already ended; start a new transaction instead of using its handle.',",
     '  );',
     '}',
     '',
     '/** A view of the handle that refuses every member once its transaction has ended. */',
-    'export function guarded<Db extends object>(db: Db, state: TransactionState): Db {',
+    'function guarded<Db extends object>(db: Db, state: TransactionState): Db {',
     '  return new Proxy(db, {',
     '    get(target, key): unknown {',
     '      if (key === TRANSACTION) return state;',
@@ -74,7 +82,7 @@ function handleLines(): readonly string[] {
     '  return failure instanceof Deadlock || failure instanceof SerializationFailure;',
     '}',
     '',
-    'export async function endingOf<A, E, R>(',
+    'async function endingOf<A, E, R>(',
     '  body: Op<A, E, R>,',
     '  deps: R,',
     '  signal: AbortSignal,',
@@ -93,101 +101,10 @@ function handleLines(): readonly string[] {
     '}',
     '',
     '/** A value of a broken transaction becomes the cleanup error that broke it. */',
-    'export function unlessBroken<A, E>(ending: Ending<A, E>, root: TransactionRoot): Ending<A, E> {',
+    'function unlessBroken<A, E>(ending: Ending<A, E>, root: TransactionRoot): Ending<A, E> {',
     "  if (ending.kind !== 'ok' || root.broken === undefined) return ending;",
     "  return { kind: 'threw', thrown: root.broken.error };",
     '}',
     '',
   ];
 }
-
-function runLines(): readonly string[] {
-  return [
-    '/** What an outer call does: one try of the whole body, and how often it may try again. */',
-    'export interface Attempts<A, E, R extends { readonly db: object }> {',
-    '  readonly extraTries: number;',
-    '  readonly once: (run: TransactionRun<R>, attempt: number) => Promise<Ending<A, E>>;',
-    '}',
-    '',
-    '/** Runs a nested call in its parent, or an outer call with the retries of a conflict. */',
-    'export function runTransaction<A, E, R extends { readonly db: object }>(',
-    '  nested: (',
-    '    run: TransactionRun<R>,',
-    '    parent: TransactionState,',
-    '    attempt: number,',
-    '  ) => Promise<Ending<A, E | DatabaseFailure>>,',
-    "  prepare: (db: R['db']) => Attempts<A, E | DatabaseFailure, R>,",
-    '  policy: Policy,',
-    '): Op<A, E | DatabaseFailure, R> {',
-    "  return op<{ deps: R; errors: E | DatabaseFailure }>('transaction')(async (ctx) => {",
-    '    const cleanup: { failed: Caught } = { failed: undefined };',
-    '    const raise = (): void => {',
-    '      if (cleanup.failed !== undefined) throw cleanup.failed.error;',
-    '    };',
-    '    await using _cleanup = await ctx.use(resource(empty, raise, { releaseDeadline: Infinity }));',
-    '    const finish = (ending: Ending<A, E | DatabaseFailure>): A => {',
-    "      if (ending.kind === 'ok') return ending.value;",
-    "      if (ending.kind === 'failure') return ctx.fail(ending.error);",
-    '      throw ending.thrown;',
-    '    };',
-    '    const { db } = ctx.deps;',
-    '    const run: TransactionRun<R> = { deps: ctx.deps, db, signal: ctx.signal, cleanup };',
-    '    const state = stateOf(db);',
-    '    if (state !== undefined) {',
-    '      if (hasEnded(state)) throw endedError();',
-    '      return finish(await nested(run, state, ctx.attempt));',
-    '    }',
-    '    const { extraTries, once } = prepare(db);',
-    '    if (!Number.isSafeInteger(extraTries) || extraTries < 0) {',
-    "      throw new RangeError('transaction: database.times must be a whole number of 0 or more');",
-    '    }',
-    '    const startedAt = ctx.now();',
-    '    for (let retried = 0; ; retried += 1) {',
-    '      const ending = await once(run, ctx.attempt + retried);',
-    "      const conflict = ending.kind === 'failure' && isConflict(ending.error);",
-    '      const again = conflict && cleanup.failed === undefined && retried < extraTries;',
-    '      if (!again) return finish(ending);',
-    '      const wait = policy({',
-    '        attempt: retried + 1,',
-    '        elapsed: Math.max(0, ctx.now() - startedAt),',
-    '        startedAt,',
-    '        error: ending.error,',
-    '        random: ctx.random,',
-    '      });',
-    '      if (wait === undefined) return finish(ending);',
-    '      if (!Number.isFinite(wait) || wait < 0) {',
-    '        throw new RangeError(',
-    "          'transaction: database.policy must return milliseconds of 0 or more, or undefined',",
-    '        );',
-    '      }',
-    '      await ctx.sleep(Math.ceil(wait));',
-    '    }',
-    '  });',
-    '}',
-    '',
-  ];
-}
-
-function guardText(options: {
-  readonly importStyle: ImportStyle;
-  readonly extension: ImportExtension;
-}): string {
-  const { importStyle, extension } = options;
-  const failures = `./sql-failures${extension}`;
-  return [
-    ...importLines(importStyle, [
-      { from: 'core', values: ['op', 'resource'], types: ['Op', 'Policy'] },
-    ]),
-    `import { Deadlock, SerializationFailure } from '${failures}';`,
-    `import type { DatabaseFailure } from '${failures}';`,
-    '',
-    ...stateLines(),
-    ...handleLines(),
-    ...runLines(),
-  ].join('\n');
-}
-
-export const transactionGuardTemplate: Template = Object.freeze<Template>({
-  path: 'airlocks/transaction-guard.ts',
-  text: guardText,
-});

@@ -1,6 +1,5 @@
 import { ok } from 'node:assert';
 import { join } from 'node:path';
-import { isRecordOrArray } from '@better-effect/kernel/guards';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
@@ -135,7 +134,7 @@ function parserHiding(hidden: string | undefined): Linter.Parser {
 }
 
 function isPlugin(value: unknown): value is ESLint.Plugin {
-  return isRecordOrArray(value);
+  return typeof value === 'object' && value !== null;
 }
 
 function reportsOf({ rule, code }: Reported, hidden?: string): readonly string[] {

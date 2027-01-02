@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { placesOf, processLayoutOf, readProcessDocs } from '@better-effect/tools-process-docs';
-import { errorMessage, isRecord, isString } from '@better-effect/kernel/guards';
+import { readProcessDocs, placesOf } from '@better-effect/tools-process-docs';
+import { isRecord, errorMessage } from '@better-effect/kernel/guards';
 import { airlockSync, ok, err } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import type { ProcessEntry } from '../model/lifecycle.ts';
@@ -16,12 +16,13 @@ export function processIndex(root: string): SyncResult<readonly ProcessEntry[], 
   );
   if (parsed.kind !== 'ok') return parsed;
   const config = parsed.value;
-  if (!isRecord(config)) return err(new BoardError({ message: 'Missing process layout' }));
-  const { processFolder, processEntry, jobsFolder } = config;
-  if (!isString(processFolder) || !isString(processEntry))
+  if (
+    !isRecord(config) ||
+    typeof config['processFolder'] !== 'string' ||
+    typeof config['processEntry'] !== 'string'
+  )
     return err(new BoardError({ message: 'Missing process layout' }));
-  const jobs = isString(jobsFolder) ? { jobsFolder } : {};
-  const places = placesOf(processLayoutOf({ processFolder, processEntry, ...jobs }));
+  const places = placesOf({ folder: config['processFolder'], entry: config['processEntry'] });
   const read = readProcessDocs(root, places);
   if (read.kind !== 'ok') return err(new BoardError({ message: 'Cannot read workflow documents' }));
   return ok(entriesOf(read.value, places));

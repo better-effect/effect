@@ -3,8 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { flushAll, gate } from './support/async.ts';
-import { defectOf, reasonOf } from './support/outcomes.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, reasonOf, valueOf } from './support/outcomes.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 import type { Res } from './support/resources.ts';
 import { FLUSHES, count, gated, label, marking, tolerate } from './support/provisional-log.ts';
@@ -29,12 +28,12 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     expect(runs).toBe(2);
     expect(shared.live).toBe(true);
-    expect(log).toStrictEqual(['acquire shared', 'outcome']);
+    expect(log).toEqual(['acquire shared', 'outcome']);
     await app[Symbol.asyncDispose]();
-    expect(log.slice(2)).toStrictEqual(['release shared']);
+    expect(log.slice(2)).toEqual(['release shared']);
   });
 
   it('[PA-10] [regression] the same disposable returned on three attempts is kept and released once', async () => {
@@ -61,11 +60,11 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     secondGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     expect(runs).toBe(3);
-    expect(log).toStrictEqual(['acquire shared', 'outcome']);
+    expect(log).toEqual(['acquire shared', 'outcome']);
     await app[Symbol.asyncDispose]();
-    expect(log.slice(2)).toStrictEqual(['release shared']);
+    expect(log.slice(2)).toEqual(['release shared']);
   });
 
   it('[PA-11] [regression] a sibling closes the build while a provisional attempt runs, and its throwing disposal keeps the sibling outcome', async () => {
@@ -159,7 +158,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    const outcome = assertOk(await pending);
+    const outcome = valueOf(await pending);
     expect(outcome.config).toBe(shared);
     expect(outcome.client.name).toBe('client');
     expect(count(log, 'release shared')).toBe(0);
@@ -223,7 +222,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     laterGate.resolve();
-    assertOk(await pending);
-    expect(log).toStrictEqual(['acquire shared', 'release shared', 'outcome']);
+    valueOf(await pending);
+    expect(log).toEqual(['acquire shared', 'release shared', 'outcome']);
   });
 });

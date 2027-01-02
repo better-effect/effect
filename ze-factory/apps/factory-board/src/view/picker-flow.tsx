@@ -12,13 +12,9 @@ interface Phase {
   readonly rules: readonly (readonly [string, string, string])[];
 }
 
-function rankingText(catalog: Catalog | undefined): string {
+function phases(catalog: Catalog | undefined): readonly Phase[] {
   const priority = catalog?.priorities.map((label) => label.replace('priority:', '')).join(' → ');
   const stages = catalog?.order.join(' → ');
-  const ranking = [priority, stages].filter(Boolean).join(' · ');
-  return ranking === '' ? 'Waiting for ranking rules from the catalog.' : ranking;
-}
-function phases(catalog: Catalog | undefined): readonly Phase[] {
   return [
     {
       title: 'Find a worker',
@@ -82,7 +78,8 @@ function phases(catalog: Catalog | undefined): readonly Phase[] {
         [
           'Break ties',
           'Compare priority, then stage, then how many issues this would unblock. Oldest wins the remaining tie.',
-          rankingText(catalog),
+          [priority, stages].filter(Boolean).join(' · ') ||
+            'Waiting for ranking rules from the catalog.',
         ],
       ],
     },
@@ -143,15 +140,12 @@ function phases(catalog: Catalog | undefined): readonly Phase[] {
   ];
 }
 
+const levels = detailLevels;
 export function pickerOptions(params: URLSearchParams): Record<string, string> {
   const detail = detailOf(params);
-  const phase = params.get('phase') ?? '';
-  if (detail === undefined) return {};
-  return /^[1-5]$/u.test(phase) ? { detail, phase } : { detail };
-}
-function toneOf(index: number, active: boolean): string {
-  if (active) return 'now';
-  return index === 3 ? 'recovery' : '';
+  const phase = params.get('phase');
+  if (!detail) return {};
+  return phase && /^[1-5]$/u.test(phase) ? { detail, phase } : { detail };
 }
 
 export function pickerFlow(
@@ -163,13 +157,17 @@ export function pickerFlow(
   const detail = pickerOptions(params)['detail'] ?? 'Overview';
   const url = (level: string, phase = ''): string => {
     const query = new URLSearchParams({ help: destination, detail: level });
-    if (phase !== '') query.set('phase', phase);
+    if (phase) query.set('phase', phase);
     if (params.get('skipped') === 'hide') query.set('skipped', 'hide');
-    const page = destination === 'picker' ? destination : 'how-it-works/picker';
-    return `?${query.toString()}#/${page}`;
+    return (
+      '?' +
+      query.toString() +
+      '#/' +
+      (destination === 'picker' ? destination : 'how-it-works/picker')
+    );
   };
   const choices = list(
-    detailLevels.map((level) => (
+    levels.map((level) => (
       <a href={url(level)} className={detail === level ? 'on' : ''}>
         {level}
       </a>
@@ -180,20 +178,21 @@ export function pickerFlow(
   const nodes = steps.map((step, i) => {
     const id = String(i + 1);
     const active = selected === i && detail !== 'Overview';
+    const target = 'Advanced';
     return {
-      title: `${id} · ${step.title}`,
+      title: id + ' · ' + step.title,
       subtitle: step.branch,
       hint: step.hint,
       shape: 'action' as const,
-      tone: toneOf(i, active),
-      href: url('Advanced', active ? '' : id),
+      tone: active ? 'now' : i === 3 ? 'recovery' : '',
+      href: url(target, active ? '' : id),
     };
   });
   const rows =
     detail === 'Overview'
       ? ''
       : list(
-          steps.map((step, i): ReactNode => {
+          steps.map((step, i) => {
             if (selected !== -1 && selected !== i) return '';
             const rules = list(
               step.rules.map(([label, text, evidence]) => (
@@ -216,8 +215,7 @@ export function pickerFlow(
             );
           }),
         );
-  const reset =
-    selected !== -1 && detail !== 'Overview' ? <a href={url(detail)}>Show all steps</a> : '';
+  const reset = selected >= 0 && rows ? <a href={url(detail)}>Show all steps</a> : '';
   return (
     <section className="box picker-map">
       <div className="bar">
@@ -246,9 +244,6 @@ export function pickerFlow(
   );
 }
 
-function lateText(round: number): string {
-  return round === 0 ? 'In late review rounds' : `From round ${String(round)}`;
-}
 function pickerEvidence(catalog: Catalog | undefined): ReactNode {
   const order = [
     [
@@ -301,7 +296,8 @@ function pickerEvidence(catalog: Catalog | undefined): ReactNode {
     [
       'ROUND:',
       'round number on a marker',
-      `${lateText(catalog?.lateRound ?? 0)}, a previous claim at this stage can exclude a repeat reviewer.`,
+      (catalog?.lateRound ? 'From round ' + String(catalog.lateRound) : 'In late review rounds') +
+        ', a previous claim at this stage can exclude a repeat reviewer.',
     ],
   ];
   const results = [

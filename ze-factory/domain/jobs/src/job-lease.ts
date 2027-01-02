@@ -1,10 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { leaseEndOf } from '@better-effect/tools-pick/lease';
 import { blankRun } from '@better-effect/zf-claims';
-import { partnerIn } from '@better-effect/zf-job-contract';
-import type { VendorPair } from '@better-effect/zf-job-contract';
-import { LEASE_MS, leaseUntilOf, oldestFirst, jobSlotPart } from '@better-effect/zf-model';
+import { LEASE_MS, leaseUntilOf } from '@better-effect/zf-model';
 import type {
   TrackerComment,
   StateError,
@@ -12,7 +9,7 @@ import type {
   RunRecord,
   SlotRecord,
 } from '@better-effect/zf-model';
-import { jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
+import { LEASE_CAP_FACTOR, jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
@@ -25,6 +22,7 @@ export const REF_CHECK_MS = 900_000;
 export const UNKNOWN_BACKOFF_MS = 30_000;
 const MAX_UNKNOWN_COUNT = 10;
 export const LEASE_WINDOW_MS = 604_800_000;
+export const VENDOR_LINE = 'the watch runs on a model of another vendor than the sweep';
 export const NO_RUN = 'none';
 export const LEASE_STEP = 'job-lease';
 
@@ -55,7 +53,6 @@ export interface LeaseSelf {
   readonly agentId: string;
   readonly model: string;
   readonly vendor: string;
-  readonly pair?: VendorPair | undefined;
 }
 export interface SlotLeaseMemory {
   lastBeatAt: number | undefined;
@@ -142,14 +139,19 @@ export function beatReset(mem: SlotLeaseMemory): void {
 }
 
 export function jobSlotNameOf(prefix: string, job: JobName): string {
-  return `${prefix}-${jobSlotPart(job)}`;
+  return `${prefix}-${job}`;
 }
 
 export function jobRef(job: JobName): string {
   return `claim/job-${job}`;
 }
 
-export function leaseSelfOf(slot: SlotRecord, pair?: VendorPair): LeaseSelf | undefined {
+export function counterpartOf(job: JobName): JobName | undefined {
+  if (job === 'sweep') return 'watch';
+  return job === 'watch' ? 'sweep' : undefined;
+}
+
+export function leaseSelfOf(slot: SlotRecord): LeaseSelf | undefined {
   return slot.role === 'worker'
     ? undefined
     : {
@@ -158,7 +160,6 @@ export function leaseSelfOf(slot: SlotRecord, pair?: VendorPair): LeaseSelf | un
         agentId: slot.agentId,
         model: slot.model,
         vendor: slot.vendor,
-        pair,
       };
 }
 
@@ -191,7 +192,8 @@ export function leasesOf(
 }
 
 function olderThan(a: JobLease, b: JobLease): boolean {
-  return oldestFirst(a, b) < 0;
+  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+  return gap === 0 ? a.id < b.id : gap < 0;
 }
 
 export function newestLease(leases: readonly JobLease[], job: JobName): JobLease | undefined {
@@ -204,8 +206,8 @@ export function newestLease(leases: readonly JobLease[], job: JobName): JobLease
 
 export function isLive(lease: JobLease | undefined, now: number): boolean {
   if (lease === undefined) return false;
-  const { leaseUntil, updatedAt: editedAt } = lease;
-  return leaseEndOf({ leaseUntil, editedAt, leaseMs: LEASE_MS }) > now;
+  const cap = Date.parse(lease.updatedAt) + LEASE_CAP_FACTOR * LEASE_MS;
+  return Math.min(Date.parse(lease.leaseUntil), cap) > now;
 }
 
 export function olderLease(a: JobLease, b: JobLease): boolean {
@@ -217,8 +219,8 @@ export function twinOf(
   self: LeaseSelf,
   now: number,
 ): JobLease | undefined {
-  const { pair } = self;
-  const twin = pair === undefined ? undefined : newestLease(leases, partnerIn(pair, self.job));
+  const other = counterpartOf(self.job);
+  const twin = other === undefined ? undefined : newestLease(leases, other);
   return twin !== undefined &&
     isLive(twin, now) &&
     twin.holder !== self.agentId &&

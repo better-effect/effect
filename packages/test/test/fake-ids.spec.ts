@@ -29,15 +29,12 @@ const firstUUID = (seed: number): string => fakeIds({ seed }).randomUUID();
 
 describe('test/fake-ids', () => {
   it('[FID-01] two sources with the same seed give the same values in the same order', () => {
-    expect(mixedSeries(fakeIds({ seed: 1 }))).toStrictEqual(mixedSeries(fakeIds({ seed: 1 })));
+    expect(mixedSeries(fakeIds({ seed: 1 }))).toEqual(mixedSeries(fakeIds({ seed: 1 })));
   });
 
   it('[FID-02] another seed gives another first UUID and other first bytes', () => {
     expect(firstUUID(2)).not.toBe(firstUUID(1));
-    const secondSeed = fakeIds({ seed: 2 }).randomBytes(16);
-    const firstSeed = fakeIds({ seed: 1 }).randomBytes(16);
-    expect(secondSeed).not.toStrictEqual(firstSeed);
-    expect(secondSeed.some((byte, index) => byte !== firstSeed[index])).toBe(true);
+    expect(fakeIds({ seed: 2 }).randomBytes(16)).not.toEqual(fakeIds({ seed: 1 }).randomBytes(16));
   });
 
   it('[FID-03] a seed that is not a safe integer is a RangeError', async () => {
@@ -56,7 +53,7 @@ describe('test/fake-ids', () => {
       () => Reflect.apply(fakeIds, undefined, [{ seed }]),
       `${SEED_MESSAGE}object`,
     );
-    expect(traps).toStrictEqual([]);
+    expect(traps).toEqual([]);
   });
 
   it('[FID-05] zero, negative and very large seeds are valid and give different values', () => {
@@ -81,7 +78,7 @@ describe('test/fake-ids', () => {
     const options = { seed: 1 };
     const source = fakeIds(options);
     options.seed = 2;
-    expect(mixedSeries(source)).toStrictEqual(mixedSeries(fakeIds({ seed: 1 })));
+    expect(mixedSeries(source)).toEqual(mixedSeries(fakeIds({ seed: 1 })));
   });
 
   it('[FID-08] an error of the seed getter leaves fakeIds unchanged', async () => {

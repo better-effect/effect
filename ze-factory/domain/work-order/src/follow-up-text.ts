@@ -122,7 +122,7 @@ export function gateExitsText(gate: string, editing = false, green = false): str
 export function redFlagExits(gate: string): readonly string[] {
   return gate === 'red-proof'
     ? [
-        'When the failures are your new RED cases and only the field `expectedRedFailures` was missing or `false`: edit no file, and send the same result again with `"expectedRedFailures": true`. When that result held a `change`, keep it with the same `message` and no `patch`, and set `base` to the head that the director named, although you changed no file. The gates then run again on the commit that they already have. The rule below about a result with no new change does not hold for it.',
+        'When the failures are your new RED cases and only the field `expectedRedFailures` was missing: edit no file, and send the same result again with `"expectedRedFailures": true` and the same `change`, with its old `base`. The gates then run again on the commit that they already have.',
       ]
     : [];
 }

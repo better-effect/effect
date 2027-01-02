@@ -47,12 +47,14 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
-    name: '[migrate-schedule] a while predicate next to a bound and a spaced schedule names its class in retryOnError',
+    name: '[migrate-schedule] a while predicate next to a bound and a spaced schedule becomes retryOnError',
     code: withHeader(
       "Effect.retry(x, { times: 2, schedule: Schedule.spaced('10 millis'), while: (e) => e._tag === 'Unavailable' });",
     ),
     errors: [report('autoRetry')],
-    output: withHeader("retry(x, { times: 2, delay: 10 /* ms */, retryOnError: 'Unavailable' });"),
+    output: withHeader(
+      "retry(x, { times: 2, delay: 10 /* ms */, retryOnError: (e) => e._tag === 'Unavailable' });",
+    ),
   },
   {
     name: '[migrate-schedule] a while predicate next to times only',

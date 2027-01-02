@@ -18,4 +18,4 @@ export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) 
 
 ## Examples
 
-To parse JSON or to wrap another synchronous call, use [`airlockSync`](./airlock-sync.md).
+No examples yet.

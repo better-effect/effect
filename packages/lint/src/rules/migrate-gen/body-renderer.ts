@@ -9,16 +9,14 @@ import {
   rangeOf,
 } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
-import { isLatchRead } from '../migrate-concurrency/gate-bindings.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { durationToMs } from '../../kit/duration.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
 import type { EffectMember } from '../../kit/effect-bindings.ts';
-import { isEmitted, isEmittedCallee } from '../../kit/emitted-names.ts';
+import { isEmitted } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
-import { randomDrawText } from '../../kit/random-draw.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import type { ContextMember } from '../../kit/text.ts';
 import { callSpecOf, effectFormOf, queryOf } from '../migrate-combinators/suggest.ts';
@@ -33,30 +31,9 @@ import { calledText, inlineOpSpec } from './operand-text.ts';
 import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import { serviceMember, serviceOperand } from './yield-shapes.ts';
-import { childOf, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
-import { withTestingBindings } from '../migrate-time/testing-bindings.ts';
-
-const CLOCK_MOVERS: ReadonlySet<string> = new Set(['adjust', 'setTime']);
+import { childOf } from '../../kit/node-guards.ts';
 
 type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string | undefined;
-
-type KnownCallee =
-  | { readonly kind: 'errors'; readonly errors: readonly string[] }
-  | { readonly kind: 'pending'; readonly name: string };
-
-function contextNameTaken(env: BodyEnv, body: NodeRecord): (name: string) => boolean {
-  const locals = new Set(bodyLocals(body));
-  const scope = scopeAt(env.sourceCode, body);
-  for (const reference of scope?.through ?? []) locals.add(reference.identifier.name);
-  return (name) => locals.has(name) || (visibleVariable(scope, name)?.defs.length ?? 0) > 0;
-}
-
-function contextAlias(member: ContextMember, taken: (name: string) => boolean): string {
-  const base = `ctx${capitalised(member)}`;
-  let alias = base;
-  for (let counter = 2; taken(alias); counter += 1) alias = `${base}${String(counter)}`;
-  return alias;
-}
 
 export class Renderer {
   readonly state: SpecState = newState();
@@ -80,9 +57,9 @@ export class Renderer {
     const coreOf = coreCalleeOf(env.sourceCode);
     this.combinatorOf = (callee) =>
       coreOf(callee) ?? effectFormOf(effectMemberOf(callee, env.bindings));
-    const taken = contextNameTaken(env, body);
+    const locals = bodyLocals(body);
     for (const member of CONTEXT_NAMES) {
-      if (taken(member)) this.state.aliases.set(member, contextAlias(member, taken));
+      if (locals.has(member)) this.state.aliases.set(member, `ctx${capitalised(member)}`);
     }
   }
 
@@ -107,18 +84,10 @@ export class Renderer {
       : { range: statement, text: `return ${written}` };
   }
 
-  private isClockMover(operand: NodeRecord): boolean {
-    const { bindings, sourceCode } = this.env;
-    const callee = operand['type'] === 'CallExpression' ? operand['callee'] : undefined;
-    const used = effectMemberOf(callee, withTestingBindings(bindings, sourceCode.ast));
-    return used?.module === 'TestClock' && CLOCK_MOVERS.has(used.member);
-  }
-
   private use(operand: NodeRecord, error: string, deps: string | undefined): string {
     const text = this.node(operand);
     this.state.context.add('use');
-    const types = this.isClockMover(operand) ? { error: '', deps: undefined } : { error, deps };
-    this.state.refs.push({ ...types, operand });
+    this.state.refs.push({ error, deps, operand });
     return `await ${this.m('use')}(${text})`;
   }
 
@@ -157,7 +126,6 @@ export class Renderer {
       this.serviceMemberRead(operand) ??
       this.serviceVarRead(operand) ??
       this.clockRead(operand) ??
-      this.randomRead(operand) ??
       this.plainOperand(operand, parent)
     );
   }
@@ -207,12 +175,6 @@ export class Renderer {
     return `${this.m('now')}()`;
   }
 
-  private randomRead(operand: NodeRecord): string | undefined {
-    const text = randomDrawText(operand, this.env, `${this.m('random')}()`);
-    if (text !== undefined) this.state.context.add('random');
-    return text;
-  }
-
   private plainOperand(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
     const type = String(operand['type']);
     if (type === 'NewExpression') return this.failWith(operand);
@@ -253,7 +215,7 @@ export class Renderer {
   }
 
   private inlineOp(call: NodeRecord, callee: NodeRecord): string | undefined {
-    if (!isEmittedCallee(this.env.sourceCode, callee['callee'], 'op')) return undefined;
+    if (!isEmitted(identifierName(callee['callee']), 'op')) return undefined;
     const spec = inlineOpSpec(this.env.sourceCode, call);
     const text = this.node(call);
     this.state.context.add('use');
@@ -302,8 +264,8 @@ export class Renderer {
     if (memo !== undefined) return this.memoCall(memo, call);
     const text = (node: NodeRecord): string => this.text(node);
     const known = this.knownCallee(callee, text);
-    if (known?.kind === 'pending') return this.waitOn(call, known.name);
-    if (known !== undefined) return this.useErrors(call, known.errors);
+    if (known === 'pending') return this.waitOn(call);
+    if (known !== undefined) return this.useErrors(call, known);
     const spec = callSpecOf(call, this.combinatorOf, text, this.body, this.hoisted);
     if (spec === undefined) return undefined;
     const out = this.use(call, spec.error, spec.deps);
@@ -328,7 +290,7 @@ export class Renderer {
   private knownCallee(
     callee: unknown,
     text: (node: NodeRecord) => string,
-  ): KnownCallee | undefined {
+  ): readonly string[] | 'pending' | undefined {
     const name = identifierName(callee);
     if (name === undefined) return undefined;
     const found = classifyCallee(
@@ -345,7 +307,7 @@ export class Renderer {
       text,
     );
     if (found.kind === 'query') return undefined;
-    return found.kind === 'pending' ? { kind: 'pending', name } : found;
+    return found.kind === 'pending' ? 'pending' : found.errors;
   }
 
   private useErrors(call: NodeRecord, errors: readonly string[]): string {
@@ -355,8 +317,8 @@ export class Renderer {
     return out;
   }
 
-  private waitOn(call: NodeRecord, name: string): string {
-    this.waitingCallees.add(name);
+  private waitOn(call: NodeRecord): string {
+    this.waitingCallees.add(identifierName(call['callee']) ?? this.text(call));
     return this.text(call);
   }
 
@@ -377,7 +339,6 @@ export class Renderer {
   }
 
   private query(operand: NodeRecord, target: unknown): string | undefined {
-    if (isLatchRead(operand, this.env)) return this.use(operand, '', undefined);
     const path = entityPath(target);
     if (path === undefined) return undefined;
     const subject = inScopeAt(`typeof ${path}`, this.body, this.hoisted);

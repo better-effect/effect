@@ -1,15 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isArray as isList, isRecord as isJSONObject } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
-import {
-  REPO_ROOT,
-  SCAN_TIMEOUT_MS,
-  SLICE_SCAN,
-  clonePairs,
-  pairsAmong,
-} from '../support/clone-pairs.ts';
+import { REPO_ROOT, SCAN_TIMEOUT_MS, clonePairs, pairsAmong } from '../support/clone-pairs.ts';
 import type { ClonePair } from '../support/clone-pairs.ts';
 
 const RULES = 'lint/src/rules';
@@ -26,10 +19,15 @@ const SLICE_PAIRS: readonly ClonePair[] = [
   pair('no-unbounded-repeat.ts', 'no-unfiltered-retry.ts'),
 ];
 
-type JSONObject = Readonly<Record<string, unknown>>;
+type Json = Readonly<Record<string, unknown>>;
 
-function jsonAt(value: unknown, field: string): JSONObject {
-  assert(isJSONObject(value), `${field} is no object`);
+const isJson = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+
+function jsonAt(value: unknown, field: string): Json {
+  assert(isJson(value), `${field} is no object`);
   return value;
 }
 
@@ -38,13 +36,22 @@ function listAt(value: unknown, field: string): readonly unknown[] {
   return value;
 }
 
-function readSettings(file: string): JSONObject {
+function textAt(value: unknown, field: string): string {
+  assert(!(typeof value !== 'string'), `${field} is no string`);
+  return value;
+}
+
+function readSettings(file: string): Json {
   const parsed: unknown = JSON.parse(readFileSync(join(REPO_ROOT, file), 'utf8'));
   return jsonAt(parsed, file);
 }
 
 function scannedInputs(): readonly string[] {
-  return SLICE_SCAN.path.map((path) => `{workspaceRoot}/${path}/${SLICE_SCAN.pattern}`);
+  const settings = readSettings('.jscpd.json');
+  const pattern = textAt(settings['pattern'], '.jscpd.json pattern');
+  return listAt(settings['path'], '.jscpd.json path').map(
+    (path) => `{workspaceRoot}/${textAt(path, '.jscpd.json path entry')}/${pattern}`,
+  );
 }
 
 function testInputs(): readonly unknown[] {

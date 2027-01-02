@@ -1,6 +1,5 @@
 import { decideRefusal, pickFieldsOf } from '@better-effect/tools-pick';
 import type { DecideRefusal, PickFields } from '@better-effect/tools-pick';
-import { oldestFirst } from '@better-effect/zf-model';
 import type { SkipCode, VendorPolicy } from '@better-effect/zf-model';
 import type { Eligibility, EligibilitySnapshot, SlotWorker } from './eligibility-types.ts';
 import { refused } from './eligibility-types.ts';
@@ -24,7 +23,10 @@ const CODES: Readonly<Record<DecideRefusal, SkipCode>> = Object.freeze({
 
 function picksOf(s: EligibilitySnapshot): readonly PickFields[] {
   return s.issueComments
-    .toSorted(oldestFirst)
+    .toSorted((a, b) => {
+      const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+      return gap === 0 ? a.id - b.id : gap;
+    })
     .flatMap((comment) => pickFieldsOf(comment.body) ?? []);
 }
 

@@ -6,7 +6,6 @@ import type { StateError, AgentStatus, RunRecord, SlotRecord } from '@better-eff
 import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
-import { sameOccupant } from './launch-turn.ts';
 import { noteBoxBefore } from './launch-box.ts';
 import {
   forgetLaunch,
@@ -225,7 +224,7 @@ const agentCheck: Check = (deps, facts) =>
         ? softOf(deps, facts, 'no harness for the follow-up')
         : ctx.use(begin(deps, facts));
     }
-    if (!sameOccupant(facts.record, agent)) {
+    if (agent.kind !== facts.record.harness) {
       return softOf(deps, facts, 'another harness holds the terminal');
     }
     const sight = await ctx.use(liveCore(deps, facts.input.coreId));

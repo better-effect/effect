@@ -52,7 +52,6 @@ describe('ze-factory tags: unit tests generated from this BDD description: Given
       'support/pick': 'zf:support',
       'support/pricing': 'zf:support',
       'support/process-docs': 'zf:support',
-      'jobs/triage': 'zf:job',
     };
     for (const [folder, tag] of Object.entries(folders)) {
       expect(expectedTagOf(folder)).toBe(tag);

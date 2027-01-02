@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok, panic, run } from '@better-effect/kernel';
-import { leasesOf } from '@better-effect/zf-jobs';
-import { checkSlotNames } from '@better-effect/zf-team-log';
+import { checkSlotNames, leasesOf } from '@better-effect/zf-jobs';
 import { endLine, holderOf, jobLeaseLine, parseMarker } from '@better-effect/zf-process-rules';
 import { LEASE_MS } from '@better-effect/zf-model';
 import { drive, sessionRig } from '@better-effect/zf-sessions/testkit';

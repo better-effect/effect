@@ -1,5 +1,6 @@
-import { isRecord } from '@better-effect/kernel/guards';
+import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import {
+  AUTO_SIZE,
   DEFAULT_GATE_TIMES,
   DEFAULT_HOT_RELOAD_WAIT_MINUTES,
   DEFAULT_MAX_WAIT_MINUTES,
@@ -11,16 +12,74 @@ import type {
   DiskConfig,
   GateTimes,
   GitTimes,
+  PoolSize,
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
   SelfUpdateStop,
   TrackerTimes,
 } from '@better-effect/zf-model';
-import { sectionOf } from './cli-config-section.ts';
-import type { Section } from './cli-config-section.ts';
+
+export function wholeIn(
+  source: unknown,
+  key: string,
+  fallback: number,
+  min = 1,
+): number | undefined {
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  const found = propertyOf(source, key, isNumber);
+  const valid = found !== undefined && Number.isInteger(found) && found >= min;
+  return valid ? found : undefined;
+}
+
+export function poolSizeIn(source: unknown, key: string, fallback: PoolSize): PoolSize | undefined {
+  if (isRecord(source) && source[key] === AUTO_SIZE) return AUTO_SIZE;
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  return wholeIn(source, key, 0, 0);
+}
+
+export function fractionIn(source: unknown, key: string, fallback: number): number | undefined {
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  const found = propertyOf(source, key, isNumber);
+  return found !== undefined && found >= 0 && found <= 1 ? found : undefined;
+}
 
 const SELF_UPDATE_STOPS: readonly SelfUpdateStop[] = Object.freeze(['resume', 'drain']);
+
+interface Section {
+  readonly whole: (key: string, fallback: number, min?: number) => number;
+  readonly flag: (key: string, fallback: boolean) => boolean;
+  readonly word: <W extends string>(key: string, words: readonly W[], fallback: W) => W;
+  readonly part: (key: string) => Section;
+}
+
+function sectionOf(source: unknown, path: string, problems: string[]): Section {
+  const named = (key: string): string => (path === '' ? key : `${path}.${key}`);
+  return {
+    whole: (key, fallback, min) => {
+      const found = wholeIn(source, key, fallback, min);
+      if (found === undefined) problems.push(named(key));
+      return found ?? fallback;
+    },
+    flag: (key, fallback) => {
+      if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+      const found = propertyOf(source, key, isBoolean);
+      if (found === undefined) problems.push(named(key));
+      return found ?? fallback;
+    },
+    word: (key, words, fallback) => {
+      if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+      const found = words.find((word) => word === source[key]);
+      if (found === undefined) problems.push(named(key));
+      return found ?? fallback;
+    },
+    part: (key) => {
+      const found = isRecord(source) && Object.hasOwn(source, key) ? source[key] : {};
+      if (!isRecord(found)) problems.push(named(key));
+      return sectionOf(isRecord(found) ? found : {}, named(key), problems);
+    },
+  };
+}
 
 function breakersOf(at: Section): BreakerConfig {
   const was = DEFAULT_TUNING.breakers;

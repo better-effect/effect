@@ -1,9 +1,14 @@
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { checkRepository, publicEntries, readPublicApi } from '../../lint-api.ts';
-import type { ReusableSources } from '../../lint-api.ts';
-import type { ApiCheckError } from '../../lint-api-model.ts';
-import type { ApiCheckReport, ApiEntry, ApiRule, PublicApi } from '../../lint-api-types.ts';
+import type {
+  ApiCheckError,
+  ApiCheckReport,
+  ApiEntry,
+  ApiRule,
+  PublicApi,
+  ReusableSources,
+} from '../../lint-api.ts';
 
 function valueOf<A>(result: Result<A, ApiCheckError>): A {
   return result.kind === 'ok'

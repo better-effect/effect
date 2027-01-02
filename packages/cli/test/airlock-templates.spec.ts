@@ -11,16 +11,16 @@ import {
   PACKAGES_DIR,
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
+  linkWorkspace,
   makeProject,
   projectInfo,
-  quietTscPorts,
   readFileText,
   realPorts,
 } from './support/project.ts';
 
 const RULE = 'be/airlock-differs-from-template';
 const STYLE = { importStyle: 'packages', extension: '.ts' } as const;
-const OLD = '// better-effect template airlocks/unknown.ts 0.0.1\n';
+const OLD = '// better-effect template 0.0.1\n';
 const FILE = 'airlocks/unknown.ts';
 const HTTP = 'airlocks/http.ts';
 const EDITED = `${OLD}${TEMPLATES[FILE].text(STYLE)}export const mine = 1;\n`;
@@ -28,9 +28,7 @@ const SLEEPS =
   "import { sleep } from '@better-effect/core';\nexport const wait = () => sleep('5 seconds');\n";
 const EMPTY = 'export const names = [] as readonly string[];\n';
 const BASE = { 'package.json': '{"name":"p"}', 'src/a.ts': 'export const a = 1;\n' };
-const AIRLOCKS = Object.entries(TEMPLATES)
-  .filter(([id]) => id.startsWith('airlocks/') && id !== 'airlocks/policies.ts')
-  .map(([, template]) => template);
+const AIRLOCKS = Object.values(TEMPLATES).filter(({ path }) => path.startsWith('airlocks/'));
 const OXFMT = join(PACKAGES_DIR, '..', 'node_modules', 'oxfmt', 'bin', 'oxfmt');
 const CONFIGS = {
   defaults: {},
@@ -41,9 +39,9 @@ const CONFIGS = {
   avoid80: { arrowParens: 'avoid', printWidth: 80, quoteProps: 'consistent' },
 };
 const CODE_EDITS = [
-  ['date.getUTCMonth()', 'date.getUTCMonth'],
+  ['response, now())', 'response, now)'],
   ['* 100 + shortYear', '* (100 + shortYear)'],
-  ['const response =', 'let response ='],
+  ['const failure =', 'let failure ='],
   ['if (!TRANSIENT_STATUSES', 'if (TRANSIENT_STATUSES'],
   ["'Jan Feb", "'JanFeb"],
   ['readonly transient', 'transient'],
@@ -115,9 +113,7 @@ describe('check: generated airlocks against the latest template', () => {
       async () => {
         const dir = await makeProject({ ...BASE, [FILE]: EDITED });
         const before = await stat(join(dir, FILE), { bigint: true });
-        const outcome = await valueOfOp(
-          runCheckCommand(args, await projectInfo(dir), quietTscPorts),
-        );
+        const outcome = await valueOfOp(runCheckCommand(args, await projectInfo(dir), realPorts));
         const after = await stat(join(dir, FILE), { bigint: true });
         expect(outcome.exitCode).toBe(0);
         expect(await readFileText(dir, FILE)).toBe(EDITED);
@@ -128,7 +124,7 @@ describe('check: generated airlocks against the latest template', () => {
     );
   }
 
-  it('[ATD-03] [regression] an older version line alone is no difference', async () => {
+  it('[ATD-03] an older version line alone is no difference', async () => {
     expect(await drift(olderAirlocks(''))).toStrictEqual([]);
   });
 
@@ -141,7 +137,7 @@ describe('check: generated airlocks against the latest template', () => {
     ['ATD-22', 'avoid80', CONFIGS.avoid80],
   ] as const) {
     it(
-      `[${id}] [regression] a formatted airlock is no difference: ${name}`,
+      `[${id}] a formatted airlock is no difference: ${name}`,
       async () => {
         const dir = await makeProject({
           ...olderAirlocks(''),
@@ -164,7 +160,7 @@ describe('check: generated airlocks against the latest template', () => {
     expect(await drift({ [FILE]: 'export const mine = 1;\n' })).toStrictEqual([]);
   });
 
-  it('[ATD-06] [regression] the kit style and the .js extension are no difference', async () => {
+  it('[ATD-06] the kit style and the .js extension are no difference', async () => {
     const files = Object.fromEntries(
       AIRLOCKS.map((template) => [
         template.path,
@@ -175,14 +171,19 @@ describe('check: generated airlocks against the latest template', () => {
   });
 
   it(
-    '[ATD-1538-1] [regression] the message names both versions and holds no command',
+    '[ATD-07] the command of the message prints the difference',
     async () => {
       const dir = await makeProject({ ...BASE, [FILE]: EDITED });
-      const found = await valueOfOp(checkAirlockTemplates(await projectInfo(dir), realPorts));
-      expect(found.map(({ file }) => file)).toStrictEqual([FILE]);
-      expect(found[0]?.message).toBe(
-        `This file differs from the latest template (written from 0.0.1, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template.`,
+      await linkWorkspace(dir, ['cli']);
+      const [found] = await valueOfOp(checkAirlockTemplates(await projectInfo(dir), realPorts));
+      const command = found?.message.split('run: ')[1] ?? '';
+      const ran = await realPorts.exec.run(
+        'sh',
+        ['-c', `export NODE_OPTIONS=--conditions=@better-effect/source; ${command}`],
+        dir,
       );
+      expect([ran.code, ran.stderr]).toStrictEqual([1, '']);
+      expect(ran.stdout).toContain('\n-export const mine = 1;\n');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -194,7 +195,7 @@ describe('check: generated airlocks against the latest template', () => {
     });
     await generateModules(await projectInfo(dir), ['src/b.ts'], realPorts);
     expect(await readFileText(dir, FILE)).toBe(
-      `// better-effect template ${FILE} ${CLI_VERSION}\n${TEMPLATES[FILE].text(STYLE)}`,
+      `// better-effect template ${CLI_VERSION}\n${TEMPLATES[FILE].text(STYLE)}`,
     );
     expect(await readFileText(dir, 'src/migrated/flip.ts')).toBe(
       TEMPLATES['src/migrated/flip.ts'].text(STYLE),
@@ -207,11 +208,11 @@ describe('check: generated airlocks against the latest template', () => {
     );
   });
 
-  it('[ATD-10] [regression] an edit that changes the code is a difference', async () => {
+  it('[ATD-10] an edit that changes the code is a difference', async () => {
     expect(await reported(CODE_EDITS)).toStrictEqual(CODE_EDITS.map(([, to]) => to));
   });
 
-  it('[ATD-11] [regression] redundant syntax and comments are no difference', async () => {
+  it('[ATD-11] redundant syntax and comments are no difference', async () => {
     expect(await reported(FORM_EDITS)).toStrictEqual([]);
   });
 
@@ -222,7 +223,7 @@ describe('check: generated airlocks against the latest template', () => {
       const dir = await makeProject({ ...BASE, [FILE]: held, 'airlocks/own.ts': SLEEPS });
       const before = await stat(join(dir, FILE), { bigint: true });
       const outcome = await valueOfOp(
-        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietTscPorts),
+        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), realPorts),
       );
       const after = await stat(join(dir, FILE), { bigint: true });
       expect(await readFileText(dir, FILE)).toBe(held);
@@ -241,7 +242,7 @@ describe('check: generated airlocks against the latest template', () => {
       const held = OLD + EMPTY;
       const dir = await makeProject({ ...BASE, [FILE]: held, 'airlocks/own.ts': EMPTY });
       const outcome = await valueOfOp(
-        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietTscPorts),
+        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), realPorts),
       );
       const printed = outcome.lines.join('\n');
       expect(await readFileText(dir, FILE)).toBe(held);
@@ -251,31 +252,6 @@ describe('check: generated airlocks against the latest template', () => {
         'check --fix: airlocks/own.ts:1 @typescript-eslint/consistent-type-assertions: mechanical',
       );
       expect(printed).not.toContain(`check --fix: ${FILE}:2 `);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  it('[ATD-23] a version line with no recipe id is not compared', async () => {
-    const edited = `${TEMPLATES[FILE].text(STYLE)}export const mine = 1;\n`;
-    expect(await drift({ [FILE]: `// better-effect template 0.0.1\n${edited}` })).toStrictEqual([]);
-  });
-
-  it(
-    '[ATD-24] each generated airlock names its own id, and check reads that line back',
-    async () => {
-      const imports = AIRLOCKS.map(({ path }) => `import '../${path}';\n`).join('');
-      const dir = await makeProject({ ...BASE, 'src/b.ts': imports });
-      await generateModules(await projectInfo(dir), ['src/b.ts'], realPorts);
-      const written = await Promise.all(
-        AIRLOCKS.map(async ({ path }) => ({ path, text: await readFileText(dir, path) })),
-      );
-      expect(written.map(({ text }) => text.split('\n')[0])).toStrictEqual(
-        AIRLOCKS.map(({ path }) => `// better-effect template ${path} ${CLI_VERSION}`),
-      );
-      const edited = Object.fromEntries(
-        written.map(({ path, text }) => [path, `${text}export const x = 1;\n`]),
-      );
-      expect(await drift(edited)).toStrictEqual(AIRLOCKS.map(({ path }) => path));
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

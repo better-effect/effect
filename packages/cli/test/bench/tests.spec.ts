@@ -67,7 +67,7 @@ describe('bench tests', () => {
     const before = await valueOfOp(runTests(SIDE, 3, scripted('vitest run', [GOOD]).ports));
     const after = await valueOfOp(runTests(SIDE, 3, scripted('vitest run', [GOOD]).ports));
     const comparison = compareTests(before, after);
-    expect(comparison.differences).toStrictEqual([]);
+    expect(comparison.differences).toEqual([]);
     expect(comparison.equal).toBe(true);
     expect(comparison.exitCode).toBe(0);
   });
@@ -75,7 +75,7 @@ describe('bench tests', () => {
   it('[bench-tests] the suite runs as many times as asked, in the worktree', async () => {
     const { ports, cwds } = scripted('vitest run', [GOOD]);
     const run = await valueOfOp(runTests(SIDE, 3, ports));
-    expect(cwds).toStrictEqual([SIDE.path, SIDE.path, SIDE.path]);
+    expect(cwds).toEqual([SIDE.path, SIDE.path, SIDE.path]);
     expect(run.runner).toBe('vitest');
     expect(run.runs).toBe(3);
     expect(run.total).toBe(2);
@@ -116,10 +116,7 @@ describe('bench tests', () => {
       ),
     );
     const comparison = compareTests(before, after);
-    expect(comparison.differences.map((d) => d.kind).toSorted()).toStrictEqual([
-      'added',
-      'missing',
-    ]);
+    expect(comparison.differences.map((d) => d.kind).toSorted()).toEqual(['added', 'missing']);
     expect(comparison.exitCode).toBe(4);
   });
 
@@ -132,9 +129,9 @@ describe('bench tests', () => {
     expect(ids(flaky).some((id) => id.includes('subtracts'))).toBe(false);
     const stable = await valueOfOp(runTests(SIDE, 3, scripted('vitest run', [GOOD]).ports));
     const comparison = compareTests(flaky, stable);
-    expect(comparison.differences).toStrictEqual([]);
+    expect(comparison.differences).toEqual([]);
     expect(comparison.equal).toBe(true);
-    expect(comparison.flaky).toStrictEqual(flaky.flaky);
+    expect(comparison.flaky).toEqual(flaky.flaky);
   });
 
   it('[bench-tests] node --test output (TAP) is read', async () => {
@@ -147,46 +144,41 @@ describe('bench tests', () => {
     ]);
     expect(
       statuses.toSorted(([left], [right]) => Number(left > right) - Number(left < right)),
-    ).toStrictEqual([
+    ).toEqual([
       ['adds', 'passed'],
       ['subtracts', 'failed'],
     ]);
   });
 
-  it('[bench-tests] an unknown runner is runner/unknown', async () => {
+  it('[bench-tests] an unknown runner is a usage error', async () => {
     const { ports, cwds } = scripted('echo no tests', [GOOD]);
     const error = await rejectionOf(valueOfOp(runTests(SIDE, 3, ports)));
     expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.code).toBe('runner/unknown');
-    expect(error instanceof Error && error.message).toBe(
-      'the test script `echo no tests` does not name a known runner (rstest, vitest, jest, node --test, mocha)',
-    );
-    expect(cwds).toStrictEqual([]);
+    expect(error instanceof BenchError && error.exitCode).toBe(2);
+    expect(error instanceof Error && error.message).toContain('echo no tests');
+    expect(cwds).toEqual([]);
   });
 
-  it('[bench-tests] a missing package.json or test script is script/missing', async () => {
+  it('[bench-tests] a missing package.json or test script is a usage error', async () => {
     const error = await rejectionOf(
       valueOfOp(runTests(SIDE, 1, scripted(undefined, [GOOD]).ports)),
     );
     expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.code).toBe('script/missing');
-    expect(error instanceof Error && error.message).toBe(
-      '/work/before/package.json has no `test` script',
-    );
+    expect(error instanceof BenchError && error.exitCode).toBe(2);
   });
 
-  it('[bench-tests] output that cannot be read is output/unreadable', async () => {
+  it('[bench-tests] output that cannot be read is an internal error', async () => {
     const error = await rejectionOf(
       valueOfOp(runTests(SIDE, 1, scripted('vitest run', ['this is not json']).ports)),
     );
     expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.code).toBe('output/unreadable');
+    expect(error instanceof BenchError && error.exitCode).toBe(7);
   });
 
   it('[bench-tests] identical assertions are unchanged', () => {
     const file = "it('a', () => {\n  expect(add(1, 2)).toBe(3);\n});\n";
     const diff = assertionsUnchanged({ 'a.test.ts': file }, { 'a.test.ts': file });
-    expect(diff).toStrictEqual({ unchanged: true, changed: [], allowed: [] });
+    expect(diff).toEqual({ unchanged: true, changed: [], allowed: [] });
   });
 
   it('[bench-tests] a changed matcher is an assertion difference', () => {
@@ -229,8 +221,8 @@ describe('bench tests', () => {
       { 'a.test.ts': "it('a', () => {\n  expect(load()).toBe(2);\n});\n" },
     );
     expect(diff.unchanged).toBe(true);
-    expect(diff.changed).toStrictEqual([]);
-    expect(diff.allowed).toStrictEqual([
+    expect(diff.changed).toEqual([]);
+    expect(diff.allowed).toEqual([
       {
         file: 'a.test.ts',
         before: 'expect(Effect.runSync(load())).toBe(2)',

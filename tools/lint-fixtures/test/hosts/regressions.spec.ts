@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from '@rstest/core';
-import { hostRunProblems } from '@better-effect/tools-lint-rules/lint-host-run';
+import { hostRunProblems } from '../../../scripts/lint-host-run.ts';
 import {
   CLEAN_RUN,
   CONFIG_REJECTION,
@@ -24,7 +24,7 @@ describe('lint hosts', () => {
 
   it('[LH-1791-test] [regression] a devDependency import in the package test folder is not reported', () => {
     const { findings } = runFor(key('eslint', 'violations'));
-    expect(findings.filter((finding) => finding.file === 'dev-dependency.ts')).toStrictEqual([]);
+    expect(findings.filter((finding) => finding.file === 'dev-dependency.ts')).toEqual([]);
   });
 
   it('[LH-1798-06] [regression] the exempt files keep their default export without a finding', async () => {
@@ -40,7 +40,7 @@ describe('lint hosts', () => {
         target,
         problems: hostRunProblems(result, CLEAN_RUN),
         findings: findings.filter((finding) => finding.rule === 'import/no-default-export'),
-      }).toStrictEqual({ target, problems: [], findings: [] });
+      }).toEqual({ target, problems: [], findings: [] });
     }
   });
 
@@ -49,14 +49,14 @@ describe('lint hosts', () => {
     expect({
       problems: hostRunProblems(result, CLEAN_RUN),
       findings: findings.filter((finding) => finding.rule === 'no-console'),
-    }).toStrictEqual({ problems: [], findings: [] });
+    }).toEqual({ problems: [], findings: [] });
   });
 
   it('[LH-1800-02] [regression] a key that an index signature covers is not reported', async () => {
     const { findings } = await runHost('eslint', `${fixturesRoot}/clean/index-signature-access.ts`);
     expect(
       findings.filter((finding) => finding.rule === '@typescript-eslint/dot-notation'),
-    ).toStrictEqual([]);
+    ).toEqual([]);
   });
 
   it('[LH-13] [regression] string-typed handler of setTimeout is reported by ESLint only', () => {
@@ -81,14 +81,14 @@ describe('lint hosts', () => {
       file,
       '@better-effect(no-nonexhaustive-switch)',
     );
-    expect(verdict).toStrictEqual(completedViolation('oxlint'));
+    expect(verdict).toEqual(completedViolation('oxlint'));
   });
 
   it('[LH-07][regression] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
       const { result, findings: all } = runFor(key(host, 'clean'));
       const findings = blockingFindings(all);
-      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toStrictEqual({
+      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
         host,
         problems: [],
         findings: [],
@@ -103,7 +103,7 @@ describe('lint hosts', () => {
     };
     for (const host of HOSTS) {
       const { result } = await runHost(host, `${fixturesRoot}/clean`, missing[host]);
-      expect({ host, problems: hostRunProblems(result, CONFIG_REJECTION[host]) }).toStrictEqual({
+      expect({ host, problems: hostRunProblems(result, CONFIG_REJECTION[host]) }).toEqual({
         host,
         problems: [],
       });

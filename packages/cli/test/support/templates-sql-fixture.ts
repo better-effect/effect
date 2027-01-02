@@ -13,7 +13,6 @@ import {
 } from './templates-sql-cases.ts';
 import type { Case, Expected } from './templates-sql-cases.ts';
 import { ALL_CASES, falseId } from './templates-sql-derived-cases.ts';
-import { policyFiles } from './policies.ts';
 
 const PROBE_IMPORTS = String.raw`
 import { airlock, isTransient, run } from '@better-effect/core';
@@ -101,13 +100,8 @@ const transient = Object.fromEntries([
 
 async function attempts(guarded: Airlock<DatabaseFailure>, error: unknown) {
   let calls = 0;
-  const waits: number[] = [];
-  const clock = {
-    now: () => 0,
-    sleep: async (ms: number): Promise<void> => { waits.push(ms); },
-  };
-  const outcome = await run(guarded(() => { calls += 1; return Promise.reject(error); }), {}, { clock, random: () => 1 });
-  return { calls, waits, kind: outcome.kind, name: outcome.kind === 'failure' ? outcome.error.name : undefined };
+  const outcome = await run(guarded(() => { calls += 1; return Promise.reject(error); }));
+  return { calls, kind: outcome.kind, name: outcome.kind === 'failure' ? outcome.error.name : undefined };
 }
 
 const pgLost = { code: '08006', message: 'connection lost' };
@@ -150,7 +144,6 @@ interface Described {
 
 export interface Attempt {
   readonly calls: number;
-  readonly waits: readonly number[];
   readonly kind: string;
   readonly name?: string;
 }
@@ -200,7 +193,6 @@ export async function fixture(): Promise<Fixture> {
       ALL_MODULES.map((module) => [moduleId(module), sqlTemplate(module).text(PACKAGES_STYLE)]),
     );
     const dir = await makeProject({
-      ...policyFiles(),
       'probe.ts': PROBE_IMPORTS + PROBE_BODY,
       'rows.ts': ROWS_SOURCE,
       'package.json': '{"type":"module"}',

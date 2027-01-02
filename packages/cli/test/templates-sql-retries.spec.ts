@@ -61,7 +61,7 @@ describe('cli/templates-sql', () => {
   );
 
   it(
-    '[SQ-15] [regression] [B-toDbFailure-misc02-01] S-sql-18 isTransient is true for ConnectionFailed and DatabaseTimeout and false for the other six (valid)',
+    '[SQ-15] isTransient is true for ConnectionFailed and DatabaseTimeout and false for the other six (valid)',
     async () => {
       const { transient } = (await fixture()).probe;
       expect(Object.keys(transient).toSorted()).toStrictEqual(Object.keys(CLASS_ROWS).toSorted());
@@ -76,7 +76,7 @@ describe('cli/templates-sql', () => {
     '[SQ-16] each generated airlock runs a failing call once and returns the typed failure (valid)',
     async () => {
       const { tries } = (await fixture()).probe;
-      const once = (name: string): Attempt => ({ calls: 1, waits: [], kind: 'failure', name });
+      const once = (name: string): Attempt => ({ calls: 1, kind: 'failure', name });
       expect(tries['pgLost']).toStrictEqual(once('ConnectionFailed'));
       expect(tries['pgDeadlock']).toStrictEqual(once('Deadlock'));
       expect(tries['mysqlLost']).toStrictEqual(once('ConnectionFailed'));
@@ -93,16 +93,10 @@ describe('cli/templates-sql', () => {
       const { tries } = (await fixture()).probe;
       expect(tries['plainLost']).toStrictEqual({
         calls: PLAIN_AIRLOCK_RETRY_CALLS,
-        waits: [100, 200, 400],
         kind: 'failure',
         name: 'ConnectionFailed',
       });
-      expect(tries['plainDeadlock']).toStrictEqual({
-        calls: 1,
-        waits: [],
-        kind: 'failure',
-        name: 'Deadlock',
-      });
+      expect(tries['plainDeadlock']).toStrictEqual({ calls: 1, kind: 'failure', name: 'Deadlock' });
     },
     FIXTURE_TIMEOUT_MS,
   );
@@ -113,7 +107,6 @@ describe('cli/templates-sql', () => {
       const { tries } = (await fixture()).probe;
       expect(tries['afterCommitLost']).toStrictEqual({
         calls: 1,
-        waits: [],
         kind: 'failure',
         name: 'CommitOutcomeUnknown',
       });

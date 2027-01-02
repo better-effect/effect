@@ -5,28 +5,42 @@ import { pulse } from './workspace.tsx';
 import { BOARD_CONFIG } from '../config.ts';
 import type { BoardFrame } from '../airlocks/dom.ts';
 
-interface FilterProps {
-  readonly id: string;
-  readonly items: readonly string[];
-  readonly value: string;
-  readonly label: string;
+function Filter({
+  id,
+  items,
+  value,
+  label,
+}: {
+  id: string;
+  items: readonly string[];
+  value: string;
+  label: string;
+}) {
+  return (
+    <label>
+      {label}{' '}
+      <select id={id} key={value} defaultValue={value}>
+        <option value="">all</option>
+        {[...new Set([...items, value])]
+          .filter(Boolean)
+          .sort()
+          .map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+      </select>
+    </label>
+  );
 }
-const Filter = ({ id, items, value, label }: FilterProps): React.JSX.Element => (
-  <label>
-    {label}{' '}
-    <select id={id} key={value} defaultValue={value}>
-      <option value="">all</option>
-      {[...new Set([...items, value])]
-        .filter(Boolean)
-        .toSorted()
-        .map((v) => (
-          <option key={v}>{v}</option>
-        ))}
-    </select>
-  </label>
-);
-export const Board = (frame: BoardFrame): React.JSX.Element => {
-  const { all, state, chosen, view, scoped, ws, time, status } = frame;
+export function Board({
+  all,
+  state,
+  chosen,
+  view,
+  scoped,
+  ws,
+  time,
+  status,
+}: BoardFrame): React.JSX.Element {
   const tab = view.route.tab;
   return (
     <>
@@ -56,9 +70,9 @@ export const Board = (frame: BoardFrame): React.JSX.Element => {
           <div id="title" className="bar">
             <h2>
               {titleOf(tab)}
-              {tab === 'runs' ? ` · ${String(state.runs.length)}` : ''}
+              {tab === 'runs' ? ' · ' + String(state.runs.length) : ''}
             </h2>
-            {tab !== 'how-it-works' && <a href={`?#/how-it-works/${tab}`}>How it works →</a>}
+            {tab !== 'how-it-works' && <a href={'?#/how-it-works/' + tab}>How it works →</a>}
           </div>
           {scoped && (
             <p>
@@ -87,27 +101,21 @@ export const Board = (frame: BoardFrame): React.JSX.Element => {
               <span className="meta">Times in UTC</span>
             </p>
           )}
-          <div id="data" data-page={tab} key={`${tab}${view.route.card}`}>
+          <div id="data" data-page={tab} key={tab + view.route.card}>
             {renderBoard(scoped ? state : all, status, time, view, ws)}
           </div>
         </article>
       </div>
     </>
   );
-};
+}
 export function mountBoard(element: HTMLElement): {
   paint: (frame: BoardFrame) => void;
   stop: () => void;
 } {
   const root = createRoot(element);
   return {
-    paint: (frame) => {
-      flushSync(() => {
-        root.render(<Board {...frame} />);
-      });
-    },
-    stop: () => {
-      root.unmount();
-    },
+    paint: (frame) => flushSync(() => root.render(<Board {...frame} />)),
+    stop: () => root.unmount(),
   };
 }

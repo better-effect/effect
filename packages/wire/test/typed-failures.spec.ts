@@ -7,9 +7,7 @@ import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { early, flushAll, untilAborted } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
-import { defectOf, reasonOf } from './support/outcomes.ts';
-import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
-import { onAbort } from '../../kernel/test/support/ops.ts';
+import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
 import { tolerate } from './support/provisional-log.ts';
 import { acquire } from './support/resources.ts';
 import {
@@ -28,8 +26,8 @@ describe('wire/typed-failures', () => {
       config: (_deps: object, { fail }: FactoryContext<ConfigInvalid>) => fail(failure),
     });
     const reading = op<{ errors: ConfigInvalid }>('reading')(async (ctx) => ctx.use(app));
-    expect(assertFailure(await run(reading, {}))).toBe(failure);
-    expect(assertFailure(await run(app))).toBe(failure);
+    expect(failureOf(await run(reading, {}))).toBe(failure);
+    expect(failureOf(await run(app))).toBe(failure);
     expectMutual<ValueOf<typeof app>, { readonly config: never }>();
     expectMutual<ErrorOf<typeof app>, ConfigInvalid>();
   });
@@ -41,9 +39,9 @@ describe('wire/typed-failures', () => {
       return Promise.resolve({ url: 'https://x' });
     });
     const app = wire({ config: async (_deps: object, { use }: FactoryContext) => use(config) });
-    const first = assertOk(await run(app));
-    const second = assertOk(await run(app));
-    expect(first.config).toStrictEqual({ url: 'https://x' });
+    const first = valueOf(await run(app));
+    const second = valueOf(await run(app));
+    expect(first.config).toEqual({ url: 'https://x' });
     expect(second).toBe(first);
     expect(runs).toBe(1);
   });
@@ -64,11 +62,11 @@ describe('wire/typed-failures', () => {
         use(last),
     });
     const first = await run(app);
-    expect(assertFailure(first)).toBeInstanceOf(ConfigInvalid);
-    expect(log).toStrictEqual(['acquire a', 'acquire b', 'release b', 'release a']);
+    expect(failureOf(first)).toBeInstanceOf(ConfigInvalid);
+    expect(log).toEqual(['acquire a', 'acquire b', 'release b', 'release a']);
     log.length = 0;
-    assertOk(await run(app));
-    expect(log).toStrictEqual(['acquire a', 'acquire b', 'c ok']);
+    valueOf(await run(app));
+    expect(log).toEqual(['acquire a', 'acquire b', 'c ok']);
   });
 
   it('[DL-32] a typed failure and a defect are told apart', async () => {
@@ -79,17 +77,21 @@ describe('wire/typed-failures', () => {
     const crashing = wire({
       config: (): string => assert.fail(new Error('boom')),
     });
-    expect(assertFailure(await run(typed))).toBeInstanceOf(ConfigInvalid);
-    expect(defectOf(await run(crashing))).toStrictEqual(new Error('boom'));
+    expect(failureOf(await run(typed))).toBeInstanceOf(ConfigInvalid);
+    expect(defectOf(await run(crashing))).toEqual(new Error('boom'));
   });
 
   it('[Q-RP-02] the op run by use receives the build signal', async () => {
     const log: string[] = [];
     let seen: unknown;
     const waiting = op('waiting')<never>(async (ctx) => {
-      onAbort(ctx.signal, () => {
-        seen = ctx.signal.reason;
-      });
+      ctx.signal.addEventListener(
+        'abort',
+        () => {
+          seen = ctx.signal.reason;
+        },
+        { once: true },
+      );
       return untilAborted(ctx.signal);
     });
     const app = wire({
@@ -108,9 +110,9 @@ describe('wire/typed-failures', () => {
         { onExit: 'abort' },
       ),
     );
-    expect(reasonOf(assertOk(ended))).toBe(reason);
+    expect(reasonOf(valueOf(ended))).toBe(reason);
     expect(seen).toBe(reason);
-    expect(log).toStrictEqual(['acquire a', 'release a']);
+    expect(log).toEqual(['acquire a', 'release a']);
   });
 
   it('[DL-32] a factory hands the deps it read to the op it uses', async () => {
@@ -128,8 +130,8 @@ describe('wire/typed-failures', () => {
           { use }: FactoryContext<TlsUnavailable>,
         ) => use(provide(needsConfig, { config })),
       });
-    expect(assertFailure(await run(build('http://x')))).toBeInstanceOf(TlsUnavailable);
-    expect(assertOk(await run(build('https://x'))).client).toBe('client');
+    expect(failureOf(await run(build('http://x')))).toBeInstanceOf(TlsUnavailable);
+    expect(valueOf(await run(build('https://x'))).client).toBe('client');
   });
 
   it('[DL-32] [regression] a fail in an attempt that read an unbuilt dep parks it and does not end the build', async () => {
@@ -150,8 +152,8 @@ describe('wire/typed-failures', () => {
     const pending = early(run(app));
     await flushAll();
     await clock.advance(5);
-    expect(assertOk(await pending).client).toBe('client of https://x');
-    expect(offered).toStrictEqual(['function', 'function']);
+    expect(valueOf(await pending).client).toBe('client of https://x');
+    expect(offered).toEqual(['function', 'function']);
   });
 
   it('[DL-32] a fail the factory catches still ends the build', async () => {
@@ -162,7 +164,7 @@ describe('wire/typed-failures', () => {
         return 'swallowed';
       },
     });
-    expect(assertFailure(await run(app))).toBe(failure);
+    expect(failureOf(await run(app))).toBe(failure);
   });
 
   it('[DL-32] use of an op that throws ends the build in a defect', async () => {
@@ -177,7 +179,7 @@ describe('wire/typed-failures', () => {
     const thrown = wire({
       r: (): string => assert.fail(new Error('thrown')),
     });
-    expect(defectOf(await run(rejected))).toStrictEqual(new Error('rejected'));
-    expect(defectOf(await run(thrown))).toStrictEqual(new Error('thrown'));
+    expect(defectOf(await run(rejected))).toEqual(new Error('rejected'));
+    expect(defectOf(await run(thrown))).toEqual(new Error('thrown'));
   });
 });

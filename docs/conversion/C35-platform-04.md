@@ -51,7 +51,7 @@ Package fate: see package summary (`packages/platform/node-shared/index`, stated
 ## Notes and gaps
 
 - No better-effect API is added. The recipe page suggested in C30, "Sockets: use the runtime", covers this module: open with `net.connect` / `tls.connect`, lift the open step with `airlock`, read with `for await`, close with `using` or the op's `signal`.
-- Failure tags follow C30 (`SocketOpenFailed { kind }`, `SocketReadFailed`, `SocketWriteFailed`, `SocketCloseError { code, reason }`, `TlsUpgradeFailed`). Upstream folds end-of-stream into an error with a WebSocket-style close code (1000 clean, 1006 abnormal); here the `for await` loop simply ends on a clean close and throws on an abnormal one.
+- Failure tags follow C30 (`SocketOpenFailed { kind }`, `SocketReadFailed`, `SocketWriteFailed`, `SocketClosed { code, reason }`, `TlsUpgradeFailed`). Upstream folds end-of-stream into an error with a WebSocket-style close code (1000 clean, 1006 abnormal); here the `for await` loop simply ends on a clean close and throws on an abnormal one.
 - Deno caveat that upstream works around (its `node:net` shim misbehaves after an explicit `pause()`): not relevant when you do not pause; `for await` and `Duplex.toWeb` manage flow themselves.
 - A WebSocket-to-stream bridge in `@better-effect/stream` remains the already-open Q-C30-02; nothing new is asked here.
 

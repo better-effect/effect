@@ -1,6 +1,5 @@
 import { op, settle } from '@better-effect/kernel';
-import type { Op, Result } from '@better-effect/kernel';
-import { isString } from '@better-effect/kernel/guards';
+import type { Op } from '@better-effect/kernel';
 import { messageOf } from '@better-effect/zf-model';
 import type { GitError, JSONValue, StateError } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
@@ -20,7 +19,6 @@ export interface HousekeepingPorts {
   }) => Op<CleanupReport, StateError | GitError>;
   readonly branches: () => Op<BranchCounts, GitError>;
   readonly cloneCare?: () => Op<void, GitError>;
-  readonly wipSweep?: () => Op<void, GitError>;
   readonly freeBytes: () => Op<number | undefined>;
   readonly minFreeGb: number;
   readonly holdDiskLow: (evidence: string) => Op<void, StateError>;
@@ -33,26 +31,16 @@ export interface HousekeepingMemory {
 
 type Tally = {
   -readonly [
-    Key in keyof Omit<
-      HousekeepingReport,
-      'failed' | 'problems' | 'ms' | 'full' | 'diskLow' | 'steps'
-    >
+    Key in keyof Omit<HousekeepingReport, 'failed' | 'ms' | 'full' | 'diskLow' | 'steps'>
   ]: HousekeepingReport[Key];
 };
-
-const PROBLEM_LIMIT = 300;
 
 interface Pass {
   readonly ports: HousekeepingPorts;
   readonly tally: Tally;
   readonly failed: string[];
-  readonly problems: Record<string, string>;
   readonly steps: Record<string, number>;
   halted: boolean;
-}
-
-function isStop(result: Result<unknown, unknown>): boolean {
-  return result.kind === 'aborted' || (result.kind === 'defect' && isString(result.defect));
 }
 
 function guarded<A, E>(
@@ -67,13 +55,10 @@ function guarded<A, E>(
     pass.steps[step.key] = (pass.steps[step.key] ?? 0) + (pass.ports.now() - began);
     if (result.kind === 'ok') return result.value;
     pass.failed.push(step.name);
-    const problem = messageOf(result);
-    const why = isStop(result) ? `stopped: ${problem}` : problem;
-    pass.problems[step.name] = why.slice(0, PROBLEM_LIMIT);
     if (result.kind !== 'failure') pass.halted = true;
     pass.ports.log.event({
       event: 'housekeeping-step-failed',
-      detail: { step: step.name, problem },
+      detail: { step: step.name, problem: messageOf(result) },
     });
     return undefined;
   });
@@ -120,9 +105,6 @@ function fullSteps(pass: Pass, input: { readonly now: number; readonly low: bool
     tally.branches = await task.use(
       guarded(pass, { name: 'branches', key: 'branches' }, ports.branches()),
     );
-    if (ports.wipSweep !== undefined) {
-      await task.use(guarded(pass, { name: 'wip-branches', key: 'wipBranches' }, ports.wipSweep()));
-    }
     if (ports.cloneCare === undefined || input.low) return;
     await task.use(guarded(pass, { name: 'clone-care', key: 'cloneCare' }, ports.cloneCare()));
   });
@@ -146,7 +128,6 @@ export function housekeepingStepOf(
           freeGb: undefined,
         },
         failed: [],
-        problems: {},
         steps: {},
         halted: false,
       };
@@ -164,7 +145,6 @@ export function housekeepingStepOf(
         diskLow: low,
         ...pass.tally,
         failed: pass.failed,
-        ...(pass.failed.length === 0 ? {} : { problems: pass.problems }),
         ms: ports.now() - started,
         steps: pass.steps,
       };
@@ -183,7 +163,6 @@ function eventOf(report: HousekeepingReport): Readonly<Record<string, JSONValue>
     branches: report.branches === undefined ? null : { ...report.branches },
     freeGb: report.freeGb ?? null,
     failed: report.failed,
-    ...(report.problems === undefined ? {} : { problems: { ...report.problems } }),
     ms: report.ms,
     steps: { ...report.steps },
   };

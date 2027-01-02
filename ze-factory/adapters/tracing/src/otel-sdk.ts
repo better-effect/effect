@@ -20,6 +20,7 @@ export interface OtelSinkInput {
   readonly serviceName: string;
   readonly budget: SpanBudget;
   readonly exporter?: SpanExporter;
+  readonly delayMs?: number;
 }
 
 function counted(inner: SpanExporter, budget: SpanBudget): SpanExporter {
@@ -52,7 +53,7 @@ function parentOf(seed: SpanSeed): Context {
 }
 
 export function otelSink(input: OtelSinkInput): SpanSink {
-  const { url, serviceName, budget } = input;
+  const { url, serviceName, budget, delayMs = DELAY_MS } = input;
   const next = { traceID: '', spanID: '' };
   const idGenerator: IdGenerator = {
     generateTraceId: () => next.traceID,
@@ -68,7 +69,7 @@ export function otelSink(input: OtelSinkInput): SpanSink {
         exporter: counted(exporter, budget),
         maxQueueSize: QUEUE_MAX,
         maxExportBatchSize: BATCH,
-        scheduledDelayMillis: DELAY_MS,
+        scheduledDelayMillis: delayMs,
         exportTimeoutMillis: EXPORT_LIMIT_MS + EXPORT_LIMIT_MS,
       }),
     ],

@@ -1,5 +1,4 @@
 import process from 'node:process';
-import { callbackify } from 'node:util';
 
 const OP_MODE = 'op';
 const OP_NAME = 'runtime-smoke probe';
@@ -12,14 +11,14 @@ interface Core {
   readonly run: Callable;
 }
 
-// oxlint-disable-next-line local/no-guard-copy -- runtime-smoke runs this file alone under bun, deno and node, so it imports only node built-in modules
+// oxlint-disable-next-line local/no-guard-copy -- runtime-smoke runs this file alone under bun, deno and node, so it imports only node:process
 function isCallable(value: unknown): value is Callable {
   return typeof value === 'function';
 }
 
 function isCore(value: unknown): value is Core {
   if (typeof value !== 'object' || value === null) return false;
-  return 'op' in value && isCallable(value.op) && 'run' in value && isCallable(value.run);
+  return isCallable(Reflect.get(value, 'op')) && isCallable(Reflect.get(value, 'run'));
 }
 
 async function opProblem(loaded: unknown): Promise<string | undefined> {
@@ -27,25 +26,21 @@ async function opProblem(loaded: unknown): Promise<string | undefined> {
   const define = loaded.op(OP_NAME);
   if (!isCallable(define)) return 'op did not return a function that takes the body';
   const result: unknown = await loaded.run(define(async () => await Promise.resolve(OP_VALUE)));
-  if (typeof result !== 'object' || result === null || !('kind' in result)) {
-    return 'run ended with kind undefined';
-  }
-  if (result.kind !== 'ok') return `run ended with kind ${String(result.kind)}`;
-  return 'value' in result && result.value === OP_VALUE ? undefined : 'run gave another value';
+  const kind: unknown = Reflect.get(Object(result), 'kind');
+  if (kind !== 'ok') return `run ended with kind ${String(kind)}`;
+  return Reflect.get(Object(result), 'value') === OP_VALUE ? undefined : 'run gave another value';
 }
 
 function failureText(error: unknown): string {
-  // oxlint-disable-next-line local/no-guard-copy -- runtime-smoke runs this file alone under bun, deno and node, so it imports only node built-in modules
+  // oxlint-disable-next-line local/no-guard-copy -- runtime-smoke runs this file alone under bun, deno and node, so it imports only node:process
   return error instanceof Error ? error.message : String(error);
 }
 
 async function checkedOpProblem(loaded: unknown): Promise<string | undefined> {
-  const { promise, resolve } = Promise.withResolvers<string | undefined>();
-  const ended = (error: Error | null, problem: string | undefined): void => {
-    resolve(error === null ? problem : `the op check threw: ${failureText(error)}`);
-  };
-  callbackify(opProblem)(loaded, ended);
-  return promise;
+  const [settled] = await Promise.allSettled([opProblem(loaded)] as const);
+  return settled.status === 'fulfilled'
+    ? settled.value
+    : `the op check threw: ${failureText(settled.reason)}`;
 }
 
 async function probe(args: readonly string[]): Promise<number> {

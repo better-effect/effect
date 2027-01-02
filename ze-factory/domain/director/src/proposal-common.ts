@@ -68,16 +68,11 @@ export interface CommitInput {
   readonly digestOf: (after: string) => string;
 }
 
-function commitMessage(change: Change): string {
-  const { message, trailers = [] } = change;
-  return trailers.length === 0 ? message : [message, '', ...trailers].join('\n');
-}
-
 export function commitRecorded(a: ActInput, held: Held, input: CommitInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('commit-recorded')(async (inner) => {
     const { d } = a;
     const { path, head, change } = input;
-    const commit = await inner.use(attempt(d.git.commitStaged(path, commitMessage(change))));
+    const commit = await inner.use(attempt(d.git.commitStaged(path, change.message)));
     if (commit.kind !== 'ok') return stop('director-commit-failed');
     const after = await inner.use(attempt(d.git.head(path)));
     if (after.kind !== 'ok' || after.value === head) return stop('director-commit-unconfirmed');

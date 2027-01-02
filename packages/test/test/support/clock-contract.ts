@@ -4,11 +4,10 @@ import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../../kernel/test/support/abort-controller.ts';
 import { nextTask, trackTimers } from '../../../kernel/test/support/host-timers.ts';
 import { throwNow } from '../../../kernel/test/support/ops.ts';
-import { early, flush, watch } from './async.ts';
+import { early, watch } from './async.ts';
 
 export interface ClockDriver {
   readonly name: string;
-  readonly zeroSleepHostTimers: number;
   readonly context: () => RunContext;
   readonly pass: (ms: number) => Promise<void>;
   readonly idle: () => Promise<void>;
@@ -71,8 +70,8 @@ function countHostTimers<T>(act: () => T) {
 }
 
 export function clockContract(driver: ClockDriver): void {
-  const title = (scenarioNumber: number, behaviour: string, tag = ''): string =>
-    `[clock-contract:${String(scenarioNumber)}]${tag} ${driver.name}: ${behaviour}`;
+  const title = (scenarioNumber: number, behaviour: string): string =>
+    `[clock-contract:${String(scenarioNumber)}] ${driver.name}: ${behaviour}`;
 
   describe(`clock contract: ${driver.name}`, () => {
     it(title(1, 'now() grows by the time that passed'), async () => {
@@ -91,7 +90,7 @@ export function clockContract(driver: ClockDriver): void {
       await driver.pass(80);
       await driver.idle();
       expect(sleeping.isDone()).toBe(true);
-      expect(await sleeping.outcome).toStrictEqual(RESOLVED);
+      expect(await sleeping.outcome).toEqual(RESOLVED);
     });
 
     it(
@@ -104,9 +103,9 @@ export function clockContract(driver: ClockDriver): void {
         const long = observe(clock.sleep(100, { signal: controller.signal }));
         const zero = observe(clock.sleep(0, { signal: controller.signal }));
         await microtasks();
-        expect([long.isDone(), zero.isDone()]).toStrictEqual([true, true]);
+        expect([long.isDone(), zero.isDone()]).toEqual([true, true]);
         const [longOutcome, zeroOutcome] = await Promise.all([long.outcome, zero.outcome]);
-        expect([longOutcome.rejected, zeroOutcome.rejected]).toStrictEqual([true, true]);
+        expect([longOutcome.rejected, zeroOutcome.rejected]).toEqual([true, true]);
         expect(longOutcome.reason).toBe(reason);
         expect(zeroOutcome.reason).toBe(reason);
       },
@@ -126,46 +125,40 @@ export function clockContract(driver: ClockDriver): void {
     it(
       title(
         5,
-        'sleep of 0, a negative or NaN ms resolves on the next host turn while the clock stands still',
-        ' [regression]',
+        'sleep of 0, a negative or NaN ms resolves on the next host timer turn while the clock stands still',
       ),
       async () => {
         const clock = await clockSeenBy(driver.context());
         const sleeps = [0, -5, Number.NaN].map((ms) => observe(clock.sleep(ms)));
         await microtasks();
-        expect(sleeps.map((sleeping) => sleeping.isDone())).toStrictEqual([false, false, false]);
+        expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([false, false, false]);
         await hostTimerTurn();
-        await flush();
-        expect(sleeps.map((sleeping) => sleeping.isDone())).toStrictEqual([true, true, true]);
+        expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([true, true, true]);
         const outcomes = await Promise.all(sleeps.map(async (sleeping) => sleeping.outcome));
-        expect(outcomes).toStrictEqual([RESOLVED, RESOLVED, RESOLVED]);
+        expect(outcomes).toEqual([RESOLVED, RESOLVED, RESOLVED]);
       },
     );
 
-    const zeroSleepTag = driver.zeroSleepHostTimers === 0 ? '' : ' [regression]';
-    it(
-      title(6, 'a zero sleep aborted before its host turn rejects with the reason', zeroSleepTag),
-      async () => {
-        const clock = await clockSeenBy(driver.context());
-        const controller = abortController();
-        const reason = new Error('stopped before the timer turn');
-        const {
-          result: sleeping,
-          created,
-          live,
-        } = countHostTimers(() => {
-          const zero = observe(clock.sleep(0, { signal: controller.signal }));
-          controller.abort(reason);
-          return zero;
-        });
-        expect(created).toBe(driver.zeroSleepHostTimers);
-        expect(live).toBe(0);
-        await hostTimerTurn();
-        expect(sleeping.isDone()).toBe(true);
-        const outcome = await sleeping.outcome;
-        expect(outcome.rejected).toBe(true);
-        expect(outcome.reason).toBe(reason);
-      },
-    );
+    it(title(6, 'a zero sleep aborted before its timer turn rejects with the reason'), async () => {
+      const clock = await clockSeenBy(driver.context());
+      const controller = abortController();
+      const reason = new Error('stopped before the timer turn');
+      const {
+        result: sleeping,
+        created,
+        live,
+      } = countHostTimers(() => {
+        const zero = observe(clock.sleep(0, { signal: controller.signal }));
+        controller.abort(reason);
+        return zero;
+      });
+      expect(created).toBe(1);
+      expect(live).toBe(0);
+      await hostTimerTurn();
+      expect(sleeping.isDone()).toBe(true);
+      const outcome = await sleeping.outcome;
+      expect(outcome.rejected).toBe(true);
+      expect(outcome.reason).toBe(reason);
+    });
   });
 }

@@ -146,7 +146,7 @@ function postEnd(
     readonly cap?: CapReading;
     readonly counts?: ReadonlyMap<string, number>;
   },
-): Op<void> {
+): Op<boolean> {
   return op('stop-post-end')(async (ctx) => {
     const line = endLineInputOf(
       input.reason,
@@ -158,9 +158,10 @@ function postEnd(
     const posted = await ctx.use(
       settle(ports.endLine(input.cap ? { ...line, cap: input.cap } : line)),
     );
-    if (posted.kind === 'ok' && posted.value.kind === 'posted') return;
+    if (posted.kind === 'ok' && posted.value.kind === 'posted') return true;
     if (posted.kind === 'ok' && posted.value.kind === 'refused') ports.log.say(posted.value.line);
     ports.log.event({ event: 'end-line-not-posted', detail: { reason: input.reason } });
+    return false;
   });
 }
 
@@ -265,10 +266,10 @@ export function endAll(ports: StopPorts, input: EndAllInput): Op<EndReport> {
     const leftLeases = await ctx.use(
       paced(ports, { name: 'leases', hurry, fallback: [] }, leasesReleased(ports)),
     );
-    await ctx.use(
+    const posted = await ctx.use(
       paced(
         ports,
-        { name: 'end-line', hurry, fallback: undefined },
+        { name: 'end-line', hurry, fallback: false },
         postEnd(ports, { ...input, live }),
       ),
     );
@@ -287,6 +288,6 @@ export function endAll(ports: StopPorts, input: EndAllInput): Op<EndReport> {
       ...live.map(liveClaimLine),
       ...leftLeases.map(leaseLeftLine),
     ];
-    return { exit: exitCodeOf(input.reason), lines };
+    return { exit: exitCodeOf(input.reason), endPosted: posted, lines };
   });
 }

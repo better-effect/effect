@@ -5,7 +5,6 @@ import {
 } from '../../kit/generated.ts';
 import type { Context } from '@oxlint/plugins';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { isEmitted } from '../../kit/emitted-names.ts';
 import {
   GENERATED_BY_NAME,
   ZOD_NAMESPACE,
@@ -14,7 +13,6 @@ import {
   sourceFor,
   specifiersOf,
   stringValue,
-  styleForMaker,
 } from './support.ts';
 import type { ImportGroup, ImportStyle } from './support.ts';
 import type { GeneratedName, KnownName } from '../../mapping/entry-types.ts';
@@ -62,7 +60,7 @@ function addGenerated(
   });
 }
 
-export function isMergeTarget(
+function isMergeTarget(
   declaration: NodeRecord,
   spellings: readonly string[],
   kind: 'type' | 'value',
@@ -129,10 +127,9 @@ export function planAdditions(
       });
       continue;
     }
-    const known = knownFor(name) ?? (isEmitted(name, 'gate') ? knownFor('gate') : undefined);
+    const known = knownFor(name);
     if (known !== undefined) {
-      const chosen = known.name === 'gate' ? (styleForMaker(declarations) ?? style) : style;
-      addKnown(plan, declarations, identifier, known, name, chosen);
+      addKnown(plan, declarations, identifier, known, name, style);
       continue;
     }
     const generated = GENERATED_BY_NAME.get(name);

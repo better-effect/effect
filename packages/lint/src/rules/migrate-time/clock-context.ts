@@ -9,6 +9,8 @@ export interface ClockContext {
   readonly bindings: Bindings;
   readonly sourceCode: SourceCode;
   readonly filename: string;
+
+  readonly clockName: string | undefined;
 }
 
 export function textOf(context: ClockContext, node: NodeRecord): string {

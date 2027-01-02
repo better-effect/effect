@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, rs } from '@rstest/core';
@@ -7,18 +8,16 @@ import type { CheckInteraction } from '../src/check/fix.ts';
 import type { PolishHarness } from '../src/polish.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import {
-  LATE_SOURCE,
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
-  expectRelativeBytes as expectBytes,
-  git,
-  head,
   makeProject,
   projectInfo,
-  quietTscPorts,
+  readFileText,
+  realPorts,
 } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 
+const LATE_SOURCE = "import { Schedule } from 'effect/Schedule';\nexport const later = Schedule;\n";
 const DURATION_SOURCE = [
   "import { op } from '@better-effect/core';",
   "export const nap = op<{ errors: never }>('nap')(async ({ sleep }) => {",
@@ -31,6 +30,10 @@ const REPOSITORY_PACKAGE = JSON.stringify({
   name: 'fixture',
   dependencies: { '@better-effect/core': '1.0.0' },
 });
+
+function git(dir: string, ...args: readonly string[]): string {
+  return execFileSync('git', [...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+}
 
 async function gitProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await makeProject({
@@ -76,15 +79,23 @@ async function runAgent(
   dir: string,
   args: readonly string[],
   hooks: CheckAgentHooks,
-  ports = quietTscPorts,
+  ports = realPorts,
 ) {
   return valueOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
 }
 
 const withoutMember = (member: 'realpath' | 'link'): Ports => ({
-  ...quietTscPorts,
-  fs: { ...quietTscPorts.fs, [member]: undefined },
+  ...realPorts,
+  fs: { ...realPorts.fs, [member]: undefined },
 });
+
+const head = (dir: string): string => git(dir, 'rev-parse', 'HEAD').trim();
+
+async function expectBytes(dir: string, expected: Readonly<Record<string, string>>): Promise<void> {
+  for (const [file, text] of Object.entries(expected)) {
+    expect(await readFileText(dir, file), file).toBe(text);
+  }
+}
 
 const NEEDS_FIX = 'needs --fix';
 const NO_REALPATH = 'cannot confirm that paths stay inside the project';
@@ -94,8 +105,8 @@ afterAll(cleanupProjects);
 
 function problemOf(args: readonly string[]): string {
   const parsed = parseCheckArgs(args);
-  expect(parsed.kind).toBe('failure');
-  return parsed.kind === 'failure' ? (parsed.error.split('Usage:')[0] ?? '') : '';
+  expect(parsed.ok).toBe(false);
+  return parsed.ok ? '' : (parsed.message.split('Usage:')[0] ?? '');
 }
 
 async function expectNoCheckRan(args: readonly string[]): Promise<void> {
@@ -113,7 +124,7 @@ async function expectNoCheckRan(args: readonly string[]): Promise<void> {
     rename: refuse('rename'),
     remove: refuse('remove'),
   };
-  const outcome = await runAgent(dir, args, {}, { ...quietTscPorts, fs });
+  const outcome = await runAgent(dir, args, {}, { ...realPorts, fs });
   expect(outcome.exitCode).toBe(2);
   expect(calls).toStrictEqual([]);
 }
@@ -130,14 +141,14 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
     [['--agent=codex', '--fix', '--yes'], 'codex'],
   ] as const) {
     it(`[AG-01] the arguments ${JSON.stringify(args)} choose the agent`, () => {
-      expect(parseCheckArgs(args)).toMatchObject({ kind: 'ok', value: { fix: true, fixAgent } });
+      expect(parseCheckArgs(args)).toMatchObject({ ok: true, options: { fix: true, fixAgent } });
     });
   }
 
-  it('[AG-01] without --agent the options name no agent', () => {
+  it('[AG-01] [regression] without --agent the options name no agent', () => {
     expect(parseCheckArgs(['--fix'])).toStrictEqual({
-      kind: 'ok',
-      value: { strict: false, json: false, fix: true },
+      ok: true,
+      options: { strict: false, json: false, fix: true },
     });
   });
 
@@ -171,8 +182,8 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
 
   it('[AG-03] file arguments are kept in the given order', () => {
     expect(parseCheckArgs(['--fix', 'src/b.ts', 'src/a.ts'])).toMatchObject({
-      kind: 'ok',
-      value: { fix: true, files: ['src/b.ts', 'src/a.ts'] },
+      ok: true,
+      options: { fix: true, files: ['src/b.ts', 'src/a.ts'] },
     });
   });
 

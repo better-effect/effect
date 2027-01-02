@@ -6,6 +6,7 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { MCWA_GLOBALS } from './core-mcwa-only/mcwa-globals.ts';
 import { isNodeModule } from './core-mcwa-only/node-modules.ts';
+import { messagesOf } from '../catalogue.ts';
 
 const TYPE_POSITIONS: ReadonlySet<string> = new Set([
   'TSTypeReference',
@@ -82,7 +83,9 @@ export const coreMcwaOnlyRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report non-MCWA globals and Node imports in core.' },
+      messages: messagesOf('core-mcwa-only'),
     },
+    defaultOptions: [DEFAULT_CORE_MCWA_ONLY_OPTIONS],
     createOnce: (context) => {
       let allowed: ReadonlySet<string> = new Set(MCWA_GLOBALS);
 

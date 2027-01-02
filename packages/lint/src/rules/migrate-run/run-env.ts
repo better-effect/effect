@@ -1,11 +1,10 @@
 import type { Context, Fixer } from '@oxlint/plugins';
-import { asNode, identifierName, nodesOf } from '../../kit/ast.ts';
+import { asNode, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import { hasPendingInnerUse } from '../../kit/ownership.ts';
-import { isClockVariable, valueAt } from '../migrate-time/clock-binding.ts';
 import type { FactoryEnv } from './factory-deps.ts';
 
 export type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -14,6 +13,7 @@ export interface RunState {
   bindings: Bindings;
   testFile: boolean;
   runMaps: ReadonlyMap<string, number>;
+  clockNames: ReadonlySet<string>;
   hinted: ReadonlySet<string>;
   hintedOps: ReadonlySet<string>;
 }
@@ -64,6 +64,7 @@ export function emptyRunState(): RunState {
     bindings: new Map(),
     testFile: false,
     runMaps: new Map(),
+    clockNames: new Set(),
     hinted: new Set(),
     hintedOps: new Set(),
   };
@@ -85,12 +86,8 @@ export function createRunEnv(context: Context, state: RunState): RunEnv {
     },
   };
 
-  const isClockName = (node: NodeRecord): boolean => {
-    const name = identifierName(node);
-    if (name === undefined) return false;
-    const variable = valueAt(context.sourceCode, node, name);
-    return variable !== undefined && isClockVariable(variable, context.sourceCode, state.bindings);
-  };
+  const isClockName = (node: NodeRecord): boolean =>
+    node['type'] === 'Identifier' && state.clockNames.has(String(node['name']));
 
   const providedParts = (node: NodeRecord | undefined): ProvidedParts | undefined => {
     if (node?.['type'] !== 'CallExpression') return undefined;

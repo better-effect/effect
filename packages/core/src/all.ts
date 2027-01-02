@@ -1,14 +1,7 @@
 import { causeOf, err, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import { isPositiveSafeInteger } from '@better-effect/kernel/guards';
-import {
-  cancellation,
-  endWith,
-  invoke,
-  isAborted,
-  isFailSignal,
-  linkAbort,
-} from '@better-effect/kernel/internal';
-import type { FailSignal, ObservedEnding } from '@better-effect/kernel/internal';
+import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
+import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AllOptions,
   AnyOp,
@@ -22,10 +15,11 @@ import type {
   Result,
   RunContext,
   RunnableOp,
+  Scope,
+  SpawnOptions,
+  Task,
   ValuesOf,
 } from '@better-effect/kernel';
-import { lostOf, racerPool } from './racer-pool.ts';
-import type { Racer, Racers, Verdict } from './racer-pool.ts';
 
 export const INVALID_CONCURRENCY_MESSAGE =
   "concurrency must be 'unbounded' or a positive safe integer";
@@ -38,6 +32,9 @@ export const DEFAULT_CONCURRENCY = 'unbounded';
 
 type OpInput = Iterable<RunnableOp> | Readonly<Record<PropertyKey, RunnableOp>>;
 type Mode = 'all' | 'settled';
+type Racers = Scope<never, unknown>;
+type Racer = Task<Result<unknown, unknown>, never>;
+type Verdict = OpResult<unknown, unknown>;
 type Slot = OpResult<unknown, unknown> | undefined;
 
 interface Entry {
@@ -142,6 +139,10 @@ function shapeOf(
   return shaped;
 }
 
+function lostOf(ended: Result<unknown, unknown>): readonly unknown[] {
+  return ended.kind === 'ok' ? [] : (ended.errors ?? []);
+}
+
 function endingsOf(
   observed: ObservedEnding[],
   producerErrors: readonly unknown[],
@@ -165,44 +166,48 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
   const slots: Slot[] = [];
   const observed: ObservedEnding[] = [];
   const producerErrors: unknown[] = [];
-  const group = cancellation();
-  const unlink = linkAbort(caller, group);
-  const pool = racerPool(ctx, group.signal, observed);
-  const { live, watchers } = pool;
-  let haltedBy: FailSignal | undefined;
-  let ownStop = false;
+  const live = new Set<Racer>();
+  const watchers: Promise<void>[] = [];
+  const options: SpawnOptions = caller === undefined ? {} : { signal: caller };
+  let ownReason: { readonly value: unknown } | undefined;
   let started = 0;
   let finished = 0;
   let exhausted = false;
+  let stopping = false;
 
   const isComplete = (): boolean => exhausted && finished === started && observed.length === 0;
-  const halted = (): boolean => group.signal.aborted || isAborted(caller);
-  const isAbortReason = (thrown: unknown): boolean =>
-    group.signal.aborted &&
-    (Object.is(thrown, group.signal.reason) || (isFailSignal(thrown) && thrown === haltedBy));
-  const stop = (reason: unknown): void => {
-    if (!group.signal.aborted) {
-      ownStop = true;
-      group.abort(reason);
+  const halted = (): boolean => stopping || isAborted(caller);
+  const abortReason = (): { readonly value: unknown } | undefined =>
+    ownReason ?? (isAborted(caller) ? { value: caller?.reason } : undefined);
+  const stop = (value: unknown): void => {
+    if (stopping) {
+      return;
+    }
+    stopping = true;
+    if (!isAborted(caller)) {
+      ownReason = { value };
+      for (const racer of live) {
+        racer.abort(value);
+      }
     }
   };
-  const stopThrown = (thrown: unknown): void => {
-    if (!group.signal.aborted && isFailSignal(thrown)) {
-      haltedBy = thrown;
-      stop(thrown.error);
-    } else {
-      stop(thrown);
+  const record = (kind: EndingKind, value: unknown, errors: readonly unknown[]): void => {
+    if (errors.length > 0) {
+      reportEnding(ctx, { kind, value, errors });
     }
+    observed.push({ kind, value });
   };
   const onThrown = (thrown: unknown, errors: readonly unknown[]): void => {
-    if (isAbortReason(thrown)) {
-      if (!ownStop) {
-        pool.record('aborted', thrown, errors);
+    const reason = abortReason();
+    if (reason !== undefined && Object.is(reason.value, thrown)) {
+      if (ownReason === undefined) {
+        record('aborted', thrown, errors);
+        stop(thrown);
       }
       return;
     }
-    pool.record('defect', thrown, errors);
-    stopThrown(thrown);
+    record('defect', thrown, errors);
+    stop(thrown);
   };
   const onEnded = (entry: Entry, ended: Result<unknown, unknown>): void => {
     if (ended.kind === 'defect' || ended.kind === 'aborted') {
@@ -216,13 +221,15 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
     }
     slots[entry.index] = err(ended.error);
     if (!settled) {
-      pool.record('failure', ended.error, lostOf(ended));
+      record('failure', ended.error, lostOf(ended));
       stop(ended.error);
     }
   };
   const begin = (entry: Entry): void => {
     started += 1;
-    watchers.push(watch(pool.spawn(racers, entry.op), entry));
+    const racer = racers.spawn(settle(entry.op), options);
+    live.add(racer);
+    watchers.push(watch(racer, entry));
   };
   const fill = (): void => {
     while (!halted() && live.size < limit) {
@@ -260,7 +267,6 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
 
   await launch();
   await drain();
-  unlink();
   const endings = endingsOf(observed, producerErrors, caller, isComplete);
   if (endings.length === 0) {
     return ok(shapeOf(slots, source.keys, settled));

@@ -98,7 +98,7 @@ A circuit breaker with a pluggable distributed store, a generation counter and a
 
 Recipe under the current assumption (library). One breaker per key, typed rejection, defects and aborts not counted:
 
-```ts reference
+```ts
 import { circuitBreaker, handleWhenResult, ConsecutiveBreaker, BrokenCircuitError } from 'cockatiel';
 import { op, run, NamedError, type Op, type Result } from '@better-effect/core';
 
@@ -376,7 +376,7 @@ A cache in front of a cache, configured with a class describing the question. Th
 
 Today, with what G2 already has (`memo` is the memory tier, the op body is the persistent tier):
 
-```ts reference
+```ts
 import { op, run } from '@better-effect/core';
 import { memo } from '@better-effect/cache';
 import { decode } from '@better-effect/schema';
@@ -405,7 +405,7 @@ If Q-C11-03 is answered yes, the body collapses to `memo(fetchUser, { key, ttl, 
 
 ## Notes and gaps
 
-- This is the overlap with `@better-effect/cache` the batch brief asks about. `memo` (C10 `Cache`) covers the in-memory tier completely: key, result-dependent TTL, shared in-flight lookups, capacity, and the handle of N-C08-01 (`invalidate`, `invalidateAll`, `refresh`, `peek`, `set`). The persistent tier is the single gap, already recorded as Q-C11-03; this module adds weight and three sub-points to it rather than a new question.
+- This is the overlap with `@better-effect/cache` the batch brief asks about. `memo` (C10 `Cache`) covers the in-memory tier completely: key, result-dependent TTL, shared in-flight lookups, capacity, and the handle of N-C08-01 (`invalidate`, `clear`, `refresh`, `peek`, `set`). The persistent tier is the single gap, already recorded as Q-C11-03; this module adds weight and three sub-points to it rather than a new question.
 - Difference in the recipe: upstream persists typed failures as well as successes; the recipe persists successes only and caches failures in memory through `ttl(result)` if wanted. Persisting failures needs a serialisable failure (Q-C11-09).
 - Concurrency across processes: neither upstream nor the recipe locks the store, so two processes missing at the same time both run the lookup. `inFlight` de-duplicates within one process only. If one-lookup-per-fleet matters, that is a distributed lock and out of scope.
 - Target docs page: "Batching and caching", section "Persistent caches (upstream `PersistedCache`)", showing the upstream constructor next to the recipe.
@@ -485,7 +485,7 @@ A job queue, with visibility timeouts and dead letters, filed under "persistence
 
 Recipe (the same shape as C15/C16 cluster recipes):
 
-```ts reference
+```ts
 import { Queue, Worker, UnrecoverableError } from 'bullmq';
 import { run } from '@better-effect/core';
 import { decode } from '@better-effect/schema';
@@ -595,7 +595,7 @@ A service that makes stores that wrap a service that makes backing stores. Somew
 
 Composition root, the whole of `layerRedis` / `layerSql` / `layerMemory`:
 
-```ts reference
+```ts
 import Keyv from 'keyv';
 import KeyvRedis from '@keyv/redis';
 
@@ -661,7 +661,7 @@ Package fate: see package summary (`persistence/index`)
 
 Fixed windows, token buckets, and a limiter that goes through phases called cooldown, learning and learned. Most of us just wanted ten requests per second; that is now one line.
 
-```ts reference
+```ts
 import { limiter, RateLimitExceeded } from '@better-effect/schedule';
 
 const LOGIN_LIMIT = 10; // per minute, per user (a named constant, DL-124)
@@ -736,7 +736,7 @@ A Redis client interface, so that the Redis client can be wrapped before being w
 
 Recipe:
 
-```ts reference
+```ts
 import { Redis } from 'ioredis';
 import { airlock, op, NamedError } from '@better-effect/core';
 

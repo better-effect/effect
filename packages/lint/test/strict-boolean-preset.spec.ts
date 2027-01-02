@@ -6,9 +6,8 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { STRICT_BOOLEAN_OPTIONS } from '../src/catalogue/strict-boolean.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { OXLINT_PRESET_FILES, configs, renderOxlintPreset } from '../src/presets.ts';
+import { OXLINT_PRESET_FILES, borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
-import { borrowed } from '../src/presets/borrowed.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const RULE_NAME = 'strict-boolean-expressions';
@@ -124,9 +123,6 @@ describe('strict-type-checked strict-boolean-expressions (DL-464)', () => {
     expect(sharedOptions()).toBeDefined();
     expect(entry?.options).toStrictEqual([sharedOptions()]);
     expect(entry?.note).toContain('`if (items.length > 0)`');
-    expect(entry?.note).toContain(
-      'A nullable boolean or a nullable object may stand alone in a condition.',
-    );
     expect(borrowed.typed.filter((rule) => rule.id === RULE_ID)).toHaveLength(1);
     expect(borrowed.recommended.some((rule) => rule.id === RULE_ID)).toBe(false);
   });

@@ -1,5 +1,4 @@
 import type { Op } from '@better-effect/kernel';
-import { isFunction, isRecordOrArray, propertyOf } from '@better-effect/kernel/guards';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ChangeFeedPort } from './change-feed.ts';
 import type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
@@ -45,38 +44,38 @@ export interface TrackerPacing {
 
 export type TrackerPort = TrackerMethods & TrackerPacing & ClaimRefReads;
 
-const PACING_MEMBERS: Readonly<Record<keyof TrackerPacing, true>> = Object.freeze({
-  may: true,
-  first: true,
-  shared: true,
-  watched: true,
-  held: true,
-  heldAt: true,
-  budget: true,
-  laneReport: true,
-  heldItems: true,
-  prefetch: true,
-  flush: true,
-  ghRead: true,
-  pausedUntil: true,
-  pauseUntil: true,
-  ciRuns: true,
-  ciTexts: true,
-  changes: true,
-});
-
-export const isPacingMember = (name: string): boolean => Object.hasOwn(PACING_MEMBERS, name);
+const PACING_KEYS: readonly string[] = Object.freeze([
+  'may',
+  'first',
+  'shared',
+  'watched',
+  'held',
+  'heldAt',
+  'budget',
+  'laneReport',
+  'heldItems',
+  'prefetch',
+  'flush',
+  'ghRead',
+  'pausedUntil',
+  'pauseUntil',
+  'ciRuns',
+  'ciTexts',
+  'changes',
+]);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {
   if (typeof view !== 'object' || view === null) return false;
-  return Object.entries(port).every(
-    ([key, member]) =>
-      isPacingMember(key) || !isFunction(member) || propertyOf(view, key, isFunction) !== undefined,
+  return Object.keys(port).every(
+    (key) =>
+      PACING_KEYS.includes(key) ||
+      typeof Reflect.get(port, key) !== 'function' ||
+      typeof Reflect.get(view, key) === 'function',
   );
 }
 
 function viewOf<P extends object>(port: P, key: string): P {
-  const view = propertyOf(port, key, isRecordOrArray);
+  const view: unknown = Reflect.get(port, key);
   return sameShape(view, port) ? view : port;
 }
 
@@ -100,7 +99,8 @@ function isHeldAt(value: unknown): value is HeldAt {
 }
 
 export function heldAtOf(port: object, issue: number): number | undefined {
-  return propertyOf(port, 'heldAt', isHeldAt)?.(issue);
+  const at: unknown = Reflect.get(port, 'heldAt');
+  return isHeldAt(at) ? at(issue) : undefined;
 }
 
 export function heldOf<P extends object>(port: P): P {

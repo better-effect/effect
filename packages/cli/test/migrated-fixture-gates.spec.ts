@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { PLUGIN_PREFIX, presets } from '@better-effect/lint/internal';
+import { PLUGIN_PREFIX, presets } from '@better-effect/lint';
 import { parser } from 'typescript-eslint';
 import { TEMPLATES } from '../src/generate.ts';
 import { cleanupProjects, loadRealPlugin, makeProject, PACKAGES_DIR } from './support/project.ts';
@@ -102,7 +102,6 @@ const RETIRED_SPELLINGS: readonly {
 ];
 
 async function makeGate(cwd: string): Promise<ESLint> {
-  expect(PLUGIN_PREFIX).toBeDefined();
   return new ESLint({
     cwd,
     overrideConfigFile: true,
@@ -118,9 +117,7 @@ async function makeGate(cwd: string): Promise<ESLint> {
 }
 
 function readKitAsCore(text: string): string {
-  return text
-    .replaceAll(/'@better-effect\/kit\/([a-z]+)'/gu, "'@better-effect/$1'")
-    .replaceAll(KIT_SPECIFIER, CORE_SPECIFIER);
+  return text.replaceAll(KIT_SPECIFIER, CORE_SPECIFIER);
 }
 
 async function messagesFor(
@@ -163,7 +160,7 @@ function hasExpectedGlob(project: unknown): boolean {
 afterAll(cleanupProjects);
 
 describe('migration lint gates', () => {
-  it('[CG-05] every expected fixture passes the migration gate', async () => {
+  it('[CG-05] [regression] every expected fixture passes the migration gate', async () => {
     const cwd = await makeProject({});
     const eslint = await makeGate(cwd);
     const files = await fixtureFiles(EXPECTED_DIR);
@@ -199,7 +196,7 @@ describe('migration lint gates', () => {
     }
   });
 
-  it('[CG-07] each migration rule reports for both package import styles', async () => {
+  it('[CG-07] [regression] each migration rule reports for both package import styles', async () => {
     const cwd = await makeProject({});
     const eslint = await makeGate(cwd);
     for (const sample of GATE_SAMPLES) {

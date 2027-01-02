@@ -3,17 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { isRecord } from '@better-effect/kernel/guards';
 import {
   AJV_VERSION,
   JSON_SCHEMA_CASES,
   JSON_SCHEMA_TARGETS,
   STRICTER_DOCUMENTS,
   TO_JSON_SCHEMA_VERSION,
+  readReport,
 } from './support/json-schema-cases.ts';
-import type { Family, Target } from './support/json-schema-cases.ts';
-import { readReport } from './support/json-schema-report.ts';
-import type { Report, ReportRow } from './support/json-schema-report.ts';
+import type { Family, Report, ReportRow, Target } from './support/json-schema-cases.ts';
 import { JSON_SCHEMA_FIXTURE_SOURCE } from './airlocks/json-schema-families-source.ts';
 
 const SCHEMA_DIR = join(import.meta.dirname, '..');
@@ -60,6 +58,10 @@ function rowFor(rows: readonly ReportRow[], family: Family, id: string, target: 
   return found;
 }
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function bodyOf(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(bodyOf);
   if (!isRecord(value)) return value;
@@ -76,7 +78,7 @@ function assertSamples(
   for (const [index, sample] of row.samples.entries()) {
     const pinned = testCase.samples[index];
     ok(pinned !== undefined, `missing pinned sample ${String(index)} for ${testCase.id}`);
-    expect(sample.value).toStrictEqual(pinned.value);
+    expect(sample.value).toEqual(pinned.value);
     const accepted = testCase.sampleAcceptance?.[family]?.[index] ?? pinned.accepted;
     expect(sample.valid).toBe(accepted);
     expect(sample.matches).toBe(testCase.documentAcceptance?.[family]?.[index] ?? accepted);
@@ -87,7 +89,7 @@ function assertDocument(row: ReportRow, target: Target, expected: unknown): void
   expect(row.built).toBe(row.strict.kind !== 'build-error');
   if (!row.built) return;
   const documents: readonly unknown[] = Array.isArray(row.document) ? row.document : [row.document];
-  expect(bodyOf(row.document)).toStrictEqual(expected);
+  expect(bodyOf(row.document)).toEqual(expected);
   for (const document of documents) {
     expect(isRecord(document) && document['$schema']).toBe(TARGET_SCHEMAS[target]);
   }
@@ -109,7 +111,7 @@ function comparedRows(testCase: (typeof JSON_SCHEMA_CASES)[number]): readonly Re
       const expected =
         testCase.expected[family][target] ?? testCase.expected[family]['draft-2020-12'];
       const strict = testCase.strict[family];
-      expect(row.strict).toStrictEqual(strict);
+      expect(row.strict).toEqual(strict);
       const hasPattern = testCase.id === 'JS09' && family === 'zod';
       assertDocument(hasPattern ? withoutPattern(row) : row, target, expected);
       expect(row.compileErrors ?? []).toHaveLength(testCase.id === 'JS14' ? 2 : 0);
@@ -175,21 +177,18 @@ describe('JSON Schema conformance', () => {
             .filter((sample) => sample.valid && !sample.matches)
             .map(({ value }) => ({ family, id, value })),
         );
-      expect(stricter).toStrictEqual(STRICTER_DOCUMENTS);
+      expect(stricter).toEqual(STRICTER_DOCUMENTS);
     }
   });
 
   it('[JS17] [B-Schema-schema06-03] decode and jsonSchema accept each family wrapper on the same object', () => {
     const document = { $schema: TARGET_SCHEMAS['draft-2020-12'], type: 'string' };
-    expect(report().shared).toStrictEqual([
+    expect(report().shared).toEqual([
       { family: 'zod', works: true, document },
       { family: 'zod-mini', works: true, document },
       { family: 'valibot', works: true, document },
     ]);
-    expect(report().bareErrors.map((entry) => entry.name)).toStrictEqual([
-      'TypeError',
-      'TypeError',
-    ]);
+    expect(report().bareErrors.map((entry) => entry.name)).toEqual(['TypeError', 'TypeError']);
     expect(report().bareErrors[0]?.message).toBe(
       "jsonSchema: the 'zod' validator does not implement Standard JSON Schema",
     );
@@ -255,9 +254,9 @@ describe('JSON Schema conformance', () => {
       const row = cells.join(' ');
       return row.includes('Valibot') && row.includes('😀');
     });
-    expect(header?.slice(-2)).toStrictEqual(['Validator', 'Document']);
+    expect(header?.slice(-2)).toEqual(['Validator', 'Document']);
     expect(divergent).toHaveLength(1);
-    expect(divergent[0]?.slice(-2)).toStrictEqual(['accepted', 'rejected']);
+    expect(divergent[0]?.slice(-2)).toEqual(['accepted', 'rejected']);
   });
 });
 

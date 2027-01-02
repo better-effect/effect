@@ -5,11 +5,10 @@ import path from 'node:path';
 import { env } from 'node:process';
 import { unreachable } from '@better-effect/core';
 import { afterEach, beforeEach, rs } from '@rstest/core';
-import { EXIT_CODES, checkBehaviourCoverage } from '../../src/index.ts';
+import { main } from '../../src/index.ts';
 import { flagValue, nxRunArgs } from '@better-effect/tools-repo-checks';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 import type { ConsoleLines } from '@better-effect/tools-test-support/console-capture';
-import { runToolMain } from '@better-effect/tools-test-support/tool-run';
 
 interface Row {
   readonly id: string;
@@ -26,7 +25,7 @@ interface TreeOptions {
 }
 
 export interface Output {
-  readonly code: number | undefined;
+  readonly code: number;
   readonly text: string;
 }
 
@@ -138,14 +137,8 @@ export async function run(
 ): Promise<Output> {
   const lines = consoles.at(-1)?.lines ?? unreachable('the behaviour hooks are not registered');
   lines.splice(0);
-  const ended = await runToolMain(
-    checkBehaviourCoverage,
-    EXIT_CODES,
-    [...args, '--base', 'main', ...extra],
-    root,
-  );
-  const text = [...lines, ...(ended.failure === '' ? [] : [ended.failure])].join('\n');
-  return { code: ended.code, text };
+  const code = await main([...args, '--base', 'main', ...extra], root);
+  return { code, text: lines.join('\n') };
 }
 
 function isolateGit(): void {

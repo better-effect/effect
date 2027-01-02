@@ -1,32 +1,26 @@
+import { isArray, isBoolean, isString } from '@better-effect/kernel/guards';
+import { settleSync } from '@better-effect/kernel';
 import { DEFAULT_LINT_PARTS } from '@better-effect/zf-model';
 import type { LintPartsConfig } from '@better-effect/zf-model';
-import { flag, list, pattern, section, sectionRecordIn } from './cli-config-section.ts';
+import { sectionRecordIn } from './cli-config-section.ts';
 
 const KEY = 'lintParts';
 
-export const LINT_PARTS = Object.freeze(
-  section({
-    beside: flag(DEFAULT_LINT_PARTS.beside),
-    alone: list(DEFAULT_LINT_PARTS.alone, pattern),
-  }),
-);
+function isPattern(value: unknown): value is string {
+  return isString(value) && value !== '' && settleSync(() => new RegExp(value, 'u')).kind === 'ok';
+}
 
 export function lintPartsIn(
   root: unknown,
   problems: string[],
 ): { readonly lintParts?: LintPartsConfig } {
-  const found = sectionRecordIn(root, KEY, problems);
-  if (found === undefined) return {};
-  const count = problems.length;
-  const beside = found['beside'];
-  const alone = found['alone'];
-  const lintParts = LINT_PARTS.read(
-    {
-      beside: beside === undefined ? DEFAULT_LINT_PARTS.beside : beside,
-      alone: alone === undefined ? DEFAULT_LINT_PARTS.alone : alone,
-    },
-    KEY,
-    problems,
-  );
-  return count === problems.length ? { lintParts } : {};
+  const section = sectionRecordIn(root, KEY, problems);
+  if (section === undefined) return {};
+  const { beside = DEFAULT_LINT_PARTS.beside, alone = DEFAULT_LINT_PARTS.alone } = section;
+  const patterns = isArray(alone) ? alone.filter(isPattern) : [];
+  const besideRight = isBoolean(beside);
+  const aloneRight = isArray(alone) && patterns.length === alone.length;
+  if (!besideRight) problems.push(`${KEY}.beside`);
+  if (!aloneRight) problems.push(`${KEY}.alone`);
+  return besideRight && aloneRight ? { lintParts: { beside, alone: patterns } } : {};
 }

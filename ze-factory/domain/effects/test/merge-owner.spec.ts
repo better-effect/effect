@@ -8,10 +8,9 @@ import {
   SAMPLE_SHA,
   sampleSnapshot,
 } from '@better-effect/zf-testkit';
-import { tableOf } from '@better-effect/zf-process-rules';
 import { checkMarkerBody, itemMarkersOf } from '../src/effect-checks.ts';
 import type { CheckFacts } from '../src/effect-checks.ts';
-import { checkSequence } from '../src/transitions.ts';
+import { checkSequence, tableOf } from '../src/transitions.ts';
 
 const TABLE = tableOf();
 const HEAD = 'd'.repeat(40);
@@ -60,7 +59,7 @@ function factsOf(): CheckFacts {
   };
 }
 
-describe('the merge-owner row', () => {
+describe('merge-owner row: unit tests generated from this BDD description: Given a merge result that keeps the merge of an approved PR for a person, When the runner checks the sequence, Then the marker with the label wait:owner and handed-off with waiting is accepted (MRG-01), the marker with no label is refused and names the row (MRG-02), and a marker whose sha is not the head of the PR is refused (MRG-03)', () => {
   it('[MRG-01] READY FOR OWNER MERGE with add-label wait:owner and handed-off, waiting is accepted (valid)', () => {
     expect(messages([OWNER_COMMENT, OWNER_LABEL], WAITING)).toStrictEqual([]);
   });

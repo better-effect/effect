@@ -1,6 +1,4 @@
 import ts from 'typescript';
-import { propertyOf } from '@better-effect/kernel/guards';
-import { isTypeReference } from '@better-effect/tools-io/typescript-source';
 import type { ApiEntry, PublicApi } from '../lint-api-types.ts';
 import { isHidden, publicEntryExports } from '../lint-api-symbols.ts';
 
@@ -62,8 +60,16 @@ export function originOf(walk: Walk, symbol: ts.Symbol | undefined): Origin {
   return dependency ? 'dependency' : 'own';
 }
 
+export function isObjectType(type: ts.Type): type is ts.ObjectType {
+  return (type.flags & ts.TypeFlags.Object) !== 0;
+}
+
+function isReference(type: ts.Type): type is ts.TypeReference {
+  return isObjectType(type) && (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+}
+
 export function referenceArguments(walk: Walk, type: ts.Type): readonly ts.Type[] {
-  return isTypeReference(type) ? walk.checker.getTypeArguments(type) : [];
+  return isReference(type) ? walk.checker.getTypeArguments(type) : [];
 }
 
 export const ALIAS_CARRIERS: readonly ((node: ts.Node) => readonly ts.Node[])[] = Object.freeze([
@@ -187,7 +193,7 @@ function isRecursive(walk: Walk, alias: ts.TypeAliasDeclaration): boolean {
 }
 
 function growingExpansion(walk: Walk, type: ts.Type): Expansion | undefined {
-  const node = isTypeReference(type) ? type.node : undefined;
+  const node = isReference(type) ? type.node : undefined;
   if (node === undefined) return undefined;
   const alias = ts.findAncestor(node, ts.isTypeAliasDeclaration);
   if (alias?.typeParameters === undefined) return undefined;
@@ -213,7 +219,7 @@ export function repeatedExpansions(path: CarriedTrail['path']): number {
 }
 
 function declaredForm(type: ts.Type): ts.InterfaceType | undefined {
-  const target: ts.Type = isTypeReference(type) ? type.target : type;
+  const target: ts.Type = isReference(type) ? type.target : type;
   return target.isClassOrInterface() ? target : undefined;
 }
 
@@ -287,8 +293,9 @@ export function writtenType(
   declaration: ts.Node | undefined,
   key: 'type' | 'constraint' | 'default' = 'type',
 ): ts.TypeNode | undefined {
-  const found = propertyOf(declaration, key, isNodeValue);
-  return found !== undefined && ts.isTypeNode(found) ? found : undefined;
+  if (declaration === undefined) return undefined;
+  const found: unknown = Reflect.get(declaration, key);
+  return isNodeValue(found) && ts.isTypeNode(found) ? found : undefined;
 }
 
 export interface PublicRoot {

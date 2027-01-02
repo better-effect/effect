@@ -76,20 +76,17 @@ export interface PlanHeading {
   readonly note: string;
 }
 
-export function howLinesOf(issueText: string): readonly string[] {
-  let inHow = false;
-  return issueText.split('\n').filter((line) => {
-    if (line.startsWith('## ')) inHow = HOW_HEADING.test(line);
-    return inHow;
-  });
-}
-
 export function planHeadingsOf(issueText: string): readonly PlanHeading[] {
-  return howLinesOf(issueText).flatMap((line) => {
+  const found: PlanHeading[] = [];
+  let inHow = false;
+  for (const line of issueText.split('\n')) {
+    if (line.startsWith('## ')) inHow = HOW_HEADING.test(line);
+    if (!inHow) continue;
     const heading = FILE_HEADING.exec(line);
     const path = heading?.[1];
-    return path === undefined ? [] : [{ path, note: heading?.[2]?.trim() ?? '' }];
-  });
+    if (path !== undefined) found.push({ path, note: heading?.[2]?.trim() ?? '' });
+  }
+  return found;
 }
 
 export function planFilesOf(issueText: string): readonly string[] {

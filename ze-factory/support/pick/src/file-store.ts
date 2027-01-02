@@ -1,13 +1,14 @@
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import {
   createDirectory,
   git,
   listEntries,
   movePath,
   makeDirectory,
+  parseJson,
   readText,
-  recordOfJSON,
   removePath,
   writeFile,
 } from '@better-effect/tools-io';
@@ -28,9 +29,9 @@ function lockFolder(folder: string, key: string): string {
 }
 
 function storedOf(text: string): StoredValue | undefined {
-  const parsed = recordOfJSON(text);
-  if (parsed === undefined) return undefined;
-  const { value, writtenAt } = parsed;
+  const parsed = parseJson(text);
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
+  const { value, writtenAt } = parsed.value;
   return typeof value === 'string' && typeof writtenAt === 'number'
     ? { value, writtenAt }
     : undefined;

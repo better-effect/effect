@@ -1,9 +1,8 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES } from '../lint-api-model.ts';
-import { formatFinding } from '../lint-api.ts';
-import type { ApiFinding, PublicSignature } from '../lint-api-types.ts';
+import { API_RULES, formatFinding } from '../lint-api.ts';
+import type { ApiFinding, PublicSignature } from '../lint-api.ts';
 import {
   bareUnknownParameterMessage,
   bareUnknownReturnMessage,
@@ -308,7 +307,7 @@ describe('lint-api/no-bare-unknown', () => {
       '  }',
       '}',
     );
-    expect(signatureNamed(root, 'causeOf').returnsNonOkResultCause).toBe(true);
+    expect(Reflect.get(signatureNamed(root, 'causeOf'), 'returnsNonOkResultCause')).toBe(true);
     expect(findingsOf(root)).toEqual([]);
   });
 });

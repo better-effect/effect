@@ -6,6 +6,7 @@ import { deferred } from '../../kernel/test/support/deferred.ts';
 import {
   defectOf,
   failing,
+  failureOf,
   flushAll,
   returning,
   settledPlain,
@@ -13,7 +14,6 @@ import {
   throwNow,
   throwing,
 } from '../../kernel/test/support/ops.ts';
-import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { start } from './support/started.ts';
 
 const LOST = 'lost-failure';
@@ -24,7 +24,7 @@ describe('resource/endings', () => {
   it('[B-Cause-coreconc01-03] [regression] errors lost inside a failing acquire reach the caller', async () => {
     const outcome = await settledPlain(resource(all([failing('first'), failing(LOST)]), nothing));
     expect(outcome.kind).toBe('failure');
-    expect(assertFailure(outcome)).toBe('first');
+    expect(failureOf(outcome)).toBe('first');
     expect(suppressedOf(outcome)).toStrictEqual([LOST]);
   });
 

@@ -1,4 +1,3 @@
-export { EVENT_LABEL, EVENT_TITLE_PREFIX, isEventTitle } from './event-issue.ts';
 export { grantLinkOf } from './grant-url.ts';
 export {
   STAGE_PREFIX,
@@ -16,21 +15,11 @@ export type {
   StageRepair,
 } from './stage-copy.ts';
 export { knowledgeOfPlan } from './knowledge.ts';
-export { redFilesOf } from './swap-evidence.ts';
 export type { KnowledgeFiles } from './knowledge.ts';
-export {
-  DEFAULT_RETRY,
-  flowLimitOf,
-  intakeOf,
-  intervalOf,
-  limitCountOf,
-  limitOf,
-  limitsOf,
-} from './limits.ts';
+export { DEFAULT_RETRY, flowLimitOf, intakeOf, limitCountOf, limitOf, limitsOf } from './limits.ts';
 export type { IntakeLimits, LimitRead } from './limits.ts';
 export {
   ALWAYS_MARKERS,
-  ANSWER_START,
   MARKER_LINES,
   NEVER_POSTED,
   approvedVerdict,
@@ -59,6 +48,7 @@ export type { CapReading, StartLineFields, StartSlot } from './marker-lines.ts';
 export { SLOT_STATES, SLOT_WORD, parseSlotLines, skipsText, slotLine } from './start-slots.ts';
 export type { ParsedSlotLine, SlotLine, SlotState } from './start-slots.ts';
 export {
+  LEASE_CAP_FACTOR,
   claimLine,
   holderOf,
   liveUntilOf,
@@ -69,10 +59,15 @@ export {
   releasedLine,
   sortRef,
   stopOrderOf,
+  traceText,
 } from './markers.ts';
-export type { ClaimMarker, MarkerComment, ParsedMarker, ReleasedMarker } from './markers.ts';
-export { traceText } from './trace-marker.ts';
-export type { TraceMarker } from './trace-marker.ts';
+export type {
+  ClaimMarker,
+  MarkerComment,
+  ParsedMarker,
+  ReleasedMarker,
+  TraceMarker,
+} from './markers.ts';
 export { codeText, docCodesOf, markerLookup, resolveCodes, spanOf } from './doc-codes.ts';
 export type { CodeLookup, CodeTag, DocCode } from './doc-codes.ts';
 export { docLookup, readPackDocs } from './pack-docs.ts';

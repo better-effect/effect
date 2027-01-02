@@ -440,11 +440,11 @@ async function observing() {
   // @ts-expect-error the classifier is required: every failure is typed
   airlock({})((signal: AbortSignal) => dial("db://", { signal }));
 
-  // a library airlock: transient classes are retried by default and stay in the op's failures (DL-54, DL-201)
+  // a library airlock: transient classes are retried by default and removed from the op's failures (DL-16, DL-54)
   class UniqueViolation extends NamedError("UniqueViolation")<{ constraint: string }> {}
   class ConnectionLost extends NamedError("ConnectionLost") { readonly transient = true as const; }
   class PgFailed extends NamedError("PgFailed")<{ code: string | undefined }> {}
-  type PgError = UniqueViolation | ConnectionLost | PgFailed; // the explicit union the airlock module exports
+  type PgError = UniqueViolation | PgFailed; // the explicit union the airlock module exports
   const pg = airlock({
     classify: (thrown: unknown): UniqueViolation | ConnectionLost | PgFailed => {
       const code = (thrown as { code?: string }).code;
@@ -456,7 +456,7 @@ async function observing() {
   });
   const rows = pg((signal) => dial("db://", { signal }));
   expectType<Op<Conn, PgError, {}>>()(rows);
-  // when the retries run out, the last ConnectionLost is a typed failure, so it can be recovered by name (DL-201)
+  // @ts-expect-error ConnectionLost is transient: it is not in the op's failures, so it cannot be recovered by tag
   recover(rows, { ConnectionLost: () => undefined });
   // @ts-expect-error transient takes classes, not instances
   airlock({ classify: (cause) => new ConnectFailed({ cause }), transient: [new ConnectionLost()] });
@@ -468,8 +468,8 @@ async function observing() {
   const policies = { network: { times: 5, base: 200, maxDelay: 5_000 } satisfies AirlockRetry };
   const classifyPg = (cause: unknown): ConnectionLost | PgFailed => (cause ? new ConnectionLost() : new PgFailed({ code: undefined }));
   const tuned = airlock({ classify: classifyPg, transient: [ConnectionLost], retry: policies.network });
-  expectType<Op<Conn, ConnectionLost | PgFailed, {}>>()(tuned((signal) => dial("db://", { signal })));
-  // `retry: false` (what the migration writes): nothing is repeated, and the failure type is the same
+  expectType<Op<Conn, PgFailed, {}>>()(tuned((signal) => dial("db://", { signal })));
+  // `retry: false` (what the migration writes): nothing is repeated, so the class stays in the failures
   const once = airlock({ classify: classifyPg, transient: [ConnectionLost], retry: false });
   expectType<Op<Conn, ConnectionLost | PgFailed, {}>>()(once((signal) => dial("db://", { signal })));
   // @ts-expect-error retry is a policy object or `false`, not `true`

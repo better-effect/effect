@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { field } from './support/banned-words-workspace.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -14,7 +14,7 @@ const TOP_LEVEL_AWAIT = /^(?:export )?(?:const \w+ = )?await\b/m;
 
 async function readManifest(root: string, file: string): Promise<unknown> {
   const full = path.join(root, file);
-  return existsSync(full) ? assertOk(await parseJson(readFileSync(full, 'utf8'), file)) : undefined;
+  return existsSync(full) ? valueOf(await parseJson(readFileSync(full, 'utf8'), file)) : undefined;
 }
 
 function keysOf(value: unknown): readonly string[] {

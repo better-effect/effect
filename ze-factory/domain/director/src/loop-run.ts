@@ -164,6 +164,7 @@ function hurriedEnd(
   log.event({ event: 'end-cut', detail: { limitMs: HURRY_END_MS } });
   return {
     exit: 130,
+    endPosted: false,
     lines: [...runTable(memory.ledger), ...live.map(liveClaimLine)],
   };
 }

@@ -1,7 +1,8 @@
-import { causeOf, op, run } from '@better-effect/core';
+import { causeOf } from '@better-effect/core';
 import { Server } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
+import { attempt } from '../src/airlocks/attempt.ts';
 import { startFakeUpstreams } from '../src/bench/fakes-http.ts';
 
 const NO_TCP_ADDRESS = 'the fake upstream server has no TCP address';
@@ -24,7 +25,7 @@ describe('[bench/fakes-http]', () => {
   it('[FH-02] a server with no TCP address makes the start reject with a TypeError', async () => {
     for (const pretended of [PIPE_PATH, null]) {
       rs.spyOn(Server.prototype, 'address').mockReturnValueOnce(pretended);
-      const started = await run(op('startUpstreams')(async () => startFakeUpstreams(1)));
+      const started = await attempt(async () => startFakeUpstreams(1));
       if (started.kind === 'ok') await started.value[Symbol.asyncDispose]();
       expect(started.kind === 'ok').toBe(false);
       expect(started.kind === 'ok' ? undefined : causeOf(started)).toBeInstanceOf(TypeError);
@@ -42,15 +43,11 @@ describe('[bench/fakes-http]', () => {
       if (isAddressInfo(real)) ports.push(real.port);
       return PIPE_PATH;
     });
-    const started = await run(op('startUpstreams')(async () => startFakeUpstreams(1)));
+    const started = await attempt(async () => startFakeUpstreams(1));
     if (started.kind === 'ok') await started.value[Symbol.asyncDispose]();
     expect(started.kind === 'ok').toBe(false);
     expect(ports).toHaveLength(1);
-    const reached = await run(
-      op('reachUpstream')(async (ctx) =>
-        fetch(`http://127.0.0.1:${String(ports[0])}`, { signal: ctx.signal }),
-      ),
-    );
+    const reached = await attempt(async () => fetch(`http://127.0.0.1:${String(ports[0])}`));
     expect(reached.kind === 'ok').toBe(false);
   });
 });

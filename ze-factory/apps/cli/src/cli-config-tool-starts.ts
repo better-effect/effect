@@ -1,7 +1,8 @@
 import { isArray, isBoolean, isRecord, isString } from '@better-effect/kernel/guards';
 import { DEFAULT_TOOL_WORKER } from '@better-effect/zf-model';
 import type { ToolStartsConfig, ToolWorkerConfig } from '@better-effect/zf-model';
-import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
+import { sectionRecordIn } from './cli-config-section.ts';
+import { wholeIn } from './cli-config-tuning.ts';
 
 const KEY = 'toolStarts';
 const SWITCHES = Object.freeze(['directNx', 'directTargets'] as const);

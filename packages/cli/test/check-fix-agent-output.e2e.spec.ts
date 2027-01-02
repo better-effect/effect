@@ -1,16 +1,23 @@
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { cleanupProjects } from './support/project.ts';
+import { FIXTURE_TSCONFIG, cleanupProjects, makeProject } from './support/project.ts';
 import {
   AGENT_TEST_TIMEOUT_MS,
+  DURATION_SOURCE,
+  IGNORED_OUTPUT,
   lateName,
   lateFiles,
+  commitAll,
   gitProject,
+  head,
+  status,
   pathWith,
   fixBatch,
   scriptedHarness,
   agentHooks,
   runAgent,
   isCheckout,
+  expectNoCheckout,
   agentPrograms,
   expectBytes,
   CONFINEMENT,
@@ -18,6 +25,7 @@ import {
   STRICT_ONLY,
   OUTSIDE_FILE,
   OUTSIDE_SOURCE,
+  AGENT_ARGS,
   drive,
 } from './support/fix-agent-fixtures.ts';
 
@@ -72,4 +80,22 @@ describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_
       ]);
     });
   }
+
+  it('[AG-36] a folder below the root of its repository is refused', async () => {
+    const root = await makeProject({
+      '.gitignore': IGNORED_OUTPUT,
+      'pkg/tsconfig.json': FIXTURE_TSCONFIG,
+      'pkg/src/a.ts': DURATION_SOURCE,
+    });
+    commitAll(root);
+    const base = head(root);
+    const { harness, requests } = scriptedHarness();
+    const outcome = await runAgent(join(root, 'pkg'), AGENT_ARGS, await agentHooks(harness));
+    expect(outcome.lines.join('\n')).toMatch(
+      /check --fix: the agent step runs from the root of the git repository, not from pkg\/?; run it there and name the files/,
+    );
+    expect([outcome.exitCode, requests, head(root), status(root)]).toStrictEqual([2, [], base, '']);
+    await expectBytes(root, { 'pkg/src/a.ts': DURATION_SOURCE });
+    expectNoCheckout(root);
+  });
 });

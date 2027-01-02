@@ -1,5 +1,4 @@
 import ts from 'typescript';
-import { isObjectType, unaliasedSymbol } from '@better-effect/tools-io/typescript-source';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { PublicEntryExport } from '../lint-api-symbols.ts';
@@ -114,6 +113,10 @@ function secondNames(group: Group): readonly Draft[] {
   return others.map((name) => ({ item: firstNamed(group, name), message }));
 }
 
+function resolved(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol {
+  return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol);
+}
+
 function referenceOf(declaration: ts.Declaration): ts.Node | undefined {
   if (ts.isVariableDeclaration(declaration)) {
     const { initializer } = declaration;
@@ -137,7 +140,7 @@ function aliasTarget(api: PublicApi, group: Group): ts.Symbol | undefined {
   if (reference === undefined) return undefined;
   const checker = api.program.getTypeChecker();
   const found = checker.getSymbolAtLocation(reference);
-  return found === undefined ? undefined : unaliasedSymbol(checker, found);
+  return found === undefined ? undefined : resolved(checker, found);
 }
 
 function aliasDraft(
@@ -149,6 +152,10 @@ function aliasDraft(
   const isOther = target !== undefined && target !== group.symbol && target.getName() !== STUB_NAME;
   const kept = isOther ? byName.get(target) : undefined;
   return kept === undefined ? [] : [{ item: group.first, message: aliasMessage(kept.first) }];
+}
+
+function isObjectType(type: ts.Type): type is ts.ObjectType {
+  return (type.flags & ts.TypeFlags.Object) !== 0;
 }
 
 function isPlainDeclaration(declaration: ts.Declaration): boolean {
@@ -276,39 +283,8 @@ function byPlace(first: ApiFinding, second: ApiFinding): number {
   return byLine === 0 ? compareText(first.name, second.name) : byLine;
 }
 
-function siteOf(item: PublicExport): string {
-  return JSON.stringify([item.entry.packageName, item.file, item.line, item.name]);
-}
-
-function conflictsWith(item: PublicExport, other: PublicExport): boolean {
-  if (item.entry.packageName === other.entry.packageName) return false;
-  return item.symbol !== other.symbol || (item.symbol.declarations?.length ?? 0) === 0;
-}
-
-function nameConflicts(items: readonly PublicExport[]): readonly Draft[] {
-  const reported = new Map<string, Draft>();
-  for (const bucket of Map.groupBy(items, ({ name }) => name).values()) {
-    if (bucket.length < 2) continue;
-    for (const item of bucket) {
-      const site = siteOf(item);
-      if (reported.has(site)) continue;
-      const others = bucket.filter((other) => conflictsWith(item, other));
-      if (others.length === 0) continue;
-      const names = new Set(others.map(({ entry }) => entry.packageName));
-      const peers = [...names].toSorted(compareText).join(', ');
-      const label = `\`${item.name}\``;
-      const message = `The exports of ${label} from ${item.entry.packageName} and ${peers} do not resolve to one declaration (PC-061). Remove the duplicate export of ${label}.`;
-      reported.set(site, { item, message });
-    }
-  }
-  return [...reported.values()];
-}
-
 function check(api: PublicApi): readonly ApiFinding[] {
-  const items = publicExports(api);
-  const collisions = nameConflicts(items);
-  const sites = new Set(collisions.map(({ item }) => siteOf(item)));
-  const groups = groupsOf(items);
+  const groups = groupsOf(publicExports(api));
   const byName = new Map(groups.map((group) => [group.symbol, group]));
   const named = groups.flatMap(secondNames);
   const namedSymbols = new Set(named.map(({ item }) => item.symbol));
@@ -319,10 +295,7 @@ function check(api: PublicApi): readonly ApiFinding[] {
   const candidates = groups.filter(
     (group) => !reported.has(group.symbol) && isShapeCandidate(api, group.first),
   );
-  const remaining = [...named, ...aliased, ...shapeDrafts(api, candidates)].filter(
-    ({ item }) => !sites.has(siteOf(item)),
-  );
-  return [...collisions, ...remaining].map(toFinding).toSorted(byPlace);
+  return [...named, ...aliased, ...shapeDrafts(api, candidates)].map(toFinding).toSorted(byPlace);
 }
 
 export const noDuplicateConcept: ApiRule = { id: NO_DUPLICATE_CONCEPT_RULE, check };

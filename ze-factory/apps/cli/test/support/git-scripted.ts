@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -5,8 +6,15 @@ import { HARDENED_WORDS } from '@better-effect/zf-git';
 import type { ExecInput } from '@better-effect/zf-ports';
 import { scriptedExec } from '@better-effect/zf-testkit';
 import type { ScriptedExec, ScriptedHooks } from '@better-effect/zf-testkit';
-import { sh } from './git-fixture.ts';
 
+const IDENTITY = Object.freeze({
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
 const COMMON_ARGS = Object.freeze(['rev-parse', '--path-format=absolute', '--git-common-dir']);
 const ADMIN_ARGS = Object.freeze(['rev-parse', '--path-format=absolute', '--absolute-git-dir']);
 
@@ -24,17 +32,26 @@ export interface ScriptedLab {
   readonly drop: () => void;
 }
 
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, ...IDENTITY },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
+
 export function scriptedLab(): ScriptedLab {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-scripted-')));
   const main = path.join(root, 'main');
-  sh(root, 'init', '-q', '-b', 'main', main);
+  git(root, 'init', '-q', '-b', 'main', main);
   writeFileSync(path.join(main, 'file.txt'), 'one\n');
-  sh(main, 'add', 'file.txt');
-  sh(main, 'commit', '-q', '-m', 'first');
+  git(main, 'add', 'file.txt');
+  git(main, 'commit', '-q', '-m', 'first');
   const wt = path.join(root, 'wt');
-  sh(main, 'worktree', 'add', '-q', '--detach', wt, 'HEAD');
+  git(main, 'worktree', 'add', '-q', '--detach', wt, 'HEAD');
   const common = path.join(main, '.git');
-  const admin = sh(wt, 'rev-parse', '--absolute-git-dir');
+  const admin = git(wt, 'rev-parse', '--absolute-git-dir');
   const pinOf = (folder: string): readonly string[] =>
     folder === main
       ? [`--git-dir=${common}`, `--work-tree=${main}`]

@@ -6,9 +6,7 @@ import type { ResultEffect } from '@better-effect/zf-model';
 import { ledgerOf } from '@better-effect/zf-state';
 import { ownerOf } from '../src/effect-own.ts';
 import { parseMarker } from '@better-effect/zf-process-rules';
-import { retryLine } from '../src/effect-retry.ts';
-import { runEffects } from '../src/effects.ts';
-import { readLedger } from '../src/ledger-safe.ts';
+import { readLedger, retryLine, runEffects } from '../src/effects.ts';
 import {
   BUDGETS,
   CLAIM_ID,
@@ -82,7 +80,7 @@ function foreign(id: number, body: string, at: string): ReturnType<typeof claimC
   return { ...claimComment(id), author: 'someone', createdAt: at, updatedAt: at, body };
 }
 
-describe('the effects of a result', () => {
+describe('effects: unit tests generated from this BDD description: Given the effects of a result and the item on the tracker, When runEffects does them, Then each runs at most once, in order, with its ownership checked, its ledger lines written and its failures sorted by class', () => {
   it('[EFX-01] does the comment and the swap in order with the body file', async () => {
     const bench = seedBench(planSeed());
     const end = await runBench(bench, { [BODY]: PLAN_READY });

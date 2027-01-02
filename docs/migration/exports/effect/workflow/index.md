@@ -50,7 +50,7 @@ A durable-execution engine as a subfolder of a utility library. Durable executio
 
 Recipe (Temporal shown; the shape is the same on the other platforms). The activity file is the only place where ops meet the platform:
 
-```ts reference
+```ts
 // activities.ts
 import { ApplicationFailure, cancellationSignal } from '@temporalio/activity';
 import { run } from '@better-effect/core';
@@ -75,7 +75,7 @@ export const makeActivities = (deps: Deps) => {
 };
 ```
 
-```ts reference
+```ts
 // workflows.ts: deterministic orchestration only, no ops and no I/O in here
 import { ApplicationFailure, CancellationScope, condition, defineSignal, proxyActivities, setHandler } from '@temporalio/workflow';
 import type { makeActivities } from './activities.ts';
@@ -102,7 +102,7 @@ export async function order(input: OrderInput): Promise<string> {
 }
 ```
 
-```ts reference
+```ts
 // main.ts
 import { Worker } from '@temporalio/worker';
 import { makeActivities } from './activities.ts';
@@ -121,7 +121,7 @@ await worker.run();
 
 - Package fate: out of scope (see above). This closes the note left in C15 `ClusterWorkflowEngine`: G2 §5.1 lists no workflow recipe, the working answer is a recipe, and the recipe question is recorded as Q-C31-01 for the user (package-or-recipe is a user-owned decision).
 - Why not rebuild it: upstream's default engine is in-memory, and the durable one is the cluster-backed engine (C15), which needs the cluster runtime, its SQL message store and shard management. Without those three floors there is nothing durable left to ship.
-- What does carry over, by package: step bodies → `Op` (`@better-effect/core`); in-process retry, backoff and timeouts → `@better-effect/schedule`; in-process compensation → `settle` (CC-01, PT-22 Saga with compensation); cancellation → the platform's `AbortSignal` passed as the op's `signal` (CC-02); spans → `traced('chargeCard', op)` from `@better-effect/opentelemetry` inside the activity, plus the platform's own OpenTelemetry interceptors (C24: stock OTel SDK); tests of the steps → `@better-effect/test` (`fakeDeps`, `fakeClock`).
+- What does carry over, by package: step bodies → `Op` (`@better-effect/core`); in-process retry, backoff and timeouts → `@better-effect/schedule`; in-process compensation → `settle` (CC-01, PT-22 Saga with compensation); cancellation → the platform's `AbortSignal` passed as the op's `signal` (CC-02); spans → `traced('name', op)` from `@better-effect/opentelemetry` inside the activity, plus the platform's own OpenTelemetry interceptors (C24: stock OTel SDK); tests of the steps → `@better-effect/test` (`fakeDeps`, `fakeClock`).
 - Validator snippets use valibot spelling (`v.`); any Standard Schema validator works.
 - Snippets for third-party SDKs were checked against the type declarations of the listed versions (identifiers and option names), not compiled as a whole; compile them at reconciliation.
 - Target docs: a new page "Durable workflows: bring a durable-execution platform" (same naming as the other out-of-scope areas, C13/C14), with sections named after the upstream concepts: "Activities (upstream `Activity`)", "Durable timers (upstream `DurableClock`)", "Signals and external completion (upstream `DurableDeferred`)", "Queued steps (upstream `DurableQueue`)", "Compensation (upstream `Workflow.withCompensation`)", "Exposing workflows over HTTP or RPC (upstream `WorkflowProxy`)".

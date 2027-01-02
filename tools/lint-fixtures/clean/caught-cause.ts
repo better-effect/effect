@@ -1,13 +1,16 @@
-import { panic, settleSync } from '@better-effect/core';
+import { panic } from '@better-effect/core';
 
 export const parseWithCause = (text: string): unknown => {
-  const parsed = settleSync((): unknown => JSON.parse(text));
-  return parsed.kind === 'ok'
-    ? parsed.value
-    : panic(new TypeError('invalid json', { cause: parsed.defect }));
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    return panic(new TypeError('invalid json', { cause: error }));
+  }
 };
 
-export const settled: Promise<number> = Promise.resolve(1);
+export const settled = new Promise<number>((resolve) => {
+  resolve(1);
+});
 
 export const counted = (): number => {
   let sum = 0;

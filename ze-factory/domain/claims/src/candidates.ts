@@ -9,7 +9,7 @@ import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlots } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { seatRoomOf } from './seat-room.ts';
-import { readFlowState } from './plans-in-work.ts';
+import { flowStateOf } from './flow-cap.ts';
 import { noteDecideGap } from './decide-gap.ts';
 import { noteStall, watchRuns } from './flow-stall.ts';
 import { noteOwnerWaits } from './owner-waits.ts';
@@ -293,15 +293,11 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
         ? await ctx.use(stepped(input, 'claim:stages', restoreMissingStages(ports, found)))
         : found;
     if (input.first === undefined) noteDecideGap(ports, board, input.now);
-    const { details } = outcome.read;
-    const flow = await ctx.use(
-      readFlowState({ board, details, config: ports.flow, width: ports.warmWidth }),
-    );
     const shared: Shared = {
       now: input.now,
       board,
-      flow,
-      details,
+      flow: flowStateOf(board, ports.flow),
+      details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
       reads: tickReads(),

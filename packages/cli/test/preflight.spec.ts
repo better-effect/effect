@@ -15,11 +15,11 @@ async function gitDown(): Promise<never> {
   return await Promise.reject(new GitDown({ message: 'git is down' }));
 }
 
-function project(packageJSON: Readonly<Record<string, unknown>>): ProjectInfo {
+function project(packageJson: Readonly<Record<string, unknown>>): ProjectInfo {
   return {
     cwd: CWD,
     tsconfig: 'tsconfig.json',
-    packageJSON,
+    packageJson,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',
@@ -36,7 +36,7 @@ function world(lockfile: boolean, manifest: boolean = true): FakeWorld {
 }
 
 describe('[preflight]', () => {
-  it('[CLPF-4477-1] [regression] a clean tree, a lockfile and a matching Node pass', async () => {
+  it('[preflight] a clean tree, a lockfile and a matching Node pass', async () => {
     const w = world(true);
     const result = await valueOfOp(
       preflight(project({ engines: { node: '>=20' } }), w.ports, {
@@ -50,7 +50,7 @@ describe('[preflight]', () => {
     expect(result.node.mismatch).toBe(false);
   });
 
-  it('[CLPF-4477-2] [regression] a dirty git tree is refused', async () => {
+  it('[preflight] a dirty git tree is refused', async () => {
     const w = world(true);
     w.git.clean = false;
     const result = await valueOfOp(preflight(project({}), w.ports, { nodeVersion: 'v24.0.0' }));
@@ -59,7 +59,7 @@ describe('[preflight]', () => {
     expect(result.problems.join('\n')).toMatch(/clean/i);
   });
 
-  it('[CLPF-4477-3] [regression] a missing lockfile is refused', async () => {
+  it('[preflight] a missing lockfile is refused', async () => {
     const result = await valueOfOp(
       preflight(project({}), world(false).ports, { nodeVersion: 'v24.0.0' }),
     );
@@ -67,7 +67,7 @@ describe('[preflight]', () => {
     expect(result.problems.join('\n')).toMatch(/lockfile/i);
   });
 
-  it('[CLPF-4477-4] [regression] a Node outside engines.node is refused', async () => {
+  it('[preflight] a Node outside engines.node is refused', async () => {
     const result = await valueOfOp(
       preflight(project({ engines: { node: '>=24' } }), world(true).ports, {
         nodeVersion: 'v22.1.0',
@@ -81,7 +81,7 @@ describe('[preflight]', () => {
     expect(text).toContain('22.1.0');
   });
 
-  it('[CLPF-4477-5] [regression] the Node refusal tells the user to use a matching Node and names no flag', async () => {
+  it('[preflight] the Node refusal tells the user to use a matching Node and names no flag', async () => {
     const result = await valueOfOp(
       preflight(project({ engines: { node: '>=24' } }), world(true).ports, {
         nodeVersion: 'v22.1.0',
@@ -92,7 +92,7 @@ describe('[preflight]', () => {
     expect(text).not.toContain('--allow-node-mismatch');
   });
 
-  it('[CLPF-4477-6] [regression] allowNodeMismatch records the mismatch instead', async () => {
+  it('[preflight] allowNodeMismatch records the mismatch instead', async () => {
     const result = await valueOfOp(
       preflight(project({ engines: { node: '>=24' } }), world(true).ports, {
         nodeVersion: 'v22.1.0',
@@ -109,7 +109,7 @@ describe('[preflight]', () => {
     });
   });
 
-  it('[CLPF-4477-7] [regression] no engines field means any Node is fine', async () => {
+  it('[preflight] no engines field means any Node is fine', async () => {
     const result = await valueOfOp(
       preflight(project({}), world(true).ports, { nodeVersion: 'v18.0.0' }),
     );
@@ -118,7 +118,7 @@ describe('[preflight]', () => {
     expect(result.node.mismatch).toBe(false);
   });
 
-  it('[CLPF-4477-8] [regression] every problem is listed, not just the first', async () => {
+  it('[preflight] every problem is listed, not just the first', async () => {
     const w = world(false);
     w.git.clean = false;
     const result = await valueOfOp(
@@ -129,14 +129,14 @@ describe('[preflight]', () => {
     expect(result.problems).toHaveLength(3);
   });
 
-  it('[CLPF-4477-9] [regression] nothing is written and no process is started', async () => {
+  it('[preflight] nothing is written and no process is started', async () => {
     const w = world(true);
     await valueOfOp(preflight(project({}), w.ports, { nodeVersion: 'v24.0.0' }));
     expect(w.writes).toStrictEqual([]);
     expect(w.execCalls).toStrictEqual([]);
   });
 
-  it('[CLPF-4477-10] [regression] an unreadable package.json is a refusal, not a crash', async () => {
+  it('[preflight] an unreadable package.json is a refusal, not a crash', async () => {
     const result = await valueOfOp(
       preflight(project({}), world(true, false).ports, {
         nodeVersion: 'v24.0.0',
@@ -146,7 +146,7 @@ describe('[preflight]', () => {
     expect(result.problems.join('\n')).toContain('package.json');
   });
 
-  it('[CLPF-4477-11] [regression] without a given version the refusal names the running Node', async () => {
+  it('[PF-10] [regression] without a given version the refusal names the running Node', async () => {
     const result = await valueOfOp(
       preflight(project({ engines: { node: '>=999' } }), world(true).ports),
     );
@@ -156,7 +156,7 @@ describe('[preflight]', () => {
     );
   });
 
-  it('[CLPF-4477-12] [regression] a git that cannot tell the tree state counts as dirty', async () => {
+  it('[PF-11] [regression] a git that cannot tell the tree state counts as dirty', async () => {
     const w = world(true);
     const ports = { ...w.ports, git: { ...w.ports.git, isClean: gitDown } };
     const result = await valueOfOp(preflight(project({}), ports, { nodeVersion: 'v24.0.0' }));
@@ -165,7 +165,7 @@ describe('[preflight]', () => {
     expect(result.problems.join('\n')).toMatch(/clean/i);
   });
 
-  it('[CLPF-4477-13] [regression] a git with no head sha leaves the sha empty and the tree clean', async () => {
+  it('[PF-12] [regression] a git with no head sha leaves the sha empty and the tree clean', async () => {
     const w = world(true);
     const ports = { ...w.ports, git: { ...w.ports.git, headSha: gitDown } };
     const result = await valueOfOp(preflight(project({}), ports, { nodeVersion: 'v24.0.0' }));

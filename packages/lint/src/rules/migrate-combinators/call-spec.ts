@@ -32,10 +32,6 @@ function scopedParts(
   return scopedAt(both, site, hoisted) === undefined ? undefined : parts;
 }
 
-/**
- * Infers error and dependency type expressions for a call during migration.
- * @see https://better-effect.dev/api/lint/callSpecOf
- */
 export function callSpecOf(
   node: NodeRecord,
   coreOf: CoreCallee,

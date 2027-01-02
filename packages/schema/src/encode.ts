@@ -1,6 +1,7 @@
 import { op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { encodedByCodec, encodedByZod } from './airlocks/guard.ts';
+import { guarded } from './airlocks/guard.ts';
+import { encodedByZod } from './airlocks/zod.ts';
 import { assertStandard, parseError } from './internal.ts';
 import { NO_ENCODE_MESSAGE } from './messages.ts';
 import type { ParseError } from './parse-error.ts';
@@ -73,7 +74,7 @@ export function encode<S extends StandardSchema>(
   return (value) =>
     op<{ errors: ParseError }>('encode')(async (ctx) => {
       if (own !== undefined) {
-        return await ctx.use(encodedByCodec(own, value));
+        return await ctx.use(guarded(() => own(value)));
       }
       const done = await ctx.use(encodedByZod(schema, value));
       if ('issues' in done) {

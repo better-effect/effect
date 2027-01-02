@@ -1,18 +1,20 @@
 import { causeOf, ok, op, panic, scope, settle } from '@better-effect/kernel';
-import { endWith, invoke, isAborted } from '@better-effect/kernel/internal';
-import type { ObservedEnding } from '@better-effect/kernel/internal';
+import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
+import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AnyOp,
   DepsOfAll,
   ErrorOf,
   Op,
+  OpResult,
   Result,
   RunContext,
   RunnableOp,
+  Scope,
+  SpawnOptions,
+  Task,
   ValueOf,
 } from '@better-effect/kernel';
-import { lostOf, racerPool } from './racer-pool.ts';
-import type { Racer, Racers, Verdict } from './racer-pool.ts';
 
 export const EMPTY_RACE_MESSAGE = 'race and any need at least one op';
 
@@ -21,6 +23,9 @@ export const START_SETTLE_TURNS = 8;
 export const DEFAULT_START_LAZILY = false;
 
 type Mode = 'race' | 'any';
+type Racers = Scope<never, unknown>;
+type Racer = Task<Result<unknown, unknown>, never>;
+type Verdict = OpResult<unknown, unknown>;
 
 async function settleTurns(): Promise<void> {
   for (let turn = 0; turn < START_SETTLE_TURNS; turn += 1) {
@@ -30,6 +35,10 @@ async function settleTurns(): Promise<void> {
 
 function isList(input: Iterable<RunnableOp>): input is readonly RunnableOp[] {
   return Array.isArray(input);
+}
+
+function lostOf(settled: Result<unknown, unknown>): readonly unknown[] {
+  return settled.kind === 'ok' ? [] : (settled.errors ?? []);
 }
 
 function failureFirst(endings: readonly ObservedEnding[]): readonly ObservedEnding[] {
@@ -47,8 +56,9 @@ function newRace(
   caller: AbortSignal | undefined,
 ): (racers: Racers) => Promise<Verdict> {
   const endings: ObservedEnding[] = [];
-  const pool = racerPool(ctx, caller, endings);
-  const { live, watchers } = pool;
+  const live = new Set<Racer>();
+  const watchers: Promise<void>[] = [];
+  const options: SpawnOptions = caller === undefined ? {} : { signal: caller };
   let winner: { readonly value: unknown } | undefined;
   let ownReason: { readonly value: unknown } | undefined;
   let decided = false;
@@ -63,10 +73,16 @@ function newRace(
       racer.abort(reason);
     }
   };
+  const record = (kind: EndingKind, value: unknown, errors: readonly unknown[]): void => {
+    if (errors.length > 0) {
+      reportEnding(ctx, { kind, value, errors });
+    }
+    endings.push({ kind, value });
+  };
   const onThrown = (thrown: unknown, errors: readonly unknown[]): void => {
     if (isAborted(caller) && Object.is(caller?.reason, thrown)) {
       if (!decided) {
-        pool.record('aborted', thrown, errors);
+        record('aborted', thrown, errors);
         decide();
       }
       return;
@@ -74,7 +90,7 @@ function newRace(
     if (ownReason !== undefined && Object.is(ownReason.value, thrown)) {
       return;
     }
-    pool.record('defect', thrown, errors);
+    record('defect', thrown, errors);
     decide();
   };
   const onEnded = (settled: Result<unknown, unknown>): void => {
@@ -90,7 +106,7 @@ function newRace(
       decide();
       return;
     }
-    pool.record('failure', settled.error, lostOf(settled));
+    record('failure', settled.error, lostOf(settled));
     if (mode === 'race') {
       decide();
     }
@@ -105,7 +121,9 @@ function newRace(
       return false;
     }
     started += 1;
-    watchers.push(watch(pool.spawn(racers, target)));
+    const racer = racers.spawn(settle(target), options);
+    live.add(racer);
+    watchers.push(watch(racer));
     return true;
   };
   const pull = async (
@@ -118,7 +136,7 @@ function newRace(
     );
     const settled = pulled.kind === 'ok' ? pulled.value : pulled;
     if (settled.kind !== 'ok') {
-      pool.record('defect', causeOf(settled), lostOf(settled));
+      record('defect', causeOf(settled), lostOf(settled));
       decide();
       return undefined;
     }
@@ -185,11 +203,13 @@ async function runRace(
     deps,
     inner,
   );
-  if (outcome.kind !== 'ok') return outcome;
-  return outcome.value;
+  return outcome.kind === 'ok' ? outcome.value : outcome;
 }
 
-/** The `startLazily` option (default: `false`) controls when `race` starts work. @see https://better-effect.dev/api/core/RaceOptions */
+/**
+ * Options of `race`.
+ * @see https://better-effect.dev/api/core/RaceOptions
+ */
 export interface RaceOptions {
   readonly startLazily?: boolean;
 }

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,13 +13,30 @@ import type { Exec, GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { trackerPort } from '@better-effect/zf-tracker-github';
 import { claimRefsWiring } from '../src/claim-refs-wiring.ts';
 import { trackerInputOf } from '../src/main-wiring.ts';
-import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 
 const CASE_MS = 180_000;
 const REPOSITORY = 'octo/repo';
 const CLAIM = 'claim/red-7';
 const FULL = `refs/heads/${CLAIM}`;
 const ZERO = '0'.repeat(40);
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
+
+function sh(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
 
 interface Machine {
   readonly port: TrackerPort;
@@ -51,17 +68,11 @@ function apiOver(remote: string, gh: (readonly string[])[]): Exec {
       ? (/git\/(refs\/heads\/\S+)$/u.exec(args.join(' '))?.[1] ?? '')
       : field('ref');
     const change = isDelete ? ['-d', ref] : [ref, field('sha'), ZERO];
-    const there = spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], {
-      cwd: remote,
-      env: GIT_ENVIRONMENT,
-    });
+    const there = spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], { cwd: remote });
     if (isDelete && there.status !== 0) {
       return async () => Promise.resolve(ok(refused('Reference does not exist')));
     }
-    const done = spawnSync('git', ['update-ref', ...change], {
-      cwd: remote,
-      env: GIT_ENVIRONMENT,
-    });
+    const done = spawnSync('git', ['update-ref', ...change], { cwd: remote, env: ENVIRONMENT });
     const answer =
       done.status === 0
         ? { code: 0, stdout: '{}', stderr: '' }
@@ -90,7 +101,6 @@ function build(root: string): World {
       spawnSync('git', ['rev-parse', '--verify', '--quiet', FULL], {
         cwd: remote,
         encoding: 'utf8',
-        env: GIT_ENVIRONMENT,
       }).stdout.trim(),
     machine: (name, claims, url = remote) => {
       const clone = path.join(root, name);
@@ -99,8 +109,8 @@ function build(root: string): World {
       const gh: Machine['gh'] = [];
       const git = gitPort({
         mainClone: clone,
-        exec: execOf(GIT_ENVIRONMENT),
-        env: GIT_ENVIRONMENT,
+        exec: execOf(ENVIRONMENT),
+        env: ENVIRONMENT,
         network: { kind: 'url', url },
       });
       const wiring = claimRefsWiring({
@@ -264,10 +274,10 @@ describe('claim refs wiring: unit tests generated from this BDD description: Giv
         claims: undefined,
         github,
         repository: REPOSITORY,
-        git: gitPort({ mainClone: root, exec: execOf(GIT_ENVIRONMENT), env: GIT_ENVIRONMENT }),
+        git: gitPort({ mainClone: root, exec: execOf(ENVIRONMENT), env: ENVIRONMENT }),
         log: { event: () => undefined },
       });
-      const parts = { home: root, exec: execOf(GIT_ENVIRONMENT), ...wiring.tracker };
+      const parts = { home: root, exec: execOf(ENVIRONMENT), ...wiring.tracker };
       return trackerInputOf(parts, REPOSITORY, []);
     };
     expect(inputOf({ questionScan: 'created' })).toMatchObject({

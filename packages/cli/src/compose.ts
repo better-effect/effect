@@ -72,7 +72,7 @@ function normalizeEntry(path: string): string | undefined {
 }
 
 export function findEntries(project: ProjectInfo): readonly EntryPoint[] {
-  const pkg = project.packageJSON;
+  const pkg = project.packageJson;
   const bin = pkg['bin'];
   const named: Record<EntryPoint['origins'][number], readonly string[]> = {
     main: typeof pkg['main'] === 'string' ? [pkg['main']] : [],
@@ -146,11 +146,11 @@ const composeEntry = (
   project: ProjectInfo,
   ports: Ports,
   program: Program,
-  item: { readonly entry: string; readonly absolute: string; readonly isKept: boolean },
+  item: { readonly entry: string; readonly absolute: string },
   acc: ComposeAccumulator,
 ) =>
   op('composeEntry')(async (ctx): Promise<void> => {
-    const { entry, absolute, isKept } = item;
+    const { entry, absolute } = item;
     const analysis = analyseEntry(program, absolute);
     const kind = entryKind(analysis);
     const blocked = unusable(analysis);
@@ -160,7 +160,7 @@ const composeEntry = (
       return;
     }
     acc.entries.push({ entry, kind, factories: analysis.graph.factories.length });
-    if (isKept || isComposed(analysis)) return;
+    if (isComposed(analysis)) return;
     const outcome = rewriteEntry(project, entry, analysis, kind === 'lambda');
     if (outcome.kind === 'unchanged') {
       if (outcome.reason !== undefined) {
@@ -175,16 +175,12 @@ const composeEntry = (
     acc.changedFiles.push(toRelative(project.cwd, absolute));
   });
 
-export const compose = (
-  project: ProjectInfo,
-  ports: Ports,
-  policiesFile?: string,
-): Op<ComposeResult> =>
+export const compose = (project: ProjectInfo, ports: Ports): Op<ComposeResult> =>
   op('compose')(async (ctx): Promise<ComposeResult> => {
-    const found = findEntries(project).map(({ file }) => {
-      const absolute = join(project.cwd, file);
-      return { entry: file, absolute, isKept: toRelative(project.cwd, absolute) === policiesFile };
-    });
+    const found = findEntries(project).map((entry) => ({
+      entry: entry.file,
+      absolute: join(project.cwd, entry.file),
+    }));
     const present: typeof found = [];
     for (const item of found) if (await ports.fs.exists(item.absolute)) present.push(item);
     const program = projectProgram(

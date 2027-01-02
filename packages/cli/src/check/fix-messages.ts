@@ -1,4 +1,4 @@
-import { checkFixMessages } from '@better-effect/lint/internal';
+import { checkFixMessages } from '@better-effect/lint';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import { loadDefaultPlugin } from '../codemod.ts';
 import type { CheckFinding } from '../types.ts';

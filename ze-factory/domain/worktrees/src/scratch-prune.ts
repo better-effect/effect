@@ -8,7 +8,6 @@ import type { Candidate, LeftoverScope, PruneInput } from './leftover.ts';
 import { operationReason } from './operation.ts';
 import { saveThenRemoveScratch } from './scratch-save.ts';
 import type { PatchSink } from './scratch-save.ts';
-import { boundedTidy } from './tidy-bound.ts';
 import { noteTidy } from './tidy-note.ts';
 import type { TidyOutcome } from './tidy-note.ts';
 import { SCRATCH_SUBFOLDER } from './worktree-plan.ts';
@@ -176,8 +175,7 @@ export function pruneScratches(
       if (entry.branch !== undefined || input.keep.has(entry.path)) continue;
       if (issueOfScratch(nameOf(entry.path)) === undefined || !inScratchPlace(input, entry.path))
         continue;
-      const one = pruneScratch(git, scope, input, entry);
-      const end = await ctx.use(boundedTidy(scope, entry.path, input.bound, one));
+      const end = await ctx.use(pruneScratch(git, scope, input, entry));
       if (end?.kind === 'kept') {
         noteTidy(scope, { path: end.path, outcome: end.outcome, why: end.reason });
       }

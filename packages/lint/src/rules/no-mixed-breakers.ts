@@ -1,6 +1,7 @@
 import { EVERY_EXPORT, mixedSourcesRule } from '../kit/mixed-sources.ts';
 import type { KnownSource } from '../kit/mixed-sources.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 
 const RULE_NAME = 'no-mixed-breakers';
 
@@ -29,4 +30,6 @@ export function mixedBreakersRule(): YagniRule {
   });
 }
 
-export const noMixedBreakersRule: YagniRule = Object.freeze(mixedBreakersRule());
+export const noMixedBreakersRule: YagniRule = Object.freeze(
+  withEslintCreate(RULE_NAME, mixedBreakersRule()),
+);

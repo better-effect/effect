@@ -1,5 +1,4 @@
-import { EventEmitter, getEventListeners } from 'node:events';
-import { cancellation } from '@better-effect/kernel/internal';
+import { EventEmitter } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import {
   FORCE_AFTER,
@@ -33,10 +32,9 @@ describe('signals: unit tests generated from this BDD description: Given the lis
     const target = new EventEmitter();
     const port = listenSignals(target);
     let arrived = false;
-    const waiting = (async () => {
-      await port.arrival();
+    const waiting = port.arrival().then(() => {
       arrived = true;
-    })();
+    });
     await Promise.resolve();
     expect(arrived).toBe(false);
     target.emit('SIGTERM');
@@ -132,10 +130,9 @@ describe('signals: unit tests generated from this BDD description: Given the lis
       },
     });
     let arrived = false;
-    const waiting = (async () => {
-      await port.arrival();
+    const waiting = port.arrival().then(() => {
       arrived = true;
-    })();
+    });
     for (let count = 0; count < 5; count += 1) target.emit('SIGHUP');
     await Promise.resolve();
     expect(arrived).toBe(false);
@@ -154,72 +151,54 @@ describe('signals: unit tests generated from this BDD description: Given the lis
     expect(target.listenerCount('SIGHUP')).toBe(0);
   });
 
-  it('[ADSG-30] SIGINT latches stop and SIGTERM separately latches forwarding intent (valid)', async () => {
+  it('[ADSG-30] the supervisor counts SIGINT and does not forward it, counts SIGTERM and forwards it once, and a person stop is set (valid)', () => {
     const target = new EventEmitter();
-    const port = listenSupervisorSignals(target);
-    const { signal } = cancellation();
     let termed = 0;
-    const waiting = (async () => {
-      await port.termination(signal);
+    const port = listenSupervisorSignals(target, () => {
       termed += 1;
-    })();
+    });
     expect(port.personStopped()).toBe(false);
     target.emit('SIGINT');
-    await port.arrival(signal);
     expect(port.personStopped()).toBe(true);
     expect(termed).toBe(0);
     target.emit('SIGTERM');
     target.emit('SIGTERM');
-    await waiting;
-    await port.termination(signal);
     expect(termed).toBe(1);
     expect(port.counts()).toStrictEqual({ sigint: 1, sigterm: 2 });
-    expect(getEventListeners(signal, 'abort')).toHaveLength(0);
-    port.close();
   });
 
-  it('[ADSG-31] the supervisor ignores SIGHUP without waking a waiter (invalid)', async () => {
+  it('[ADSG-31] the supervisor ignores SIGHUP: nothing is counted and nothing is forwarded (invalid)', () => {
     const target = new EventEmitter();
-    const port = listenSupervisorSignals(target);
-    const { signal } = cancellation();
-    const waiting = port.arrival(signal);
+    let termed = 0;
+    const port = listenSupervisorSignals(target, () => {
+      termed += 1;
+    });
     target.emit('SIGHUP');
     expect(port.personStopped()).toBe(false);
     expect(port.counts()).toStrictEqual({ sigint: 0, sigterm: 0 });
-    expect(getEventListeners(signal, 'abort')).toHaveLength(1);
-    port.close();
-    await waiting;
+    expect(termed).toBe(0);
+    expect(target.listenerCount('SIGHUP')).toBe(1);
   });
 
   it('[ADSG-32] arrival resolves at the next signal, close wakes a waiter and removes every listener (exceptional)', async () => {
     const target = new EventEmitter();
-    const port = listenSupervisorSignals(target);
-    const { signal } = cancellation();
-    const first = port.arrival(signal);
-    const second = port.termination(signal);
-    expect(getEventListeners(signal, 'abort')).toHaveLength(2);
+    const port = listenSupervisorSignals(target, () => undefined);
+    let arrived = 0;
+    const first = port.arrival().then(() => {
+      arrived += 1;
+    });
+    await Promise.resolve();
+    expect(arrived).toBe(0);
     target.emit('SIGINT');
     await first;
-    expect(getEventListeners(signal, 'abort')).toHaveLength(1);
+    const second = port.arrival().then(() => {
+      arrived += 1;
+    });
     port.close();
     await second;
-    expect(getEventListeners(signal, 'abort')).toHaveLength(0);
-    expect(target.eventNames()).toStrictEqual([]);
-  });
-
-  it('[ADSG-33] abandoned waits unsubscribe across retries and after cancellation (exceptional)', async () => {
-    const target = new EventEmitter();
-    const port = listenSupervisorSignals(target);
-    for (let i = 0; i < 50; i += 1) {
-      const controller = cancellation();
-      const waiting = port.arrival(controller.signal);
-      controller.abort();
-      await waiting;
-      await port.termination(controller.signal);
-      expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
-    }
-    expect(target.listenerCount('SIGTERM')).toBe(1);
-    expect(port.personStopped()).toBe(false);
-    port.close();
+    expect(arrived).toBe(2);
+    expect(target.listenerCount('SIGINT')).toBe(0);
+    expect(target.listenerCount('SIGTERM')).toBe(0);
+    expect(target.listenerCount('SIGHUP')).toBe(0);
   });
 });

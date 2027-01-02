@@ -48,7 +48,6 @@ Rules of the migrate-from-effect preset:
 - no-effect-data-shape
 - no-effect-import
 - no-empty
-- no-error-reporting-fields
 - no-escaping-lease-value
 - no-fail-without-return
 - no-floating-op
@@ -94,7 +93,6 @@ Rules of the migrate-from-effect preset:
 - no-use-in-stream-callback
 - no-wildcard-module-syntax
 - no-wire-deps
-- no-zod-classic-in-mini
 - race-semantics
 - transient-flag
 - unwrap-at-edges

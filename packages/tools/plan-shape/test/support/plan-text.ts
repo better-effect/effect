@@ -1,7 +1,7 @@
 import { op, run as runOp } from '@better-effect/kernel';
 import { PlanBaseError } from '@better-effect/tools-plan-base-check';
 import type { PlanSource } from '@better-effect/tools-plan-base-check';
-import { assertOk } from '../../../../kernel/test/support/outcomes.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { planShape } from '../../src/index.ts';
 import type { Outcome } from '../../src/index.ts';
 
@@ -46,7 +46,7 @@ export function failingSource(message: string): PlanSource {
 }
 
 export async function runArgs(args: readonly string[], source?: PlanSource): Promise<Outcome> {
-  return assertOk(await runOp(planShape(args, source)));
+  return valueOf(await runOp(planShape(args, source)));
 }
 
 export async function runShape(args: readonly string[], source?: PlanSource): Promise<Outcome> {

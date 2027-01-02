@@ -51,7 +51,7 @@ describe('core/airlock', () => {
       airlock({
         classify: (thrown: unknown) => new AwsCallFailed({ cause: thrown }),
       })(async (signal) => sdk.send('cmd', { abortSignal: signal }));
-    expect(await run(build(), {}, { signal: controller.signal })).toStrictEqual({
+    expect(await run(build(), {}, { signal: controller.signal })).toEqual({
       kind: 'ok',
       value: 'sent',
     });
@@ -64,7 +64,7 @@ describe('core/airlock', () => {
   it('[new] a callback-style library is wrapped by a promise that wires the signal', async () => {
     type Handler = (error: unknown) => void;
     const requests: { readonly fail: (error: Error) => void }[] = [];
-    const fakeHTTP = {
+    const fakeHttp = {
       request(options: { signal: AbortSignal }) {
         let onError: Handler = () => {};
         options.signal.addEventListener(
@@ -90,7 +90,7 @@ describe('core/airlock', () => {
     const wrap = pg(
       async (signal) =>
         new Promise<string>((_resolve, reject) => {
-          const req = fakeHTTP.request({ signal });
+          const req = fakeHttp.request({ signal });
           req.on('error', reject);
         }),
     );
@@ -114,7 +114,7 @@ describe('core/airlock', () => {
     const pg = airlock({ classify: toQueryFailed });
     const first = await run(pg((): unknown => JSON.parse('{"a":1}')));
     const second = await run(pg((): unknown => JSON.parse('{')));
-    expect(first).toStrictEqual({ kind: 'ok', value: { a: 1 } });
+    expect(first).toEqual({ kind: 'ok', value: { a: 1 } });
     expect(second.kind).toBe('failure');
     expect(second.kind === 'failure' && second.error.cause instanceof SyntaxError).toBe(true);
   });

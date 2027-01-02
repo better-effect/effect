@@ -59,6 +59,7 @@ export function quietSteps(): Steps {
     retryStart: () => done({ start: 'ready' }),
     endSession: () => done('skipped'),
     postStartLine: () => done(1),
+    postEndLine: () => done({ kind: 'posted', id: 1 }),
     beatStartLine: () => done({ kind: 'skipped', why: 'no-start-comment' }),
     followSweepLog: () => done({ kind: 'same' }),
     sendOrder: () => done({ kind: 'started', beat: true }),
@@ -82,7 +83,7 @@ export function quietSteps(): Steps {
     mayLiftHold: () => false,
     drain: () => done('empty'),
     stopNow: () => done({ exit: undefined, live: [] }),
-    endAll: () => done({ exit: 0, lines: ['ended'] }),
+    endAll: () => done({ exit: 0, endPosted: true, lines: ['ended'] }),
     standOnBase: () => done({ mainSha: 'a', dirty: [], newerSelf: false }),
     healMainClone: () => done({ kind: 'clean' }),
     prepareOrder: () =>

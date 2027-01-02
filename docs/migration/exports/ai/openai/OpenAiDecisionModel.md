@@ -32,7 +32,7 @@ Longer equivalents from the table, as readable code (better-effect TypeScript, e
 
 ### `make`
 
-```ts reference
+```ts
 const openAiDecider = (client: OpenAI, model: string): Decider => ({
   provider: 'openai',
   decide: async (req, signal) => normalize((await client.decisions.create({ model, input: JSON.stringify(req.state), questions: req.questions }, { signal })).answers),

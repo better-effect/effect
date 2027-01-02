@@ -1,4 +1,3 @@
-import { causeOf, ok, run } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { MAX_PAGES, UNREACHABLE_HEADER, UNREACHABLE_VALUE } from '../config.ts';
 import { given } from '../model/order.ts';
@@ -78,6 +77,17 @@ function shownResetOf(headers: ResponseLike['headers'], now: number): number | u
   return retry === undefined ? undefined : now + retry * MILLISECONDS;
 }
 
+async function settled<T>(
+  promise: Promise<T>,
+): Promise<
+  { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'failed'; readonly reason: unknown }
+> {
+  const [only] = await Promise.allSettled([promise]);
+  return only.status === 'fulfilled'
+    ? { kind: 'ok', value: only.value }
+    : { kind: 'failed', reason: only.reason };
+}
+
 async function replyOf(response: ResponseLike, now: number): Promise<Reply> {
   const { status, headers } = response;
   if (status === 304) return { kind: 'ok', status, headers, body: [] };
@@ -89,8 +99,7 @@ async function replyOf(response: ResponseLike, now: number): Promise<Reply> {
     return { kind: 'limit', status, resetAt: waitUntilOf(headers, now) };
   }
   if (status !== 200) return { kind: 'http', status };
-  const asked = response.json();
-  const parsed = await run(async () => ok(await asked));
+  const parsed = await settled(response.json());
   return parsed.kind === 'ok'
     ? { kind: 'ok', status, headers, body: parsed.value }
     : { kind: 'answer', message: 'the answer is not JSON' };
@@ -114,9 +123,8 @@ export function wireOf(deps: ReadDeps, now: number, held: RateLimit | undefined)
       cache: 'no-store',
       redirect: 'error',
     } as const;
-    const asked = deps.fetch(url, init);
-    const sent = await run(async () => ok(await asked));
-    if (sent.kind !== 'ok') return { kind: 'network', message: errorMessage(causeOf(sent)) };
+    const sent = await settled(deps.fetch(url, init));
+    if (sent.kind === 'failed') return { kind: 'network', message: errorMessage(sent.reason) };
     limit = limitOf(sent.value.headers, now);
     return replyOf(sent.value, now);
   };

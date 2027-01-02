@@ -1,15 +1,14 @@
 import { op } from '@better-effect/kernel';
-import { afterSent, TrackerError } from '@better-effect/zf-model';
-import type { EndedPull } from '@better-effect/zf-model';
+import { afterSent } from '@better-effect/zf-model';
+import type { EndedPull, TrackerError } from '@better-effect/zf-model';
 import type { PullRequestPort } from '@better-effect/zf-ports';
-import { toListedPull } from './listed-pull-decode.ts';
-import type { ListedPull } from './listed-pull-decode.ts';
+import type { ListedPull } from './airlocks/tracker-decode.ts';
 import { failedLogOf } from './failed-log.ts';
 import { graphFirstPull } from './pull-read.ts';
 import { githubReviewThreads } from './github-review-threads.ts';
 import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
-import { decodeAll, toPullLabels, toThreadID, unreadable } from './tracker-decode.ts';
+import { decodeAll, toListedPull, toPullLabels, toThreadID, unreadable } from './tracker-decode.ts';
 
 export const FAILED_LOG_LINES = 400;
 export const OPEN_OWN_FILTER = '[.[] | select(.isCrossRepository == false)][0].number';
@@ -42,15 +41,6 @@ const THREADS_FILTER =
 
 function threadsQuery(owner: string, name: string, pr: number): string {
   return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved} pageInfo{hasNextPage endCursor}}}}}`;
-}
-
-function headMoved(pr: number, head: string, found: string): TrackerError {
-  return new TrackerError({
-    message: `the head of PR #${String(pr)} is ${found}, not the checked ${head}: nothing was re-run`,
-    class: 'stale',
-    status: undefined,
-    write: false,
-  });
 }
 
 export function githubPullRequests(context: GhContext): PullRequestPort {
@@ -164,10 +154,9 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
       );
       return numberAtEnd(output) ?? ctx.fail(unreadable('pull request url', true));
     });
-  const rerunVerdict: PullRequestPort['rerunVerdict'] = (pr, head) =>
+  const rerunVerdict: PullRequestPort['rerunVerdict'] = (pr) =>
     op<{ errors: TrackerError }>('rerun-verdict')(async (ctx) => {
-      const found = await ctx.use(headOf(pr));
-      if (found !== head) return ctx.fail(headMoved(pr, head, found));
+      const sha = await ctx.use(headOf(pr));
       const listed = await ctx.use(
         read([
           'run',
@@ -177,7 +166,7 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
           '--workflow',
           'ci.yml',
           '--commit',
-          head,
+          sha,
           '--limit',
           '1',
           '--json',

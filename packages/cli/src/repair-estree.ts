@@ -39,8 +39,7 @@ import type {
   TypeChecker,
 } from 'typescript';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
-import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint/internal';
-import { identifierName } from './idempotent-marks.ts';
+import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint';
 
 export interface EstreeView {
   readonly node: NodeRecord;
@@ -208,6 +207,12 @@ function importBoundIn(file: SourceFile): (record: NodeRecord) => boolean {
       (isImportSpecifier(declaration) || isNamespaceImport(declaration))
     );
   };
+}
+
+function identifierName(node: unknown): string | undefined {
+  if (!isRecordOrArray(node) || node['type'] !== 'Identifier') return undefined;
+  const name = node['name'];
+  return typeof name === 'string' ? name : undefined;
 }
 
 function namespaceMember(

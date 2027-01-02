@@ -37,6 +37,7 @@ import { layerValueIsDeps } from './migrate-services/provided-deps.ts';
 import { staticFixes, staticHintsOf } from './migrate-services/statics.ts';
 import type { StaticHints } from './migrate-services/statics.ts';
 import { serviceDepsFix } from './migrate-services/types.ts';
+import { messagesOf } from '../catalogue.ts';
 import { bodyReplacement } from './migrate-services/returns.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 
@@ -83,7 +84,9 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         description: 'Replace Effect services and layers with interfaces, factories and wire.',
         url: guideURL('services-wire'),
       },
+      messages: messagesOf('migrate-services'),
     },
+    defaultOptions: DEFAULT_OPTIONS,
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let hinted: ReadonlySet<string> = new Set();

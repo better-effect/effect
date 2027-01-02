@@ -10,7 +10,6 @@ import type {
   Environment,
   FailureClass,
   Independence,
-  PullSnapshot,
   RetryBudget,
   RunRecord,
   WorkState,
@@ -26,8 +25,7 @@ import type {
   RunFolderPort,
   TrackerPort,
 } from '@better-effect/zf-ports';
-import type { TransitionTable } from '@better-effect/zf-process-rules';
-import type { ReleasePlan } from './transitions.ts';
+import type { ReleasePlan, TransitionTable } from './transitions.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
 import type { StateCell } from '@better-effect/zf-state';
 
@@ -69,7 +67,6 @@ export interface EffectDeps {
   readonly proof?: (() => OwnerProof | undefined) | undefined;
   readonly standing?: (() => OwnerStanding | undefined) | undefined;
   readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
-  readonly sawPull?: ((pull: PullSnapshot) => void) | undefined;
   readonly checkAsker?: boolean;
 }
 export type PushPlan =
@@ -118,7 +115,6 @@ export interface WriteJob {
   readonly refs: LedgerRefs;
   readonly pull: number | undefined;
   readonly prHead: string | undefined;
-  readonly rerunHead?: string | undefined;
   readonly claimAt?: string | undefined;
   readonly signed?: readonly string[] | undefined;
   readonly backed?: Backed | undefined;

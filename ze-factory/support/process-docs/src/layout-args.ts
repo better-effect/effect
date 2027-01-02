@@ -1,12 +1,10 @@
-import { takeFlags } from '@better-effect/tools-io/options';
-import type { ProcessLayout } from './layout.ts';
+import type { ProcessLayout } from './model.ts';
 
 const FOLDER_FLAG = '--folder';
 const ENTRY_FLAG = '--entry';
-const JOBS_FLAG = '--jobs';
-const LAYOUT_FLAGS: readonly string[] = Object.freeze([FOLDER_FLAG, ENTRY_FLAG, JOBS_FLAG]);
+const LAYOUT_FLAGS: readonly string[] = Object.freeze([FOLDER_FLAG, ENTRY_FLAG]);
 
-export const LAYOUT_USAGE = `${FOLDER_FLAG} <process folder> ${ENTRY_FLAG} <entry file> [${JOBS_FLAG} <folder of the job packages>]`;
+export const LAYOUT_USAGE = `${FOLDER_FLAG} <process folder> ${ENTRY_FLAG} <entry file>`;
 
 export interface LayoutArgs {
   readonly layout: ProcessLayout;
@@ -14,12 +12,21 @@ export interface LayoutArgs {
 }
 
 export function layoutArgs(args: readonly string[]): LayoutArgs | undefined {
-  const taken = takeFlags(args, LAYOUT_FLAGS);
-  if (taken === undefined) return undefined;
-  const folder = taken.values.get(FOLDER_FLAG);
-  const entry = taken.values.get(ENTRY_FLAG);
+  const values = new Map<string, string>();
+  const rest: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? '';
+    if (!LAYOUT_FLAGS.includes(arg)) {
+      rest.push(arg);
+      continue;
+    }
+    const value = args[index + 1];
+    if (value === undefined || value === '' || values.has(arg)) return undefined;
+    values.set(arg, value);
+    index += 1;
+  }
+  const folder = values.get(FOLDER_FLAG);
+  const entry = values.get(ENTRY_FLAG);
   if (folder === undefined || entry === undefined) return undefined;
-  const jobs = taken.values.get(JOBS_FLAG);
-  const layout = jobs === undefined ? { folder, entry } : { folder, entry, jobs };
-  return { layout, rest: taken.rest };
+  return { layout: { folder, entry }, rest };
 }

@@ -2,7 +2,7 @@ import { run } from '@better-effect/core';
 import { runCapturedOp } from './airlocks/hook-io.ts';
 import type { Environment, PushedRef } from './push-checks.ts';
 
-const RED_SUBJECT = Object.freeze(/^test\([^)]+\)!?: .+ red$/u);
+const RED_SUBJECT = Object.freeze(/^test(?:\([^)]*\))?!?: .+ red$/u);
 const ISSUE_REF = Object.freeze(/^refs\/heads\/issue-(\d+)$/u);
 const GITHUB_REMOTE = Object.freeze(/github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?$/u);
 const TAB = '\t';

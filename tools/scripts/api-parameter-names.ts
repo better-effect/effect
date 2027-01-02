@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import type { Result } from '@better-effect/core';
-import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api-types.ts';
+import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const PARAMETER_NAMES_RULE = 'parameter-names';

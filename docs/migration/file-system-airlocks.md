@@ -6,10 +6,9 @@ It gives `readText`, `listByPattern` and `resolveWithin`. Each is an op that fai
 
 ## The module
 
-```ts reference
+```ts
 import { NamedError, airlock, op } from '@better-effect/core';
 import type { Airlock, Op } from '@better-effect/core';
-import { network } from '../src/policies.ts';
 import { glob, opendir, readFile, readlink, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
@@ -93,12 +92,7 @@ export function toFsFailure(method: string, path: string): (thrown: unknown) => 
 }
 
 function fsCall(method: string, path: string): Airlock<FsFailure> {
-  return airlock({
-    classify: toFsFailure(method, path),
-    retryOnError: false,
-    times: network.times,
-    policy: network.policy,
-  });
+  return airlock({ classify: toFsFailure(method, path), retryOnError: false });
 }
 
 /** Reads a UTF-8 text file. */

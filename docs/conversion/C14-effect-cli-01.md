@@ -379,7 +379,7 @@ Pick one per job; none of them needs a runtime.
 ## Notes and gaps
 - Shape of a better-effect CLI: the library owns argv, help and dispatch; each handler is one line that runs an op with deps. Sketch:
 
-  ```ts reference
+  ```ts
   import { defineCommand, runMain as runCli } from "citty";
   import { runMain } from "./airlocks/main.ts";
 
@@ -1116,7 +1116,7 @@ Pick one per job; none of them needs a runtime.
 ## Notes and gaps
 - A prompt in better-effect is a promise from a prompt library. Inside an op it is wrapped once with `airlock({ classify })((signal) => …)`, which gives cancellation (CC-02) and a typed failure. A small helper keeps handlers tidy:
 
-  ```ts reference
+  ```ts
   import { isCancel } from "@clack/prompts";
 
   const ask = <A,>(prompt: (signal: AbortSignal) => Promise<A | symbol>) =>

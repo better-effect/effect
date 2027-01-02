@@ -7,7 +7,6 @@ export interface OtelConfig {
   readonly sample: number;
   readonly minSpanMs: number;
   readonly maxSpansPerSecond: number;
-  readonly removeFilesAfterDays?: number;
 }
 export interface GaugesConfig {
   readonly everySeconds: number;

@@ -17,14 +17,11 @@ import {
   readTextFile,
   removePathOf,
   sizeOf,
-  unlinkOwnedFile,
   renamePath,
   writeAtomicFile,
   writeSyncedFile,
-  writeSyncedOffLoop,
   writeStrayFile,
 } from './airlocks/files-io.ts';
-import type { FileIdentity } from './airlocks/files-io.ts';
 import { freeBytesOf } from './airlocks/disk.ts';
 import { listRunsOf, runDirsOf } from './airlocks/run-list.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
@@ -32,6 +29,7 @@ import { EVENTS_KEEP, EVENTS_ROTATE_BYTES, rotateEvents, tidyHome } from './home
 import { lockTextOf, pidOf, sameProcess } from './pid-text.ts';
 import { takeStale } from './stale-take.ts';
 
+export { EVENTS_ROTATE_BYTES, EVENTS_ROTATED_FILE } from './home-tidy.ts';
 import {
   StateError,
   HOME_FILES,
@@ -64,7 +62,6 @@ export interface DirectorFilesInput {
   readonly startOf?: (pid: number) => string | undefined;
   readonly rotateBytes?: number;
   readonly keep?: number;
-  readonly offLoop?: boolean;
 }
 
 function through<Args extends readonly unknown[], A>(
@@ -163,21 +160,14 @@ function stateStore(input: DirectorFilesInput): StateStore {
     const pid = pidOf(text);
     return pid !== undefined && input.isAlive(pid) && sameProcess(text, startOf);
   };
-  let owned: { readonly identity: FileIdentity; readonly text: string } | undefined;
-  const claim = (): Op<boolean, StateError> => {
-    const text = lockTextOf(input.pid, startOf(input.pid));
-    return through(
+  const claim = (): Op<boolean, StateError> =>
+    through(
       'lock-claim',
       createWithText,
       lockFile,
-      text,
+      lockTextOf(input.pid, startOf(input.pid)),
       input.pid,
-      undefined,
-      (identity) => {
-        owned = { identity, text };
-      },
     );
-  };
   const holderOf = (): Op<number | undefined, StateError> =>
     op<{ errors: StateError }>('lock-holder')(async (ctx) => {
       const text = await ctx.use(readTextFile(lockFile));
@@ -221,9 +211,14 @@ function stateStore(input: DirectorFilesInput): StateStore {
     write: (state) =>
       op<{ errors: StateError }>('state-write')(async (ctx) => {
         await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
-        const text = `${JSON.stringify(state, null, JSON_INDENT)}\n`;
-        const written = input.offLoop === true ? writeSyncedOffLoop : writeSyncedFile;
-        await ctx.use(written(stateFile, backupFile, text, input.pid));
+        await ctx.use(
+          writeSyncedFile(
+            stateFile,
+            backupFile,
+            `${JSON.stringify(state, null, JSON_INDENT)}\n`,
+            input.pid,
+          ),
+        );
       }),
     lock: () =>
       op<{ errors: StateError }>('state-lock')(async (ctx) => {
@@ -244,12 +239,8 @@ function stateStore(input: DirectorFilesInput): StateStore {
     holder: holderOf,
     unlock: () =>
       op<{ errors: StateError }>('state-unlock')(async (ctx) => {
-        if (owned === undefined) return;
-        const acquired = owned;
-        if (!(await ctx.use(unlinkOwnedFile(lockFile, acquired.identity, acquired.text)))) {
-          return ctx.fail(invalid(lockFile, ['lock ownership changed']));
-        }
-        if (owned === acquired) owned = undefined;
+        const pid = pidOf(await ctx.use(readTextFile(lockFile)));
+        if (pid === input.pid) await ctx.use(removePathOf(lockFile, false));
       }),
   };
 }

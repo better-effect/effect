@@ -4,10 +4,8 @@ import { withOwnLogin } from '@better-effect/tools-pick';
 import type { Op } from '@better-effect/kernel';
 import {
   cleanupRun,
-  earlierRuleOf,
   instanceHomeOf,
   mergedPartOf,
-  runRootsOf,
   sinkFactoryOf,
 } from '@better-effect/zf-director';
 import type { StartPruneInput } from '@better-effect/zf-director';
@@ -102,7 +100,6 @@ export function cleanupMode(
       log,
       state,
       instance: instanceIDOf(instanceHomeOf(homeOf(deps.env, deps.userHome))),
-      earlier: earlierRuleOf({ files, roots: runRootsOf(commonDir, settings), now: deps.now }),
       standing: runStandingOf({
         state: () => state,
         files,

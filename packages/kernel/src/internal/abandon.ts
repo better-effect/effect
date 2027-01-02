@@ -39,7 +39,6 @@ export function startAbandonable<A, E, R>(
     answer: answered.promise,
     abandon: (reason) => {
       controller.abort(reason);
-      unlink();
       answered.resolve(undefined);
       adoption?.adopt(target.name, work);
     },

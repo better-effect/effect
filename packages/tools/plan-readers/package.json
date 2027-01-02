@@ -21,6 +21,9 @@
     "@better-effect/tools-pick": "workspace:*",
     "typescript": "catalog:"
   },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
   "engines": {
     "node": ">=24.8.0"
   }

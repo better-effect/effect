@@ -16,17 +16,12 @@ function thrownResult<A, E>(
   signal: AbortSignal | undefined,
 ): Result<A, E> {
   const ending: Result<A, E> =
-    (isAborted(signal) && Object.is(thrown, signal?.reason)) || record?.kind === 'aborted'
+    (isAborted(signal) && thrown === signal?.reason) || record?.kind === 'aborted'
       ? { kind: 'aborted', reason: thrown }
       : { kind: 'defect', defect: thrown };
   return withLost(ending, record?.errors);
 }
 
-/**
- * Runs an op and returns how it ended as a value, also when it was aborted or threw.
- *
- * @see https://better-effect.dev/api/core/settle
- */
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>> {
   return async (deps: R, ctx?: RunContext): Promise<OpResult<Result<A, E>, never>> => {
     const sink = withSink(ctx);
@@ -50,11 +45,6 @@ export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, n
   };
 }
 
-/**
- * Runs an op and returns its success or failure as a value, and still throws an abort or a defect.
- *
- * @see https://better-effect.dev/api/core/asResult
- */
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>> {
   return async (deps: R, ctx?: RunContext): Promise<OpResult<Result<A, E>, never>> =>
     ok(await invoke(target, deps, ctx));

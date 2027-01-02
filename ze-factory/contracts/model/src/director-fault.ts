@@ -73,6 +73,7 @@ export function isRunnerFaultCause(cause: string | undefined): boolean {
 }
 
 export const GATE_FAULT_PREFIX = 'gate-tool-fault';
+export const GATE_FAULT_LIMIT = 2;
 
 export function isGateFaultCause(cause: string | undefined): boolean {
   return cause?.startsWith(GATE_FAULT_PREFIX) === true;
@@ -125,6 +126,7 @@ export function isTransientCause(cause: string | undefined): boolean {
 export interface FailureCounts {
   readonly model: number;
   readonly director: number;
+  readonly directorCause: string | undefined;
 }
 
 export function countsOf(cooldown: Cooldown, window: FailureWindow): FailureCounts {
@@ -132,6 +134,7 @@ export function countsOf(cooldown: Cooldown, window: FailureWindow): FailureCoun
   return {
     model: cooldown.failures,
     director: director?.count ?? 0,
+    directorCause: director?.cause,
   };
 }
 

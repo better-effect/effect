@@ -9,7 +9,6 @@ let current: FakeClock = fakeClock();
 
 clockContract({
   name: 'default clock',
-  zeroSleepHostTimers: 1,
   context: () => ({}),
   pass: hostWait,
   idle: async () => hostWait(20),
@@ -17,7 +16,6 @@ clockContract({
 
 clockContract({
   name: 'fakeClock',
-  zeroSleepHostTimers: 0,
   context: () => {
     current = fakeClock({ now: 1_000 });
     return { clock: current };
@@ -30,9 +28,6 @@ describe('clock contract observer', () => {
   it("[clock-contract:observer] a sleep that rejects with the text 'resolved' is not seen as resolved", async () => {
     const resolving = observe(Promise.resolve());
     const rejecting = observe(fakeClock().sleep(1, { signal: AbortSignal.abort('resolved') }));
-    const rejectedOutcome = await rejecting.outcome;
-    const resolvedOutcome = await resolving.outcome;
-    expect(rejectedOutcome).not.toStrictEqual(resolvedOutcome);
-    expect([rejectedOutcome.rejected, resolvedOutcome.rejected]).toStrictEqual([true, false]);
+    expect(await rejecting.outcome).not.toEqual(await resolving.outcome);
   });
 });

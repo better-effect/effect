@@ -44,10 +44,8 @@ function worldOf(input: {
   readonly keep: number | undefined;
   readonly kind?: HeavyKind;
   readonly jobs?: HeavyJobs;
-  readonly sharedLook?: boolean;
-  readonly upkeepLane?: 'prepare';
 }): World {
-  const { state, keep, kind, jobs, sharedLook = false, upkeepLane } = input;
+  const { state, keep, kind, jobs } = input;
   const queues: HeavyQueue[] = [];
   const queue = (): HeavyQueue => {
     const [found] = queues;
@@ -56,12 +54,14 @@ function worldOf(input: {
   const plain = sampleConfig({ detachedJobs: { enabled: jobs !== undefined } });
   const heavyQueue = {
     ...DEFAULT_HEAVY_QUEUE,
-    sharedLook,
-    ...(upkeepLane === undefined ? {} : { upkeepLane, prepareWidth: 1 }),
     ...(keep === undefined ? {} : { keepPlacesMinutes: keep }),
   };
   const never = op('never-ends')(async (task) => {
-    await parts.clock.sleep(Infinity, { signal: task.signal });
+    await new Promise<void>((resolve) => {
+      task.signal.addEventListener('abort', () => {
+        resolve();
+      });
+    });
   });
   const parts = build(
     {
@@ -95,8 +95,6 @@ async function stopped(input: {
   readonly keep: number | undefined;
   readonly kind?: HeavyKind;
   readonly jobs?: HeavyJobs;
-  readonly sharedLook?: boolean;
-  readonly upkeepLane?: 'prepare';
 }): Promise<{ readonly world: World; readonly text: string }> {
   const world = worldOf({ state: stateOf(), kind: 'request', ...input });
   const { parts, driven } = world;
@@ -110,15 +108,12 @@ async function stopped(input: {
   return { world, text: read.kind === 'ok' ? (read.value ?? '') : '' };
 }
 
-async function orderAfter(
-  keep: number | undefined,
-  sharedLook = false,
-): Promise<{
+async function orderAfter(keep: number | undefined): Promise<{
   readonly started: readonly (string | undefined)[];
   readonly resumed: unknown;
 }> {
-  const { world, text } = await stopped({ keep, sharedLook });
-  const next = worldOf({ state: world.parts.cell.get(), keep, sharedLook });
+  const { world, text } = await stopped({ keep });
+  const next = worldOf({ state: world.parts.cell.get(), keep });
   await run(next.parts.files.runs.write(HOME, HOME_FILES.resume, text));
   await next.driven.tick();
   const work = op('spec-runs')(async () => {
@@ -138,7 +133,7 @@ async function orderAfter(
   };
 }
 
-describe('the queue over a resume stop: unit tests generated from this BDD description: Given a runner with one job that runs and two that wait, When a resume stop aborts them, Then the resume file holds the running job and then the waiting ones (RSM-100), and no running gate that goes on detached (RSM-101); When the next start gets the same requests after a new one, Then they start first and in their old order (RSM-102), and with no key the order of the arrivals stays (RSM-103); When sharedLook is on, Then both hold too (RSM-104); When an upkeep job runs in the prepare lane at the stop, Then it keeps its place and a detached prepare has none (RSM-105)', () => {
+describe('the queue over a resume stop: unit tests generated from this BDD description: Given a runner with one job that runs and two that wait, When a resume stop aborts them, Then the resume file holds the running job and then the waiting ones (RSM-100), and no running gate that goes on detached (RSM-101); When the next start gets the same requests after a new one, Then they start first and in their old order (RSM-102), and with no key the order of the arrivals stays (RSM-103)', () => {
   it('[RSM-100] the places are read before the jobs are aborted: the running job first, then the waiting ones (valid)', async () => {
     const { world, text } = await stopped({ keep: 30 });
     const saved = parseResume(text)?.queue ?? [];
@@ -169,30 +164,5 @@ describe('the queue over a resume stop: unit tests generated from this BDD descr
     const { started, resumed } = await orderAfter(undefined);
     expect(started).toStrictEqual(['busy', 'new', 'w-3', 'w-2', 'w-1']);
     expect(resumed).toMatchObject({ queued: 3, kept: 0 });
-  });
-
-  it('[RSM-104] with sharedLook the stop saves the same places and the next start gives them back, and with no key it keeps the order of the arrivals (valid, invalid)', async () => {
-    const { text } = await stopped({ keep: 30, sharedLook: true });
-    expect((parseResume(text)?.queue ?? []).map(({ slot }) => slot)).toStrictEqual([...SLOTS]);
-    const kept = await orderAfter(30, true);
-    expect(kept.started).toStrictEqual(['busy', 'w-1', 'w-2', 'w-3', 'new']);
-    expect(kept.resumed).toMatchObject({ queued: 3, kept: 3 });
-    const plain = await orderAfter(undefined, true);
-    expect(plain.started).toStrictEqual(['busy', 'new', 'w-3', 'w-2', 'w-1']);
-  });
-
-  it('[RSM-105] with detached jobs an upkeep job that runs on the plain exec keeps its place, also in the prepare lane, and a prepare that goes on detached has none (valid, invalid)', async () => {
-    const slotsOf = async (kind: HeavyKind): Promise<readonly string[]> => {
-      const { text } = await stopped({
-        keep: 30,
-        kind,
-        jobs: fakeHeavyJobs(),
-        sharedLook: true,
-        upkeepLane: 'prepare',
-      });
-      return (parseResume(text)?.queue ?? []).map(({ slot }) => slot);
-    };
-    expect(await slotsOf('upkeep')).toStrictEqual(['w-1', 'w-2', 'w-3']);
-    expect(await slotsOf('prepare')).toStrictEqual(['w-2', 'w-3']);
   });
 });

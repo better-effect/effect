@@ -52,8 +52,6 @@ export function recordingStore(map = new Map<string, StoredEntry>()): RecordingS
 export interface Gates {
   readonly get?: Promise<void>;
   readonly set?: Promise<void>;
-  readonly delete?: Promise<void>;
-  readonly readFirst?: boolean;
 }
 
 export function gatedStore(gates: Gates, map = new Map<string, StoredEntry>()): RecordingStore {
@@ -63,9 +61,8 @@ export function gatedStore(gates: Gates, map = new Map<string, StoredEntry>()): 
   const store: KeyValueStore<StoredEntry> = {
     get: async (key) => {
       gets.push(key);
-      const before = map.get(key);
       await gates.get;
-      return gates.readFirst === true ? before : map.get(key);
+      return map.get(key);
     },
     set: async (...args: SetArgs) => {
       sets.push(args);
@@ -74,8 +71,7 @@ export function gatedStore(gates: Gates, map = new Map<string, StoredEntry>()): 
     },
     delete: async (key) => {
       deletes.push(key);
-      await gates.delete;
-      return map.delete(key);
+      return await Promise.resolve(map.delete(key));
     },
   };
   return { map, store, gets, sets, deletes };
@@ -85,19 +81,10 @@ export function asyncStore(map = new Map<string, StoredEntry>()): RecordingStore
   return gatedStore({}, map);
 }
 
-export type FailingMode =
-  | 'get-throws'
-  | 'get-rejects'
-  | 'set-throws'
-  | 'set-rejects'
-  | 'delete-throws'
-  | 'delete-rejects';
+export type FailingMode = 'get-throws' | 'get-rejects' | 'set-throws' | 'set-rejects';
 
-export function failingStore(
-  mode: FailingMode,
-  map = new Map<string, StoredEntry>(),
-): RecordingStore {
-  const base = recordingStore(map);
+export function failingStore(mode: FailingMode): RecordingStore {
+  const base = recordingStore();
   const store: KeyValueStore<StoredEntry> = {
     get: (key) => {
       const found = base.store.get(key);
@@ -111,12 +98,7 @@ export function failingStore(
       if (mode === 'set-throws') return throwNow(new Error('set failed'));
       return Promise.reject(new Error('set failed'));
     },
-    delete: (key) => {
-      if (mode !== 'delete-throws' && mode !== 'delete-rejects') return base.store.delete(key);
-      base.deletes.push(key);
-      if (mode === 'delete-throws') return throwNow(new Error('delete failed'));
-      return Promise.reject(new Error('delete failed'));
-    },
+    delete: base.store.delete,
   };
   return { ...base, store };
 }

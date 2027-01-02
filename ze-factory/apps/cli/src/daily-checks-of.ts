@@ -6,7 +6,7 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { DirectorConfig } from '@better-effect/zf-model';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { priceAgeDays } from '@better-effect/zf-pricing';
-import { checkProfile, telemetryFilesOf } from '@better-effect/zf-otel-setup';
+import { checkProfile } from '@better-effect/zf-otel-setup';
 import { telemetryRoster, telemetrySkips, telemetryStep } from './telemetry-check.ts';
 import type { PriceSource } from './cli-types.ts';
 
@@ -20,7 +20,6 @@ export interface DailyChecksInput {
   readonly config: DirectorConfig;
   readonly mainClone: string;
   readonly tracker: Pick<TrackerPort, 'login'>;
-  readonly telemetryFolder?: string;
 }
 
 function versionOf(plugin: HarnessPlugin): Op<readonly [string, string] | undefined> {
@@ -85,13 +84,6 @@ function loginOf(input: DailyChecksInput): Op<string | undefined> {
   });
 }
 
-function filesPart(input: DailyChecksInput): Pick<DailyReport, 'telemetryFiles'> {
-  const { telemetryFolder: folder } = input;
-  if (folder === undefined) return {};
-  const removeAfterDays = input.config.otel?.removeFilesAfterDays ?? 0;
-  return { telemetryFiles: telemetryFilesOf({ folder, now: input.now(), removeAfterDays }) };
-}
-
 export function dailyChecksOf(input: DailyChecksInput): () => Op<DailyReport> {
   return () =>
     op('daily-report')(async (task) => {
@@ -101,7 +93,6 @@ export function dailyChecksOf(input: DailyChecksInput): () => Op<DailyReport> {
         harnessVersions: await task.use(versionsOf(input)),
         telemetry: await task.use(telemetryOf(input)),
         login: await task.use(loginOf(input)),
-        ...filesPart(input),
       };
     });
 }

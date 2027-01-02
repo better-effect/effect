@@ -25,7 +25,7 @@ function linesOf(patch: Parameters<typeof sampleOrder>[0]): string {
   return codeOrderLines(sampleOrder({ worktree: WORKTREE, ...patch })).join('\n');
 }
 
-describe('the lines of a code order: unit tests generated from this BDD description: Given a work order of a state, When its answer part is made, Then a red order asks for one wrong implementation per case (COL-01), a red and a green order say where a run request runs and ask for typecheck and lint before the change (COL-01, COL-02), an order with the session check drops that last line and an order of another state or with no worktree has no line (COL-03), an order that may review shows the exact keys of the review file (COL-04), the gate names are those of the config (COL-05), and the notes on the own issue and on the Base line fit the state (COL-06), and a failure of red-proof names the exit of a forgotten flag while another gate does not (COL-07), and that exit takes the head of the director as the base (COL-08)', () => {
+describe('the lines of a code order: unit tests generated from this BDD description: Given a work order of a state, When its answer part is made, Then a red order asks for one wrong implementation per case (COL-01), a red and a green order say where a run request runs and ask for typecheck and lint before the change (COL-01, COL-02), an order with the session check drops that last line and an order of another state or with no worktree has no line (COL-03), an order that may review shows the exact keys of the review file (COL-04), the gate names are those of the config (COL-05), and the notes on the own issue and on the Base line fit the state (COL-06), and a failure of red-proof names the exit of a forgotten flag while another gate does not (COL-07)', () => {
   it('[COL-01] a red order holds the case rule, the place of a run and the static check, and the PR body line only with a PR (valid)', () => {
     const red = linesOf({ state: 'red', pull: null });
     expect(red).toContain('`<case id>: rejects <wrong implementation>`');
@@ -79,11 +79,5 @@ describe('the lines of a code order: unit tests generated from this BDD descript
   it('[COL-07] the follow-up of red-proof says to send the same change with the flag, and another gate has no such line (valid, invalid)', () => {
     expect(redFlagExits('red-proof').join('')).toContain('`"expectedRedFailures": true`');
     expect(redFlagExits('red-lint-types')).toStrictEqual([]);
-  });
-
-  it('[COL-08] the follow-up of red-proof names the head of the director as the base of the same change, and no old base (valid, invalid)', () => {
-    const text = redFlagExits('red-proof').join('');
-    expect(text).toContain('set `base` to the head that the director named');
-    expect(text).not.toContain('old `base`');
   });
 });

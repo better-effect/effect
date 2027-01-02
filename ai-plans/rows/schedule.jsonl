@@ -17,7 +17,7 @@
 {"id":"B-Schedule-coreconc03-04","kind":"spec","target":"retry"}
 {"id":"B-Schedule-coreconc03-05","kind":"spec","target":"repeat"}
 {"id":"B-Schedule-coreconc03-06","kind":"spec","target":"retry"}
-{"id":"B-Schedule-coreconc03-07","kind":"spec","target":"jitter"}
+{"id":"B-Schedule-coreconc03-07","kind":"open"}
 {"id":"B-Schedule-coreconc03-08","kind":"spec","target":"repeat"}
 {"id":"B-Stream-coreconc04-58","kind":"spec","target":"Policy"}
 {"id":"B-Stream-coreconc04-59","kind":"spec","target":"retry"}

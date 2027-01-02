@@ -3,19 +3,15 @@ import path from 'node:path';
 import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { isRecord } from '@better-effect/kernel/guards';
-import {
-  ambientTypeRoot,
-  baseCompilerOptions,
-  programOf,
-} from '@better-effect/tools-io/typescript-source';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
+  AMBIENT_TYPE_ROOT,
   AMBIENT_TYPES,
   API_RULES,
   failed,
+  isRecord,
   METADATA_EXPORT,
-  NO_NODE_BUILTINS_IN_ROOT_RULE,
   RULE_PREFIX,
   SOURCE_CONDITION,
 } from './lint-api-model.ts';
@@ -31,6 +27,26 @@ import type {
   SignatureKind,
 } from './lint-api-types.ts';
 import { isExempt, mirroredDeclarations } from './lint-api/mirrors-tag.ts';
+
+export {
+  AMBIENT_TYPE_ROOT,
+  AMBIENT_TYPES,
+  API_RULES,
+  ApiCheckError,
+  METADATA_EXPORT,
+  RULE_PREFIX,
+  SOURCE_CONDITION,
+} from './lint-api-model.ts';
+export type {
+  ApiCheckReport,
+  ApiEntry,
+  ApiFinding,
+  ApiRule,
+  PublicApi,
+  PublicParameter,
+  PublicSignature,
+  SignatureKind,
+} from './lint-api-types.ts';
 
 export type ReusableSources = Map<string, ts.SourceFile>;
 
@@ -188,7 +204,7 @@ function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError
   return ok({
     ...base,
     types: [...AMBIENT_TYPES],
-    typeRoots: [ambientTypeRoot(import.meta.url)],
+    typeRoots: [AMBIENT_TYPE_ROOT],
     noEmit: true,
     composite: false,
     declaration: false,
@@ -636,9 +652,7 @@ export function checkRepository(
   const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
-    .filter(
-      (finding) => finding.rule === NO_NODE_BUILTINS_IN_ROOT_RULE || !isExempt(finding, mirrored),
-    )
+    .filter((finding) => !isExempt(finding, mirrored))
     .toSorted((left, right) =>
       thenBy(byPosition(left, right), () => compareText(left.rule, right.rule)),
     );

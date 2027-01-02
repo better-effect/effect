@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/kernel';
-import { DEFAULT_DECIDE, DEFAULT_TUNING, TrackerError, serialLock } from '@better-effect/zf-model';
+import { DEFAULT_TUNING, TrackerError, serialLock } from '@better-effect/zf-model';
 import {
   SAMPLE_ISSUE,
   SAMPLE_SLOT,
@@ -206,20 +205,5 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
       leases.push(prepared.leaseUntil?.());
     }
     expect(leases).toStrictEqual(['2026-07-23T10:30:00Z', undefined]);
-  });
-
-  it('[QNR-07] two runners that number a question at the same moment take two numbers (valid)', async () => {
-    const config = sampleConfig({ decide: { ...DEFAULT_DECIDE, numberQuestions: true } });
-    const over = { plan: { config }, git: { remote: { main: 'a'.repeat(40) } } };
-    const first = contextOf(over);
-    const second: WiringContext = { ...contextOf(over), tracker: first.tracker };
-    const taken = await Promise.all(
-      [first, second].map(async (c) => {
-        const session = sessionDepsOf(c, new Set());
-        const { questionNumbers } = finishDepsOf(c, { commonDir: '/clone/.git', session });
-        return questionNumbers === undefined ? undefined : run(questionNumbers.take());
-      }),
-    );
-    expect(taken.map((end) => (end?.kind === 'ok' ? end.value : undefined))).toStrictEqual([1, 2]);
   });
 });

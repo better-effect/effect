@@ -87,16 +87,12 @@ describe('catalogue H7 texts', () => {
   it('[T-1317] migrate-cache has the hoist message, its other ids stay', () => {
     const row = rowOf('migrate-cache');
     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
-      'autoBatch',
-      'autoBatchCall',
       'autoCacheGet',
       'autoCacheMember',
       'autoMemo',
       'autoMemoHoist',
       'fallbackCacheMember',
       'fallbackCacheShape',
-      'fallbackRequestCall',
-      'fallbackResolver',
       'fallbackTtl',
     ]);
     expect(row?.messages['autoMemoHoist']).toStrictEqual({
@@ -106,12 +102,6 @@ describe('catalogue H7 texts', () => {
     expect(row?.fix).toBe('fix');
   });
 
-  it('[T-5174] migrate-cache tells readers to invalidate all memo entries with the current member @DL-230', () => {
-    expect(fixOf('migrate-cache', 'autoCacheMember')).toBe(
-      'Call `cache.invalidate(key)` for one entry and `cache.invalidateAll()` for all entries; see `#cache-memo`',
-    );
-  });
-
   it('[SP-17][T-1177] migrate-schedule has the idempotent-mark message, its other ids stay', () => {
     const row = rowOf('migrate-schedule');
     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
@@ -119,7 +109,6 @@ describe('catalogue H7 texts', () => {
       'autoRetry',
       'autoRetryIdempotent',
       'fallbackDuration',
-      'fallbackPredicate',
       'fallbackSchedule',
       'retryOnValue',
       'suggestRetryOnValue',
@@ -306,7 +295,7 @@ describe('catalogue message contracts', () => {
 });
 
 describe('no-comments row', () => {
-  it('[NC-16] is one built enforce row with the six message ids of the DL-216 rule, in the rules record', () => {
+  it('[NC-16] is one built enforce row with the five message ids of the DL-216 rule, in the rules record', () => {
     const found = rowOf('no-comments');
     expect(found?.kind).toBe('enforce');
     expect(Object.keys(found?.messages ?? {})).toStrictEqual([
@@ -315,7 +304,6 @@ describe('no-comments row', () => {
       'directiveReason',
       'docNotPublic',
       'docShape',
-      'mirrorsShape',
     ]);
     expect(CATALOGUE.filter((row) => row.id === 'no-comments')).toHaveLength(1);
     expect(Object.keys(rules)).toContain('no-comments');

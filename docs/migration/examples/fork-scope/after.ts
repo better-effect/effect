@@ -1,6 +1,4 @@
-import { NamedError, op, panic, resource, run } from '@better-effect/core';
-
-class QueryError extends NamedError('QueryError')<{ readonly message: string }> {}
+import { op, resource, run } from '@better-effect/core';
 
 interface Connection {
   query(sql: string): string;
@@ -30,7 +28,7 @@ export async function scenario(): Promise<readonly string[]> {
   try {
     await job(() => {
       log.push('use-failed');
-      panic(new QueryError({ message: 'boom' }));
+      throw new Error('boom');
     });
   } catch {
     // the failure is expected; the release already ran

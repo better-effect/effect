@@ -71,11 +71,9 @@ async function drainedAfter(
   const pending = deferred<ReturnType<typeof ok<number>>>();
   reach()(pending.promise);
   let drained = false;
-  const watchDrain = async (): Promise<void> => {
-    await started.drain();
+  const draining = started.drain().then(() => {
     drained = true;
-  };
-  const draining = watchDrain();
+  });
   await Promise.resolve();
   await Promise.resolve();
   expect(drained).toBe(false);
@@ -150,7 +148,7 @@ describe('context guards', () => {
       received.push(record);
     });
     reportEnding(ctx, RECORD);
-    expect(received).toStrictEqual([RECORD]);
+    expect(received).toEqual([RECORD]);
   });
 
   it('[CXG-09] [regression] reportEnding does nothing without a context or without the key', () => {

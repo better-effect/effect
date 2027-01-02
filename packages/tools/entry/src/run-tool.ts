@@ -19,11 +19,6 @@ export type ToolMain<E extends ToolFailure> = Op<
 
 export type ExitCodes<E extends ToolFailure> = Readonly<Record<E['name'], number>>;
 
-export interface ToolOptions {
-  readonly signals?: readonly MainSignal[];
-  readonly report?: false;
-}
-
 export const TOOL_FAILURE_EXIT_CODE = 1;
 
 export const TOOL_SIGNALS: readonly MainSignal[] = Object.freeze<MainSignal[]>([]);
@@ -31,8 +26,6 @@ export const TOOL_SIGNALS: readonly MainSignal[] = Object.freeze<MainSignal[]>([
 const SMALLEST_MAPPED_CODE = 1;
 const LARGEST_MAPPED_CODE = 255;
 const SCRIPT_ARGUMENT_OFFSET = 2;
-
-type CodesByName = Readonly<Record<string, number>>;
 
 function isMappedCode(code: unknown): code is number {
   return (
@@ -55,8 +48,8 @@ function checkExitCodes(exitCodes: object): void {
   }
 }
 
-function mappedCodeOf(exitCodes: CodesByName, name: string): number | undefined {
-  const code: unknown = exitCodes[name];
+function mappedCodeOf(exitCodes: object, name: string): number | undefined {
+  const code: unknown = Reflect.get(exitCodes, name);
   return isMappedCode(code) ? code : undefined;
 }
 
@@ -64,7 +57,7 @@ function describeDefect(defect: unknown): string {
   return defect instanceof Error ? (defect.stack ?? String(defect)) : String(defect);
 }
 
-function reportEnding(exitCodes: CodesByName, result: Result<unknown, ToolFailure>): void {
+function reportEnding(exitCodes: object, result: Result<unknown, ToolFailure>): void {
   switch (result.kind) {
     case 'ok':
     case 'aborted':
@@ -85,11 +78,7 @@ function reportEnding(exitCodes: CodesByName, result: Result<unknown, ToolFailur
   }
 }
 
-export function runTool<E extends ToolFailure>(
-  main: ToolMain<E>,
-  exitCodes: ExitCodes<E>,
-  options: ToolOptions = {},
-): void {
+export function runTool<E extends ToolFailure>(main: ToolMain<E>, exitCodes: ExitCodes<E>): void {
   checkExitCodes(exitCodes);
   const deps: ToolInput = {
     args: process.argv.slice(SCRIPT_ARGUMENT_OFFSET),
@@ -98,11 +87,9 @@ export function runTool<E extends ToolFailure>(
   runMain(main, {
     deps,
     exitCode: (failure) => mappedCodeOf(exitCodes, failure.name) ?? TOOL_FAILURE_EXIT_CODE,
-    report:
-      options.report ??
-      ((result) => {
-        reportEnding(exitCodes, result);
-      }),
-    signals: options.signals ?? TOOL_SIGNALS,
+    report: (result) => {
+      reportEnding(exitCodes, result);
+    },
+    signals: TOOL_SIGNALS,
   });
 }

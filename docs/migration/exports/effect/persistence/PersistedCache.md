@@ -33,7 +33,7 @@ A cache in front of a cache, configured with a class describing the question. Th
 
 Today, with what G2 already has (`memo` is the memory tier, the op body is the persistent tier):
 
-```ts reference
+```ts
 import { op, run } from '@better-effect/core';
 import { memo } from '@better-effect/cache';
 import { decode } from '@better-effect/schema';
@@ -62,7 +62,7 @@ If Q-C11-03 is answered yes, the body collapses to `memo(fetchUser, { key, ttl, 
 
 ## Notes and gaps
 
-- This is the overlap with `@better-effect/cache` the batch brief asks about. `memo` (C10 `Cache`) covers the in-memory tier completely: key, result-dependent TTL, shared in-flight lookups, capacity, and the handle of N-C08-01 (`invalidate`, `invalidateAll`, `refresh`, `peek`, `set`). The persistent tier is the single gap, already recorded as Q-C11-03; this module adds weight and three sub-points to it rather than a new question.
+- This is the overlap with `@better-effect/cache` the batch brief asks about. `memo` (C10 `Cache`) covers the in-memory tier completely: key, result-dependent TTL, shared in-flight lookups, capacity, and the handle of N-C08-01 (`invalidate`, `clear`, `refresh`, `peek`, `set`). The persistent tier is the single gap, already recorded as Q-C11-03; this module adds weight and three sub-points to it rather than a new question.
 - Difference in the recipe: upstream persists typed failures as well as successes; the recipe persists successes only and caches failures in memory through `ttl(result)` if wanted. Persisting failures needs a serialisable failure (Q-C11-09).
 - Concurrency across processes: neither upstream nor the recipe locks the store, so two processes missing at the same time both run the lookup. `inFlight` de-duplicates within one process only. If one-lookup-per-fleet matters, that is a distributed lock and out of scope.
 - Target docs page: "Batching and caching", section "Persistent caches (upstream `PersistedCache`)", showing the upstream constructor next to the recipe.

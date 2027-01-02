@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -5,10 +6,18 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { execOf } from '@better-effect/zf-host-node';
 import { HARDENED_WORDS, gitPort } from '@better-effect/zf-git';
 import type { Exec, ExecInput } from '@better-effect/zf-ports';
-import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 import { mainPin, scriptedLab } from './support/git-scripted.ts';
 import type { ScriptedLab } from './support/git-scripted.ts';
 
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
 const DIFF_FIXED = [
   '--ignore-submodules=dirty',
   '--binary',
@@ -20,6 +29,15 @@ const DIFF_FIXED = [
   '--dst-prefix=b/',
   '--full-index',
 ];
+
+function sh(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
 
 describe('git calls in a model worktree: unit tests generated from this BDD description. Given a git port with a main clone and a folder that is not the main clone, When the runner runs a git call in that folder, Then the call starts with the words that turn off the hooks and the file system monitor, so no code that the model configured runs (AGM-01, AGM-02), a call in the main clone carries the same words (AGM-03), and the calls of a real linked worktree with the git folder and the work tree pinned carry the words after the pins (AGM-05)', () => {
   let lab: ScriptedLab;
@@ -146,7 +164,7 @@ describe('git calls in a real linked worktree: unit tests generated from this BD
   const seen: ExecInput[] = [];
 
   const spy = (): Exec => {
-    const inner = execOf(GIT_ENVIRONMENT);
+    const inner = execOf(ENVIRONMENT);
     return (input) => {
       seen.push(input);
       return inner(input);

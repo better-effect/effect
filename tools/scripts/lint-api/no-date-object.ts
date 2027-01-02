@@ -1,5 +1,4 @@
 import ts from 'typescript';
-import { isObjectType, isTypeReference } from '@better-effect/tools-io/typescript-source';
 import { isOwnDeclaration, isPublicDeclaration, publicMembers } from '../lint-api-members.ts';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
@@ -203,6 +202,14 @@ function contextOf(api: PublicApi): Context {
   };
 }
 
+function isObjectType(type: ts.Type): type is ts.ObjectType {
+  return (type.flags & ts.TypeFlags.Object) !== 0;
+}
+
+function isReference(type: ts.Type): type is ts.TypeReference {
+  return isObjectType(type) && (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+}
+
 function isGenericInstance(type: ts.TypeReference): boolean {
   return (type.target.typeParameters?.length ?? 0) > 0;
 }
@@ -235,13 +242,13 @@ function isOwnSymbol(context: Context, symbol: ts.Symbol | undefined): boolean {
 
 function isOpenShape(context: Context, type: ts.Type): boolean {
   if (!isObjectType(type)) return false;
-  if (isTypeReference(type) && isGenericInstance(type)) return false;
+  if (isReference(type) && isGenericInstance(type)) return false;
   if (isTargetOfExport(context, type)) return false;
   return isOwnSymbol(context, type.getSymbol()) || isOwnSymbol(context, type.aliasSymbol);
 }
 
 function typeArgumentsOf(context: Context, type: ts.Type): readonly ts.Type[] {
-  return isTypeReference(type) ? context.checker.getTypeArguments(type) : [];
+  return isReference(type) ? context.checker.getTypeArguments(type) : [];
 }
 
 function wrappedTypes(context: Context, type: ts.Type): readonly ts.Type[] {

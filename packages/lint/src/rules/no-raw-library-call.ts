@@ -1,6 +1,7 @@
 import type { Node } from '@oxlint/plugins';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
   createRawCallFinder,
@@ -43,4 +44,6 @@ const createNoRawLibraryCallRule = (): YagniRule =>
     },
   });
 
-export const noRawLibraryCallRule: YagniRule = Object.freeze(createNoRawLibraryCallRule());
+export const noRawLibraryCallRule: YagniRule = Object.freeze(
+  withEslintCreate('no-raw-library-call', createNoRawLibraryCallRule()),
+);

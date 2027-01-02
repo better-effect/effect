@@ -826,7 +826,7 @@ A babysitter for fibers. The children were replaced by promises, who mostly look
 What people use supervisors for is "what is running and for how long". That is a tracing question.
 
 - Nothing to install: `scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })`; Node `async_hooks` / `diagnostics_channel` for engine-level task tracking
-- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `traced("loadUser", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
+- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `traced("name", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
 - [@opentelemetry/sdk-trace](https://www.npmjs.com/package/@opentelemetry/sdk-trace): a `SpanProcessor` with `onStart` / `onEnd` callbacks. Fits because: the standard place to hook "something started / ended" without a library-specific supervisor; Apache-2.0.
 
 ## Notes and gaps
@@ -1106,7 +1106,7 @@ Diffing is a solved, standalone problem; pick by output format.
 
 Upstream purpose: The tracing abstraction of the runtime: the tracer and span interfaces (identity, parent, attributes, events, links, status, kind), span options, references that hold the active tracer, the parent span, propagation and trace-level settings, and a built-in in-memory tracer used when no exporter is installed.
 
-Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("loadUser", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
+Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("name", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
 
 Package fate: see package summary
 
@@ -1785,7 +1785,7 @@ Package fate: see package summary
 | `bounded` | const | `new-in-be` | `topic<Event>({ capacity: 256 })` | N-C10-02; `overflow: "wait"` is the default |
 | `dropping` | const | `new-in-be` | `topic<Event>({ capacity: 256, overflow: "drop" })` | N-C10-02 |
 | `sliding` | const | `new-in-be` | `topic<Event>({ capacity: 256, overflow: "slide" })` | N-C10-02 |
-| `unbounded` | const | `new-in-be` | `topic<Event>(capacity)` | Always bounded (DL-109); the migration writes a large capacity |
+| `unbounded` | const | `open` | Q-P01-04 (are unbounded channels/topics allowed at all?). Today, if yes: `topic<Event>({ capacity: Infinity })` | R-B: user-owned Q-P01-04 was still open; the row had answered it |
 | `capacity` | const | `new-in-be` | `t.capacity` | N-C10-02; getter |
 | `size` | const | `new-in-be` | `sub.size` | N-C10-02; per subscription |
 | `isEmpty` | const | `new-in-be` | `sub.size === 0` | N-C10-02 |
@@ -1843,7 +1843,7 @@ Package fate: see package summary
 | `isTxDequeue` | const | `not-needed` | Nothing to write; the value is typed where it is created | No runtime type-id brands |
 | `isTxQueue` | const | `not-needed` | Nothing to write; the value is typed where it is created | No runtime type-id brands |
 | `bounded` | const | `package` | `channel<Job>({ capacity: 100 })` | `overflow: "wait"` is the default |
-| `unbounded` | const | `package` | `channel<Job>(capacity)` | Always bounded (DL-109); the migration writes a large capacity |
+| `unbounded` | const | `open` | Q-P01-04 (are unbounded channels/topics allowed at all?). Today, if yes: `channel<Job>({ capacity: Infinity })` | R-B: user-owned Q-P01-04 was still open; the row had answered it |
 | `dropping` | const | `package` | `channel<Job>({ capacity: 100, overflow: "drop" })` |  |
 | `sliding` | const | `package` | `channel<Job>({ capacity: 100, overflow: "slide" })` |  |
 | `offer` | const | `package` | `const accepted = await ch.send(job, signal)` | `ch.trySend(job)` inside a synchronous block |
@@ -1853,20 +1853,20 @@ Package fate: see package summary
 | `takeAll` | const | `package` | `const first = await ch.receive(signal); const items = first === undefined ? [] : [first, ...ch.drain()]` |  |
 | `takeN` | const | `package` | `const first = await ch.receive(signal); const items = first === undefined ? [] : [first, ...ch.drain(n - 1)]` |  |
 | `takeBetween` | const | `package` | `const items: Job[] = []; while (items.length < min) { const x = await ch.receive(signal); if (x === undefined) break; items.push(x, ...ch.drain(max - items.length - 1)); }` | Or `batch` from `@better-effect/stream` |
-| `peek` | const | `package` | `const head = await ch.receive({ signal })` | No `peek` (DL-172(4)); keep the head in a variable |
+| `peek` | const | `open` | Today: keep the head in a local variable after `receive`. Q-C10-04 | Does `channel` need `peek()`? (question recorded with Queue) |
 | `size` | const | `package` | `ch.size` |  |
 | `isEmpty` | const | `package` | `ch.size === 0` |  |
 | `isNonEmpty` | const | `package` | `ch.size > 0` |  |
 | `isFull` | const | `package` | `ch.size >= ch.capacity` |  |
 | `interrupt` | const | `package` | `ch.close()` | Graceful: buffered items are still delivered |
-| `fail` | const | `package` | On a `channel<Result<Job, E>>`, in a producer op with `fail`, write `const failure = err(error);`. For zero-capacity slide: `if (!ch.close({ reason: failure })) return fail(error);` with no send. In every other case, in a distinct branch: `const sent = ch.trySend(failure); if (!ch.close(sent ? undefined : { reason: failure })) return fail(error);`. Determine slide from the options used to create the channel; the handle has no overflow getter. Throw a defect in the producer | DL-103: channels only close; see Queue |
-| `failCause` | const | `package` | For an expected failure use the nonwaiting `fail` row of this module. Throw a defect in the producer so it reaches its scope | No Cause (CC-01); DL-103, see Queue |
+| `fail` | const | `open` | Today: `ch.trySend({ ok: false, error }); ch.close()` on a `channel<Result<Job, E>>`. Q-C10-03 | Typed channel failure (question recorded with Queue) |
+| `failCause` | const | `open` | Today: same as `fail`; a defect is thrown in the producer and reaches its scope. Q-C10-03 | No Cause (CC-01) |
 | `end` | const | `package` | `ch.close()` |  |
 | `clear` | const | `package` | `const dropped = ch.drain()` |  |
 | `shutdown` | const | `package` | `ch.close({ discard: true })` |  |
 | `isOpen` | const | `package` | `!ch.closed` |  |
-| `isClosing` | const | `package` | Only for positive capacity, `ch.closed && ch.size > 0`. At zero, getters cannot distinguish closing from done. Track pending sends separately for a synchronous query or use `await ch.done` for completion |  |
-| `isDone` | const | `package` | Only for positive capacity, `ch.closed && ch.size === 0`. At zero, getters cannot distinguish done from closing. Use `await ch.done` for completion or track pending sends separately for a synchronous query |  |
+| `isClosing` | const | `package` | `ch.closed && ch.size > 0` |  |
+| `isDone` | const | `package` | `ch.closed && ch.size === 0` |  |
 | `isShutdown` | const | `package` | `ch.closed` |  |
 | `awaitCompletion` | const | `package` | `await ch.done` |  |
 
@@ -1889,8 +1889,8 @@ The Queue module, re-entered through a transaction. The channel does not need th
 - No software transactional memory (consistent with `Effect.tx` in batch C08 and the provisional index rows in C09). JavaScript runs one callback at a time, so a block of synchronous statements between two `await`s is already atomic and isolated: nothing else can observe a half-finished update, and there is nothing to retry or roll back.
 - Uses the `channel` shape assumed in the Queue module (batch C10): `await ch.send(x, signal)` (resolves `false` if closed or dropped), `ch.trySend(x)`, `await ch.receive(signal)` (resolves `undefined` once closed and drained), `ch.tryReceive()`, `ch.drain(max?)`, `ch.close()`, `ch.close({ discard: true })`, getters `ch.size`, `ch.capacity`, `ch.closed`, promise `ch.done`; a channel is an `AsyncIterable<T>`.
 - Atomic combinations that needed a transaction upstream (move an item from one queue to another, take only if a flag is set) are a synchronous block over the non-waiting methods: `const job = inbox.tryReceive(); if (job !== undefined) outbox.trySend(job);`.
-- Lifecycle states: open means `!ch.closed`. For positive capacity, a closed queue with buffered items is closing and an empty closed queue is done. At zero both states have `closed === true` and `size === 0`. An outstanding send keeps completion pending until taken, withdrawn or discarded. Track outstanding sends and their disposition separately for synchronous queries. Use `await ch.done` for completion at any capacity.
-- DL-103 and DL-62 (see Queue). Channels only close. For a terminal failure have one producer own the last send and graceful close. Reserve a tagged failure reason for a refused item or zero-capacity slide. Full positive buffers under drop refuse both calls. Under wait, send waits and trySend refuses. Under slide, both accept and evict the oldest item. At zero, wait needs a receiver, trySend never waits, and drop refuses without a receiver. Zero slide can discard even on success, so close with the failure directly. A closed channel refuses new sends. A losing close leaves the first reason intact and the producer reports the failure. After reading all items, check the reason: handle `item.kind === "failure"` during iteration; after the end use `const r = ch.closeReason;` and `typeof r === "object" && r !== null && "kind" in r && r.kind === "failure" && "error" in r`. Handle `r.error` as unknown and validate it for the domain. The tag distinguishes `err(undefined)` from ordinary completion (DL-394). A channel read never fails with the reason. An aborted wait rejects, so propagate cancellation and close in `finally` (S-sync-07, BP-04). There is no `peek` (DL-172(4)): keep the head in a variable, `const head = await ch.receive({ signal })`.
+- Lifecycle states: upstream distinguishes open, closing (ended, still draining) and done. With the assumed getters: open is `!ch.closed`; closing is `ch.closed && ch.size > 0`; done is `ch.closed && ch.size === 0`, and `await ch.done` waits for it.
+- Typed failure of a queue (`fail`, `failCause`) and `peek` are the open questions already recorded with Queue: Q-C10-03 and Q-C10-04. They are referenced here, not re-opened.
 
 ---
 <!-- file: api/packages/effect/TxReentrantLock.md -->

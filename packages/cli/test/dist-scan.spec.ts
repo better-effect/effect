@@ -1,8 +1,9 @@
-import { causeOf, op, panic, run } from '@better-effect/core';
+import { causeOf, panic } from '@better-effect/core';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { attempt } from '../src/airlocks/attempt.ts';
 import { nodeDistFs } from '../src/node-host.ts';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFinding, DistFs, EntryKind } from '../src/dist-scan.ts';
@@ -111,7 +112,7 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
 }
 
 async function rejectionOf(pending: Promise<unknown>): Promise<Error> {
-  const caught = await run(op('rejectionOf')(async () => pending));
+  const caught = await attempt(async () => pending);
   if (caught.kind === 'ok') {
     return panic(new Error('expected a rejection'));
   }

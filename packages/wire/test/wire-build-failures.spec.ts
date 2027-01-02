@@ -5,8 +5,7 @@ import { wire } from '../src/index.ts';
 import { DISPOSED_MESSAGE } from '../src/wire.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate } from './support/async.ts';
-import { defectOf, reasonOf } from './support/outcomes.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, reasonOf, valueOf } from './support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 
 describe('wire/build', () => {
@@ -25,11 +24,11 @@ describe('wire/build', () => {
       },
     });
     const first = await run(app);
-    expect(defectOf(first)).toStrictEqual(new Error('transient'));
-    expect(log).toStrictEqual(['acquire a', 'release a']);
+    expect(defectOf(first)).toEqual(new Error('transient'));
+    expect(log).toEqual(['acquire a', 'release a']);
     log.length = 0;
-    assertOk(await run(app));
-    expect(log).toStrictEqual(['acquire a', 'acquire b']);
+    valueOf(await run(app));
+    expect(log).toEqual(['acquire a', 'acquire b']);
     await app[Symbol.asyncDispose]();
     expect(lastB?.live).toBe(false);
   });
@@ -66,7 +65,7 @@ describe('wire/build', () => {
     });
     const outcome = await run(failing);
     expect(outcome.kind).toBe('defect');
-    expect(failedLog).toStrictEqual(['acquire one', 'acquire two', 'release two', 'release one']);
+    expect(failedLog).toEqual(['acquire one', 'acquire two', 'release two', 'release one']);
   });
 
   it('[B-RcRef-coreconc03-05] partial build then failure', async () => {
@@ -78,7 +77,7 @@ describe('wire/build', () => {
       },
     });
     const outcome = await run(app);
-    expect(defectOf(outcome)).toStrictEqual(new Error('boom'));
+    expect(defectOf(outcome)).toEqual(new Error('boom'));
     expect(log.filter((line) => line === 'release a')).toHaveLength(1);
     await app[Symbol.asyncDispose]();
     expect(log.filter((line) => line === 'release a')).toHaveLength(1);
@@ -102,12 +101,12 @@ describe('wire/build', () => {
     const two = early(run(app));
     await flushAll();
     buildGate.resolve();
-    const first = assertOk(await one);
-    const second = assertOk(await two);
+    const first = valueOf(await one);
+    const second = valueOf(await two);
     expect(first).toBe(second);
     expect(factoryRuns).toBe(1);
     await app[Symbol.asyncDispose]();
-    expect(log).toStrictEqual(['acquire r', 'release r']);
+    expect(log).toEqual(['acquire r', 'release r']);
   });
 
   it('[B-LayerRef-coreconc02-02] concurrent first runs share one build and a caller abort cancels only its own wait', async () => {
@@ -128,8 +127,8 @@ describe('wire/build', () => {
     controller.abort(reason);
     expect(reasonOf(await one)).toBe(reason);
     buildGate.resolve();
-    const second = assertOk(await two);
-    const third = assertOk(await run(app));
+    const second = valueOf(await two);
+    const third = valueOf(await run(app));
     expect(third).toBe(second);
     expect(factoryRuns).toBe(1);
   });

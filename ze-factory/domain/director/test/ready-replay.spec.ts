@@ -85,12 +85,10 @@ async function finished<T>(w: World, work: Op<T, StateError>): Promise<number> {
   const from = w.r.clock.now();
   const ends = new Set<string>();
   const open = (): boolean => ends.size === 0;
-  const watchRun = async () => {
-    const settled = await run(work, {}, { clock: w.r.clock });
-    ends.add(settled.kind);
-    return settled;
-  };
-  const running = watchRun();
+  const running = run(work, {}, { clock: w.r.clock }).then((ended) => {
+    ends.add(ended.kind);
+    return ended;
+  });
   for (let step = 0; step < STEPS && open(); step += 1) {
     for (let turn = 0; turn < TURNS; turn += 1) await Promise.resolve();
     if (open()) await w.r.clock.advance(STEP_MS);

@@ -1,6 +1,6 @@
 import path from 'node:path';
+import { settleSync } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
-import { recordOfJSON } from '@better-effect/tools-io';
 
 const RUN_COMMANDS = 'nx:run-commands';
 const PLAIN_WORD: Readonly<RegExp> = Object.freeze(/^[\w@./=:-]+$/u);
@@ -41,7 +41,8 @@ export interface TargetAsk {
 type Fields = Readonly<Record<string, unknown>>;
 
 function fieldsOf(text: string | undefined): Fields {
-  return recordOfJSON(text ?? '') ?? {};
+  const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
+  return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
 }
 
 function inside(value: unknown, ...keys: readonly string[]): Fields {

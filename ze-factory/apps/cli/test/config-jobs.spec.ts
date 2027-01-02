@@ -39,10 +39,8 @@ describe('config key jobs: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[AD-CJB-03] an empty section gives the default and an unknown inner key is refused and named (exceptional)', () => {
+  it('[AD-CJB-03] an empty section gives the default and an unknown inner key is ignored (exceptional)', () => {
     expect(jobsOf({ jobs: {} })).toStrictEqual(DEFAULT_JOBS);
-    expect(messageOf({ jobs: { fromAnswer: true, other: 7 } })).toBe(
-      'the config file has no valid jobs.other (an unknown key)',
-    );
+    expect(jobsOf({ jobs: { fromAnswer: true, other: 7 } })).toStrictEqual({ fromAnswer: true });
   });
 });

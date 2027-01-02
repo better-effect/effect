@@ -24,18 +24,12 @@ export declare function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A,
 
 `DEFAULT_SIGNALS` is `['SIGINT', 'SIGTERM']`. `DEFAULT_EXIT_TIMEOUT` is `10000`.
 
-`signals` takes two forms, which differ in how long the listeners stay:
-
-- An array keeps its listeners until the shutdown ends.
-- `{ once: [...] }` removes all the listeners of this call when the first of its signals arrives, before the op is aborted. The host then handles a later signal by its normal rules: with no other listener, the process ends at once. Listeners that other code added stay.
-
 ### Exit codes
 
 - An ok result exits with 0.
 - A failure exits with the value of `exitCode`, or with 1 when there is no `exitCode`.
 - A defect exits with 1. `exitCode` is not called.
-- When the final result is `aborted` after a signal and reporting succeeds, `runMain` sets the exit code to 128 plus the number of the first signal received. SIGINT gives 130 and SIGTERM gives 143.
-- If `report` throws, the exit code is 1.
+- A signal exits with 128 plus the number of the signal. SIGINT gives 130 and SIGTERM gives 143.
 - An `exitCode` that throws or returns a value outside 0 to 255 prints the problem once and exits with 1.
 
 ### Shutdown order
@@ -74,6 +68,5 @@ runMain(cli, {
     return name satisfies never;
   },
   exitTimeout: 10_000,
-  signals: { once: ['SIGINT', 'SIGTERM'] },
 });
 ```

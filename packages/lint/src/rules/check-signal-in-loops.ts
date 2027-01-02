@@ -6,6 +6,7 @@ import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { someOutsideFunctions } from '../kit/scan.ts';
+import { messagesOf } from '../catalogue.ts';
 import { childOf, listOf } from '../kit/node-guards.ts';
 
 export interface CheckSignalInLoopsOptions {
@@ -32,7 +33,9 @@ export const checkSignalInLoopsRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report a loop in an op that cannot be interrupted by a cancel.' },
+      messages: messagesOf('check-signal-in-loops'),
     },
+    defaultOptions: [DEFAULT_CHECK_SIGNAL_IN_LOOPS_OPTIONS],
     createOnce: (context) => {
       let names: CoreNames = new Map();
       let includeForOf = DEFAULT_INCLUDE_FOR_OF;

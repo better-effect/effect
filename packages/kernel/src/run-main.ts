@@ -1,9 +1,7 @@
-import { isArray, isNonNegativeInteger, propertyOf } from './guards.ts';
+import { isFunction, isNonNegativeInteger, propertyOf } from './guards.ts';
 import { panic } from './panic.ts';
 import { DEFAULT_CLOCK } from './clock.ts';
 import { checkMs } from './internal/context.ts';
-import { currentHost } from './internal/main-host.ts';
-import type { HostProcess } from './internal/main-host.ts';
 import { MAIN_OWN_KEYS, fieldsWithout } from './internal/run-hook.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
@@ -27,7 +25,7 @@ export interface MainOptions<A, E, R> {
   readonly report?: false | ((result: Result<A, E>) => void);
   readonly onShutdown?: () => void | PromiseLike<void>;
   readonly exitTimeout?: number;
-  readonly signals?: readonly MainSignal[] | { readonly once: readonly MainSignal[] };
+  readonly signals?: readonly MainSignal[];
 }
 
 /**
@@ -72,15 +70,14 @@ const SIGNAL_EXIT_BASE = 128;
 const FAILURE_EXIT_CODE = 1;
 const LARGEST_EXIT_CODE = 255;
 const EXIT_TIMEOUT_MESSAGE = 'runMain: exitTimeout must be 0 or more milliseconds';
+const NO_PROCESS_MESSAGE = 'runMain: this runtime has no process object';
 const EXIT_CODE_MESSAGE = 'runMain: exitCode must return a whole number from 0 to 255';
-const NOT_ONCE_ARRAY_MESSAGE = 'runMain: signals must be an array or an object with a once array';
-const INVALID_ONCE_SIGNAL_MESSAGE = 'runMain: invalid signal in once';
 
-type SignalSelection = NonNullable<MainOptions<unknown, unknown, object>['signals']>;
-
-interface SelectedSignals {
-  readonly once: boolean;
-  readonly names: Iterable<MainSignal>;
+interface HostProcess {
+  exitCode?: number | string | null | undefined;
+  on: (event: string, listener: () => void) => unknown;
+  off: (event: string, listener: () => void) => unknown;
+  exit: (code?: number) => unknown;
 }
 
 type Attempt<T> =
@@ -96,7 +93,7 @@ interface Settings<A, E> {
   readonly exitTimeout: number;
   readonly onShutdown: MainOptions<A, E, object>['onShutdown'];
   readonly report: MainOptions<A, E, object>['report'];
-  readonly signals: SignalSelection;
+  readonly signals: readonly MainSignal[];
 }
 
 interface Listening {
@@ -104,6 +101,22 @@ interface Listening {
   readonly received: readonly MainSignal[];
   readonly arrival: Promise<undefined>;
   readonly release: () => void;
+}
+
+function isHostProcess(value: unknown): value is HostProcess {
+  return (
+    propertyOf(value, 'on', isFunction) !== undefined &&
+    propertyOf(value, 'off', isFunction) !== undefined &&
+    propertyOf(value, 'exit', isFunction) !== undefined
+  );
+}
+
+function currentHost(): HostProcess {
+  const candidate: unknown = Reflect.get(globalThis, 'process');
+  if (!isHostProcess(candidate)) {
+    return panic(new TypeError(NO_PROCESS_MESSAGE));
+  }
+  return candidate;
 }
 
 function textOf(value: unknown): string {
@@ -117,19 +130,9 @@ function textOf(value: unknown): string {
   }
 }
 
-/**
- * Writes an error that no caller receives to `console.error`, unchanged.
- *
- * @internal
- * @see https://better-effect.dev/api/core/runMain
- */
-export function writeConsoleError(value: unknown): void {
-  // eslint-disable-next-line no-console -- prints an error that no caller receives: runMain once per ending (DL-240), and the default reporter of wire
-  console.error(value);
-}
-
 function print(value: unknown): void {
-  writeConsoleError(textOf(value));
+  // eslint-disable-next-line no-console -- runMain prints a failure, a defect or a misuse once (DL-240)
+  console.error(textOf(value));
 }
 
 function guardedCode<T>(call: () => T): Attempt<T> {
@@ -200,35 +203,7 @@ async function within<T>(ms: number, work: Promise<T>): Promise<Bounded<T>> {
   }
 }
 
-function isSignalName(value: unknown): value is MainSignal {
-  return typeof value === 'string' && Object.hasOwn(SIGNAL_NUMBERS, value);
-}
-
-function* distinctSignalNames(values: readonly unknown[]): Generator<MainSignal, void> {
-  const seen = new Set<MainSignal>();
-  for (const value of values) {
-    if (!isSignalName(value)) {
-      return panic(new TypeError(INVALID_ONCE_SIGNAL_MESSAGE));
-    }
-    if (!seen.has(value)) {
-      seen.add(value);
-      yield value;
-    }
-  }
-}
-
-function signalNames(selection: SignalSelection): SelectedSignals {
-  if (isArray(selection)) {
-    return { once: false, names: selection };
-  }
-  const values = propertyOf(selection, 'once', isArray);
-  if (values === undefined) {
-    return panic(new TypeError(NOT_ONCE_ARRAY_MESSAGE));
-  }
-  return { once: true, names: distinctSignalNames(values) };
-}
-
-function listen(host: HostProcess, selection: SignalSelection): Listening {
+function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
   const controller = new AbortController();
   const arrival = Promise.withResolvers<undefined>();
   const received: MainSignal[] = [];
@@ -239,18 +214,14 @@ function listen(host: HostProcess, selection: SignalSelection): Listening {
     }
   };
   try {
-    const { once, names } = signalNames(selection);
     for (const name of names) {
       const listener = (): void => {
-        if (once) {
-          release();
-        }
         received.push(name);
         controller.abort(new DOMException(`runMain: received ${name}`, 'AbortError'));
         arrival.resolve(undefined);
       };
-      installed.push([name, listener]);
       host.on(name, listener);
+      installed.push([name, listener]);
     }
   } catch (error) {
     release();

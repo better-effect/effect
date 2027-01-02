@@ -1,8 +1,7 @@
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { isNamedDeclaration, parseSource } from '@better-effect/tools-io/typescript-source';
-import type { NamedDeclaration } from '@better-effect/tools-io/typescript-source';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 import type { TreeError } from './export-drift-error.ts';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
@@ -51,10 +50,23 @@ function boundNames(name: ts.BindingName): readonly string[] {
   );
 }
 
-type Named = NamedDeclaration | ts.ImportEqualsDeclaration;
+type Named =
+  | ts.FunctionDeclaration
+  | ts.ClassDeclaration
+  | ts.InterfaceDeclaration
+  | ts.TypeAliasDeclaration
+  | ts.EnumDeclaration
+  | ts.ModuleDeclaration
+  | ts.ImportEqualsDeclaration;
 
 const isNamed = (node: ts.Statement): node is Named =>
-  isNamedDeclaration(node) || ts.isImportEqualsDeclaration(node);
+  ts.isFunctionDeclaration(node) ||
+  ts.isClassDeclaration(node) ||
+  ts.isInterfaceDeclaration(node) ||
+  ts.isTypeAliasDeclaration(node) ||
+  ts.isEnumDeclaration(node) ||
+  ts.isModuleDeclaration(node) ||
+  ts.isImportEqualsDeclaration(node);
 
 function declaredNames(statement: ts.Statement): readonly string[] {
   if (ts.isVariableStatement(statement)) {

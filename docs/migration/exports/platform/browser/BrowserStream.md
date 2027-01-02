@@ -32,7 +32,7 @@ Two functions whose difference is the word `window` versus the word `document`.
 
 One function for every `EventTarget`, typed by the target's event map through overloads you add as needed:
 
-```ts reference
+```ts
 const events = <E extends Event>(target: EventTarget, type: string, signal: AbortSignal, capacity = 16) =>
   new ReadableStream<E>(
     {

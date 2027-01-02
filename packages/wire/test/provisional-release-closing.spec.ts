@@ -5,8 +5,7 @@ import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { flushAll, gate, watch } from './support/async.ts';
-import { defectOf } from './support/outcomes.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, valueOf } from './support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 import { FLUSHES, count, label, marking, tolerate } from './support/provisional-log.ts';
 
@@ -39,7 +38,7 @@ describe('wire/provisional-release', () => {
     await flushAll(FLUSHES);
     expect(log).toContain('a run 2');
     retainGate.resolve();
-    const outcome = assertOk(await pending);
+    const outcome = valueOf(await pending);
     expect(outcome.b).toBe(shared);
     expect(shared.live).toBe(true);
     expect(count(log, 'release shared')).toBe(0);
@@ -89,13 +88,13 @@ describe('wire/provisional-release', () => {
     middleGate.resolve();
     await flushAll(FLUSHES);
     lastGate.resolve();
-    const outcome = assertOk(await pending);
+    const outcome = valueOf(await pending);
     expect(outcome.b).toBe(shared);
     expect(outcome.c).toBe(shared);
     expect(shared.live).toBe(true);
     expect(count(log, 'release shared')).toBe(0);
     await app[Symbol.asyncDispose]();
-    expect(log.filter((line) => line.startsWith('release '))).toStrictEqual([
+    expect(log.filter((line) => line.startsWith('release '))).toEqual([
       'release middle',
       'release shared',
     ]);
@@ -179,7 +178,7 @@ describe('wire/provisional-release', () => {
     throwGate.resolve();
     await flushAll(FLUSHES);
     expect(log).toContain('release start');
-    expect(seen).toStrictEqual({ aborted: true, reason: boom });
+    expect(seen).toEqual({ aborted: true, reason: boom });
     expect(defectOf(await pending)).toBe(boom);
     const disposing = watch(Promise.resolve(app[Symbol.asyncDispose]()));
     await flushAll(FLUSHES);

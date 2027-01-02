@@ -1,6 +1,3 @@
-import { settle } from '../../src/outcome.ts';
-import { ok } from '../../src/result.ts';
-
 export async function collectUnhandled(body: () => Promise<void>): Promise<unknown[]> {
   const seen: unknown[] = [];
   const record = (reason: unknown): void => {
@@ -21,23 +18,15 @@ export async function collectUnhandled(body: () => Promise<void>): Promise<unkno
   return seen;
 }
 
-export interface SettledProbe {
-  readonly settled: Promise<unknown>;
-  readonly isDone: () => boolean;
-}
-
-export function settledProbe<T>(pending: Promise<T>): SettledProbe {
+export function settledProbe<T>(pending: Promise<T>): { readonly isDone: () => boolean } {
   let done = false;
-  const watch = async (): Promise<void> => {
-    try {
-      await pending;
-    } finally {
+  void pending.then(
+    () => {
       done = true;
-    }
-  };
-  const settled = settle(async () => {
-    await watch();
-    return ok(undefined);
-  })({});
-  return { settled, isDone: () => done };
+    },
+    () => {
+      done = true;
+    },
+  );
+  return { isDone: () => done };
 }

@@ -37,7 +37,7 @@ afterAll(cleanupProjects);
 for (const library of LIBRARIES) {
   describe(`cli/templates-transaction: ${library} endings`, () => {
     it(
-      `[TXS-09] [regression] S-sql-06 ${library}: a failed ROLLBACK is the defect and keeps the earlier ending (exceptional)`,
+      `[TXS-09] ${library}: a failed ROLLBACK is the defect and keeps the earlier ending (exceptional)`,
       TIMEOUT,
       async () => {
         const earlier = { failure: 'refused', throws: 'boom', aborted: 'reason' };
@@ -68,7 +68,7 @@ for (const library of LIBRARIES) {
 
 describe('cli/templates-transaction: endings of one library', () => {
   it(
-    '[TXS-10] [regression] [B-transaction-misc02-05] kysely: a failed ROLLBACK after a failed COMMIT keeps the COMMIT failure (exceptional)',
+    '[TXS-10] kysely: a failed ROLLBACK after a failed COMMIT keeps the COMMIT failure (exceptional)',
     TIMEOUT,
     async () => {
       const run = await at('kysely:commitAndRollbackFail');
@@ -80,7 +80,7 @@ describe('cli/templates-transaction: endings of one library', () => {
   );
 
   it(
-    '[TXS-12] [regression] [B-transaction-misc02-06] S-kysely-02 kysely: an abort while the pool is busy ends at once and sends nothing (exceptional)',
+    '[TXS-12] kysely: an abort while the pool is busy ends at once and sends nothing (exceptional)',
     TIMEOUT,
     async () => {
       expect(await at('kysely:waiting')).toMatchObject({
@@ -94,7 +94,7 @@ describe('cli/templates-transaction: endings of one library', () => {
   );
 
   it(
-    '[TXS-13] [regression] S-drizzle-04 drizzle: an abort while the pool is busy ends at once and rolls back later (exceptional)',
+    '[TXS-13] drizzle: an abort while the pool is busy ends at once and rolls back later (exceptional)',
     TIMEOUT,
     async () => {
       expect(await at('drizzle:waiting')).toMatchObject({

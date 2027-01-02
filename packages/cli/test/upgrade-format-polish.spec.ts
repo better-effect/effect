@@ -94,47 +94,44 @@ function sourceCalls(w: FakeWorld): readonly (readonly string[])[] {
 }
 
 describe('[upgrade-format-polish] polish rounds with fake ports', () => {
-  it('[upgrade-format-polish] [regression] formats the kept round files after the loop and before the next check', async () => {
+  it('[upgrade-format-polish] formats the kept round files after the loop and before the next check', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
-    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const polish = scriptedPolish(log, state, [{ file: 'src/polished.ts', findingsAfter: 0 }]);
     const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, POLISH_CHOICES), polish }, w.ports),
     );
     expect(code).toBe(ExitCode.OK);
     expect(formattedArgs(w)).toContainEqual([inSrc('src/polished.ts')]);
-    expect(log.slice(log.lastIndexOf('fix'), log.lastIndexOf('fix') + 4)).toStrictEqual([
+    expect(log.slice(log.lastIndexOf('fix'), log.lastIndexOf('fix') + 4)).toEqual([
       'fix',
       'check',
       'format',
       'check',
     ]);
-    expect(formattedArgs(w)[1]).toStrictEqual([inSrc('src/polished.ts')]);
+    expect(formattedArgs(w)[1]).toEqual([inSrc('src/polished.ts')]);
     expect(formattedArgs(w).flat()).not.toContain(inSrc('src/keep.ts'));
   });
 
-  it('[PL-09] [DL-96] [upgrade-format-polish] [regression] does not format the files of a discarded round', async () => {
+  it('[PL-09] [DL-96] [upgrade-format-polish] does not format the files of a discarded round', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
-    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const polish = scriptedPolish(log, state, MIXED_SCRIPT);
     const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, NO_EARLIER_CHANGE), polish }, w.ports),
     );
     expect(log.filter((entry) => entry === 'fix')).toHaveLength(MIXED_SCRIPT.length);
     expect(code).toBe(ExitCode.FINDINGS);
-    expect(sourceCalls(w)).toStrictEqual([KEPT_FILES]);
+    expect(sourceCalls(w)).toEqual([KEPT_FILES]);
     for (const file of DISCARDED_FILES) expect(formattedArgs(w).flat()).not.toContain(file);
   });
 
-  it('[PL-09] [DL-96] [upgrade-format-polish] [regression] a failed check after the loop formats no file of a discarded round', async () => {
+  it('[PL-09] [DL-96] [upgrade-format-polish] a failed check after the loop formats no file of a discarded round', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
-    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const polish = scriptedPolish(log, state, MIXED_SCRIPT);
     const check: UpgradeStages['check'] = async () => {
       log.push('check');
@@ -147,24 +144,23 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     expect(code).toBe(ExitCode.INTERNAL);
     const calls = formattedArgs(w);
     expect(calls).toHaveLength(3);
-    expect(calls[0]).toStrictEqual(KEPT_FILES);
-    expect(calls[1]).toStrictEqual(KEPT_FILES);
-    expect(calls[2]).toStrictEqual([RECORD]);
+    expect(calls[0]).toEqual(KEPT_FILES);
+    expect(calls[1]).toEqual(KEPT_FILES);
+    expect(calls[2]).toEqual([RECORD]);
     for (const file of DISCARDED_FILES) expect(calls.flat()).not.toContain(file);
   });
 
-  it('[upgrade-format-polish] [regression] notes a failing formatter after the loop and keeps the exit code', async () => {
+  it('[upgrade-format-polish] notes a failing formatter after the loop and keeps the exit code', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt'], BOOM);
-    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const polish = scriptedPolish(log, state, [{ file: 'src/polished.ts', findingsAfter: 0 }]);
     const choices: StageChoices = { ...POLISH_CHOICES, codemodChanged: [] };
     const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, choices), polish }, w.ports),
     );
     expect(code).toBe(ExitCode.OK);
-    expect(formattedArgs(w)[0]).toStrictEqual([inSrc('src/polished.ts')]);
+    expect(formattedArgs(w)[0]).toEqual([inSrc('src/polished.ts')]);
     const notes = record(w).notes.join('\n');
     expect(notes).toContain('oxfmt');
     expect(notes).toContain('boom');
@@ -229,7 +225,7 @@ describe('[upgrade-format-polish] with the real oxfmt', () => {
       await valueOfOp(upgrade(polishOptions(dir, ports), ports));
       const first = await sourceTree(dir);
       expect(await valueOfOp(upgrade(polishOptions(dir, ports), ports))).toBe(ExitCode.OK);
-      expect(await sourceTree(dir)).toStrictEqual(first);
+      expect(await sourceTree(dir)).toEqual(first);
       await expectFormatCheckPasses(dir);
     },
     REAL_OXFMT_TEST_TIMEOUT_MS,

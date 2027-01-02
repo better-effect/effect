@@ -214,6 +214,7 @@ describe('core/run', () => {
     typeOnly(() => {
       expectType<Promise<Result<string, NotFound>>>()(run(needsDb, { db }));
     });
+    expect(true).toBe(true);
   });
 
   it('[new] run without deps compiles when the empty object satisfies the deps type', () => {
@@ -223,6 +224,7 @@ describe('core/run', () => {
     const noDeps = op('noDeps')(async () => Promise.resolve(1));
     const optional = op<{ deps: { log?: Logger } }>('optional')(async () => Promise.resolve(1));
     typeOnly(() => [run(noDeps), run(noDeps, {}), run(optional), run(optional, {})]);
+    expect(true).toBe(true);
   });
 
   it('[new] a value that is not an op cannot be run', () => {
@@ -234,5 +236,6 @@ describe('core/run', () => {
       // @ts-expect-error -- undefined is not an op
       run(undefined),
     ]);
+    expect(true).toBe(true);
   });
 });

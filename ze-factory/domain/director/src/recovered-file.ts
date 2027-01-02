@@ -1,13 +1,15 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { recordOfJSON } from '@better-effect/tools-io';
+import { isRecord } from '@better-effect/kernel/guards';
+import { parseJson } from '@better-effect/tools-io';
 import { HOME_FILES, homeOf } from '@better-effect/zf-model';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
 export const RECOVERED_EVERY_MS = 300_000;
 
 export function parseRecovered(text: string | undefined, now: number): number | undefined {
-  const at = recordOfJSON(text ?? '')?.['at'];
+  const parsed = parseJson(text ?? '');
+  const at = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['at'] : undefined;
   return typeof at === 'number' && at >= 0 && at <= now ? at : undefined;
 }
 

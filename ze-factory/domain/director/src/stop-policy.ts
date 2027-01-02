@@ -1,13 +1,7 @@
 import { NO_STOP } from './loop-context.ts';
 import { keepsOnlyRef } from '@better-effect/zf-claims';
 import { stopOrderOf } from '@better-effect/zf-process-rules';
-import {
-  MINUTE_MS,
-  NO_LIMIT,
-  isoOf,
-  RUNNER_FAULT_CLASS,
-  startedAtOf,
-} from '@better-effect/zf-model';
+import { NO_LIMIT, isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
 import type {
   DirectorState,
   EndReason,
@@ -18,7 +12,7 @@ import type {
   SlotRecord,
   StopKind,
 } from '@better-effect/zf-model';
-import type { EndLineInput } from '@better-effect/zf-team-log';
+import type { EndLineInput } from '@better-effect/zf-jobs';
 import type { LiveClaim, RunSummary, StopKindInput, StopSignal } from './steps.ts';
 
 export const STATUS_EVERY_MS = 60_000;
@@ -35,6 +29,7 @@ export const FATAL_CLASSES: readonly string[] = Object.freeze([
   'permission-denied',
   RUNNER_FAULT_CLASS,
 ]);
+export { STOP_CAUSE } from '@better-effect/zf-model';
 
 export const RANK: Readonly<Record<StopKind, number>> = Object.freeze({
   none: 0,
@@ -42,6 +37,7 @@ export const RANK: Readonly<Record<StopKind, number>> = Object.freeze({
   resume: 2,
   now: 3,
 });
+const MINUTE_MS = 60_000;
 
 export { NO_STOP };
 

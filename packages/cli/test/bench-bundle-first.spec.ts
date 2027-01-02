@@ -49,7 +49,7 @@ function typecheck(): TypecheckSeries {
   };
 }
 
-function recording(bundleError?: Error): {
+function recording(bundleError?: BenchError): {
   readonly log: string[];
   readonly measures: Partial<HarnessMeasures>;
 } {
@@ -122,7 +122,7 @@ describe('[bench-bundle-first]', () => {
     await valueOfOp(
       runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     );
-    expect(r.log).toStrictEqual([
+    expect(r.log).toEqual([
       'before:bundle',
       'before:tests',
       'before:typecheck',
@@ -144,7 +144,7 @@ describe('[bench-bundle-first]', () => {
   });
 
   it('[bench-bundle-first] a failing bundle build on the before side stops before its tests run', async () => {
-    const error = new BenchError('build/failed', 'the build exited with code 1: boom');
+    const error = new BenchError('build/failed', 7, 'the build exited with code 1: boom');
     const r = recording(error);
     await expect(
       runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),

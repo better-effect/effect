@@ -1,4 +1,4 @@
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import type { FileChange } from '../polish.ts';
 import type { Ports } from '../ports.ts';
 
@@ -90,11 +90,10 @@ export async function snapshotOf(
   ports: Ports,
   dir: string,
   start: string,
-  dependencies: readonly string[],
 ): Promise<Snapshot | GitOutcome> {
   const steps: readonly (readonly string[])[] = [
     ['add', '-A'],
-    ['reset', '-q', start, '--', NODE_MODULES, ...dependencies],
+    ['reset', '-q', start, '--', NODE_MODULES],
   ];
   for (const args of steps) {
     const done = await gitRun(ports, dir, args);
@@ -114,10 +113,10 @@ export function isSnapshot(value: Snapshot | GitOutcome): value is Snapshot {
 
 export async function changesOf(
   ports: Ports,
-  checkout: { readonly dir: string; readonly start: string; readonly prefix: string },
+  dir: string,
+  start: string,
   entries: readonly ChangedEntry[],
 ): Promise<readonly FileChange[]> {
-  const { dir, start, prefix } = checkout;
   const changes: FileChange[] = [];
   for (let from = 0; from < entries.length; from += READ_CONCURRENCY) {
     const group = entries.slice(from, from + READ_CONCURRENCY);
@@ -125,8 +124,8 @@ export async function changesOf(
       ...(await Promise.all(
         group.map(async ({ file, mode }): Promise<FileChange> => {
           const [before, after] = await Promise.all([
-            gitRun(ports, dir, ['show', `${start}:${posix.join(prefix, file)}`]),
-            mode === DELETED_MODE ? undefined : ports.fs.readText(join(dir, prefix, file)),
+            gitRun(ports, dir, ['show', `${start}:${file}`]),
+            mode === DELETED_MODE ? undefined : ports.fs.readText(join(dir, file)),
           ]);
           return { file, before: before.ok ? before.out : undefined, after };
         }),

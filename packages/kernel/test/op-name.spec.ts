@@ -47,8 +47,8 @@ describe('core/op-name', () => {
       await Promise.resolve();
       return ctx.fail(notFound);
     });
-    expect(await run(good)).toStrictEqual({ kind: 'ok', value: 1 });
-    expect(await run(bad)).toStrictEqual({ kind: 'failure', error: notFound });
+    expect(await run(good)).toEqual({ kind: 'ok', value: 1 });
+    expect(await run(bad)).toEqual({ kind: 'failure', error: notFound });
   });
 
   it('[DL-50 invalid] an empty name is rejected where the op is defined', () => {

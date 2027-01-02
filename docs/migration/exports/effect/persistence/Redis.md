@@ -56,7 +56,7 @@ A Redis client interface, so that the Redis client can be wrapped before being w
 
 Recipe:
 
-```ts reference
+```ts
 import { Redis } from 'ioredis';
 import { airlock, op, NamedError } from '@better-effect/core';
 

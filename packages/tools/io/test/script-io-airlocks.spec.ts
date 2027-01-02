@@ -26,7 +26,7 @@ import {
   realPath,
 } from '../src/airlocks/script-io.ts';
 import { ScriptIoError } from '../src/script-io-error.ts';
-import { assertOk } from '../../../kernel/test/support/outcomes.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const IO_PATH = path.resolve(import.meta.dirname, '../src/airlocks/script-io.ts');
 const MANIFEST_LABEL = 'package.json';
@@ -99,14 +99,14 @@ describe('script io airlocks', () => {
     const { readBytes } = await loadIo();
     const file = path.join(root, 'bytes.bin');
     writeFileSync(file, Uint8Array.from(NOT_UTF8));
-    expect([...assertOk(await readBytes(file, 'tarball'))]).toEqual([...NOT_UTF8]);
+    expect([...valueOf(await readBytes(file, 'tarball'))]).toEqual([...NOT_UTF8]);
   });
 
   it('[SIO-02] readText returns the text of a file (valid)', async () => {
     const { readText } = await loadIo();
     const file = path.join(root, 'tsconfig.json');
     writeFileSync(file, '{ "files": [] }\n');
-    expect(assertOk(await readText(file, 'tsconfig.json'))).toBe('{ "files": [] }\n');
+    expect(valueOf(await readText(file, 'tsconfig.json'))).toBe('{ "files": [] }\n');
   });
 
   it('[SIO-03] a missing file fails with the label and the ENOENT code (invalid)', async () => {
@@ -135,7 +135,7 @@ describe('script io airlocks', () => {
   it('[SIO-05] parseJson returns the value of valid text (valid)', async () => {
     const { parseJSON } = await loadIo();
     expect(
-      assertOk(await parseJSON('{"filename":"a.tgz","files":[{"path":"x"}]}', 'pack output')),
+      valueOf(await parseJSON('{"filename":"a.tgz","files":[{"path":"x"}]}', 'pack output')),
     ).toEqual({
       filename: 'a.tgz',
       files: [{ path: 'x' }],
@@ -156,7 +156,7 @@ describe('script io airlocks', () => {
       ['-e', `process.stdout.write(${JSON.stringify(WORD)})`],
       { cwd: root },
     );
-    expect(assertOk(result)).toBe(WORD);
+    expect(valueOf(result)).toBe(WORD);
   });
 
   it('[SIO-08] a command that exits with a failure code gives its own message (invalid)', async () => {
@@ -193,9 +193,9 @@ describe('script io airlocks', () => {
     const file = path.join(root, 'file');
     writeFileSync(file, '');
     mkdirSync(path.join(root, 'a'));
-    expect(assertOk(listDirectory(root)).toSorted()).toStrictEqual(['a', 'file']);
-    expect(assertOk(listDirectory(path.join(root, 'nowhere')))).toStrictEqual([]);
-    expect(assertOk(listDirectory(path.join(file, 'under')))).toStrictEqual([]);
+    expect(valueOf(listDirectory(root)).toSorted()).toStrictEqual(['a', 'file']);
+    expect(valueOf(listDirectory(path.join(root, 'nowhere')))).toStrictEqual([]);
+    expect(valueOf(listDirectory(path.join(file, 'under')))).toStrictEqual([]);
     const listed = listDirectory(file);
     expect(
       listed.kind === 'failure' ? [listed.error.name, listed.error.code] : listed.kind,
@@ -226,7 +226,7 @@ describe('script io airlocks', () => {
   it('[ACL-71] readJsonFile keeps the label in both messages', async () => {
     const file = path.join(root, 'package.json');
     writeFileSync(file, '{ "name": "demo" }');
-    expect(assertOk(await readJsonFile(file, MANIFEST_LABEL))).toStrictEqual({ name: 'demo' });
+    expect(valueOf(await readJsonFile(file, MANIFEST_LABEL))).toStrictEqual({ name: 'demo' });
     expect(failureOf(await readJsonFile(path.join(root, 'absent.json'), MANIFEST_LABEL))).toBe(
       `ScriptIoError: ${MANIFEST_LABEL} cannot be read: ENOENT`,
     );
@@ -247,15 +247,15 @@ describe('script io airlocks', () => {
     const folder = readJsonFileSync(root, 'root');
     expect(folder.kind === 'failure' ? folder.error.code : folder.kind).toBe('EISDIR');
     writeFileSync(file, '[1,2]');
-    expect(assertOk(readJsonFileSync(file, 'broken.json'))).toStrictEqual([1, 2]);
+    expect(valueOf(readJsonFileSync(file, 'broken.json'))).toStrictEqual([1, 2]);
   });
 
   it('[ACL-76] the sync readers return the same values and the same failures as the async ones', () => {
     const file = path.join(root, 'bytes.bin');
     writeFileSync(file, Uint8Array.from(NOT_UTF8));
-    expect([...assertOk(readBytesSync(file, 'tarball'))]).toEqual([...NOT_UTF8]);
+    expect([...valueOf(readBytesSync(file, 'tarball'))]).toEqual([...NOT_UTF8]);
     writeFileSync(file, 'text');
-    expect(assertOk(readTextSync(file, 'note'))).toBe('text');
+    expect(valueOf(readTextSync(file, 'note'))).toBe('text');
     const missing = readTextSync(path.join(root, 'absent'), 'note');
     expect(missing.kind === 'failure' ? missing.error.message : missing.kind).toBe(
       'note cannot be read: ENOENT',
@@ -264,7 +264,7 @@ describe('script io airlocks', () => {
     expect(invalid.kind === 'failure' ? invalid.error.message : invalid.kind).toBe(
       'note is not valid JSON',
     );
-    expect(assertOk(parseJsonSync('{"a":1}', 'note'))).toStrictEqual({ a: 1 });
+    expect(valueOf(parseJsonSync('{"a":1}', 'note'))).toStrictEqual({ a: 1 });
   });
 
   it('[ACL-77] a file and a dangling link are directory entries, a missing path is not, a link loop fails', () => {
@@ -274,10 +274,10 @@ describe('script io airlocks', () => {
     symlinkSync(path.join(root, 'nowhere'), dangling);
     const loop = path.join(root, 'loop');
     symlinkSync(loop, loop);
-    expect(assertOk(hasDirectoryEntry(file))).toBe(true);
-    expect(assertOk(hasDirectoryEntry(dangling))).toBe(true);
-    expect(assertOk(hasDirectoryEntry(path.join(root, 'nowhere')))).toBe(false);
-    expect(assertOk(hasDirectoryEntry(path.join(file, 'package.json')))).toBe(false);
+    expect(valueOf(hasDirectoryEntry(file))).toBe(true);
+    expect(valueOf(hasDirectoryEntry(dangling))).toBe(true);
+    expect(valueOf(hasDirectoryEntry(path.join(root, 'nowhere')))).toBe(false);
+    expect(valueOf(hasDirectoryEntry(path.join(file, 'package.json')))).toBe(false);
     const looped = hasDirectoryEntry(path.join(loop, 'package.json'));
     expect(looped.kind === 'failure' ? looped.error.message : looped.kind).toContain('ELOOP');
   });
@@ -286,7 +286,7 @@ describe('script io airlocks', () => {
     const target = path.join(root, 'a.txt');
     writeFileSync(target, '');
     symlinkSync(target, path.join(root, 'to-a'));
-    expect(assertOk(realPath(path.join(root, 'to-a')))).toBe(realpathSync(target));
+    expect(valueOf(realPath(path.join(root, 'to-a')))).toBe(realpathSync(target));
     const missing = realPath(path.join(root, 'absent'));
     expect(missing.kind === 'failure' ? missing.error.message : missing.kind).toContain('ENOENT');
   });

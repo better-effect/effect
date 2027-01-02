@@ -4,76 +4,79 @@ import { list } from './ui.tsx';
 import { notWorkerRows, rowRules } from '@better-effect/zf-process-rules';
 import type { RowRule } from '@better-effect/zf-process-rules';
 
-const steps = Object.freeze({
-  created: Object.freeze([
+const steps = {
+  created: [
     'Report the bug',
     'Reporter',
     'Someone opens a GitHub issue describing the problem. A regular check called a sweep looks for requests ready to plan. The picker can also start a new urgent fix.',
     '“I click Save, refresh the page and my changes are gone.”',
-  ] as const),
-  plan: Object.freeze([
+  ],
+  plan: [
     'Make a plan',
     'Planner',
     'A worker reads the issue, finds the affected code and explains how to prove the fix works.',
     'Check whether Save sends the new value and whether the page reads it back.',
-  ] as const),
-  'plan-review': Object.freeze([
+  ],
+  'plan-review': [
     'Check the plan',
     'Plan reviewer',
     'A different worker checks that the plan solves the right problem and decides whether a new test is needed.',
     'A test must reload the page. Checking only that the button lights up would miss the bug.',
-  ] as const),
-  red: Object.freeze([
+  ],
+  red: [
     'Show the bug',
     'Test writer',
     'A worker writes a test that fails on the broken version. The proposed changes go into a pull request (PR). The factory calls this step Red.',
     'The test saves a new name, reloads the page and finds the old name.',
-  ] as const),
-  'red-review': Object.freeze([
+  ],
+  'red-review': [
     'Check the test',
     'Test reviewer',
     'A reviewer checks that the test fails for the right reason. The approved version of the test is recorded so the fix can be checked against it.',
     'The reviewer checks that Save caused the failure and the test setup works.',
-  ] as const),
-  green: Object.freeze([
+  ],
+  green: [
     'Fix the code',
     'Developer',
     'A different worker changes the code until the agreed test passes. The factory calls this step Green.',
     'Save now writes the new name. After a reload, the test finds it.',
-  ] as const),
-  'code-review': Object.freeze([
+  ],
+  'code-review': [
     'Review the fix',
     'Code reviewer',
     'Automatic checks run on the pull request. A reviewer reads the latest changes and checks whether they solve the problem without breaking anything else.',
     'The name now saves. The reviewer also checks what happens if the network fails.',
-  ] as const),
-  merge: Object.freeze([
+  ],
+  merge: [
     'Join the queue',
     'Merge worker & GitHub',
     'The worker checks the approved version and asks GitHub to merge it. Queued means it is still waiting. For a protected system change, a person handles the merge.',
     'GitHub checks that the Save fix still works alongside other recent changes.',
-  ] as const),
-  merged: Object.freeze([
+  ],
+  merged: [
     'Merged',
     'GitHub',
     'The change joins the main code. GitHub closes the linked issue when the pull request uses a closing reference.',
     'The fix is in the main branch. Users get it when that version is released.',
-  ] as const),
-});
+  ],
+} as const;
 type Step = keyof typeof steps;
-function isStep(value: string | null | undefined): value is Step {
-  return typeof value === 'string' && Object.hasOwn(steps, value);
-}
+const path = Object.keys(steps) as Step[];
+const isStep = (value: string | null | undefined): value is Step =>
+  !!value && Object.hasOwn(steps, value);
+const rules = rowRules();
+const external = notWorkerRows();
 
-const main: readonly string[] = Object.freeze([
+// Captions describe a teaching example. The process table supplies the edges.
+const main = [
   'plan-handoff',
   'plan-approve',
   'red-handoff',
   'tests-approve',
   'green-handoff',
   'code-approve',
-]);
-const captions: Readonly<Record<string, string>> = Object.freeze({
+];
+const captions: Readonly<Record<string, string>> = {
   'plan-handoff': 'The plan is ready',
   'plan-approve': 'A test is needed',
   'red-handoff': 'The test shows the bug',
@@ -99,20 +102,17 @@ const captions: Readonly<Record<string, string>> = Object.freeze({
   'not-needed-approve': 'The change is unnecessary',
   'plan-verify': 'The worker finds an existing fix',
   'stop-frozen-line-missing': 'The approved test version is missing',
-});
+};
 function url(step: Step, via = ''): string {
   const query = new URLSearchParams({ journey: step });
-  if (via !== '') query.set('via', via);
-  return `?${query.toString()}#/how-it-works/journey`;
-}
-function startsAt(rule: RowRule, step: Step): boolean {
-  return rule.from.some((stage) => stage === step);
+  if (via) query.set('via', via);
+  return '?' + query.toString() + '#/how-it-works/journey';
 }
 function outcome(rule: RowRule, step: Step): ReactNode {
   const target = rule.to[0];
   const next = target === 'same' ? step : target;
   const caption = captions[rule.key];
-  if (caption === undefined) return '';
+  if (!caption) return '';
   if (next === 'closed-completed' || next === 'closed-not-planned')
     return <span>{caption} → Close the issue without a merge</span>;
   if (!isStep(next)) return '';
@@ -122,33 +122,32 @@ function outcome(rule: RowRule, step: Step): ReactNode {
     </a>
   );
 }
-function intakeBranches(): ReactNode {
-  if (!notWorkerRows().includes('take-into-plan')) return '';
-  return (
-    <>
-      <a href={url('plan')}>
-        The intake check passes <b>→ Make a plan</b>
-      </a>
-      <span>
-        Missing information? The issue waits for an answer. An unfinished dependency can also delay
-        intake.
-      </span>
-    </>
-  );
-}
 function branches(step: Step): ReactNode {
-  if (step === 'created') return intakeBranches();
+  if (step === 'created')
+    return external.includes('take-into-plan') ? (
+      <>
+        <a href={url('plan')}>
+          The intake check passes <b>→ Make a plan</b>
+        </a>
+        <span>
+          Missing information? The issue waits for an answer. An unfinished dependency can also
+          delay intake.
+        </span>
+      </>
+    ) : (
+      ''
+    );
   if (step === 'merged')
     return (
       <a href={url('created')}>
         Follow another issue <b>↺ Start again</b>
       </a>
     );
-  const available = rowRules().filter((r) => startsAt(r, step));
-  const forward = available.filter((r) => main.includes(r.key));
-  const other = available.filter((r) => !main.includes(r.key));
+  const available = rules.filter((r) => r.from.some((s) => s === step));
+  const forward = list(available.filter((r) => main.includes(r.key)).map((r) => outcome(r, step)));
+  const other = list(available.filter((r) => !main.includes(r.key)).map((r) => outcome(r, step)));
   const merged =
-    step === 'merge' && notWorkerRows().includes('merge-done') ? (
+    step === 'merge' && external.includes('merge-done') ? (
       <a href={url('merged')}>
         GitHub merges the change <b>→ Merged</b>
       </a>
@@ -157,55 +156,60 @@ function branches(step: Step): ReactNode {
     );
   return (
     <>
-      {list(forward.map((r): ReactNode => outcome(r, step)))}
+      {forward}
       {merged}
-      {list(other.map((r): ReactNode => outcome(r, step)))}
+      {other}
     </>
   );
 }
-function causeOf(step: Step, via: string | null): string {
-  const cause = rowRules().find(
-    (r) =>
-      r.key === via &&
-      (r.to.some((t) => t === step) || (r.to.includes('same') && startsAt(r, step))),
-  );
-  return cause ? (captions[cause.key] ?? '') : '';
-}
-function liveLink(step: Step): ReactNode {
-  if (step === 'created') return <a href="#/issues">Open issues →</a>;
-  if (step === 'merged') return <a href="#/events">Open recent activity →</a>;
-  return <a href={`?flow=Delivery&node=${step}#/workflows`}>See work at this stage →</a>;
-}
 function stageDetails(step: Step, via: string | null): ReactNode {
   const [name, owner, what, example] = steps[step];
-  const why = causeOf(step, via);
-  const relevant = rowRules().filter((r) => startsAt(r, step));
+  const cause = rules.find(
+    (r) =>
+      r.key === via &&
+      (r.to.some((t) => t === step) || (r.to.includes('same') && r.from.some((s) => s === step))),
+  );
+  const why = cause && captions[cause.key];
+  const relevant = rules.filter((r) => r.from.some((s) => s === step));
   const evidence = list(
     relevant.map((r) => (
       <li>
         <code>{r.key}</code> → {r.to.join(' / ')}
-        {r.events.kind === 'none' ? '' : ` · ${r.events.markers.join(', ')}`}
+        {r.events.kind === 'none' ? '' : ' · ' + r.events.markers.join(', ')}
       </li>
     )),
   );
+  const live =
+    step === 'created'
+      ? '#/issues'
+      : step === 'merged'
+        ? '#/events'
+        : '?flow=Delivery&node=' + step + '#/workflows';
   return (
     <>
       <div className="journey-info">
         <div>
-          {why !== '' ? <small>What happened · {why}</small> : ''}
+          {why ? <small>What happened · {why}</small> : ''}
           <h3>
             {name} · {owner}
           </h3>
           <p>{what}</p>
           <p className="example">{example}</p>
-          {liveLink(step)}
+          <a href={live}>
+            {step === 'merged'
+              ? 'Open recent activity'
+              : step === 'created'
+                ? 'Open issues'
+                : 'See work at this stage'}{' '}
+            →
+          </a>
         </div>
         <div>
           <h3>What happens next?</h3>
           <div className="outcomes">{branches(step)}</div>
         </div>
       </div>
-      {relevant.length > 0 ? (
+      {evidence ? (
         <details className="stage-help">
           <summary>All worker rules for this step · {String(relevant.length)}</summary>
           <ul>{evidence}</ul>
@@ -219,9 +223,8 @@ function stageDetails(step: Step, via: string | null): ReactNode {
 export function journey(params: URLSearchParams): ReactNode {
   const requested = params.get('journey');
   const step = isStep(requested) ? requested : 'created';
-  const path = Object.keys(steps).filter(isStep);
   const nodes = path.map((id, i) => ({
-    title: `${String(i + 1)} · ${steps[id][0]}`,
+    title: String(i + 1) + ' · ' + steps[id][0],
     subtitle: steps[id][1],
     hint: steps[id][2],
     href: url(id),

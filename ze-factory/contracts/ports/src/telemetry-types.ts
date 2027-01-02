@@ -10,7 +10,6 @@ export type TelemetryCell = TelemetryReading | 'no-data';
 export interface TelemetryLayout {
   readonly folder: string;
   readonly entry: string;
-  readonly jobs?: string;
 }
 export interface TelemetryRun {
   readonly agentId: string;

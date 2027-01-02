@@ -8,6 +8,7 @@ import { isTestFile } from '../kit/test-file.ts';
 import { createProgramRegistries } from '../kit/program-registries.ts';
 import { programOf } from '../kit/program-of.ts';
 import { importSources } from '../kit/imports.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { collectOccurrences } from './suggest-extract/collect.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -126,4 +127,6 @@ export const createSuggestExtractRule = (): YagniRule =>
     },
   });
 
-export const suggestExtractRule: YagniRule = Object.freeze(createSuggestExtractRule());
+export const suggestExtractRule: YagniRule = Object.freeze(
+  withEslintCreate(RULE_NAME, createSuggestExtractRule()),
+);

@@ -1,25 +1,22 @@
 import { join, resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op, ValueOf } from '@better-effect/core';
+import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
-import type { UsedImport } from '../deps-types.ts';
+import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
 import type { MappingTable } from '../mapping-table.ts';
-import { readOrEmpty } from '../project.ts';
 import type { CheckResult, ProjectInfo, SiteDraft } from '../types.ts';
-import { renderMarkdown } from '../report.ts';
-import type { buildReport } from '../report.ts';
-import { REPORT_DIR } from '../report-model.ts';
-import type { DependencyRecord, MappingRow, SiteInput } from '../report-model.ts';
+import { REPORT_DIR, buildReport, renderMarkdown } from '../report.ts';
+import type { DependencyRecord, MappingRow, SiteInput } from '../report.ts';
 import { resolveSite } from '../report-sites.ts';
 import type { DraftFate } from '../report-sites.ts';
-import { followSites } from '../site-positions.ts';
 import type { UpgradeStages } from '../upgrade.ts';
-import { sha256, textsOf } from './files.ts';
-import { CLI_VERSION, exitCodeOf, portableFor, recordFailure, wallNow } from './run.ts';
+import { sha256 } from './files.ts';
+import { CLI_VERSION, exitCodeOf, portableFor, wallNow } from './run.ts';
 import type { Run } from './run.ts';
 
 type Applied = Awaited<ReturnType<UpgradeStages['applyDependencies']>>;
@@ -34,7 +31,6 @@ export interface ReportInputs {
   readonly sourceAfter: readonly string[];
   readonly hashAfter: ReadonlyMap<string, string>;
   readonly codemod: CodemodResult;
-  readonly codemodTexts: ReadonlyMap<string, string>;
   readonly used: readonly UsedImport[];
   readonly plan: Plan;
   readonly outcome: Applied;
@@ -113,12 +109,9 @@ function addedDependencies(
 }
 
 function generatedPaths(generated: Generated): ReportOf['generated'] {
-  const policies = generated.find((file) => file.module === 'airlocks/policies.ts');
-  const recipes = generated.filter((file) => file.module !== 'airlocks/policies.ts');
   return {
-    airlocks: recipes.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
-    helpers: recipes.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
-    ...(policies === undefined ? {} : { policies: policies.path }),
+    airlocks: generated.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
+    helpers: generated.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
   };
 }
 
@@ -128,7 +121,6 @@ function dependenciesOf(
   plan: Plan,
   added: DependencyRecord[],
 ): ReportOf['dependencies'] {
-  const { byo } = plan;
   return {
     added,
     removed: split.rest
@@ -136,31 +128,8 @@ function dependenciesOf(
       .map((change) => ({ name: change.name, version: change.spec })),
     ...(split.moved.length === 0 ? {} : { moved: split.moved }),
     ...(plan.kept === undefined ? {} : { kept: plan.kept }),
-    ...(byo === undefined || byo.length === 0 ? {} : { byo }),
     ...((outcome.tooling ?? []).length === 0 ? {} : { tooling: outcome.tooling }),
   };
-}
-
-type CallsBefore = Pick<ReportOf['files'][number], 'idempotentCallsBefore'>;
-
-function callsBeforeOf(codemod: CodemodResult, file: string): CallsBefore {
-  const count = codemod.idempotentCallsBefore?.get(file);
-  return count === undefined ? {} : { idempotentCallsBefore: count };
-}
-
-const NONE_MISSING = Object.freeze({ all: 0, wire: 0, airlock: 0 });
-
-type OptionsBefore = Pick<ReportOf['files'][number], 'missingOptionsBefore'>;
-
-function optionsBeforeOf(inputs: ReportInputs, file: string): OptionsBefore {
-  const counted = inputs.codemod.missingOptionsBefore?.get(file);
-  if (counted !== undefined) return { missingOptionsBefore: counted };
-  const newAirlock =
-    !inputs.hashBefore.has(file) &&
-    inputs.generated.some(
-      (generated) => generated.path === file && generated.module.startsWith('airlocks/'),
-    );
-  return newAirlock ? { missingOptionsBefore: NONE_MISSING } : {};
 }
 
 function changedSources(inputs: ReportInputs): readonly string[] {
@@ -170,23 +139,12 @@ function changedSources(inputs: ReportInputs): readonly string[] {
 }
 
 const spansNoteOf = (run: Run, inputs: ReportInputs): Op<string | undefined> =>
-  op('spansNoteOf')(async (ctx): Promise<string | undefined> => {
+  op('spansNoteOf')(async (): Promise<string | undefined> => {
     for (const file of changedSources(inputs)) {
-      const text = await ctx.use(readOrEmpty(run.ports, resolve(run.cwd, file)));
-      if (definesOp(text, file)) return OPS_SPANS_NOTE;
+      const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
+      if (definesOp(read.kind === 'ok' ? read.value : '', file)) return OPS_SPANS_NOTE;
     }
     return undefined;
-  });
-
-const sitesAtReport = (run: Run, inputs: ReportInputs): Op<CodemodResult> =>
-  op('sitesAtReport')(async (ctx): Promise<CodemodResult> => {
-    const { codemod, codemodTexts } = inputs;
-    const texts = await ctx.use(textsOf(run.cwd, [...codemodTexts.keys()], run.ports));
-    return {
-      ...codemod,
-      applied: followSites(codemod.applied ?? [], codemodTexts, texts),
-      residual: followSites(codemod.residual, codemodTexts, texts),
-    };
   });
 
 const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof buildReport>> =>
@@ -197,21 +155,19 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
     const emittedNames = generatedNames.filter((entry) =>
       inputs.generated.some((file) => file.module === entry.module),
     );
-    const codemod = await ctx.use(sitesAtReport(run, inputs));
-    const { sites, rows } = sitesOf(codemod, table, emittedNames);
+    const { sites, rows } = sitesOf(inputs.codemod, table, emittedNames);
     const split = splitMoves(inputs.outcome.changes);
     const added = addedDependencies(split.rest, inputs.used, finishedAt);
-    const { polished, harness, entryError } = run;
+    const { polished, harness } = run;
     const repairNote = run.notes.find((note) => note.startsWith('repair:'));
     const spansNote = await ctx.use(spansNoteOf(run, inputs));
     const portable = await ctx.use(portableFor(run));
-    const dependencies = dependenciesOf(inputs.outcome, split, inputs.plan, added);
-    return run.stages.buildReport({
+    return buildReport({
       tool: { version: CLI_VERSION, mappingsHash: table.hash },
       startedAt: new Date(run.startedAt).toISOString(),
       finishedAt,
-      mode: dependencies.byo === undefined ? 'default' : 'byo',
-      configHash: sha256(portable.scrubJSON(JSON.stringify({ ...run.options, stages: undefined }))),
+      mode: 'default',
+      configHash: sha256(portable.scrubJson(JSON.stringify({ ...run.options, stages: undefined }))),
       project: {
         root: portable.root,
         tsconfig: inputs.project.tsconfig,
@@ -222,12 +178,10 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
         file,
         sha256Before: inputs.hashBefore.get(file) ?? '',
         sha256After: inputs.hashAfter.get(file) ?? '',
-        ...callsBeforeOf(inputs.codemod, file),
-        ...optionsBeforeOf(inputs, file),
       })),
       sites,
       mapping: rows,
-      dependencies,
+      dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
       generated: generatedPaths(inputs.generated),
       repairRounds: inputs.repaired.rounds,
       ...(repairNote === undefined ? {} : { repairNote }),
@@ -237,7 +191,6 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       ...(polished === undefined
         ? {}
         : { polish: polished.result, testsRewritten: polished.testsRewritten }),
-      ...(entryError === undefined ? {} : { harness: { entryError } }),
       ...(harness === undefined ? {} : { harness: { ...harness } }),
     });
   });
@@ -245,7 +198,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
 const writeReports = (run: Run, built: Parameters<UpgradeStages['writeReport']>[1]): Op<void> =>
   op('writeReports')(async (ctx): Promise<void> => {
     const portable = await ctx.use(portableFor(run));
-    const scrub = { json: portable.scrubJSON, markdown: portable.text };
+    const scrub = { json: portable.scrubJson, markdown: portable.text };
     if (run.options.reportDir === REPORT_DIR) {
       await run.stages.writeReport(run.cwd, built, run.ports, scrub);
       return;
@@ -269,10 +222,7 @@ const writeReports = (run: Run, built: Parameters<UpgradeStages['writeReport']>[
 export const reportStage = (run: Run, inputs: ReportInputs): Op<ExitCode> =>
   op('reportStage')(async (ctx): Promise<ExitCode> => {
     const built = await ctx.use(buildRunReport(run, inputs));
-    if (built.problems.length > 0) {
-      recordFailure(run, built.problems.join('; '));
-      run.results.push(ExitCode.INTERNAL);
-    }
+    if (built.problems.length > 0) run.results.push(ExitCode.INTERNAL);
     const code = exitCodeOf(run.results.length === 0 ? [ExitCode.OK] : run.results);
     await ctx.use(writeReports(run, { ...built, exitCode: code }));
     return code;

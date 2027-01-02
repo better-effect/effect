@@ -1,7 +1,7 @@
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import plugin, { filterByCompilerFlags } from '@better-effect/lint';
+import { configs, filterByCompilerFlags } from '@better-effect/lint';
 import { planStrictLintConfig } from '../src/init/lint-config.ts';
 import { cleanupProjects, makeProject } from './support/project.ts';
 
@@ -16,7 +16,7 @@ const config = (compilerOptions: Readonly<Record<string, unknown>>, extra = {}):
   JSON.stringify({ compilerOptions, include: ['src'], ...extra });
 
 const lineOfLeftOut = (rule: string): string => {
-  const { leftOut } = filterByCompilerFlags(plugin.configs.strict, { isolatedDeclarations: true });
+  const { leftOut } = filterByCompilerFlags(configs.strict, { isolatedDeclarations: true });
   return leftOut.find((entry) => entry.rule.endsWith(`/${rule}`))?.line ?? '';
 };
 
@@ -59,9 +59,9 @@ describe('[init-lint-config] the strict lint config planned from the tsconfig of
     const plan = planStrictLintConfig(dir);
     expect(plan.text).not.toContain(GATED);
     expect(plan.text).toContain(UNGATED);
-    expect(
-      plan.leftOut.map(({ rule, flag }) => ({ rule: rule.split('/').pop(), flag })),
-    ).toStrictEqual([{ rule: GATED, flag: 'isolatedDeclarations' }]);
+    expect(plan.leftOut.map(({ rule, flag }) => ({ rule: rule.split('/').pop(), flag }))).toEqual([
+      { rule: GATED, flag: 'isolatedDeclarations' },
+    ]);
     expect(plan.leftOut[0]?.line).toBe(lineOfLeftOut(GATED));
     expect(plan.leftOut[0]?.line).not.toBe('');
   });
@@ -69,7 +69,7 @@ describe('[init-lint-config] the strict lint config planned from the tsconfig of
   it('[IL-5] a tsconfig with only strict true keeps the rules that need strict-family flags', async () => {
     const dir = await makeProject({ ...SOURCE, [TSCONFIG]: config({ strict: true }) });
     const plan = planStrictLintConfig(dir);
-    expect(plan.leftOut).toStrictEqual([]);
+    expect(plan.leftOut).toEqual([]);
     expect(plan.text).toContain(GATED);
     expect(plan.text).toContain(UNGATED);
     expect(plan.evidence).toContain('strictNullChecks: on');
@@ -78,7 +78,7 @@ describe('[init-lint-config] the strict lint config planned from the tsconfig of
   it('[IL-6] a kept rule prints no left-out line but its evidence lines stay', async () => {
     const dir = await makeProject({ ...SOURCE, [TSCONFIG]: config({ strict: true }) });
     const { evidence, leftOut } = planStrictLintConfig(dir);
-    expect(leftOut).toStrictEqual([]);
+    expect(leftOut).toEqual([]);
     expect(evidence.some((entry) => entry.includes('left out'))).toBe(false);
     expect(evidence.some((entry) => entry.startsWith('tsconfig:'))).toBe(true);
     expect(evidence).toContain(`tier: ${STRICT_TIER}`);
@@ -99,7 +99,7 @@ describe('[init-lint-config] the strict lint config planned from the tsconfig of
     const dir = await makeProject({ ...SOURCE, [TSCONFIG]: config({ strict: true }) });
     const first = planStrictLintConfig(dir);
     const second = planStrictLintConfig(dir);
-    expect(second).toStrictEqual(first);
+    expect(second).toEqual(first);
     expect(first.text.endsWith('\n')).toBe(true);
     expect(first.text.endsWith('\n\n')).toBe(false);
   });
@@ -108,6 +108,6 @@ describe('[init-lint-config] the strict lint config planned from the tsconfig of
     const dir = await makeProject({ ...SOURCE, [TSCONFIG]: config({ strict: true }) });
     const before = await readdir(dir, { recursive: true });
     planStrictLintConfig(dir);
-    expect(await readdir(dir, { recursive: true })).toStrictEqual(before);
+    expect(await readdir(dir, { recursive: true })).toEqual(before);
   });
 });

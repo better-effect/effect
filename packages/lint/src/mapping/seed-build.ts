@@ -171,14 +171,6 @@ const RULE_META: Readonly<Partial<Record<RuleID, Meta>>> = Object.freeze(
 );
 
 function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
-  const random: Partial<Meta> = { deviations: [], semantics: ['SP-26'] };
-  const latch: Partial<Meta> = {
-    group: 'MG-04',
-    outcome: 'inferred',
-    decisions: ['DL-56', 'DL-589'],
-    deviations: [],
-    semantics: [],
-  };
   return {
     'Effect.forEach': {
       outcome: 'defaulted',
@@ -218,17 +210,6 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
       decisions: ['D-03'],
       deviations: [],
     },
-    'Latch.makeUnsafe': latch,
-    'Latch.make': latch,
-    'Latch.open': latch,
-    'Latch.openUnsafe': latch,
-    'Latch.release': latch,
-    'Latch.await': latch,
-    'Latch.close': latch,
-    'Latch.closeUnsafe': latch,
-    'Latch.isOpen': latch,
-    'Effect.makeLatch': latch,
-    'Effect.unsafeMakeLatch': latch,
     'Effect.fn': { deviations: ['DV-12', 'DV-13', 'DV-37'] },
     'Effect.runPromise': { deviations: ['DV-01', 'DV-03', 'DV-36'], testOnly: ['assertOk'] },
     'Effect.runPromiseExit': { deviations: ['DV-01', 'DV-02', 'DV-03'], testOnly: ['assertOk'] },
@@ -246,11 +227,6 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Effect.sleep': { deviations: ['DV-20'], semantics: [] },
     'Clock.currentTimeMillis': { deviations: ['DV-20'], semantics: [] },
     'Clock.Clock': { deviations: ['DV-20'], semantics: [] },
-    'Random.next': random,
-    'Random.nextBoolean': random,
-    'Random.nextInt': random,
-    'Random.nextBetween': random,
-    'Random.nextIntBetween': random,
     'Effect.retry': { deviations: ['DV-15', 'DV-17', 'DV-38'], decisions: ['D-12', 'D-52'] },
     'Effect.repeat': { outcome: 'inferred', confidence: 'medium' },
     'Schedule.fixed': { outcome: 'inferred', confidence: 'medium' },
@@ -274,11 +250,7 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Run.provide': { testOnly: [] },
     'Imports.add': { outcome: 'exact', confidence: 'high' },
     'Imports.remove': { outcome: 'exact', confidence: 'high' },
-    'Checks.canThrow': {
-      deviations: ['DV-47'],
-      semantics: ['SP-35'],
-      decisions: ['DL-132', 'D-32'],
-    },
+    'Checks.canThrow': { semantics: ['SP-35'], decisions: ['DL-132', 'D-32'] },
   };
 }
 

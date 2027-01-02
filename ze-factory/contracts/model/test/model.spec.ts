@@ -3,6 +3,8 @@ import {
   agentIDOf,
   endedText,
   homeOf,
+  HOME_FOLDER,
+  HOME_VARIABLE,
   leaseUntilOf,
   instanceIDOf,
   isRunID,
@@ -13,10 +15,10 @@ import {
   runFolderOf,
   runIDOfFolder,
   runIDOf,
+  SLOT_NAME_PATTERN,
   stampOf,
   startIDOf,
 } from '../src/model.ts';
-import { HOME_FOLDER, HOME_VARIABLE, SLOT_NAME_PATTERN } from '../src/constants.ts';
 import { INDEPENDENCE_LEVELS, isIndependence } from '../src/independence.ts';
 import { isDirectorState } from '../src/state-schema.ts';
 

@@ -22,7 +22,6 @@ export interface HousekeepingReport {
   readonly branches: BranchCounts | undefined;
   readonly freeGb: number | undefined;
   readonly failed: readonly string[];
-  readonly problems?: Readonly<Record<string, string>>;
   readonly ms: number;
   readonly steps: Readonly<Record<string, number>>;
 }

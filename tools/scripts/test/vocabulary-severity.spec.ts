@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { VOCABULARY_FILE } from '../vocabulary-model.ts';
-import { parseVocabulary } from '../vocabulary-parse.ts';
+import { VOCABULARY_FILE, parseVocabulary } from '../vocabulary-check.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const TABLE_FILE = 'docs/naming/vocabulary-table.md';

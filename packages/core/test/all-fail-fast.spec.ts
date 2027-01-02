@@ -13,6 +13,7 @@ import {
   defectOf,
   failAfter,
   failing,
+  failureOf,
   reasonOf,
   settledPlain,
   spy,
@@ -20,7 +21,6 @@ import {
   throwNow,
   throwing,
 } from '../../kernel/test/support/ops.ts';
-import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { start } from './support/started.ts';
 import { lingering } from './support/all.ts';
 
@@ -80,7 +80,7 @@ describe('core/all', () => {
     const log: string[] = [];
     const first = await start(all([lingering('s', log, reasons), failing(failure)]));
     const outcome = await first.pending;
-    expect(assertFailure(outcome)).toBe(failure);
+    expect(failureOf(outcome)).toBe(failure);
     expect(reasons).toHaveLength(1);
     expect(reasons[0]).toBe(failure);
 
@@ -117,7 +117,7 @@ describe('core/all', () => {
     mixed.controller.abort('halt');
     const mixedOutcome = await mixed.pending;
     expect(mixedOutcome.kind).not.toBe('aborted');
-    expect(assertFailure(mixedOutcome)).toBe('boom');
+    expect(failureOf(mixedOutcome)).toBe('boom');
   });
 
   it('[B-Cause-coreconc01-03] a defect wins over a failure and the failure is errors', async () => {

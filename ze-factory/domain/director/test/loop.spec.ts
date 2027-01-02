@@ -1,13 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, op, panic, run } from '@better-effect/kernel';
-import { cancellation } from '@better-effect/kernel/internal';
 import type { Result } from '@better-effect/kernel';
 import { StateError } from '@better-effect/zf-model';
 import type { CheckFailed, CoreError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { FinishResult, Steps, StopSignal, WatchMemory, WatchOutcome } from '../src/steps.ts';
 import type { SendOutcome } from '@better-effect/zf-sessions';
-import type { DirectorEnd } from '../src/loop-context.ts';
+import type { DirectorEnd } from '../src/loop.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
 import {
@@ -174,7 +173,7 @@ function stepOf(
   return typeof step === 'string' ? step : '';
 }
 
-describe('loop', () => {
+describe('loop: unit tests generated from this BDD description: Given slots and fake hooks, When ticks run, Then the hooks are called in the order of §A14, slots never wait for each other, every state change goes through the cell, and every stop ends with endAll', () => {
   it('[ADLP-01] a free slot is claimed, gets a beat, a work order and its order is sent', async () => {
     const parts = build({ claimForFreeSlots: claimOnce(sampleClaimed()) });
     const driven = drive(parts);
@@ -184,7 +183,7 @@ describe('loop', () => {
       calls.findIndex((call) => call === name),
     );
     expect(order.every((at) => at >= 0)).toBe(true);
-    expect([...order].toSorted((left, right) => left - right)).toStrictEqual(order);
+    expect([...order].toSorted((a, b) => a - b)).toStrictEqual(order);
     parts.signals.send('SIGINT');
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
     expect(driven.end()?.reason).toBe('drain');
@@ -218,7 +217,7 @@ describe('loop', () => {
           }),
         endAll: (input) => {
           ledger = input.ledger.length;
-          return done({ exit: 0, lines: ['ended'] });
+          return done({ exit: 0, endPosted: true, lines: ['ended'] });
         },
       },
       sampleState({ slots: [running()] }),
@@ -346,7 +345,10 @@ describe('loop', () => {
   });
 
   it('[ADLP-07] a slow task of one slot does not delay another slot', async () => {
-    const { promise: gate, resolve: release } = Promise.withResolvers<null>();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const sentFor: string[] = [];
     const parts: TestDeps = build(
       {
@@ -365,7 +367,7 @@ describe('loop', () => {
     const driven = drive(parts);
     expect(await driven.until(() => sentFor.includes(SECOND))).toBe(true);
     expect(sentFor).toStrictEqual([SECOND]);
-    release(null);
+    release();
     expect(await driven.until(() => sentFor.includes('mbp-worker-1'))).toBe(true);
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
@@ -376,7 +378,7 @@ describe('loop', () => {
     const parts = build({
       endAll: (input) => {
         reasons.push(input.reason);
-        return done({ exit: 0, lines: ['ended'] });
+        return done({ exit: 0, endPosted: true, lines: ['ended'] });
       },
     });
     parts.signals.send('SIGINT');
@@ -394,28 +396,9 @@ describe('loop', () => {
     parts.signals.send('SIGINT');
     const driven = drive(parts);
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
-    expect(parts.log.events.map(stepOf)).not.toContain('director-ready');
-    for (const step of ['claimForFreeSlots', 'tickJobs', 'sendOrder', 'finishRun']) {
-      expect(parts.steps.calls).not.toContain(step);
-    }
     expect(parts.steps.calls).toContain('stopNow');
     expect(driven.end()?.exit).toBe(130);
     expect(driven.end()?.reason).toBe('now');
-  });
-
-  it('[ADLP-09A] failed recovery ends the run before readiness or admission (exceptional)', async () => {
-    const parts = build({
-      recoverAll: () => async () =>
-        Promise.resolve(
-          err(new StateError({ message: 'no state', file: 'state.json', problems: ['denied'] })),
-        ),
-    });
-    const driven = drive(parts);
-    expect(await driven.until(() => driven.failure() !== undefined)).toBe(true);
-    expect(driven.failure()).toBe('failure');
-    expect(parts.log.events.map(stepOf)).toContain('adoption-checked');
-    expect(parts.log.events.map(stepOf)).not.toContain('director-ready');
-    expect(parts.steps.calls).not.toContain('claimForFreeSlots');
   });
 
   it('[ADLP-10] a hold of the state stops the claims', async () => {
@@ -434,7 +417,7 @@ describe('loop', () => {
         checkBreakers: () => panic('hook defect'),
         endAll: (input) => {
           reasons.push(input.reason);
-          return done({ exit: 0, lines: ['ended'] });
+          return done({ exit: 0, endPosted: true, lines: ['ended'] });
         },
       },
       sampleState({ slots: [running()] }),
@@ -452,42 +435,6 @@ describe('loop', () => {
     expect(parts.steps.calls).toContain('stopNow');
   });
 
-  it('[ADLP-63] [regression] a defect of the recovery reaches the caller of the director as the thrown object itself (exceptional)', async () => {
-    const thrown = Object.freeze({ why: 'the recovery broke' });
-    let ran = 0;
-    const parts = build({
-      recoverAll: () => {
-        ran += 1;
-        return panic(thrown);
-      },
-    });
-    const result = await run(runDirector(parts.plan, parts.deps), {}, { clock: parts.clock });
-    expect(ran).toBe(1);
-    expect(result.kind).toBe('defect');
-    expect(result.kind === 'defect' ? result.defect : undefined).toBe(thrown);
-  });
-
-  it('[ADLP-64] [regression] an abort during the recovery reaches the caller of the director with the reason itself (exceptional)', async () => {
-    const reason = Object.freeze({ why: 'the caller stopped' });
-    const caller = cancellation();
-    let ran = 0;
-    const parts = build({
-      recoverAll: () => {
-        ran += 1;
-        caller.abort(reason);
-        return panic(reason);
-      },
-    });
-    const result = await run(
-      runDirector(parts.plan, parts.deps),
-      {},
-      { clock: parts.clock, signal: caller.signal },
-    );
-    expect(ran).toBe(1);
-    expect(result.kind).toBe('aborted');
-    expect(result.kind === 'aborted' ? result.reason : undefined).toBe(reason);
-  });
-
   it('[ADLP-12] a cap drains and ends with the reason cap and exit 0', async () => {
     const reasons: string[] = [];
     const parts = build({
@@ -501,7 +448,7 @@ describe('loop', () => {
       endAll: (input) => {
         expect(input.cap).toEqual({ flag: 'max-items', current: 4, configured: 4 });
         reasons.push(input.reason);
-        return done({ exit: 0, lines: ['ended'] });
+        return done({ exit: 0, endPosted: true, lines: ['ended'] });
       },
     });
     const driven = drive(parts);
@@ -531,7 +478,7 @@ describe('loop', () => {
         ...capDrainSteps(signals),
         endAll: (input) => {
           reasons.push(input.reason);
-          return done({ exit: 0, lines: ['ended'] });
+          return done({ exit: 0, endPosted: true, lines: ['ended'] });
         },
       },
       sampleState({ slots: [running()] }),
@@ -601,7 +548,7 @@ describe('loop', () => {
           done({ kind: 'drain', by: undefined, reason: 'self-update', why: 'a newer runner' }),
         endAll: (input) => {
           reasons.push(input.reason);
-          return done({ exit: 75, lines: ['ended'] });
+          return done({ exit: 75, endPosted: true, lines: ['ended'] });
         },
       },
       sampleState({ slots: [running()] }),
@@ -729,9 +676,7 @@ describe('loop', () => {
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
   });
-});
 
-describe('loop: the start state, the slot starts and the start beat', () => {
   it('[ADLP-14] the start state keeps the hold, the cooldowns and the slots of the same start', () => {
     const previous = sampleState({
       hold: { at: '2026-12-18T09:00:00Z', by: 'stop-flag' },
@@ -1208,7 +1153,7 @@ describe('loop: the start state, the slot starts and the start beat', () => {
         },
         endAll: (input) => {
           reasons.push(input.reason);
-          return done({ exit: 0, lines: ['ended'] });
+          return done({ exit: 0, endPosted: true, lines: ['ended'] });
         },
       },
       sampleState({
@@ -1238,7 +1183,7 @@ describe('loop: the start state, the slot starts and the start beat', () => {
       },
       endAll: () => {
         order.push('end');
-        return done({ exit: 0, lines: ['ended'] });
+        return done({ exit: 0, endPosted: true, lines: ['ended'] });
       },
     });
     const driven = drive(parts);

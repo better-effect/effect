@@ -46,7 +46,7 @@ const NOISY = [1.0, 2.0, 1.0, 2.0, 1.0];
 
 describe('bench typecheck', () => {
   it('[bench-typecheck] the extendedDiagnostics block is read', () => {
-    expect(parseExtendedDiagnostics(diagnostics(1.09, 1.71))).toStrictEqual({
+    expect(parseExtendedDiagnostics(diagnostics(1.09, 1.71))).toEqual({
       files: 120,
       types: 17011,
       instantiations: 28812,
@@ -56,11 +56,11 @@ describe('bench typecheck', () => {
     });
   });
 
-  it('[bench-typecheck] text without the block is typecheck/no-diagnostics', async () => {
+  it('[bench-typecheck] text without the block is an internal error', async () => {
     const caught = await thrownBy(() => parseExtendedDiagnostics('error TS2322: nothing to see\n'));
     expect(caught).toBeInstanceOf(BenchError);
     expect(caught instanceof BenchError && caught.code).toBe('typecheck/no-diagnostics');
-    expect(caught instanceof BenchError && 'exitCode' in caught).toBe(false);
+    expect(caught instanceof BenchError && caught.exitCode).toBe(7);
   });
 
   it('[bench-typecheck] series statistics on fixed inputs', () => {
@@ -73,7 +73,7 @@ describe('bench typecheck', () => {
     expect(noisy.noisy).toBe(true);
     expect(noisy.unit).toBe('ms');
     const flat = series([100, 100, 100, 100, 100], 'ms');
-    expect([flat.mad, flat.cv, flat.noisy]).toStrictEqual([0, 0, false]);
+    expect([flat.mad, flat.cv, flat.noisy]).toEqual([0, 0, false]);
     expect(series([1, 2, 3, 4], 'ms').median).toBe(2.5);
     expect(() => series([], 'ms')).toThrow(RangeError);
   });

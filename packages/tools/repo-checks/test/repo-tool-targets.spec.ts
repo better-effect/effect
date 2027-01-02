@@ -24,14 +24,7 @@ const RUN_ARGS = nxRunArgs(PROCESS_DOCS);
 
 describe('[repo-tool-targets] the process tools on the files of this repository', () => {
   it('[PDR-01] the Nx targets name the process folder and the entry of this repository', () => {
-    expect(RUN_ARGS).toStrictEqual([
-      '--folder',
-      'ai-sdlc',
-      '--entry',
-      'AGENTS.md',
-      '--jobs',
-      'ze-factory/jobs',
-    ]);
+    expect(RUN_ARGS).toStrictEqual(['--folder', 'ai-sdlc', '--entry', 'AGENTS.md']);
     expect(nxRunArgs(PROCESS_DOCS, 'trace')).toStrictEqual(RUN_ARGS);
   });
 

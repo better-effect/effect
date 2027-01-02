@@ -1,6 +1,7 @@
 import { EVERY_EXPORT, mixedSourcesRule } from '../kit/mixed-sources.ts';
 import type { KnownSource } from '../kit/mixed-sources.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 
 const RULE_NAME = 'no-mixed-rate-limiters';
 
@@ -24,4 +25,6 @@ export function mixedRateLimitersRule(): YagniRule {
   });
 }
 
-export const noMixedRateLimitersRule: YagniRule = Object.freeze(mixedRateLimitersRule());
+export const noMixedRateLimitersRule: YagniRule = Object.freeze(
+  withEslintCreate(RULE_NAME, mixedRateLimitersRule()),
+);

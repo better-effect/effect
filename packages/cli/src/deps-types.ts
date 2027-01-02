@@ -3,8 +3,6 @@ import type { DependencyChange, ToolingChange } from './types.ts';
 
 export const ZOD_RANGE = '^4.6.7';
 
-export const VITEST_RANGE = '^5.0.0';
-
 export function isZodSpecifier(specifier: string): boolean {
   return specifier === 'zod' || specifier.startsWith('zod/');
 }
@@ -22,14 +20,7 @@ export interface UsedImport {
   readonly production: boolean;
 }
 
-export interface ByoKept {
-  readonly area: string;
-  readonly name: string;
-  readonly version: string;
-}
-
 export interface DependencyPlan {
-  readonly byo?: readonly ByoKept[];
   readonly packageJsonPath: string;
   readonly changes: readonly DependencyChange[];
   readonly install: boolean;

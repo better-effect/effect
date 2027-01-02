@@ -24,10 +24,9 @@ import { arch, platform, tmpdir } from 'node:os';
 import path from 'node:path';
 import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 import { SetupError, withoutJsoncExtras } from '@better-effect/zf-harness-contract/otel';
 import type { FileState, Settings, SetupSystem } from '@better-effect/zf-harness-contract/otel';
-import { setupErrorOf } from '../errors.ts';
 import { cpuOf } from '../setup-probes.ts';
 import type { Platform } from '../setup-probes.ts';
 
@@ -36,58 +35,60 @@ type Answer<A> = SyncResult<A, SetupError>;
 export const COMMAND_OUTPUT_LIMIT = 67_108_864;
 export const NOT_FOUND_STATUS = 127;
 
+export function attempt<A>(call: () => A): Answer<A> {
+  return airlockSync(call, (thrown) => new SetupError({ message: errorMessage(thrown), code: 1 }));
+}
+
 export function fileState(target: string): Answer<FileState> {
-  return airlockSync(() => {
+  return attempt(() => {
     const found = statSync(target, { throwIfNoEntry: false });
     if (found === undefined) return 'missing';
     if (found.isFile()) return 'file';
     return found.isDirectory() ? 'folder' : 'other';
-  }, setupErrorOf);
+  });
 }
 
 export function executableState(target: string): Answer<boolean> {
-  return airlockSync(() => {
+  return attempt(() => {
     accessSync(target, constants.X_OK);
     return statSync(target, { throwIfNoEntry: false })?.isFile() === true;
-  }, setupErrorOf);
+  });
 }
 
 export function spawnCommand(
   command: string,
   args: readonly string[],
 ): Answer<SpawnSyncReturns<string>> {
-  return airlockSync(
-    () =>
-      spawnSync(command, args, {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        maxBuffer: COMMAND_OUTPUT_LIMIT,
-      }),
-    setupErrorOf,
+  return attempt(() =>
+    spawnSync(command, args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: COMMAND_OUTPUT_LIMIT,
+    }),
   );
 }
 
 export function effectiveUser(): Answer<number> {
-  return airlockSync(() => process.getuid?.() ?? 0, setupErrorOf);
+  return attempt(() => process.getuid?.() ?? 0);
 }
 
 export function readText(file: string): Answer<string> {
-  return airlockSync(() => readFileSync(file, 'utf8'), setupErrorOf);
+  return attempt(() => readFileSync(file, 'utf8'));
 }
 
 export function realPath(target: string): Answer<string> {
-  return airlockSync(() => realpathSync(target), setupErrorOf);
+  return attempt(() => realpathSync(target));
 }
 
 export function makeFolder(folder: string, mode?: number): Answer<void> {
-  return airlockSync(() => {
+  return attempt(() => {
     mkdirSync(folder, { recursive: true });
     if (mode !== undefined) chmodSync(folder, mode);
-  }, setupErrorOf);
+  });
 }
 
 export function replaceText(file: string, content: string, mode?: number): Answer<void> {
-  return airlockSync(() => {
+  return attempt(() => {
     const found = statSync(file, { throwIfNoEntry: false });
     const kept = mode ?? (found === undefined ? undefined : found.mode & 0o7777);
     mkdirSync(path.dirname(file), { recursive: true });
@@ -95,52 +96,47 @@ export function replaceText(file: string, content: string, mode?: number): Answe
     writeFileSync(next, content, kept === undefined ? {} : { mode: kept });
     if (kept !== undefined) chmodSync(next, kept);
     renameSync(next, file);
-  }, setupErrorOf);
+  });
 }
 
 export function writeText(file: string, content: string, mode?: number): Answer<void> {
-  const target = airlockSync(
-    () =>
-      lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true
-        ? realpathSync(file)
-        : file,
-    setupErrorOf,
+  const target = attempt(() =>
+    lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true
+      ? realpathSync(file)
+      : file,
   );
   return target.kind === 'ok' ? replaceText(target.value, content, mode) : target;
 }
 
 export function rotateLog(file: string, limit: number): Answer<boolean> {
-  return airlockSync(() => {
+  return attempt(() => {
     const found = statSync(file, { throwIfNoEntry: false });
     if (found?.isFile() !== true || found.size <= limit) return false;
     renameSync(file, `${file}.1`);
     return true;
-  }, setupErrorOf);
+  });
 }
 
 export function copyFile(from: string, to: string, mode?: number): Answer<void> {
-  return airlockSync(() => {
+  return attempt(() => {
     mkdirSync(path.dirname(to), { recursive: true });
     copyFileSync(from, to);
     if (mode !== undefined) chmodSync(to, mode);
-  }, setupErrorOf);
+  });
 }
 
 export function removePath(target: string): Answer<void> {
-  return airlockSync(() => {
+  return attempt(() => {
     rmSync(target, { recursive: true, force: true });
-  }, setupErrorOf);
+  });
 }
 
 export function tempFolder(prefix: string): Answer<string> {
-  return airlockSync(() => mkdtempSync(path.join(tmpdir(), prefix)), setupErrorOf);
+  return attempt(() => mkdtempSync(path.join(tmpdir(), prefix)));
 }
 
 export function sha256Of(file: string): Answer<string> {
-  return airlockSync(
-    () => createHash('sha256').update(readFileSync(file)).digest('hex'),
-    setupErrorOf,
-  );
+  return attempt(() => createHash('sha256').update(readFileSync(file)).digest('hex'));
 }
 
 export function parseSettingsText(text: string, file: string): Answer<unknown> {
@@ -151,7 +147,7 @@ export function parseSettingsText(text: string, file: string): Answer<unknown> {
 }
 
 export function readTail(file: string, limit: number): Answer<string | undefined> {
-  return airlockSync(() => {
+  return attempt(() => {
     if (statSync(file, { throwIfNoEntry: false })?.isFile() !== true) return undefined;
     const descriptor = openSync(file, 'r');
     try {
@@ -163,7 +159,7 @@ export function readTail(file: string, limit: number): Answer<string | undefined
     } finally {
       closeSync(descriptor);
     }
-  }, setupErrorOf);
+  });
 }
 
 export function parseSettings(file: string, text: string | undefined): Answer<Settings> {

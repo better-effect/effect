@@ -1,4 +1,4 @@
-import { op, panic, run } from '@better-effect/core';
+import { panic } from '@better-effect/core';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -58,7 +58,7 @@ describe('the cli bin entry', () => {
   it('[BE-04] [regression] a rejection value that cannot be turned into text still gets one report line', async () => {
     const reports: string[] = [];
     const pending = Promise.reject(unshowable());
-    expect((await run(op('unshowableRejection')(async () => pending))).kind).toBe('defect');
+    await Promise.allSettled([pending]);
     const code = await valueOfOp(
       exitCodeOf(pending, (text) => {
         reports.push(text);

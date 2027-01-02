@@ -14,7 +14,7 @@ import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
 import type { SlotChange, SlotPlan } from './slots.ts';
 import { holdsOf, patchSlot } from '@better-effect/zf-state';
-import { isCodeHarness, slotParked, tried, valueOp } from '@better-effect/zf-model';
+import { slotParked, tried, valueOp } from '@better-effect/zf-model';
 
 export const RECOVER_WHY = 'another life of the session; the recover decides';
 
@@ -63,7 +63,7 @@ function keptRuns(
 
 export function recordFor(
   plan: SlotPlan,
-  place: TerminalPlace | null,
+  place: TerminalPlace,
   previous: SlotRecord | undefined,
 ): SlotRecord {
   return {
@@ -234,10 +234,6 @@ export function blockedWhy(slot: string): string {
   return `a terminal named ${slot} is not the director's; a person renames or ends it`;
 }
 
-function wasCode(record: SlotRecord): boolean {
-  return isCodeHarness(record.harness);
-}
-
 function placed(
   deps: SessionDeps,
   view: View,
@@ -259,7 +255,7 @@ function placed(
       ),
     );
   }
-  if (change.kind !== 'new' && change.record.run !== null && !wasCode(change.record)) {
+  if (change.kind !== 'new' && change.record.run !== null) {
     return valueOp<Action>({ kind: 'reuse', plan, why: RECOVER_WHY });
   }
   return placeSlot(deps, view, change, row);

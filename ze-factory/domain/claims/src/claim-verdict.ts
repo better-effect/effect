@@ -1,8 +1,7 @@
-import { markersOf, stageLabelOf } from './claim-io.ts';
+import { byAge, markersOf, stageLabelOf } from './claim-io.ts';
 import type { ClaimInput, ClaimPorts } from './claim-io.ts';
 import type { Fresh, Verdict } from './claim-start.ts';
 import { ESCALATION_LABEL } from './escalation.ts';
-import { oldestFirst } from '@better-effect/zf-model';
 import { holderOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
 
@@ -12,7 +11,7 @@ export function newestClaimOf(
 ): ClaimMarker | undefined {
   return markers
     .filter((marker): marker is ClaimMarker => marker.kind === 'claim' && marker.stage === state)
-    .toSorted(oldestFirst)
+    .toSorted(byAge)
     .at(-1);
 }
 

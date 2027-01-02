@@ -16,7 +16,7 @@ import {
   isOptional,
   isString,
   isStringList,
-  readJSON,
+  readJson,
 } from './json-read.ts';
 import type { Guarded } from './json-read.ts';
 import { valueOfOp } from './op-value.ts';
@@ -198,11 +198,7 @@ const isSiteView = hasFields({
 });
 const isReportView = hasFields({
   summary: hasFields({ byTarget: isNumberMap }),
-  generated: hasFields({
-    airlocks: isStringList,
-    helpers: isStringList,
-    policies: isOptional(isString),
-  }),
+  generated: hasFields({ airlocks: isStringList, helpers: isStringList }),
   files: isListOf(hasFields({ sites: isListOf(isSiteView) })),
   repairNote: isOptional(isString),
 });
@@ -236,11 +232,11 @@ export async function run(dir: string, choices: Choices): Promise<Outcome> {
   const code = await valueOfOp(upgrade(options, PORTS));
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, reportDir, name), 'utf8');
-  const record = readJSON(await read('upgrade.json'), isNotes, 'upgrade.json');
+  const record = readJson(await read('upgrade.json'), isNotes, 'upgrade.json');
   return {
     code,
     dir,
-    report: readJSON(await read('report.json'), isReportView, 'report.json'),
+    report: readJson(await read('report.json'), isReportView, 'report.json'),
     markdown: await read('report.md'),
     notes: record.notes,
   };

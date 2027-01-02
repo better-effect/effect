@@ -1,14 +1,20 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import { env, execPath } from 'node:process';
 import { afterEach, beforeEach, rs } from '@rstest/core';
 import { checkApiReport } from '../../api-report.ts';
 import type { ReportResult } from '../../api-report.ts';
-import { assertOk } from '../../../../packages/kernel/test/support/outcomes.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { stubEnvironment } from '@better-effect/tools-test-support/git-environment';
-import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 type Files = Readonly<Record<string, string>>;
 
@@ -50,13 +56,21 @@ export function tempDir(prefix: string): string {
   return dir;
 }
 
+export function write(root: string, files: Files): void {
+  for (const [relative, content] of Object.entries(files)) {
+    const target = path.join(root, relative);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+}
+
 export function read(root: string, relative: string): string {
   return readFileSync(path.join(root, relative), 'utf8');
 }
 
 export function fixture(declarations: string = ONE, files: Files = {}): string {
   const root = tempDir('fixture');
-  writeTree(root, { [MANIFEST]: DEMO_MANIFEST, [DECLARATIONS]: declarations, ...files });
+  write(root, { [MANIFEST]: DEMO_MANIFEST, [DECLARATIONS]: declarations, ...files });
   return root;
 }
 
@@ -65,7 +79,7 @@ export async function reportOf(
   project: string,
   mode: 'check' | 'write',
 ): Promise<ReportResult> {
-  return assertOk(await checkApiReport(root, project, mode));
+  return valueOf(await checkApiReport(root, project, mode));
 }
 
 export async function reported(declarations: string = ONE): Promise<string> {

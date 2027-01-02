@@ -1,7 +1,6 @@
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { once } from 'node:events';
-import { op, settle } from '@better-effect/kernel';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { otelSink } from '../src/otel-sdk.ts';
@@ -28,7 +27,7 @@ afterEach(() => {
 });
 
 async function settled(sink: SpanSink): Promise<void> {
-  await settle(op('sink-close')(async () => sink.close()))({});
+  await Promise.allSettled([sink.close()]);
 }
 
 function budgetOf(queueMax = 100): SpanBudget {

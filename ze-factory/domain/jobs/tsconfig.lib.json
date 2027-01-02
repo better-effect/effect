@@ -49,9 +49,6 @@
     },
     {
       "path": "../../contracts/harness/tsconfig.lib.json"
-    },
-    {
-      "path": "../../contracts/job/tsconfig.lib.json"
     }
   ]
 }

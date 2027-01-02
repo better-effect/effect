@@ -1,5 +1,5 @@
 import type { Context } from '@oxlint/plugins';
-import { isRecord, keyTextOf, nodesOf } from './ast.ts';
+import { isRecord, nameOrValueOf, nodesOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isFunctionNode } from './core-ops.ts';
 import { localBindingOf, nodeKey, unwrapped } from './local-binding.ts';
@@ -11,6 +11,11 @@ interface Walk {
   readonly context: Context;
   readonly seen: Set<string>;
   readonly found: NodeRecord[];
+}
+
+function keyTextOf(property: NodeRecord): string | undefined {
+  const key = property['key'];
+  return property['computed'] === true ? stringTextOf(key) : nameOrValueOf(key);
 }
 
 function winningClassify(options: NodeRecord): NodeRecord | undefined {

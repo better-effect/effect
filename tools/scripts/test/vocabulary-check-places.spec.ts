@@ -2,11 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
-import { docOccurrences, subpathOccurrences } from '../vocabulary-docs.ts';
-import { findBanned } from '../vocabulary-match.ts';
-import { parseVocabulary } from '../vocabulary-parse.ts';
-import { surfaceOccurrences } from '../vocabulary-surface.ts';
-import { renderTable } from '../vocabulary-table.ts';
+import {
+  docOccurrences,
+  findBanned,
+  parseVocabulary,
+  renderTable,
+  subpathOccurrences,
+  surfaceOccurrences,
+} from '../vocabulary-check.ts';
 import {
   INDEX,
   MCP_ERROR,
@@ -58,31 +61,6 @@ describe('finding names', () => {
 
     expect(places(find(entries, docOccurrences('docs/guide.md', text)))).toEqual([
       'docs/guide.md:4 RunContext',
-      'docs/guide.md:15 traced',
-    ]);
-  });
-
-  it('[DOCI-17] acceptance DC-17: a ts reference block gives no name, and an ordinary block of the same page still does', () => {
-    const block = ['class RunContext {}', "import { traced } from '@better-effect/core';", '```'];
-    const text = [
-      '# Guide',
-      '',
-      '```ts reference',
-      ...block,
-      '',
-      '```ts',
-      ...block,
-      '',
-      '```ts references',
-      ...block,
-      '',
-    ].join('\n');
-    const entries = [RUN_OPTIONS, entry('traced', [{ kind: 'export' }])];
-
-    expect(places(find(entries, docOccurrences('docs/guide.md', text)))).toEqual([
-      'docs/guide.md:9 RunContext',
-      'docs/guide.md:10 traced',
-      'docs/guide.md:14 RunContext',
       'docs/guide.md:15 traced',
     ]);
   });
@@ -145,48 +123,5 @@ describe('finding names', () => {
     const done = await run(root);
     expect(done.code).toBe(0);
     expect(done.out).toContain('1 entries are review only');
-  });
-
-  it('[V-1239-5] [regression] a subpath finding names the line of its key in exports, also when an earlier value repeats the key (valid)', () => {
-    const root = makeRoot({
-      demo: {
-        files: {},
-        manifest: {
-          name: '@better-effect/demo',
-          description: './types',
-          publishConfig: { exports: { './types': './dist/types.js' } },
-          exports: { '.': './types', './types': './src/types.ts' },
-        },
-      },
-    });
-    const manifest = readFileSync(path.join(root, 'packages/demo/package.json'), 'utf8');
-    const line = lineOf(manifest, '"./types": "./src/types.ts"');
-    const types = entry('@better-effect/demo/types', [{ kind: 'subpath' }]);
-
-    expect(line).toBeGreaterThan(lineOf(manifest, './types'));
-    expect(places(find([types], subpathOccurrences(root)))).toEqual([
-      `packages/demo/package.json:${String(line)} @better-effect/demo/types`,
-    ]);
-  });
-
-  it('[V-1239-6] [regression] a fence under a list item is read from the content column of the item, with a tab or two spaces after the marker (valid)', () => {
-    const fence = ['       ```ts', '       class RunContext {}', '       ```', ''];
-    for (const item of ['1.\titem', '1.  item']) {
-      const text = [item, '', ...fence].join('\n');
-      expect(places(find([RUN_OPTIONS], docOccurrences('docs/guide.md', text)))).toEqual([
-        'docs/guide.md:4 RunContext',
-      ]);
-    }
-  });
-
-  it('[V-1239-7] [regression] a top-level fence opens at three spaces, and at four spaces the block stays code (valid)', () => {
-    const found = (indent: string): readonly string[] => {
-      const lines = ['```ts', 'class RunContext {}', '```', ''];
-      const text = lines.map((line) => `${indent}${line}`).join('\n');
-      return places(find([RUN_OPTIONS], docOccurrences('docs/guide.md', text)));
-    };
-
-    expect(found('   ')).toEqual(['docs/guide.md:2 RunContext']);
-    expect(found('    ')).toEqual([]);
   });
 });

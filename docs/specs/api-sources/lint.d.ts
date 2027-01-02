@@ -44,7 +44,6 @@ export type RuleName =
   | "no-leaked-secret"
   | "no-unlisted-secret"
   | "no-dynamic-span-name"
-  | "no-race-with-sleep"
   | "no-unmapped-failure"
   | "no-leaky-failure-body"
   | "name-your-ops"

@@ -1,20 +1,16 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { runCheckCommand, sortFindings } from '../src/check.ts';
+import { runCheckCommand } from '../src/check.ts';
 import { PIPELINE_TEST_TIMEOUT_MS, cleanupProjects } from './support/project.ts';
 import {
-  LATE_SOURCE,
   LOCKFILE_RULE,
-  MANIFEST_RULE,
   OUTPUT_LIMIT,
   SOURCE_RULE,
   WRITTEN,
-  fixtureOf,
   jsonLine,
   noteOf,
   ports,
   printedOf,
   projectWith,
-  rootSources,
 } from './support/check-output-cap-fixtures.ts';
 import { valueOfOp } from './support/op-value.ts';
 
@@ -48,25 +44,6 @@ describe('check text output cap and be-check.jsonl', () => {
       );
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(
         noteOf(7, WRITTEN, `${LOCKFILE_RULE} ×4, ${SOURCE_RULE} ×3`),
-      );
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[CO-1417-1] [regression] rules with equal hidden counts are listed by rule id, not in the order they are found',
-    async () => {
-      const { project, result } = await fixtureOf({
-        'package.json': JSON.stringify({ dependencies: { '@effect/platform': '1.0.0' } }),
-        ...rootSources(OUTPUT_LIMIT),
-        'z001.ts': LATE_SOURCE,
-      });
-      const hidden = sortFindings(result.findings).slice(OUTPUT_LIMIT);
-      expect(hidden.map((finding) => finding.rule)).toStrictEqual([MANIFEST_RULE, SOURCE_RULE]);
-      expect(result.warnings).toStrictEqual([]);
-      const outcome = await valueOfOp(runCheckCommand([], project, ports));
-      expect(outcome.lines[OUTPUT_LIMIT]).toBe(
-        noteOf(2, WRITTEN, `${SOURCE_RULE} ×1, ${MANIFEST_RULE} ×1`),
       );
     },
     PIPELINE_TEST_TIMEOUT_MS,

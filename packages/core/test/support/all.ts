@@ -1,5 +1,7 @@
 import { op } from '../../../kernel/src/op.ts';
+import type { Result } from '../../../kernel/src/result.ts';
 import type { Op } from '../../../kernel/src/types.ts';
+import { unreachable } from '../../../kernel/src/unreachable.ts';
 import { throwNow } from '../../../kernel/test/support/ops.ts';
 import { rejectionOf } from '../../../kernel/test/support/thrown-by.ts';
 
@@ -27,4 +29,11 @@ export function lingering(
     log.push(`clean ${label}`);
     return throwNow(thrown);
   });
+}
+
+export function valueOf<A, E>(outcome: Result<A, E>): A {
+  if (outcome.kind !== 'ok') {
+    return unreachable('expected an ok outcome');
+  }
+  return outcome.value;
 }

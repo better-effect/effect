@@ -27,13 +27,10 @@ const PURE_VALUES: readonly string[] = [
   'chooseWhole',
   'claimRef',
   'SKIPPED_KINDS',
-  'PERSON_BUILT_LABEL',
   'isModelDecision',
   'issueOfPull',
   'mayDecide',
-  'priorityOf',
   'pullsByIssue',
-  'startedOrder',
   'stateOf',
   'vendorOf',
 ];

@@ -31,8 +31,6 @@ const NOT_MOVED: readonly string[] = [
 ];
 const TEST_FOLDER_RULE = '!{projectRoot}/test/**/*';
 const RULES_FILE_INPUT = '{workspaceRoot}/docs/rules/lint-rules.md';
-const API_PAGES_INPUT = '{workspaceRoot}/packages/*/docs/*.md';
-const GUIDE_INPUT = '{workspaceRoot}/docs/site/nav/guide.json';
 
 const textOf = (relative: string): string => readFileSync(path.join(ROOT, relative), 'utf8');
 
@@ -117,13 +115,7 @@ describe('website project', () => {
     const own = property(targetOf('build'), 'inputs');
     const nx = jsonOf('nx.json');
     const defaults = property(property(property(nx, 'targetDefaults'), 'build'), 'inputs');
-    expect(stringsOf(own ?? defaults)).toEqual([
-      'production',
-      '^production',
-      RULES_FILE_INPUT,
-      API_PAGES_INPUT,
-      GUIDE_INPUT,
-    ]);
+    expect(stringsOf(own ?? defaults)).toEqual(['production', '^production', RULES_FILE_INPUT]);
     const production = stringsOf(property(property(nx, 'namedInputs'), 'production'));
     expect(production).toContain(TEST_FOLDER_RULE);
     expect(production).toContain('default');
@@ -164,13 +156,7 @@ describe('website project', () => {
       'inputs',
     );
     expect(stringsOf(own ?? defaults)).toEqual(
-      expect.arrayContaining([
-        'default',
-        '^production',
-        RULES_FILE_INPUT,
-        API_PAGES_INPUT,
-        GUIDE_INPUT,
-      ]),
+      expect.arrayContaining(['default', '^production', RULES_FILE_INPUT]),
     );
   });
 });

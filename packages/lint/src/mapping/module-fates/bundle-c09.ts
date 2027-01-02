@@ -92,8 +92,7 @@ export const BUNDLE_C09_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({
     module: 'Graph',
     disposition: 'out-of-scope',
-    target:
-      '`@dagrejs/graphlib`, with a helper in `src/migrated/` for each algorithm that it lacks',
+    target: '`graphology`, with the traversals that the old API offered written inline',
     anchor: 'not-yet-covered',
     source: 'C09:775',
   }),
@@ -183,8 +182,8 @@ export const BUNDLE_C09_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({
     module: 'Latch',
     disposition: 'new-in-be',
-    target: '`@better-effect/sync` `gate({ startOpen })`',
-    anchor: 'concurrency',
+    target: '`@better-effect/sync` `gate({ open })` (proposal N-C09-03)',
+    anchor: 'not-yet-covered',
     source: 'C09:1841',
   }),
   Object.freeze({

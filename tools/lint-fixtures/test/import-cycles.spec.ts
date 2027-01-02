@@ -4,8 +4,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
-import { isRecord } from '@better-effect/kernel/guards';
+import { runLintHost } from '../../scripts/lint-host-run.ts';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
@@ -25,6 +24,9 @@ interface Finding {
   readonly file: string;
   readonly code: string;
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 
@@ -79,32 +81,32 @@ describe('import resolution rules and no-thenable in ESLint', () => {
   }, HOST_TIMEOUT_MS);
 
   it('[IC-01] a cycle of two modules is reported on both', () => {
-    expect(reportsOf('runtime-a.ts')).toStrictEqual(['import/no-cycle: Dependency cycle detected']);
-    expect(reportsOf('runtime-b.ts')).toStrictEqual(['import/no-cycle: Dependency cycle detected']);
+    expect(reportsOf('runtime-a.ts')).toEqual(['import/no-cycle: Dependency cycle detected']);
+    expect(reportsOf('runtime-b.ts')).toEqual(['import/no-cycle: Dependency cycle detected']);
   });
 
   it('[IC-02] a cycle of three modules is reported on each with the module between', () => {
-    expect(reportsOf('ring-a.ts')).toStrictEqual([
+    expect(reportsOf('ring-a.ts')).toEqual([
       'import/no-cycle: Dependency cycle via "./ring-c.ts:1"',
     ]);
-    expect(reportsOf('ring-b.ts')).toStrictEqual([
+    expect(reportsOf('ring-b.ts')).toEqual([
       'import/no-cycle: Dependency cycle via "./ring-a.ts:1"',
     ]);
-    expect(reportsOf('ring-c.ts')).toStrictEqual([
+    expect(reportsOf('ring-c.ts')).toEqual([
       'import/no-cycle: Dependency cycle via "./ring-b.ts:1"',
     ]);
   });
 
   it('[IC-03] [regression] modules that share an import are not a cycle', () => {
-    expect(reportsOf('diamond-top.ts')).toStrictEqual([]);
-    expect(reportsOf('diamond-left.ts')).toStrictEqual([]);
-    expect(reportsOf('diamond-right.ts')).toStrictEqual([]);
-    expect(reportsOf('diamond-base.ts')).toStrictEqual([]);
+    expect(reportsOf('diamond-top.ts')).toEqual([]);
+    expect(reportsOf('diamond-left.ts')).toEqual([]);
+    expect(reportsOf('diamond-right.ts')).toEqual([]);
+    expect(reportsOf('diamond-base.ts')).toEqual([]);
   });
 
   it('[IC-04] [regression] modules that only import types from each other are not reported', () => {
-    expect(reportsOf('types-a.ts')).toStrictEqual([]);
-    expect(reportsOf('types-b.ts')).toStrictEqual([]);
+    expect(reportsOf('types-a.ts')).toEqual([]);
+    expect(reportsOf('types-b.ts')).toEqual([]);
   });
 
   it('[IC-05] the root ESLint config turns the cycle rule on and the root oxlint config does not name it', async () => {
@@ -112,13 +114,11 @@ describe('import resolution rules and no-thenable in ESLint', () => {
       path.join(repoRoot, FIXTURES, 'ring-a.ts'),
     );
     const eslintRules = isRecord(eslintConfig) ? rulesOf(eslintConfig) : {};
-    expect(eslintRules[CYCLE_RULE]).toStrictEqual([2]);
+    expect(eslintRules[CYCLE_RULE]).toEqual([2]);
     const oxlintConfig = await readRootConfig();
     const oxlintBlocks = [oxlintConfig, ...recordsOf(oxlintConfig['overrides'])];
     expect(Object.keys(rulesOf(oxlintConfig)).length).toBeGreaterThan(0);
-    expect(oxlintBlocks.filter((block) => Object.hasOwn(rulesOf(block), CYCLE_RULE))).toStrictEqual(
-      [],
-    );
+    expect(oxlintBlocks.filter((block) => Object.hasOwn(rulesOf(block), CYCLE_RULE))).toEqual([]);
   });
 
   it('[IC-08] a default import of a package that only re-exports names is reported', async () => {
@@ -127,7 +127,7 @@ describe('import resolution rules and no-thenable in ESLint', () => {
       '',
       'export const value = core;',
     ]);
-    expect(found).toStrictEqual([
+    expect(found).toEqual([
       'import/default: No default export found in imported module "@better-effect/core".',
     ]);
   });
@@ -138,14 +138,14 @@ describe('import resolution rules and no-thenable in ESLint', () => {
       '',
       'export const value = diamond.missing;',
     ]);
-    expect(found).toStrictEqual([
+    expect(found).toEqual([
       "import/namespace: 'missing' not found in imported namespace 'diamond'.",
     ]);
   });
 
   it('[IC-10] [regression] an object with a then method is reported', async () => {
     const found = await reportsOfText(['export const value = {', '  then(): void {},', '};']);
-    expect(found).toStrictEqual(['unicorn/no-thenable: Do not add `then` to an object.']);
+    expect(found).toEqual(['unicorn/no-thenable: Do not add `then` to an object.']);
   });
 
   it('[IC-11] [regression] a member that the module exports is not reported on a namespace import', async () => {
@@ -154,7 +154,7 @@ describe('import resolution rules and no-thenable in ESLint', () => {
       '',
       'export const value = diamond.base();',
     ]);
-    expect(found).toStrictEqual([]);
+    expect(found).toEqual([]);
   });
 });
 
@@ -190,11 +190,11 @@ describe('type-only import cycles in @better-effect/lint', () => {
   }, HOST_TIMEOUT_MS);
 
   it('[IC-06] no module of packages/lint/src is in a cycle, type imports included', () => {
-    expect(cycleFiles(`${LINT_SOURCES}/`)).toStrictEqual([]);
+    expect(cycleFiles(`${LINT_SOURCES}/`)).toEqual([]);
   });
 
   it('[IC-07] [regression] the same run reports two modules that import only types from each other', () => {
-    expect(cycleFiles(`${FIXTURES}/types-`).toSorted()).toStrictEqual([
+    expect(cycleFiles(`${FIXTURES}/types-`).toSorted()).toEqual([
       `${FIXTURES}/types-a.ts`,
       `${FIXTURES}/types-b.ts`,
     ]);

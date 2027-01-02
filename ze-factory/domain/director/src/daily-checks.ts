@@ -3,7 +3,6 @@ import type { Op } from '@better-effect/kernel';
 import { messageOf } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
-import { logTelemetryFiles } from './daily-telemetry.ts';
 import { DAY_MS } from './housekeeping.ts';
 import type { DailyReport } from './loop-context.ts';
 
@@ -40,7 +39,6 @@ function judged(ports: DailyPorts, memory: DailyMemory, report: DailyReport): Op
       ports.log.event({ event: 'price-old', detail: { ageDays: report.priceAgeDays } });
     }
     if (report.telemetry === 'down') ports.log.event({ event: 'telemetry-down' });
-    logTelemetryFiles(ports.log, report.telemetryFiles);
     if (memory.versions !== undefined) {
       for (const [harness, from, to] of changedHarnesses(memory.versions, report.harnessVersions)) {
         ports.log.event({ event: 'harness-changed', detail: { harness, from, to } });

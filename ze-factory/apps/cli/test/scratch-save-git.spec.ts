@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -19,7 +19,25 @@ import { gitPort } from '@better-effect/zf-git';
 import type { PatchSink, ScratchSaved } from '@better-effect/zf-worktrees';
 import { saveThenRemoveScratch } from '@better-effect/zf-worktrees';
 import type { GitPort } from '@better-effect/zf-ports';
-import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
+
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
+
+function sh(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
 
 describe('scratch save on real git: unit tests generated from this BDD description. Given a main clone and a detached scratch worktree with real git. When the runner saves the changes of the scratch as a patch and removes it with force. Then a nested repository, an embedded worktree, a submodule whose diffs are ignored, a path named .git, a forged git file, a rebase, a sequencer or a bisect in progress, a file marked assume-unchanged or skip-worktree, a staged version that the files do not hold, and bytes that a git attribute changes keep the scratch whole with all their work and leave its index as it was, bytes that are no UTF-8 come back byte for byte from the patch file that git wrote, a cut file is caught before the removal even at a file border, a link at the patch path is never written through, and the base sha is in a side file so that the patch applies in a fresh worktree at that base.', () => {
   let root = '';
@@ -70,7 +88,7 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     sh(main, 'commit', '-m', 'first');
     sh(main, 'remote', 'add', 'origin', origin);
     sh(main, 'push', '-u', 'origin', 'main');
-    git = gitPort({ mainClone: main, exec: execOf(GIT_ENVIRONMENT) });
+    git = gitPort({ mainClone: main, exec: execOf(ENVIRONMENT) });
     saved = [];
   });
 
@@ -134,7 +152,7 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     sh(main, 'worktree', 'add', '--detach', scratch, 'HEAD~1');
     writeFileSync(path.join(scratch, 'file.txt'), 'scratch version\n');
     sh(scratch, 'commit', '-am', 'scratch work');
-    spawnSync('git', ['rebase', 'origin/main'], { cwd: scratch, env: GIT_ENVIRONMENT });
+    spawnSync('git', ['rebase', 'origin/main'], { cwd: scratch, env: ENVIRONMENT });
     const outcome = await saveOf(scratch);
     expect(outcome.kind).toBe('kept');
     expect(outcome.kind === 'kept' ? outcome.reason : '').toContain('an operation is in progress');

@@ -6,7 +6,6 @@ export { FAKE_PID, FAKE_RUN_ROOT, fakeFiles } from './fake-files.ts';
 export type { FakeFiles, FilesSeed } from './fake-files.ts';
 export {
   FAKE_SHA,
-  FAKE_KEPT,
   FAKE_SNAPSHOT,
   FAKE_TREE,
   RAW_NEW_SHA,
@@ -25,7 +24,7 @@ export type { FakeSessionHost, FakeTerminal, SessionHostSeed } from './fake-sess
 export { fakeExec, fakeLog, fakeSignals } from './fake-runtime.ts';
 export type { ExecRule, FakeExec, FakeLog, FakeSignals } from './fake-runtime.ts';
 export { FIRST_COMMENT_ID, fakeTracker } from './fake-tracker.ts';
-export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
+export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker.ts';
 export {
   KNOWN_PROGRAMS,
   SAMPLE_AGENT,

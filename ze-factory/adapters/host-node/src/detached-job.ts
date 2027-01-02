@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { isArray, isNumber, isString } from '@better-effect/kernel/guards';
-import { recordOfJSON } from '@better-effect/tools-io';
+import { settleSync } from '@better-effect/kernel';
+import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import type { ExecInput, HeavyJobOwner } from '@better-effect/zf-ports';
 
 export const JOB_SUFFIX = '.job.json';
@@ -66,6 +66,12 @@ export function digestOf(input: ExecInput): string {
     .digest('hex');
 }
 
+function parsed(text: string | undefined): Record<string, unknown> | undefined {
+  if (text === undefined) return undefined;
+  const read = settleSync((): unknown => JSON.parse(text));
+  return read.kind === 'ok' && isRecord(read.value) ? read.value : undefined;
+}
+
 function wholeOf(value: unknown, least: number): number | undefined {
   return isNumber(value) && Number.isSafeInteger(value) && value >= least ? value : undefined;
 }
@@ -112,7 +118,7 @@ function isNamed(raw: Record<string, unknown>, id: string): boolean {
 }
 
 export function jobOf(text: string | undefined, id: string): DetachedJob | undefined {
-  const raw = recordOfJSON(text ?? '');
+  const raw = parsed(text);
   if (raw === undefined || !isNamed(raw, id)) return undefined;
   const kind = KINDS.find((known) => known === raw['kind']);
   const command = commandOf(raw);
@@ -142,7 +148,7 @@ export function jobOf(text: string | undefined, id: string): DetachedJob | undef
 }
 
 export function exitOf(text: string | undefined): JobExit | undefined {
-  const raw = recordOfJSON(text ?? '');
+  const raw = parsed(text);
   if (raw === undefined) return undefined;
   const code = wholeOf(raw['code'], 0);
   const endedAt = wholeOf(raw['endedAt'], 0);

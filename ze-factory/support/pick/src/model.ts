@@ -3,7 +3,6 @@ import { askerVendor, decideRefusal } from './decide-rule.ts';
 import type { DecideRefusal, PickFields } from './decide-rule.ts';
 import type { VendorRule } from './vendors.ts';
 import type { GhFailure } from './gh-support.ts';
-import { heldByPerson } from './person-built.ts';
 
 import { DELIVERY, STAGES, WORKFLOWS, workflowOf, TRACKING_LABELS } from './workflows.ts';
 export const WORK_STATES: readonly string[] = DELIVERY;
@@ -89,7 +88,6 @@ export interface PullSignals {
   readonly conflict: boolean | undefined;
 }
 export interface PullRequest {
-  readonly baseBranch?: string;
   readonly signals?: PullSignals;
   readonly number: number;
   readonly draft: boolean;
@@ -116,18 +114,14 @@ export interface Board {
   readonly now: number;
 }
 
-interface BlockerReads {
-  readonly blockers: (issue: number) => Op<readonly Blocker[]>;
-  readonly confirmBlockers?: (issue: number) => Op<readonly Blocker[] | undefined>;
-}
-
-export interface Details extends BlockerReads {
+export interface Details {
   readonly comments: (
     issue: number,
     pull: number | undefined,
     fresh?: boolean,
   ) => Op<readonly Comment[]>;
   readonly checksDone: (sha: string) => Op<boolean>;
+  readonly blockers: (issue: number) => Op<readonly Blocker[]>;
   readonly knownBlockers?: (issue: number) => readonly Blocker[] | undefined;
   readonly conflicted?: (pull: PullRequest) => Op<boolean>;
 }
@@ -211,7 +205,7 @@ function closedOn(line: string): number | undefined {
   return found?.[1] === undefined ? undefined : Number(found[1]);
 }
 
-export function linesOutsideCode(lines: readonly string[]): readonly string[] {
+function linesOutsideCode(lines: readonly string[]): readonly string[] {
   let fence: string | undefined;
   return lines.filter((line) => {
     const mark = CODE_FENCE.exec(line)?.[1];
@@ -327,7 +321,6 @@ export function exclusion(
   if (issue.labels.includes(WAIT_LABEL)) return 'Waiting for owner';
   if (issue.labels.some((name) => SKIPPED_KINDS.includes(name)))
     return 'Tracking, epic or process polish';
-  if (heldByPerson(issue.labels, AUTHOR_STATES.includes(state))) return 'A person builds it';
   if (worker === undefined && issue.labels.filter((l) => l.startsWith(STAGE_PREFIX)).length > 1)
     return 'Conflicting stage labels';
   const route = workflowOf(issue);

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -15,14 +16,27 @@ import { gitPort } from '@better-effect/zf-git';
 import { directorFiles, execOf } from '@better-effect/zf-host-node';
 import { healMainClone } from '@better-effect/zf-worktrees';
 import type { HealOutcome } from '@better-effect/zf-worktrees';
-import { GIT_ENVIRONMENT, gitOutput } from './support/git-fixture.ts';
 
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
 const NOW = Date.UTC(2026, 11, 24, 9, 0, 0);
 const CASE_MS = 120_000;
 const FILE = 'x.txt';
 
 function sh(cwd: string, ...args: string[]): string {
-  return gitOutput(GIT_ENVIRONMENT, cwd, ...args);
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 
 interface World {
@@ -54,7 +68,7 @@ async function heal(w: World): Promise<HealOutcome | string> {
     pid: 4242,
     isAlive: () => true,
   });
-  const git = gitPort({ mainClone: w.main, exec: execOf(GIT_ENVIRONMENT) });
+  const git = gitPort({ mainClone: w.main, exec: execOf(ENVIRONMENT) });
   const result = await run(
     healMainClone({ git, files, mainClone: w.main, home: w.home, now: NOW }),
   );

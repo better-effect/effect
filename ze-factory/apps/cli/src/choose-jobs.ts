@@ -4,22 +4,14 @@ import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
-import { DEFAULT_JOB_MINUTES, isCodeOnly, vendorLineOf } from '@better-effect/zf-job-contract';
-import type { JobPlugin, VendorPair } from '@better-effect/zf-job-contract';
-import {
-  CODE_HARNESS,
-  CODE_MODEL,
-  CheckFailed,
-  isHarnessID,
-  isJobName,
-  isoOf,
-  ownValue,
-} from '@better-effect/zf-model';
+import { CheckFailed, isHarnessID, isoOf, JOB_NAMES } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
-import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
+import { VENDOR_LINE } from '@better-effect/zf-jobs';
 import { offeredModel } from '@better-effect/zf-eligibility';
-import { vendorClash, whyNot } from './jobs-to-start.ts';
+import { JOB_NOT_OFFERED } from './jobs-to-start.ts';
 
+export const JOB_VENDOR_SAY =
+  'contribute: the watch runs on a model of another vendor than the sweep. Choose the watch again.';
 export const MAX_CLASHES = 3;
 export const JOBS_CHECK = 'jobs';
 
@@ -31,7 +23,6 @@ export interface JobsInput {
   readonly minutes: Readonly<Record<JobName, number>>;
   readonly restart?: boolean;
   readonly leftOut?: (job: JobName, reason: string) => Op<void>;
-  readonly plugins?: readonly JobPlugin[];
 }
 export interface JobsAsked {
   readonly answer: Answer;
@@ -42,44 +33,29 @@ function isJob(text: unknown): text is JobName {
   return JOB_NAMES.some((known) => known === text);
 }
 
-function jobLineOf(item: unknown, named: (text: unknown) => boolean): JobLine | undefined {
+function jobLineOf(item: unknown): JobLine | undefined {
   if (!isRecord(item)) return undefined;
   const { job, harness, model, everyMinutes } = item;
-  if (!isJobName(job) || !named(job) || !isHarnessID(harness)) return undefined;
+  if (!isJob(job) || !isHarnessID(harness)) return undefined;
   if (typeof model !== 'string' || typeof everyMinutes !== 'number') return undefined;
   return Number.isInteger(everyMinutes) ? { job, harness, model, everyMinutes } : undefined;
 }
 
-export function decodeJobLines(
-  raw: unknown,
-  named: (text: unknown) => boolean = isJob,
-): readonly JobLine[] {
+export function decodeJobLines(raw: unknown): readonly JobLine[] {
   if (!isArray(raw)) return [];
   const lines: JobLine[] = [];
   for (const item of raw) {
-    const line = jobLineOf(item, named);
+    const line = jobLineOf(item);
     if (line !== undefined && !lines.some((each) => each.job === line.job)) lines.push(line);
   }
   return lines;
-}
-
-function codeChoiceOf(job: JobName, minutes: Readonly<Record<JobName, number>>): JobChoice {
-  return {
-    job,
-    harness: CODE_HARNESS,
-    model: CODE_MODEL,
-    everyMinutes: ownValue(minutes, job) ?? DEFAULT_JOB_MINUTES,
-    vendor: CODE_HARNESS,
-  };
 }
 
 export function jobChoiceOf(
   line: JobLine,
   usable: readonly UsableHarness[],
   minutes: Readonly<Record<JobName, number>>,
-  plugins: readonly JobPlugin[] = JOBS,
 ): JobChoice | undefined {
-  if (isCodeOnly(plugins, line.job)) return codeChoiceOf(line.job, minutes);
   const found = usable.find((item) => item.harness.id === line.harness);
   const offered = found === undefined ? undefined : offeredModel(found.offer, line.model);
   return offered === undefined
@@ -88,44 +64,44 @@ export function jobChoiceOf(
         job: line.job,
         harness: line.harness,
         model: line.model,
-        everyMinutes: ownValue(minutes, line.job) ?? line.everyMinutes,
+        everyMinutes: minutes[line.job],
         vendor: offered.vendor,
       };
 }
 
-export function vendorSay(pair: VendorPair): string {
-  return `contribute: ${vendorLineOf(pair)}. Choose the ${pair.job} again.`;
-}
-
-function namesOf(plugins: readonly JobPlugin[]): readonly JobName[] {
-  return plugins.map(({ name }) => name);
+export function vendorClash(choices: readonly JobChoice[]): boolean {
+  const sweep = choices.find((choice) => choice.job === 'sweep');
+  const watch = choices.find((choice) => choice.job === 'watch');
+  return sweep !== undefined && sweep.vendor === watch?.vendor;
 }
 
 export function mergeJobLines(
   saved: readonly JobLine[],
   chosen: readonly JobChoice[],
-  plugins: readonly JobPlugin[] = JOBS,
 ): readonly JobLine[] {
-  const names = namesOf(plugins);
-  const known = names.flatMap((job): readonly JobLine[] => {
+  return JOB_NAMES.flatMap((job): readonly JobLine[] => {
     const choice = chosen.find((each) => each.job === job);
     if (choice !== undefined) {
-      const { harness, model, everyMinutes } = choice;
-      return [{ job, harness, model, everyMinutes }];
+      return [
+        {
+          job: choice.job,
+          harness: choice.harness,
+          model: choice.model,
+          everyMinutes: choice.everyMinutes,
+        },
+      ];
     }
     const old = saved.find((each) => each.job === job);
     return old === undefined ? [] : [old];
   });
-  return [...known, ...saved.filter((each) => !names.includes(each.job))];
 }
 
 function askOne(
   job: JobName,
-  input: Pick<JobsInput, 'usable' | 'minutes' | 'plugins'>,
+  input: Pick<JobsInput, 'usable' | 'minutes'>,
   deps: AskDeps,
 ): Op<JobChoice, CheckFailed> {
   return op<{ errors: CheckFailed }>('ask-job')(async (ctx) => {
-    if (isCodeOnly(input.plugins ?? JOBS, job)) return codeChoiceOf(job, input.minutes);
     const kinds = input.usable.map((item) => item.harness.id);
     const kind = await ctx.use(
       ask(
@@ -155,28 +131,17 @@ function askOne(
       job,
       harness: kind,
       model: chosen.model,
-      everyMinutes: ownValue(input.minutes, job) ?? DEFAULT_JOB_MINUTES,
+      everyMinutes: input.minutes[job],
       vendor: chosen.vendor,
     };
   });
-}
-
-export function codeLinesOf(answer: Answer, plugins: readonly JobPlugin[] = JOBS): Answer {
-  const jobs = answer.jobs.map((line) =>
-    isCodeOnly(plugins, line.job) ? { ...line, harness: CODE_HARNESS, model: CODE_MODEL } : line,
-  );
-  return { ...answer, jobs };
-}
-
-function wantedOf({ jobs, plugins = JOBS }: JobsInput): readonly JobName[] {
-  return namesOf(plugins).filter((job) => jobs.includes(job));
 }
 
 function savedChoice(input: JobsInput, job: JobName): JobChoice | undefined {
   const line = input.answer.jobs.find((each) => each.job === job);
   return input.setup || line === undefined
     ? undefined
-    : jobChoiceOf(line, input.usable, input.minutes, input.plugins);
+    : jobChoiceOf(line, input.usable, input.minutes);
 }
 
 function settleClash(
@@ -186,22 +151,19 @@ function settleClash(
 ): Op<readonly JobChoice[], CheckFailed> {
   return op<{ errors: CheckFailed }>('ask-job-clash')(async (ctx) => {
     let current = choices;
-    let pair = vendorClash(current, input.plugins);
-    for (let clash = 1; pair !== undefined; clash += 1) {
+    for (let clash = 1; vendorClash(current); clash += 1) {
       if (clash >= MAX_CLASHES) {
         return ctx.fail(
           new CheckFailed({
             check: JOBS_CHECK,
-            message: vendorLineOf(pair),
-            fix: `choose a model of another vendor for the ${pair.job}`,
+            message: VENDOR_LINE,
+            fix: 'choose a model of another vendor for the watch',
           }),
         );
       }
-      deps.prompter.say(vendorSay(pair));
-      const { job } = pair;
-      const again = await ctx.use(askOne(job, input, deps));
-      current = current.map((choice) => (choice.job === job ? again : choice));
-      pair = vendorClash(current, input.plugins);
+      deps.prompter.say(JOB_VENDOR_SAY);
+      const again = await ctx.use(askOne('watch', input, deps));
+      current = current.map((choice) => (choice.job === 'watch' ? again : choice));
     }
     return current;
   });
@@ -219,24 +181,21 @@ function leftOutOf(input: JobsInput, deps: AskDeps, job: JobName, reason: string
 function restartChoices(input: JobsInput, deps: AskDeps): Op<readonly JobChoice[]> {
   return op('restart-job-choices')(async (ctx) => {
     const kept: JobChoice[] = [];
-    for (const job of wantedOf(input)) {
+    for (const job of JOB_NAMES.filter((each) => input.jobs.includes(each))) {
       const found = savedChoice(input, job);
       if (found !== undefined) kept.push(found);
-      else {
-        const line = input.answer.jobs.find((each) => each.job === job);
-        await ctx.use(leftOutOf(input, deps, job, whyNot(line)));
-      }
+      else await ctx.use(leftOutOf(input, deps, job, JOB_NOT_OFFERED));
     }
-    const pair = vendorClash(kept, input.plugins);
-    if (pair === undefined) return kept;
-    const reason = `it runs on the vendor of the ${pair.other}`;
-    await ctx.use(leftOutOf(input, deps, pair.job, reason));
-    return kept.filter((choice) => choice.job !== pair.job);
+    if (!vendorClash(kept)) return kept;
+    await ctx.use(leftOutOf(input, deps, 'watch', 'it runs on the vendor of the sweep'));
+    return kept.filter((choice) => choice.job !== 'watch');
   });
 }
 
 function missingLine(input: JobsInput): JobName | undefined {
-  return wantedOf(input).find((job) => !input.answer.jobs.some((line) => line.job === job));
+  return JOB_NAMES.filter((job) => input.jobs.includes(job)).find(
+    (job) => !input.answer.jobs.some((line) => line.job === job),
+  );
 }
 
 export function askJobs(input: JobsInput, deps: AskDeps): Op<JobsAsked, CheckFailed | StateError> {
@@ -245,7 +204,7 @@ export function askJobs(input: JobsInput, deps: AskDeps): Op<JobsAsked, CheckFai
     if (input.restart === true && missingLine(input) === undefined) {
       return { answer: input.answer, choices: await ctx.use(restartChoices(input, deps)) };
     }
-    const wanted = wantedOf(input);
+    const wanted = JOB_NAMES.filter((job) => input.jobs.includes(job));
     let changed = false;
     const first: JobChoice[] = [];
     for (const job of wanted) {
@@ -258,7 +217,7 @@ export function askJobs(input: JobsInput, deps: AskDeps): Op<JobsAsked, CheckFai
     if (!changed) return { answer: input.answer, choices };
     const answer: Answer = {
       ...input.answer,
-      jobs: mergeJobLines(input.answer.jobs, choices, input.plugins),
+      jobs: mergeJobLines(input.answer.jobs, choices),
       savedAt: isoOf(deps.now()),
     };
     await ctx.use(deps.answers.write(answer));

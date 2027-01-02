@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { parseVocabulary } from '../vocabulary-parse.ts';
-import { checkG4, renderTable } from '../vocabulary-table.ts';
+import { checkG4, parseVocabulary, renderTable } from '../vocabulary-check.ts';
 import {
   RUN_OPTIONS,
   vocabularyOf,

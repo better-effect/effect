@@ -50,7 +50,7 @@ A reverse proxy for three URLs, as a layer. Reverse proxies have been spotted in
 
 better-effect ships no HTTP server (C21, C22), so this is a route in your framework. Hono version:
 
-```ts reference
+```ts
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { proxy } from 'hono/proxy';

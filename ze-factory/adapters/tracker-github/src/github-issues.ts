@@ -1,7 +1,7 @@
 import { err, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { recordOfJSON } from '@better-effect/tools-io';
+import { parseJson } from '@better-effect/tools-io';
 import { botsOf } from '@better-effect/tools-pick';
 import { attempt, TrackerError } from '@better-effect/zf-model';
 import type { CreatedIssue } from '@better-effect/zf-model';
@@ -16,7 +16,6 @@ import {
   trimmed,
 } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
-import { labelledIssuesOf } from './github-labelled-issues.ts';
 import { newestQuestionOf } from './newest-question.ts';
 import { searchArgsOf } from './search-args.ts';
 import {
@@ -131,7 +130,8 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
           body,
         ),
       );
-      const row = recordOfJSON(output);
+      const parsed = parseJson(output);
+      const row = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : undefined;
       const id = row === undefined ? undefined : numberField(row, 'id');
       const url = row === undefined ? undefined : textField(row, 'url');
       return id === undefined || url === undefined
@@ -285,7 +285,6 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         '.[] | {number, state, labels: [.labels[].name]}',
         COMMENT_PAGE,
       ),
-    issuesWithLabel: labelledIssuesOf(context),
     issuesCreatedBy: (login, since) =>
       op<{ errors: TrackerError }>('issues-created-by')(async (ctx) => {
         const found: CreatedIssue[] = [];

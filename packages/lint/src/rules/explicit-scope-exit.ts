@@ -4,6 +4,7 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { messagesOf } from '../catalogue.ts';
 import { listOf } from '../kit/node-guards.ts';
 
 type Mode = 'abort' | 'join';
@@ -30,7 +31,9 @@ export const explicitScopeExitRule: YagniRule = Object.freeze(
       docs: {
         description: 'Require every `scope(...)` call to state `onExit` (`abort` or `join`).',
       },
+      messages: messagesOf('explicit-scope-exit'),
     },
+    defaultOptions: [],
     createOnce: (context) => {
       const core = createCoreImports(context);
 

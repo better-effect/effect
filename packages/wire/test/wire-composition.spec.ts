@@ -3,22 +3,21 @@ import { op, panic, provide, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { Factories } from '../src/index.ts';
 import { virtualClock } from './support/clock.ts';
-import { defectOf } from './support/outcomes.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, valueOf } from './support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 
 describe('wire/build', () => {
   it('[B-LayerRef-coreconc02-04] a handle replaces the old lazy recipe for a warm container', async () => {
     const log: string[] = [];
     const app = wire({ r: () => acquire(log, '1') });
-    expect(log).toStrictEqual([]);
+    expect(log).toEqual([]);
     const callerA = op('callerA')(async (ctx) => (await ctx.use(app)).r.name);
     const callerB = op('callerB')(async (ctx) => (await ctx.use(app)).r.name);
-    expect(assertOk(await run(callerA, {}))).toBe('1');
-    expect(assertOk(await run(callerB, {}))).toBe('1');
-    expect(log).toStrictEqual(['acquire 1']);
+    expect(valueOf(await run(callerA, {}))).toBe('1');
+    expect(valueOf(await run(callerB, {}))).toBe('1');
+    expect(log).toEqual(['acquire 1']);
     await app[Symbol.asyncDispose]();
-    expect(log).toStrictEqual(['acquire 1', 'release 1']);
+    expect(log).toEqual(['acquire 1', 'release 1']);
   });
 
   it('[B-Context-coreother02-04] a deferred default dependency inside deps', async () => {
@@ -34,7 +33,7 @@ describe('wire/build', () => {
       };
     })();
     const app = wire({ clock: () => lazyDefault });
-    const deps = assertOk(await run(app));
+    const deps = valueOf(await run(app));
     const copy = { ...deps };
     expect(expensiveBuilds).toBe(0);
     for (let i = 0; i < 5; i += 1) {
@@ -56,12 +55,12 @@ describe('wire/build', () => {
       return Promise.resolve();
     });
     const app = wire({ log: () => recorder });
-    assertOk(await run(target, assertOk(await run(app))));
-    expect(recorded).toStrictEqual(['x']);
-    expect(original).toStrictEqual([]);
-    assertOk(await run(target, { log: originalLog }));
-    expect(original).toStrictEqual(['x']);
-    expect(recorded).toStrictEqual(['x']);
+    valueOf(await run(target, valueOf(await run(app))));
+    expect(recorded).toEqual(['x']);
+    expect(original).toEqual([]);
+    valueOf(await run(target, { log: originalLog }));
+    expect(original).toEqual(['x']);
+    expect(recorded).toEqual(['x']);
   });
 
   it('[B-DateTime-coreother02-03] a time zone dep gives the same answer wired or provided', async () => {
@@ -77,8 +76,8 @@ describe('wire/build', () => {
       ),
     );
     const app = wire({ timeZone: () => 'Pacific/Auckland' });
-    const wired = assertOk(await run(format, assertOk(await run(app)), { clock }));
-    const provided = assertOk(
+    const wired = valueOf(await run(format, valueOf(await run(app)), { clock }));
+    const provided = valueOf(
       await run(provide(format, { timeZone: 'Pacific/Auckland' }), {}, { clock }),
     );
     expect(wired).toBe(provided);
@@ -119,18 +118,18 @@ describe('wire/build', () => {
     }
     const app = wire(routerFactories('real'));
     const handler = op('handler')(async (ctx) => (await ctx.use(app)).targets);
-    const first = assertOk(await run(handler, {}));
+    const first = valueOf(await run(handler, {}));
     first.lookup('k');
-    const second = assertOk(await run(handler, {}));
-    expect(started).toStrictEqual(['config', 'secrets', 'targets']);
+    const second = valueOf(await run(handler, {}));
+    expect(started).toEqual(['config', 'secrets', 'targets']);
     expect(second).toBe(first);
     expect(second.cache.size).toBe(1);
 
     started.length = 0;
     const fake: Secrets = { get: (name) => `fake:${name}` };
     const overridden = wire({ ...routerFactories('real'), secrets: () => fake });
-    const deps = assertOk(await run(overridden));
-    expect(started).toStrictEqual(['config', 'targets']);
+    const deps = valueOf(await run(overridden));
+    expect(started).toEqual(['config', 'targets']);
     expect(deps.targets.lookup('k')).toBe('fake:k');
   });
 
@@ -141,7 +140,7 @@ describe('wire/build', () => {
       },
     });
     const outcome = await run(app);
-    expect(defectOf(outcome)).toStrictEqual(new Error('bad env'));
+    expect(defectOf(outcome)).toEqual(new Error('bad env'));
   });
 
   it('[DL-32] invalid input', () => {

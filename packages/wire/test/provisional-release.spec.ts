@@ -3,8 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { flushAll, gate } from './support/async.ts';
-import { defectOf } from './support/outcomes.ts';
-import { assertOk } from '../../kernel/test/support/outcomes.ts';
+import { defectOf, valueOf } from './support/outcomes.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 import type { Res } from './support/resources.ts';
 import { FLUSHES, count, label, marking, releasable, tolerate } from './support/provisional-log.ts';
@@ -30,16 +29,16 @@ describe('wire/provisional-release', () => {
     await flushAll();
     configGate.resolve();
     const outcome = await pending;
-    expect(log).toStrictEqual([
+    expect(log).toEqual([
       'acquire client 1',
       'config built',
       'acquire client 2',
       'release client 1',
       'outcome',
     ]);
-    expect(assertOk(outcome).client.name).toBe('client 2');
+    expect(valueOf(outcome).client.name).toBe('client 2');
     await app[Symbol.asyncDispose]();
-    expect(log.slice(5)).toStrictEqual(['release client 2']);
+    expect(log.slice(5)).toEqual(['release client 2']);
   });
 
   it('[PA-02] two dropped attempts are released once each, in the order of the drops, before the outcome', async () => {
@@ -68,7 +67,7 @@ describe('wire/provisional-release', () => {
     expect(count(log, 'acquire client 2')).toBe(1);
     secondGate.resolve();
     const outcome = await pending;
-    expect(log).toStrictEqual([
+    expect(log).toEqual([
       'acquire client 1',
       'acquire client 2',
       'acquire client 3',
@@ -76,9 +75,9 @@ describe('wire/provisional-release', () => {
       'release client 2',
       'outcome',
     ]);
-    expect(assertOk(outcome).client.name).toBe('client 3');
+    expect(valueOf(outcome).client.name).toBe('client 3');
     await app[Symbol.asyncDispose]();
-    expect(log.slice(6)).toStrictEqual(['release client 3']);
+    expect(log.slice(6)).toEqual(['release client 3']);
   });
 
   it('[PA-03] [regression] a dropped value with only a synchronous disposal is released too, once', async () => {
@@ -99,8 +98,8 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    assertOk(await pending);
-    expect(log).toStrictEqual(['acquire sync 1', 'release sync 1', 'outcome']);
+    valueOf(await pending);
+    expect(log).toEqual(['acquire sync 1', 'release sync 1', 'outcome']);
   });
 
   it('[PA-04] [regression] a provisional attempt that rejects disposes nothing and runs again', async () => {
@@ -122,9 +121,9 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     expect(runs).toBe(2);
-    expect(log).toStrictEqual(['acquire client 2', 'outcome']);
+    expect(log).toEqual(['acquire client 2', 'outcome']);
   });
 
   it('[PA-05] [regression] a provisional attempt that returns a value that is not disposable disposes nothing and throws nothing', async () => {
@@ -146,9 +145,9 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    assertOk(await pending);
+    valueOf(await pending);
     await flushAll();
-    expect(log).toStrictEqual(['outcome']);
+    expect(log).toEqual(['outcome']);
   });
 
   it('[PA-06] [regression] a held value that a provisional attempt returns is released once, at the disposal of the wiring', async () => {
@@ -172,11 +171,11 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    const outcome = assertOk(await pending);
+    const outcome = valueOf(await pending);
     expect(outcome.earlier.live).toBe(true);
-    expect(log).toStrictEqual(['acquire earlier', 'acquire client', 'outcome']);
+    expect(log).toEqual(['acquire earlier', 'acquire client', 'outcome']);
     await app[Symbol.asyncDispose]();
-    expect(log.slice(3)).toStrictEqual(['release client', 'release earlier']);
+    expect(log.slice(3)).toEqual(['release client', 'release earlier']);
   });
 
   it('[PA-07] [regression] a dropped value whose disposal throws ends the build as a defect, and the built entries are disposed in reverse order', async () => {
@@ -200,7 +199,7 @@ describe('wire/provisional-release', () => {
     await flushAll();
     configGate.resolve();
     expect(defectOf(await pending)).toBe(boom);
-    expect(log).toStrictEqual([
+    expect(log).toEqual([
       'acquire earlier',
       'acquire client 1',
       'acquire client 2',

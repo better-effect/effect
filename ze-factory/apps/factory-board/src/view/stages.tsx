@@ -1,49 +1,58 @@
 import { STAGES, allowedTarget, KINDS } from '@better-effect/tools-pick/workflows';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
-import { rowRules, notWorkerRows } from '@better-effect/zf-process-rules';
-import type { Events, RowRule } from '@better-effect/zf-process-rules';
-import { Canvas } from './canvas.tsx';
-import type { Point, Link } from './canvas.tsx';
-import { list } from './ui.tsx';
-import type { Flow } from '../model/workflow.ts';
-
-const repairs: Readonly<Record<string, string>> = Object.freeze({
+import { Canvas, type Point, type Link } from './canvas.tsx';
+const repairs: Readonly<Record<string, string>> = {
   'lint-gap-files': 'Add missing plan files',
   'plan-handoff-swap-repair': 'Restore plan handoff',
   'plan-verdict-swap-repair': 'Restore plan verdict',
   'red-handoff-swap-repair': 'Restore test handoff',
   'approval-swap-repair': 'Restore approval',
   'green-handoff-swap-repair': 'Restore code handoff',
-});
-const goals: Readonly<Record<string, string>> = Object.freeze({
-  plan: 'Read the request, identify the files and describe how to prove the result. A reviewer needs enough detail to catch a bad plan before anyone writes code.',
-  'plan-review':
+};
+import type { ReactNode } from 'react';
+import { list } from './ui.tsx';
+import { rowRules, notWorkerRows } from '@better-effect/zf-process-rules';
+import type { Flow } from '../model/workflow.ts';
+
+const roles: Readonly<Record<string, readonly [string, string]>> = {
+  plan: [
+    STAGES['plan']!.actor,
+    'Read the request, identify the files and describe how to prove the result. A reviewer needs enough detail to catch a bad plan before anyone writes code.',
+  ],
+  'plan-review': [
+    STAGES['plan-review']!.actor,
     'Check the proposed change against the request. Decide whether a new test is needed and whether the problem has already been solved.',
-  red: 'Create a test that exposes the problem or defines the missing behavior. The director runs it before the fix. A reviewer checks why it failed.',
-  'red-review':
+  ],
+  red: [
+    STAGES['red']!.actor,
+    'Create a test that exposes the problem or defines the missing behavior. The director runs it before the fix. A reviewer checks why it failed.',
+  ],
+  'red-review': [
+    STAGES['red-review']!.actor,
     'Check that the test fails for the right reason. Record the approved version so the developer cannot make the test easier just to pass it.',
-  green:
+  ],
+  green: [
+    STAGES['green']!.actor,
     'Use the approved tests, propose the smallest change that satisfies the plan and read the director’s check results. If the test itself is wrong, ask for a separate review.',
-  'code-review':
+  ],
+  'code-review': [
+    STAGES['code-review']!.actor,
     'Check for conflicts first, then failed checks. While checks run, stay here. Once they finish, verify the latest code against the plan and the approved tests.',
-  merge:
+  ],
+  merge: [
+    STAGES['merge']!.actor,
     'Compare the latest commit with the approved version. Check readiness again. The merge queue tests the change alongside other changes before it can land.',
-  decide:
+  ],
+  decide: [
+    STAGES['decide']!.actor,
     'Each reviewer chooses an option. A second opinion helps catch mistakes before a person gives final approval.',
-  approval:
+  ],
+  approval: [
+    STAGES['approval']!.actor,
     'Read the recommendation and decide whether to accept it. A rejection may require a new proposal.',
-});
-interface Role {
-  readonly actor: string;
-  readonly goal: string;
-}
-function roleOf(stage: string): Role | undefined {
-  const goal = Object.hasOwn(goals, stage) ? goals[stage] : undefined;
-  const actor = Object.hasOwn(STAGES, stage) ? STAGES[stage]?.actor : undefined;
-  return goal === undefined || actor === undefined ? undefined : { actor, goal };
-}
-const labels: Readonly<Record<string, string>> = Object.freeze({
+  ],
+};
+const labels: Readonly<Record<string, string>> = {
   plan: 'Planning',
   'plan-review': 'Plan review',
   red: 'Red · Write tests',
@@ -58,8 +67,8 @@ const labels: Readonly<Record<string, string>> = Object.freeze({
   'closed-not-planned': 'Close without implementation',
   'before-frozen-line': 'Resume the stage before the missing test reference',
   'earlier-review': 'Return to the earlier review named in the handoff',
-});
-const reasons: Readonly<Record<string, string>> = Object.freeze({
+};
+const reasons: Readonly<Record<string, string>> = {
   'first-pick':
     'One AI has chosen an option. The issue stays here while a second AI from a different company makes its own choice. You don’t need to do anything yet.',
   'agreed-pick':
@@ -136,15 +145,15 @@ const reasons: Readonly<Record<string, string>> = Object.freeze({
   'review-dispute-question': 'The review is disputed. Wait for someone to answer the question.',
   'decision-amends-plan':
     'A decision changes the plan. Continue here if the current step is still valid, or send the revised plan for review.',
-});
+};
 function destination(target: string, flow: Flow): ReactNode {
   const title = labels[target] ?? target;
-  if (!roleOf(target)) return title;
+  if (!Object.hasOwn(roles, target)) return title;
   const fields = new URLSearchParams({ flow, node: target, detail: 'Advanced' });
   return <a href={`?${fields.toString()}#/workflows`}>{title}</a>;
 }
 
-const stepText: Readonly<Record<string, string>> = Object.freeze({
+const stepText: Readonly<Record<string, string>> = {
   'in-plan':
     'Read the request and its latest feedback. Write the plan, revise it or restore a handoff if the plan is already finished.',
   'in-plan-review':
@@ -183,17 +192,10 @@ const stepText: Readonly<Record<string, string>> = Object.freeze({
     'Request a place in the merge queue. GitHub checks the change together with other updates before merging.',
   'pick-an-option':
     'Read the alternatives and record an independent choice. Agreement moves to approval. Disagreement needs a person.',
-});
-function textOfStep(step: string): string {
-  const text = Object.hasOwn(stepText, step) ? stepText[step] : undefined;
-  return (
-    text ??
-    'This step was reported by a running worker. Open its run for the recorded instructions and result.'
-  );
-}
+};
 export { routeSteps } from '@better-effect/zf-process-rules';
 export function stepGuide(steps: readonly string[], advanced: boolean): ReactNode {
-  if (steps.length === 0) return '';
+  if (!steps.length) return '';
   return (
     <details className="stage-details" open={advanced}>
       <summary>Steps in this stage · {String(steps.length)}</summary>
@@ -206,7 +208,11 @@ export function stepGuide(steps: readonly string[], advanced: boolean): ReactNod
           steps.map((step) => (
             <li>
               <strong>{step.replaceAll('-', ' ')}</strong>
-              <p>{textOfStep(step)}</p>
+              <p>
+                {Object.hasOwn(stepText, step)
+                  ? stepText[step]!
+                  : 'This step was reported by a running worker. Open its run for the recorded instructions and result.'}
+              </p>
               {advanced ? <code>{step}</code> : ''}
             </li>
           )),
@@ -215,23 +221,17 @@ export function stepGuide(steps: readonly string[], advanced: boolean): ReactNod
     </details>
   );
 }
-function titleOfRule(key: string): string {
-  return repairs[key] ?? branches[key] ?? key.replaceAll('-', ' ');
-}
-function markersOf(rule: RowRule): readonly string[] {
-  return (rule.events.kind === 'none' ? rule.evidence : rule.events.markers) ?? [];
-}
 export function stageGuide(stage: string, flow: Flow, advanced = false): ReactNode {
-  const role = roleOf(stage);
-  if (!role) return '';
+  if (!Object.hasOwn(roles, stage)) return '';
+  const [actor, goal] = roles[stage]!;
   const rules = rowRules().filter((r) => r.from.some((s) => s === stage));
   const rows = list(
     rules.map((r) => {
-      const markers = markersOf(r);
+      const markers = r.events.kind === 'none' ? r.evidence : r.events.markers;
       const proof = advanced ? (
         <small>
           {r.key}
-          {markers.length > 0 ? ` · ${markers.join(', ')}` : ''}
+          {markers?.length ? ' · ' + markers.join(', ') : ''}
         </small>
       ) : (
         ''
@@ -239,7 +239,7 @@ export function stageGuide(stage: string, flow: Flow, advanced = false): ReactNo
       return (
         <div>
           <div>
-            <strong>{titleOfRule(r.key)}</strong>
+            <strong>{repairs[r.key] ?? branches[r.key] ?? r.key.replaceAll('-', ' ')}</strong>
             <br />
             {reasons[r.key] ?? r.key}
             {proof}
@@ -247,7 +247,7 @@ export function stageGuide(stage: string, flow: Flow, advanced = false): ReactNo
           <b>
             →{' '}
             {list(
-              r.to.map((t): ReactNode => destination(t, flow)),
+              r.to.map((t) => destination(t, flow)),
               ' or ',
             )}
           </b>
@@ -280,10 +280,10 @@ export function stageGuide(stage: string, flow: Flow, advanced = false): ReactNo
   return (
     <div className="stage-guide">
       <p>
-        <strong>{role.actor}</strong> · {role.goal}
+        <strong>{actor}</strong> · {goal}
         {manual}
       </p>
-      {rows !== '' ? (
+      {rows ? (
         <details data-lesson={`rules-${stage}`} open={advanced}>
           <summary>What moves this work forward or sends it back?</summary>
           <div className="rule-paths">
@@ -299,7 +299,8 @@ export function stageGuide(stage: string, flow: Flow, advanced = false): ReactNo
   );
 }
 
-const branches: Readonly<Record<string, string>> = Object.freeze({
+// The historical path uses GitHub events. Only the branches below describe possible outcomes.
+const branches: Readonly<Record<string, string>> = {
   'not-needed-approve': 'Close unnecessary work',
   'red-no-red-files-repair': 'Restore test file list',
   'red-to-plan': 'Revise the test plan',
@@ -339,7 +340,7 @@ const branches: Readonly<Record<string, string>> = Object.freeze({
   'green-handoff': 'Submit implementation',
   'green-dispute': 'Dispute a test',
   'green-plan-gap': 'Report missing scope',
-});
+};
 export interface Transition {
   key: string;
   label: string;
@@ -351,10 +352,10 @@ export function transitionRows(stage: string, signal = ''): Transition[] {
   const choices = rowRules().filter((r) => r.from.some((s) => s === stage));
   const path = choices.map((r): Transition => ({
     key: r.key,
-    label: titleOfRule(r.key),
+    label: repairs[r.key] ?? branches[r.key] ?? r.key.replaceAll('-', ' '),
     text: reasons[r.key] ?? r.key,
     targets: r.to,
-    proof: markersOf(r).join(' · '),
+    proof: (r.events.kind === 'none' ? r.evidence : r.events.markers)?.join(' · ') ?? '',
   }));
   if (stage === 'code-review')
     path.splice(signal === 'running' ? 0 : 2, 0, {
@@ -382,276 +383,230 @@ export function transitionRows(stage: string, signal = ''): Transition[] {
     });
   return path;
 }
-interface Options {
-  readonly kind: string;
-  readonly detail: string;
-}
 export function stageTarget(
   target: string,
   flow: string,
-  options?: Options,
+  options?: { kind: string; detail: string },
 ): { title: string; href: string } {
-  const fields = new URLSearchParams({ flow, node: target, detail: 'Advanced', ...options });
   return {
     title: labels[target] ?? target,
-    href: roleOf(target) ? `?${fields.toString()}#/workflows` : '',
+    href: Object.hasOwn(roles, target)
+      ? '?' +
+        new URLSearchParams({ flow, node: target, detail: 'Advanced', ...options }).toString() +
+        '#/workflows'
+      : '',
   };
 }
 type Counts = Readonly<Record<string, number>>;
-interface BranchesProps {
-  readonly role: Role;
-  readonly stage: string;
-  readonly flow: Flow;
-  readonly signal: string;
-  readonly step: string;
-  readonly counts: Counts | undefined;
-  readonly options: Options | undefined;
-}
-interface BranchView extends BranchesProps {
-  readonly visible: readonly Transition[];
-  readonly active: Transition | undefined;
-}
-const commonKeys: readonly string[] = Object.freeze([
-  'plan-handoff',
-  'plan-verify',
-  'verify-confirm',
-  'plan-approve',
-  'plan-approve-no-red',
-  'plan-changes',
-  'red-handoff',
-  'tests-approve',
-  'tests-changes',
-  'green-handoff',
-  'green-dispute',
-  'green-plan-gap',
-  'code-approve',
-  'code-changes',
-  'code-failed-check',
-  'code-conflict',
-  'merge-queue',
-  'merge-return',
-  'merge-retry',
-  'queued',
-  'running',
-]);
-const FIRST_LIMIT = 4;
-
-function outcomesOf({ stage, flow, signal, options }: BranchesProps): readonly Transition[] {
-  const variant = flow === 'Delivery' ? KINDS.find((k) => k === options?.kind) : undefined;
-  const rows = transitionRows(stage, signal);
-  if (variant === undefined) return rows;
-  return rows.flatMap((row) => {
-    if (row.targets.length === 0) return [row];
-    const targets = row.targets.filter((target) => allowedTarget(variant, stage, row.key, target));
-    return targets.length > 0 ? [{ ...row, targets }] : [];
-  });
-}
-function firstOutcomes(rows: readonly Transition[], signal: string): readonly Transition[] {
-  const observed = rows.filter((row) => row.key === signal);
-  const common = rows.filter((row) => commonKeys.includes(row.key));
-  return [...new Set([...observed, ...common, ...rows])].slice(0, FIRST_LIMIT);
-}
-function countText(counts: Counts | undefined, stage: string): string {
-  return counts ? `${String(counts[stage] ?? 0)} open` : '';
-}
-function namesKeys({ stage, options }: BranchesProps): boolean {
-  return options?.detail === 'Advanced' && stage !== 'decide';
-}
-function toneOfOutcome(row: Transition, { signal, active }: BranchView): string {
-  if (row.key === signal) return 'observed';
-  if (row === active) return 'now';
-  return Object.hasOwn(repairs, row.key) ? 'recovery' : '';
-}
-function subtitleOfOutcome(row: Transition, view: BranchView): string {
-  if (namesKeys(view)) return row.key;
-  if (row.key === view.signal) return 'Observed on this item';
-  return row === view.active ? 'Selected outcome' : '';
-}
-function targetPoint(target: string, row: Transition, view: BranchView): Point {
-  const { title, href } = stageTarget(target, view.flow, view.options);
-  if (view.stage === 'decide' && target === 'same')
-    return {
-      id: `to-${row.key}`,
-      title: row.key === 'first-pick' ? 'Wait for a second vote' : 'Ask the owner to choose',
-      href,
-      shape: 'stage',
-      subtitle: 'Still in Decide',
-    };
-  const label = namesKeys(view) ? `stage:${target} · ` : '';
-  return {
-    id: `to-${target}`,
-    title,
-    href,
-    shape: target.startsWith('closed-') || target === 'Merged' ? 'terminal' : 'stage',
-    subtitle: href === '' ? '' : `${label}${countText(view.counts, target)}`,
-  };
-}
-function currentPoint({ role, stage, flow, step, counts, options }: BranchesProps): Point {
-  const worker = step === '' ? role.actor : step.replaceAll('-', ' ');
-  return {
-    id: 'current',
-    title: stageTarget(stage, flow).title,
-    subtitle: [worker, countText(counts, stage)].filter(Boolean).join(' · '),
-    hint: role.goal,
-    tone: options ? 'now' : 'current',
-  };
-}
-function diagramOf(view: BranchView): { points: Point[]; links: Link[] } {
-  const points = [currentPoint(view)];
-  const links: Link[] = [];
-  for (const row of view.visible) {
-    const tone = toneOfOutcome(row, view);
-    points.push({
-      id: row.key,
-      title: row.label,
-      shape: 'outcome',
-      subtitle: subtitleOfOutcome(row, view),
-      hint: row.text,
-      tone,
-    });
-    links.push({ from: 'current', to: row.key, tone });
-    for (const target of row.targets) {
-      const point = targetPoint(target, row, view);
-      if (!points.some((p) => p.id === point.id)) points.push(point);
-      links.push({ from: row.key, to: point.id, tone });
-    }
-  }
-  return { points, links };
-}
-interface ToolbarProps {
-  readonly actor: string;
-  readonly shown: number;
-  readonly total: number;
-  readonly expanded: boolean;
-  readonly toggle: () => void;
-}
-const Toolbar = ({ actor, shown, total, expanded, toggle }: ToolbarProps): React.JSX.Element => (
-  <div className="branch-toolbar">
-    <span>
-      {actor} · {shown} of {total} outcomes
-    </span>
-    {total > FIRST_LIMIT && (
-      <button type="button" aria-expanded={expanded} onClick={toggle}>
-        {expanded ? 'Show common outcomes' : `Show all ${String(total)} outcomes`}
-      </button>
-    )}
-  </div>
-);
-function voteText(key: string): string {
-  if (key === 'first-pick')
-    return 'The AI leaves its vote in a GitHub comment. A label records which company it came from so a second vote from that company cannot count.';
-  if (key === 'agreed-pick')
-    return 'The second AI records its vote and the agreement in GitHub comments. The issue moves from stage:decide to stage:approval.';
-  return 'The disagreement is recorded in a comment. The wait:owner label tells workers to leave the choice to the owner.';
-}
-const markerTexts: Readonly<Record<Exclude<Events['kind'], 'none'>, string>> = Object.freeze({
-  optional: 'Optional comment markers',
-  'one-of': 'Required comment markers (any one)',
-  all: 'Required comment markers',
-});
-function codeLine(title: string, names: readonly string[]): ReactNode {
-  return (
-    <div>
-      {title} ·{' '}
-      {names.map((name) => (
-        <code key={name}>{name}</code>
-      ))}
-    </div>
-  );
-}
-interface RuleEvidenceProps {
-  readonly rule: RowRule;
-  readonly stage: string;
-}
-const RuleEvidence = ({ rule, stage }: RuleEvidenceProps): React.JSX.Element => {
-  const { key, events, evidence = [], labels: required } = rule;
-  return (
-    <details className="rule-evidence">
-      <summary>How the factory recognizes this outcome</summary>
-      {stage === 'decide' && <p>{voteText(key)}</p>}
-      {events.kind !== 'none' && codeLine(markerTexts[events.kind], events.markers)}
-      {evidence.length > 0 && codeLine('Supporting evidence', evidence)}
-      {required.length > 0 && codeLine('Required labels', required)}
-      <div>
-        Internal name for this outcome · <code>{key}</code>
-      </div>
-    </details>
-  );
-};
-interface CaptionProps {
-  readonly active: Transition;
-  readonly stage: string;
-  readonly options: Options | undefined;
-}
-const Caption = ({ active, stage, options }: CaptionProps): React.JSX.Element => {
-  const technical = options?.detail === 'Advanced';
-  const rule = technical ? rowRules().find((r) => r.key === active.key) : undefined;
-  return (
-    <div className="branch-caption" aria-live="polite">
-      <div>
-        <b>{active.label}</b>
-        {' · '}
-        {active.text}
-      </div>
-      {rule && <RuleEvidence key={rule.key} rule={rule} stage={stage} />}
-      {!options && active.proof !== '' && (
-        <details>
-          <summary>Evidence for this outcome</summary>
-          <code>{active.proof}</code>
-        </details>
-      )}
-    </div>
-  );
-};
-const Branches = (props: BranchesProps): React.JSX.Element => {
-  const { role, stage, signal, options } = props;
-  const [expanded, toggle] = useState(false);
-  const [selection, select] = useState('');
-  const steps = outcomesOf(props);
-  const first = firstOutcomes(steps, signal);
-  const visible = expanded ? [...first, ...steps.filter((row) => !first.includes(row))] : first;
-  const active =
-    visible.find((s) => s.key === selection) ?? visible.find((s) => s.key === signal) ?? visible[0];
-  return (
-    <>
-      <Toolbar
-        actor={role.actor}
-        shown={visible.length}
-        total={steps.length}
-        expanded={expanded}
-        toggle={() => {
-          toggle(!expanded);
-        }}
-      />
-      <Canvas
-        data={diagramOf({ ...props, visible, active })}
-        choose={select}
-        height={expanded ? 570 : Math.min(420, steps.length * 100 + 80)}
-      />
-      {active && <Caption active={active} stage={stage} options={options} />}
-    </>
-  );
-};
 export function forks(
   stage: string,
   flow: Flow,
   signal = '',
   step = '',
   counts?: Counts,
-  options?: Options,
+  options?: { kind: string; detail: string },
 ): ReactNode {
-  const role = roleOf(stage);
-  if (!role) return '';
+  if (!Object.hasOwn(roles, stage)) return '';
   return (
-    <Branches
-      key={`${flow}${stage}${signal}`}
-      role={role}
-      stage={stage}
-      flow={flow}
-      signal={signal}
-      step={step}
-      counts={counts}
-      options={options}
-    />
+    <Branches key={flow + stage + signal} {...{ stage, flow, signal, step, counts, options }} />
+  );
+}
+function Branches({
+  stage,
+  flow,
+  signal,
+  step,
+  counts,
+  options,
+}: {
+  stage: string;
+  flow: Flow;
+  signal: string;
+  step: string;
+  counts: Counts | undefined;
+  options: { kind: string; detail: string } | undefined;
+}) {
+  const [actor, goal] = roles[stage]!;
+  const count = (s: string) => (counts ? String(counts[s] ?? 0) + ' open' : '');
+  const technical = options?.detail === 'Advanced';
+  const [expanded, toggle] = useState(false);
+  const [selection, select] = useState('');
+  const variant = flow === 'Delivery' ? KINDS.find((k) => k === options?.kind) : undefined;
+  const steps = transitionRows(stage, signal).flatMap((row) => {
+    if (!variant || !row.targets.length) return [row];
+    const targets = row.targets.filter((target) => allowedTarget(variant, stage, row.key, target));
+    return targets.length ? [{ ...row, targets }] : [];
+  });
+  const common = steps.filter(
+    (s) =>
+      [
+        'plan-handoff',
+        'plan-verify',
+        'verify-confirm',
+        'plan-approve',
+        'plan-approve-no-red',
+        'plan-changes',
+        'red-handoff',
+        'tests-approve',
+        'tests-changes',
+        'green-handoff',
+        'green-dispute',
+        'green-plan-gap',
+        'code-approve',
+        'code-changes',
+        'code-failed-check',
+        'code-conflict',
+        'merge-queue',
+        'merge-return',
+        'merge-retry',
+        'queued',
+        'running',
+      ].includes(s.key) || s.key === signal,
+  );
+  const first = [
+    ...new Set([...common.filter((s) => s.key === signal), ...common, ...steps]),
+  ].slice(0, 4);
+  const visible = expanded ? [...first, ...steps.filter((row) => !first.includes(row))] : first;
+  const active =
+    visible.find((s) => s.key === selection) ?? visible.find((s) => s.key === signal) ?? visible[0];
+  const rule = technical ? rowRules().find((r) => r.key === active?.key) : undefined;
+  const points: Point[] = [
+    {
+      id: 'current',
+      title: stageTarget(stage, flow).title,
+      subtitle: [step.replaceAll('-', ' ') || actor, count(stage)].filter(Boolean).join(' · '),
+      hint: goal,
+      tone: options ? 'now' : 'current',
+    },
+  ];
+  const links: Link[] = [];
+  for (const row of visible) {
+    const tone =
+      row.key === signal
+        ? 'observed'
+        : row === active
+          ? 'now'
+          : Object.hasOwn(repairs, row.key)
+            ? 'recovery'
+            : '';
+    points.push({
+      id: row.key,
+      title: row.label,
+      shape: 'outcome',
+      subtitle:
+        technical && stage !== 'decide'
+          ? row.key
+          : row.key === signal
+            ? 'Observed on this item'
+            : row === active
+              ? 'Selected outcome'
+              : '',
+      hint: row.text,
+      tone,
+    });
+    links.push({ from: 'current', to: row.key, tone });
+    for (const t of row.targets) {
+      const dest = stageTarget(t, flow, options);
+      const waiting = stage === 'decide' && t === 'same';
+      const id = 'to-' + (waiting ? row.key : t);
+      if (!points.some((p) => p.id === id))
+        points.push({
+          id,
+          ...dest,
+          ...(waiting
+            ? {
+                title:
+                  row.key === 'first-pick' ? 'Wait for a second vote' : 'Ask the owner to choose',
+              }
+            : {}),
+          shape: t.startsWith('closed-') || t === 'Merged' ? 'terminal' : 'stage',
+          subtitle: waiting
+            ? 'Still in Decide'
+            : dest.href
+              ? (technical && stage !== 'decide' ? 'stage:' + t + ' · ' : '') + count(t)
+              : '',
+        });
+      links.push({ from: row.key, to: id, tone });
+    }
+  }
+  return (
+    <>
+      <div className="branch-toolbar">
+        <span>
+          {actor} · {visible.length} of {steps.length} outcomes
+        </span>
+        {steps.length > 4 && (
+          <button type="button" aria-expanded={expanded} onClick={() => toggle(!expanded)}>
+            {expanded ? 'Show common outcomes' : 'Show all ' + String(steps.length) + ' outcomes'}
+          </button>
+        )}
+      </div>
+      <Canvas
+        data={{ points, links }}
+        choose={select}
+        height={expanded ? 570 : Math.min(420, steps.length * 100 + 80)}
+      />
+      {active && (
+        <div className="branch-caption" aria-live="polite">
+          <div>
+            <b>{active.label}</b>
+            {' · '}
+            {active.text}
+          </div>
+          {rule && (
+            <details className="rule-evidence" key={rule.key}>
+              <summary>How the factory recognizes this outcome</summary>
+              {stage === 'decide' && (
+                <p>
+                  {rule.key === 'first-pick'
+                    ? 'The AI leaves its vote in a GitHub comment. A label records which company it came from so a second vote from that company cannot count.'
+                    : rule.key === 'agreed-pick'
+                      ? 'The second AI records its vote and the agreement in GitHub comments. The issue moves from stage:decide to stage:approval.'
+                      : 'The disagreement is recorded in a comment. The wait:owner label tells workers to leave the choice to the owner.'}
+                </p>
+              )}
+              {rule.events.kind !== 'none' && (
+                <div>
+                  {rule.events.kind === 'optional'
+                    ? 'Optional comment markers'
+                    : rule.events.kind === 'one-of'
+                      ? 'Required comment markers (any one)'
+                      : 'Required comment markers'}{' '}
+                  ·{' '}
+                  {rule.events.markers.map((m) => (
+                    <code key={m}>{m}</code>
+                  ))}
+                </div>
+              )}
+              {rule.evidence?.length ? (
+                <div>
+                  Supporting evidence ·{' '}
+                  {rule.evidence.map((m) => (
+                    <code key={m}>{m}</code>
+                  ))}
+                </div>
+              ) : null}
+              {rule.labels.length > 0 && (
+                <div>
+                  Required labels ·{' '}
+                  {rule.labels.map((l) => (
+                    <code key={l}>{l}</code>
+                  ))}
+                </div>
+              )}
+              <div>
+                Internal name for this outcome · <code>{rule.key}</code>
+              </div>
+            </details>
+          )}
+          {!options && active.proof && (
+            <details>
+              <summary>Evidence for this outcome</summary>
+              <code>{active.proof}</code>
+            </details>
+          )}
+        </div>
+      )}
+    </>
   );
 }

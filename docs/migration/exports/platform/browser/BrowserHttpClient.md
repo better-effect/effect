@@ -57,7 +57,7 @@ An HTTP client abstraction with two browser back ends, so you can choose between
 
 Upload with progress (the remaining reason to touch XHR), as a promise you lift with `airlock`:
 
-```ts reference
+```ts
 const upload = (url: string, body: Blob, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
   new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();

@@ -6,7 +6,7 @@ import { parseJson, readText, runCommand } from '@better-effect/tools-io/script-
 import { field } from '../api-report-settings.ts';
 import { listPublishable } from '../pack-offline.ts';
 import { checkPackages } from '../../../packages/tools/package-check/src/index.ts';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_ROOT = path.join(REPOSITORY_ROOT, 'packages');
@@ -18,11 +18,11 @@ const PACK_TIMEOUT_MS = 120_000;
 const packFolders: string[] = [];
 
 async function fileText(relative: string): Promise<string> {
-  return assertOk(await readText(path.join(REPOSITORY_ROOT, relative), relative));
+  return valueOf(await readText(path.join(REPOSITORY_ROOT, relative), relative));
 }
 
 async function jsonOf(text: string, label: string): Promise<unknown> {
-  return assertOk(await parseJson(text, label));
+  return valueOf(await parseJson(text, label));
 }
 
 async function jsonFile(relative: string): Promise<unknown> {
@@ -33,11 +33,11 @@ async function packedManifestOfCore(): Promise<unknown> {
   const folder = mkdtempSync(path.join(tmpdir(), 'kernel-publish-'));
   packFolders.push(folder);
   const cwd = path.join(PACKAGES_ROOT, 'core');
-  assertOk(await runCommand('pnpm', ['pack', '--pack-destination', folder], { cwd }));
+  valueOf(await runCommand('pnpm', ['pack', '--pack-destination', folder], { cwd }));
   const tarballs = readdirSync(folder);
   expect(tarballs).toHaveLength(1);
   const tarArgs = ['-xzOf', path.join(folder, ...tarballs), 'package/package.json'];
-  return jsonOf(assertOk(await runCommand('tar', tarArgs, {})), 'the packed core manifest');
+  return jsonOf(valueOf(await runCommand('tar', tarArgs, {})), 'the packed core manifest');
 }
 
 describe('publishing the kernel', () => {
@@ -61,7 +61,7 @@ describe('publishing the kernel', () => {
 
   it('[KP-3] the kernel is packed and passes the package check (valid)', () => {
     const publishable = listPublishable(PACKAGES_ROOT).map(({ name }) => name);
-    const { checked, findings } = assertOk(checkPackages(PACKAGES_ROOT));
+    const { checked, findings } = valueOf(checkPackages(PACKAGES_ROOT));
     expect(publishable).toContain(KERNEL);
     expect(checked).toContain(KERNEL);
     expect(findings.filter(({ packageName }) => packageName === KERNEL)).toStrictEqual([]);

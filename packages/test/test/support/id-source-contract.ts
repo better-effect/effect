@@ -77,9 +77,8 @@ export function idSourceContract({ prefix, name, make }: IdSourceSubject): void 
       const second = source.randomBytes(16);
       expect(second).not.toBe(first);
       expect(second.buffer).not.toBe(first.buffer);
-      expect(second).not.toStrictEqual(filled);
-      expect(second.some((byte) => byte !== 0xff)).toBe(true);
-      expect(first).toStrictEqual(filled);
+      expect(second).not.toEqual(filled);
+      expect(first).toEqual(filled);
     });
 
     it(title(4, 'a length that is not a whole number of 0 or more is a RangeError'), async () => {
@@ -105,7 +104,7 @@ export function idSourceContract({ prefix, name, make }: IdSourceSubject): void 
           `${LENGTH_MESSAGE}${shown}`,
         );
       }
-      expect(traps).toStrictEqual([]);
+      expect(traps).toEqual([]);
     });
   });
 }

@@ -1,8 +1,8 @@
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isArray, isString } from '@better-effect/kernel/guards';
-import { recordOfJSON } from '@better-effect/tools-io';
+import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
+import { parseJson } from '@better-effect/tools-io';
 import { RUN_FILES, attemptGit } from '@better-effect/zf-model';
 import type { StateError, WorkOrder, WorkState } from '@better-effect/zf-model';
 import {
@@ -129,21 +129,21 @@ function stepsOfLine(value: unknown): Pick<ListedScratch, 'steps'> {
 }
 
 function listedOf(line: string): ListedScratch | undefined {
-  const parsed = recordOfJSON(line);
-  if (parsed === undefined) return undefined;
-  const { path, base, conflicts, prepared } = parsed;
+  const parsed = parseJson(line);
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
+  const { path, base, conflicts, prepared } = parsed.value;
   if (!isString(path) || !isString(base) || !isArray(conflicts) || typeof prepared !== 'boolean') {
     return undefined;
   }
-  const sha = parsed['sha'];
+  const sha = parsed.value['sha'];
   return {
     path,
     base,
     conflicts: conflicts.filter(isString),
     prepared,
     ...(isString(sha) && sha !== '' ? { sha } : {}),
-    ...(parsed['unusable'] === true ? { unusable: true } : {}),
-    ...stepsOfLine(parsed['steps']),
+    ...(parsed.value['unusable'] === true ? { unusable: true } : {}),
+    ...stepsOfLine(parsed.value['steps']),
   };
 }
 

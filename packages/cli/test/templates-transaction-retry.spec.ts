@@ -11,7 +11,6 @@ import {
 import {
   LIBRARIES,
   PAGE,
-  guardText,
   project,
   repositoryText,
   scenariosOf,
@@ -33,7 +32,6 @@ const NESTED_TRIES = Object.freeze({
     'begin outer savepoint sp2 s1 s2 release sp2 commit',
   ],
 });
-const RETRY_FIELDS = ['database.times', 'database.policy('];
 const RETRY_CONSTANTS = [
   'AIRLOCK_RETRY_BASE',
   'AIRLOCK_RETRY_FACTOR',
@@ -112,7 +110,7 @@ for (const library of LIBRARIES) {
 
   describe(`cli/templates-transaction-retry: ${library}`, () => {
     it(
-      `[TX-19] [regression] S-sql-12 ${library}: a deadlock in statement 2 runs statements 1 and 2 again in a new transaction (valid)`,
+      `[TX-19] ${library}: a deadlock in statement 2 runs statements 1 and 2 again in a new transaction (valid)`,
       TIMEOUT,
       async () => {
         expect(await row('deadlockOnce')).toMatchObject({
@@ -180,14 +178,13 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-25] [regression] ${library}: the retry fields come from database and no retry constants are inlined (valid)`,
+      `[TX-25] ${library}: the text names the four retry constants and holds no number other than 0 and 1 (valid)`,
       TIMEOUT,
       () => {
-        const text = `${textOf(library)}\n${guardText()}`;
+        const text = textOf(library);
         const numbers = [...text.matchAll(/\b\d[\d_]*\b/gu)].map((match) => match[0]);
 
-        expect(RETRY_FIELDS.filter((name) => !text.includes(name))).toStrictEqual([]);
-        expect(RETRY_CONSTANTS.filter((name) => text.includes(name))).toStrictEqual([]);
+        expect(RETRY_CONSTANTS.filter((name) => !text.includes(name))).toStrictEqual([]);
         expect(numbers.filter((number) => number !== '0' && number !== '1')).toStrictEqual([]);
       },
     );
@@ -197,7 +194,6 @@ for (const library of LIBRARIES) {
       TIMEOUT,
       async () => {
         expect(await findings(textOf(library))).toStrictEqual([]);
-        expect(await findings(guardText())).toStrictEqual([]);
         expect(await findings(WEAK_SET_CONTROL)).toStrictEqual([
           '@better-effect/no-weakmap-side-table',
         ]);

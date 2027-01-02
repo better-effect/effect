@@ -80,7 +80,6 @@ export function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
       return Promise.resolve(choices.codemod ?? CODEMOD_OK);
     },
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    appLayout: async () => Promise.resolve({ written: [], lines: [] }),
     generate: async () =>
       choices.generateError === undefined
         ? Promise.resolve([])

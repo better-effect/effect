@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -18,7 +19,16 @@ import { finishBench, prepareFiles, runFinish } from '@better-effect/zf-director
 import type { FinishBench, FinishSeed } from '@better-effect/zf-director/testkit';
 import { SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import type { GitPort } from '@better-effect/zf-ports';
-import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
+
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
 
 const LIST_FILE = `${SAMPLE_RUN_DIR}/scratch-worktrees.jsonl`;
 const KEEP_END = {
@@ -28,6 +38,15 @@ const KEEP_END = {
   keepWorktree: true,
   stopping: 'drain',
 } as const;
+
+function sh(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
 
 function snapshotOf(folder: string, base = folder): Readonly<Record<string, string>> {
   const entries: [string, string][] = [];
@@ -114,7 +133,7 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
     sh(main, 'push', 'origin', 'main');
     real = gitPort({
       mainClone: main,
-      exec: execOf(GIT_ENVIRONMENT),
+      exec: execOf(ENVIRONMENT),
       network: { kind: 'url', url: origin },
     });
   });

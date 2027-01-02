@@ -67,7 +67,7 @@ async function stopped(driven: ReturnType<typeof drive>): Promise<void> {
   await driven.until(() => driven.end() !== undefined);
 }
 
-describe('failed-runs hold', () => {
+describe('failed-runs hold: unit tests generated from this BDD description: Given a runner with several worker slots and model failures in the window, When the breakers are read, a probe ends, a window passes or a person starts the runner, Then the count scales with the slots, the hold lifts by itself when the window holds fewer failures than the count, a good probe end lifts it and clears the failures, a start by a person clears the failures, and the end of a person or of a start that needs a person counts as no failure', () => {
   it('[ADFR-01] the count is the base for each 4 worker slots, rounded up, and never below the slot limit (valid, exceptional)', () => {
     expect(failedRunsCountOf(LIMITS, 4)).toBe(6);
     expect(failedRunsCountOf(LIMITS, 9)).toBe(14);
@@ -231,7 +231,7 @@ function previousOf() {
   });
 }
 
-describe('start by a person', () => {
+describe('start by a person: unit tests generated from this BDD description: Given a state file with failed-runs, model failures of slots and an environment hold, When a person starts the runner or the supervisor restarts it, Then a start by a person clears the failures, the failed-runs hold and the slot parks of model failures and keeps the environment holds due at once, and a restart by the supervisor keeps all of them', () => {
   it('[ADFR-08] a start by a person clears failedAt, the failed-runs hold and the model-failures park, and keeps the environment hold due at once (valid)', () => {
     const kept = startOf(previousOf(), false);
     expect(kept.counters.failedAt).toStrictEqual([]);
@@ -255,7 +255,7 @@ describe('start by a person', () => {
   });
 });
 
-describe('failure count of a run end', () => {
+describe('failure count of a run end: unit tests generated from this BDD description: Given a slot whose run ends as stopped by a person or as a start that needs a person, When the runner settles the end, Then the failures of the runner window, the failed runs in a row of the slot and the failures of the item stay as they were', () => {
   const state = () =>
     sampleState({
       slots: [sampleSlot({ failedInRow: 1, phase: 'running', run: sampleRun() })],
@@ -297,12 +297,12 @@ describe('failure count of a run end', () => {
   });
 });
 
-describe('stop by a person', () => {
+describe('stop by a person: unit tests generated from this BDD description: Given a runner with a hold and a stop file written by pnpm contribute --stop, When the loop drains, Then it ends with the reason drain and the exit code 0', () => {
   it('[ADFR-13] a stop file drain of a runner with a failed-runs hold ends with exit 0 and the reason drain (valid)', async () => {
     const parts = build(
       {
         stopKind,
-        endAll: (input) => done({ exit: exitCodeOf(input.reason), lines: [] }),
+        endAll: (input) => done({ exit: exitCodeOf(input.reason), endPosted: true, lines: [] }),
       },
       sampleState({
         slots: workers(4),
