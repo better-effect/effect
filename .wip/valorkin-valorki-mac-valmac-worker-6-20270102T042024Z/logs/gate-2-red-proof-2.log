@@ -1,0 +1,771 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T04:39:34.924Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5776/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 14,
+    "failedTests": 12,
+    "passedTests": 2,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2650,
+    "build": 28,
+    "tests": 2622
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@link add | the sum} back.
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-01\] a name that resolves shows after its label as inline code: Gives \{@link add \| the sum\} back\.'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@link add | the sum} back.",
+  "status": "fail",
+  "duration": 259,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@link addthe sum} back.' to be 'Gives the sum (`add`) back.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 29,
+        "column": 36,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 29
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives the sum (`add`) back.
++ Gives {@link addthe sum} back.
+```
+
+codeFrame (error 1):
+
+```text
+27 |     'Gives {@linkplain add | the sum} back.',
+28 |   ])('[DLK-01] a name that resolves shows after its label as inline code: %s', (summary) => {
+29 |     expect(summaryLineOf(summary)).toBe('Gives the sum (`add`) back.');
+   |                                    ^
+30 |   });
+31 | 
+```
+
+### [F02] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@link add|the sum} back.
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-01\] a name that resolves shows after its label as inline code: Gives \{@link add\|the sum\} back\.'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@link add|the sum} back.",
+  "status": "fail",
+  "duration": 191,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@link addthe sum} back.' to be 'Gives the sum (`add`) back.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 29,
+        "column": 36,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 29
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives the sum (`add`) back.
++ Gives {@link addthe sum} back.
+```
+
+codeFrame (error 1):
+
+```text
+27 |     'Gives {@linkplain add | the sum} back.',
+28 |   ])('[DLK-01] a name that resolves shows after its label as inline code: %s', (summary) => {
+29 |     expect(summaryLineOf(summary)).toBe('Gives the sum (`add`) back.');
+   |                                    ^
+30 |   });
+31 | 
+```
+
+### [F03] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@link add the sum} back.
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-01\] a name that resolves shows after its label as inline code: Gives \{@link add the sum\} back\.'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@link add the sum} back.",
+  "status": "fail",
+  "duration": 162,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@link addthe sum} back.' to be 'Gives the sum (`add`) back.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 29,
+        "column": 36,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 29
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives the sum (`add`) back.
++ Gives {@link addthe sum} back.
+```
+
+codeFrame (error 1):
+
+```text
+27 |     'Gives {@linkplain add | the sum} back.',
+28 |   ])('[DLK-01] a name that resolves shows after its label as inline code: %s', (summary) => {
+29 |     expect(summaryLineOf(summary)).toBe('Gives the sum (`add`) back.');
+   |                                    ^
+30 |   });
+31 | 
+```
+
+### [F04] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@linkcode add | the sum} back.
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-01\] a name that resolves shows after its label as inline code: Gives \{@linkcode add \| the sum\} back\.'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@linkcode add | the sum} back.",
+  "status": "fail",
+  "duration": 153,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@linkcode addthe sum} back.' to be 'Gives the sum (`add`) back.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 29,
+        "column": 36,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 29
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives the sum (`add`) back.
++ Gives {@linkcode addthe sum} back.
+```
+
+codeFrame (error 1):
+
+```text
+27 |     'Gives {@linkplain add | the sum} back.',
+28 |   ])('[DLK-01] a name that resolves shows after its label as inline code: %s', (summary) => {
+29 |     expect(summaryLineOf(summary)).toBe('Gives the sum (`add`) back.');
+   |                                    ^
+30 |   });
+31 | 
+```
+
+### [F05] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@linkplain add | the sum} back.
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-01\] a name that resolves shows after its label as inline code: Gives \{@linkplain add \| the sum\} back\.'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-01] a name that resolves shows after its label as inline code: Gives {@linkplain add | the sum} back.",
+  "status": "fail",
+  "duration": 150,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@linkplain addthe sum} back.' to be 'Gives the sum (`add`) back.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 29,
+        "column": 36,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 29
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives the sum (`add`) back.
++ Gives {@linkplain addthe sum} back.
+```
+
+codeFrame (error 1):
+
+```text
+27 |     'Gives {@linkplain add | the sum} back.',
+28 |   ])('[DLK-01] a name that resolves shows after its label as inline code: %s', (summary) => {
+29 |     expect(summaryLineOf(summary)).toBe('Gives the sum (`add`) back.');
+   |                                    ^
+30 |   });
+31 | 
+```
+
+### [F06] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-02] a name that does not resolve shows after its label as inline code: Gives {@link Missing | the sum} back.
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-02\] a name that does not resolve shows after its label as inline code: Gives \{@link Missing \| the sum\} back\.'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-02] a name that does not resolve shows after its label as inline code: Gives {@link Missing | the sum} back.",
+  "status": "fail",
+  "duration": 154,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@link Missing the sum} back.' to be 'Gives the sum (`Missing`) back.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 39,
+        "column": 38,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 39
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives the sum (`Missing`) back.
++ Gives {@link Missing the sum} back.
+```
+
+codeFrame (error 1):
+
+```text
+37 |     '[DLK-02] a name that does not resolve shows after its label as inline code: %s',
+38 |     (summary, line) => {
+39 |       expect(summaryLineOf(summary)).toBe(line);
+   |                                      ^
+40 |     },
+41 |   );
+```
+
+### [F07] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-02] a name that does not resolve shows after its label as inline code: Gives {@link Missing the sum} back.
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-02\] a name that does not resolve shows after its label as inline code: Gives \{@link Missing the sum\} back\.'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-02] a name that does not resolve shows after its label as inline code: Gives {@link Missing the sum} back.",
+  "status": "fail",
+  "duration": 147,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@link Missing the sum} back.' to be 'Gives the sum (`Missing`) back.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 39,
+        "column": 38,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 39
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives the sum (`Missing`) back.
++ Gives {@link Missing the sum} back.
+```
+
+codeFrame (error 1):
+
+```text
+37 |     '[DLK-02] a name that does not resolve shows after its label as inline code: %s',
+38 |     (summary, line) => {
+39 |       expect(summaryLineOf(summary)).toBe(line);
+   |                                      ^
+40 |     },
+41 |   );
+```
+
+### [F08] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-02] a name that does not resolve shows after its label as inline code: See {@link https://a.test/b | the guide}.
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-02\] a name that does not resolve shows after its label as inline code: See \{@link https://a\.test/b \| the guide\}\.'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-02] a name that does not resolve shows after its label as inline code: See {@link https://a.test/b | the guide}.",
+  "status": "fail",
+  "duration": 150,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'See {@link https://a.test/b the guide…' to be 'See the guide (`https://a.test/b`).' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 39,
+        "column": 38,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 39
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- See the guide (`https://a.test/b`).
++ See {@link https://a.test/b the guide}.
+```
+
+codeFrame (error 1):
+
+```text
+37 |     '[DLK-02] a name that does not resolve shows after its label as inline code: %s',
+38 |     (summary, line) => {
+39 |       expect(summaryLineOf(summary)).toBe(line);
+   |                                      ^
+40 |     },
+41 |   );
+```
+
+### [F09] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-03] a call shows after its label with its parentheses
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-03\] a call shows after its label with its parentheses'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-03] a call shows after its label with its parentheses",
+  "status": "fail",
+  "duration": 173,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@link add() | the sum}.' to be 'Gives the sum (`add()`).' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 44,
+        "column": 61,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 44
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives the sum (`add()`).
++ Gives {@link add() | the sum}.
+```
+
+codeFrame (error 1):
+
+```text
+42 | 
+43 |   it('[DLK-03] a call shows after its label with its parentheses', () => {
+44 |     expect(summaryLineOf('Gives {@link add() | the sum}.')).toBe('Gives the sum (`add()`).');
+   |                                                             ^
+45 |   });
+46 | 
+```
+
+### [F10] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-04] markup in a label shows as text
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-04\] markup in a label shows as text'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-04] markup in a label shows as text",
+  "status": "fail",
+  "duration": 162,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@link adda `<b>` and \\<b>}.' to be 'Gives a `<b>` and \\<b> (`add`).' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 48,
+        "column": 67,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 48
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives a `<b>` and \<b> (`add`).
++ Gives {@link adda `<b>` and \<b>}.
+```
+
+codeFrame (error 1):
+
+```text
+46 | 
+47 |   it('[DLK-04] markup in a label shows as text', () => {
+48 |     expect(summaryLineOf('Gives {@link add | a `<b>` and <b>}.')).toBe(
+   |                                                                   ^
+49 |       'Gives a `<b>` and \\<b> (`add`).',
+50 |     );
+```
+
+### [F11] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-05] a labelled link inside a code span stays as text with a bar
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-05\] a labelled link inside a code span stays as text with a bar'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-05] a labelled link inside a code span stays as text with a bar",
+  "status": "fail",
+  "duration": 143,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Shows `{@link addthe sum}` here.' to be 'Shows `{@link add | the sum}` here.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 54,
+        "column": 64,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 54
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Shows `{@link add | the sum}` here.
++ Shows `{@link addthe sum}` here.
+```
+
+codeFrame (error 1):
+
+```text
+52 | 
+53 |   it('[DLK-05] a labelled link inside a code span stays as text with a bar', () => {
+54 |     expect(summaryLineOf('Shows `{@link add|the sum}` here.')).toBe(
+   |                                                                ^
+55 |       'Shows `{@link add | the sum}` here.',
+56 |     );
+```
+
+### [F12] test/doc-page-link-label.spec.ts :: an inline link with a label in a doc page summary > [DLK-06] a name that holds a space stays as text with a bar before its label
+
+repro:
+
+```bash
+pnpm exec rstest 'test/doc-page-link-label.spec.ts' --testNamePattern 'an inline link with a label in a doc page summary > \[DLK-06\] a name that holds a space stays as text with a bar before its label'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/doc-page-link-label.spec.ts",
+  "project": "rstest",
+  "fullName": "an inline link with a label in a doc page summary > [DLK-06] a name that holds a space stays as text with a bar before its label",
+  "status": "fail",
+  "duration": 144,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'Gives {@link Map\\<K, V>the table}.' to be 'Gives {@link Map\\<K, V> | the table}.' // Object.is equality",
+      "topFrame": {
+        "file": "test/doc-page-link-label.spec.ts",
+        "line": 60,
+        "column": 65,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/doc-page-link-label.spec.ts",
+      "line": 60
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Gives {@link Map\<K, V> | the table}.
++ Gives {@link Map\<K, V>the table}.
+```
+
+codeFrame (error 1):
+
+```text
+58 | 
+59 |   it('[DLK-06] a name that holds a space stays as text with a bar before its label', () => {
+60 |     expect(summaryLineOf('Gives {@link Map<K, V>|the table}.')).toBe(
+   |                                                                 ^
+61 |       'Gives {@link Map\\<K, V> | the table}.',
+62 |     );
+```
+
