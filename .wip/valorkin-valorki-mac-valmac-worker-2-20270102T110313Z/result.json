@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T110313Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 1: 1 critical finding, 2 notes. Criterion 1 names a failed or blocked run, and no case gives a blocked run a short note. A wrong version that keeps no note of a blocked run passes all four specs of the job. The fix is one case in causes.spec.ts, which passes at the head.",
+  "verification": "Read: the issue, the approved plan, the diff, causes.spec.ts, rig.ts and the source of the heal job. Reproduction of the bug, inputs/test-report.md section 3, at the tests commit 712a8ce21e: causes.spec.ts has 13 tests, 12 failed, all AssertionError. Sample: [HCS-01] expected 'gate-tool-fault', actual ''. After the fix, at the head 69ee9ecc72 (section 1) and merged with origin/main (section 2): 13 tests, 0 failed. Coverage gap, inputs/test-report-r1.md: with a wrong version that keeps the note only for the outcome failed, causes 13, signs 14, hits 21 and job 21 tests pass, 0 failed. inputs/test-report-r1-2.md: with the proposed blocked case at the head, 14 tests, 0 failed. inputs/test-report-r1-3.md: with the header and window rules of the approved src.patch, 13 tests, 2 failed, the two cases with no id. Not run: the proposed case on the wrong version and on the tests commit.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md"
+    ],
+    "offPath": []
+  }
+}
