@@ -18,6 +18,7 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-combinators/autoFlip', 'Effect.flip'],
   ['migrate-combinators/autoShield', 'Effect.uninterruptible'],
   ['migrate-concurrency/autoGate', 'Latch.make'],
+  ['migrate-concurrency/autoObservable', 'SubscriptionRef.make'],
   ['migrate-error-handling/autoMapError', 'Effect.mapError'],
   ['migrate-error-handling/autoSettleBody', 'Effect.catchCause'],
   ['migrate-error-handling/fallbackExitUsage', 'Effect.exit'],
