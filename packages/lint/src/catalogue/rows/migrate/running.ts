@@ -124,6 +124,14 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The latch `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}',
           'Rewrite each use of `{{name}}` by hand with `gate` from `@better-effect/sync`; see `#concurrency`',
         ],
+        autoObservable: [
+          'A `SubscriptionRef` is a variable and a topic that replays its last value',
+          'Write `state.current = next`, then call `changes.tryPublish(next)` with no wait in between, and read the changes with `changes.subscribe()`; see `#concurrency`',
+        ],
+        manualObservable: [
+          'The `SubscriptionRef` in `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}',
+          'Rewrite each use of `{{name}}` by hand with a variable and `topic(capacity, { replay: 1 })` from `@better-effect/sync`; see `#concurrency`',
+        ],
         fallbackTimeoutFallback: [
           'The `orElse` fallback is not a plain value',
           'Rewrite it by hand as `() => value`; see `#timeout`',

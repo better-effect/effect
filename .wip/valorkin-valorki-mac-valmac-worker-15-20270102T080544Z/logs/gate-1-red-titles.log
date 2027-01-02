@@ -1,2 +1,0 @@
-HEAD:packages/cli/test/codemod-observable.spec.ts
-HEAD:packages/lint/test/rules/migrate-concurrency-observable.spec.ts

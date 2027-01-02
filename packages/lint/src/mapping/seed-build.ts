@@ -179,6 +179,13 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     deviations: [],
     semantics: [],
   };
+  const observable: Partial<Meta> = {
+    group: 'MG-03',
+    outcome: 'inferred',
+    decisions: ['DL-56', 'DL-109'],
+    deviations: ['DV-44'],
+    semantics: ['SP-27'],
+  };
   return {
     'Effect.forEach': {
       outcome: 'defaulted',
@@ -229,6 +236,16 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Latch.isOpen': latch,
     'Effect.makeLatch': latch,
     'Effect.unsafeMakeLatch': latch,
+    'SubscriptionRef.make': observable,
+    'SubscriptionRef.changes': observable,
+    'SubscriptionRef.get': observable,
+    'SubscriptionRef.getUnsafe': observable,
+    'SubscriptionRef.set': observable,
+    'SubscriptionRef.update': observable,
+    'SubscriptionRef.getAndSet': observable,
+    'SubscriptionRef.getAndUpdate': observable,
+    'SubscriptionRef.setAndGet': observable,
+    'SubscriptionRef.updateAndGet': observable,
     'Effect.fn': { deviations: ['DV-12', 'DV-13', 'DV-37'] },
     'Effect.runPromise': { deviations: ['DV-01', 'DV-03', 'DV-36'], testOnly: ['assertOk'] },
     'Effect.runPromiseExit': { deviations: ['DV-01', 'DV-02', 'DV-03'], testOnly: ['assertOk'] },

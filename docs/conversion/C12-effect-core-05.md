@@ -723,7 +723,7 @@ Optional. Reach for one only when the destructuring gets longer than the import.
 
 Upstream purpose: A mutable cell whose every change is also published to subscribers: readers can get the current value at any time or subscribe to a stream that starts with the current value and then emits each update. Updates are serialised by an internal one-permit semaphore.
 
-Module disposition: open → Q-C12-01: ship `@better-effect/sync` `observable<T>(initial)`, or document the three-line composition of a variable, `topic<T>({ replay: 1 })` (N-C10-02) and `semaphore(1)`; today's answer is the composition
+Module disposition: new-in-be → `topic(capacity, { replay: 1 })` of `@better-effect/sync`, with the value in a variable, and `semaphore(1)` for an update that awaits
 
 Package fate: see package summary
 
@@ -734,8 +734,8 @@ Package fate: see package summary
 | `SubscriptionRef` | interface | `open` | Today: `{ state: { current: T }, changes: Topic<T> }` held in one object. Q-C12-01 | Would be `Observable<T>` if the primitive is added |
 | `isSubscriptionRef` | const | `not-needed` | Nothing to write; the object is typed where it is created | No runtime type-id brands |
 | `SubscriptionRef` | namespace | `not-needed` | Nothing to write; `T` is the only type parameter | Variance helpers |
-| `make` | const | `open` | Today: `const state = { current: initial }; const changes = topic<T>({ capacity: Infinity, replay: 1 }); changes.tryPublish(initial)`. Q-C12-01 | Would be `observable(initial)` |
-| `changes` | const | `open` | Today: `using sub = changes.subscribe(); for await (const v of sub) render(v)`. Q-C12-01 | Current value first (replay), then every update |
+| `make` | const | `new-in-be` | `const state = { current: initial }; const changes = topic<T>(capacity, { replay: 1 }); changes.tryPublish(initial)` | `topic` is N-C10-02 |
+| `changes` | const | `new-in-be` | `using sub = changes.subscribe(); for await (const v of sub) render(v)` | Current value first (replay), then every update |
 | `getUnsafe` | const | `platform` | `state.current` |  |
 | `get` | const | `platform` | `state.current` | Reading a variable is not an effect |
 | `getAndSet` | const | `new-in-be` | `const old = state.current; state.current = next; changes.tryPublish(next)` | `topic` is N-C10-02 |

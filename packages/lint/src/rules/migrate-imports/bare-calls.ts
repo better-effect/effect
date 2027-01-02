@@ -91,6 +91,7 @@ function takesFunction(node: NodeRecord): boolean {
 
 export function isMigratedByCall(entry: MappingEntry, node: NodeRecord): boolean {
   if (entry.fix !== 'auto' || CALL_WITHOUT_FIX.has(entry.key)) return false;
+  if (entry.module === 'SubscriptionRef') return false;
   if (node['type'] === 'Identifier' && RULES_WITHOUT_NAMED_CALL_FIX.has(entry.rule)) return false;
   return takesFunction(node);
 }
