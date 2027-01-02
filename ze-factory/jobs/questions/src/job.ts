@@ -4,7 +4,8 @@ import { afterModelPass } from './model-tries.ts';
 import type { PassPlan } from '@better-effect/zf-job-contract';
 import { readIdle } from './idle-read.ts';
 import { idleStoreOf } from './idle-store.ts';
-import { runnerNotices } from './silent-machines.ts';
+import { sayMorning, freedAfter } from './morning-report.ts';
+import { runnerNotices, readSweepLogs } from './silent-machines.ts';
 import { closeDecisions } from './decisions.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -97,6 +98,12 @@ function summaryOf(waits: readonly WaitFacts[], freed: number, written: string):
   const count = (part: QueuePart) => String(waits.filter((w) => w.part === part).length);
   return `${String(waits.length)} wait: ${count('Questions')} questions, ${count('A person acts')} acts, ${count('Merges')} merges; ${String(freed)} freed; ${written}`;
 }
+function closeSummary(count: number): string {
+  return count === 0 ? '' : `; ${String(count)} ${count === 1 ? 'decision' : 'decisions'} closed`;
+}
+function canRoute(complete: boolean, waits: readonly WaitFacts[]): boolean {
+  return complete && waits.every((w) => w.model !== undefined && w.unread !== true);
+}
 function questionsPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
   return op<{ errors: JobFault }>('questions-pass')(async (ctx) => {
     const { board, details } = await ctx.use(ports.board(ports.clock.now()));
@@ -114,9 +121,13 @@ function questionsPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFaul
     const completed =
       stored.sent !== undefined && (await ctx.use(ports.completed(stored.sent.runId)));
     const currentStore = afterModelPass(stored, completed, waits, board.issues);
-    await ctx.use(ports.store.write({ ...currentStore, waits: kept, idle: idle.kept }));
+    const links = freedAfter(stored.freed ?? [], read.waits, freed, ports.clock.now());
+    await ctx.use(
+      ports.store.write({ ...currentStore, waits: kept, idle: idle.kept, freed: links }),
+    );
     const waiting = { board: { ...board, issues: idle.waiting }, details };
-    const runners = pass.mayGoOn() ? await ctx.use(runnerNotices(ports, pass, waiting)) : [];
+    const logs = pass.mayGoOn() ? await ctx.use(readSweepLogs(ports)) : undefined;
+    const runners = pass.mayGoOn() ? await ctx.use(runnerNotices(ports, pass, waiting, logs)) : [];
     const notices = [
       ...runners,
       ...idle.notices,
@@ -127,12 +138,9 @@ function questionsPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFaul
         ? await ctx.use(writeQueue(ports, pass, waits, notices))
         : CUT;
     const decisions = await ctx.use(closeDecisions(ports, pass, board));
-    const count = decisions.closed.length;
-    const suffix =
-      count === 0 ? '' : `; ${String(count)} ${count === 1 ? 'decision' : 'decisions'} closed`;
-    const summary = summaryOf(waits, freed.size, written) + suffix;
-    if (!read.complete || waits.some((w) => w.model === undefined || w.unread === true))
-      return { kind: 'done', summary } as const;
+    if (read.complete) await ctx.use(sayMorning(ports, { pass, board, waits, logs, decisions }));
+    const summary = summaryOf(waits, freed.size, written) + closeSummary(decisions.closed.length);
+    if (!canRoute(read.complete, waits)) return { kind: 'done', summary } as const;
     return ctx.use(
       askModel(ports, pass, { waits, issues: board.issues, answers: decisions.answers, summary }),
     );

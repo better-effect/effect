@@ -57,26 +57,36 @@ function silentOf(
     a.since === b.since ? a.machine.localeCompare(b.machine) : a.since - b.since,
   );
 }
-function logsOf({ tracker, clock }: JobPassPorts): Op<readonly TrackerComment[], TrackerError> {
+function logsOf({ tracker, clock }: JobPassPorts): Op<SweepLogs, TrackerError> {
   return op<{ errors: TrackerError }>('questions-logs')(async (ctx) => {
     const since = isoOf(clock.now() - REMEMBER_MS);
     const logs = await ctx.use(tracker.issuesWithLabel('kind:sweep-log', since));
     const notes: TrackerComment[] = [];
     for (const log of logs) notes.push(...(await ctx.use(tracker.comments(log.number, since))));
-    return notes;
+    const open = logs
+      .filter((l) => l.open)
+      .map((l) => l.number)
+      .toSorted((a, b) => b - a)[0];
+    return open === undefined ? { comments: notes } : { comments: notes, open };
+  });
+}
+export function readSweepLogs(ports: JobPassPorts): Op<SweepLogs | undefined> {
+  return op('read-sweep-logs')(async (ctx) => {
+    const result = await ctx.use(attempt(logsOf(ports)));
+    return result.kind === 'ok' ? result.value : undefined;
   });
 }
 export function runnerNotices(
   ports: JobPassPorts,
   pass: JobPass,
   waiting: BoardRead,
+  logs: SweepLogs | undefined,
 ): Op<readonly QueueNotice[]> {
   return op('questions-silent')(async (ctx) => {
-    const logs = await ctx.use(attempt(logsOf(ports)));
-    if (logs.kind !== 'ok')
+    if (logs === undefined)
       return [{ heading: HEADING, lines: ['Not read in this pass: sweep log.'] }];
     const now = ports.clock.now();
-    const { latest: starts, crashed } = newestStarts(logs.value);
+    const { latest: starts, crashed } = newestStarts(logs.comments);
     const lines = silentOf(starts, now).map(
       ({ machine, since }) =>
         `- The runner on \`${machine.replaceAll('`', '')}\` gave its last sign on ${minuteOf(since)} and did not say that it stops. Start it again. While it is off, its workers take no review and no vote.`,
@@ -93,4 +103,8 @@ export function runnerNotices(
     const activity = await ctx.use(activityNotice(ports, pass, waiting, fresh));
     return [{ heading: HEADING, lines }, activity];
   });
+}
+export interface SweepLogs {
+  readonly comments: readonly TrackerComment[];
+  readonly open?: number;
 }

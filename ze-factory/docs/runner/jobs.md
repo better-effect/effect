@@ -297,6 +297,18 @@ The job caches missing evidence by issue update time and checks dependents on ea
 
 The version 1 store records the number in `closing` before the close request. A successful response or a confirmed closed state after a lost response moves it to `closed`. A confirmed open state means the attempt failed and can be retried. If the read fails too, the number stays in `closing` for the morning report to distinguish uncertain outcomes from confirmed closes. Neither list is truncated.
 
+### Morning report
+
+After updating the queue and checking decisions, the first complete pass at or after 05:00 UTC looks for a trusted `MORNING REPORT YYYY-MM-DD` on the question queue. A report from the watch or another login counts. The job checks the queue again before posting and confirms publication before advancing its local day. A lost response leaves the next pass to read the queue. Deleting a published report does not clear a runner's local day or restore receipts that it already reported. A runner without that local day may publish again after deletion.
+
+Silent runners and the three longest gaps over an hour come first. The job reads the start and end lines from all sweep logs of the past week. A crash line can come from the next start, so the last beat marks the end in that case. No gap follows the final run. Lease activity comes from the newest trusted lease comment for each job, with the same expiry limit as the runner. The report names jobs whose leases ended within 48 hours, even if the original comment was older. The Board covers the questions job itself.
+
+At 1,800 comments on the newest open sweep log or the queue, a person or the desk files its successor. For a new queue, change `questionQueue` too. Five owner actions follow. P0 comes first even with no dependent issue, then the acts with the most dependents. Counts include uncertain merges and other waits. A failed read appears as unknown. The answer list shows a newer owner or owner desk answer to a Never question while the label still stands. The job keeps the ten newest settlements of a wait and up to 50 from freed issues. Each report lists up to ten settlements from the past week and skips links already reported.
+
+The decision section distinguishes locally confirmed closes, uncertain closes, failed attempts and held decisions. It checks closed decisions for the signed receipt from another runner. The lookback covers at least seven days and reaches back to the last successful decision scan after an outage. A hidden timestamp records the start of that scan. The next report retries each unread decision, even if its label changed. A receipt alone cannot establish who closed the issue. Numbers leave local memory only after appearing in a trusted report. Closing still requires the separate right and policy described above.
+
+The pull request section also covers process changes. The final hidden main revision gives the next report its starting point. When a fetch or history read fails, the previous revision stays. With no valid starting point the job records a new baseline and leaves the count unknown.
+
 ## The beat of the start comment
 
 - The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.

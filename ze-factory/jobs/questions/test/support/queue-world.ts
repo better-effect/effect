@@ -15,6 +15,11 @@ import { said } from './real-waits.ts';
 export const HOUR = 3600000;
 export const MIN = 60000;
 export const QUEUE = 730;
+export const REPORT = said(
+  99,
+  new Date(SAMPLE_TIME).toISOString(),
+  'MORNING REPORT 2026-12-18 (job questions)',
+);
 export const SWEEP = 'kind:sweep-log';
 export const LOG = 3050;
 export const ago = (h: number): string => new Date(SAMPLE_TIME - h * HOUR).toISOString();
@@ -81,7 +86,14 @@ export function queueWorld(seed: Seed = {}, limitsText = ''): QueueWorld {
       board.map((i) => [i.number, Object.fromEntries(i.labels.map((l) => [l, label(6)]))]),
     );
   const tracker = fakeTracker(
-    { login: 'octo', repository: SAMPLE_REPOSITORY, ...seed, issues, labelTimes },
+    {
+      login: 'octo',
+      repository: SAMPLE_REPOSITORY,
+      ...seed,
+      issues,
+      labelTimes,
+      comments: { [QUEUE]: [REPORT], ...seed.comments },
+    },
     kit.clock,
   );
   const run = async (go = kit.pass.mayGoOn): Promise<string> => {

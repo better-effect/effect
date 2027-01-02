@@ -79,7 +79,10 @@ export function decisionWorld(over: Setup = {}): DecisionWorld {
       sampleIssue({ ...more, url: url(99) }),
       ...(over.noTarget === true ? [] : [target]),
     ],
-    comments: { [N]: over.comments ?? base },
+    comments: {
+      730: [note(99, 'MORNING REPORT 2026-12-18 (job questions)')],
+      [N]: over.comments ?? base,
+    },
   });
   const { tracker, board } = kit;
   board.issues = over.extra === true ? [row, more] : [row];

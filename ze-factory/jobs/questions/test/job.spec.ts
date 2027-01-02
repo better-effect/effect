@@ -1,3 +1,4 @@
+import { REPORT } from './support/queue-world.ts';
 import { describe, expect, it } from '@rstest/core';
 import { ok, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -76,7 +77,14 @@ function worldOf(rest: Setup = {}) {
       ? []
       : [samplePull(50, { branch: 'issue-1', headSha: HEAD, mergeable: 'true', ...rest.pull })];
   const tracker = fakeTracker(
-    { login: 'octo', repository: SAMPLE_REPOSITORY, comments: waits, issues, labelTimes, pulls },
+    {
+      login: 'octo',
+      repository: SAMPLE_REPOSITORY,
+      comments: { [QUEUE]: [REPORT], ...waits },
+      issues,
+      labelTimes,
+      pulls,
+    },
     kit.clock,
   );
   if (rest.pull !== undefined) kit.board.pulls = [{ ...boardPull(50, 1), ...rest.own }];
