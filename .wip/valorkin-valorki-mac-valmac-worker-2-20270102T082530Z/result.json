@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T082530Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved at 7e1b0b81, round 2, with no critical finding. The round 1 finding (mapping hash) and its note (title) are fixed. Not proven at this head: the new [FM-08] hash and the corrected [OBV-123] list did not run against an implementation, because my run request was refused. The verdict says so and asks GREEN to run both first.",
+  "verification": "Read: the diff, red-commit.patch, the plan, plan-proof.md, plan-proof.patch and test-report.md at 7e1b0b81. AC1: a service with a counter in a SubscriptionRef gets { current } and a tryPublish after each change; [OBV-50], [OBV-51], [OBV-53], [OBV-57], [OBV-60], [OBV-102], [OBV-103], [OBV-108] also run tsc. AC2: a late subscriber gets the current value first; [OBV-52] runs converted code. AC3: a use with no rewrite keeps its code and gets one report; the refusal cases. AC4: files with no SubscriptionRef stay; nine [regression] cases, none among the listed failures. AC5: GREEN proves it. Counts in test-report.md: codemod-observable 21 of 21 failed, migrate-concurrency-observable 150 of 232, mapping-frozen 1 of 8, site-keys 1 of 10, all AssertionError in the cases that the report lists; mapping-table-repo 2 passed. plan-proof.md, on 827afcf1: 232 passed, and 20 of 21 passed, with [OBV-123] failing on its old list. Not verified: the hash 8122f774 rests on the answer of RED, and the corrected [OBV-123] list on the plan; test-report-r1.md shows that my run with the source patch was refused.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/commands/test-a-project.md",
+        "missing": "Whether the field patch takes the text of a diff or a path of the run folder. Only inputs/plan-proof.patch is named as a path. A path to another patch file was refused."
+      }
+    ]
+  }
+}
