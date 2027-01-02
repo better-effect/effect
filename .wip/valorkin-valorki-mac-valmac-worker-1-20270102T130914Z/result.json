@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270102T130914Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "queue-a-merge",
+  "summary": "PR #6094 is merge-ready at the approved head d6e6466ff0e37697949e15cba8e591c15fe1ea12. Queue it. No decision keeps the merge for a person.",
+  "verification": "Read only; I ran nothing. pr-comments.json: VERDICT: APPROVED (code review round 2, comment 8307494250) names head d6e6466f, the head in pr.json and queue-state.json. pr-checks.json: 13 of 13 success, with Verdict and review/verdict. pr.json: no draft, clean. branch.md: 0 behind main. pr-threads.json: error null, 1 thread, resolved. pr-reviews.json: no CHANGES_REQUESTED. files-changed.txt: no process path, none of the PRs that a person merges. The inputs do not show the account association (merge-ready 2 and 6).\nScenarios, by the verdict and the checks of this head:\nAC1: a service with a counter in a SubscriptionRef upgrades; expected { current }, tryPublish after each change, output type-checks; OBV-50, 51, 53, 57, 60, 102, 103, 108 with tsc, CLI tests passed.\nAC2: a second page watches after a change; expected the current value first; OBV-52 expects [0,1,2] and [1,2], CLI tests passed.\nAC3: a service uses modify, passes the value on or holds an Option; expected unchanged code and one report; refusal cases in Unit tests and CLI tests passed; 9 typed Option forms passed in a throwaway spec of the review, permanent tests are in #6123.\nAC4: a project with no SubscriptionRef upgrades; expected the same output; regression cases and gate specs passed.\nAC5: a maintainer merges; expected every gate passes; all CI jobs passed.\nBlocker #6053 is an open decision with the answer compose-topic (linked-issues.json); the plan needs only that answer.",
+  "effects": [
+    {
+      "kind": "queue-pr"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "queued",
+      "bodyFile": "bodies/queued.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/merge/queue-a-merge.md",
+        "missing": "Whether an open decision issue that is answered by models, and is still listed as a blocker, holds the merge. I took it as no hold."
+      },
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/review/merge-ready.md",
+        "missing": "Which input shows the account association for conditions 2 and 6. The inputs that I read show only trusted: true."
+      }
+    ]
+  }
+}
