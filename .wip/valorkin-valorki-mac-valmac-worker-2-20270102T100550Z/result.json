@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T100550Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "The bug reproduces on origin/main 0148d24d: 63 lint findings in the packages style. No tested layout keeps airlocks/sql-failures.ts and passes lint with no exemption. The owner decisions DL-203 and DL-448 fix that path; DL-558 moves classifiers out of airlocks/. One question to the owner, recommended option A: write the classifier to src/migrated/sql-failures.ts.",
+  "cause": "Criteria 1 and 3 contradict each other at the path that the owner set in DL-203 and DL-448. Moving the file reverses a decision of a person (reverses-a-person); keeping it needs a lint exemption (weakens-a-check). Models decide neither, and none of #5469, #6108, #6110, #5619 and #6103 settles it.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 5535,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/questions/settle-before-you-ask.md",
+      "ai-sdlc/common-knowledge/questions/settle-without-a-person.md",
+      "ai-sdlc/common-knowledge/questions/self-settle-first.md",
+      "ai-sdlc/common-knowledge/questions/what-an-option-must-follow.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/how-to-ask.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/questions/ai-first.md"
+    ],
+    "offPath": []
+  }
+}
