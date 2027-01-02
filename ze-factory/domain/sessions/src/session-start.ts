@@ -298,11 +298,12 @@ export function retryStart(
   input: { readonly slot: string; readonly coreId: string | undefined },
 ): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('retry-start')(async (ctx) => {
-    const record = recordWithTerminal(deps, input.slot);
+    const slot = input.slot;
+    const record = recordWithTerminal(deps, slot);
     if (record === undefined) return notStarted('no terminal for the slot');
     const last = Date.parse(record.session.lastTryAt ?? '');
     if (!Number.isNaN(last) && deps.clock.now() - last < RETRY_START_MS) return notStarted('waits');
-    await ctx.use(markTry(deps, input.slot));
+    await ctx.use(markTry(deps, slot));
     return ctx.use(prepareSession(deps, input));
   });
 }
