@@ -13,6 +13,18 @@ describe('the evidence required for a return to the author', () => {
       expect(writesOf(r)).toStrictEqual([]);
     }
   });
+  it('refuses missing-link notices and conflict returns if either PR read is untrusted', async () => {
+    for (const patch of [{ stranger: true }, { fresh: { trusted: false } }]) {
+      for (const pull of [
+        { number: 70, body: 'No issue.', branch: 'other' },
+        { ...conflicted, branch: 'issue-7' },
+      ]) {
+        const r = rig({ pulls: [{ ...pull, ...patch }], issues });
+        await passOf(r);
+        expect(writesOf(r)).toStrictEqual([]);
+      }
+    }
+  });
   it('[PCJ-36] [regression] the later result of a check in one run wins, with a missing time last (valid, exceptional)', () => {
     const failed = {
       name: 'Unit tests',
