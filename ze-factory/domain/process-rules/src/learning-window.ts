@@ -14,6 +14,7 @@ interface Started {
   readonly key: string;
   readonly threads: readonly number[];
   readonly report: number | undefined;
+  readonly awaitingArchives: boolean;
   readonly stamps: readonly string[];
 }
 function marker(c: TrackerComment, revision: string, since: string) {
@@ -30,6 +31,7 @@ function marker(c: TrackerComment, revision: string, since: string) {
     .filter((s) => s.startsWith('Threads '))
     .flatMap((s) => s.slice(8).split(' ').map(Number).filter(Number.isSafeInteger));
   return {
+    awaitingArchives: parts.includes('Recovered orders'),
     stamps: parts
       .filter((line) => line.startsWith('Targets '))
       .flatMap((line) => line.slice(8).split(' ').filter(Boolean)),
@@ -85,17 +87,27 @@ function keepDiscoveries(body: string, earliest: Map<number, number>): void {
     }
   }
 }
+function rememberOrders(body: string, coveredOrders: Set<string>): void {
+  for (const line of body.split(/\r?\n/u)) {
+    if (!line.startsWith('Orders ')) continue;
+    for (const key of line.slice(7).split(' '))
+      if (/^[a-f0-9]{64}$/u.test(key)) coveredOrders.add(key);
+  }
+}
 export function windowOf(
   comments: readonly TrackerComment[],
   revision: string,
   start: string,
   now: number,
 ): Window & {
+  readonly coveredOrders: ReadonlySet<string>;
+  readonly awaitingArchives: boolean;
   readonly earliest: ReadonlyMap<number, number>;
   readonly frozen: readonly string[] | undefined;
   readonly targets: ReadonlyMap<number, string>;
   readonly reports: ReadonlyMap<string, number>;
 } {
+  const coveredOrders = new Set<string>();
   const earliest = new Map<number, number>();
   const targets = new Map<number, string>();
   const reports = new Map<string, number>();
@@ -110,6 +122,7 @@ export function windowOf(
       pending.set(fields.key, fields);
       for (const n of fields.threads) threads.add(n);
     } else if (confirmed(comments, pending.get(fields.key), fields)) {
+      rememberOrders(c.body, coveredOrders);
       remember(targets, pending.get(fields.key));
       if (fields.report !== undefined) reports.set(fields.key, fields.report);
       since = fields.until;
@@ -119,12 +132,20 @@ export function windowOf(
   }
   return {
     since,
-    until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
     threads,
     earliest,
+    coveredOrders,
     targets,
-    frozen: [...pending.values()].at(-1)?.stamps,
     reports,
+    ...pendingState(pending, now),
+  };
+}
+function pendingState(pending: ReadonlyMap<string, Started>, now: number) {
+  const latest = [...pending.values()].at(-1);
+  return {
+    until: latest?.until ?? isoOf(Math.floor(now / 1000) * 1000),
+    awaitingArchives: latest?.awaitingArchives === true,
+    frozen: latest?.stamps,
     pending: pending.size > 0,
   };
 }

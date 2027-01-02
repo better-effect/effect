@@ -19,7 +19,7 @@ interface Target {
   readonly previous: string | undefined;
   readonly origins: readonly Origin[];
 }
-interface TargetChanges {
+export interface TargetChanges {
   readonly inspected: readonly Target[];
   readonly stamps: readonly string[];
 }
