@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
@@ -61,6 +62,8 @@ export function isObjectType(type: ts.Type): type is ts.ObjectType {
 export function isTypeReference(type: ts.Type): type is ts.TypeReference {
   return isObjectType(type) && (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
 }
+
+export const referenceTarget: (node: ts.Node) => ts.Node | undefined = notImplemented;
 
 export interface BuiltinImport {
   readonly specifier: string;
