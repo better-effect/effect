@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T025420Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 3 answers both findings of plan review round 2. The new scanner calls a line code or text only for a short list of certain forms, and the rule of main decides each other line. All lines below a cut list fence count as code. The plan also takes the notes. After the failed gate, the Base is 5873bfbb0e: the sentence that the plan edits in jobs.md still stands after #6070.",
+  "verification": "Gate plan-base: read the pr-care section of ze-factory/docs/runner/jobs.md in the new scratch worktree at origin/main. The sentence to replace is there unchanged, and [ADDOC-19] looks for no word of it. Base is now 5873bfbb0e. I did not run the base check again. Reproduction: the two reported bodies get no edit on main (probe 1, stored in the plan); expected is one edit that puts the closing line on line 1. Probe 2: on main 66ed3daad1 21 cases, 3 failed (inputs/test-report-r1-2.md); on the PR head merged with that main 21 cases, 11 failed (inputs/test-report-r1-3.md). On the final text of the proposal, at 29d4dbc5ab: zf-job-pr-care:test 110 tests, 0 failed (r5-1), zf-job-pr-care:typecheck exit code 0 (r5-2), tools:changed-lint 12 files, 0 findings (r5-3). Not in that patch: the renames, the split of [PCL-34] into two cases and the doc sentence. Not run: any measurement on the new Base, the full check, and a rendering of the bodies on GitHub.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/reword.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}

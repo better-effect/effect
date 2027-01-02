@@ -1,0 +1,13 @@
+plan-base-check: no listed file changed on main since the plan base 5873bfbb.
+plan-measures: 0 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+plan-readers: 13 changed files have 10 readers that the plan does not list.
+  ze-factory/jobs/pr-care/test/job.spec.ts (imports ../src/job.ts)
+  ze-factory/jobs/pr-care/test/move.spec.ts (imports ../src/move.ts)
+  ze-factory/domain/claims/src/candidate-order.ts (re-exports ze-factory/support/pick/src/index.ts: a new export needs its line)
+  ze-factory/domain/claims/src/index.ts (re-exports ze-factory/support/pick/src/index.ts: a new export needs its line)
+  ze-factory/jobs/pr-care/src/index.ts (re-exports ./job.ts)
+  ze-factory/jobs/pr-care/src/update.ts (imports ./link.ts)
+  ze-factory/jobs/pr-care/tsconfig.lib.json (names ze-factory/jobs/pr-care/src/**/*.ts)
+  ze-factory/jobs/pr-care/tsconfig.spec.json (names ze-factory/jobs/pr-care/test/**/*.ts)
+  ze-factory/support/pick/tsconfig.lib.json (names ze-factory/support/pick/src/**/*.ts)
+  ze-factory/support/pick/tsconfig.spec.json (names ze-factory/support/pick/test/**/*.ts)
