@@ -199,7 +199,7 @@ describe('check-red-scope reads the approved red-files list (DL-423)', () => {
     expect(outcome.output).toContain('CHANGES_REQUESTED');
   });
 
-  it('[RSG-07] a verdict from an author association other than MEMBER or OWNER is ignored (invalid)', async () => {
+  it('[RSG-07] [regression] a verdict from an author association other than MEMBER, OWNER or COLLABORATOR is ignored (invalid)', async () => {
     const outcome = await gate(twoAppendsRepo, [
       planReadyComment([LISTED_JSON, UNLISTED_JSON]),
       verdictComment({ association: 'CONTRIBUTOR' }),
@@ -210,7 +210,7 @@ describe('check-red-scope reads the approved red-files list (DL-423)', () => {
     expect(outcome.lines).toContain(UNLISTED_JSON);
   });
 
-  it('[RSG-15] [regression] a plan from an author association other than MEMBER or OWNER is ignored (invalid)', async () => {
+  it('[RSG-15] [regression] a plan from an author association other than MEMBER, OWNER or COLLABORATOR is ignored (invalid)', async () => {
     const outcome = await gate(twoAppendsRepo, [
       planReadyComment([LISTED_JSON, UNLISTED_JSON], { association: 'NONE' }),
       verdictComment(),
@@ -244,6 +244,20 @@ describe('check-red-scope reads the approved red-files list (DL-423)', () => {
     expect(refused.output).toContain(NOTE_PREFIX);
     expect(refused.output).not.toContain(TOKEN);
     expect(refused.output).toContain(headerLine(twoAppendsRepo.redSha));
+  });
+
+  it('[RSG-17] a COLLABORATOR plan and verdict approve the listed file in the representative #881 case (valid) @DL-492', async () => {
+    const outcome = await gate(listedAppendsRepo, [
+      planReadyComment([LISTED_JSON], { association: 'COLLABORATOR' }),
+      verdictComment({ association: 'COLLABORATOR' }),
+    ]);
+    expect(outcome.status).toBe(0);
+    expect(outcome.lines).toStrictEqual([
+      allowedHeading(ISSUE),
+      LISTED_JSON,
+      passedLine(listedAppendsRepo.redSha),
+    ]);
+    expect(noteOf(outcome)).toBe('');
   });
 
   it('[RSG-10] a PR body without a Closes line gives the note and makes no request (invalid)', async () => {

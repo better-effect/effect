@@ -47,6 +47,8 @@ const SECOND_FILES = ['tools/scripts/b.json', 'docs/c.md'];
 
 const LATER_FILES = ['tools/scripts/later.json'];
 
+const UNTRUSTED = ['CONTRIBUTOR', 'FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'MANNEQUIN', 'NONE'];
+
 function okValue<Value, Failure>(result: Result<Value, Failure>): Value {
   if (result.kind !== 'ok') assert.fail(`expected ok, got ${result.kind}`);
   return result.value;
@@ -171,14 +173,14 @@ describe('red-scope-plan: the approved plan', () => {
     expect(plan).toEqual({ issue: ISSUE, commentId: 100, files: [] });
   });
 
-  it('[RSP-12] an APPROVED verdict from a non-collaborator is ignored and the failure names the missing verdict (invalid)', async () => {
-    for (const association of ['NONE', 'CONTRIBUTOR', 'COLLABORATOR', 'FIRST_TIME_CONTRIBUTOR']) {
+  it('[RSP-12] an APPROVED verdict from each untrusted association is ignored and the failure names the missing verdict (invalid)', async () => {
+    for (const association of UNTRUSTED) {
       const outcome = await approved([
         planReadyComment(FIRST_FILES),
         verdictComment({ association }),
       ]);
       expect(failureOf(outcome).message).toBe(
-        'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+        'no VERDICT: APPROVED for stage=plan-review from a MEMBER, OWNER or COLLABORATOR',
       );
     }
     const hidden = await approved([
@@ -194,28 +196,30 @@ describe('red-scope-plan: the approved plan', () => {
     expect(okValue(hidden).files).toEqual(FIRST_FILES);
   });
 
-  it('[RSP-13] a PLAN READY from a non-collaborator is ignored and the earlier one is used (invalid)', async () => {
-    const comments = [
-      planReadyComment(FIRST_FILES, { id: 100 }),
-      planReadyComment(['tools/scripts/forged.json'], {
-        id: 101,
-        association: 'CONTRIBUTOR',
-        createdAt: '2026-12-10T03:00:00Z',
-      }),
-      verdictComment(),
-    ];
-    expect(okValue(await approved(comments))).toEqual({
-      issue: ISSUE,
-      commentId: 100,
-      files: FIRST_FILES,
-    });
-    const onlyForged = await approved([
-      planReadyComment(FIRST_FILES, { association: 'NONE' }),
-      verdictComment(),
-    ]);
-    expect(failureOf(onlyForged).message).toBe(
-      'no PLAN READY comment from a MEMBER or OWNER before the approving verdict',
-    );
+  it('[RSP-13] a PLAN READY from each untrusted association is ignored and the earlier one is used (invalid)', async () => {
+    for (const association of UNTRUSTED) {
+      const comments = [
+        planReadyComment(FIRST_FILES, { id: 100 }),
+        planReadyComment(['tools/scripts/forged.json'], {
+          id: 101,
+          association,
+          createdAt: '2026-12-10T03:00:00Z',
+        }),
+        verdictComment(),
+      ];
+      expect(okValue(await approved(comments))).toEqual({
+        issue: ISSUE,
+        commentId: 100,
+        files: FIRST_FILES,
+      });
+      const onlyForged = await approved([
+        planReadyComment(FIRST_FILES, { association }),
+        verdictComment(),
+      ]);
+      expect(failureOf(onlyForged).message).toBe(
+        'no PLAN READY comment from a MEMBER, OWNER or COLLABORATOR before the approving verdict',
+      );
+    }
   });
 
   it('[RSP-14] a newest plan-review verdict of CHANGES_REQUESTED fails and names it (invalid)', async () => {
@@ -225,7 +229,7 @@ describe('red-scope-plan: the approved plan', () => {
       verdictComment({ id: 901, verdict: 'CHANGES_REQUESTED', createdAt: '2026-12-10T06:00:00Z' }),
     ]);
     expect(failureOf(outcome).message).toBe(
-      'the newest plan-review verdict is CHANGES_REQUESTED (comment 901); no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+      'the newest plan-review verdict is CHANGES_REQUESTED (comment 901); no VERDICT: APPROVED for stage=plan-review from a MEMBER, OWNER or COLLABORATOR',
     );
   });
 
@@ -248,14 +252,14 @@ describe('red-scope-plan: the approved plan', () => {
   it('[RSP-17] no PLAN READY before the verdict fails and names it (invalid)', async () => {
     const none = await approved([chatterComment(1), verdictComment()]);
     expect(failureOf(none).message).toBe(
-      'no PLAN READY comment from a MEMBER or OWNER before the approving verdict',
+      'no PLAN READY comment from a MEMBER, OWNER or COLLABORATOR before the approving verdict',
     );
     const late = await approved([
       verdictComment(),
       planReadyComment(FIRST_FILES, { createdAt: '2026-12-10T04:00:00Z' }),
     ]);
     expect(failureOf(late).message).toBe(
-      'no PLAN READY comment from a MEMBER or OWNER before the approving verdict',
+      'no PLAN READY comment from a MEMBER, OWNER or COLLABORATOR before the approving verdict',
     );
   });
 
@@ -265,7 +269,7 @@ describe('red-scope-plan: the approved plan', () => {
       verdictComment({ stage: 'code-review' }),
     ]);
     expect(failureOf(outcome).message).toBe(
-      'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+      'no VERDICT: APPROVED for stage=plan-review from a MEMBER, OWNER or COLLABORATOR',
     );
   });
 
@@ -361,5 +365,48 @@ describe('red-scope-plan: the approved plan', () => {
   it('[RSP-23] an odd runner config lists no bot (exceptional)', () => {
     const odd = ['', '{', '{}', '{"github":{"actsFor":[]}}', '{"github":{"actsFor":{"a":"b"}}}'];
     for (const text of odd) expect(botsOfConfig(text)).toStrictEqual([]);
+  });
+
+  it('[RSP-24] a COLLABORATOR plan or approving verdict counts alone and together (valid) @DL-492', async () => {
+    expect(
+      okValue(
+        await approved([
+          planReadyComment(FIRST_FILES, { association: 'COLLABORATOR' }),
+          verdictComment({ association: 'MEMBER' }),
+        ]),
+      ),
+    ).toEqual({ issue: ISSUE, commentId: 100, files: FIRST_FILES });
+    expect(
+      okValue(
+        await approved([
+          planReadyComment(SECOND_FILES, { association: 'MEMBER' }),
+          verdictComment({ id: 901, association: 'COLLABORATOR' }),
+        ]),
+      ),
+    ).toEqual({ issue: ISSUE, commentId: 100, files: SECOND_FILES });
+    expect(
+      okValue(
+        await approved([
+          planReadyComment(LATER_FILES, { association: 'COLLABORATOR' }),
+          verdictComment({ id: 902, association: 'COLLABORATOR' }),
+        ]),
+      ),
+    ).toEqual({ issue: ISSUE, commentId: 100, files: LATER_FILES });
+  });
+
+  it('[RSP-25] a newer COLLABORATOR changes-requested verdict stops an older MEMBER approval (invalid) @DL-492', async () => {
+    const outcome = await approved([
+      planReadyComment(FIRST_FILES),
+      verdictComment({ id: 900, association: 'MEMBER' }),
+      verdictComment({
+        id: 901,
+        verdict: 'CHANGES_REQUESTED',
+        association: 'COLLABORATOR',
+        createdAt: '2026-12-10T06:00:00Z',
+      }),
+    ]);
+    expect(failureOf(outcome).message).toBe(
+      'the newest plan-review verdict is CHANGES_REQUESTED (comment 901); no VERDICT: APPROVED for stage=plan-review from a MEMBER, OWNER or COLLABORATOR',
+    );
   });
 });
