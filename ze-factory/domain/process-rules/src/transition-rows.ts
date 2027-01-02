@@ -1,3 +1,4 @@
+import { WAIT_LABEL } from '@better-effect/tools-pick/model';
 import type { EffectKind, ReleaseReason, WorkState } from '@better-effect/zf-model';
 import { ALWAYS_MARKERS } from './marker-keys.ts';
 import type { MarkerKey } from './marker-keys.ts';
@@ -89,7 +90,7 @@ export function rowRules(): readonly RowRule[] {
     rowOf('first-pick', ['decide'], ['same'], all('pick'), { labels: ['picked-by:<vendor>'] }),
     rowOf('agreed-pick', ['decide'], ['approval'], all('pick', 'decided-by-models')),
     rowOf('picks-differ', ['decide'], ['same'], all('models-disagree'), {
-      labels: ['wait:owner'],
+      labels: [WAIT_LABEL],
     }),
     rowOf('plan-handoff', ['plan'], ['plan-review'], all('plan-ready'), {
       release: before,
@@ -156,7 +157,7 @@ export function rowRules(): readonly RowRule[] {
     rowOf('merge-queue', ['merge'], ['same'], all('queued'), { reason: 'waiting' }),
     rowOf('merge-owner', ['merge'], ['same'], all('ready-for-owner-merge'), {
       reason: 'waiting',
-      labels: ['wait:owner'],
+      labels: [WAIT_LABEL],
     }),
     rowOf(
       'stop-frozen-line-missing',
