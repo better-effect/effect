@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270102T091223Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "file-a-model-decision",
+  "summary": "The bug reproduces on main: 16 lint errors in the rendered airlocks/lambda.ts. No plan yet: DL-557 and DL-558 allow only Result or op functions in airlocks/, and lambdaHandler must return the AWS callback. Files one model decision with two options inside the rules, and a comment with the measurements.",
+  "cause": "No decision says where a generated function that returns a host callback lives. DL-557 and DL-558 keep it out of airlocks/, criterion 3 keeps the callback contract, criterion 1 allows no exemption, and #5469 leaves the place open.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "handler-place",
+      "title": "decision: where the host callback of the generated Lambda recipe lives (DL-557, DL-558)",
+      "bodyFile": "bodies/decision.md",
+      "labels": ["kind:decision", "decided-by:models", "stage:decide", "scope:docs", "priority:P2"],
+      "parent": 5534
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": { "fromEffect": "handler-place" }
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/evidence.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/responsibilities/decide/file-a-model-decision.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/routes/when-you-need-a-decision.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ze-factory/domain/work-order/src/plan-proof.ts",
+        "missing": "whether the patch of a run-tests request is the text of the diff or a path to a file"
+      }
+    ]
+  }
+}
