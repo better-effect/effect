@@ -134,6 +134,7 @@ describe('memo invalidation documentation', () => {
     const persistent = rows.get(PERSISTENCE_ID);
     const differs = persistent?.differs ?? '';
     const currentLine = behaviourLine(PERSISTENCE_ID);
+    expect(differs).toContain('`invalidateAll()`');
     expect(differs).toContain('deletes only the keys held in memory');
     expect(differs).not.toContain('`clear()` stays in memory');
     expect(markdownDifference(currentLine)).toBe(differs);
@@ -150,7 +151,11 @@ describe('memo invalidation documentation', () => {
   });
 
   it('[ASE-5174-4][regression] clear examples for console, Map, Set and keyed handles stay intact @DL-230', () => {
-    expect(readRepoFile('docs/conversion/C08-effect-core-01.md')).toContain('`console.clear(…)`');
+    const c08 = readRepoFile('docs/conversion/C08-effect-core-01.md');
+    const consoleRow = c08.split('\n').find((line) => line.startsWith('| `clear` |'));
+    const consoleExample = c08.split('\n').find((line) => line.includes('`Console.clear`'));
+    expect(consoleRow).toContain('`console.clear(…)`');
+    expect(consoleExample).toContain('`console.clear(…)`');
     expect(readRepoFile('docs/conversion/C25-effect-persistence-01.md')).toContain('`map.clear()`');
     expect(readRepoFile('docs/conversion/P01-docs-v4.md')).toContain('`s.clear()`');
     const c10 = readRepoFile('docs/conversion/C10-effect-core-03.md');
