@@ -52,12 +52,11 @@ export async function helperFor(context: FixContext, file: string): Promise<stri
   const directory = await packageDirectoryOf(context, file);
   if (directory === undefined) return undefined;
   const own = posix.join(directory, HELPER_PATH);
-  if (await context.ports.fs.exists(join(context.cwd, own))) return own;
+  if ((await context.read(own)) !== undefined) return own;
   for (const helper of await sharedHelpers(context)) {
     const owner = helper.slice(0, -(HELPER_PATH.length + 1));
     const usable =
-      (await references(context, directory, owner)) &&
-      (await context.ports.fs.exists(join(context.cwd, helper)));
+      (await references(context, directory, owner)) && (await context.read(helper)) !== undefined;
     if (usable) return helper;
   }
   return undefined;

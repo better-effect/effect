@@ -1,8 +1,11 @@
 import { join } from 'node:path';
+import { causeOf, panic, run } from '@better-effect/core';
 import { parseConfigFileTextToJson } from 'typescript';
 import type { Ports } from '../ports.ts';
+import { isLintFile } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
 import { isEffectPackage } from './package-json.ts';
+import { reachableText } from './unreadable-links.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 const TEXT_CONFIGS = Object.freeze(
@@ -95,6 +98,12 @@ function lintSourceOf(name: string): LintSource | undefined {
   return /^eslint\.config\.[cm]?[jt]s$/.test(name) ? 'eslint' : undefined;
 }
 
+async function configText(ports: Ports, path: string): Promise<string | undefined> {
+  if (!isLintFile(path)) return ports.fs.readText(path);
+  const read = await run(reachableText(ports, path));
+  return read.kind === 'ok' ? read.value : panic(causeOf(read));
+}
+
 export async function checkConfigs(
   cwd: string,
   ports: Ports,
@@ -108,18 +117,16 @@ export async function checkConfigs(
     } else if (TEXT_CONFIGS.test(name)) {
       const path = join(cwd, name);
       const source = lintSourceOf(name);
-      if (source === undefined || readLintConfig === undefined) {
-        findings.push(...textFindings(name, await ports.fs.readText(path)));
-        continue;
-      }
-      const text = await readLintConfig(source, path);
+      const text =
+        source === undefined || readLintConfig === undefined
+          ? await configText(ports, path)
+          : await readLintConfig(source, path);
       if (text !== undefined) findings.push(...textFindings(name, text));
     }
   }
   for (const path of SETUP_PATHS) {
-    if (await ports.fs.exists(join(cwd, path))) {
-      findings.push(...textFindings(path, await ports.fs.readText(join(cwd, path))));
-    }
+    const text = await configText(ports, join(cwd, path));
+    if (text !== undefined) findings.push(...textFindings(path, text));
   }
   return findings;
 }

@@ -11,6 +11,7 @@ import { emptyAssertionFixes } from './fix-empty-assertion.ts';
 import { jsonAssertionFixes } from './fix-json-assertion.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 import { typeAssertionFixes } from './fix-type-assertion.ts';
+import { hasEntry, reachableText } from './unreadable-links.ts';
 
 export interface FileEdit {
   readonly file: string;
@@ -119,10 +120,6 @@ const resolveTarget = (realpath: Realpath, file: string) =>
     return join(await realpath(dirname(file)), basename(file));
   });
 
-async function readIfPresent(ports: Ports, file: string): Promise<string | undefined> {
-  return (await ports.fs.exists(file)) ? ports.fs.readText(file) : undefined;
-}
-
 function realpathOf(ports: Ports): Realpath {
   const { realpath, createText } = ports.fs;
   if (realpath === undefined || createText === undefined) {
@@ -143,9 +140,7 @@ function snapshotReader(
 ): FixContext['read'] {
   const firstRead = (key: string, file: string) =>
     op('firstRead')(async (ctx): Promise<string | undefined> => {
-      const outcome = await ctx.use(
-        settle(op('readSnapshot')(async () => readIfPresent(ports, resolve(cwd, file)))),
-      );
+      const outcome = await ctx.use(settle(reachableText(ports, resolve(cwd, file))));
       if (outcome.kind === 'ok') return outcome.value;
       collected.snapshot.delete(key);
       return panic(causeOf(outcome));
@@ -323,12 +318,6 @@ export const scanFixSites = (
     return sortedSites(collected.sites);
   });
 
-async function hasEntry(ports: Ports, target: string): Promise<boolean> {
-  const { entryExists } = ports.fs;
-  if (entryExists !== undefined) return entryExists(target);
-  return (await ports.fs.list(dirname(target))).includes(basename(target));
-}
-
 const matchesOriginal = (
   ports: Ports,
   file: string,
@@ -337,7 +326,7 @@ const matchesOriginal = (
 ) =>
   op('matchesOriginal')(async (ctx): Promise<boolean> => {
     const now = await ctx.use(resolveTarget(realpathOf(ports), file));
-    if (now !== target || (await readIfPresent(ports, target)) !== original) return false;
+    if (now !== target || (await ctx.use(reachableText(ports, target))) !== original) return false;
     return original !== undefined || !(await hasEntry(ports, target));
   });
 
