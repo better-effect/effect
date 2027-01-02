@@ -268,7 +268,7 @@ function pendingImportLocal(
       }
     | undefined,
 ): string | undefined {
-  if (plan === undefined || plan.kind !== 'pending-import') return undefined;
+  if (plan?.kind !== 'pending-import') return undefined;
   return plan.local;
 }
 
