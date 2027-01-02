@@ -5,7 +5,6 @@ import { TrackerError } from '@better-effect/zf-model';
 import { claimLine } from '@better-effect/zf-process-rules';
 import { readAfterPost, ownMarkerIsUntrusted } from '../src/claim-after.ts';
 import { claimItem } from '../src/claim.ts';
-import type { ClaimInput, ClaimResult } from '../src/claim.ts';
 import { readFresh } from '../src/claim-start.ts';
 import { createCandidateMemory } from '../src/candidate-ports.ts';
 import { MAIN_HEAD_FRESH_MS, mainHeadOf } from '../src/main-head.ts';
@@ -18,7 +17,7 @@ import {
   samplePull,
   sampleSnapshot,
 } from '@better-effect/zf-testkit';
-import type { ClaimPorts } from '../src/claim-io.ts';
+import type { ClaimInput, ClaimPorts, ClaimResult } from '../src/claim-io.ts';
 
 const ISSUE = 7;
 

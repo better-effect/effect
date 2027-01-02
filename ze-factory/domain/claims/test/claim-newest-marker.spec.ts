@@ -13,7 +13,7 @@ import {
 import { newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { claimItem, takeOverExpired } from '../src/claim.ts';
-import type { ClaimInput, ClaimPorts, ClaimResult } from '../src/claim.ts';
+import type { ClaimInput, ClaimPorts, ClaimResult } from '../src/claim-io.ts';
 import { markersOf } from '../src/claim-io.ts';
 import {
   claimBody,

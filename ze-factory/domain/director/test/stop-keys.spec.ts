@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { stopNow } from '../src/stop.ts';
+import { stopNow } from '../src/stop-now.ts';
 import { pressEscape } from '../src/stop-jobs.ts';
 import { runningSlot, stopRig } from './support/stop-rig.ts';
 import type { StopRig } from './support/stop-rig.ts';

@@ -8,7 +8,7 @@ import type { LoopDeps, WiringContext } from '../../src/loop-context.ts';
 import type { LeftOutJob, ReloadPort } from '../../src/reload-types.ts';
 import { selfUpdateSignal } from '../../src/self-update.ts';
 import type { Steps } from '../../src/steps.ts';
-import { stopKind } from '../../src/stop.ts';
+import { stopKind } from '../../src/stop-policy.ts';
 import { rulesStepsOf } from '../../src/wiring-reload.ts';
 import { testDeps } from './context.ts';
 import type { TestDeps } from './context.ts';

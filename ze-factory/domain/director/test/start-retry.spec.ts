@@ -4,7 +4,7 @@ import { CheckFailed, HOME_FILES, StateError } from '@better-effect/zf-model';
 import { sampleFlags } from '@better-effect/zf-testkit';
 import type { Steps } from '../src/steps.ts';
 import { ensureWaitMs } from '../src/start-retry.ts';
-import { stopKind } from '../src/stop.ts';
+import { stopKind } from '../src/stop-policy.ts';
 import { build, drive } from './support/drive.ts';
 import { done } from './support/quiet-steps.ts';
 

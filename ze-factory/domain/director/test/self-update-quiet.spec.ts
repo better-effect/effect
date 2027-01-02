@@ -3,7 +3,7 @@ import { sampleConfig, samplePlan, sampleState } from '@better-effect/zf-testkit
 import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { DirectorConfig } from '@better-effect/zf-model';
 import { selfUpdateSignal } from '../src/self-update.ts';
-import { stopKind } from '../src/stop.ts';
+import { stopKind } from '../src/stop-policy.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { drive, TEXTS } from './support/drive.ts';

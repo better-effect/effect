@@ -1,17 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, panic } from '@better-effect/kernel';
+import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from '../src/claim.ts';
 import {
-  clearReleasedRef,
-  claimItem,
-  continuePaused,
   dependsOnLine,
   giveBackRef,
+  markersOf,
   refAfterLoss,
   repairDependencyGap,
-  takeOverExpired,
-} from '../src/claim.ts';
-import type { ClaimInput, ClaimResult } from '../src/claim.ts';
-import { markersOf } from '../src/claim-io.ts';
+} from '../src/claim-io.ts';
+import type { ClaimInput, ClaimResult } from '../src/claim-io.ts';
 import type { PullSnapshot, TrackerComment, TrackerError } from '@better-effect/zf-model';
 import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
@@ -555,7 +552,9 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(result.kind).toBe('claimed');
     expect(r.log.events.map((event) => event.event)).toContain('assign-failed');
   });
+});
 
+describe('claim that is refused or unclear', () => {
   it('[ADCL-26] no sha of main is a rejected line with no write on the tracker', async () => {
     const r = rig({ remote: {} });
     const result = await claim(r);

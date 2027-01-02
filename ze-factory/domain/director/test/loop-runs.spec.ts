@@ -9,7 +9,7 @@ import {
   sampleState,
 } from '@better-effect/zf-testkit';
 import { startStateOf } from '../src/loop-start.ts';
-import { capsReached, stopKind } from '../src/stop.ts';
+import { capsReached, stopKind } from '../src/stop-policy.ts';
 import { build, claimOnce, drive, TEXTS } from './support/drive.ts';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { testDeps } from './support/context.ts';

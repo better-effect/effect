@@ -17,7 +17,7 @@ import { newMemory } from '../src/loop-context.ts';
 import type { LoopMemory } from '../src/loop-context.ts';
 import { parseResume } from '../src/resume-file.ts';
 import type { Steps } from '../src/steps.ts';
-import { stopKind } from '../src/stop.ts';
+import { stopKind } from '../src/stop-policy.ts';
 import { LEASE_FLOOR_MS, RESUME_DEADLINE_MS } from '../src/stop-resume.ts';
 import type { TestDeps } from './support/context.ts';
 import { build, drive, WATCH_MEMORY } from './support/drive.ts';

@@ -1,10 +1,11 @@
+import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { op } from '@better-effect/kernel';
 import { sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { HeavyJobs } from '@better-effect/zf-ports';
 import { newMemory } from '../src/loop-context.ts';
 import type { Steps } from '../src/steps.ts';
-import { stopKind } from '../src/stop.ts';
+import { stopKind } from '../src/stop-policy.ts';
 import { keepJobs, wakeTick } from '../src/stop-seams.ts';
 import type { StopSignal } from '../src/steps.ts';
 import { WATCH_MEMORY, build, drive, endsOnce } from './support/drive.ts';
@@ -27,12 +28,8 @@ function finishHangs(order: string[]): Steps['finishRun'] {
   return () =>
     op('hangs')(async (task) => {
       order.push('finish');
-      await new Promise<void>((resolve) => {
-        task.signal.addEventListener('abort', () => {
-          order.push('aborted');
-          resolve();
-        });
-      });
+      await once(task.signal, 'abort');
+      order.push('aborted');
       return { kind: 'no-run' as const };
     });
 }
