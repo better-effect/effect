@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20270102T120748Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Refuses a SubscriptionRef that holds or receives an Effect Option or undefined, keeps a result-pattern comment once, and hands the item back to code review.",
+  "verification": "Read inputs/test-report-r1.md: codemod-observable 21/21 (AC1, AC2 with OBV-52), migrate-concurrency-observable 232/232 (AC3, AC4 regression cases), migrate-concurrency 98/98 (AC4), a temporary spec with stand-in effect types 5/5 (AC1, AC3: four Option forms refused with one manualObservable and no tryPublish; the pattern comment once). These ran before a last refactor into isWrittenUndefined. The director reports its required checks at d6e6466ff0e37697949e15cba8e591c15fe1ea12.",
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "reply-thread",
+      "pr": 6094,
+      "thread": "PRRT_kwDOV_i25c7LVHhK",
+      "bodyFile": "bodies/reply.md"
+    },
+    { "kind": "resolve-thread", "pr": 6094, "thread": "PRRT_kwDOV_i25c7LVHhK" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/green/hand-off-an-implementation.md"],
+    "offPath": []
+  }
+}
