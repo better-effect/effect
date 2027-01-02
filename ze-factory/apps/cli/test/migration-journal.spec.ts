@@ -133,6 +133,8 @@ describe('one-time issue migration', () => {
     const dry = async () => run(preview(policy, journal.out));
     flags.filing = 'Follow-up filed: #76 (node guard) and #77 (test coverage), both for G02.';
     expect(await dry()).toMatchObject({ kind: 'ok', value: [{ number: 77 }] });
+    flags.filing = 'Follow-up filed: #76 (tests) and #77 is the parent issue.';
+    expect(await dry()).toMatchObject({ kind: 'ok', value: [] });
     flags.filing = 'Follow-up filed: #76 (related to #77) and #78 (tests).';
     expect(await dry()).toMatchObject({ kind: 'ok', value: [] });
     expect(writes).toEqual([]);
