@@ -5,6 +5,19 @@ import ts from 'typescript';
 import { SCAN_ROOT, parsed } from './support/source-scan.ts';
 
 const SPEC_TEXT = readFileSync(path.join(SCAN_ROOT, 'docs/specs/api-spec-all.md'), 'utf8');
+const PARSE_ERROR_CLASS = `export declare class ParseError extends Error implements NamedError<"ParseError"> {
+  constructor(fields: { readonly issues: readonly Issue[]; readonly message: string });
+  readonly name: "ParseError";
+  readonly issues: readonly Issue[];
+  readonly message: string;
+  toJSON(): { readonly name: "ParseError"; readonly [field: string]: unknown };
+}`;
+const ABORT_TABLE_HEAD = `
+### Abort reasons set by core
+
+| Reason given to the aborted work | Set by |
+|---|---|
+`;
 const RESULT_DROPPED = /(?:asResult|settle)`? (?:is|was) dropped/u;
 const TRANSIENT_DROPPED =
   /`isTransient`(?: and its parameter type `MaybeTagged`)? (?:(?:was|were) )?(?:dropped|no longer exists)/u;
@@ -20,6 +33,32 @@ function declaredNames(statement: ts.Statement): readonly string[] {
   return statement.declarationList.declarations.flatMap(({ name }) =>
     ts.isIdentifier(name) ? [name.text] : [],
   );
+}
+
+function abortReasonRows(setBy: string): readonly string[] {
+  const [, after = ''] = SPEC_TEXT.split(ABORT_TABLE_HEAD);
+  const [body = ''] = after.split(/\n(?!\|)/u);
+  return body.split('\n').filter((line) => line.startsWith('|') && line.includes(setBy));
+}
+
+function declaredClass(file: string, name: string): string {
+  const source = parsed(`docs/specs/api-sources/${file}`);
+  const found = source.statements.find(
+    (statement) => ts.isClassDeclaration(statement) && statement.name?.text === name,
+  );
+  return found === undefined ? '' : found.getText(source);
+}
+
+function locallyExported(file: string): readonly string[] {
+  return parsed(`docs/specs/api-sources/${file}`).statements.flatMap((statement) => {
+    if (ts.isExportAssignment(statement)) {
+      return ts.isIdentifier(statement.expression) ? [statement.expression.text] : [];
+    }
+    if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier !== undefined) return [];
+    const { exportClause } = statement;
+    if (exportClause === undefined || !ts.isNamedExports(exportClause)) return [];
+    return exportClause.elements.map(({ name, propertyName }) => (propertyName ?? name).text);
+  });
 }
 
 function documented(file: string, name: string): string {
@@ -114,6 +153,33 @@ describe('the API specs list the shipped exports of the decision', () => {
     expect(text.startsWith('/**')).toBe(true);
     expect(text).toContain('export declare const DEFAULT_FAKE_CLOCK_START: 0;');
     expect(SPEC_TEXT).toContain(text);
+  });
+
+  it('[ASE-589-1] schema declares ParseError with no Base constant @DL-379', () => {
+    const { text } = parsed('docs/specs/api-sources/schema.d.ts');
+    expect(declaredClass('schema.d.ts', 'ParseError')).toBe(PARSE_ERROR_CLASS);
+    expect(text).not.toContain('ParseErrorBase');
+    expect(SPEC_TEXT).not.toContain('ParseErrorBase');
+  });
+
+  it('[ASE-589-2] timeout aborts the op with TimeoutLimitError as the reason @DL-144', () => {
+    const text = documented('core.d.ts', 'timeout');
+    expect(text).toContain("the op's signal is aborted (reason: a `TimeoutLimitError`)");
+    expect(SPEC_TEXT).toContain(text);
+    expect(abortReasonRows('`timeout`')).toStrictEqual([
+      '| A `TimeoutLimitError` instance | `timeout`, on the op it stops |',
+    ]);
+  });
+
+  it('[ASE-589-3] [regression] the type-only brands stay unexported @DL-434', () => {
+    expect(documented('config.d.ts', 'secretType')).toBe(
+      'declare const secretType: unique symbol;',
+    );
+    expect(documented('core.d.ts', 'resourceBrand')).toBe(
+      'declare const resourceBrand: unique symbol;',
+    );
+    expect(locallyExported('config.d.ts')).not.toContain('secretType');
+    expect(locallyExported('core.d.ts')).not.toContain('resourceBrand');
   });
 
   it('[ASE-06] no line says that asResult was dropped @DL-153', () => {

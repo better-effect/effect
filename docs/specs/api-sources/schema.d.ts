@@ -15,7 +15,7 @@
  * validator and never builds, compiles, introspects or encodes schemas.
  */
 
-import type { Op, NamedErrorConstructor } from "./core.js";
+import type { Op, NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. The Standard Schema contract, as far as this package reads it
@@ -103,8 +103,6 @@ export interface Issue {
   readonly path: readonly PropertyKey[];
 }
 
-declare const ParseErrorBase: NamedErrorConstructor<"ParseError">;
-
 /**
  * The typed failure of `decode`: `{ name: 'ParseError', issues, message }`.
  *
@@ -119,10 +117,13 @@ declare const ParseErrorBase: NamedErrorConstructor<"ParseError">;
  *
  * ⚑ D-32 / Q-RB-01 (name and fields; decided 1 Dec late, DL-132; rejected input never appears in issues or messages by default, `formatIssues(issues, { includeInput: true })` opts in; a validator that throws is a defect).
  */
-export declare class ParseError extends ParseErrorBase<{
+export declare class ParseError extends Error implements NamedError<"ParseError"> {
+  constructor(fields: { readonly issues: readonly Issue[]; readonly message: string });
+  readonly name: "ParseError";
   readonly issues: readonly Issue[];
   readonly message: string;
-}> {}
+  toJSON(): { readonly name: "ParseError"; readonly [field: string]: unknown };
+}
 
 /** Options of `formatIssues`. Showing input needs the input: `includeInput: true` requires `input`. */
 export type FormatIssuesOptions =

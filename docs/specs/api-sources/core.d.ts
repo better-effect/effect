@@ -923,7 +923,7 @@ export interface TimeoutOptions<X extends AnyOp> {
  * Gives an op a deadline of `ms` milliseconds on the run's clock.
  *
  * - The op finishes first: its result passes through and the timer is cleared.
- * - The deadline passes first: the op's signal is aborted (reason: a `TimeoutError`), and
+ * - The deadline passes first: the op's signal is aborted (reason: a `TimeoutLimitError`), and
  *   `timeout` ends at once with the typed failure `TimeoutLimitError { ms }`, or with `orElse()` when
  *   given. A late result is discarded (⚑ D-03 / Q-U-P02-02: it does not wait for a body
  *   that ignores its signal).
