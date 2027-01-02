@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270102T080544Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Review finding fixed: FM-08 pins the hash of the merged mapping with the planned SubscriptionRef rows (8122f774…), and the OBV-123 title note is done. OBV cases are unchanged and fail on today's code.",
+  "verification": "test-report-r1.md: origin/main 8c7ddac3 plus the mapping rows of plan-proof.patch gave FM-08 received 8122f774… (1 of 8 failed, on main's value). cli typecheck, cli lint and changed-lint logs exit 0 on c0b02561, before the hash edit. AC1-4 scenarios and expected results: red review table on bc7966d7 (OBV-50 to 53, refusal and regression cases fail or pass as planned). OBV specs not rerun; OBV-123's corrected list never ran against an implementation.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "c0b02561073720e98059608971fdeda559d49273",
+    "message": "test(lint): pin the mapping hash of the merged mapping"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "inputs/pr-comments.json",
+        "missing": "The verdict names inputs/plan-proof.patch, which this order does not hold. It was read from the run folder of the red review, valmac-worker-13@20270102T075816Z."
+      }
+    ]
+  }
+}
