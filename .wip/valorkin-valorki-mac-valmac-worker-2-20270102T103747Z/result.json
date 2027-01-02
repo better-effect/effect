@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T103747Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 2: 4 critical findings, 2 notes. The finding of round 1 is fixed. RQS-33 passes at the tests commit with no [regression]. RQS-33, RQS-34 with RQS-04, RQS-01 and RQO-04 ask for files or behaviour that the approved plan does not hold, so the item goes to plan with a plan gap.",
+  "verification": "Read: the 5 main-care specs with new round 3 cases or findings (requeue, requeue-pass, requeue-fresh, requeue-not-known, options), the three support files, the plan in inputs/issue.md, and inputs/test-report.md with the logs of runs 22 (part) and 23. Representative run at the tests commit 1c68aa347a18219fe3ee5ac67dbef5d663e7bb6e (sections 17 to 24): 93 cases, 74 fail (27 NotImplemented, 47 AssertionError), 19 pass. The passing ones are the 18 of main-care.spec.ts and RQS-33 (requeue-pass.spec.ts: 17 tests, 16 failed). At the head 6c2c3b768d8efef6e21159e3f8e2c5cf44701e68 (sections 1 to 8) and on the branch merged with origin/main (sections 9 to 16): 93 of 93 pass. Compatibility with existing users: main-care.spec.ts passes 18 of 18 at all three places, so the cases of #5264 hold. inputs/diff.patch shows the seven source files that the plan does not list. Not run: the three wrong implementations of round 1 and the proposed fixes.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md"
+    ],
+    "offPath": []
+  }
+}
