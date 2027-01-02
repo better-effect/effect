@@ -133,6 +133,15 @@ function resumeSlot(
   });
 }
 
+function standingScope(
+  context: LoopContext,
+  record: HoldRecord,
+): readonly HoldRecord[] | undefined {
+  const seen = scopeHolds(context.cell.get(), record);
+  if (!holdStands(seen, record)) return undefined;
+  return seen;
+}
+
 function screenProbe(context: LoopContext, record: HoldRecord): Op<OwnResult, StateError> {
   return op<{ errors: StateError }>('holds-screen-probe')(async (task): Promise<OwnResult> => {
     const seen = scopeHolds(context.cell.get(), record);
@@ -147,8 +156,8 @@ function screenProbe(context: LoopContext, record: HoldRecord): Op<OwnResult, St
 function leftOutProbe(context: LoopContext, record: HoldRecord): Op<OwnResult, StateError> {
   return op<{ errors: StateError }>('holds-left-out-probe')(async (task): Promise<OwnResult> => {
     const slot = slotOf(record);
-    const seen = scopeHolds(context.cell.get(), record);
-    if (!holdStands(seen, record)) return STALE;
+    const seen = standingScope(context, record);
+    if (seen === undefined) return STALE;
     const harness = context.cell.get().slots.find((each) => each.slot === slot)?.harness;
     const plugin = context.deps.harnesses.find((each) => each.id === harness);
     if (plugin === undefined) return { kind: 'failed', evidence: 'the harness is not known' };
@@ -184,12 +193,11 @@ function exitProbe(
   record: HoldRecord,
 ): Op<OwnResult, StateError> {
   return op<{ errors: StateError }>('holds-exit-probe')(async (task): Promise<OwnResult> => {
-    const slot = slotOf(record);
-    const seen = scopeHolds(context.cell.get(), record);
-    if (!holdStands(seen, record)) return STALE;
+    const seen = standingScope(context, record);
+    if (seen === undefined) return STALE;
     const ended = await task.use(
       context.steps.endSession({
-        slot,
+        slot: slotOf(record),
         next: undefined,
         deadline: undefined,
         coreId: memory.coreID,

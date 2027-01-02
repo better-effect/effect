@@ -28,7 +28,6 @@ import type {
 } from '@better-effect/zf-model';
 import { holdsOf, updateHolds } from '@better-effect/zf-state';
 import { ownProbe } from './hold-inspections.ts';
-import type { OwnResult } from './hold-inspections.ts';
 import { heldMinutes, holdEvent } from './hold-report.ts';
 import { failedRunsCleared, holdStands, keyOf, resumption } from './hold-state.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -176,12 +175,19 @@ function probeOne(
     const work = ownProbe(context, memory, record, now);
     const probed = await task.use(settle(work));
     if (probed.kind === 'aborted') return;
-    const result: OwnResult =
-      probed.kind === 'ok'
-        ? probed.value
-        : { kind: 'failed', evidence: `probe-defect: ${messageOf(probed)}` };
-    if (result.kind === 'stale') return;
-    await task.use(applyResult(context, record, result, now));
+    if (probed.kind !== 'ok') {
+      await task.use(
+        applyResult(
+          context,
+          record,
+          { kind: 'failed', evidence: `probe-defect: ${messageOf(probed)}` },
+          now,
+        ),
+      );
+      return;
+    }
+    if (probed.value.kind === 'stale') return;
+    await task.use(applyResult(context, record, probed.value, now));
   });
 }
 
