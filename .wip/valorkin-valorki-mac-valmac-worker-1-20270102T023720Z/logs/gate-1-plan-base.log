@@ -1,0 +1,10 @@
+plan-base-check: no listed file changed on main since the plan base 66ed3daa.
+plan-measures: 0 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+plan-readers: 4 changed files have 7 readers that the plan does not list.
+  tools/scripts/test/doc-pages-render.spec.ts (imports ../doc-pages-render.ts)
+  tools/scripts/test/doc-pages.spec.ts (imports ../doc-pages-exports.ts)
+  packages/tools/repo-checks/tsconfig.json (names packages/tools/repo-checks/tsconfig.spec.json)
+  tools/scripts/doc-pages.ts (imports ./doc-pages-render.ts)
+  tools/tsconfig.lib.json (names tools/scripts/**/*.ts)
+  packages/tools/repo-checks/test/lint-config/repo-scopes.spec.ts (holds the folder packages/tools/repo-checks as text)
+  packages/tools/repo-checks/test/nx-root-manifest-inputs.spec.ts (holds the folder packages/tools/repo-checks as text)

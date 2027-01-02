@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-1 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-1@20270102T023720Z outcome=handed-off off-path=0 tokens=3160730 tokens-in=241933 tokens-cached=2839656 tokens-out=79141 cost=3.3603 price=2026-12-24 usage=reported issue=5776 stage=plan round=1 harness=claude stage-since=unknown claimed=2027-01-02T02:37:34Z ended=2027-01-02T03:00:30Z agent-s=556 gates-s=0 heavy-wait-s=23 class=none gate=none
+read: common-knowledge/planning/plan-sections.md repository/knowledge/planning.md common-knowledge/places/decision-log.md common-knowledge/pipeline/5w1h.md repository/knowledge/migration.md repository/knowledge/stubs.md repository/knowledge/scope.md common-knowledge/questions/follow-up-work.md
+steps: claim-an-item:68,in-plan:1308
+self-check: no worktree
+summary: The plan puts the bar back between the name and the label of an inline link in the reader, and the page shows the label and then the name as inline code. RED is one new spec and one config line; GREEN edits the reader and the renderer. Links that wrap over two lines go to a follow-up issue.
