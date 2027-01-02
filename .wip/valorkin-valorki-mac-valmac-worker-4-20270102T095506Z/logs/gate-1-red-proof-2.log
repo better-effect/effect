@@ -1,0 +1,885 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T10:08:15.201Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5809/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 4,
+    "failedFiles": 1,
+    "tests": 393,
+    "failedTests": 16,
+    "passedTests": 377,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2479,
+    "build": 187,
+    "tests": 2292
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (eslint) > invalid > [MSEM-125] the block calls the renamed use of the op
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[MSEM-125\] the block calls the renamed use of the op'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [MSEM-125] the block calls the renamed use of the op",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect.\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use: run, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n-   'const work = op()(async ({ use: run, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await run(guarded); })(); });'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use: run, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await run(guarded); })(); });
++ const work = op()(async ({ use: run, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F02] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (eslint) > invalid > [MSEM-126] the block calls the renamed use of a nested op
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[MSEM-126\] the block calls the renamed use of a nested op'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [MSEM-126] the block calls the renamed use of a nested op",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect.\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use }) => { await use(op()(async ({ use: use2, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); })); });'\n-   'const work = op()(async ({ use }) => { await use(op()(async ({ use: use2, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use2(guarded); })(); })); });'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use }) => { await use(op()(async ({ use: use2, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use2(guarded); })(); })); });
++ const work = op()(async ({ use }) => { await use(op()(async ({ use: use2, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); })); });
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F03] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (eslint) > invalid > [MSEM-127] a line comment after return await stays behind the await
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[MSEM-127\] a line comment after return await stays behind the await'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [MSEM-127] a line comment after return await stays behind the await",
+  "status": "fail",
+  "duration": 8,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect.\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use, signal }) => { return // why\\n' +\n+   'await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n-   'const work = op()(async ({ use, signal }) => { return await // why\\n' +\n-   '(async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use, signal }) => { return await // why
+- (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
++ const work = op()(async ({ use, signal }) => { return // why
++ await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F04] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (eslint) > invalid > [MSEM-128] a block comment of two lines after return await stays behind the await
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[MSEM-128\] a block comment of two lines after return await stays behind the await'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [MSEM-128] a block comment of two lines after return await stays behind the await",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect.\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use, signal }) => { return /* why\\n' +\n+   'not */ await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n-   'const work = op()(async ({ use, signal }) => { return await /* why\\n' +\n-   'not */ (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use, signal }) => { return await /* why
+- not */ (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
++ const work = op()(async ({ use, signal }) => { return /* why
++ not */ await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F05] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (eslint) > invalid > [MSEM-129] a line comment after throw await stays behind the await
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[MSEM-129\] a line comment after throw await stays behind the await'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [MSEM-129] a line comment after throw await stays behind the await",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in autofix.\nError: Parsing error: A throw statement must throw an expression.\nAutofix output:\nimport { op } from '@better-effect/core';\nimport { Semaphore } from 'effect';\nimport { semaphore } from '@better-effect/sync';\nconst sem = semaphore(2);\nconst work = op()(async ({ use, signal }) => { throw // why\nawait (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F06] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (eslint) > invalid > [MSEM-130] a guarded result is an argument of a call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[MSEM-130\] a guarded result is an argument of a call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [MSEM-130] a guarded result is an argument of a call",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'manualSemaphore' does not match expected messageId 'autoSemaphore'.\n+ actual - expected\n\n+ 'manualSemaphore'\n- 'autoSemaphore'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoSemaphore
++ manualSemaphore
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F07] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (eslint) > invalid > [MSEM-131] a guarded result is read as an object
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[MSEM-131\] a guarded result is read as an object'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [MSEM-131] a guarded result is read as an object",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'manualSemaphore' does not match expected messageId 'autoSemaphore'.\n+ actual - expected\n\n+ 'manualSemaphore'\n- 'autoSemaphore'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoSemaphore
++ manualSemaphore
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F08] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (eslint) > invalid > [MSEM-132] a guarded result is called
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[MSEM-132\] a guarded result is called'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [MSEM-132] a guarded result is called",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'manualSemaphore' does not match expected messageId 'autoSemaphore'.\n+ actual - expected\n\n+ 'manualSemaphore'\n- 'autoSemaphore'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoSemaphore
++ manualSemaphore
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F09] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (oxlint) > invalid > [MSEM-125] the block calls the renamed use of the op
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[MSEM-125\] the block calls the renamed use of the op'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (oxlint) > invalid > [MSEM-125] the block calls the renamed use of the op",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use: run, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n-   'const work = op()(async ({ use: run, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await run(guarded); })(); });'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use: run, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await run(guarded); })(); });
++ const work = op()(async ({ use: run, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
+```
+
+### [F10] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (oxlint) > invalid > [MSEM-126] the block calls the renamed use of a nested op
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[MSEM-126\] the block calls the renamed use of a nested op'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (oxlint) > invalid > [MSEM-126] the block calls the renamed use of a nested op",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use }) => { await use(op()(async ({ use: use2, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); })); });'\n-   'const work = op()(async ({ use }) => { await use(op()(async ({ use: use2, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use2(guarded); })(); })); });'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use }) => { await use(op()(async ({ use: use2, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use2(guarded); })(); })); });
++ const work = op()(async ({ use }) => { await use(op()(async ({ use: use2, signal }) => { await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); })); });
+```
+
+### [F11] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (oxlint) > invalid > [MSEM-127] a line comment after return await stays behind the await
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[MSEM-127\] a line comment after return await stays behind the await'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (oxlint) > invalid > [MSEM-127] a line comment after return await stays behind the await",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use, signal }) => { return // why\\n' +\n+   'await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n-   'const work = op()(async ({ use, signal }) => { return await // why\\n' +\n-   '(async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use, signal }) => { return await // why
+- (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
++ const work = op()(async ({ use, signal }) => { return // why
++ await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
+```
+
+### [F12] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (oxlint) > invalid > [MSEM-128] a block comment of two lines after return await stays behind the await
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[MSEM-128\] a block comment of two lines after return await stays behind the await'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (oxlint) > invalid > [MSEM-128] a block comment of two lines after return await stays behind the await",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use, signal }) => { return /* why\\n' +\n+   'not */ await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n-   'const work = op()(async ({ use, signal }) => { return await /* why\\n' +\n-   'not */ (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use, signal }) => { return await /* why
+- not */ (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
++ const work = op()(async ({ use, signal }) => { return /* why
++ not */ await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
+```
+
+### [F13] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (oxlint) > invalid > [MSEM-129] a line comment after throw await stays behind the await
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[MSEM-129\] a line comment after throw await stays behind the await'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (oxlint) > invalid > [MSEM-129] a line comment after throw await stays behind the await",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Output is incorrect\n+ actual - expected\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { Semaphore } from 'effect';\\n\" +\n    \"import { semaphore } from '@better-effect/sync';\\n\" +\n    'const sem = semaphore(2);\\n' +\n+   'const work = op()(async ({ use, signal }) => { throw // why\\n' +\n+   'await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n-   'const work = op()(async ({ use, signal }) => { throw await // why\\n' +\n-   '(async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  import { op } from '@better-effect/core';
+  import { Semaphore } from 'effect';
+  import { semaphore } from '@better-effect/sync';
+  const sem = semaphore(2);
+- const work = op()(async ({ use, signal }) => { throw await // why
+- (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
++ const work = op()(async ({ use, signal }) => { throw // why
++ await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })(); });
+```
+
+### [F14] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (oxlint) > invalid > [MSEM-130] a guarded result is an argument of a call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[MSEM-130\] a guarded result is an argument of a call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (oxlint) > invalid > [MSEM-130] a guarded result is an argument of a call",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'manualSemaphore' does not match expected messageId 'autoSemaphore'\n+ actual - expected\n\n+ 'manualSemaphore'\n- 'autoSemaphore'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoSemaphore
++ manualSemaphore
+```
+
+### [F15] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (oxlint) > invalid > [MSEM-131] a guarded result is read as an object
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[MSEM-131\] a guarded result is read as an object'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (oxlint) > invalid > [MSEM-131] a guarded result is read as an object",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'manualSemaphore' does not match expected messageId 'autoSemaphore'\n+ actual - expected\n\n+ 'manualSemaphore'\n- 'autoSemaphore'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoSemaphore
++ manualSemaphore
+```
+
+### [F16] test/rules/migrate-concurrency-semaphore.spec.ts :: migrate-concurrency (oxlint) > invalid > [MSEM-132] a guarded result is called
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-semaphore.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[MSEM-132\] a guarded result is called'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (oxlint) > invalid > [MSEM-132] a guarded result is called",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'manualSemaphore' does not match expected messageId 'autoSemaphore'\n+ actual - expected\n\n+ 'manualSemaphore'\n- 'autoSemaphore'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoSemaphore
++ manualSemaphore
+```
+

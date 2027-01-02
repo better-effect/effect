@@ -1,0 +1,292 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T10:08:05.871Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5809/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 28,
+    "failedTests": 4,
+    "passedTests": 24,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 8660,
+    "build": 241,
+    "tests": 8419
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-25] a generator with its own use calls the renamed use of the op
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-25\] a generator with its own use calls the renamed use of the op'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-25] a generator with its own use calls the renamed use of the op",
+  "status": "fail",
+  "duration": 668,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'src/doors.ts(8,118): error TS2349: Th…' to be '' // Object.is equality",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 119,
+        "column": 31,
+        "method": "expectConverted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 119
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
++ src/doors.ts(8,118): error TS2349: This expression is not callable.
++   Type 'Number' has no call signatures.
++
+```
+
+codeFrame (error 1):
+
+```text
+117 |   expect(residual).toStrictEqual([]);
+118 |   expect(rowsWith(text, /from 'effect/)).toStrictEqual([]);
+119 |   expect(await compiled(dir)).toBe('');
+    |                               ^
+120 |   await expectSecondPass(dir, options, text);
+121 |   return { dir, rows: rowsWith(text, pattern) };
+```
+
+### [F02] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-26] a comment after return await keeps the result of the job
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-26\] a comment after return await keeps the result of the job'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-26] a comment after return await keeps the result of the job",
+  "status": "fail",
+  "duration": 763,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'return // why', …(1) ] to strictly equal [ 'return await // why', …(1) ]",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 454,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 454
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "return await // why",
+-   "(async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })();",
++   "return // why",
++   "await (async () => { const guarded = job; using permit = await sem.acquire({ signal }); return await use(guarded); })();",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+452 |       );
+453 |       const { dir, rows } = await expectConverted(source, /why|acquire/);
+454 |       expect(rows).toStrictEqual(['return await // why', `${block('signal')};`]);
+    |                    ^
+455 |       await writeTree(dir, {
+456 |         'src/check.ts': lines(
+```
+
+### [F03] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-27] a guarded result of a generator is an argument of a call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-27\] a guarded result of a generator is an argument of a call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-27] a guarded result of a generator is an argument of a call",
+  "status": "fail",
+  "duration": 78,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(1) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 117,
+        "column": 20,
+        "method": "expectConverted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 117
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-concurrency/manualSemaphore",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+115 | async function expectConverted(source: string, pattern: RegExp, setup: Setup = {}) {
+116 |   const { dir, options, text, residual } = await migrate(source, setup);
+117 |   expect(residual).toStrictEqual([]);
+    |                    ^
+118 |   expect(rowsWith(text, /from 'effect/)).toStrictEqual([]);
+119 |   expect(await compiled(dir)).toBe('');
+```
+
+### [F04] test/codemod-semaphore.spec.ts :: codemod over semaphores > [CSEM-28] a guarded result of a generator is read as an object
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-semaphore.spec.ts' --testNamePattern 'codemod over semaphores > \[CSEM-28\] a guarded result of a generator is read as an object'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-semaphore.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over semaphores > [CSEM-28] a guarded result of a generator is read as an object",
+  "status": "fail",
+  "duration": 108,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(1) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-semaphore.spec.ts",
+        "line": 117,
+        "column": 20,
+        "method": "expectConverted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-semaphore.spec.ts",
+      "line": 117
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-concurrency/manualSemaphore",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+115 | async function expectConverted(source: string, pattern: RegExp, setup: Setup = {}) {
+116 |   const { dir, options, text, residual } = await migrate(source, setup);
+117 |   expect(residual).toStrictEqual([]);
+    |                    ^
+118 |   expect(rowsWith(text, /from 'effect/)).toStrictEqual([]);
+119 |   expect(await compiled(dir)).toBe('');
+```
+
