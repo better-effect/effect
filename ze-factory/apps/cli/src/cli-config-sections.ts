@@ -106,13 +106,8 @@ function cpuTarget(value: CpuTargetConfig): CpuTargetConfig {
 }
 
 function readTarget(at: Section, key: string): CpuTargetConfig | undefined {
-  return at.read(key, (found, path, problems) => {
-    if (!isRecord(found)) {
-      if (found !== undefined) problems.push(path);
-      return undefined;
-    }
-    return cpuTarget(CPU_TARGET.read(found, path, problems));
-  });
+  const value = nested(CPU_TARGET)(at, key);
+  return value === undefined ? undefined : cpuTarget(value);
 }
 
 function upkeepLane(at: Section, key: string): UpkeepLane | undefined {

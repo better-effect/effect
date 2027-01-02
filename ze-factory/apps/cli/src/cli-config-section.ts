@@ -229,17 +229,15 @@ export function poolSize(fallback: PoolSize, max?: number): Field<PoolSize> {
     });
 }
 
-function isPatternSource(value: unknown): value is string {
-  return isString(value) && value !== '' && settleSync(() => new RegExp(value, 'u')).kind === 'ok';
+export function pattern(found: readonly unknown[]): readonly string[] | undefined {
+  const sources = found.filter(isString);
+  const rejected =
+    sources.length !== found.length || sources.some((value) => !usablePattern(value));
+  return rejected ? undefined : sources;
 }
 
-export function pattern(found: readonly unknown[]): readonly string[] | undefined {
-  const sources: string[] = [];
-  for (const item of found) {
-    if (!isPatternSource(item)) return undefined;
-    sources.push(item);
-  }
-  return sources;
+function usablePattern(value: string): boolean {
+  return value !== '' && settleSync(() => new RegExp(value, 'u')).kind === 'ok';
 }
 
 function uniqueHarnesses(found: readonly unknown[]): readonly HarnessID[] | undefined {
