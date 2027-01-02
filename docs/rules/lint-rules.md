@@ -264,6 +264,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Pass a number and, for a fallback, `{ orElse }`; see `#timeout`
 - A forked fiber is a child of a `scope`
   - Fix: Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`
+- A semaphore permit must stay held until the guarded work settles
+  - Fix: Write `using permit = await sem.acquire({ permits, signal })` in a block around `await use(work)`; see `#concurrency`
+- This file has no import that selects the source of `semaphore`
+  - Fix: Run `migrate-imports` with `migrate-concurrency` to select the sync import; see `#concurrency`
+- The semaphore `{{name}}` cannot be migrated because {{reason}}
+  - Fix: Rewrite the uses of `{{name}}` by hand with `semaphore(capacity)` from `@better-effect/sync`; see `#concurrency`
 - A latch is a gate with plain methods, where only the wait is async
   - Fix: Write `gate({ startOpen })`, call its methods directly, and wait with `await g.wait({ signal })`; see `#concurrency`
 - This file has no import that selects the source of `gate`

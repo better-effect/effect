@@ -118,13 +118,6 @@ export function isSemaphoreMaker(call: NodeRecord, bindings: GateBindings): bool
 
 export const isMaker = (env: GateEnv, call: NodeRecord): boolean => makerKey(fullKey(env, call));
 
-function declaratorInit(node: unknown): NodeRecord | undefined {
-  if (!isRecord(node) || node.type !== 'VariableDeclarator' || !isRecord(node.init)) {
-    return undefined;
-  }
-  return node.init;
-}
-
 function assignedValue(reference: {
   isWrite(): boolean;
   readonly identifier: unknown;
@@ -148,8 +141,10 @@ function boundValues(env: GateEnv, identifier: NodeRecord): readonly NodeRecord[
   if (variable === undefined) return [];
   const values: NodeRecord[] = [];
   for (const definition of variable.defs) {
-    const init = declaratorInit(definition.node);
-    if (init !== undefined) values.push(init);
+    const node = definition.node;
+    if (node.type !== 'VariableDeclarator') continue;
+    const init = node.init;
+    if (isRecord(init)) values.push(init);
   }
   for (const reference of variable.references) {
     const value = assignedValue(reference);
