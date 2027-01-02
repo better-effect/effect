@@ -96,7 +96,10 @@ describe('the bring-your-own package table', () => {
         name,
         BYO_PACKAGES.find((row) => row.packages.includes(name))?.area,
       ]),
-    ).toStrictEqual([['zod', 'validator']]);
+    ).toStrictEqual([
+      ['zod', 'validator'],
+      ['@opentelemetry/api', 'otel'],
+    ]);
   });
 
   it('[BPK-05] gives the area of each listed name and undefined for any other text @DL-509', () => {
