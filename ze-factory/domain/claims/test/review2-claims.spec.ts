@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import { claimItem, continuePaused, takeOverExpired } from '../src/claim.ts';
-import type { ClaimInput } from '../src/claim.ts';
+import type { ClaimInput } from '../src/claim-io.ts';
 import { markersOf } from '../src/claim-io.ts';
 import { recoverAll } from '../src/recover.ts';
 import type { RecoverPorts } from '../src/recover.ts';
