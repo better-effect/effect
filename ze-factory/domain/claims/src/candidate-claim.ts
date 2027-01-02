@@ -13,8 +13,7 @@ import { CLEAR_REF_CODE, TAKE_OVER_CODE, skipped, unknownState } from './candida
 import type { Shared, SlotWalk } from './candidate-walk.ts';
 import { slotWorkerOf } from './candidate-worker.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
-import type { ClaimInput, ClaimResult } from './claim.ts';
-import type { ClaimLimit } from './claim-io.ts';
+import type { ClaimInput, ClaimLimit, ClaimResult } from './claim-io.ts';
 import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
 

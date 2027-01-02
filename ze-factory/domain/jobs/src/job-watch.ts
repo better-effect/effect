@@ -9,7 +9,6 @@ import {
   minutesOf,
   passLimitMs,
   passStartOf,
-  recordOf,
 } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
@@ -18,7 +17,7 @@ import { parseJobResult } from './job-order.ts';
 import { resultRules } from './job-order-text.ts';
 import { endPass, failPass } from './job-pass.ts';
 import { sendPass } from './job-run.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 
 interface PassInput {
   readonly slot: string;
@@ -166,7 +165,7 @@ function blocked(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
 
 function running(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('job-running')(async (ctx) => {
-    const record = recordOf(ports, input.slot);
+    const record = slotOf(ports.state.get(), input.slot);
     const self = record === undefined ? undefined : leaseSelfOf(record);
     if (self === undefined) return;
     if (overLimit(ports, run, minutesOf(ports.intervals, self.job))) {
@@ -200,7 +199,7 @@ function running(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
 
 export function watchPass(ports: JobPorts, input: PassInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-watch-pass')(async (ctx) => {
-    const record = recordOf(ports, input.slot);
+    const record = slotOf(ports.state.get(), input.slot);
     const run = record?.run;
     if (run === null || run === undefined) return;
     if (record?.phase === 'running') await ctx.use(running(ports, input, run));

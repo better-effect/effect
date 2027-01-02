@@ -28,36 +28,10 @@ import {
   teamStopLine,
 } from './stop-policy.ts';
 import type { StopMemory, StopPorts } from './stop-ports.ts';
-import { holdsOf, parkSlot } from '@better-effect/zf-state';
+import { holdsOf, parkSlot, slotOf } from '@better-effect/zf-state';
 import { holdEvent } from './hold-report.ts';
 import type { StateCell } from '@better-effect/zf-state';
 import type { RunControls, StopSignal } from './steps.ts';
-
-export { createStopMemory } from './stop-ports.ts';
-export type { StopMemory, StopPorts } from './stop-ports.ts';
-export { endAll, stopNow } from './stop-now.ts';
-export { leaseLeftLine, releaseJobLeases } from './stop-jobs.ts';
-export type { LeaseLeft } from './stop-jobs.ts';
-export {
-  FATAL_CLASSES,
-  NO_STOP,
-  capsReached,
-  drainStatusLine,
-  endLineInputOf,
-  exitCodeOf,
-  holdFor,
-  holdsWork,
-  liftHold,
-  liveClaimLine,
-  mayLiftHold,
-  onceDone,
-  runTable,
-  slotTripped,
-  stopKind,
-  stoppingLine,
-  drainingLine,
-  teamStopLine,
-} from './stop-policy.ts';
 
 const FULL_READ_EVERY_MS = 3_600_000;
 
@@ -224,7 +198,7 @@ export function checkBreakers(
 function resolved(ports: StopPorts, slot: SlotRecord): Op<SlotRecord | undefined, StateError> {
   return op<{ errors: StateError }>('stop-resolve-pending')(async (ctx) => {
     if (slot.run?.claimCommentId === null) await ctx.use(resolvePending(ports, slot));
-    return ports.state.get().slots.find((each) => each.slot === slot.slot);
+    return slotOf(ports.state.get(), slot.slot);
   });
 }
 
