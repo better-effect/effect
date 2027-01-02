@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T135217Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "Approved, code review round 4, no critical finding. The finding of round 3 is fixed: 16 texts stay open and 4 near misses close in whole passes at this head. Two small points go into one follow-up issue.",
+  "verification": "Read: the whole diff in inputs/diff.patch, person-text.ts in the worktree, the plan in inputs/issue.md, the earlier verdicts, inputs/frozen-diff.md (no net change of a frozen path) and inputs/pr-threads.json (six threads, all resolved). Representative run, inputs/test-report-r1.md, at 8296a7c9d: the five specs of close-finished, 104 cases, 0 failed, and a throwaway spec of whole passes with the texts of round 3 and their sibling forms, 5 cases, 0 failed. Existing users, same report: stage-rebuild 31, restore-batch 10, tracker-contract 43, tracker-modules 26, 0 failed. Merged with origin/main, inputs/test-report-r1-2.md: the same 104 cases, jobs.spec.ts 4 and tracker-concerns.spec.ts 7, 0 failed. inputs/pr-checks.json: each job passes, apart from Verdict and CI, which wait for this verdict. Not run: the replay of the 155 settled issues of the plan.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "list-answers",
+      "title": "fix(ze-factory): close-finished reads the whole list below a heading about a close",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 5265
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "success",
+      "description": "APPROVED round 4 by claude-opus-5-6"
+    },
+    {
+      "kind": "rerun-verdict"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
