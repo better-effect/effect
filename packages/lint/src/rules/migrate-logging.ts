@@ -30,6 +30,7 @@ import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
 import { LAYER_MERGE_MEMBERS, layerCallMember } from './migrate-services/layers.ts';
 import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
+import { reportCounter } from './migrate-logging/counter-report.ts';
 import { lineIndent } from '../kit/text.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
 
@@ -382,6 +383,9 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
       };
 
       return {
+        'CallExpression:exit': (node: Node): void => {
+          reportCounter(context, bindings, node, asRecord(node));
+        },
         Program(program: Node): void {
           groups = new WeakMap();
           if (!isProgramNode(program)) return;

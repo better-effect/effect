@@ -9,7 +9,7 @@ import type {
   RegistryClient,
   RegistryFinding,
 } from '../src/registry-check.ts';
-import { ZOD_RANGE } from '../src/deps-types.ts';
+import { OTEL_API_RANGE, ZOD_RANGE } from '../src/deps-types.ts';
 import { THIRD_PARTY_ADDITIONS, planDependencies } from '../src/deps.ts';
 import { valueOfOp } from './support/op-value.ts';
 import { cleanupProjects, makeProject, projectInfo } from './support/project.ts';
@@ -109,11 +109,17 @@ describe('registry check', () => {
 
   it('[RCK-403-02] checks the real third party list by default', async () => {
     const { findings, asked } = await check(
-      { zod: packumentOf([{ version: '4.6.7', license: 'MIT' }]) },
+      {
+        zod: packumentOf([{ version: '4.6.7', license: 'MIT' }]),
+        '@opentelemetry/api': packumentOf([{ version: '1.10.0', license: 'Apache-2.0' }]),
+      },
       { now: NOW },
     );
-    expect(asked).toStrictEqual(['zod']);
-    expect(THIRD_PARTY_ADDITIONS).toStrictEqual({ zod: ZOD_RANGE });
+    expect(asked).toStrictEqual(['@opentelemetry/api', 'zod']);
+    expect(THIRD_PARTY_ADDITIONS).toStrictEqual({
+      zod: ZOD_RANGE,
+      '@opentelemetry/api': OTEL_API_RANGE,
+    });
     expect(findings).toStrictEqual([]);
   });
 

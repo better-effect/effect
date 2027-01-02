@@ -19,7 +19,9 @@ export function sha256(text: string): string {
 const TEST_FILE = Object.freeze(
   /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/,
 );
-const TRACKED_SPECIFIER = Object.freeze(/^(?:@better-effect\/|zod(?:\/|$))/);
+const TRACKED_SPECIFIER = Object.freeze(
+  /^(?:@better-effect\/|(?:zod|@opentelemetry\/api)(?:\/|$))/,
+);
 
 function specifiersOf(text: string, file: string): readonly string[] {
   const scanned = ts.preProcessFile(text, true, true).importedFiles.map((found) => found.fileName);

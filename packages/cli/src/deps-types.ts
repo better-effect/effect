@@ -5,6 +5,14 @@ export const ZOD_RANGE = '^4.6.7';
 
 export const VITEST_RANGE = '^5.0.0';
 
+export const OTEL_API = '@opentelemetry/api';
+
+export const OTEL_API_RANGE = '^1.10.0';
+
+export function isOtelSpecifier(specifier: string): boolean {
+  return specifier === OTEL_API || specifier.startsWith(`${OTEL_API}/`);
+}
+
 export function isZodSpecifier(specifier: string): boolean {
   return specifier === 'zod' || specifier.startsWith('zod/');
 }

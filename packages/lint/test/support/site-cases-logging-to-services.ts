@@ -3,6 +3,18 @@ import type { SiteCase } from './site-case.ts';
 export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-logging',
+    messageId: 'autoCounter',
+    code: "import { Metric } from 'effect';\nconst sent = Metric.counter('sent', { incremental: true });",
+    filename: 'src/sample.ts',
+  },
+  {
+    rule: 'migrate-logging',
+    messageId: 'manualCounter',
+    code: "import { Metric } from 'effect';\nexport const sent = Metric.counter('sent');",
+    filename: 'src/sample.ts',
+  },
+  {
+    rule: 'migrate-logging',
     messageId: 'autoLog',
     code: "import { Effect, Logger } from 'effect';\nconst note = Effect.log('hello');",
     filename: 'src/sample.ts',
