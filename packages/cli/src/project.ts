@@ -76,7 +76,7 @@ function isSourceFile(name: string): boolean {
   return SOURCE_FILE.test(name) && !DECLARATION_FILE.test(name);
 }
 
-function isLintFile(name: string): boolean {
+export function isLintFile(name: string): boolean {
   return LINT_FILE.test(name) && !DECLARATION_FILE.test(name) && !name.endsWith(PROBE_SUFFIX);
 }
 

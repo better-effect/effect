@@ -1,10 +1,9 @@
 import { ok as assert } from 'node:assert/strict';
 import { execPath } from 'node:process';
 import { afterAll, describe, expect, it, rstest } from '@rstest/core';
-import { unreachable } from '@better-effect/core';
-import { generateModules, TEMPLATES } from '../src/generate.ts';
-import type { Template } from '../src/generate.ts';
+import { generateModules } from '../src/generate.ts';
 import { CLI_VERSION } from '../src/upgrade/run.ts';
+import { HTTP_ID, RESPONSE_ID, httpFiles, httpText } from './support/http-files.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -16,7 +15,6 @@ import {
 import { FIXTURE_TIMEOUT_MS, PACKAGES_STYLE, tscPath } from './support/templates-sql-cases.ts';
 import { policyFiles } from './support/policies.ts';
 
-const HTTP_ID = 'airlocks/http.ts';
 const IMPORT = "import { send } from '../airlocks/http.ts';\nexport const s = send;\n";
 const TRANSIENT = Object.freeze([408, 429, 500, 502, 503, 504]);
 const NOW = '2026-12-05T08:49:34Z';
@@ -43,8 +41,9 @@ import { isTransient, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
 import { fakeClock } from '@better-effect/test';
-import { HTTPNoResponse, send, TRANSIENT_STATUSES } from './airlocks/http.ts';
+import { HTTPNoResponse, HTTPStatus, send, TRANSIENT_STATUSES } from './airlocks/http.ts';
 import type { HTTPDeps, HTTPFailure } from './airlocks/http.ts';
+import { send as retryingSend } from './airlocks/http-retrying.ts';
 import { HINTS } from './hints.ts';
 
 declare const process: { readonly env: Record<string, string | undefined>; stdout: { write(text: string): void }; exit(code: number): never };
@@ -198,9 +197,24 @@ const replaced = {
 };
 const nullBody = await resend(post(), { body: null });
 
+const given = new HTTPStatus({ status: 418 });
+const thrown = await call(() => Promise.reject(given));
+const wrapped = { ...facts(thrown), same: thrown.kind === 'failure' && thrown.error === given };
+
+async function answeredOnce(status: number) {
+  let count = 0;
+  const fetch: Fetch = () => {
+    count += 1;
+    return Promise.resolve(new Response(null, { status: count === 1 ? status : 200 }));
+  };
+  const result = await run(retryingSend(TARGET), { fetch });
+  return { sent: count, kind: result.kind };
+}
+const retried = { unavailable: await answeredOnce(503), missing: await answeredOnce(404) };
+
 process.stdout.write(JSON.stringify({
   listed: TRANSIENT_STATUSES, statuses, rejections, migrated, hints, once, cancels, unread, aborted,
-  resent, reused, replaced, nullBody,
+  resent, reused, replaced, nullBody, wrapped, retried,
 }));
 process.exit(0);
 `;
@@ -237,20 +251,21 @@ interface Probe {
   readonly reused: Facts;
   readonly replaced: Readonly<Record<'other' | 'empty', Resent>>;
   readonly nullBody: Resent;
+  readonly wrapped: Facts & { readonly same: boolean };
+  readonly retried: Readonly<
+    Record<'unavailable' | 'missing', { readonly sent: number; readonly kind: string }>
+  >;
 }
 
 const PROBE_KEYS: readonly string[] = Object.freeze([
   ...'listed statuses rejections migrated hints once cancels unread aborted'.split(' '),
-  ...'resent reused replaced nullBody'.split(' '),
+  ...'resent reused replaced nullBody wrapped retried'.split(' '),
 ]);
 
 const isProbe = (value: unknown): value is Probe =>
   typeof value === 'object' && value !== null && PROBE_KEYS.every((key) => key in value);
 
-function httpTemplate(): Template {
-  const found = Object.entries(TEMPLATES).find(([id]) => id === HTTP_ID)?.[1];
-  return found ?? unreachable(`no template for ${HTTP_ID}`);
-}
+const withoutOptOut = (text: string): string => text.replace(/^ *retryOnError: false,\n/m, '');
 
 let projectPromise: Promise<string> | undefined;
 
@@ -261,7 +276,8 @@ async function project(): Promise<string> {
       'probe.ts': PROBE,
       'hints.ts': `export const HINTS = ${JSON.stringify(HINTS)};\n`,
       'package.json': '{"type":"module"}',
-      [HTTP_ID]: httpTemplate().text(PACKAGES_STYLE),
+      ...httpFiles(PACKAGES_STYLE),
+      'airlocks/http-retrying.ts': withoutOptOut(httpFiles(PACKAGES_STYLE)[HTTP_ID] ?? ''),
     });
     await linkWorkspace(dir, ['core', 'schedule', 'test']);
     return dir;
@@ -297,16 +313,25 @@ rstest.setConfig({ testTimeout: FIXTURE_TIMEOUT_MS });
 afterAll(cleanupProjects);
 
 describe('templates-http: airlocks/http.ts', () => {
-  it('[RP-17] an import of airlocks/http.ts with no file writes it; an existing file is left alone @D-55', async () => {
+  it('[RP-17] an import of airlocks/http.ts with no file writes both files; an existing file is left alone @D-55', async () => {
     const dir = await makeProject({ 'src/a.ts': IMPORT });
     const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
-    expect(result).toStrictEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'written' }]);
-    expect(await readFileText(dir, HTTP_ID)).toBe(
-      `// better-effect template ${HTTP_ID} ${CLI_VERSION}\n${httpTemplate().text(PACKAGES_STYLE)}`,
-    );
+    expect(result).toStrictEqual([
+      { module: HTTP_ID, path: HTTP_ID, status: 'written' },
+      { module: RESPONSE_ID, path: RESPONSE_ID, status: 'written' },
+    ]);
+    const texts = httpFiles(PACKAGES_STYLE);
+    for (const id of [HTTP_ID, RESPONSE_ID]) {
+      expect(await readFileText(dir, id)).toBe(
+        `// better-effect template ${id} ${CLI_VERSION}\n${texts[id] ?? ''}`,
+      );
+    }
     const mine = await makeProject({ 'src/a.ts': IMPORT, [HTTP_ID]: '// mine\n' });
     const again = await generateModules(await projectInfo(mine), ['src/a.ts'], realPorts);
-    expect(again).toStrictEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'present' }]);
+    expect(again).toStrictEqual([
+      { module: HTTP_ID, path: HTTP_ID, status: 'present' },
+      { module: RESPONSE_ID, path: RESPONSE_ID, status: 'written' },
+    ]);
     expect(await readFileText(mine, HTTP_ID)).toBe('// mine\n');
   });
 
@@ -428,9 +453,26 @@ describe('templates-http: airlocks/http.ts', () => {
     expect(nullBody).toStrictEqual({ kind: 'ok', hinted: false, bodies: ['payload', 'payload'] });
   });
 
-  it('[RP-01] the template names its transient statuses and holds no retry number, no platform error name and no comment', () => {
+  it('[HTR-05] [regression] a status failure thrown by the given fetch stays that failure @DL-243', async () => {
+    const { wrapped } = await probe();
+    expect(wrapped).toStrictEqual({
+      ...failureOf('HTTPStatus', 418, false),
+      hinted: false,
+      same: true,
+    });
+  });
+
+  it('[HTR-06] [regression] with the retry opt-out removed, send repeats a 503 and not a 404 @DL-54', async () => {
+    const { retried } = await probe();
+    expect(retried).toStrictEqual({
+      unavailable: { sent: 2, kind: 'ok' },
+      missing: { sent: 1, kind: 'failure' },
+    });
+  });
+
+  it('[RP-01] [regression] the template names its transient statuses and holds no retry number, no platform error name and no comment', () => {
     for (const importStyle of ['packages', 'kit'] as const) {
-      const text = httpTemplate().text({ importStyle, extension: '.ts' });
+      const text = httpText({ importStyle, extension: '.ts' });
       expect(text).toContain(
         'export const TRANSIENT_STATUSES = [408, 429, 500, 502, 503, 504] as const;',
       );
