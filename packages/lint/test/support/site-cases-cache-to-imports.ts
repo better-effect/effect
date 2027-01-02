@@ -89,6 +89,11 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-concurrency',
+    messageId: 'autoSemaphore',
+    code: "import { op } from '@better-effect/core';\nimport { Semaphore } from 'effect';\nconst sem = Semaphore.makeUnsafe(2);\nconst work = op()(async ({ use }) => {\n  await use(sem.withPermits(2)(job));\n});",
+  },
+  {
+    rule: 'migrate-concurrency',
     messageId: 'autoAny',
     code: "import { Duration, Effect, Fiber } from 'effect';\nEffect.raceAll([a, b]);\nEffect.race(a, b);\nEffect.raceAll(xs);",
   },
