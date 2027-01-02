@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-13 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-13@20270102T114816Z outcome=blocked off-path=0 tokens=7532178 tokens-in=340445 tokens-cached=7148115 tokens-out=43618 cost=4.0023 price=2026-12-24 usage=reported issue=5536 stage=plan round=1 harness=claude stage-since=unknown claimed=2027-01-02T11:48:22Z ended=2027-01-02T11:56:39Z agent-s=308 gates-s=0 heavy-wait-s=48 class=model-reported gate=none
+read: common-knowledge/planning/plan-sections.md repository/knowledge/planning.md common-knowledge/places/decision-log.md repository/knowledge/migration.md repository/knowledge/scope.md
+steps: claim-an-item:65,in-plan:432
+self-check: no worktree
+cause: The open owner question Q#5535 on #5535 decides where the SQL failure classifier is generated. The transaction recipes import it, and no decision names the folder for their own helpers: #6108 uses src/migrated/, the plan of #5533 uses src/.
+summary: No plan yet. The bug reproduces on origin/main: 95 lint errors in the three rendered transaction files, while the 111 behaviour cases pass. The repair moves helpers out of airlocks/ (DL-558), but their folder and the path of the imported SQL classifier wait for the owner answer to Q#5535. The comment records the measurements for the next plan.
