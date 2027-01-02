@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T045443Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved in round 2 with no critical finding and no follow-up issue. 18 new cases fail for the expected reason, 2 regression cases pass, and the two lint-api specs pass with the new import. The RED-SHA line moves to 43f400bd694490974f2286dcb6d18ca3e61329df and the issue goes to green.",
+  "verification": "Reproduce: doc-page-link-label.spec.ts at 43f400bd694490974f2286dcb6d18ca3e61329df. Expected 'Gives the sum (`add`) back.', actual 'Gives {@link addthe sum} back.'. Before the fix (inputs/test-report.md): doc-page-link-label 14 cases, 12 fail with AssertionError on the output of main; typescript-source 14 cases, 6 fail with NotImplemented from the stub referenceTarget; the two lint-api specs 8 and 12 cases, 0 fail. The same counts on the branch merged with origin/main. After the fix (inputs/plan-proof.md, the proof patch on 2ed7585d509b017d1aae4e8d9e127f7dce878f38): both new-case specs pass, 14 of 14 each, with the same case text as the RED commit. CI log 53249683191: the failed tasks are tools-io:test (6) and tools-repo-checks:test (12), the expected RED counts. Gate logs: lint, typecheck, format, changed-lint, red scope, test ids and clean room passed. I read the diff, the changed specs and the stub, and ran no command.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}
