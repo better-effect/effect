@@ -8,11 +8,10 @@ const EFFECT_RECOVERING: ReadonlySet<string> = new Set(['Effect.catchTags', EFFE
 const EFFECT_OPAQUE = 'effect:*';
 export const EFFECT_PRESERVING: ReadonlySet<string> = new Set(['Effect.map', 'Effect.as']);
 
-export const RECOVERING: ReadonlySet<string> = new Set(['recover', ...EFFECT_RECOVERING]);
+export const RECOVERING: ReadonlySet<string> = new Set(['recover', 'orElse', ...EFFECT_RECOVERING]);
 
 export const SPEC_UNKNOWN: ReadonlySet<string> = new Set([
   'mapError',
-  'orElse',
   ...RECOVERING,
   EFFECT_OPAQUE,
 ]);

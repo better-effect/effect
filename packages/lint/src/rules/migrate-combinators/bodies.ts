@@ -2,10 +2,10 @@ import type { SourceCode } from '@oxlint/plugins';
 import { isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
-import { newClassOf, opBlock, queryOf, renamed, textOf } from './suggest.ts';
+import { callSpecOf, newClassOf, opBlock, queryOf, renamed, textOf } from './suggest.ts';
 
-function queryIn(sourceCode: SourceCode, node: NodeRecord, site = node): string | undefined {
-  return queryOf(node, coreCalleeOf(sourceCode), undefined, site);
+function queryIn(sourceCode: SourceCode, node: NodeRecord): string | undefined {
+  return queryOf(node, coreCalleeOf(sourceCode), undefined, node);
 }
 
 export function looksLikeEffect(body: NodeRecord): boolean {
@@ -32,7 +32,7 @@ function pathText(sourceCode: SourceCode, node: NodeRecord): string {
 }
 
 function present(values: readonly (string | undefined)[]): string[] {
-  return values.filter((value): value is string => value !== undefined);
+  return values.filter((value): value is string => value !== undefined && value !== '');
 }
 
 function wrapped(wrapper: string, query: string | undefined): string | undefined {
@@ -58,11 +58,16 @@ export function callbackBody(
   if (params.length > 1 || body === undefined || !isPlainFunction(callback)) return undefined;
   const bind = params[0] === undefined ? '' : `const ${textOf(sourceCode, params[0])} = `;
   const first = queryIn(sourceCode, source);
-  const second = queryIn(sourceCode, body, callback);
+  const second = callSpecOf(
+    body,
+    coreCalleeOf(sourceCode),
+    (node) => textOf(sourceCode, node),
+    callback,
+  );
   return opBlock(
     sourceCode,
-    present([wrapped('ErrorOf', first), wrapped('ErrorOf', second)]),
-    present([wrapped('Deps', first), wrapped('Deps', second)]),
+    present([wrapped('ErrorOf', first), second?.error]),
+    present([wrapped('Deps', first), second?.deps]),
     ['use'],
     [
       `${bind}await use(${textOf(sourceCode, source)});`,

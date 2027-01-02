@@ -39,6 +39,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
     'effectFormOf',
   ],
   [`${FOLDER_NAME}/query-parts.ts`]: [
+    'isBareOpCall',
     'isMapMember',
     'literalKeyText',
     'migratedOpQuery',
