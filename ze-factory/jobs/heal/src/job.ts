@@ -11,6 +11,7 @@ import type {
 } from '@better-effect/zf-job-contract';
 import { DAY_MS, HOUR_MS, isoOf, tried } from '@better-effect/zf-model';
 import type { Board, BoardIssue, BoardPull } from '@better-effect/zf-model';
+import { withCauses } from './causes.ts';
 import {
   ABOUT,
   HITS_PER_PASS,
@@ -30,7 +31,7 @@ import { optionProblems, optionsOf } from './options.ts';
 import type { HealOptions } from './options.ts';
 import type { IssueRecord } from './record.ts';
 import { isStage } from './runs.ts';
-import { gatesOf, longClaimOf } from './signs.ts';
+import { gatesOf, longClaimOf, windowRuns } from './signs.ts';
 import type { IssueFacts } from './signs.ts';
 import { storeOf } from './store.ts';
 import type { HealStore } from './store.ts';
@@ -78,7 +79,8 @@ function factsOf(walked: Walked, refs: Refs, now: number): readonly IssueFacts[]
     if (record === undefined) return [];
     const loneStages = refs.twice.get(issue.number) ?? [];
     const old = walked.unread.has(issue.number);
-    return [{ ...record, labels: issue.labels, loneStages, old, now }];
+    const facts = { ...record, labels: issue.labels, loneStages, old, now };
+    return [{ ...facts, runs: windowRuns(facts) }];
   });
 }
 
@@ -96,8 +98,10 @@ interface Sending extends Found {
   readonly notRead: number;
 }
 
-function withoutCause(run: object): Readonly<Record<string, unknown>> {
-  return Object.fromEntries(Object.entries(run).filter(([key]) => key !== 'cause'));
+function factsOfRun(run: object): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(run).filter(([key]) => key !== 'cause' && key !== 'note'),
+  );
 }
 
 function aboutOf({ hits, weekly }: Sending): string {
@@ -116,7 +120,7 @@ function inputOf(found: Sending, issues: readonly BoardIssue[], now: number): Pa
     signs: signs.map(({ sign, facts }) => ({ sign, facts })),
     ...(comment === undefined ? {} : { comment }),
     cause,
-    runs: runs.map((run) => withoutCause(run)),
+    runs: runs.map((run) => factsOfRun(run)),
   }));
   return {
     kind: 'ask-model',
@@ -234,7 +238,10 @@ function healPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
       sessionAt: starts ? now : store.sessionAt,
     };
     await ctx.use(ports.store.write(next));
-    if (starts) return inputOf(found, board.issues, now);
+    if (starts) {
+      const hits = await ctx.use(withCauses(ports, found.hits));
+      return inputOf({ ...found, hits }, board.issues, now);
+    }
     const quiet = {
       walked,
       seen,

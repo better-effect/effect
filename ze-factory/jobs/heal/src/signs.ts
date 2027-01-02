@@ -1,7 +1,7 @@
 import { DAY_MS, HOUR_MS } from '@better-effect/zf-model';
 import type { HealOptions } from './options.ts';
 import type { IssueRecord } from './record.ts';
-import { WINDOW_MS, isStage } from './runs.ts';
+import { WINDOW_MS, isFailed, isStage } from './runs.ts';
 import type { CountedRun } from './runs.ts';
 
 export type HealSign =
@@ -55,7 +55,6 @@ type SignOf = (facts: IssueFacts, options: HealOptions) => Found | undefined;
 
 const STAGE_PREFIX = 'stage:';
 const APPROVAL = 'approval';
-const FAILED: readonly string[] = Object.freeze(['failed', 'blocked']);
 const REPEATS = 3;
 const MOVES = 4;
 const EXPIRIES = 3;
@@ -76,11 +75,10 @@ export const stagesOf = (labels: readonly string[]): readonly string[] =>
     .filter((label) => label.startsWith(STAGE_PREFIX))
     .map((label) => label.slice(STAGE_PREFIX.length));
 
-const windowRuns = ({ runs, now }: IssueFacts): readonly CountedRun[] =>
+export const windowRuns = ({ runs, now }: IssueFacts): readonly CountedRun[] =>
   runs.filter((run) => Date.parse(run.at) >= now - WINDOW_MS);
 
-const failedRuns = (facts: IssueFacts): readonly CountedRun[] =>
-  windowRuns(facts).filter((run) => FAILED.includes(run.outcome));
+const failedRuns = (facts: IssueFacts): readonly CountedRun[] => windowRuns(facts).filter(isFailed);
 
 function loopIn(runs: readonly CountedRun[], least: number): RunLoop | undefined {
   const counts = new Map<string, number>();
