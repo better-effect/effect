@@ -1,5 +1,6 @@
 import { columnsText } from '@better-effect/tools-otel-report';
 import type { UsageEvent } from '@better-effect/tools-otel-report';
+import { jobSlotPart, PREFIX_PATTERN } from '@better-effect/zf-model';
 import { JOB_NAMES } from '@better-effect/zf-registry';
 import { usageCost } from '@better-effect/zf-pricing';
 import type {
@@ -12,12 +13,19 @@ import type {
   CostView,
 } from './cost-model.ts';
 
-export const TEAM_SLOT: Readonly<RegExp> = Object.freeze(
-  new RegExp(
-    `^(?:(?:[a-z0-9]+-)?(?:${[...JOB_NAMES, 'desk'].join('|').replaceAll(/worker-(?=[1-9])/gu, 'worker_')})|${JOB_NAMES.join('|')})$`,
-    'u',
-  ),
-);
+export function teamSlotPattern(names: readonly string[]): Readonly<RegExp> {
+  const slots = [...names.map(jobSlotPart), 'desk'];
+  const nonWorkerNames = [...new Set([...names, ...slots])].filter((name) => {
+    const dash = name.indexOf('-');
+    if (dash < 0 || !PREFIX_PATTERN.test(name.slice(0, dash))) return true;
+    const suffix = name.slice(dash + 1);
+    return jobSlotPart(suffix) === suffix;
+  });
+  return Object.freeze(
+    new RegExp(`^(?:[a-z0-9]+-(?:${slots.join('|')})|${nonWorkerNames.join('|')})$`, 'u'),
+  );
+}
+export const TEAM_SLOT: Readonly<RegExp> = Object.freeze(teamSlotPattern(JOB_NAMES));
 export const MARKER_FIELD = '(?<key>[\\w-]+)=(?<value>\\S+)';
 export const COST_DIGITS = 2;
 export const NO_PRICE = 'no-price';

@@ -15,6 +15,9 @@
       "path": "../../support/pricing/tsconfig.lib.json"
     },
     {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
       "path": "../../contracts/harness/tsconfig.lib.json"
     },
     {

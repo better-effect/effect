@@ -18,7 +18,7 @@ import {
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
 import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
 import { offeredModel } from '@better-effect/zf-eligibility';
-import { vendorClash, whyNot } from './jobs-to-start.ts';
+import { vendorClashes, whyNot } from './jobs-to-start.ts';
 
 export const MAX_CLASHES = 3;
 export const JOBS_CHECK = 'jobs';
@@ -186,22 +186,26 @@ function settleClash(
 ): Op<readonly JobChoice[], CheckFailed> {
   return op<{ errors: CheckFailed }>('ask-job-clash')(async (ctx) => {
     let current = choices;
-    let pair = vendorClash(current, input.plugins);
-    for (let clash = 1; pair !== undefined; clash += 1) {
-      if (clash >= MAX_CLASHES) {
-        return ctx.fail(
-          new CheckFailed({
-            check: JOBS_CHECK,
-            message: vendorLineOf(pair),
-            fix: `choose a model of another vendor for the ${pair.job}`,
-          }),
-        );
+    for (const pair of vendorClashes(current, input.plugins)) {
+      for (
+        let clash = 1;
+        vendorClashes(current, input.plugins).some((item) => item.job === pair.job);
+        clash += 1
+      ) {
+        if (clash >= MAX_CLASHES) {
+          return ctx.fail(
+            new CheckFailed({
+              check: JOBS_CHECK,
+              message: vendorLineOf(pair),
+              fix: `choose a model of another vendor for the ${pair.job}`,
+            }),
+          );
+        }
+        deps.prompter.say(vendorSay(pair));
+        const { job } = pair;
+        const again = await ctx.use(askOne(job, input, deps));
+        current = current.map((choice) => (choice.job === job ? again : choice));
       }
-      deps.prompter.say(vendorSay(pair));
-      const { job } = pair;
-      const again = await ctx.use(askOne(job, input, deps));
-      current = current.map((choice) => (choice.job === job ? again : choice));
-      pair = vendorClash(current, input.plugins);
     }
     return current;
   });
@@ -227,11 +231,12 @@ function restartChoices(input: JobsInput, deps: AskDeps): Op<readonly JobChoice[
         await ctx.use(leftOutOf(input, deps, job, whyNot(line)));
       }
     }
-    const pair = vendorClash(kept, input.plugins);
-    if (pair === undefined) return kept;
-    const reason = `it runs on the vendor of the ${pair.other}`;
-    await ctx.use(leftOutOf(input, deps, pair.job, reason));
-    return kept.filter((choice) => choice.job !== pair.job);
+    const pairs = vendorClashes(kept, input.plugins);
+    for (const pair of pairs) {
+      const reason = `it runs on the vendor of the ${pair.other}`;
+      await ctx.use(leftOutOf(input, deps, pair.job, reason));
+    }
+    return kept.filter((choice) => !pairs.some((pair) => pair.job === choice.job));
   });
 }
 
