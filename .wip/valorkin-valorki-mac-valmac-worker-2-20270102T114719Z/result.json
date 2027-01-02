@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T114719Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-with-a-conflict",
+  "summary": "PR #5702 at 34ebd56b99 conflicts with main (merge state dirty, 30 commits behind). The item goes back to green with MERGE CONFLICT on the issue. No verdict, and the code of round 3 was not reviewed.",
+  "verification": "Read inputs/pr.json: head 34ebd56b99a0537c8a0ca20cad53f68c31dfb973, mergeable false, mergeState dirty. Read inputs/branch.md: the pushed head is the same sha, 51 commits ahead of and 30 behind origin/main 0644d16cea583669d5d529af9051a75a8daf03cd. Read inputs/pr-checks.json: it lists 0 checks for the head. Read inputs/transitions.md: the row code-conflict goes from code-review to green with no verdict. No representative run was shown and compatibility with existing users was not checked, because the conflict ends the review before the code is read. No test was run in this run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "conflict",
+      "bodyFile": "bodies/conflict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-conflict"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
