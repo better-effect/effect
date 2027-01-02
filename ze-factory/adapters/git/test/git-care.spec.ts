@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
@@ -58,6 +59,32 @@ describe('git care of the main clone: unit tests generated from this BDD descrip
     held.lab ??= makeLab();
     return held.lab;
   };
+  it(
+    '[ZGK-5313] history reports a removal and surviving test at the pinned tree only (valid)',
+    async () => {
+      const lab = labNow();
+      const { main, portOf } = worldOf(lab);
+      mkdirSync(path.join(main, 'lib/src'), { recursive: true });
+      commit(lab, main, 'lib/src/api.ts', 'export const priorName = 1;\n', 'original');
+      commit(lab, main, 'api.spec.ts', "it('priorName', () => {});\n", 'test');
+      const removal = commit(lab, main, 'lib/src/api.ts', 'export const nextName = 1;\n', 'rename');
+      commit(lab, main, 'api.spec.ts', "it('nextName', () => {});\n", 'fix');
+      const git = portOf();
+      const since = '2020-01-01T00:00:00Z';
+      const result = await run(git.testHistory(removal, since));
+      expect(result.kind).toBe('ok');
+      if (result.kind === 'ok') {
+        expect(result.value.patch).toContain(`commit ${removal}`);
+        expect(result.value.patch).toContain('-export const priorName');
+        expect(result.value.lines).toContain("api.spec.ts:1:it('priorName'");
+        expect(result.value.lines).not.toContain("it('nextName'");
+      }
+      expect((await run(git.testHistory('--all', since))).kind).toBe('failure');
+      expect(sh(lab, main, 'status', '--porcelain')).toBe('');
+    },
+    LAB_TEST_MS,
+  );
+
   beforeEach(() => {
     held.lab = makeLab();
   });

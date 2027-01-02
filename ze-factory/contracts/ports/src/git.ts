@@ -112,6 +112,10 @@ export interface ChangedPath {
 type PatchWhitespace = 'error' | 'nowarn';
 
 export interface GitPort {
+  readonly testHistory: (
+    sha: string,
+    since: string,
+  ) => Op<{ readonly patch: string; readonly lines: string }, GitError>;
   commonDir: (cwd: string) => Op<string, GitError>;
   fetch: (refspec?: string) => Op<void, GitError>;
   status: (cwd: string) => Op<readonly string[], GitError>;

@@ -54,6 +54,9 @@
       "path": "../../support/testkit/tsconfig.lib.json"
     },
     {
+      "path": "../../jobs/test-care/tsconfig.lib.json"
+    },
+    {
       "path": "../../jobs/heal/tsconfig.lib.json"
     }
   ]
