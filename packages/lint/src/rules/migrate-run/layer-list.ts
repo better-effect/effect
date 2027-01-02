@@ -13,28 +13,37 @@ const FUNCTION_EXPRESSIONS: ReadonlySet<string> = new Set([
 
 const VALUE_DEFINITIONS: ReadonlySet<string> = new Set(['ClassName', 'FunctionName', 'Variable']);
 
-function localBindingOf(
-  variable: Variable,
-): { readonly owner: NodeRecord; readonly value: NodeRecord } | undefined {
-  const definitions = variable.defs.flatMap((definition) => {
+interface LocalBinding {
+  readonly owner: NodeRecord;
+  readonly value: NodeRecord;
+}
+
+function valueDefinitionsOf(variable: Variable): readonly NodeRecord[] {
+  return variable.defs.flatMap((definition) => {
     const node: unknown = definition.node;
     return VALUE_DEFINITIONS.has(definition.type) && isRecord(node) ? [node] : [];
   });
-  if (definitions.length !== 1) return undefined;
-  const [definition] = definitions;
-  if (definition === undefined) return undefined;
-  if (definition['type'] === 'VariableDeclarator') {
-    const declaration = definition['parent'];
-    const id = definition['id'];
-    const value = unwrapped(definition['init']);
-    return isRecord(declaration) &&
-      declaration['kind'] === 'const' &&
-      isRecord(id) &&
-      id['type'] === 'Identifier' &&
-      value !== undefined
-      ? { owner: definition, value }
-      : undefined;
+}
+
+function constBindingOf(definition: NodeRecord): LocalBinding | undefined {
+  const declaration = definition['parent'];
+  const id = definition['id'];
+  const value = unwrapped(definition['init']);
+  if (
+    definition['type'] !== 'VariableDeclarator' ||
+    !isRecord(declaration) ||
+    declaration['kind'] !== 'const' ||
+    !isRecord(id) ||
+    id['type'] !== 'Identifier' ||
+    value === undefined
+  ) {
+    return undefined;
   }
+  return { owner: definition, value };
+}
+
+function bindingOfDefinition(definition: NodeRecord): LocalBinding | undefined {
+  if (definition['type'] === 'VariableDeclarator') return constBindingOf(definition);
   if (definition['type'] === 'ClassDeclaration' && definition['declare'] !== true) {
     return { owner: definition, value: definition };
   }
@@ -42,6 +51,14 @@ function localBindingOf(
     return { owner: definition, value: definition };
   }
   return undefined;
+}
+
+function localBindingOf(variable: Variable): LocalBinding | undefined {
+  const definitions = valueDefinitionsOf(variable);
+  if (definitions.length !== 1) return undefined;
+  const [definition] = definitions;
+  if (definition === undefined) return undefined;
+  return bindingOfDefinition(definition);
 }
 
 function resultsOf(node: NodeRecord): readonly unknown[] {
