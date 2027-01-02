@@ -55,7 +55,10 @@ describe('heal evidence: unit tests generated from this BDD description: Given a
         expect(signNames(await r.completedPass(), 7)).toStrictEqual(['marker-missing']);
         r.touch(7, labels);
         expect(await unreadPass(r, stop)).toStrictEqual(quiet(1));
-        expect((await r.completedPass()).kind).toBe('done');
+        expect(await r.completedPass()).toStrictEqual({
+          kind: 'done',
+          summary: '1 issues, 1 read, 1 with a sign, 0 sent',
+        });
       }
     }
   });
@@ -103,7 +106,7 @@ describe('heal evidence: unit tests generated from this BDD description: Given a
       before: undefined,
       now: Date.parse(at(0)),
     });
-    const stored = { ...EMPTY_STORE, facts: { 7: record } };
+    const stored = { ...EMPTY_STORE, sessionAt: 1, facts: { 7: record } };
     expect(storeOf(stored)).toStrictEqual(stored);
     for (const key of ['claim', 'askedAt', 'newestAt', 'updatedAt']) {
       const partial = Object.fromEntries(Object.entries(record).filter(([field]) => field !== key));
