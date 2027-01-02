@@ -71,6 +71,7 @@ export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
   Object.freeze({ name: 'memo', from: '@better-effect/cache', typeOnly: false }),
   Object.freeze({ name: 'batch', from: '@better-effect/cache', typeOnly: false }),
   Object.freeze({ name: 'gate', from: '@better-effect/sync', typeOnly: false }),
+  Object.freeze({ name: 'semaphore', from: '@better-effect/sync', typeOnly: false }),
   ...Object.freeze(
     ['fakeClock', 'fakeDeps', 'fakeRandom', 'assertOk', 'assertFailure'].map((name): KnownName => ({
       name,
