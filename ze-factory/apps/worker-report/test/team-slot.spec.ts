@@ -29,19 +29,30 @@ describe('team slot of the cost report: unit tests generated from this BDD descr
       expect(TEAM_SLOT.test(name)).toBe(false);
     }
   });
-});
 
-it('escapes only the whole numeric worker name in a job slot', () => {
-  const pattern = teamSlotPattern(['worker-1', 'worker-12', 'worker-1a', 'my-worker-1']);
-  for (const name of [
-    'worker-1',
-    'mbp-worker_1',
-    'mbp-worker_12',
-    'mbp-worker-1a',
-    'mbp-my-worker-1',
-  ])
-    expect(pattern.test(name), name).toBe(true);
-  expect(pattern.test('my-worker-1')).toBe(false);
-  expect(pattern.test('mbp-worker-1')).toBe(false);
-  expect(pattern.test('mbp-worker-12')).toBe(false);
+  it('[TSL-5378-1] a registered job that holds the worker word has a team slot, and a real worker slot is none (valid, invalid)', () => {
+    const pattern = teamSlotPattern(['worker-1', 'worker-12', 'worker-1a', 'my-worker-1']);
+    const sorted = (names: readonly string[]) => names.map((name) => [name, pattern.test(name)]);
+    expect(
+      sorted([
+        'worker-1',
+        'mbp-worker_1',
+        'mbp-worker_12',
+        'mbp-worker-1a',
+        'mbp-my-worker-1',
+        'my-worker-1',
+        'mbp-worker-1',
+        'mbp-worker-12',
+      ]),
+    ).toStrictEqual([
+      ['worker-1', true],
+      ['mbp-worker_1', true],
+      ['mbp-worker_12', true],
+      ['mbp-worker-1a', true],
+      ['mbp-my-worker-1', true],
+      ['my-worker-1', false],
+      ['mbp-worker-1', false],
+      ['mbp-worker-12', false],
+    ]);
+  });
 });
