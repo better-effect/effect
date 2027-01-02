@@ -2,6 +2,7 @@ import { isArray, isBoolean, isNumber, isRecord, isString } from '@better-effect
 import type { FailedKind, NotedKey } from './failed-run.ts';
 
 export interface RunNote {
+  readonly rules?: readonly string[];
   readonly id: number;
   readonly keys: readonly NotedKey[];
   readonly outside: boolean;
@@ -28,8 +29,9 @@ function noteOf(value: unknown): RunNote | undefined {
   if (!isRecord(value)) return undefined;
   const { id, keys, outside } = value;
   if (!isNumber(id) || !isBoolean(outside) || !isArray(keys)) return undefined;
+  const rules = isArray(value['rules']) ? value['rules'].filter(isString) : [];
   const read = keys.map(keyOf).filter((key) => key !== undefined);
-  return read.length === keys.length ? { id, keys: read, outside } : undefined;
+  return read.length === keys.length ? { id, keys: read, outside, rules } : undefined;
 }
 
 export function notesOf(value: unknown): ReadonlyMap<number, RunNote> {

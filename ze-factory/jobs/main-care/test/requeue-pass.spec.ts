@@ -159,7 +159,7 @@ describe('the queue of a repaired pull request: unit tests generated from this B
   });
 
   it('[RQS-07] with no block or an empty personMerges nothing is queued, and the summary says why (invalid)', async () => {
-    const why = `${QUIET_TWO}; 2 not queued: no jobOptions.main-care.personMerges`;
+    const why = `${QUIET_TWO}; 2 not queued: no jobOptions.main-care.personMerges; no jobOptions.main-care.lintRules`;
     expect(await ran(waitingSeed([ONE, TWO]), { options: undefined })).toStrictEqual([why, 0]);
     expect(
       await ran(waitingSeed([ONE, TWO]), {
@@ -294,7 +294,9 @@ describe('the queue of a repaired pull request: unit tests generated from this B
   it('[RQS-17] a failed fetch is tried once in a pass, and the next pass tries again (exceptional)', async () => {
     const world = waitingSeed([ONE, TWO, { pr: 80, issue: 8 }]);
     const rig = waitingKit(world, { failedFetches: 1 });
-    expect(await pass(rig)).toBe(`${quiet(3)}; 3 not read`);
+    expect(await pass(rig)).toBe(
+      `${quiet(3)}; 3 not read; newer lint rules not read: no fresh main`,
+    );
     expect(rig.fetches).toHaveLength(1);
     expect(writesIn(rig)).toBe(0);
     expect(await pass(rig)).toBe(`${quiet(3)}; queued 3 again after #5`);

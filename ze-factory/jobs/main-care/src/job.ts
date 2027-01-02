@@ -1,3 +1,5 @@
+import { sayNewerRules } from './newer-rules.ts';
+import type { SeenRuns } from './requeue.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { JobFault, JobPass, JobPassPorts, JobPlugin } from '@better-effect/zf-job-contract';
@@ -8,7 +10,7 @@ import { RUNS_READ_MS, countedRunsOf, sharedCausesOf } from './cause-count.ts';
 import type { Counted } from './cause-count.ts';
 import { causeRows, fileCause, openIssueOf, repairOf } from './cause-issue.ts';
 import type { Filed } from './cause-issue.ts';
-import { failedKeysOf } from './failed-run.ts';
+import { failedKeysOf, lintRulesOf } from './failed-run.ts';
 import type { FailedKey } from './failed-run.ts';
 import { optionProblems } from './options.ts';
 import { isOutsidePull } from './outside-cause.ts';
@@ -59,6 +61,7 @@ function failedStepOf({
 function noteOf(ports: JobPassPorts, ci: CiRunsPort, run: MergeGroupRun): Op<RunNote, JobFault> {
   return op<{ errors: JobFault }>('main-care-note')(async (ctx) => {
     const keys: FailedKey[] = [];
+    const rules = new Set<string>();
     const jobs = await ctx.use(ci.jobsOf(run.id));
     if (
       jobs.length >= 100 ||
@@ -77,13 +80,16 @@ function noteOf(ports: JobPassPorts, ci: CiRunsPort, run: MergeGroupRun): Op<Run
     for (const job of jobs) {
       const step = failedStepOf(job);
       if (step === undefined) continue;
-      keys.push(...failedKeysOf(await ctx.use(ci.jobLog(job.id)), step));
+      const log = await ctx.use(ci.jobLog(job.id));
+      for (const rule of lintRulesOf(log)) rules.add(rule);
+      keys.push(...failedKeysOf(log, step));
     }
     const merged = mergedKeys(keys);
-    if (merged.length === 0) return { id: run.id, keys: [], outside: false };
+    if (merged.length === 0) return { id: run.id, keys: [], outside: false, rules: [...rules] };
     const outside = isOutsidePull(merged, await ctx.use(factsOf(ports, run.pull)));
     return {
       id: run.id,
+      rules: [...rules],
       keys: merged.map(({ key, kind, task, id, spec }) => ({ key, kind, task, id, spec })),
       outside,
     };
@@ -102,7 +108,7 @@ function readRuns(
     const notes = new Map([...stored].filter(([id]) => known.has(id)));
     const unread = input.failed.filter(({ id }) => !notes.has(id));
     if (unread.length === 0) return { notes, stopped: false };
-    await ctx.use(ports.git.fetch());
+    if ((await ctx.use(attempt(ports.git.fetch()))).kind !== 'ok') return { notes, stopped: false };
     const before = missedOf(value);
     const waiting = new Map(unread.map((run) => [run.id, run]));
     const missed = new Set([...before].filter((id) => waiting.has(id)));
@@ -168,8 +174,27 @@ function summaryOf(failed: readonly MergeGroupRun[], notes: Read['notes']): stri
 
 const done = (summary: string) => ({ kind: 'done', summary }) as const;
 
-function mainCarePass(ports: JobPassPorts, pass: JobPass): Op<ReturnType<typeof done>, JobFault> {
+function finished(
+  ports: JobPassPorts,
+  pass: JobPass,
+  seen: SeenRuns,
+  lines: readonly string[],
+): Op<ReturnType<typeof done>, JobFault> {
+  return op<{ errors: JobFault }>('main-care-finish')(async (ctx) => {
+    const queued = await ctx.use(requeueRepaired(ports, pass, seen));
+    const newer = await ctx.use(sayNewerRules(ports, { pass, seen }));
+    return done([...lines, ...queued, ...newer].join('; '));
+  });
+}
+type Fetch = ReturnType<JobPassPorts['git']['fetch']>;
+function sharedFetch(ports: JobPassPorts): JobPassPorts {
+  let result: ReturnType<Fetch> | undefined;
+  const fetch = (): Fetch => async (env, context) => (result ??= ports.git.fetch()(env, context));
+  return { ...ports, git: { ...ports.git, fetch } };
+}
+function mainCarePass(input: JobPassPorts, pass: JobPass): Op<ReturnType<typeof done>, JobFault> {
   return op<{ errors: JobFault }>('main-care-pass')(async (ctx) => {
+    const ports = sharedFetch(input);
     const now = ports.clock.now();
     const since = isoOf(now - RUNS_READ_MS);
     const runs = await ctx.use(mayOf(ports.tracker).mergeGroupRuns(since));
@@ -177,14 +202,7 @@ function mainCarePass(ports: JobPassPorts, pass: JobPass): Op<ReturnType<typeof 
       .filter((run) => run.state === 'failed')
       .toSorted((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
     const withoutLogs = (summary: string) =>
-      op<{ errors: JobFault }>('main-care-no-logs')(async (inner) =>
-        done(
-          [
-            summary,
-            ...(await inner.use(requeueRepaired(ports, pass, { runs, notes: new Map() }))),
-          ].join('; '),
-        ),
-      );
+      finished(ports, pass, { runs, notes: new Map() }, [summary]);
     if (failed.length === 0) return ctx.use(withoutLogs('no failed queue run'));
     const ci = ports.tracker.ciRuns;
     if (ci === undefined)
@@ -193,8 +211,12 @@ function mainCarePass(ports: JobPassPorts, pass: JobPass): Op<ReturnType<typeof 
     const summary = summaryOf(failed, notes);
     if (stopped) return done(`${summary}; the time of the pass is over`);
     const said = await ctx.use(causesOf(ports, countedRunsOf({ runs, notes, now }), runs));
-    const queued = await ctx.use(requeueRepaired(ports, pass, { runs, notes }));
-    return done([summary, ...(said.length > 0 ? said : ['no shared cause']), ...queued].join('; '));
+    return ctx.use(
+      finished(ports, pass, { runs, notes }, [
+        summary,
+        ...(said.length > 0 ? said : ['no shared cause']),
+      ]),
+    );
   });
 }
 

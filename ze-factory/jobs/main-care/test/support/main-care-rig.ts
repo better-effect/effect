@@ -216,8 +216,12 @@ export function mainCareKit(over: RigOver = {}): MainCareKit {
         fails ? err(new GitError({ message: 'no network', args: [], stderr: '' })) : ok(undefined),
       );
     },
-    revParse: (ref) => async () =>
-      Promise.resolve(ok(over.missingHeads?.includes(ref) === true ? undefined : ref)),
+    countCommits: () => async () => Promise.resolve(ok(0)),
+    showFile: () => async () => Promise.resolve(ok('{"rules":{"one":"error"}}')),
+    revParse: (ref) => async () => {
+      const resolved = ref === 'origin/main' ? sha(9999) : ref;
+      return Promise.resolve(ok(over.missingHeads?.includes(ref) === true ? undefined : resolved));
+    },
     diff: (cwd, range, namesOnly) => async () => {
       ranges.push(range);
       clones.push(cwd);
@@ -371,7 +375,7 @@ export function waitingKit(world: World, over: RigOver = {}): MainCareKit {
     runs: pulls.map(waitingRun),
     stored: storedNotes(new Map(pulls.map(waitingNote).map((note) => [note.id, note])), new Set()),
     rights: ['queue-again'],
-    options: { personMerges: ['^ai-sdlc/'] },
+    options: { personMerges: ['^ai-sdlc/'], lintRules: { list: 'rules.json', sources: {} } },
     ...over,
     seed: { ...world.seed, ...over.seed },
   });
