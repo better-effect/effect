@@ -9,7 +9,15 @@ import { freshName, unwrapGateValue } from './gate-bindings.ts';
 import { makerEdits, typeArgumentOf } from './observable-maker.ts';
 import { isNarrowed } from './observable-narrowing.ts';
 import { referenceEdits } from './observable-references.ts';
-import { isCallOf, memberOf, nameOf, onlyDeclaration } from './observable-shared.ts';
+import {
+  isCallOf,
+  isWrittenUndefined,
+  memberOf,
+  nameOf,
+  onlyDeclaration,
+  OPTION_VALUE,
+  UNDEFINED_VALUE,
+} from './observable-shared.ts';
 import type { Held, ObservableEnv, ValueType } from './observable-shared.ts';
 
 export type ObservablePlan =
@@ -27,7 +35,6 @@ const UNDEFINED_TYPES: ReadonlySet<string> = new Set([
 
 const NO_CONST = 'no plain `const` in a block holds it';
 const STRAY = 'the call that makes it cannot be followed';
-const UNDEFINED_VALUE = 'its value can be `undefined`, which a topic does not carry';
 const NO_IMPORT = 'the file has no better-effect import that shows the import style';
 const NARROWED =
   'one function uses it more than once, and the compiler would narrow its type between the uses';
@@ -94,7 +101,11 @@ function heldBy(value: NodeRecord, call: NodeRecord): Held | undefined {
     : { name, topicName: '', ...declared, value, call };
 }
 
-function valueType(env: ObservableEnv, call: NodeRecord, initial: NodeRecord): ValueType {
+function valueType(
+  env: ObservableEnv,
+  call: NodeRecord,
+  initial: NodeRecord,
+): Pick<ValueType, 'isUnion' | 'mayBeUndefined' | 'isOption'> {
   const argument = typeArgumentOf(call);
   const typed = env.valueTypeOf(argument ?? initial);
   const isUnion = argument?.['type'] === 'TSUnionType';
@@ -103,9 +114,9 @@ function valueType(env: ObservableEnv, call: NodeRecord, initial: NodeRecord): V
     isUnion: isUnion || typed?.isUnion === true,
     mayBeUndefined:
       parts.some((part) => UNDEFINED_TYPES.has(String(part?.['type']))) ||
-      nameOf(initial) === 'undefined' ||
-      initial['operator'] === 'void' ||
+      isWrittenUndefined(initial) ||
       typed?.mayBeUndefined === true,
+    isOption: typed?.isOption === true,
   };
 }
 
@@ -156,6 +167,7 @@ function makerPlan(env: ObservableEnv, call: NodeRecord): ObservablePlan {
     return manual(found.name, UNDEFINED_VALUE);
   }
   const type = valueType(env, call, initial);
+  if (type.isOption) return manual(found.name, OPTION_VALUE);
   if (type.mayBeUndefined) return manual(found.name, UNDEFINED_VALUE);
   if (declaredNames(env.sourceCode).has('Number')) {
     return manual(found.name, 'the name `Number` is hidden');
