@@ -109,4 +109,23 @@ describe('a job with no model in the start of the runner', () => {
     expect(checked([CODE_LINE])).toBeUndefined();
     expect(checked([CODE_LINE, { harness: 'claude', model: 'gone' }])).toContain('gone');
   });
+
+  it('[CJC-06] [regression] an explicit job flag cannot start a model on its old code line', () => {
+    const job = 'sweep';
+    const plugins = [{ name: job, fallbackMinutes: 5, model: MODEL, prepare: askModel }];
+    const answer = sampleAnswer({ jobs: [{ ...CODE_LINE, job }] });
+    expect(
+      jobsToStart({
+        flagged: [job],
+        fromAnswer: false,
+        answer,
+        usable: [CLAUDE],
+        leftOut: [],
+        plugins,
+      }),
+    ).toStrictEqual({
+      jobs: [],
+      leftOut: [{ job, reason: JOB_NEEDS_HARNESS }],
+    });
+  });
 });

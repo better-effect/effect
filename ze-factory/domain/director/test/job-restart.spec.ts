@@ -37,12 +37,14 @@ import {
   SAMPLE_TIME,
   fakeTracker,
   sampleKnowledge,
+  sampleAnswer,
   sampleRun,
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { LoopContext } from '../src/loop-context.ts';
+import { ownProbe } from '../src/hold-inspections.ts';
 import { launchWork } from '../src/loop-work.ts';
 import type { Steps, StopSignal } from '../src/steps.ts';
 import { tickJobsOf } from '../src/wiring-jobs.ts';
@@ -106,6 +108,7 @@ interface Recovery {
   readonly holds?: readonly HoldRecord[];
   readonly plugins?: readonly JobPlugin[];
   readonly screen?: { readonly status: 'idle' | 'blocked'; readonly text: string };
+  readonly plan?: Parameters<typeof build>[3];
   readonly startsAfterMs?: number | 'never';
 }
 
@@ -132,6 +135,7 @@ function recovery(input: Recovery) {
     { retryStart, tickJobs: (asked) => jobs.tick(asked) },
     sampleState({ slots: [slot], holds }),
     [{ name: SLOT, slot: SLOT, kind: 'claude', status: screen.status, screen: screen.text }],
+    input.plan,
   );
   const world: JobWorld = {
     clock: parts.clock,
@@ -204,7 +208,7 @@ function scheduled(
     await value(step);
     memory.tasks.delete(slot.slot);
   };
-  return { base, memory, queued, tried, launch, runLast };
+  return { base, context, memory, queued, tried, launch, runLast };
 }
 
 describe('job recovery after a lifted hold', () => {
@@ -468,5 +472,67 @@ describe('job recovery after a lifted hold', () => {
     await value(patchSlot(moved.base.cell, SLOT, (record) => ({ ...record, phase: 'running' })));
     await moved.runLast();
     expect(moved.base.cell.get().slots).toStrictEqual([{ ...code, phase: 'running' }]);
+  });
+
+  it('[ADJRS-14] a retained lease does not keep a free job on the removed model', async () => {
+    const job = 'sweep';
+    const leaseUntil = inMinutes(30);
+    const run = sampleRun({
+      state: 'job',
+      issue: SAMPLE_SWEEP_LOG,
+      claimRef: LEASE_REF(job),
+      claimCommentId: 5000,
+      leaseUntil,
+    });
+    const slot = jobIn('needs-person', { run, terminal: null });
+    const answer = sampleAnswer({
+      jobs: [{ job, harness: 'code', model: 'none', everyMinutes: 7 }],
+    });
+    const hold = parkOf('blocked-dialog');
+    const { context, memory } = scheduled(slot, [hold]);
+    const active: LoopContext = {
+      ...context,
+      core: testDeps({
+        terminals: [{ name: SLOT, slot: SLOT, kind: 'claude', status: 'idle', screen: '$ ' }],
+      }).core,
+      plan: { ...context.plan, answer, jobs: [job] },
+    };
+    expect(await value(ownProbe(active, memory, hold, SAMPLE_TIME))).toMatchObject({
+      kind: 'passed',
+    });
+    expect(context.cell.get().slots[0]).toMatchObject({
+      harness: 'code',
+      terminal: null,
+      session: { state: 'cleared' },
+      run,
+    });
+  });
+
+  it('[ADJRS-13] a parked job that lost its model takes its next pass on code after the probe', async () => {
+    const job = 'sweep';
+    const answer = sampleAnswer({
+      jobs: [{ job, harness: 'code', model: 'none', everyMinutes: 7 }],
+    });
+    for (const cause of [...SCREEN_CAUSES, 'job-passes'] as const) {
+      const bench = recovery({
+        slot: jobIn('needs-person', { run: null }),
+        holds: [parkOf(cause)],
+        plan: { answer, jobs: [job] },
+        plugins: [{ name: job, fallbackMinutes: 7, prepare: () => valueOp(SUMMARY) }],
+      });
+      expect(await bench.driven.until(() => bench.passes().length > 0, 12), cause).toBe(true);
+      expect(bench.tried(), cause).toStrictEqual([]);
+      expect(bench.sent(), cause).toStrictEqual([]);
+      expect(bench.parts.cell.get().slots[0], cause).toMatchObject({
+        harness: 'code',
+        vendor: 'code',
+        model: 'none',
+        terminal: null,
+      });
+      expect(bench.passes(), cause).toStrictEqual([
+        { outcome: 'completed', cause: null, summary: 'closed 3' },
+      ]);
+      await stopped(bench.driven);
+    }
   });
 });

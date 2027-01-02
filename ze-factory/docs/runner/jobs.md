@@ -20,24 +20,24 @@ The runtime asks a job for its pass (`prepare` of its `JobPlugin`). One pass goe
 2. Only for a job with a model: the main clone stands on the base.
 3. `prepare` runs, with a limit of 15 minutes (`PREPARE_LIMIT_MS` in `ze-factory/domain/jobs/src/job-prepare.ts`). At the limit its signal aborts, and the runtime waits for its end. `mayGoOn` of the pass is true for 10 minutes from the start of the pass.
 4. The files of the plan go to `<run folder>/inputs/<name>`.
-5. "done" ends the pass as `completed` and starts no session. "ask the model" writes the team state and the order and sends it. The order names each input in one line.
+5. "done" ends the pass as `completed` and starts no session. "ask the model" writes the team state and the order and sends it. The order limits each file description (`about`) and each note to one line of 1000 characters.
 
-A `prepare` waits only for operations of its ports, and each of them ends when the signal aborts. A `prepare` that ignores the signal holds the tick of all jobs of the machine.
+A `prepare` waits only for operations of its ports, and each of them ends when the signal aborts. Pass the operation signal to `clock.sleep(ms, { signal: ctx.signal })` so an interrupted wait ends promptly. A `prepare` that ignores the signal holds the tick of all jobs of the machine.
 
 A failed `prepare` logs the event `job-prepare-failed` with `job`, `cause` and `why`:
 
-| End of `prepare`                                                                             | Cause of the failed pass | Counts to the park        |
-| -------------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
-| `TrackerError`                                                                               | its `class`              | only `invalid-transition` |
-| `GhRateLimitError`                                                                           | `rate-limited`           | no                        |
-| `PickError`, `GitError`                                                                      | `read-failed`            | no                        |
-| `StateError`                                                                                 | `state-failed`           | no                        |
-| a throw, "ask the model" with no model, a bad or repeated file name, a value that is no JSON | `code-fault`             | no                        |
-| the write of an input file fails                                                             | `state-failed`           | no                        |
-| 15 minutes are over                                                                          | `pass-too-long`          | yes                       |
-| a stop before the order was written                                                          | `resume`                 | no                        |
+| End of `prepare`                                                                                                                                                                                              | Cause of the failed pass | Counts to the park        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
+| `TrackerError`                                                                                                                                                                                                | its `class`              | only `invalid-transition` |
+| `GhRateLimitError`                                                                                                                                                                                            | `rate-limited`           | no                        |
+| `PickError`, `GitError`                                                                                                                                                                                       | `read-failed`            | no                        |
+| `StateError`                                                                                                                                                                                                  | `state-failed`           | no                        |
+| a throw, "ask the model" with no model, a bad or repeated file name, a value that is no JSON, an unknown plan or input kind, a non-text summary, description or note, or an error outside the job fault types | `code-fault`             | no                        |
+| the write of an input file fails                                                                                                                                                                              | `state-failed`           | no                        |
+| 15 minutes are over                                                                                                                                                                                           | `pass-too-long`          | yes                       |
+| a stop before the order was written                                                                                                                                                                           | `resume`                 | no                        |
 
-A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder.
+A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder. Between passes the `completed` port returns `false` for every run ID.
 
 The runner isolates the work between two passes. A throw of `between()`, of `unheld` or of `next` logs the event `job-between-failed` with `job`, `step` and `why`, and the tick goes on. A throw of the work that `next` returns is a `job-tick-failed` of the slot of the job, and the tick goes on too.
 
@@ -47,7 +47,7 @@ A job plugin with no `model` is a code-only job. Its slot has the harness `code`
 
 - Its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`. The flag `--jobs main-care` writes this line.
 - A pass of it has no main clone step, no order, no session to clear and no usage. It runs `prepare`, which must end with "done". "ask the model" is a `code-fault`.
-- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run.
+- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run. If a restart interrupted a code pass before its order, the terminal opens first. The interrupted pass ends with `resume`, then the next due pass uses the new harness. A parked job that changes to code keeps its hold until the probe allows a pass.
 - When the line of a job changes while the runner runs, a free slot that holds its lease has its next pass on the old model. It changes at the end of that pass.
 - A line with `code` may go into `answer.json` only when the runner of that machine has this code, and its last good commit too. An older runner finds no price for `none` and refuses its whole start.
 - A runner without this code refuses a config file that holds the key `jobRights` or `jobOptions`.
