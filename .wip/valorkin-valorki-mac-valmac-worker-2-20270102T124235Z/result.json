@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T124235Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "Approved PR #5087 at 424a66648c with no critical finding and no follow-up. The diff matches the approved plan, no frozen path changed, and every CI check passed except Verdict and the CI job that waits for it.",
+  "verification": "Read the whole diff (14 files) and, as whole files, packages/cli/src/check/lint.ts, check/presets.ts, upgrade/check-stage.ts, plus their readers polish.ts, polish/fence.ts and check/catalogue.ts. Scenarios: (1) scope(async (s) => ...) gives one id-length finding with Fix: and group: PNL-01, PNL-05. (2) no preset or oxlint file names id-length: NLR-03 and a search of packages/lint/presets. (3) ms, op, deps, db are not reported: PNL-02, NLR-02. (4) all gates: inputs/pr-checks.json shows every check passed except Verdict and CI, which wait for this verdict; the logs of inputs/gate-logs/index.md show lint, typecheck, format, changed-lint (11 files, 0 findings), api-report (unchanged), vocabulary and clean-room (0 shared lines) without a failure. (5) upgrade without polish and check report no short name: PNL-03, CP-10. (6) 10 of 13 findings in one batch: PNL-04. (7) test files are skipped and src/contest/names.ts is reported: PNL-06. (8) a failed version probe ends with a check of migrate-from-effect only: PNL-07, PNL-08, UAP-4454-1, PHS-1. The specs ran in the CI jobs CLI tests, Unit tests and Tools tests on this head; I ran nothing. inputs/frozen-diff.md lists no changed frozen path, inputs/pr-threads.json holds 0 threads and inputs/pr-reviews.json 0 reviews.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "success",
+      "description": "APPROVED round 1 by claude-opus-5-6"
+    },
+    {
+      "kind": "rerun-verdict"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md"
+    ],
+    "offPath": []
+  }
+}
