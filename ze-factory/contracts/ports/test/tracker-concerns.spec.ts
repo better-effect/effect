@@ -8,7 +8,7 @@ import {
   TRACKER_METHODS,
 } from '../src/index.ts';
 
-const EXPECTED_TOTAL = 57;
+const EXPECTED_TOTAL = 58;
 
 function owners(method: string): readonly string[] {
   return Object.entries(TRACKER_CONCERNS)

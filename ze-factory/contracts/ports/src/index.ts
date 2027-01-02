@@ -82,6 +82,7 @@ export type {
 } from './git.ts';
 export type {
   IssueStanding,
+  LabelTimes,
   IssueTrackerPort,
   LabelledIssue,
   NewIssue,

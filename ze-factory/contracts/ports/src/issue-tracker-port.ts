@@ -32,7 +32,12 @@ export interface IssueStanding {
   readonly trusted: boolean;
 }
 
+export interface LabelTimes {
+  readonly on: string | undefined;
+  readonly off: string | undefined;
+}
 export interface IssueTrackerPort {
+  labelTimes: (n: number, label: string) => Op<LabelTimes, TrackerError>;
   issueStanding: (n: number) => Op<IssueStanding, TrackerError>;
   login: () => Op<string, TrackerError>;
   canWrite: () => Op<boolean, TrackerError>;

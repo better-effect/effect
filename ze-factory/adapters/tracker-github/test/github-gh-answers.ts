@@ -164,6 +164,17 @@ const ROUTES: readonly Route[] = [
       ok(found[2] === 'open' ? labelledRows(world, decodeURIComponent(found[1] ?? '')) : ''),
   },
   {
+    method: 'GET',
+    pattern: /^repos\/octo\/repo\/issues\/(\d+)\/events\?/u,
+    handle: (world, _args, found) =>
+      ok(
+        world.events
+          .filter((e) => e.number === Number(found[1]))
+          .map((e) => JSON.stringify(e))
+          .join('\n'),
+      ),
+  },
+  {
     method: 'POST',
     pattern: /^repos\/octo\/repo\/issues\/(\d+)\/labels$/u,
     handle: (world, args, found) => {
@@ -171,7 +182,15 @@ const ROUTES: readonly Route[] = [
       if (holder === undefined) return notFound();
       for (const arg of args) {
         const name = arg.startsWith('labels[]=') ? arg.slice('labels[]='.length) : undefined;
-        if (name !== undefined && !holder.labels.includes(name)) holder.labels.push(name);
+        if (name !== undefined && !holder.labels.includes(name)) {
+          holder.labels.push(name);
+          world.events.push({
+            number: Number(found[1]),
+            event: 'labeled',
+            label: { name },
+            created_at: '2026-12-18T10:00:00Z',
+          });
+        }
       }
       return ok('[]');
     },
@@ -184,6 +203,12 @@ const ROUTES: readonly Route[] = [
       const name = decodeURIComponent(found[2] ?? '');
       if (holder?.labels.includes(name) !== true) return notFound();
       holder.labels.splice(holder.labels.indexOf(name), 1);
+      world.events.push({
+        number: Number(found[1]),
+        event: 'unlabeled',
+        label: { name },
+        created_at: '2026-12-18T10:00:00Z',
+      });
       return ok('[]');
     },
   },
@@ -332,8 +357,24 @@ function issueAnswer(world: World, args: readonly string[]): ExecOutput {
   if (issue === undefined) return notFound();
   const added = valueAfter(args, '--add-label');
   const removed = valueAfter(args, '--remove-label');
-  if (added !== undefined && !issue.labels.includes(added)) issue.labels.push(added);
-  if (removed !== undefined) issue.labels = issue.labels.filter((name) => name !== removed);
+  if (added !== undefined && !issue.labels.includes(added)) {
+    issue.labels.push(added);
+    world.events.push({
+      number: issue.number,
+      event: 'labeled',
+      label: { name: added },
+      created_at: '2026-12-18T10:00:00Z',
+    });
+  }
+  if (removed !== undefined) {
+    issue.labels = issue.labels.filter((name) => name !== removed);
+    world.events.push({
+      number: issue.number,
+      event: 'unlabeled',
+      label: { name: removed },
+      created_at: '2026-12-18T10:00:00Z',
+    });
+  }
   return ok('');
 }
 

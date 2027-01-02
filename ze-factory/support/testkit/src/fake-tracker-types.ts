@@ -9,13 +9,14 @@ import type {
   TrackerComment,
   FailureClass,
 } from '@better-effect/zf-model';
-import type { MergeGroupRun, TrackerPort } from '@better-effect/zf-ports';
+import type { LabelTimes, MergeGroupRun, TrackerPort } from '@better-effect/zf-ports';
 import type { Call, Hook } from './fake-bench.ts';
 import type { ReviewSeed } from './fake-review-methods.ts';
 
 export interface TrackerSeed extends ReviewSeed {
   readonly repository: string;
   readonly canWrite?: boolean;
+  readonly labelTimes?: Readonly<Record<number, Readonly<Record<string, LabelTimes>>>>;
   readonly issues?: readonly IssueSnapshot[];
   readonly pulls?: readonly PullSnapshot[];
   readonly refs?: readonly string[];

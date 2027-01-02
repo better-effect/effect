@@ -14,6 +14,7 @@ describe('the jobs of the registry', () => {
       'main-care',
       'pr-care',
       'close-finished',
+      'questions',
     ]);
     expect(JOB_NAMES.every((name) => /^[a-z][a-z0-9-]{0,19}$/u.test(name))).toBe(true);
     expect(new Set(JOB_NAMES).size).toBe(JOB_NAMES.length);

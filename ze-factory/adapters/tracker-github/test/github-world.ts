@@ -27,6 +27,7 @@ export interface PullRow {
 }
 
 export interface World {
+  readonly events: { number: number; event: string; label: { name: string }; created_at: string }[];
   readonly issues: IssueRow[];
   readonly comments: CommentRow[];
   readonly pulls: PullRow[];
@@ -52,6 +53,7 @@ export function notFound(): ExecOutput {
 
 export function newWorld(known: ContractKnown): World {
   return {
+    events: [],
     issues: [
       {
         id: 7000 + known.issue,

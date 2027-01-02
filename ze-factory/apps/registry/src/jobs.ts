@@ -4,6 +4,7 @@ import { healJob } from '@better-effect/zf-job-heal';
 import { mainCareJob } from '@better-effect/zf-job-main-care';
 import { prCareJob } from '@better-effect/zf-job-pr-care';
 import { closeFinishedJob } from '@better-effect/zf-job-close-finished';
+import { questionsJob } from '@better-effect/zf-job-questions';
 import { triageJob } from '@better-effect/zf-job-triage';
 import { polishJob } from '@better-effect/zf-job-polish';
 import { sweepJob, watchJob } from './model-only-jobs.ts';
@@ -17,6 +18,7 @@ export const JOBS: readonly JobPlugin[] = Object.freeze([
   mainCareJob,
   prCareJob,
   closeFinishedJob,
+  questionsJob,
 ]);
 
 export const JOB_NAMES: readonly JobName[] = Object.freeze(JOBS.map(({ name }) => name));

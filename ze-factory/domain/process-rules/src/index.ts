@@ -127,3 +127,13 @@ export {
   tableOf,
 } from './transition-rows.ts';
 export type { Events, RowRule, Stage, Target, TransitionTable } from './transition-rows.ts';
+export {
+  questionFactsOf,
+  questionProse,
+  endedQuestionOf,
+  openQuestionsOf,
+  asksLeftOf,
+  newestEndOf,
+  gateNamedIn,
+} from './question-facts.ts';
+export type { AskFacts, ReplyFacts, NamedQuestion, QuestionFacts } from './question-facts.ts';

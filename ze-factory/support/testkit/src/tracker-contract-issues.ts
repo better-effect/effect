@@ -103,6 +103,31 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
       },
     },
     {
+      id: 'ADTK-66',
+      title: 'labelTimes tracks each addition and removal and leaves unseen labels empty',
+      kind: 'valid',
+      run: async ({ port, known }) => {
+        const n = known.issue;
+        const label = 'contract:waiting';
+        const read = async () => {
+          const times = await valueOfOp(port.labelTimes(n, label));
+          return [times.on !== undefined, times.off !== undefined];
+        };
+        const empty = await read();
+        await valueOfOp(port.addLabel(n, label));
+        const added = await read();
+        await valueOfOp(port.removeLabel(n, label));
+        return same(
+          [empty, added, await read()],
+          [
+            [false, false],
+            [true, false],
+            [true, true],
+          ],
+        );
+      },
+    },
+    {
       id: 'ADTK-13',
       title: 'addLabel puts the label on the issue and removeLabel takes it off again',
       kind: 'valid',
