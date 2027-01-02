@@ -1,0 +1,65 @@
+
+ NX   Running target vocabulary for project tools and 4 tasks it depends on:
+
+- tools
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+[1m[36mRslib v1.0.7
+[39m[22m
+[1m[36minfo   [39m[22m build started...
+[1m[32mready  [39m[22m built in [1m0.10s[22m
+[1m[36mstart  [39m[22m generating declaration files... [2m(esm)[22m
+[1m[32mready  [39m[22m declaration files generated in [1m0.85[22m s [2m(esm)[22m
+
+[33m35[39m files generated in [36mdist[39m, [35mtotal:[39m 58.6 kB [2m(esm)[22m
+
+
+> nx run core:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+[1m[36mRslib v1.0.7
+[39m[22m
+[1m[36minfo   [39m[22m build started...
+[1m[36mstart  [39m[22m generating declaration files... [2m(esm)[22m
+[1m[32mready  [39m[22m built in [1m0.15s[22m
+[1m[32mready  [39m[22m declaration files generated in [1m1.09[22m s [2m(esm)[22m
+
+[33m13[39m files generated in [36mdist[39m, [35mtotal:[39m 26.3 kB [2m(esm)[22m
+
+
+> nx run tools:vocabulary
+
+> node tools/scripts/vocabulary-check.ts
+
+5384 names, 3 entries are review only
+warning: packages/kernel/src/types.ts:21: vocabulary RunContext: use RunOptions (Q59)
+warning: packages/kernel/src/types.ts:28: vocabulary detachGraceMs: use a unit-free name (timeout, detachGrace, retryAfter, idle) (DL-168)
+vocabulary: 2 warnings in untouched files, 0 findings in touched files
+notice: G4 has no "### Vocabulary table" yet: paste docs/naming/vocabulary-table.md into Drive G4 (#829)
+
+
+
+ NX   Successfully ran target vocabulary for project tools and 4 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 4 out of 5 tasks.
+
+  Run duration:      14.8s
+  Cache:             4/5 hit (80%)
+  Critical path:     14.7s (4 tasks)
+  Recoverable time:  <1ms
