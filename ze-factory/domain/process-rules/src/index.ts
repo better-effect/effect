@@ -1,12 +1,7 @@
 export { EVENT_LABEL, EVENT_TITLE_PREFIX, isEventTitle } from './event-issue.ts';
 export { grantLinkOf } from './grant-url.ts';
-export {
-  STAGE_PREFIX,
-  closedIssueOf,
-  copyStageLogged,
-  copyStageToPull,
-  stageRepairOf,
-} from './stage-copy.ts';
+export { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
+export { closedIssueOf, copyStageLogged, copyStageToPull, stageRepairOf } from './stage-copy.ts';
 export type {
   StageCopyEnd,
   StageCopyInput,

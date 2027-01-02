@@ -1,13 +1,11 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { closesLineOf } from '@better-effect/tools-pick/model';
+import { STAGE_PREFIX, closesLineOf } from '@better-effect/tools-pick/model';
 import type { TrackerError } from '@better-effect/zf-model';
 import { attempt, isUnsent } from '@better-effect/zf-model';
 import { sharedOf } from '@better-effect/zf-ports';
 import type { IssueTrackerPort, Log, PullLabels, PullRequestPort } from '@better-effect/zf-ports';
-
-export const STAGE_PREFIX = 'stage:';
 
 export type StageKeepWhy = 'same' | 'many-stages';
 export type StageRepair =

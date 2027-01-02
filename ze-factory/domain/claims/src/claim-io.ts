@@ -1,10 +1,12 @@
 import { op, panic, settle } from '@better-effect/kernel';
 import type { Clock, Op, Result } from '@better-effect/kernel';
 import type { Blocker } from '@better-effect/tools-pick';
+import { STAGE_PREFIX } from '@better-effect/tools-pick/model';
 import type {
   ItemSnapshot,
   TrackerComment,
   TrackerError,
+  Tried,
   Independence,
   RetryBudget,
   Skip,
@@ -44,9 +46,7 @@ export interface ClaimPorts {
   readonly createsAfter?: number;
 }
 
-export type Got<A> =
-  | { readonly ok: true; readonly value: A }
-  | { readonly ok: false; readonly error: TrackerError };
+export type Got<A> = Tried<A, TrackerError>;
 
 function gotOf<A>(result: Result<A, TrackerError>): Got<A> {
   switch (result.kind) {
@@ -102,7 +102,7 @@ export function refIsIn(refs: readonly string[], ref: string): boolean {
 }
 
 export function stageLabelOf(state: WorkState): string {
-  return `stage:${state}`;
+  return `${STAGE_PREFIX}${state}`;
 }
 
 export function giveBackRef(ports: ClaimPorts, ref: string): Op<'deleted' | 'gone' | 'failed'> {
