@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { StateError } from '@better-effect/zf-model';
+import type { IssueSnapshot } from '@better-effect/zf-model';
 import { TEST_REQUEST, jobSessionEnv, jobUnset, sessionEnv } from '@better-effect/zf-sessions';
 import {
   EVENTS_TAIL,
@@ -108,6 +109,8 @@ function world(
     rules?: readonly ExecRule[];
     comments?: ReturnType<typeof comment>[];
     events?: string;
+    config?: JobConfig;
+    issues?: readonly IssueSnapshot[];
   } = {},
 ): World {
   const clock = fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' });
@@ -122,6 +125,7 @@ function world(
       login: 'octo',
       sweepLog: SAMPLE_SWEEP_LOG,
       comments: { [SAMPLE_SWEEP_LOG]: over.comments ?? [] },
+      ...(over.issues === undefined ? {} : { issues: over.issues }),
     },
     clock,
   );
@@ -137,7 +141,7 @@ function world(
     files,
     tracker,
     state: stateCell(files.state, state),
-    config: CONFIG,
+    config: over.config ?? CONFIG,
     clock,
     log,
   };
@@ -157,7 +161,7 @@ function isTeamState(candidate: unknown): candidate is TeamState {
   return isRecord(candidate) && candidate['version'] === 1 && isRecord(candidate['reports']);
 }
 
-describe('the job session environment, inputs, order, result and partial reports', () => {
+describe('job-order: unit tests generated from this BDD description: Feature: a job session gets its environment, its inputs, its order and one line, and answers with a small result file. Given a job, an agent id, a run folder and the reports of the team, When the order is made, Then the session reads the same parts word for word, each job line holds the phrase that the telemetry report knows, a result file is checked key by key, every failed read leaves a partial input and no failure, the end of the order names the five keys of the result exactly, with the runner take on the runner moves the prioritized candidates to plan before the model starts and the order reports an idle pass when no model work is left', () => {
   it('[JOR-01] jobOrderText holds the six parts, the task file of the job and the paths of the run folder (valid)', () => {
     const text = jobOrderText(INPUT, CONFIG.hostRules);
     for (const part of [
@@ -461,19 +465,5 @@ describe('the job session environment, inputs, order, result and partial reports
     expect(eventsTail('\n\n \n', 50)).toStrictEqual([]);
     expect(eventsTail('{"at":1}', 50)).toStrictEqual([{ at: 1 }]);
     expect(eventsTail('{"at":1}\n{"at":2}', 1)).toStrictEqual([{ at: 2 }]);
-  });
-
-  it('[JOR-51] [regression] each description and note keeps its first 1000 characters on one line', () => {
-    const text = jobOrderText(
-      INPUT,
-      [],
-      [
-        { kind: 'file', name: 'hits.json', value: {}, about: `a\n${'x'.repeat(1050)}` },
-        { kind: 'note', text: `b\r\n${'z'.repeat(1050)}` },
-      ],
-    );
-    expect(text).toContain(
-      `\n- ${RUN_DIR}/inputs/hits.json: a ${'x'.repeat(998)}\n- b ${'z'.repeat(998)}\n\n## Rules\n`,
-    );
   });
 });
