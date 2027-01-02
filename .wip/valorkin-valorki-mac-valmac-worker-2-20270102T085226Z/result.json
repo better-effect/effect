@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T085226Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Closes the plan gap and answers code review round 1. The plan lists dispatch.ts, semaphore-follow.ts and semaphore-use.ts, adds MSEM-125 to 132 and CSEM-25 to 28 for the three bugs, and names the only edits left: gate.ts, semaphore-use.ts and one guide sentence.",
+  "verification": "Read: the issue, the markers, the code review verdict, the branch diff, and gate.ts on origin/main 79af5149. inputs/plan-base-check.txt exits 1 on the old Base and lists 6 files. Each planned anchor still stands in them on origin/main, and the merged branch passes the frozen mapping and the migration guide specs. inputs/test-report-r1.md, on the branch merged with main (06911d8a) with the edits and the new cases as a patch, has 0 failed in 10 specs. AC 1, a user migrates guarded jobs: semaphore rule spec 334 of 334 and CLI spec 28 of 28. CSEM-25, 27 and 28 compile, and CSEM-26 runs and prints ok 42. AC 2, a user has a use with no rewrite: the refusals in the same two specs pass, MSEM-99 to 101 included. AC 3, a file has a latch or no semaphore: gate rule 254, gate CLI 41, hostile variants 686 and comments 41, and the [regression] cases pass. AC 4: frozen mapping 8, site key guard 8, word separation 50 and migration guide 25 pass. With the source edits only, lint:typecheck exits 0 and changed-lint gives 24 files and 0 findings. Not run: types and lint of the new spec cases, the full suites with these edits, the new cases without the edits, and the full pnpm check. The plan says so.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
