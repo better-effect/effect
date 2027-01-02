@@ -1,3 +1,5 @@
+import { publish } from './records.ts';
+import { learningRecords } from '@better-effect/zf-job-contract';
 import { resumePair, clearPair } from './checkpoint.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -15,7 +17,7 @@ import { digest } from './history.ts';
 import { compareCase, parseTrial, firstDiscovery } from './comparison.ts';
 import type { Source, Trial, Comparison } from './comparison.ts';
 
-interface Data {
+export interface Data {
   readonly tracking: number;
   readonly key: string;
   readonly header: string;
@@ -161,6 +163,13 @@ export function handoff(
     if (!trials || !pass.mayGoOn())
       return { kind: 'done', summary: 'Comparison interrupted before handoff' };
     const { tracking, key, revision, orders } = data;
+    if (trials.length > 0) {
+      const notes = learningRecords(await ctx.use(ports.tracker.comments(tracking)));
+      const links = comparisonLines({ ...data, notes }, ports.comparison);
+      const header = `LEARNING LINKS ${key} ${digest(links)}`;
+      if (links.length > 0 && !(await ctx.use(publish(ports, pass, tracking, [header, ...links]))))
+        return { kind: 'done', summary: 'Evidence interrupted' };
+    }
     return {
       kind: 'ask-model',
       inputs: [
@@ -184,25 +193,22 @@ export function handoff(
   });
 }
 
-export function evidenceLines(
-  data: Data,
-  engine: JobPassPorts['comparison'],
-  report: number,
-): string[] {
-  const final = data.notes.find((n) => n.id === report && n.trusted);
+export function comparisonLines(data: Data, engine: JobPassPorts['comparison']): string[] {
   const start = data.notes.find((n) => n.trusted && n.body.startsWith(`${data.header}\n`));
-  if (engine === undefined || !start || !final) return [];
+  if (engine === undefined || !start) return [];
   const lines = new Set<string>();
-  const proposals = data.notes.filter((n) => n.trusted && n.id > start.id && n.id < report);
+  const proposals = data.notes.filter((n) => n.trusted && n.id > start.id);
   for (const note of proposals) {
     const trial = parseTrial(note.body, data.key);
     if (!trial) continue;
     const edit = { before: trial.before, after: trial.after };
     for (const item of trial.cases) {
       const proof = receipt(data.notes, prefixOf(engine.revision, data, item, edit), item.url);
-      if (proof && proof.id < report && proof.body.includes('\nOutcome: improved\n'))
+      if (proof?.body.includes('\nOutcome: improved\n')) {
+        lines.add(`Proposal: ${note.url} ${digest(note.body)}`);
         lines.add(`Comparison: ${proof.url} ${digest(proof.body)}`);
+      }
     }
   }
-  return [`Report: ${digest(final.body)}`, ...lines];
+  return [...lines];
 }

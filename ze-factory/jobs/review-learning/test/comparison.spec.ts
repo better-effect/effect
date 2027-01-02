@@ -1,6 +1,7 @@
 import { jobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import { sampleIssue, SAMPLE_TIME } from '@better-effect/zf-testkit';
-import { comparisons } from '../src/trials.ts';
+import { settle, sealedWindow } from '../src/settle.ts';
+import { comparisons, handoff } from '../src/trials.ts';
 import { describe, it, expect } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
 import type { InitialOrder, ComparisonPort } from '@better-effect/zf-job-contract';
@@ -217,5 +218,50 @@ describe('comparison receipts', () => {
     await run(true);
     expect(tracker.commentsOf(5).at(-1)?.body).toContain('Outcome: excluded');
     expect(calls).toHaveLength(3);
+  });
+});
+
+describe('comparison links across hosts', () => {
+  async function complete(editTrial: boolean) {
+    const { ports, pass, tracker } = jobPortsKit({
+      job: 'review-learning',
+      issues: [sampleIssue({ number: 5 })],
+    });
+    const { port } = rig(false);
+    const header = `LEARNING WINDOW run ${key}`;
+    const window = sealedWindow([header, 'summary', 'Orders -']).join('\n');
+    await tracker.postComment(5, window)({});
+    await tracker.postComment(5, proposal)({});
+    const notes = tracker.commentsOf(5);
+    const data = {
+      tracking: 5,
+      header,
+      key,
+      revision: 'prompt',
+      orders: [order],
+      sources: [source],
+      notes,
+    };
+    const plan = await handoff(
+      { ...ports, comparison: port },
+      { ...pass, stillHeld: () => async () => Promise.resolve(ok(true)) },
+      data,
+      {},
+    )({});
+    expect(plan).toMatchObject({ value: { kind: 'ask-model' } });
+    if (editTrial)
+      await tracker.editComment(notes[1]?.id ?? 0, proposal.replace('retry', 'handover'))({});
+    await tracker.postComment(5, `LEARNING REPORT ${key}\nEvidence: reviewed`)({});
+    const pending = {
+      notes: tracker.commentsOf(5),
+      ids: new Set([notes[0]?.id ?? 0]),
+      tracking: 5,
+    };
+    await settle(ports, pass, pending)({});
+    return tracker.commentsOf(5).at(-1)?.body;
+  }
+  it('carries forward only comparisons from an unchanged proposal when another host publishes coverage', async () => {
+    expect(await complete(false)).toContain('Comparison: ');
+    expect(await complete(true)).not.toContain('Comparison: ');
   });
 });

@@ -9,15 +9,18 @@ export interface Window {
   readonly pending: boolean;
 }
 interface Started {
+  readonly pendingId: number;
   readonly id: number;
   readonly until: string;
   readonly key: string;
   readonly threads: readonly number[];
   readonly report: number | undefined;
+  readonly awaitingArchives: boolean;
   readonly stamps: readonly string[];
 }
 function marker(c: TrackerComment, revision: string, since: string) {
   const parts = c.body.split(/\r?\n/u);
+  if (parts[1]?.startsWith('Parts ')) return undefined;
   const fields =
     /^LEARNING (COVERAGE|WINDOW) ([a-f0-9]{64}) (\S+) (\S+) ([a-f0-9]{64})(?: report=([1-9]\d*))?$/u.exec(
       parts[0] ?? '',
@@ -30,6 +33,7 @@ function marker(c: TrackerComment, revision: string, since: string) {
     .filter((s) => s.startsWith('Threads '))
     .flatMap((s) => s.slice(8).split(' ').map(Number).filter(Number.isSafeInteger));
   return {
+    awaitingArchives: parts.includes('Recovered orders'),
     stamps: parts
       .filter((line) => line.startsWith('Targets '))
       .flatMap((line) => line.slice(8).split(' ').filter(Boolean)),
@@ -37,6 +41,7 @@ function marker(c: TrackerComment, revision: string, since: string) {
     until,
     key: String(fields[5]),
     id: c.id,
+    pendingId: c.id,
     threads,
     report: fields[6] === undefined ? undefined : Number(fields[6]),
   };
@@ -85,17 +90,39 @@ function keepDiscoveries(body: string, earliest: Map<number, number>): void {
     }
   }
 }
+function rememberOrders(body: string, coveredOrders: Set<string>): void {
+  for (const line of body.split(/\r?\n/u)) {
+    if (!line.startsWith('Orders ')) continue;
+    for (const key of line.slice(7).split(' '))
+      if (/^[a-f0-9]{64}$/u.test(key)) coveredOrders.add(key);
+  }
+}
+function pendingStart(
+  notes: readonly TrackerComment[],
+  previous: Started | undefined,
+  current: Started,
+  body: string,
+): Started {
+  if (!previous || notes.find((n) => n.id === previous.id)?.body !== body) return current;
+  if (notes.some((n) => n.id > current.id && receipt(n, current.key)))
+    return { ...previous, pendingId: current.id };
+  return previous;
+}
 export function windowOf(
   comments: readonly TrackerComment[],
   revision: string,
   start: string,
   now: number,
 ): Window & {
+  readonly pendingIds: ReadonlySet<number>;
+  readonly coveredOrders: ReadonlySet<string>;
+  readonly awaitingArchives: boolean;
   readonly earliest: ReadonlyMap<number, number>;
   readonly frozen: readonly string[] | undefined;
   readonly targets: ReadonlyMap<number, string>;
   readonly reports: ReadonlyMap<string, number>;
 } {
+  const coveredOrders = new Set<string>();
   const earliest = new Map<number, number>();
   const targets = new Map<number, string>();
   const reports = new Map<string, number>();
@@ -107,9 +134,10 @@ export function windowOf(
     if (!fields) continue;
     if (fields.kind === 'WINDOW') {
       keepDiscoveries(c.body, earliest);
-      pending.set(fields.key, fields);
+      pending.set(fields.key, pendingStart(comments, pending.get(fields.key), fields, c.body));
       for (const n of fields.threads) threads.add(n);
     } else if (confirmed(comments, pending.get(fields.key), fields)) {
+      rememberOrders(c.body, coveredOrders);
       remember(targets, pending.get(fields.key));
       if (fields.report !== undefined) reports.set(fields.key, fields.report);
       since = fields.until;
@@ -119,12 +147,21 @@ export function windowOf(
   }
   return {
     since,
-    until: pending.values().next().value?.until ?? isoOf(Math.floor(now / 1000) * 1000),
     threads,
     earliest,
+    coveredOrders,
+    pendingIds: new Set([...pending.values()].map((v) => v.pendingId)),
     targets,
-    frozen: [...pending.values()].at(-1)?.stamps,
     reports,
+    ...pendingState(pending, now),
+  };
+}
+function pendingState(pending: ReadonlyMap<string, Started>, now: number) {
+  const latest = [...pending.values()].at(-1);
+  return {
+    until: latest?.until ?? isoOf(Math.floor(now / 1000) * 1000),
+    awaitingArchives: latest?.awaitingArchives === true,
+    frozen: latest?.stamps,
     pending: pending.size > 0,
   };
 }

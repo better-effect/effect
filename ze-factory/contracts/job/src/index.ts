@@ -37,3 +37,4 @@ export {
 } from './learning.ts';
 export type { Settings as LearningSettings } from './learning.ts';
 export type { ComparisonPort, WordingChange } from './comparison.ts';
+export { learningRecord, learningRecords } from './learning-records.ts';
