@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270102T072427Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Dispute accepted: FM-08 now pins 65a8dd2d..., the hash of merged main with the semaphore rows. It fails until GREEN adds the rows, like the other owed RED cases. Handed to red review.",
+  "verification": "AC1: a user migrates guarded jobs; expected semaphore(n) and one using block per call; evidence: MSEM/CSEM accepted cases, unchanged since round 2. AC2: a use that cannot be followed; expected unchanged code and one manualSemaphore; evidence: MSEM/CSEM refusal cases, unchanged. AC3: no Effect semaphore; expected no change; evidence: MSEM-01-14, MSEM-77, CSEM-05, unchanged. AC4: mapping checks agree with code; expected FM-08 pins main plus semaphore rows; evidence: test-report-r1.md shows FM-08 received 65a8dd2d... on 2b54c350 with the temporary rows; test-report-r2.md shows the same rows on 93bf0b8 pass 8 of 8 with the plan's 678884 pin. The temporary rows were removed before the commit. The full check is not shown. Counts of the other failing cases come from round 2.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "dispute-accepted", "bodyFile": "bodies/accepted.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "dispute-accept" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+        "missing": "How to measure a baseline when the merge of main is not pushed: the scratch worktree cannot hold it, so temporary source edits in the run's worktree were used and then removed."
+      }
+    ]
+  }
+}
