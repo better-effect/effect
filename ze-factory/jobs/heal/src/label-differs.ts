@@ -57,10 +57,10 @@ function localNotes(snapshot: ItemSnapshot) {
   };
 }
 function lastChange(snapshot: ItemSnapshot) {
-  const reviews = (snapshot.pull?.reviews ?? []).map((r) => ({
-    ...r,
-    createdAt: r.submittedAt,
-    updatedAt: r.submittedAt,
+  const reviews = (snapshot.pull?.reviews ?? []).map(({ submittedAt: at, ...review }) => ({
+    ...review,
+    createdAt: at,
+    updatedAt: at,
   }));
   const pullComments = [...snapshot.pullComments, ...reviews];
   const markers = itemMarkersOf({ issueComments: snapshot.issueComments, pullComments });
