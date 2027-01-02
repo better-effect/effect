@@ -58,6 +58,7 @@ const MOVED: readonly string[] = [
   'MAPPING_HASH',
   'MESSAGE_KEYS',
   'MESSAGE_KEY_WINS',
+  'NAME_LENGTH_RULE',
   'KNOWN_NAMES',
   'callSpecOf',
 ];
