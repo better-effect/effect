@@ -10,9 +10,10 @@ import {
   JSON_SCHEMA_TARGETS,
   STRICTER_DOCUMENTS,
   TO_JSON_SCHEMA_VERSION,
-  readReport,
 } from './support/json-schema-cases.ts';
-import type { Family, Report, ReportRow, Target } from './support/json-schema-cases.ts';
+import type { Family, Target } from './support/json-schema-cases.ts';
+import { readReport } from './support/json-schema-report.ts';
+import type { Report, ReportRow } from './support/json-schema-report.ts';
 import { JSON_SCHEMA_FIXTURE_SOURCE } from './airlocks/json-schema-families-source.ts';
 
 const SCHEMA_DIR = join(import.meta.dirname, '..');

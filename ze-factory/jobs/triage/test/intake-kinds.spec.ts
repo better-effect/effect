@@ -441,4 +441,26 @@ describe('intake kinds: the pass sets the kind label that the text of an issue a
       moved,
     ]);
   });
+
+  it('[KLA-19] [regression] a missing batch member gets an individual check and the complete event cleanup', async () => {
+    const found = rig([eventOf(9, IN_PLAN, CHECK)]);
+    const asked: (readonly number[])[] = [];
+    const heldItems: NonNullable<KindPorts['tracker']['heldItems']> = (numbers) =>
+      op('test-missing-event')(async () => {
+        asked.push(numbers);
+        return Promise.resolve(new Map<number, HeldItem>());
+      });
+    const tracker = { ...found.tracker, heldItems };
+    await value(setKinds({ tracker, log: found.log }, found.input({ batch: 2 })));
+    expect(asked).toStrictEqual([[9]]);
+    expect(found.tracker.calls.map((call) => [call.method, ...call.args])).toStrictEqual([
+      ['issue', 9],
+      ['comments', 9],
+      ['addLabel', 9, 'kind:tracking'],
+      ['removeLabel', 9, 'wait:owner'],
+      ['removeLabel', 9, 'stage:plan'],
+      ['issue', 9],
+    ]);
+    expect(found.tracker.labelsOf(9)).toStrictEqual(['priority:P2', 'kind:tracking']);
+  });
 });

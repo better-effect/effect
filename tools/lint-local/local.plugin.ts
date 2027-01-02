@@ -7,6 +7,7 @@ import { noGuardCopy } from './no-guard-copy.ts';
 import { noLiteralExpect } from './no-literal-expect.ts';
 import { noLoopOnlyExpect } from './no-loop-only-expect.ts';
 import { noModuleState } from './no-module-state.ts';
+import { noOverloadCallbackCopy } from './no-overload-callback-copy.ts';
 import { noPassThroughModule } from './no-pass-through-module.ts';
 import { noRawGitEnv } from './no-raw-git-env.ts';
 import { noReflectGet } from './no-reflect-get.ts';
@@ -23,6 +24,7 @@ export default eslintCompatPlugin({
     'no-literal-expect': noLiteralExpect,
     'no-loop-only-expect': noLoopOnlyExpect,
     'no-module-state': noModuleState,
+    'no-overload-callback-copy': noOverloadCallbackCopy,
     'no-pass-through-module': noPassThroughModule,
     'no-raw-git-env': noRawGitEnv,
     'no-reflect-get': noReflectGet,

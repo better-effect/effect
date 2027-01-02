@@ -3,11 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import { STOP_CAUSE } from '@better-effect/zf-model';
 import type { SlotRecord, StopKind } from '@better-effect/zf-model';
 import { RELEASE_BUDGET_MS, RELEASE_REPEAT_MS } from './stop-policy.ts';
+import { slotOf } from '@better-effect/zf-state';
 import type { StopPorts } from './stop-ports.ts';
 import type { LiveClaim } from './steps.ts';
 
 export function isReleased(ports: StopPorts, slot: string): boolean {
-  const current = ports.state.get().slots.find((each) => each.slot === slot);
+  const current = slotOf(ports.state.get(), slot);
   return current?.run === null || current?.run === undefined || current.run.finish.released;
 }
 
@@ -54,7 +55,7 @@ export function releaseWithin(
       if (ports.clock.now() - started >= RELEASE_BUDGET_MS) break;
       await ports.clock.sleep(RELEASE_REPEAT_MS, { signal: ctx.signal });
     }
-    const current = ports.state.get().slots.find((each) => each.slot === slot.slot);
+    const current = slotOf(ports.state.get(), slot.slot);
     const claim = liveClaimOf(current ?? slot);
     ports.log.event({
       slot: slot.slot,

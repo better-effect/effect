@@ -1,20 +1,8 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { err, ok, settleSync } from '@better-effect/core';
-import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
-import { main, toolRunOf } from '../src/staged-checks.ts';
-import type { TextRun, ToolRun, Tools } from '../src/staged-checks.ts';
-import { isFormattable, isLintTarget, partition, splitNul } from '../src/staged-files.ts';
+import { main } from '../src/staged-checks.ts';
 import {
   commitAll,
   fixtureGit,
@@ -23,6 +11,18 @@ import {
 } from '@better-effect/tools-test-support/isolated-git';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
+import {
+  everyTool,
+  fakeTools,
+  indexEntries,
+  indexText,
+  SETTINGS,
+  sorted,
+  stage,
+  startMerge,
+  worktreeText,
+} from './staged-checks-fixture.ts';
+import type { Behaviour, Calls, Fixture, MissingTool } from './staged-checks-fixture.ts';
 
 const GIT_TIMEOUT_MS = 240_000;
 const EXIT_CLEAN = 0;
@@ -40,31 +40,7 @@ const SELECTIONS: readonly string[] = Object.freeze(
 const MESSY = 'export const value = 1;   \n\n\n';
 const NEAT = 'export const value = 1;\n';
 const SOURCE = 'packages/a/src/a.ts';
-const LINT_SCOPE: Readonly<RegExp> = /^packages\/[^/]+\/.+\.ts$/s;
-const SETTINGS = { lintScope: LINT_SCOPE, binFolder: 'node_modules/.bin' };
 const temporary: string[] = [];
-
-type MissingTool = 'format' | 'formatText' | 'oxlint' | 'eslint';
-
-interface Behaviour {
-  readonly oxlint?: number;
-  readonly eslint?: number;
-  readonly missing?: MissingTool;
-}
-
-interface Calls {
-  readonly format: string[][];
-  readonly formatText: { readonly file: string; readonly text: string }[];
-  readonly oxlint: string[][];
-  readonly eslint: string[][];
-  readonly linted: string[];
-}
-
-interface Fixture {
-  readonly folder: string;
-  readonly root: string;
-  readonly environment: GitEnvironment;
-}
 
 interface Outcome {
   readonly status: number;
@@ -78,60 +54,6 @@ afterAll(() => {
   for (const folder of temporary) rmSync(folder, { recursive: true, force: true });
 });
 
-function formatted(text: string): string {
-  return `${text.replaceAll(/[ \t]+$/gm, '').replace(/\n+$/, '')}\n`;
-}
-
-function done(status: number): ToolRun {
-  return { kind: 'done', status };
-}
-
-function fakeTools(
-  root: string,
-  behaviour: Behaviour = {},
-): { readonly tools: Tools; readonly calls: Calls } {
-  const calls: Calls = {
-    format: [],
-    formatText: [],
-    oxlint: [],
-    eslint: [],
-    linted: [],
-  };
-  const read = (files: readonly string[]): void => {
-    for (const file of files) {
-      const target = path.join(root, file);
-      if (existsSync(target)) calls.linted.push(readFileSync(target, 'utf8'));
-    }
-  };
-  const absent = { kind: 'missing', detail: 'spawn ENOENT' } as const;
-  const tools: Tools = {
-    format: async (files) => {
-      calls.format.push([...files]);
-      for (const file of files) {
-        const target = path.join(root, file);
-        if (existsSync(target)) writeFileSync(target, formatted(readFileSync(target, 'utf8')));
-      }
-      return Promise.resolve(behaviour.missing === 'format' ? absent : done(0));
-    },
-    formatText: async (file, text): Promise<TextRun> => {
-      calls.formatText.push({ file, text });
-      if (behaviour.missing === 'formatText') return Promise.resolve(absent);
-      return Promise.resolve({ kind: 'text', text: formatted(text) });
-    },
-    oxlint: async (files) => {
-      calls.oxlint.push([...files]);
-      read(files);
-      return Promise.resolve(behaviour.missing === 'oxlint' ? absent : done(behaviour.oxlint ?? 0));
-    },
-    eslint: async (files) => {
-      calls.eslint.push([...files]);
-      read(files);
-      return Promise.resolve(behaviour.missing === 'eslint' ? absent : done(behaviour.eslint ?? 0));
-    },
-  };
-  return { tools, calls };
-}
-
 function repository(): Fixture {
   const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'staged-checks-')));
   temporary.push(folder);
@@ -141,23 +63,6 @@ function repository(): Fixture {
   fixtureGit(root, ['init', '--quiet'], environment);
   commitAll(root, { 'README.txt': 'base\n' }, environment);
   return { folder, root, environment };
-}
-
-function stage({ root, environment }: Fixture, files: Readonly<Record<string, string>>): void {
-  writeTree(root, files);
-  fixtureGit(root, ['add', '--', ...Object.keys(files)], environment);
-}
-
-function indexText({ root, environment }: Fixture, file: string): string {
-  return fixtureGit(root, ['show', `:${file}`], environment);
-}
-
-function indexEntries({ root, environment }: Fixture): string {
-  return fixtureGit(root, ['ls-files', '--stage', '-z'], environment);
-}
-
-function worktreeText({ root }: Fixture, file: string): string {
-  return readFileSync(path.join(root, file), 'utf8');
 }
 
 async function hook(
@@ -170,39 +75,12 @@ async function hook(
   return { status, calls, stderr: capture.errors.join('\n') };
 }
 
-function startMerge(
-  fixture: Fixture,
-  mainSide: Readonly<Record<string, string>>,
-  branchSide: Readonly<Record<string, string>>,
-): void {
-  const { root, environment } = fixture;
-  const home = fixtureGit(root, ['rev-parse', '--abbrev-ref', 'HEAD'], environment).trim();
-  fixtureGit(root, ['switch', '--quiet', '--create', 'main-side'], environment);
-  commitAll(root, mainSide, environment);
-  fixtureGit(root, ['switch', '--quiet', home], environment);
-  commitAll(root, branchSide, environment);
-  fixtureGit(root, ['merge', '--no-commit', '--no-ff', 'main-side'], environment);
-}
-
-function everyTool(calls: Calls): readonly (readonly string[])[] {
-  return [
-    ...calls.format,
-    ...calls.formatText.map((call) => [call.file]),
-    ...calls.oxlint,
-    ...calls.eslint,
-  ];
-}
-
 function gitCommands(trace: string): readonly string[] {
   return trace
     .split('\n')
     .filter((line) => line.includes(TRACED_GIT))
     .map((line) => line.slice(line.indexOf(TRACED_GIT) + TRACED_GIT.length))
     .toSorted();
-}
-
-function sorted(lists: readonly (readonly string[])[]): readonly string[] {
-  return lists.flat().toSorted();
 }
 
 describe('[staged-checks] the pre-commit hook on the staged files', () => {
@@ -501,72 +379,4 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
     },
     GIT_TIMEOUT_MS,
   );
-});
-
-describe('[staged-files] selection of the staged files', () => {
-  it('[SC-15] splitting a NUL separated list drops the empty tail and keeps newlines in names', () => {
-    expect(splitNul('a.ts\0b c.ts\0new\nline.ts\0')).toEqual(['a.ts', 'b c.ts', 'new\nline.ts']);
-    expect(splitNul('')).toEqual([]);
-    expect(splitNul('only.ts')).toEqual(['only.ts']);
-  });
-
-  it('[SC-16] a lint scope accepts the files it matches and rejects the rest', () => {
-    const accepted = ['packages/core/src/a.ts', 'packages/core/test/nested/a.spec.ts'];
-    const rejected = [
-      'packages/core/README.md',
-      'packages/core/src/a.js',
-      'docs/example.ts',
-      'src/a.ts',
-    ];
-    expect(accepted.filter((file) => !isLintTarget(file, LINT_SCOPE))).toEqual([]);
-    expect(rejected.filter((file) => isLintTarget(file, LINT_SCOPE))).toEqual([]);
-  });
-
-  it('[SC-17] the partition puts a file that differs from the index into the partly staged set', () => {
-    expect(partition(['a.ts', 'b.ts', 'c.ts'], ['b.ts', 'z.ts'])).toEqual({
-      whole: ['a.ts', 'c.ts'],
-      partial: ['b.ts'],
-    });
-    expect(partition([], ['z.ts'])).toEqual({ whole: [], partial: [] });
-    expect(partition(['a.ts'], [])).toEqual({ whole: ['a.ts'], partial: [] });
-  });
-
-  it('[SC-18] the formatter accepts source, data and text extensions and rejects binary and unknown files', () => {
-    const accepted = ['a.ts', 'a.mts', 'a.cts', 'a.js', 'a.mjs', 'a.cjs', 'a.jsx', 'a.tsx'].concat([
-      'a.json',
-      'a.jsonc',
-      'a.md',
-      'a.yaml',
-      'a.yml',
-      'a.toml',
-    ]);
-    const rejected = ['logo.png', 'notes.txt', 'pnpm-lock.lock', 'Makefile', 'archive.tar.gz'];
-    expect(accepted.filter((file) => !isFormattable(file))).toEqual([]);
-    expect(rejected.filter((file) => isFormattable(file))).toEqual([]);
-  });
-});
-
-describe('[staged-checks] a tool run keeps a defect and an abort apart from a missing tool', () => {
-  it('[ACL-30] a finished run is done and a failure is a missing tool with its message', () => {
-    expect(toolRunOf(ok(3))).toEqual({ kind: 'done', status: 3 });
-    expect(toolRunOf(err(new ScriptIoError({ message: 'spawn ENOENT' })))).toEqual({
-      kind: 'missing',
-      detail: 'spawn ENOENT',
-    });
-  });
-
-  it('[ACL-31] a defect is rethrown as the same object, not reported as a missing tool', () => {
-    const defects: readonly unknown[] = [new RangeError('boom'), 'plain text', undefined];
-    for (const defect of defects) {
-      const settled = settleSync(() => toolRunOf({ kind: 'defect', defect }));
-      expect(settled).toEqual({ kind: 'defect', defect });
-    }
-  });
-
-  it('[ACL-32] an abort reason is rethrown as the same object, not reported as a missing tool', () => {
-    const reason = new Error('stopped');
-    const settled = settleSync(() => toolRunOf({ kind: 'aborted', reason }));
-    expect(settled.kind).toBe('defect');
-    expect(settled.kind === 'defect' && settled.defect).toBe(reason);
-  });
 });

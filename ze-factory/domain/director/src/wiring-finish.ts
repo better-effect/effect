@@ -31,15 +31,10 @@ import {
 } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
-import {
-  privateDirOf,
-  recordOf,
-  requestContextOf,
-  runFilesFor,
-  telemetryOf,
-} from './wiring-deps.ts';
+import { privateDirOf, requestContextOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
 import { keptFor } from './kept.ts';
 import { tuningOf } from './wiring-tuning.ts';
+import { slotOf } from '@better-effect/zf-state';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
 
@@ -93,7 +88,7 @@ export function orderOfRun(
 function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
   return (input) =>
     op<{ errors: StateError }>('wiring-gate-follow-up')(async (ctx) => {
-      const run = recordOf(c, input.slot)?.run;
+      const run = slotOf(c.cell.get(), input.slot)?.run;
       const order =
         run === null || run === undefined ? undefined : await ctx.use(orderOfRun(c, run));
       if (run === null || run === undefined || order === undefined) {
@@ -210,7 +205,7 @@ export function finishDepsOf(
     mergedTree: ({ slot, path: tree, head }) =>
       mergedTreePrepared(requestContextOf(c, slot, { aborted: false }), {
         path: tree,
-        runDir: recordOf(c, slot)?.run?.runDir ?? '',
+        runDir: slotOf(c.cell.get(), slot)?.run?.runDir ?? '',
         head,
       }),
     gating: gatingOf(c),

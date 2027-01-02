@@ -91,6 +91,13 @@ describe('event checks: unit tests generated from this BDD description: Given th
     }
   });
 
+  it('distinguishes a commit status from both workflow and job runs', () => {
+    const ci = { ...run('CI', 'success', null), source: 'status' as const };
+    const job = { ...ci, name: 'Verdict' };
+    expect(happens(finished, pull(ci))).toBe(false);
+    expect(happens(passed, pull(job))).toBe(false);
+  });
+
   it('[CFV-08] no CI check, a pending one, one ended and one pending, and only cancelled did not happen (invalid)', () => {
     const cases = [
       pull(),

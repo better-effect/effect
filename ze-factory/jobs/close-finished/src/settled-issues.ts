@@ -32,13 +32,16 @@ const AUTHOR_KEYS: readonly string[] = Object.freeze([
   'tests-ready',
   'implementation-ready',
 ]);
-const WORK: Readonly<RegExp> = Object.freeze(
-  /^(?:### `?[\w.@-]*[\w@-][./][\w./@-]+|- (?:\*\*)?What\b)/mu,
-);
 const SHORT_FORM: Readonly<RegExp> = Object.freeze(/^not needed:/imu);
 const LONG_FORM: Readonly<RegExp> = Object.freeze(
-  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed\b(?!\s+(?:yet|for|until|if|unless|when|before)\b)/imu,
+  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed\b(?!(?:\s+any\s?more\b)?[ \t*_`~,;:()–—-]*\n?[ \t*_`~]*(?:until|when|yet|if|unless|before|for)(?![\p{L}\p{N}]))/imu,
 );
+const WORK_LINE: Readonly<RegExp> = Object.freeze(
+  /^ {0,3}(?:[-*+] (?:\*\*)?What\b|#{3,6}[ \t].*(?:[`/]|\w\.\w))/iu,
+);
+
+const hasWork = (text: string): boolean =>
+  text.split(/\r?\n/u).some((line) => WORK_LINE.test(line));
 
 export interface SettledItem {
   readonly number: number;
@@ -79,7 +82,7 @@ function closeOf(
   { url, createdAt }: Pick<ItemMarker, 'url' | 'createdAt'>,
 ): SettledClose | undefined {
   if (author?.key === 'verified') return { word: 'Verified', reason: 'completed', url, createdAt };
-  if (author?.key !== 'plan-ready' || WORK.test(body)) return undefined;
+  if (author?.key !== 'plan-ready' || hasWork(body) || hasWork(author.body)) return undefined;
   return isNotNeeded(body) || concludes(clearLinesOf(author.body).join('\n'), LONG_FORM)
     ? { word: 'Not needed', reason: 'not planned', url, createdAt }
     : undefined;

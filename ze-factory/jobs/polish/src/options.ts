@@ -20,10 +20,10 @@ export const DEFAULT_OPTIONS: PolishOptions = Object.freeze({
 const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 1;
 
 export function optionProblems(value: JSONValue): readonly string[] {
-  if (!isRecord(value)) return ['jobOptions.polish needs an object'];
+  if (!isRecord(value)) return ['<block> must be an object'];
   return Object.entries(value).flatMap(([key, given]) => {
-    if (!Object.hasOwn(DEFAULT_OPTIONS, key)) return [`jobOptions.polish has no key ${key}`];
-    return isCount(given) ? [] : [`jobOptions.polish.${key} needs a whole number from 1 up`];
+    if (!Object.hasOwn(DEFAULT_OPTIONS, key)) return [`${key} is an unknown key`];
+    return isCount(given) ? [] : [`${key} needs a whole number from 1 up`];
   });
 }
 

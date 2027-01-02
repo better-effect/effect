@@ -3,6 +3,7 @@ import { isNumber, isString } from '@better-effect/kernel/guards';
 import { startedAtOf } from '@better-effect/zf-model';
 import type { RawAttributes } from '@better-effect/zf-model';
 import type { Log, LogEvent, Tracing } from '@better-effect/zf-ports';
+import { slotOf } from '@better-effect/zf-state';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
 const SLOT_TASK = 'slot-task';
@@ -27,7 +28,7 @@ export function tracedSlot<A, E>(
   if (runID === undefined) {
     return tracing.root({ name: SLOT_TASK, attributes: () => ({ slot: key }) }, work);
   }
-  const run = context.cell.get().slots.find((record) => record.slot === key)?.run;
+  const run = slotOf(context.cell.get(), key)?.run;
   const attributes = { slot: key, 'run.id': runID, issue: run?.issue, state: run?.state };
   return tracing.run({ runID, name: SLOT_TASK, attributes }, work);
 }
