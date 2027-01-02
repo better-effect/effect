@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T032519Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan of #5812: migrate-services rewrites Config.schema(schema).parse(provider) to config(schema, source) when every path and string value is proven, and gives each other provider one report. The full test runs added bare-calls.ts (BMU-30) and mapping-table-repo.spec.ts (KNC-01) to the file list. No patch holds the rewrite, so no test ran on a working implementation.",
+  "verification": "The plan has a user scenario and a table with scenario, expected result and evidence for each criterion. Reports read: RED alone (test-report-r2-4.md): rule spec 76 of 112 failed, CLI spec 7 of 12, deps, mapping-frozen, site-keys and site-key-guard 1 each. Each printed error is an assertion; the rule log prints 50 of its 76. With the data rows (test-report-r2-6.md): rule spec 76 of 112 and CLI spec 8 of 12 failed because no rewrite exists, render-export-migration 1 of 24 on a stale page, the other seven specs passed. Backbone: lint:typecheck, lint:lint and cli:typecheck exit 0. tools:changed-lint: 18 files, 0 findings; it did not hold four files that the plan names. Full targets with the data rows: lint:test 1 of 18975 failed (BMU-30), cli:test 1 of 3208 (SSE-03, a 5000 ms timeout in a spec that the change does not touch, not run again), tools-repo-checks:test 4 failed (QGTB-01, RP-06, RP-08 stale generated files, KNC-01), tools:test-docs 4 failed (DP-15, DP-26, MG-03, MG-16 stale generated files). The plan lists a file for each of these except SSE-03. Not run: a working implementation, the edits for BMU-30 and KNC-01, tools:test-quality-gates. plan-base-check.txt exits 1 because the old body has no Base line; the new body has it. #6058 has its answer finite-paths and is still an open blocker in the tracker; the plan needs no merge of it.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}

@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-2 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-2@20270102T032519Z outcome=handed-off off-path=0 tokens=8974871 tokens-in=662677 tokens-cached=8133623 tokens-out=178571 cost=8.4786 price=2026-12-24 usage=reported issue=5812 stage=plan round=1 harness=claude stage-since=unknown claimed=2027-01-02T03:25:24Z ended=2027-01-02T03:55:04Z agent-s=1153 gates-s=0 heavy-wait-s=12 class=none gate=none
+read: repository/knowledge/planning.md common-knowledge/planning/plan-sections.md common-knowledge/pipeline/5w1h.md repository/knowledge/migration.md repository/knowledge/stubs.md common-knowledge/questions/follow-up-work.md
+steps: claim-an-item:55,in-plan:1725
+self-check: no worktree
+summary: Plan of #5812: migrate-services rewrites Config.schema(schema).parse(provider) to config(schema, source) when every path and string value is proven, and gives each other provider one report. The full test runs added bare-calls.ts (BMU-30) and mapping-table-repo.spec.ts (KNC-01) to the file list. No patch holds the rewrite, so no test ran on a working implementation.
