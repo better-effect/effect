@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T033836Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved in round 1 with no critical finding and no follow-up. 14 cases: 12 fail on the bug of main, 2 pass as [regression]. packages/tools/repo-checks/tsconfig.spec.json conflicts with main; it is not a frozen path, so the verdict names it for GREEN.",
+  "verification": "Reproduce: run packages/tools/repo-checks/test/doc-page-link-label.spec.ts at 5a49873050aa019a6cdd5f9268cb703ad5e25a38. Expected 'Gives the sum (`add`) back.', actual 'Gives {@link addthe sum} back.'. Before the fix: inputs/test-report.md shows 14 tests, 12 failed, each an AssertionError whose actual value is the output of the code of main; the 2 [DLK-07] [regression] cases pass. After the fix: inputs/plan-proof.md shows the proof patch of the plan at 66ed3daad11e5220ca630ac9d477889b745896aa with 14 tests and 0 failed, and the 8 existing specs with 0 failed. I compared the spec of inputs/plan-proof.patch with inputs/red-commit.patch: same inputs and same expected lines. I read both changed files, the issue, its body history and the gate logs. Not run: the spec on the branch merged with main, because packages/tools/repo-checks/tsconfig.spec.json conflicts. That path matches no FROZEN_PATTERNS entry in tools/scripts/frozen-diff.ts, so the verdict names it for GREEN.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
