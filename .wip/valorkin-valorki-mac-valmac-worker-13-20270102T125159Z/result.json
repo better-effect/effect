@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T125159Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan for the adopted PR #6015, now on base 81a0382b89. The blocks of the two files that #6056 changed are updated, and the plan says that GREEN applies the change of the PR on top of main and never copies an old file. RED starts again with main plus stubs, as DL-582 did. GREEN restores the code and repairs findings.ts. Not measured: typecheck of the last backbone form and of the RED specs, and the full zf-cli test target.",
+  "verification": "Gate plan-base: I read jobs.md and claims/src/index.ts at 81a0382b89 and at the old base. #6056 changed the heal section of jobs.md and the stage-history export line; no planned edit touches them. Base is set to 81a0382b89; the new ids are free there. Representative run, by the director, of the RED specs on main 0337f63832 with stubs: 28 new cases and PKP-02 fail on an assertion or NotImplemented, FLG-06, TLC-03 and TLC-09 pass, no load error. Existing users, tests on the branch merged with that older main, 0 failed: zf-process-rules 214, zf-work-order 798, zf-effects 685, zf-claims 738, tools-pick 282, zf-job-triage 148, zf-job-pr-care 94, tools-repo-checks 1218, zf-director 2146, zf-factory-board 324, zf-tracker-github 478, zf-ports 34, zf-model 231, zf-testkit 136. changed-lint: 88 files, 0 findings. Defect: FNR-08 and RVF-04 fail on the PR and pass with the repair. red-scope on the PR head: exit 1, 167 stub findings, 16 files out of scope. Backbone typecheck of zf-cli on 81a0382b89: its 49 dependencies pass, zf-cli has one error, a missing config row for DirectorConfig.labelsFile, which the plan leaves to GREEN. NOT run: the typecheck of this last form and of the RED specs; the RED run of the cases marked 'not run'; any test again on 81a0382b89. The full zf-cli test target has no result: stopped after 600 s; nine of its specs pass alone. The size, about 1,550 added lines, is an estimate.",
+  "effects": [
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/routes/in-red.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/common-knowledge/commands/red-scope-check.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/responsibilities/red/commit-the-tests.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/responsibilities/red/write-the-backbone.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+      "ai-sdlc/responsibilities/red/open-the-draft-pr.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+        "missing": "how the red-scope check passes for an adopted PR whose implementation commits stand before the first test commit"
+      }
+    ]
+  }
+}
