@@ -9,6 +9,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import { pickFieldsOf, sameWorkerID } from '@better-effect/tools-pick';
+import { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
 import { WORK_STATE_NAMES, sameSha } from '@better-effect/zf-model';
 import { checksOfState, checkStateOf } from './snapshot.ts';
 import {
@@ -78,8 +79,6 @@ export function routeInputOf(context: RouteContext, facts: RouteFacts): RouteInp
   };
 }
 
-export const WAIT_LABEL = 'wait:owner';
-export const STAGE_PREFIX = 'stage:';
 export const VERDICT_CHECK = 'review/verdict';
 export const RUNNING_EXCLUDED: readonly string[] = Object.freeze(['Verdict', 'CI', VERDICT_CHECK]);
 export const FAILED_EXCLUDED: readonly string[] = Object.freeze(['Verdict', 'CI', VERDICT_CHECK]);
