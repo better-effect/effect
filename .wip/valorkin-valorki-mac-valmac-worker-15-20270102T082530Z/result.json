@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270102T082530Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Hands the existing implementation for #5378 to code review with no new code commit. The push adds the merge of main facc561c.",
+  "verification": "inputs/test-report-r1.md on facc561c: code-jobs.spec.ts 9 tests, 0 failed; team-slot.spec.ts 4 tests, 0 failed. Before the fix, from the red review verdict in inputs/pr-comments.json: with the three source files set back to main, 3 of 9 and 1 of 4 failed; it gives the reproduction, expected and actual behavior. I read jobs-to-start.ts, choose-jobs.ts and the changed part of cost.ts; a search of ze-factory *.ts found no remaining vendorClash. No full suite run by me.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
