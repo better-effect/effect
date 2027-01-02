@@ -2,7 +2,7 @@ import { timeout } from '@better-effect/core';
 import { asResult, causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson, readText } from '@better-effect/tools-io';
+import { parseJson, readText, recordOfJSON } from '@better-effect/tools-io';
 import { ExecError } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
@@ -73,8 +73,7 @@ function refusalText(answer: HTTPAnswer): string {
 
 function graphErrors(request: GhRequest, text: string): readonly string[] {
   if (request.body === undefined || request.write === true) return [];
-  const parsed = parseJson(text);
-  const errors = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['errors'] : [];
+  const errors = recordOfJSON(text)?.['errors'];
   return isArray(errors) ? errors.map((error) => messageIn(error) ?? 'unknown error') : [];
 }
 

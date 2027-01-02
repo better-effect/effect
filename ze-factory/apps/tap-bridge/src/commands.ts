@@ -1,88 +1,46 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { execPath, pid } from 'node:process';
+import { pid } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
-import { CLAUDE_BINARY, claudeRemoteCommand } from '@better-effect/zf-harness-claude';
-import { makeDirectory, parseJson } from '@better-effect/tools-io';
+import { parseJson } from '@better-effect/tools-io';
 import { trustFromFile } from '@better-effect/tools-pick';
 import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
 import { CORE_LABELS, instanceIDOf } from '@better-effect/zf-model';
-import type { Environment } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST } from '@better-effect/zf-registry';
 import type { HostTerminal } from '@better-effect/zf-session-host-contract';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
-import { launchLine, shellKindOf } from '@better-effect/zf-sessions';
 import { runBridge } from './bridge.ts';
 import type { Bell } from './airlocks/files.ts';
 import type { Feed } from './bridge.ts';
-import { chatClient } from './chat-client.ts';
 import { deskTerminalPort } from './desk.ts';
 import { feedsOf, inTurn, lateFeeds, roomsOf } from './feeds.ts';
 import type { Feeds } from './feeds.ts';
 import type { RosterRow } from './model/feeds.ts';
-import {
-  DECISION_LABELS,
-  FILES,
-  GH_TIMEOUT_MS,
-  EVENTS_PAGE,
-  QUESTION_LABELS,
-  READ_TOOLS,
-  READY_WAIT_MS,
-  RESUME_PROMPT,
-  SECOND_MS,
-  CLOSE_STEP_MS,
-  CLOSE_TRIES,
-  START_SESSION,
-  TERMINAL_NAME,
-  TOOL_SERVER,
-  TRUST_TRIES,
-  TRUST_WAIT_MS,
-  WHERE_LABEL,
-  WRITE_TOOLS,
-} from './config.ts';
+import { FILES, EVENTS_PAGE, RESUME_PROMPT, SECOND_MS, TERMINAL_NAME } from './config.ts';
 import { channelPlan } from './model/channels.ts';
 import { stepOf } from './model/guide.ts';
-import { isOwner, localConfigOf } from './model/local-config.ts';
+import { localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
-import { spoolName } from './model/hook.ts';
 import { optionsOf } from './model/options.ts';
 import type { BridgeOptions } from './model/options.ts';
-import {
-  allowedTools,
-  firstPromptOf,
-  hookSettingsOf,
-  isSession,
-  isToken,
-  mcpConfigOf,
-  startScript,
-  summaryOf,
-  trustKeys,
-} from './model/session-files.ts';
+import { firstPromptOf } from './model/session-files.ts';
 import { done, EMPTY_STATE, failed } from './model/types.ts';
-import type { BridgeState, ChatLists, ChatPort, Outcome } from './model/types.ts';
+import type { BridgeState, Outcome } from './model/types.ts';
 import { preflight } from './preflight.ts';
 import { repositoryReads } from './repository-reads.ts';
-import { readyConfig } from './setup.ts';
-import { signIn } from './sign-in.ts';
 import { spoolBell, spoolPort } from './spool.ts';
 import type { TokenSource } from './chat-client.ts';
 import { saveToken, tokenSource } from './token-source.ts';
+import { signIn } from './sign-in.ts';
+import type { CommandInput } from './command-setup.ts';
+import { announce, chatOf, loginToken, ownerRuns, setUp, works } from './command-setup.ts';
+import { githubSecret } from './session-command.ts';
+import { closeSession, ensureSession, inSession, startCommand } from './session-command.ts';
+import type { SessionHost } from './session-command.ts';
+export type { CommandInput };
+export { closeSession, githubSecret };
 
-export interface CommandInput {
-  readonly home: string;
-  readonly env: Environment;
-  readonly print: (line: string) => void;
-  readonly log: (line: string) => void;
-  readonly sleep: (ms: number) => Promise<void>;
-  readonly running: () => boolean;
-  readonly ask: (question: string, secret: boolean) => Promise<Outcome<string>>;
-  readonly code: () => string;
-}
-
-type SessionHost = ReturnType<typeof DEFAULT_SESSION_HOST.connect>;
-
-const DEFAULT_SHELL = '/bin/sh';
 const OPTIONS_PLACE = '../../../config/ze-factory.json';
 
 const KEY_CUTS: readonly number[] = Object.freeze([0, 8, 12, 16, 20, 32]);
@@ -133,337 +91,6 @@ async function savedState(file: string): Promise<BridgeState> {
   if (text.kind !== 'ok' || text.value === undefined) return EMPTY_STATE;
   const parsed = parseJson(text.value);
   return parsed.kind === 'ok' ? stateOf(parsed.value) : EMPTY_STATE;
-}
-
-export async function githubSecret(
-  home: string,
-  fromLogin: () => Promise<Outcome<string>>,
-): Promise<Outcome<string>> {
-  const text = await readTextFile(path.join(home, FILES.githubToken))({});
-  if (text.kind !== 'ok') return text;
-  const kept = (text.value ?? '').trim();
-  if (isToken(kept)) return done(kept);
-  const signed = await fromLogin();
-  if (signed.kind !== 'ok') return signed;
-  return isToken(signed.value.trim())
-    ? done(signed.value.trim())
-    : failed('gh gave no GitHub token: run gh auth login, then run again');
-}
-
-interface StartLines {
-  readonly fresh: readonly string[];
-  readonly resumed: readonly string[] | undefined;
-}
-
-async function scriptOf(
-  home: string,
-  name: string,
-  command: readonly string[],
-): Promise<Outcome<readonly string[]>> {
-  const script = path.join(home, name);
-  const body = startScript(launchLine(command, path.join(home, FILES.desk), 'posix'));
-  const wrote = await writeAtomicFile(script, body, pid)({});
-  return wrote.kind === 'ok' ? done(['/bin/sh', script]) : wrote;
-}
-
-async function sessionFiles(
-  home: string,
-  config: LocalConfig,
-  secret: string,
-  asyncTool: boolean,
-): Promise<Outcome<{ readonly mcp: string; readonly settings: string }>> {
-  const hook = fileURLToPath(new URL('hook-main.ts', import.meta.url));
-  const hookLine = launchLine(
-    [execPath, '--conditions=@better-effect/source', hook, path.join(home, FILES.spool)],
-    path.dirname(hook),
-    'posix',
-  );
-  const mcp = path.join(home, FILES.mcpConfig);
-  const settings = path.join(home, FILES.hookSettings);
-  const folders = [FILES.desk, FILES.spool].map((name) => makeDirectory(path.join(home, name)));
-  const failedFolder = folders.find((made) => made.kind !== 'ok');
-  if (failedFolder !== undefined) return failedFolder;
-  const wroteServers = await writeAtomicFile(mcp, mcpConfigOf(config.githubMcp, secret), pid)({});
-  if (wroteServers.kind !== 'ok') return wroteServers;
-  const wroteHook = await writeAtomicFile(settings, hookSettingsOf(hookLine, asyncTool), pid)({});
-  return wroteHook.kind === 'ok' ? done({ mcp, settings }) : wroteHook;
-}
-
-async function startCommand(
-  home: string,
-  config: LocalConfig,
-  fromLogin: () => Promise<Outcome<string>>,
-  resume: string | undefined,
-  asyncTool: boolean,
-): Promise<Outcome<StartLines>> {
-  const token = await githubSecret(home, fromLogin);
-  if (token.kind !== 'ok') return token;
-  const files = await sessionFiles(home, config, token.value, asyncTool);
-  if (files.kind !== 'ok') return files;
-  const profile = {
-    model: config.model,
-    mcpConfig: files.value.mcp,
-    settings: files.value.settings,
-    allowedTools: allowedTools(TOOL_SERVER, [...READ_TOOLS, ...WRITE_TOOLS]),
-  };
-  const start = claudeRemoteCommand(profile);
-  if (start.kind !== 'ok') return failed(`the start profile has no ${start.missing}`);
-  const fresh = await scriptOf(home, FILES.start, start.command);
-  if (fresh.kind !== 'ok') return fresh;
-  const again = resume === undefined ? undefined : claudeRemoteCommand({ ...profile, resume });
-  if (again?.kind !== 'ok') return done({ fresh: fresh.value, resumed: undefined });
-  const resumed = await scriptOf(home, FILES.resume, again.command);
-  return resumed.kind === 'ok' ? done({ fresh: fresh.value, resumed: resumed.value }) : resumed;
-}
-
-async function acceptTrust(host: SessionHost, input: CommandInput): Promise<void> {
-  for (let tries = 0; tries < TRUST_TRIES; tries += 1) {
-    const screen = await host.read(TERMINAL_NAME)({});
-    const keys = screen.kind === 'ok' ? trustKeys(screen.value) : undefined;
-    if (keys !== undefined) {
-      await host.keys(TERMINAL_NAME, [...keys])({});
-      return;
-    }
-    await input.sleep(TRUST_WAIT_MS);
-  }
-}
-
-function wordOf(value: string | undefined): string | undefined {
-  const word = (value ?? '').trim();
-  return word === '' ? undefined : word;
-}
-
-async function spaceOf(host: SessionHost, input: CommandInput): Promise<string | undefined> {
-  const { variables } = DEFAULT_SESSION_HOST;
-  const named = wordOf(input.env[variables.placement]);
-  if (named !== undefined) return named;
-  const terminal = wordOf(input.env[variables.terminal]);
-  const read = terminal === undefined ? undefined : await host.placementOf(terminal)({});
-  const own = read?.kind === 'ok' ? wordOf(read.value) : undefined;
-  if (own !== undefined) return own;
-  const listed = await host.terminals()({});
-  if (listed.kind !== 'ok') return undefined;
-  return listed.value
-    .filter((row) => row.ended === undefined && row.name !== TERMINAL_NAME)
-    .flatMap((row) => wordOf(row.placement) ?? [])
-    .at(0);
-}
-
-async function shown(
-  host: SessionHost,
-  input: CommandInput,
-  exists: boolean,
-): Promise<string | undefined> {
-  const space = await spaceOf(host, input);
-  if (space === undefined) {
-    for (const line of stepOf('window').slice(1)) input.print(line);
-    return undefined;
-  }
-  if (exists) await host.place(TERMINAL_NAME, space)({});
-  return space;
-}
-
-type SessionProbe = Pick<SessionHost, 'foreground'>;
-
-async function inSession(host: SessionProbe, home: string): Promise<boolean> {
-  const foreground = await host.foreground(TERMINAL_NAME)({});
-  const scripts = [FILES.start, FILES.resume].map((name) => path.join(home, name));
-  return (
-    foreground.kind === 'ok' &&
-    scripts.some((script) => isSession(foreground.value, CLAUDE_BINARY, script))
-  );
-}
-
-export async function closeSession(
-  host: Pick<SessionHost, 'foreground' | 'keys' | 'send'>,
-  home: string,
-  wait: (ms: number) => Promise<void>,
-  leave: boolean,
-): Promise<boolean> {
-  for (let tries = 0; tries < CLOSE_TRIES && (await inSession(host, home)); tries += 1) {
-    await host.keys(TERMINAL_NAME, ['ctrl+c', 'ctrl+c'])({});
-    await wait(CLOSE_STEP_MS);
-  }
-  if (await inSession(host, home)) return false;
-  if (leave) await host.send(TERMINAL_NAME, 'exit')({});
-  return true;
-}
-
-async function launched(
-  host: SessionHost,
-  input: CommandInput,
-  command: readonly string[],
-): Promise<Outcome<void>> {
-  const desk = path.join(input.home, FILES.desk);
-  const shell = input.env['SHELL'] ?? DEFAULT_SHELL;
-  const started = await host.send(
-    TERMINAL_NAME,
-    launchLine(command, desk, shellKindOf(shell) ?? 'posix'),
-  )({});
-  if (started.kind !== 'ok') return started;
-  await acceptTrust(host, input);
-  await input.sleep(READY_WAIT_MS);
-  return done(undefined);
-}
-
-async function deskTerminal(host: SessionHost, input: CommandInput): Promise<Outcome<void>> {
-  const terminals = await host.terminals()({});
-  if (terminals.kind !== 'ok') return terminals;
-  const exists = terminals.value.some(
-    (terminal) => terminal.name === TERMINAL_NAME && terminal.ended === undefined,
-  );
-  const placement = await shown(host, input, exists);
-  if (exists) {
-    const closed = await closeSession(host, input.home, input.sleep, false);
-    return closed
-      ? done(undefined)
-      : failed(
-          'the old session in the desk terminal did not stop: close that terminal, then run again',
-        );
-  }
-  const opened = await host.open({
-    name: TERMINAL_NAME,
-    cwd: path.join(input.home, FILES.desk),
-    shell: input.env['SHELL'] ?? DEFAULT_SHELL,
-    where: WHERE_LABEL,
-    placement,
-  })({});
-  return opened.kind === 'ok' ? done(undefined) : opened;
-}
-
-async function ensureSession(
-  host: SessionHost,
-  input: CommandInput,
-  lines: StartLines,
-): Promise<Outcome<boolean>> {
-  const terminal = await deskTerminal(host, input);
-  if (terminal.kind !== 'ok') return terminal;
-  input.print('The Claude session starts. The bridge waits until its GitHub tools are ready.');
-  if (lines.resumed !== undefined) {
-    const again = await launched(host, input, lines.resumed);
-    if (again.kind !== 'ok') return again;
-    if (await inSession(host, input.home)) return done(true);
-    input.print('The last conversation could not be continued. A new one starts.');
-  }
-  const fresh = await launched(host, input, lines.fresh);
-  return fresh.kind === 'ok' ? done(false) : fresh;
-}
-
-async function countOf(
-  input: CommandInput,
-  repository: string,
-  labels: readonly string[],
-): Promise<number | undefined> {
-  const listed = await execOf(input.env)({
-    command: 'gh',
-    args: [
-      'issue',
-      'list',
-      '-R',
-      repository,
-      '--state',
-      'open',
-      '--limit',
-      '500',
-      ...labels.flatMap((label) => ['--label', label]),
-      '--json',
-      'number',
-      '--jq',
-      'length',
-    ],
-    timeout: GH_TIMEOUT_MS,
-  })({});
-  if (listed.kind !== 'ok' || listed.value.code !== 0) return undefined;
-  const count = Number(listed.value.stdout.trim());
-  return Number.isInteger(count) ? count : undefined;
-}
-
-async function announce(input: CommandInput, config: LocalConfig): Promise<void> {
-  const [questions, decisions] = await Promise.all([
-    countOf(input, config.repository, QUESTION_LABELS),
-    countOf(input, config.repository, DECISION_LABELS),
-  ]);
-  const text = summaryOf(questions, decisions);
-  for (const line of ['', ...text.split('\n')]) input.print(line);
-  const session = `${START_SESSION}-${input.code()}`;
-  const file = path.join(input.home, FILES.spool, spoolName(0, session));
-  const event = { session_id: session, last_assistant_message: text };
-  await writeAtomicFile(file, JSON.stringify(event), pid)({});
-}
-
-async function loginOf(input: CommandInput): Promise<Outcome<string>> {
-  const who = await execOf(input.env)({
-    command: 'gh',
-    args: ['api', 'user', '--jq', '.login'],
-    timeout: GH_TIMEOUT_MS,
-  })({});
-  if (who.kind !== 'ok') return who;
-  const login = who.value.stdout.trim();
-  return who.value.code === 0 && login !== ''
-    ? done(login)
-    : failed('gh names no GitHub login: run gh auth login first');
-}
-
-async function loginToken(input: CommandInput): Promise<Outcome<string>> {
-  const told = await execOf(input.env)({
-    command: 'gh',
-    args: ['auth', 'token'],
-    timeout: GH_TIMEOUT_MS,
-  })({});
-  if (told.kind !== 'ok') return told;
-  return done(told.value.code === 0 ? told.value.stdout.trim() : '');
-}
-
-async function repositoryOf(input: CommandInput): Promise<Outcome<string>> {
-  const seen = await execOf(input.env)({
-    command: 'gh',
-    args: ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'],
-    timeout: GH_TIMEOUT_MS,
-  })({});
-  if (seen.kind !== 'ok') return seen;
-  return done(seen.value.code === 0 ? seen.value.stdout.trim() : '');
-}
-
-async function ownerRuns(input: CommandInput, config: LocalConfig): Promise<Outcome<void>> {
-  const login = await loginOf(input);
-  if (login.kind !== 'ok') return login;
-  return isOwner(login.value, config)
-    ? done(undefined)
-    : failed('only the owner of the repository runs the chat bridge');
-}
-
-function chatOf(config: LocalConfig, token: TokenSource): ChatPort & ChatLists {
-  return chatClient({
-    endpoint: config.endpoint,
-    roomId: config.roomId,
-    timelineId: config.timelineId,
-    token,
-  });
-}
-
-async function setUp(input: CommandInput, token: TokenSource): Promise<Outcome<LocalConfig>> {
-  return readyConfig({
-    home: input.home,
-    print: input.print,
-    ask: input.ask,
-    code: input.code,
-    sleep: input.sleep,
-    running: input.running,
-    login: async () => loginOf(input),
-    repository: async () => repositoryOf(input),
-    signIn: async (endpoint) => signIn(endpoint, input.print)({}),
-    saveToken,
-    chat: (config) => chatOf(config, token),
-  });
-}
-
-async function works(
-  input: CommandInput,
-  command: string,
-  args: readonly string[],
-): Promise<boolean> {
-  const ran = await execOf(input.env)({ command, args: [...args], timeout: GH_TIMEOUT_MS })({});
-  return ran.kind === 'ok' && ran.value.code === 0;
 }
 
 async function labelsOf(

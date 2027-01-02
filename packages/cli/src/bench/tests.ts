@@ -1,8 +1,7 @@
 import { errorMessage, isRecord } from '@better-effect/kernel/guards';
-import { causeOf, op, panic, settleSync } from '@better-effect/core';
+import { causeOf, op, panic, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { assertionsUnchanged } from './tests-assertions.ts';
 import type { AssertionChange, AssertionDiff } from './tests-assertions.ts';
@@ -53,19 +52,24 @@ function median(values: readonly number[]): number {
 }
 
 const readTestScript = (side: Worktree, ports: Ports): Op<string> =>
-  op('readTestScript')(async (): Promise<string> => {
+  op('readTestScript')(async (ctx): Promise<string> => {
     const manifestPath = join(side.path, 'package.json');
-    const manifest = await attempt(async (): Promise<unknown> =>
-      JSON.parse(await ports.fs.readText(manifestPath)),
+    const manifest = await ctx.use(
+      settle(
+        op('parseTestManifest')(async (): Promise<unknown> =>
+          JSON.parse(await ports.fs.readText(manifestPath)),
+        ),
+      ),
     );
+    if (manifest.kind === 'aborted') return panic(manifest.reason);
     if (manifest.kind !== 'ok') {
       const message = `cannot read ${manifestPath}: ${errorMessage(causeOf(manifest))}`;
-      return panic(new BenchError('package/unreadable', 2, message));
+      return panic(new BenchError('package/unreadable', message));
     }
     const scripts = isRecord(manifest.value) ? manifest.value['scripts'] : undefined;
     const script = isRecord(scripts) ? scripts['test'] : undefined;
     if (typeof script !== 'string') {
-      return panic(new BenchError('script/missing', 2, `${manifestPath} has no \`test\` script`));
+      return panic(new BenchError('script/missing', `${manifestPath} has no \`test\` script`));
     }
     return script;
   });
@@ -76,7 +80,6 @@ function runnerOf(script: string): { spec: RunnerSpec; args: readonly string[] }
     return panic(
       new BenchError(
         'runner/unknown',
-        2,
         `the test script \`${script}\` does not name a known runner (rstest, vitest, jest, node --test, mocha)`,
       ),
     );
@@ -101,7 +104,6 @@ async function runOnce(
     return panic(
       new BenchError(
         'output/unreadable',
-        7,
         `cannot read the ${spec.name} result (exit ${String(result.code)}): ${errorMessage(causeOf(observed))}; ${result.stderr.trim().slice(0, 300)}`,
       ),
     );

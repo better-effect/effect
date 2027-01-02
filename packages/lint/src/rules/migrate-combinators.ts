@@ -22,7 +22,6 @@ import { planCombinator } from './migrate-combinators/plans.ts';
 import type { FailureInfo, Plan } from './migrate-combinators/plans.ts';
 import { newClassOf, textOf } from './migrate-combinators/suggest.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -58,12 +57,12 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
         description: 'Replace Effect value combinators with better-effect combinators and ops.',
         url: guideURL('combinators'),
       },
-      messages: messagesOf('migrate-combinators'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
-      let bindings: Bindings = new Map();
-      let program: NodeRecord = {};
+      let bindings: Bindings;
+      let program: NodeRecord;
+      bindings = new Map();
+      program = {};
       const sourceCode = () => context.sourceCode;
 
       const memberOfCall = (node: unknown): string | undefined => {

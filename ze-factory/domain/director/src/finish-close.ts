@@ -31,6 +31,7 @@ import type { CloseInput, Ending, FinishDeps, FinishResult, SessionEnd } from '.
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
 import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
+import { pushWork } from './wip-push.ts';
 import { setRoomsAside } from './finish-room-aside.ts';
 
 const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
@@ -328,6 +329,7 @@ interface Closing {
 function endsThenTrace(c: CloseInput, input: Closing): Op<Usage | undefined, StateError> {
   return op<{ errors: StateError }>('finish-ends-then-trace')(async (ctx) => {
     const { fresh, stopped, text } = input;
+    await ctx.use(timedBy(meterOf(c), 'close:wip', pushWork(c.d, c.slot, fresh.run)));
     const later = stopped.kind !== 'held' && lateScratches(c, heldOf(c.d, c.slot) ?? fresh);
     const work = endsOf(c, fresh, stopped, later);
     const ends = await ctx.use(timedBy(meterOf(c), 'close:worktrees', work));

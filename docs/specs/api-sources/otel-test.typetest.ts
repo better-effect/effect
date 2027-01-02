@@ -103,9 +103,11 @@ fakeClock({ now: new Date("2026-01-01T00:00:00Z") });
 fakeClock({ now: 1_700_000_000_000 });
 expectType<Promise<void>>()(clock.advance(1000));
 expectType<Promise<void>>()(clock.setTime(new Date(0)));
-expectType<readonly number[]>()(clock.pending);
+expectType<number[]>()(clock.pending());
+// @ts-expect-error: pending is a function; call it
+clock.pending.map(String);
 // @ts-expect-error: pending is read-only
-clock.pending = [];
+clock.pending = () => [];
 // @ts-expect-error: durations are milliseconds (⚑ D-21), not strings
 clock.advance("1 second");
 const { advance } = clock; // members do not use `this`

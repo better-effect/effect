@@ -235,6 +235,33 @@ describe('route-facts: unit tests generated from this BDD description: Given the
     expect(STAGE_MARKER_KEYS).not.toContain('settled');
     expect(STAGE_MARKER_KEYS).not.toContain('claim');
   });
+
+  it('[ADRF-22] each form of an answer line is an answer to both readers, and a near miss to neither (valid, invalid)', () => {
+    const answers = [
+      'ANSWER Q432 (owner, 29 Dec 2026): A',
+      'ANSWER (Q366, owner, 27 Dec 2026): C',
+      'ANSWER (by decision, DL-600): yes',
+      'ANSWER (owner desk, 28 Dec 2026): B',
+      'ANSWER Q396 A (owner, 28 Dec 2026)',
+      'ANSWER on #2969 (owner, 28 Dec 2026): yes',
+      'ANSWER (owner, 28 Dec 2026) to Q550: A',
+      'ANSWER',
+      'ANSWER: A',
+    ];
+    const others = [
+      'ANSWERED by DL-600',
+      'ANSWERS (owner, 28 Dec 2026): A',
+      'ANSWER to the round-5 plan-review findings (worker-9)',
+      'The ANSWER (owner, 28 Dec 2026) is above',
+    ];
+    const readOf = (line: string) => [
+      markerKeyOf(MARKER_TEXTS, line),
+      newestDecisionOf([comment(1, 'QUESTION', 1), comment(2, `${line}\nThe reason.`, 2)]),
+      newestDecisionOf([comment(1, 'QUESTION', 1), comment(2, `${line}\r\nThe reason.`, 2)]),
+    ];
+    expect(answers.map(readOf)).toStrictEqual(answers.map(() => ['answer', 'ANSWER', 'ANSWER']));
+    expect(others.map(readOf)).toStrictEqual(others.map(() => [undefined, 'QUESTION', 'QUESTION']));
+  });
 });
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');

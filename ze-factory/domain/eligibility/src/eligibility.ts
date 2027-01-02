@@ -1,4 +1,10 @@
-import { fieldsOf, firstLineOf, isIndependence, wordsOf } from '@better-effect/zf-model';
+import {
+  fieldsOf,
+  firstLineOf,
+  isIndependence,
+  oldestFirst,
+  wordsOf,
+} from '@better-effect/zf-model';
 import type { VendorPolicy, WorkState } from '@better-effect/zf-model';
 
 export type { Independence, VendorPolicy } from '@better-effect/zf-model';
@@ -82,20 +88,12 @@ function markerOf(comment: EligibilityComment): ItemMarker | undefined {
   return { id: comment.id, createdAt: comment.createdAt, word, fields, lines };
 }
 
-function timeOf(createdAt: string): number {
-  const time = Date.parse(createdAt);
-  return Number.isNaN(time) ? 0 : time;
-}
-
 export function itemMarkers(s: EligibilitySnapshot): readonly ItemMarker[] {
   const found = [...s.issueComments, ...s.pullComments, ...s.reviews].flatMap((comment) => {
     const marker = markerOf(comment);
     return marker === undefined ? [] : [marker];
   });
-  return found.toSorted((a, b) => {
-    const gap = timeOf(a.createdAt) - timeOf(b.createdAt);
-    return gap === 0 ? a.id - b.id : gap;
-  });
+  return found.toSorted(oldestFirst);
 }
 
 function newestAuthor(m: readonly ItemMarker[], artifact: Artifact): ItemMarker | undefined {

@@ -1,3 +1,5 @@
+import { err, ok, panic } from '@better-effect/core';
+import type { Err, Ok, SyncResult } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
 
 export const DOCS_FOLDER = 'docs';
@@ -8,6 +10,8 @@ export const MISSING_SUMMARY = 'No summary yet.';
 export const SIGNATURE_FENCE = 'dts';
 export const TYPE_ONLY_NOTICE = 'Exported as a type only: it cannot be used as a value.';
 export const API_URL_PREFIX = '/api';
+export const DOCS_SITE_URL = 'https://better-effect.website';
+export const PLACEHOLDER_NOTE = 'placeholder, no examples yet';
 export const NAME_SEPARATOR_PATTERN = /_+/;
 export const WORD_BOUNDARY_PATTERN = /(?<=[a-z0-9$])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/;
 export const WORD_JOINER = '-';
@@ -54,6 +58,12 @@ export interface Page {
   readonly specs: readonly PageSpec[];
 }
 
+export interface DocPage {
+  readonly folder: string;
+  readonly title: string;
+  readonly placeholder: boolean;
+}
+
 export interface EntryRead {
   readonly specs: readonly PageSpec[];
   readonly problems: readonly string[];
@@ -67,6 +77,27 @@ export interface PageSet {
 export interface PageProblem {
   readonly message: string;
   readonly failing: boolean;
+}
+
+export type Read<T> = Ok<T> | Err<readonly PageProblem[]>;
+
+export interface Moves {
+  readonly carried: ReadonlyMap<string, string>;
+  readonly taken: ReadonlySet<string>;
+  readonly problems: readonly PageProblem[];
+}
+
+export function settle<T>(result: SyncResult<T, PageProblem>): Read<T> {
+  switch (result.kind) {
+    case 'ok':
+      return ok(result.value);
+    case 'failure':
+      return err([result.error]);
+    case 'defect':
+      return panic(result.defect);
+    default:
+      return result satisfies never;
+  }
 }
 
 const SYSTEM_CALL_FIELD = 'syscall';

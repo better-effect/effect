@@ -108,7 +108,7 @@ An HTTP client abstraction with two browser back ends, so you can choose between
 
 Upload with progress (the remaining reason to touch XHR), as a promise you lift with `airlock`:
 
-```ts
+```ts reference
 const upload = (url: string, body: Blob, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
   new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -170,7 +170,7 @@ A service in front of `localStorage.getItem`. The method was already named `getI
 
 A port over the stores the browser already has (same `KeyValueStore` shape as in C25 `KeyValueStore`):
 
-```ts
+```ts reference
 import { createStore, del, get, set } from "idb-keyval";
 
 type KeyValueStore = {
@@ -242,7 +242,7 @@ A persistence layer for the persistence layer, now in the browser. IndexedDB was
 
 An expiring store over IndexedDB (timestamps in ms; `now` comes from the op so `fakeClock` controls it):
 
-```ts
+```ts reference
 import { clear, createStore, del, get, set } from "idb-keyval";
 
 type Entry<T> = { value: T; expires: number | undefined };
@@ -256,8 +256,8 @@ const idbStore = <T>(namespace: string, database = "app-cache") => {
       if (e.expires !== undefined && e.expires <= now) { await del(key, store); return undefined; }
       return e.value;
     },
-    set: (key: string, value: T, now: number, ttlMs?: number) =>
-      set(key, { value, expires: ttlMs === undefined ? undefined : now + ttlMs } satisfies Entry<T>, store),
+    set: (key: string, value: T, now: number, ttl?: number) =>
+      set(key, { value, expires: ttl === undefined ? undefined : now + ttl } satisfies Entry<T>, store),
     delete: (key: string) => del(key, store),
     clear: () => clear(store),
   };
@@ -303,7 +303,7 @@ A main-function runner for an environment with no exit code, no signals and no g
 
 The whole entry point:
 
-```ts
+```ts reference
 import { run } from "@better-effect/core";
 
 const leaving = new AbortController();
@@ -360,9 +360,9 @@ A layer that provides the `WebSocket` constructor, for programs unsure whether `
 
 Connect inside an op, with an open timeout and cancellation:
 
-```ts
+```ts reference
 class SocketOpenFailed extends NamedError("SocketOpenFailed")<{ url: string; cause: unknown }> {}
-class SocketClosed extends NamedError("SocketClosed")<{ code: number; reason: string }> {}
+class SocketCloseError extends NamedError("SocketCloseError")<{ code: number; reason: string }> {}
 
 const connect = (url: string, protocols?: string[]) =>
   airlock({ classify: (cause) => new SocketOpenFailed({ url, cause }) })((signal) =>
@@ -378,7 +378,7 @@ const messages = (ws: WebSocket) =>
   new ReadableStream<string | ArrayBuffer | Blob>({
     start(c) {
       ws.addEventListener("message", (e) => c.enqueue(e.data));
-      ws.addEventListener("close", (e) => (e.wasClean ? c.close() : c.error(new SocketClosed({ code: e.code, reason: e.reason }))));
+      ws.addEventListener("close", (e) => (e.wasClean ? c.close() : c.error(new SocketCloseError({ code: e.code, reason: e.reason }))));
     },
     cancel: () => ws.close(),
   });
@@ -386,7 +386,7 @@ const messages = (ws: WebSocket) =>
 
 ## Notes and gaps
 
-- Coherent with C30 (`socket/Socket` → platform): `WebSocket` for messages, opened inside an op, failures as a flat `NamedError` union with C30's names (`SocketOpenFailed`, `SocketClosed`). Whether `@better-effect/stream` ships a WebSocket-to-stream bridge is Q-C30-02 (already recorded); the `messages(ws)` function above is today's recipe from that row.
+- Coherent with C30 (`socket/Socket` → platform): `WebSocket` for messages, opened inside an op, failures as a flat `NamedError` union with C30's names (`SocketOpenFailed`, `SocketCloseError`). Whether `@better-effect/stream` ships a WebSocket-to-stream bridge is Q-C30-02 (already recorded); the `messages(ws)` function above is today's recipe from that row.
 - Typed errors inside a `ReadableStream` are Q-C08-10 (stream error typing), already recorded.
 - Browsers give `WebSocket` no backpressure: a slow reader buffers in memory. `WebSocketStream` fixes that where available (Chromium); do not rely on it under C-02 yet.
 - Reconnect is a policy, not a socket feature: `retry(connect(url), { policy })` from `@better-effect/schedule`, or `partysocket`.
@@ -425,7 +425,7 @@ Two functions whose difference is the word `window` versus the word `document`.
 
 One function for every `EventTarget`, typed by the target's event map through overloads you add as needed:
 
-```ts
+```ts reference
 const events = <E extends Event>(target: EventTarget, type: string, signal: AbortSignal, capacity = 16) =>
   new ReadableStream<E>(
     {
@@ -535,7 +535,7 @@ A runner platform for the runner of the worker. The worker was already running.
 
 A worker entry file without any library:
 
-```ts
+```ts reference
 // worker.ts
 import { settle } from "@better-effect/core";
 
@@ -661,7 +661,7 @@ A flat union of three error classes named after the three error codes, with no w
 
 Both operations, with flat typed failures:
 
-```ts
+```ts reference
 import { NamedError, airlock } from "@better-effect/core";
 
 class PermissionDenied extends NamedError("PermissionDenied")<{ cause: unknown }> {}
@@ -807,7 +807,7 @@ A typed migration framework for a database that lives in a browser tab and can b
 
 The four upstream modules in one file with Dexie (table, version, database with a migration, queries, a transaction):
 
-```ts
+```ts reference
 import { Dexie, liveQuery, type EntityTable } from "dexie";
 import { z } from 'zod/mini';
 
@@ -1270,7 +1270,7 @@ Three re-exports from another package, which itself wraps `child_process`, which
 
 Run a command from an op, with cancellation and a typed failure:
 
-```ts
+```ts reference
 class CommandFailed extends NamedError("CommandFailed")<{ command: string; exitCode: number | null; stderr: string }> {}
 
 const git = (...args: string[]) =>
@@ -1457,7 +1457,7 @@ Six hundred lines to send a packet that, by design, may not arrive.
 
 Bind, receive as an async iterator, send, and close with the op:
 
-```ts
+```ts reference
 import { createSocket } from "node:dgram";
 import { on } from "node:events";
 
@@ -1708,7 +1708,7 @@ Eight hundred lines between your handler and a function called `serve` that take
 
 A Bun entry file: server, graceful stop, deps disposal.
 
-```ts
+```ts reference
 import { Hono } from "hono";
 import { op, run } from "@better-effect/core";
 import { runMain } from "./airlocks/main.ts"; // Bun support: Q-C33-01

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
-import { gateJudgeIn } from '../src/cli-config-gate-judge.ts';
+import { readSection } from '../src/cli-config-sections.ts';
 
 function judgeOf(patch: Record<string, unknown>): unknown {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
@@ -29,13 +29,13 @@ describe('config key gateJudge: unit tests generated from this BDD description: 
       );
     }
     const problems: string[] = [];
-    expect(gateJudgeIn('text', problems)).toStrictEqual({});
+    expect(readSection('text', 'gateJudge', problems)).toStrictEqual({});
     expect(problems).toStrictEqual([]);
   });
 
   it('[CFGJ-04] the config file of the repository turns the exact judge on (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
-    expect(gateJudgeIn(JSON.parse(readFileSync(file, 'utf8')), [])).toStrictEqual({
+    expect(readSection(JSON.parse(readFileSync(file, 'utf8')), 'gateJudge', [])).toStrictEqual({
       gateJudge: { exact: true },
     });
   });

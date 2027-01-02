@@ -102,6 +102,17 @@ describe('config keys trustedLogins, preflight and frozenPaths: unit tests gener
     );
   });
 
+  it('[AD-CLI-5295-1] jobsFolder is left out when absent, is ze-factory/jobs in the repository config, and a wrong value is refused and named (valid, invalid)', () => {
+    const absent = decodeConfig(withoutKeys(['jobsFolder']));
+    expect(absent.kind === 'ok' ? absent.value : {}).not.toHaveProperty('jobsFolder');
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind === 'ok' ? found.value.jobsFolder : undefined).toBe('ze-factory/jobs');
+    for (const bad of ['', 'jobs/', '/jobs', '../jobs', 'jobs/*', 7, null]) {
+      expect(messageOf({ jobsFolder: bad })).toBe('the config file has no valid jobsFolder');
+    }
+  });
+
   it('[AD-CLI-103] earlierScratchFolders is empty when absent, holds ai-sdlc-scratchpad in the repository config, and a wrong value is refused and named (valid, invalid)', () => {
     const absent = decodeConfig(withoutKeys(['earlierScratchFolders']));
     expect(absent.kind === 'ok' ? absent.value.earlierScratchFolders : undefined).toStrictEqual([]);

@@ -1,5 +1,27 @@
-import type { MappingEntry } from './entry-types.ts';
+import type { GuideAnchor, MappingEntry, RuleID, TargetPackage } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
+
+const BATCH_ROW = Object.freeze(
+  moduleRow('@better-effect/cache', 'batch', 'migrate-cache', 'cache-memo'),
+);
+const GATE_ROW = Object.freeze(
+  moduleRow('@better-effect/sync', 'gate', 'migrate-concurrency', 'concurrency'),
+);
+
+function moduleRow(
+  target: TargetPackage,
+  introduced: string,
+  rule: RuleID,
+  anchor: GuideAnchor,
+): Pick<Parameters<typeof build>[2], 'target' | 'introduces' | 'fix' | 'rule' | 'anchor'> {
+  return Object.freeze({
+    target,
+    introduces: Object.freeze([introduced]),
+    fix: 'auto',
+    rule,
+    anchor,
+  });
+}
 
 function moduleEntries(): readonly MappingEntry[] {
   return [
@@ -10,6 +32,57 @@ function moduleEntries(): readonly MappingEntry[] {
       rule: 'migrate-concurrency',
       anchor: 'concurrency',
       source: 'C09:209',
+    }),
+    build('Latch', 'makeUnsafe', {
+      ...GATE_ROW,
+      replacement: '`gate({ startOpen })`',
+      source: 'C09:1850',
+    }),
+    build('Latch', 'make', {
+      ...GATE_ROW,
+      replacement: '`gate({ startOpen })`',
+      source: 'C09:1852',
+    }),
+    build('Latch', 'open', {
+      ...GATE_ROW,
+      replacement: '`g.open()`',
+      source: 'C09:1853-1854',
+    }),
+    build('Latch', 'openUnsafe', {
+      ...GATE_ROW,
+      replacement: '`g.open()`',
+      source: 'C09:1853-1854',
+    }),
+    build('Latch', 'release', {
+      ...GATE_ROW,
+      replacement: '`if (g.closed) g.pulse()`',
+      source: 'C09:1855',
+    }),
+    build('Latch', 'await', {
+      ...GATE_ROW,
+      replacement: '`await g.wait({ signal })`',
+      source: 'C09:1856',
+    }),
+    build('Latch', 'close', {
+      ...GATE_ROW,
+      replacement: '`g.close()`',
+      source: 'C09:1857-1858',
+    }),
+    build('Latch', 'closeUnsafe', {
+      ...GATE_ROW,
+      replacement: '`g.close()`',
+      source: 'C09:1857-1858',
+    }),
+    build('Latch', 'isOpen', { ...GATE_ROW, replacement: '`!g.closed`', source: 'C09:1860' }),
+    build('Effect', 'makeLatch', {
+      ...GATE_ROW,
+      replacement: '`gate({ startOpen })`',
+      source: 'C09',
+    }),
+    build('Effect', 'unsafeMakeLatch', {
+      ...GATE_ROW,
+      replacement: '`gate({ startOpen })`',
+      source: 'C09',
     }),
     build(E, 'sleep', {
       replacement: 'ctx.sleep(ms)',
@@ -35,6 +108,14 @@ function moduleEntries(): readonly MappingEntry[] {
       anchor: 'time',
       type: true,
       source: 'C08:1501',
+    }),
+    ...many('Random', ['next', 'nextBoolean', 'nextInt', 'nextBetween', 'nextIntBetween'], {
+      replacement: 'ctx.random() with plain arithmetic',
+      introduces: ['random'],
+      fix: 'auto',
+      rule: 'migrate-time',
+      anchor: 'time',
+      source: 'C10:2027-2036',
     }),
     build('TestClock', '', {
       replacement: 'fakeClock passed to run(op, deps, { clock })',
@@ -125,13 +206,33 @@ function moduleEntries(): readonly MappingEntry[] {
       source: 'C08:874',
     }),
     build('Cache', 'invalidateAll', {
-      replacement: '`memoised.clear()`',
+      replacement: '`memoised.invalidateAll()`',
       target: '@better-effect/cache',
       introduces: ['memo'],
       fix: 'auto',
       rule: 'migrate-cache',
       anchor: 'cache-memo',
       source: 'C08:877',
+    }),
+    build('RequestResolver', 'makeBatched', {
+      ...BATCH_ROW,
+      replacement: '`batch(loader, { maxBatch, window })`',
+      source: 'C11',
+    }),
+    ...many('RequestResolver', ['batchN', 'setDelay'], {
+      ...BATCH_ROW,
+      replacement: '`batch(loader, { maxBatch, window })`',
+      source: 'C11:565-568',
+    }),
+    build('Request', 'completeEffect', {
+      ...BATCH_ROW,
+      replacement: 'the result of that key in the loader of `batch`',
+      source: 'C11:504',
+    }),
+    build(E, 'request', {
+      ...BATCH_ROW,
+      replacement: '`load(key)`, a call of the function that `batch` returns',
+      source: 'C08:2655',
     }),
     ...many('Exit', ['isSuccess', 'isFailure'], {
       replacement: "result.kind === 'ok' or the outcome kind",

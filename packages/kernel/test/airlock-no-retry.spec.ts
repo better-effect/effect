@@ -15,7 +15,7 @@ describe('core/airlock-no-retry-option', () => {
   it('[SP-12 DL-56 DV-14 QS-34] [regression] an airlock written with retryOnError false makes exactly one call per run', async () => {
     const call = spy(async () => Promise.resolve(5));
     const pg = airlock({ classify: classifyThrown, retryOnError: false });
-    expect(await run(pg(call.fn))).toEqual({ kind: 'ok', value: 5 });
+    expect(await run(pg(call.fn))).toStrictEqual({ kind: 'ok', value: 5 });
     expect(call.calls).toHaveLength(1);
   });
 

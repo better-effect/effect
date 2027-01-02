@@ -22,7 +22,7 @@ const ROOT_MANIFEST = JSON.stringify({
 const PROJECT: ProjectInfo = {
   cwd: ROOT,
   tsconfig: 'tsconfig.json',
-  packageJson: {},
+  packageJSON: {},
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',
@@ -74,7 +74,7 @@ describe('the companion files of a rule', () => {
     ]);
   });
 
-  it('[AGC-01] a repository root whose .git entry is a file of a linked worktree still finds the kernel helper', async () => {
+  it('[AGC-4477-1] [regression] a repository root whose .git entry is a file of a linked worktree still finds the kernel helper', async () => {
     const { ports } = worldWith([GIT_FILE_ENTRY, MANIFEST_ENTRY], [SPEC_CONFIG, HELPER]);
     expect(await companionsOf([AIRLOCK_FINDING], PROJECT, ports)).toStrictEqual([
       HELPER,
@@ -82,7 +82,7 @@ describe('the companion files of a rule', () => {
     ]);
   });
 
-  it('[AGC-01] the same companion for two findings of one rule is returned once', async () => {
+  it('[AGC-4477-2] [regression] the same companion for two findings of one rule is returned once', async () => {
     const { ports } = world(SPEC_CONFIG, HELPER);
     const findings = [AIRLOCK_FINDING, finding(AIRLOCK_RULE, 'test/b.spec.ts')];
     expect(await companionsOf(findings, PROJECT, ports)).toStrictEqual([HELPER, SPEC_CONFIG]);
@@ -93,7 +93,7 @@ describe('the companion files of a rule', () => {
     expect(await companionsOf([OTHER_FINDING], PROJECT, ports)).toStrictEqual([]);
   });
 
-  it('[AGC-02] no findings return no companion', async () => {
+  it('[AGC-4477-3] [regression] no findings return no companion', async () => {
     const { ports } = world(SPEC_CONFIG, HELPER);
     expect(await companionsOf([], PROJECT, ports)).toStrictEqual([]);
   });
@@ -103,7 +103,7 @@ describe('the companion files of a rule', () => {
     expect(await companionsOf([AIRLOCK_FINDING], PROJECT, ports)).toStrictEqual([HELPER]);
   });
 
-  it('[AGC-03] a project with neither file returns no companion', async () => {
+  it('[AGC-4477-4] [regression] a project with neither file returns no companion', async () => {
     const { ports } = world();
     expect(await companionsOf([AIRLOCK_FINDING], PROJECT, ports)).toStrictEqual([]);
   });
@@ -114,11 +114,11 @@ describe('the companion files of a rule', () => {
     }
   });
 
-  it('[AGC-04] a file that no rule maps names no rule', () => {
+  it('[AGC-4477-5] [regression] a file that no rule maps names no rule', () => {
     expect(neededBy('src/other.ts', [AIRLOCK_FINDING], RULES)).toBeUndefined();
   });
 
-  it('[AGC-04] a companion path of a rule with no finding names no rule', () => {
+  it('[AGC-4477-6] [regression] a companion path of a rule with no finding names no rule', () => {
     expect(neededBy(SPEC_CONFIG, [OTHER_FINDING], RULES)).toBeUndefined();
     expect(neededBy(SPEC_CONFIG, [], RULES)).toBeUndefined();
   });
@@ -129,7 +129,7 @@ describe('the companion files of a rule', () => {
     );
   });
 
-  it('[AGC-05] the line for one path has no separator', () => {
+  it('[AGC-4477-7] [regression] the line for one path has no separator', () => {
     expect(companionLine([SPEC_CONFIG])).toBe(
       `check --fix: this batch may also change: ${SPEC_CONFIG}`,
     );

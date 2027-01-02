@@ -14,7 +14,7 @@ function bufferOf(patch: Record<string, unknown>): unknown {
   return found.kind === 'ok' ? found.value.readyBuffer : undefined;
 }
 
-function messageOf(readyBuffer: unknown): string | undefined {
+function configMessageOf(readyBuffer: unknown): string | undefined {
   const found = foundOf({ readyBuffer });
   return found.kind === 'failure' ? found.error.message : undefined;
 }
@@ -49,13 +49,13 @@ describe('config key readyBuffer: unit tests generated from this BDD description
       [{ size: -1, parallel: 0 }, 'readyBuffer.size, readyBuffer.parallel'],
     ];
     for (const [block, names] of bad) {
-      expect(messageOf(block)).toBe(`the config file has no valid ${names}`);
+      expect(configMessageOf(block)).toBe(`the config file has no valid ${names}`);
     }
   });
 
   it('[CFRB-04] a block that is no object names readyBuffer (exceptional)', () => {
     for (const value of [5, 'yes', null, [], true]) {
-      expect(messageOf(value)).toBe('the config file has no valid readyBuffer');
+      expect(configMessageOf(value)).toBe('the config file has no valid readyBuffer');
     }
   });
 
@@ -68,6 +68,22 @@ describe('config key readyBuffer: unit tests generated from this BDD description
       trees: 3,
       everySeconds: 15,
       maxAgeMinutes: 20,
+      keepForRun: true,
     });
+  });
+
+  it('[CFRB-06] the switch keepForRun is kept as written, is left out when it is missing, and a value that is no boolean names its key (valid, invalid, exceptional)', () => {
+    for (const keepForRun of [true, false]) {
+      expect(bufferOf({ readyBuffer: { ...FULL, keepForRun } })).toStrictEqual({
+        ...FULL,
+        keepForRun,
+      });
+    }
+    expect(bufferOf({ readyBuffer: FULL })).not.toHaveProperty('keepForRun');
+    for (const keepForRun of ['yes', null, 1]) {
+      expect(configMessageOf({ keepForRun })).toBe(
+        'the config file has no valid readyBuffer.keepForRun',
+      );
+    }
   });
 });

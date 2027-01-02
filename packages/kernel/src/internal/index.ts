@@ -1,7 +1,15 @@
 export { startAbandonable } from './abandon.ts';
 export type { Abandonable } from './abandon.ts';
+export { waitOrAbort } from './abort-wait.ts';
 export { FailSignal, isFailSignal } from './fail-signal.ts';
-export { checkMs, isAborted, linkAbort, monotonicNow, resolveContext } from './context.ts';
+export {
+  checkMs,
+  isAborted,
+  linkAbort,
+  monotonicNow,
+  onAborted,
+  resolveContext,
+} from './context.ts';
 export type { ResolvedContext } from './context.ts';
 export { cancellation } from './cancellation.ts';
 export type { Cancellation } from './cancellation.ts';
@@ -14,3 +22,4 @@ export type { CombinedEnding, ObservedEnding } from './combine.ts';
 export { JOIN_LIST, detachedSignalOf, joinable, sinkOf } from './join.ts';
 export type { Work } from '../types.ts';
 export { retryAfterOf } from './retry-after.ts';
+export { writeConsoleError } from '../run-main.ts';

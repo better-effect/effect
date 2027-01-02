@@ -62,9 +62,9 @@ export function gateDepsOf(
         beside,
         noteWait: (waitMs, runMs) => {
           const to = d.clock.now() - runMs;
-          const added = beside ? tally.added(to - waitMs, to) : waitMs;
-          tally.waitedMs += added;
-          return patchRun(d, slot, (run) => timed(run, withWait(run.timing, added)));
+          const from = to - waitMs;
+          tally.waitedMs += beside ? tally.added(from, to) : waitMs;
+          return patchRun(d, slot, (run) => timed(run, withWait(run.timing, { from, to })));
         },
       },
       d.exec,

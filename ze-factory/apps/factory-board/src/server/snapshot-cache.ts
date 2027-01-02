@@ -1,3 +1,5 @@
+import { ok, run } from '@better-effect/kernel';
+
 export interface SnapshotTimes {
   readonly now: () => number;
   readonly keepMs: number;
@@ -19,8 +21,8 @@ export function snapshotCache<T>(
     const shorten = (): void => {
       if (source === current) until = Math.min(until, times.now() + times.failedMs);
     };
-    const [outcome] = await Promise.allSettled([current]);
-    if (outcome.status === 'rejected' || outcome.value === undefined) shorten();
+    const outcome = await run(async () => ok(await current));
+    if (outcome.kind !== 'ok' || outcome.value === undefined) shorten();
     return current;
   };
 }

@@ -516,4 +516,17 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     const quick = queuedExec(queue, owner(), fakeExec([{ match: ['pnpm'] }]));
     expect((await run(quick(input('pnpm', ['next'])))).kind).toBe('ok');
   });
+
+  it('[HVQ-170] with stepsApart a prepare step of a request is a prepare job, and every other command and an owner without it keep their kind (valid, invalid)', async () => {
+    const { log, queue, exec, owner } = rig();
+    const install = input('pnpm', ['install'], { prepares: true });
+    const asked = owner({ kind: 'request', stepsApart: true });
+    await run(queuedExec(queue, asked, exec)(install));
+    await run(queuedExec(queue, asked, exec)(input('pnpm', ['nx'])));
+    await run(queuedExec(queue, owner({ kind: 'request' }), exec)(install));
+    const kinds = log.events
+      .filter((event) => event.event === 'heavy-queued')
+      .map((event) => event.detail?.['kind']);
+    expect(kinds).toStrictEqual(['prepare', 'request', 'request']);
+  });
 });

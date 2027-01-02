@@ -24,7 +24,7 @@ Longer equivalents from the table, as readable code (better-effect TypeScript, e
 
 ### `withClientTransform`
 
-```ts
+```ts reference
 const withHeader = (deps: Deps, h: Record<string, string>): Deps => ({ ...deps, openrouter: new OpenRouter({ apiKey, httpClient: headerClient(h) }) });
 await run(op, withHeader(deps, { 'x-request-tag': 'batch-7' }));
 ```

@@ -6,6 +6,7 @@ import type { StateError, AgentStatus, RunRecord, SlotRecord } from '@better-eff
 import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
+import { sameOccupant } from './launch-turn.ts';
 import { noteBoxBefore } from './launch-box.ts';
 import {
   forgetLaunch,
@@ -17,7 +18,8 @@ import {
 import { forgetEndedRuns } from './launch-memory.ts';
 import { startOutcomeOf } from './launch-start-outcome.ts';
 import { endSession } from './session-end.ts';
-import { dialogsOf, liveCore, recordOf, startedHere } from './session-kit.ts';
+import { slotOf } from '@better-effect/zf-state';
+import { dialogsOf, liveCore, startedHere } from './session-kit.ts';
 import { startSession } from './session-start.ts';
 import type { Ownership, SendOutcome } from './launch-types.ts';
 
@@ -45,7 +47,7 @@ type Opening =
   | { readonly open: false; readonly outcome: SendOutcome };
 
 function opening(deps: LaunchDeps, input: GateInput): Opening {
-  const record = recordOf(deps, input.slot);
+  const record = slotOf(deps.book.get(), input.slot);
   const run = record?.run ?? null;
   if (record === undefined || run === null) return { open: false, outcome: waiting('no run') };
   const wanted = input.mode.kind === 'order' ? 'ordered' : 'running';
@@ -224,7 +226,7 @@ const agentCheck: Check = (deps, facts) =>
         ? softOf(deps, facts, 'no harness for the follow-up')
         : ctx.use(begin(deps, facts));
     }
-    if (agent.kind !== facts.record.harness) {
+    if (!sameOccupant(facts.record, agent)) {
       return softOf(deps, facts, 'another harness holds the terminal');
     }
     const sight = await ctx.use(liveCore(deps, facts.input.coreId));
@@ -237,7 +239,7 @@ const agentCheck: Check = (deps, facts) =>
   });
 
 function orderSession(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, StateError> {
-  const state = (recordOf(deps, facts.input.slot) ?? facts.record).session.state;
+  const state = (slotOf(deps.book.get(), facts.input.slot) ?? facts.record).session.state;
   const resend = facts.run.promptAttempts > 0 && (state === 'used' || state === 'cleared');
   if (resend || state === 'cleared') return valueOp<SendOutcome | undefined>(undefined);
   return state === 'used'
@@ -247,7 +249,7 @@ function orderSession(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefine
 
 const sessionCheck: Check = (deps, facts) => {
   if (facts.input.mode.kind === 'order') return orderSession(deps, facts);
-  const { state } = (recordOf(deps, facts.input.slot) ?? facts.record).session;
+  const { state } = (slotOf(deps.book.get(), facts.input.slot) ?? facts.record).session;
   return valueOp<SendOutcome | undefined>(
     state === 'used' ? undefined : softOf(deps, facts, `session ${state}`),
   );

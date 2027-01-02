@@ -3,6 +3,10 @@ import { entityPath, identifierName, isRecord, nodesOf } from '../../kit/ast.ts'
 
 export type Args = readonly NodeRecord[];
 
+/**
+ * Holds the error and dependency type expressions inferred for a call.
+ * @see https://better-effect.dev/api/lint/CallSpec
+ */
 export interface CallSpec {
   readonly error: string;
   readonly deps: string | undefined;
@@ -49,6 +53,10 @@ export function providedKeys(node: NodeRecord): string | undefined {
   return keys.length === 0 ? 'never' : keys.join(' | ');
 }
 
+/**
+ * Returns the source text of a syntax tree node.
+ * @see https://better-effect.dev/api/lint/TextOf
+ */
 export type TextOf = (node: NodeRecord) => string;
 
 export function migratedOpQuery(call: NodeRecord, text: TextOf): string | undefined {

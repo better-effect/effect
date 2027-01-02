@@ -41,7 +41,7 @@ Longer equivalents from the table, as readable code (better-effect TypeScript, e
 
 ### `Service`
 
-```ts
+```ts reference
 type TypeSafe = {
   systemOne(req: SystemOneRequest, signal: AbortSignal): Promise<SystemOneResponse>;
   listModels(signal: AbortSignal): Promise<ListModelsResponse>;
@@ -50,7 +50,7 @@ type TypeSafe = {
 
 ### `make`
 
-```ts
+```ts reference
 const call = async (path: string, body: unknown, signal: AbortSignal, headers: Record<string, string> = {}) => {
   const res = await (o.fetch ?? fetch)(`${o.apiUrl ?? 'https://api.typesafe.ai/v1'}${path}`, { method: body === undefined ? 'GET' : 'POST', signal, headers: { accept: 'application/json', 'content-type': 'application/json', ...(o.apiKey ? { authorization: `Bearer ${o.apiKey}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) throw new TypeSafeHttpError(res.status, await res.text());

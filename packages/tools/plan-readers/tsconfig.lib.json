@@ -16,9 +16,6 @@
     },
     {
       "path": "../../kernel/tsconfig.lib.json"
-    },
-    {
-      "path": "../test-support/tsconfig.lib.json"
     }
   ]
 }

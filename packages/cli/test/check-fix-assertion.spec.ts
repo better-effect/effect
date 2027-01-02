@@ -233,7 +233,7 @@ describe('check --fix: assertions that the return type does not need', () => {
     const result = await rewrite(dir, TEST_FILE);
     expect(result.text).toBe(LISTED_FIXED);
     expect(result.lines[0]).toBe(fixedLine(TEST_FILE));
-    expect(assertionLines(result)).toEqual([mechanicalLine(TEST_FILE, LISTED_LINE)]);
+    expect(assertionLines(result)).toStrictEqual([mechanicalLine(TEST_FILE, LISTED_LINE)]);
   });
 
   it('[RTA-02] removes the assertion of a return statement', async () => {
@@ -241,7 +241,7 @@ describe('check --fix: assertions that the return type does not need', () => {
     const result = await rewrite(dir, SOURCE);
     expect(result.text).toBe(readId('return input.id;'));
     expect(result.lines[0]).toBe(fixedLine(SOURCE));
-    expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 1)]);
+    expect(assertionLines(result)).toStrictEqual([mechanicalLine(SOURCE, 1)]);
   });
 
   it('[RTA-03] removes the assertion in a source file', async () => {
@@ -249,7 +249,7 @@ describe('check --fix: assertions that the return type does not need', () => {
     const result = await rewrite(dir, SOURCE);
     expect(result.text).toBe(LISTED_FIXED);
     expect(result.lines[0]).toBe(fixedLine(SOURCE));
-    expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, LISTED_LINE)]);
+    expect(assertionLines(result)).toStrictEqual([mechanicalLine(SOURCE, LISTED_LINE)]);
   });
 
   for (const { title, header, body, reason } of LEFT) {
@@ -259,7 +259,7 @@ describe('check --fix: assertions that the return type does not need', () => {
       const result = await rewrite(dir, SOURCE);
       expect(result.text).toBe(original);
       expect(result.lines[0]).toBe(NO_FIXES);
-      expect(assertionLines(result)).toEqual([leftLine(SOURCE, header.length + 1, reason)]);
+      expect(assertionLines(result)).toStrictEqual([leftLine(SOURCE, header.length + 1, reason)]);
     });
   }
 
@@ -270,7 +270,7 @@ describe('check --fix: assertions that the return type does not need', () => {
     expect(first.text).toBe(LISTED_FIXED);
     expect(second.text).toBe(first.text);
     expect(second.lines[0]).toBe(NO_FIXES);
-    expect(assertionLines(second)).toEqual([]);
+    expect(assertionLines(second)).toStrictEqual([]);
   });
 
   for (const [title, original] of NOT_A_SITE) {
@@ -278,7 +278,7 @@ describe('check --fix: assertions that the return type does not need', () => {
       const dir = await fixtureProject({ [SOURCE]: original });
       const result = await rewrite(dir, SOURCE);
       expect(result.text).toBe(original);
-      expect(assertionLines(result)).toEqual([]);
+      expect(assertionLines(result)).toStrictEqual([]);
     });
   }
 
@@ -286,8 +286,8 @@ describe('check --fix: assertions that the return type does not need', () => {
     const dir = await fixtureProject({ [TEST_FILE]: awaitSource('async () => 1') });
     const result = await rewrite(dir, TEST_FILE);
     expect(result.lines[0]).toBe(`fixed: ${TEST_FILE} (require-await)`);
-    expect(result.lines.filter((line) => line.includes('type-assertion'))).toEqual([]);
-    expect(assertionLines(result)).toEqual([]);
+    expect(result.lines.filter((line) => line.includes('type-assertion'))).toStrictEqual([]);
+    expect(assertionLines(result)).toStrictEqual([]);
   });
 
   it('[RTA-12] with file arguments, only the named file is edited and named', async () => {
@@ -296,7 +296,7 @@ describe('check --fix: assertions that the return type does not need', () => {
     const other = await rewrite(dir, OTHER_TEST_FILE, [TEST_FILE]);
     expect(named.text).toBe(LISTED_FIXED);
     expect(other.text).toBe(LISTED);
-    expect(named.lines.filter((line) => line.includes(OTHER_TEST_FILE))).toEqual([]);
+    expect(named.lines.filter((line) => line.includes(OTHER_TEST_FILE))).toStrictEqual([]);
   });
 
   it('[RTA-13] [regression] an empty array assertion in a return gets exactly one line', async () => {
@@ -307,14 +307,14 @@ describe('check --fix: assertions that the return type does not need', () => {
     const dir = await fixtureProject({ [SOURCE]: original });
     const result = await rewrite(dir, SOURCE);
     expect(result.text).toBe(original);
-    expect(assertionLines(result)).toEqual([leftLine(SOURCE, 1, LEFT_EMPTY_POSITION)]);
+    expect(assertionLines(result)).toStrictEqual([leftLine(SOURCE, 1, LEFT_EMPTY_POSITION)]);
   });
 
   it('[RTA-14] keeps a space after return when the parentheses go', async () => {
     const dir = await fixtureProject({ [SOURCE]: readId('return(input.id as string);') });
     const result = await rewrite(dir, SOURCE);
     expect(result.text).toBe(readId('return input.id;'));
-    expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 1)]);
+    expect(assertionLines(result)).toStrictEqual([mechanicalLine(SOURCE, 1)]);
   });
 
   for (const { title, files, source } of UNPROVEN) {
@@ -322,7 +322,7 @@ describe('check --fix: assertions that the return type does not need', () => {
       const dir = await fixtureProject({ ...files, [SOURCE]: source });
       const result = await rewrite(dir, SOURCE);
       expect(result.text).toBe(source);
-      expect(assertionLines(result)).toEqual([leftLine(SOURCE, 2, LEFT_UNPROVEN)]);
+      expect(assertionLines(result)).toStrictEqual([leftLine(SOURCE, 2, LEFT_UNPROVEN)]);
     });
   }
 
@@ -334,7 +334,7 @@ describe('check --fix: assertions that the return type does not need', () => {
     });
     const result = await rewrite(dir, SOURCE);
     expect(result.text).toBe(sourceOf(header, ['export const read = (input: Foo): Foo => input;']));
-    expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 2)]);
+    expect(assertionLines(result)).toStrictEqual([mechanicalLine(SOURCE, 2)]);
   });
 
   for (const [title, next] of JOINED) {
@@ -342,7 +342,7 @@ describe('check --fix: assertions that the return type does not need', () => {
       const dir = await fixtureProject({ [SOURCE]: joined('input as string', next) });
       const result = await rewrite(dir, SOURCE);
       expect(result.text).toBe(joined('input;', next));
-      expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 1)]);
+      expect(assertionLines(result)).toStrictEqual([mechanicalLine(SOURCE, 1)]);
     });
   }
 
@@ -350,7 +350,7 @@ describe('check --fix: assertions that the return type does not need', () => {
     const dir = await fixtureProject({ [SOURCE]: fieldOf('input as string') });
     const result = await rewrite(dir, SOURCE);
     expect(result.text).toBe(fieldOf('input;'));
-    expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 2)]);
+    expect(assertionLines(result)).toStrictEqual([mechanicalLine(SOURCE, 2)]);
   });
 
   for (const { title, file, body, reason } of PARSED) {
@@ -359,7 +359,7 @@ describe('check --fix: assertions that the return type does not need', () => {
       const dir = await fixtureProject({ [file]: original });
       const result = await rewrite(dir, file);
       expect(result.text).toBe(original);
-      expect(assertionLines(result)).toEqual([leftLine(file, 2, reason)]);
+      expect(assertionLines(result)).toStrictEqual([leftLine(file, 2, reason)]);
     });
   }
 });

@@ -11,7 +11,6 @@ import {
   abortAware,
   defectOf,
   failing,
-  failureOf,
   keysOf,
   reasonOf,
   returning,
@@ -21,8 +20,10 @@ import {
   throwing,
   untilAborted,
 } from '../../kernel/test/support/ops.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
-import { settleThenAbort, settleAborted, stackOf } from './support/outcome.ts';
+import { settleThenAbort, settleAborted } from '../../kernel/test/support/outcome.ts';
+import { stackOf } from './support/outcome.ts';
 
 async function rejecting(reason: unknown): Promise<never> {
   const pending = deferred<never>();
@@ -340,7 +341,7 @@ describe('core/outcome', () => {
     });
     const second = await settleAborted(withFailure, 'halt');
     expect(second.kind).toBe('failure');
-    expect(failureOf(second)).toBe('e1');
+    expect(assertFailure(second)).toBe('e1');
     expect(suppressedOf(second)).toStrictEqual(['halt']);
   });
 

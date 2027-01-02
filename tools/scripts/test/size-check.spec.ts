@@ -16,7 +16,9 @@ import type { Result } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import type { SizeBudget, SizeMeasure } from '../size-check.ts';
 import type { MeasureError, SizeCheckError } from '../size-check-error.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { isFunction, isRecordOrArray } from '@better-effect/kernel/guards';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const SCRIPT_PATH = path.resolve(import.meta.dirname, '../size-check.ts');
@@ -42,11 +44,10 @@ interface SizeCheckModule {
 
 function isSizeCheckModule(value: unknown): value is SizeCheckModule {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'main') === 'function' &&
-    typeof Reflect.get(value, 'measure') === 'function' &&
-    typeof Reflect.get(value, 'parseBudgets') === 'function'
+    isRecordOrArray(value) &&
+    isFunction(value['main']) &&
+    isFunction(value['measure']) &&
+    isFunction(value['parseBudgets'])
   );
 }
 
@@ -254,7 +255,7 @@ describe('size-check', () => {
   it('[SZ-03] relative imports are included, sibling packages are not', async () => {
     const workspace = makeWorkspace();
     const { measure } = await loadScript();
-    const measured = valueOf(await measure(workspace.entry));
+    const measured = assertOk(await measure(workspace.entry));
     expect(measured.code).toContain(HELPER_MARKER);
     expect(measured.code).not.toContain("from './helper.js'");
     expect(measured.code).toContain('@better-effect/core');
@@ -269,7 +270,7 @@ describe('size-check', () => {
     ).join('\n');
     write(workspace.tmp, 'dist/repeat.js', `${repeated}\n`);
     const { measure } = await loadScript();
-    const measured = valueOf(await measure(path.join(workspace.tmp, 'dist/repeat.js')));
+    const measured = assertOk(await measure(path.join(workspace.tmp, 'dist/repeat.js')));
     expect(measured.raw).toBeGreaterThan(0);
     expect(measured.minified).toBeGreaterThan(0);
     expect(measured.gzip).toBeGreaterThan(0);
@@ -314,7 +315,7 @@ describe('size-check', () => {
 
   it('[SZ-12] budgets file parsing needs only an entry', async () => {
     const { parseBudgets } = await loadScript();
-    const parsed = valueOf(
+    const parsed = assertOk(
       await parseBudgets(JSON.stringify({ demo: { entry: 'dist/index.js' } })),
     );
     expect(parsed.get('demo')).toStrictEqual({ entry: 'dist/index.js' });
@@ -339,7 +340,7 @@ describe('size-check', () => {
       `export const text = ${JSON.stringify(tokenFixture(400))};\n`,
     );
     const { measure } = await loadScript();
-    const measured = valueOf(await measure(path.join(workspace.tmp, 'dist/tokens.js')));
+    const measured = assertOk(await measure(path.join(workspace.tmp, 'dist/tokens.js')));
     expect(measured.minified).toBe(2247);
     expect(measured.gzip).toBe(554);
   });
@@ -347,8 +348,8 @@ describe('size-check', () => {
   it('[SZ-10] the reported gzip is the gzip of the reported minified code', async () => {
     const workspace = makeWorkspace();
     const { measure } = await loadScript();
-    const first = valueOf(await measure(workspace.entry));
-    const second = valueOf(await measure(workspace.entry));
+    const first = assertOk(await measure(workspace.entry));
+    const second = assertOk(await measure(workspace.entry));
     expect(second.code).toBe(first.code);
     expect(second.gzip).toBe(first.gzip);
     expect(first.gzip).toBeGreaterThan(0);
@@ -446,7 +447,7 @@ describe('size-check', () => {
 
   it('[SZ-21] a budget row may be marked standalone and a row without the mark keeps only its entry', async () => {
     const { parseBudgets } = await loadScript();
-    const parsed = valueOf(
+    const parsed = assertOk(
       await parseBudgets(
         JSON.stringify({
           'kit/core': { entry: 'dist/core.js', standalone: true },

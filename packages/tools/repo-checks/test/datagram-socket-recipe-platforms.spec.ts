@@ -12,7 +12,7 @@ const NODE_PAGE = `${EXPORT_PAGES}/platform/node/NodeDatagramSocket.md`;
 const NODE_SHARED_PAGE = `${EXPORT_PAGES}/platform/node-shared/NodeDatagramSocket.md`;
 
 const HEADING_START = /^#{1,3} /mu;
-const TS_FENCE = /^```ts\n([\s\S]*?)^```$/mu;
+const TS_FENCE = /^```ts(?: reference)?\n([\s\S]*?)^```$/mu;
 const DECLARED_CLASS = /\bclass (\w+) extends NamedError\(/gu;
 const DECLARED_CLASSIFIER = /\bconst (to\w+) =/gu;
 const FAILURE_NAME = /\b(DatagramSocket\w*Error|Udp\w*(?:Failed|Closed|Error))\b/gu;

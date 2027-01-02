@@ -51,27 +51,29 @@ export function indexedDBStore(host: IdbHost): SyncResult<CommentStore, BoardErr
         classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
         retryOnError: false,
       });
-      const requested = async <T>(request: IdbRequest<T>): Promise<T> =>
-        new Promise((resolve, reject) => {
-          request.addEventListener('success', () => {
-            resolve(request.result);
-          });
-          request.addEventListener('error', () => {
-            reject(new BoardError({ message: errorMessage(request.error) }));
-          });
+      let opening: Promise<IdbDatabase> | undefined;
+      const requested = async <T>(request: IdbRequest<T>): Promise<T> => {
+        const { promise, resolve, reject } = Promise.withResolvers<T>();
+        request.addEventListener('success', () => {
+          resolve(request.result);
         });
-      const completed = async (transaction: IdbTransaction): Promise<void> =>
-        new Promise((resolve, reject) => {
-          transaction.addEventListener('complete', () => {
-            resolve();
-          });
-          transaction.addEventListener('error', () => {
+        request.addEventListener('error', () => {
+          reject(new BoardError({ message: errorMessage(request.error) }));
+        });
+        return promise;
+      };
+      const completed = async (transaction: IdbTransaction): Promise<void> => {
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+        transaction.addEventListener('complete', () => {
+          resolve(undefined);
+        });
+        for (const type of ['error', 'abort']) {
+          transaction.addEventListener(type, () => {
             reject(new BoardError({ message: errorMessage(transaction.error) }));
           });
-          transaction.addEventListener('abort', () => {
-            reject(new BoardError({ message: errorMessage(transaction.error) }));
-          });
-        });
+        }
+        await promise;
+      };
       const opened = async (): Promise<IdbDatabase> => {
         const request = host.indexedDB.open(DATABASE, VERSION);
         request.addEventListener('upgradeneeded', () => {
@@ -83,14 +85,17 @@ export function indexedDBStore(host: IdbHost): SyncResult<CommentStore, BoardErr
         });
         return requested(request);
       };
-      let opening: Promise<IdbDatabase> | undefined;
       const database = async (): Promise<IdbDatabase> => {
         opening ??= opened();
         const pending = opening;
-        const [settled] = await Promise.allSettled([pending]);
-        if (settled.status === 'fulfilled') return settled.value;
-        if (opening === pending) opening = undefined;
-        return Promise.reject(new BoardError({ message: errorMessage(settled.reason) }));
+        let isOpen = false;
+        try {
+          const found = await pending;
+          isOpen = true;
+          return found;
+        } finally {
+          if (!isOpen && opening === pending) opening = undefined;
+        }
       };
       return {
         load: async () => {

@@ -5,11 +5,11 @@ import type { Op } from '@better-effect/kernel';
 import {
   PICK_LIMIT,
   flowPage,
-  flowStateOf,
   flowWalk,
   holdOf,
   latestFirst,
   orderLines,
+  readFlowState,
   startsPr,
   statesOf,
   wipOf,
@@ -111,7 +111,7 @@ export function runDryRun(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, Stat
     const source = deps.board(plan.repository, plan.config.trustedLogins);
     const board = await task.use(settle(source.board(deps.clock.now())));
     if (board.kind !== 'ok') return failed('dry run: the board cannot be read');
-    const flow = flowStateOf(board.value.board, plan.config.flow);
+    const flow = await task.use(readFlowState({ ...board.value, config: plan.config.flow }));
     const taken = { reserved: new Set<number>(), flow };
     const lines: string[] = [DRY_RUN_HEAD];
     const limit = plan.flags.maxItems ?? Number.POSITIVE_INFINITY;

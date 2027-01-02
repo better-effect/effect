@@ -64,4 +64,17 @@ describe('config keys otel and gauges: unit tests generated from this BDD descri
       DEFAULT_GAUGES,
     ]);
   });
+
+  it('[CFOT-5282-1] a limit of 0 has no field, a limit of seven days or more is kept, a smaller or wrong one is refused, and the file of the repository sets 0 (valid, invalid)', () => {
+    const limitOf = (days: unknown) => decoded({ otel: { removeFilesAfterDays: days } }, 'otel');
+    expect(limitOf(0)).toStrictEqual(DEFAULT_OTEL);
+    expect(limitOf(7)).toStrictEqual({ ...DEFAULT_OTEL, removeFilesAfterDays: 7 });
+    for (const days of [6, 1, -1, 7.5, '7', null]) {
+      expect(limitOf(days)).toBe('the config file has no valid otel.removeFilesAfterDays');
+    }
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      otel: { removeFilesAfterDays: 0 },
+    });
+  });
 });

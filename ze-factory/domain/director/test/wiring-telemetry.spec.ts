@@ -26,6 +26,7 @@ import {
   SAMPLE_MODEL,
   SAMPLE_PRICE_DATE,
   SAMPLE_SLOT,
+  sampleConfig,
   sampleKnowledge,
   sampleRun,
   sampleSlot,
@@ -89,6 +90,16 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
         layout: { folder: c.plan.config.processFolder, entry: c.plan.config.processEntry },
         limits: c.knowledge.limits,
       },
+    ]);
+  });
+
+  it('[ADWT-5295-1] with a folder of the job packages in the config, the reader of the caller gets a layout that holds it (valid)', async () => {
+    const reader = fakeTelemetry();
+    const config = { ...sampleConfig(), jobsFolder: 'work/jobs' };
+    const { c } = contextOf(reader, { plan: { config } });
+    await valueOf(stepsOf(c).readTelemetry({ runs: [] }));
+    expect(reader.scopes.map((scope) => scope.layout)).toStrictEqual([
+      { folder: config.processFolder, entry: config.processEntry, jobs: 'work/jobs' },
     ]);
   });
 

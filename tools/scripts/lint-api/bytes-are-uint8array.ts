@@ -1,11 +1,11 @@
 import ts from 'typescript';
+import { isObjectType } from '@better-effect/tools-io/typescript-source';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { relativeFile } from '../lint-api-symbols.ts';
 import { genericTypes, mappedTemplate } from './bytes-generic-forms.ts';
 import {
   expandedPath,
   firstCarriedVisit,
-  isObjectType,
   isPublicMember,
   libraryBases,
   noteAliases,

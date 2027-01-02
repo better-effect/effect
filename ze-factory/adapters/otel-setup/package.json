@@ -17,7 +17,8 @@
   },
   "dependencies": {
     "@better-effect/kernel": "workspace:*",
-    "@better-effect/zf-harness-contract": "workspace:*"
+    "@better-effect/zf-harness-contract": "workspace:*",
+    "@better-effect/zf-model": "workspace:*"
   },
   "engines": {
     "node": ">=24"

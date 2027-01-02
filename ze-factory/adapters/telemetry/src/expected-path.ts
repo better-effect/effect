@@ -1,5 +1,5 @@
-import { escaped, linksIn, section } from '@better-effect/tools-process-docs';
-import type { ProcessDocs, ProcessPlaces } from '@better-effect/tools-process-docs';
+import { isTaskPage, linksIn, pagePattern, section } from '@better-effect/tools-process-docs';
+import type { ProcessDocs, ProcessLayout, ProcessPlaces } from '@better-effect/tools-process-docs';
 
 export type PathNodeKind = 'task' | 'route' | 'step';
 
@@ -15,11 +15,11 @@ export interface ExpectedPath {
   readonly allowed: ReadonlySet<string>;
 }
 
-export const readTarget = (folder: string): string =>
-  `read \x60(${escaped(folder)}/[^\x60\\s]*\\.md)\x60`;
+export const readTarget = (layout: ProcessLayout): string =>
+  `read \x60(${pagePattern(layout, '[^\x60\\s]*\\.md')})\x60`;
 
 export function kindOf(file: string, places: ProcessPlaces): PathNodeKind {
-  if (file.startsWith(`${places.tasks}/`)) return 'task';
+  if (isTaskPage(file, places)) return 'task';
   if (file.startsWith(`${places.routes}/`)) return 'route';
   return 'step';
 }
@@ -39,7 +39,7 @@ export function stepFiles(text: string, places: ProcessPlaces): readonly string[
 }
 
 export function branchFiles(text: string, places: ProcessPlaces): readonly string[] {
-  const target = readTarget(places.folder);
+  const target = readTarget(places);
   const found = lines(section(text, 'switch')).flatMap((line) => {
     const named = [...line.matchAll(new RegExp(target, 'gu'))].at(-1)?.[1];
     return named === undefined ? [] : [named];

@@ -4,13 +4,14 @@ import type { PickFields } from './decide-rule.ts';
 
 const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
 const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
-  /^(PLAN READY|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED|PICK)\b/u,
+  /^(PLAN READY|VERIFIED(?= sha=)|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED|PICK)\b/u,
 );
+const PLAN_WORD = 'PLAN READY';
 const VERDICT_PREFIX = 'VERDICT:';
 const APPROVED_WORD = 'APPROVED';
 const STAGE_LINE: Readonly<RegExp> = Object.freeze(/^stage=(\S+)/mu);
 const STAGE_OF_AUTHOR: ReadonlyMap<string, string> = new Map([
-  ['PLAN READY', 'plan-review'],
+  [PLAN_WORD, 'plan-review'],
   ['RED READY', 'red-review'],
   ['GREEN READY', 'code-review'],
 ]);
@@ -33,9 +34,9 @@ function editedAtOf(comment: Comment): string {
 }
 
 function wordOf(firstLine: string): string {
-  return firstLine.startsWith(VERDICT_PREFIX)
-    ? 'VERDICT'
-    : (WORD_PATTERN.exec(firstLine)?.[1] ?? '');
+  if (firstLine.startsWith(VERDICT_PREFIX)) return 'VERDICT';
+  const word = WORD_PATTERN.exec(firstLine)?.[1] ?? '';
+  return word === 'VERIFIED' ? PLAN_WORD : word;
 }
 
 function approvedOf(firstLine: string): boolean {

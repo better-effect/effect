@@ -40,7 +40,7 @@ Glue between two event vocabularies. It is a `switch` statement, and it is yours
 
 Type-checked against `@ag-ui/core@1.0.5`, `@ag-ui/encoder@1.0.5`, `ai@7.0.184` and `hono@4`. `stream` is the proposed helper from `ai/LanguageModel` (N-C07-05); without it, call `streamText` and read `result.stream`.
 
-```ts
+```ts reference
 import { EventType } from '@ag-ui/core';
 import type { AGUIEvent, Message, RunAgentInput } from '@ag-ui/core';
 import { RunAgentInputSchema } from '@ag-ui/core/schemas';

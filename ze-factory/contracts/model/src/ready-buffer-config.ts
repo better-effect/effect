@@ -4,6 +4,7 @@ export interface ReadyBufferConfig {
   readonly trees: number;
   readonly everySeconds: number;
   readonly maxAgeMinutes: number;
+  readonly keepForRun?: boolean;
 }
 
 export const READY_PARALLEL_MIN = 1;

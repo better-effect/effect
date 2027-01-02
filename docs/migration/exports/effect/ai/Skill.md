@@ -44,7 +44,7 @@ A class for a folder with a Markdown file in it.
 
 ### Recipe: read and write a skill bundle
 
-```ts
+```ts reference
 import { parse, stringify } from 'yaml';
 import { z } from 'zod/mini';
 

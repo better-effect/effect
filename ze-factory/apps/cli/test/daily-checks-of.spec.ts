@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -7,7 +7,8 @@ import { PRICE_OLD_DAYS } from '@better-effect/zf-director';
 import { codexHarness } from '@better-effect/zf-harness-codex';
 import { inProfile } from '@better-effect/zf-harness-contract';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
-import { TrackerError } from '@better-effect/zf-model';
+import { DEFAULT_OTEL, TrackerError } from '@better-effect/zf-model';
+import type { OtelConfig } from '@better-effect/zf-model';
 import { writeProfile } from '@better-effect/zf-otel-setup';
 import { PRICE_AGE_DAYS, PricingError } from '@better-effect/zf-pricing';
 import { fakeExec, sampleConfig } from '@better-effect/zf-testkit';
@@ -132,6 +133,30 @@ describe('daily checks of the command line: unit tests generated from this BDD d
       expect(await state()).toBe('down');
     } finally {
       rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('[ADDO-5282-1] the report holds the old telemetry files of the folder, and removes one only with a limit in the config (valid, invalid)', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'daily-telemetry-spec.'));
+    try {
+      const name = 'traces-2026-12-01T10-00-00.000-size.jsonl';
+      writeFileSync(path.join(folder, name), 'x');
+      utimesSync(path.join(folder, name), new Date(NOW - 19 * DAY), new Date(NOW - 19 * DAY));
+      const filesWith = async (otel: Partial<OtelConfig>) =>
+        (
+          await reportOf(
+            inputOf({
+              telemetryFolder: folder,
+              config: sampleConfig({ otel: { ...DEFAULT_OTEL, ...otel } }),
+            }),
+          )
+        )?.telemetryFiles;
+      expect((await reportOf(inputOf()))?.telemetryFiles).toBeUndefined();
+      expect(await filesWith({})).toMatchObject({ files: 1, removed: 0 });
+      expect(await filesWith({ removeFilesAfterDays: 7 })).toMatchObject({ files: 1, removed: 1 });
+      expect(await filesWith({ removeFilesAfterDays: 7 })).toBeUndefined();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
     }
   });
 });

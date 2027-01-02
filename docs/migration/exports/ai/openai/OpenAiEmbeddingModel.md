@@ -34,7 +34,7 @@ Longer equivalents from the table, as readable code (better-effect TypeScript, e
 
 ### `make`
 
-```ts
+```ts reference
 const openAiEmbedder = (client: OpenAI, o: { model: string; dimensions?: number }): Embedder => ({
   provider: 'openai', dimensions: o.dimensions,
   embed: async (values, signal) => (await client.embeddings.create({ model: o.model, input: values, dimensions: o.dimensions }, { signal })).data.map((d) => d.embedding),

@@ -1,6 +1,5 @@
 import path from 'node:path';
-import { settleSync } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { failedTasksOf, uncolored } from './gate-parse.ts';
 import { isReportHeader, readReport } from './gate-rstest-report.ts';
 import type { ReportFailure } from './gate-rstest-report.ts';
@@ -122,8 +121,7 @@ function candidatesIn(lines: readonly string[]): readonly Found[] {
 function folderOf(line: string): string | undefined {
   const text = RUNTIME.exec(line)?.[1];
   if (text === undefined) return undefined;
-  const parsed = settleSync((): unknown => JSON.parse(text));
-  const cwd = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['cwd'] : undefined;
+  const cwd = recordOfJSON(text)?.['cwd'];
   return typeof cwd === 'string' ? cwd : undefined;
 }
 

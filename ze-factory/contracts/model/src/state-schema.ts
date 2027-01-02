@@ -1,4 +1,10 @@
-import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
+import { isArray, isRecord, propertyOf } from '@better-effect/kernel/guards';
+import {
+  HARNESS_ID_PATTERN,
+  JOB_NAME_PATTERN,
+  STATE_VERSION,
+  WORK_STATE_NAMES,
+} from './constants.ts';
 import { checkSchema } from './json-schema.ts';
 import { RUNNER_HOLD_CAUSES, SLOT_PARK_CAUSES, VENDOR_HOLD_CAUSES } from './hold-record.ts';
 import type { HoldBy } from './cooldown.ts';
@@ -76,6 +82,8 @@ const ENVIRONMENT_END = Object.freeze(
   record({ at: text(), cause: text(), issue: whole() }, ['issue']),
 );
 const HARNESS_ID = HARNESS_ID_PATTERN.source;
+const JOB_NAME = JOB_NAME_PATTERN.source;
+const ROLE = `^worker$|${JOB_NAME}`;
 
 const WORKTREE = Object.freeze(
   orNullRecord({
@@ -114,17 +122,23 @@ const GENERATE_FAILURE = Object.freeze(
 
 const STEP_MARK = Object.freeze(record({ step: text(), at: text() }));
 
+const WAIT_SPAN = Object.freeze(record({ from: whole(), to: whole() }));
+
 const TIMING = Object.freeze(
-  record({
-    stageSince: orNull('string'),
-    round: orNull('integer'),
-    roundSentAt: orNull('string'),
-    agentMs: whole(),
-    gatesMs: whole(),
-    heavyWaitMs: whole(),
-    refusedGate: orNull('string'),
-    steps: listOf(STEP_MARK),
-  }),
+  record(
+    {
+      stageSince: orNull('string'),
+      round: orNull('integer'),
+      roundSentAt: orNull('string'),
+      agentMs: whole(),
+      gatesMs: whole(),
+      heavyWaitMs: whole(),
+      waits: listOf(WAIT_SPAN),
+      refusedGate: orNull('string'),
+      steps: listOf(STEP_MARK),
+    },
+    ['waits'],
+  ),
 );
 
 const RUN = Object.freeze(
@@ -163,8 +177,9 @@ const RUN = Object.freeze(
           digest: text(),
           verified: { type: 'boolean' },
           commits: whole(),
+          handoff: text(),
         },
-        ['commits'],
+        ['commits', 'handoff'],
       ),
       pausedRounds: whole(),
       dialogAnswers: whole(),
@@ -216,7 +231,7 @@ const SLOT = Object.freeze(
     {
       slot: { type: 'string', pattern: SLOT_NAME },
       agentId: text(),
-      role: choice(['worker', ...JOB_NAMES]),
+      role: { type: 'string', pattern: ROLE },
       harness: { type: 'string', pattern: HARNESS_ID },
       model: text(),
       vendor: text(),
@@ -325,7 +340,7 @@ export const ANSWER_SCHEMA = Object.freeze(
       ),
       jobs: listOf(
         record({
-          job: choice(JOB_NAMES),
+          job: { type: 'string', pattern: JOB_NAME },
           harness: { type: 'string', pattern: HARNESS_ID },
           model: text(),
           everyMinutes: whole(),
@@ -348,9 +363,7 @@ export interface HoldRepair {
 }
 
 function holdListOf(value: unknown): readonly unknown[] | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const holds: unknown = Reflect.get(value, 'holds');
-  return Array.isArray(holds) ? holds : undefined;
+  return isRecord(value) ? propertyOf(value, 'holds', isArray) : undefined;
 }
 
 export function withoutBadHolds(value: unknown): HoldRepair {

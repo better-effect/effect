@@ -128,17 +128,24 @@ export function seeValuesOf(value: string): readonly string[] {
     .map((tag) => tag.value);
 }
 
-export function docShapeProblem(value: string): string | undefined {
+export interface DocShapeFinding {
+  readonly messageId: 'docShape' | 'mirrorsShape';
+  readonly problem: string;
+}
+
+export function docShapeFinding(value: string): DocShapeFinding | undefined {
   const text = bodyOf(value);
   const tags = tagsOf(text);
   const mirrors = tags.filter((tag) => tag.name === MIRRORS_DOC_TAG);
   const mirrored = mirrors.some((mirror) => excuses(value, text, mirror));
   const summary = text.slice(0, tags[0]?.start ?? text.length).trim();
   const stray = tags.find((tag) => !ALLOWED_DOC_TAGS.has(tag.name));
-  return (
+  const blockProblem =
     summaryProblem(summary, mirrored) ??
-    (stray === undefined ? undefined : `the tag @${stray.name} is not allowed`) ??
-    mirrorsProblem(mirrors) ??
-    seeProblem(tags, mirrored)
-  );
+    (stray === undefined ? undefined : `the tag @${stray.name} is not allowed`);
+  if (blockProblem !== undefined) return { messageId: 'docShape', problem: blockProblem };
+  const mirrorProblem = mirrorsProblem(mirrors);
+  if (mirrorProblem !== undefined) return { messageId: 'mirrorsShape', problem: mirrorProblem };
+  const linkProblem = seeProblem(tags, mirrored);
+  return linkProblem === undefined ? undefined : { messageId: 'docShape', problem: linkProblem };
 }

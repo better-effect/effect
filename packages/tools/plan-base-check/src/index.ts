@@ -8,7 +8,7 @@ export {
   SOURCE,
   USAGE,
 } from './plan-base-check.ts';
-export type { Options, Outcome, PlanInput, PlanSource } from './plan-base-check.ts';
+export type { Options, Outcome, PlanSource } from './plan-base-check.ts';
 export { driftOf, hunksOf } from './drift.ts';
 export { criteriaOf, measureLines, plannedIdsOf } from './measures.ts';
 export type { MainFacts } from './measures.ts';

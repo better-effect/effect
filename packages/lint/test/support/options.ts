@@ -2,6 +2,7 @@ import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import { panic, settleSync } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
 import { isRecord } from '../../src/kit/ast.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 
@@ -45,8 +46,7 @@ export function optionsError(
     ),
   );
   if (settled.kind !== 'defect') return undefined;
-  const thrown: unknown = settled.defect;
-  return thrown instanceof Error ? thrown.message : String(thrown);
+  return errorMessage(settled.defect);
 }
 
 export function acceptsOptions(

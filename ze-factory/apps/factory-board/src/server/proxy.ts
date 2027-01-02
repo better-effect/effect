@@ -1,7 +1,6 @@
 async function timerReply(workspace: ReadWorkspace, url: URL): Promise<ProxyReply> {
   if (!workspace.timer || url.search.length > 0) return forbidden();
-  const [timer] = await Promise.allSettled([workspace.timer()]);
-  const result = timer.status === 'fulfilled' ? timer.value : undefined;
+  const result = await workspace.timer();
   return {
     status: OK,
     headers: {
@@ -14,7 +13,7 @@ async function timerReply(workspace: ReadWorkspace, url: URL): Promise<ProxyRepl
 }
 
 import type { ReadWorkspace, Profile } from '../model/workflow.ts';
-import { causeOf } from '@better-effect/kernel';
+import { causeOf, ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { errorMessage, isRecord, isString } from '@better-effect/kernel/guards';
 import { API_PREFIX, BOARD_CONFIG, UNREACHABLE_HEADER, UNREACHABLE_VALUE } from '../config.ts';
@@ -248,12 +247,13 @@ function initOf(call: UpstreamCall, token: string): UpstreamInit {
 }
 
 async function send(deps: ProxyDeps, call: UpstreamCall, token: string): Promise<Sent | undefined> {
+  const init = initOf(call, token);
   const exchange = async (): Promise<Sent> => {
-    const response = await deps.fetch(call.url, initOf(call, token));
+    const response = await deps.fetch(call.url, init);
     return { status: response.status, headers: response.headers, text: await response.text() };
   };
-  const [settled] = await Promise.allSettled([exchange()]);
-  return settled.status === 'fulfilled' ? settled.value : undefined;
+  const sent = await run(async () => ok(await exchange()));
+  return sent.kind === 'ok' ? sent.value : undefined;
 }
 
 function staticReply(request: ProxyRequest, url: URL, deps: ProxyDeps): ProxyReply {
@@ -358,12 +358,11 @@ async function workspaceReply(workspace: ReadWorkspace, url: URL): Promise<Proxy
       return workspace.catalog(url.searchParams.get('verify') === '1', profiles);
     return await workspace.queue(worker, model, url.searchParams.get('preview') === '1');
   };
-  const [result] = await Promise.allSettled([read()]);
-  if (result.status === 'rejected' || result.value === undefined)
-    return plain(503, 'Workspace temporarily unavailable');
+  const result = await read();
+  if (result === undefined) return plain(503, 'Workspace temporarily unavailable');
   return {
     status: OK,
     headers: { ...SECURITY, 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify(result.value),
+    body: JSON.stringify(result),
   };
 }

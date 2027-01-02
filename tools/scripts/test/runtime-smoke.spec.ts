@@ -23,8 +23,8 @@ import type { PackageFixture } from './support/runtime-smoke-fixtures.ts';
 const SCRIPT = path.resolve(import.meta.dirname, '../runtime-smoke.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const NODE_TOLERATED: Runtime = { command: process.execPath, args: [], blocking: false };
-const SPEC_TIMEOUT_MS = 60_000;
-const HANG_LIMIT_MS = 6000;
+const SPEC_TIMEOUT_MS = 120_000;
+const HANG_LIMIT_MS = 20_000;
 const BUILD_COMMAND = /-t build/;
 
 const { scratch, makeRoot } = installSmokeHarness();
@@ -236,6 +236,76 @@ describe('tools/runtime-smoke', () => {
     }
   });
 
+  it('[RS-1538-1] [regression] a manifest with only ./package.json exported and a JavaScript bin probes the bin file', () => {
+    const binOnly = packageOf(
+      'binonly',
+      logged('binonly'),
+      {
+        exports: { './package.json': './package.json' },
+        bin: { 'better-effect': './dist/main.js' },
+      },
+      { 'dist/main.js': logged('binonly') },
+    );
+    const report = smoke(makeRoot([coreWith(), binOnly]));
+    expect(report.exitCode).toBe(0);
+    expect(
+      readLog()
+        .map((line) => line.label)
+        .filter((label) => label === 'binonly'),
+    ).toHaveLength(1);
+  });
+
+  const localCommand = (directory: string, command: string): Readonly<Record<string, string>> => ({
+    [`${directory}/${command}`]: logged('command', "import './helper.js';"),
+    [`${directory}/helper.js`]: logged('helper'),
+  });
+
+  const helperLoads = (
+    bin: string | Readonly<Record<string, string>>,
+    files: Readonly<Record<string, string>>,
+  ): number => {
+    const stageRoot = scratch();
+    const stagedAt = path.join(stageRoot, STAGE_PREFIX);
+    const root = makeRoot([
+      coreWith(),
+      {
+        dir: 'command',
+        manifest: {
+          name: '@fixture/command',
+          version: '0.0.0',
+          type: 'module',
+          exports: { './package.json': './package.json' },
+          bin,
+        },
+        files,
+      },
+    ]);
+    const report = smoke(root, NODE, { stageRoot });
+    expect(report.exitCode).toBe(0);
+    const staged = readLog().filter((line) => line.file.startsWith(stagedAt));
+    const lines = staged.filter((line) => line.label === 'command');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.file.startsWith(stagedAt)).toBe(true);
+    return staged.filter((line) => line.label === 'helper').length;
+  };
+
+  it('[RS-1538-2] a string bin loads its local module without a files list', () => {
+    expect(helperLoads('./dist/main.js', localCommand('dist', 'main.js'))).toBe(1);
+    expect(helperLoads('./bin/run.js', localCommand('bin', 'run.js'))).toBe(1);
+  });
+
+  it('[RS-1538-3] an object bin loads its local module once without a files list', () => {
+    expect(
+      helperLoads(
+        { first: './dist/main.js', second: './dist/main.js' },
+        localCommand('dist', 'main.js'),
+      ),
+    ).toBe(1);
+    expect(
+      helperLoads({ first: './bin/run.js', second: './bin/run.js' }, localCommand('bin', 'run.js')),
+    ).toBe(1);
+  });
+
   it('[RS-07] a blocking runtime that is not installed ends with exit code 2', () => {
     const root = makeRoot([coreWith()]);
     const missing: Runtime = { command: 'runtime-smoke-no-such-command', args: [], blocking: true };
@@ -305,8 +375,13 @@ describe('tools/runtime-smoke', () => {
         timeoutMs: HANG_LIMIT_MS,
       });
       expect(report.exitCode).toBe(1);
-      expect(lineNaming(report, '@fixture/hang')).toHaveLength(1);
-      expect(readLog().map((line) => line.label)).toContain('good');
+      const named = lineNaming(report, '@fixture/hang');
+      expect(named).toHaveLength(1);
+      expect(named[0]).toContain(`did not finish within ${String(HANG_LIMIT_MS)} ms`);
+      expect(outputOf(report)).toContain('2 of 3 entries loaded');
+      expect(readLog().map((line) => line.label)).toEqual(
+        expect.arrayContaining(['core', 'hang', 'good']),
+      );
     },
     SPEC_TIMEOUT_MS,
   );

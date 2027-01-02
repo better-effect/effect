@@ -13,7 +13,8 @@ import {
   parseRules,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { NO_FAILURE_TEXT, messageOf, valueOf } from '@better-effect/tools-test-support/results';
+import { NO_FAILURE_TEXT, messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 interface Output {
@@ -62,8 +63,8 @@ const REAL_RULES_FILE = path.resolve(import.meta.dirname, '../boundaries.json');
 const realRules: unknown[] = [];
 
 beforeAll(async () => {
-  const text = valueOf(await readText(REAL_RULES_FILE, 'boundaries.json'));
-  realRules.push(valueOf(await parseJson(text, 'boundaries.json')));
+  const text = assertOk(await readText(REAL_RULES_FILE, 'boundaries.json'));
+  realRules.push(assertOk(await parseJson(text, 'boundaries.json')));
 });
 
 const tempDirs: string[] = [];
@@ -132,7 +133,7 @@ function makeWorkspace(
 
 async function run(workspace: Workspace): Promise<Output> {
   capture.lines.splice(0);
-  const code = valueOf(
+  const code = assertOk(
     await runOp(main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp)),
   );
   return { code, text: capture.lines.join('\n') };
@@ -140,8 +141,8 @@ async function run(workspace: Workspace): Promise<Output> {
 
 function violationsOf(projects: readonly Proj[], edges: readonly Edge[]): readonly string[] {
   return checkEdges(
-    valueOf(parseGraph(nxGraph(projects, edges))),
-    valueOf(parseRules(realRules[0])),
+    assertOk(parseGraph(nxGraph(projects, edges))),
+    assertOk(parseRules(realRules[0])),
   );
 }
 
@@ -180,8 +181,8 @@ describe('check-boundaries', () => {
     expect(result.text).toContain('core -> wire');
     expect(result.text).toContain('type:core');
     const violations = checkEdges(
-      valueOf(parseGraph(nxGraph([CORE, WIRE], [['core', 'wire']]))),
-      valueOf(parseRules(RULES)),
+      assertOk(parseGraph(nxGraph([CORE, WIRE], [['core', 'wire']]))),
+      assertOk(parseRules(RULES)),
     );
     expect(violations.some((line) => line.includes('core -> wire'))).toBe(true);
   });
@@ -212,7 +213,7 @@ describe('check-boundaries', () => {
     ];
     const result = await run(makeWorkspace([CORE], edges));
     expect(result.code).toBe(0);
-    expect(valueOf(parseGraph(nxGraph([CORE], edges))).edges).toStrictEqual([]);
+    expect(assertOk(parseGraph(nxGraph([CORE], edges))).edges).toStrictEqual([]);
   });
 
   it('[BD-07] tags are mandatory', async () => {
@@ -229,7 +230,7 @@ describe('check-boundaries', () => {
     const second = await run(makeWorkspace([CORE, twoTypes], []));
     expect(second.code).toBe(1);
     expect(second.text).toContain('tags');
-    expect(checkTags(valueOf(parseGraph(nxGraph([twoTypes], [])))).length).toBeGreaterThan(0);
+    expect(checkTags(assertOk(parseGraph(nxGraph([twoTypes], [])))).length).toBeGreaterThan(0);
   });
 
   it('[BD-08] library packages have no foreign runtime dependencies', async () => {
@@ -249,7 +250,7 @@ describe('check-boundaries', () => {
     );
     expect(good.code).toBe(0);
 
-    const graph = valueOf(parseGraph(nxGraph([CORE], [])));
+    const graph = assertOk(parseGraph(nxGraph([CORE], [])));
     const problems = checkRuntimeDependencies(graph, () => ({
       dependencies: { 'left-pad': '1.0.0' },
     }));
@@ -348,7 +349,7 @@ describe('check-boundaries', () => {
     const workspace = makeWorkspace([CORE], []);
     for (const argument of ['--bogus', '--graph']) {
       capture.lines.splice(0);
-      expect(valueOf(await runOp(main([argument], workspace.tmp)))).toBe(2);
+      expect(assertOk(await runOp(main([argument], workspace.tmp)))).toBe(2);
       expect(capture.lines).toEqual([`invalid argument: ${argument}`]);
     }
   });
@@ -356,7 +357,7 @@ describe('check-boundaries', () => {
   it('[BD-25] the rules file is a required argument', async () => {
     const workspace = makeWorkspace([CORE], []);
     capture.lines.splice(0);
-    expect(valueOf(await runOp(main(['--graph', workspace.graph], workspace.tmp)))).toBe(2);
+    expect(assertOk(await runOp(main(['--graph', workspace.graph], workspace.tmp)))).toBe(2);
     expect(capture.lines).toEqual(['missing argument: --rules']);
   });
 

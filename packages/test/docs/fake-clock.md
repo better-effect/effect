@@ -17,7 +17,7 @@ export interface FakeClock extends Clock {
     readonly monotonic: () => number;
     readonly advance: (ms: number) => Promise<void>;
     readonly setTime: (time: number) => Promise<void>;
-    readonly pending: readonly number[];
+    readonly pending: () => number[];
 }
 ```
 

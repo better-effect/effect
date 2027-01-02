@@ -1,3 +1,4 @@
+import { isFunction } from '@better-effect/kernel/guards';
 import { assert, describe, expect, it, rs } from '@rstest/core';
 import { all, op, run } from '../src/index.ts';
 import type { Clock, Op, RunContext } from '../../kernel/src/types.ts';
@@ -11,7 +12,7 @@ type Guard<T> = (value: unknown) => value is T;
 
 const isNumber: Guard<number> = (value): value is number => typeof value === 'number';
 const isUnbounded: Guard<'unbounded'> = (value): value is 'unbounded' => value === 'unbounded';
-const isRandom: Guard<() => number> = (value): value is () => number => typeof value === 'function';
+const isRandom: Guard<() => number> = (value): value is () => number => isFunction(value);
 const isSignal: Guard<AbortSignal> = (value): value is AbortSignal => value instanceof AbortSignal;
 const isClock: Guard<Clock> = (value): value is Clock =>
   typeof value === 'object' &&

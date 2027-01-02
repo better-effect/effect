@@ -2,9 +2,11 @@ import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
-import { launchMemory, sendFollowUp, sendOrder } from '../src/launch.ts';
-import type { LaunchDeps } from '../src/launch.ts';
-import { endSession, retryStart } from '../src/sessions.ts';
+import { launchMemory } from '../src/launch-kit.ts';
+import { sendFollowUp, sendOrder } from '../src/launch.ts';
+import type { LaunchDeps } from '../src/launch-kit.ts';
+import { endSession } from '../src/session-end.ts';
+import { retryStart } from '../src/session-start.ts';
 import type { EndInput } from '../src/session-types.ts';
 import { valueOp } from '@better-effect/zf-model';
 import {

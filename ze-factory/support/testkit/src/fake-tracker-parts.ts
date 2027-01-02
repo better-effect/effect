@@ -1,11 +1,16 @@
+import { err, ok } from '@better-effect/kernel';
+import type { Op, OpResult } from '@better-effect/kernel';
 import type {
   FailureClass,
+  IssueSnapshot,
+  JSONValue,
   PullSnapshot,
   TrackerComment,
   TrackerReview,
 } from '@better-effect/zf-model';
 import { TrackerError } from '@better-effect/zf-model';
-import type { LabelChange, TrackerPort } from '@better-effect/zf-ports';
+import type { LabelChange, LabelledIssue, TrackerPort } from '@better-effect/zf-ports';
+import type { TrackerSeed } from './fake-tracker-types.ts';
 
 export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
   new Set<keyof TrackerPort>([
@@ -20,6 +25,8 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'endedPullOf',
     'queueState',
     'groupRuns',
+    'mergeGroupRuns',
+    'issuesWithLabel',
     'unresolvedThreads',
     'reviewThreads',
     'bodyHistory',
@@ -27,6 +34,7 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'newestQuestion',
     'dependencies',
     'claimRefs',
+    'questionRefs',
     'sweepLog',
     'search',
     'issuesCreatedBy',
@@ -64,6 +72,68 @@ export function pullLabelBook(
       const kept = of(pr).filter((label) => !change.remove.includes(label));
       held.set(pr, [...kept, ...change.add.filter((label) => !kept.includes(label))]);
     },
+  };
+}
+
+interface ListSource {
+  readonly invoke: <A>(
+    method: keyof TrackerPort,
+    args: readonly JSONValue[],
+    answer: () => OpResult<A, TrackerError>,
+  ) => Op<A, TrackerError>;
+  readonly seed: TrackerSeed;
+  readonly issues: ReadonlyMap<number, IssueSnapshot>;
+  readonly authors: ReadonlyMap<number, string>;
+}
+
+function since<A>(what: string, text: string, use: (at: number) => A): OpResult<A, TrackerError> {
+  const at = Date.parse(text);
+  return Number.isNaN(at)
+    ? err(fault(`${what} is no time`, 'unrecognized', undefined, false))
+    : ok(use(at));
+}
+
+function labelledOf(
+  { seed, issues, authors }: ListSource,
+  label: string,
+  from: number,
+): readonly LabelledIssue[] {
+  return [...issues.values()].flatMap((issue): readonly LabelledIssue[] => {
+    const closedAt = seed.closedAt?.[issue.number];
+    const open = issue.state !== 'closed';
+    if (!issue.labels.includes(label)) return [];
+    if (!open && !(Date.parse(closedAt ?? '') >= from)) return [];
+    const author = authors.get(issue.number) ?? '';
+    const { number, title, body, labels } = issue;
+    const trusted = !(seed.untrustedAuthors ?? []).includes(author);
+    return [
+      {
+        number,
+        title,
+        body,
+        labels,
+        open,
+        trusted,
+        ...(open || closedAt === undefined ? {} : { closedAt }),
+      },
+    ];
+  });
+}
+
+export function listReads(
+  source: ListSource,
+): Pick<TrackerPort, 'mergeGroupRuns' | 'issuesWithLabel'> {
+  return {
+    mergeGroupRuns: (after) =>
+      source.invoke('mergeGroupRuns', [after], () =>
+        since('the start of the runs', after, (at) =>
+          (source.seed.mergeGroupRuns ?? []).filter((run) => Date.parse(run.startedAt) >= at),
+        ),
+      ),
+    issuesWithLabel: (label, closedSince) =>
+      source.invoke('issuesWithLabel', [label, closedSince], () =>
+        since('the time of the close', closedSince, (at) => labelledOf(source, label, at)),
+      ),
   };
 }
 

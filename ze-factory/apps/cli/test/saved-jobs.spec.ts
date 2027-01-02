@@ -4,6 +4,7 @@ import { run } from '@better-effect/kernel';
 import type { Answer, JobLine } from '@better-effect/zf-model';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import type { FakeFiles } from '@better-effect/zf-testkit';
+import { mergeJobLines } from '../src/choose-jobs.ts';
 import { JOB_KEY_OFF, JOB_NOT_OFFERED } from '../src/jobs-to-start.ts';
 import { CONFIG_FILE, filesOf, REPLIES, started, STUB_RUN } from './support/start-rig.ts';
 import type { Started } from './support/start-rig.ts';
@@ -85,5 +86,39 @@ describe('saved jobs at a start: unit tests generated from this BDD description:
     const found = await started(args, [], { files, restart: 1 });
     expect(planOf(found).jobs).toStrictEqual([]);
     expect(leftOutOf(files)).toHaveLength(1);
+  });
+
+  it('[AD-SVJ-06] a new choice replaces the line of its job, the known jobs stand in the order of the registry, and a line of a job that the registry does not hold stays at the end as it was (valid, exceptional)', () => {
+    const later: JobLine = { ...TRIAGE, job: 'later-job', model: 'none' };
+    const sweep = { ...TRIAGE, job: 'sweep' };
+    const chosen = { ...sweep, everyMinutes: 7, vendor: 'openai' };
+    expect(mergeJobLines([later, TRIAGE, sweep], [chosen])).toStrictEqual([
+      { ...sweep, everyMinutes: 7 },
+      TRIAGE,
+      later,
+    ]);
+    expect(mergeJobLines([later], [])).toStrictEqual([later]);
+  });
+
+  it('[AD-SVJ-07] a restart with two lines of a job that this build does not know plans none, with one event and one line that say why (invalid)', async () => {
+    const later: JobLine = { ...TRIAGE, job: 'later-job' };
+    const files = await savedWith([later, later]);
+    const found = await started(STUB_RUN, [], { files, restart: 1 });
+    const reason = 'this build does not know the job';
+    expect(planOf(found).jobs).toStrictEqual([]);
+    expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'later-job', reason } }]);
+    expect(
+      found.prompter.said.filter((text) =>
+        text.startsWith('contribute: the later-job job of answer.json is not started'),
+      ),
+    ).toStrictEqual([`contribute: the later-job job of answer.json is not started: ${reason}`]);
+  });
+
+  it('[AD-SVJ-08] a restart with the line of an unknown job on the harness code goes on without a price for it, and plans the other job (valid)', async () => {
+    const later: JobLine = { job: 'later-job', harness: 'code', model: 'none', everyMinutes: 10 };
+    const files = await savedWith([TRIAGE, later]);
+    const found = await started(STUB_RUN, [], { files, restart: 1 });
+    expect(planOf(found).jobs).toStrictEqual(['triage']);
+    expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'later-job' } }]);
   });
 });

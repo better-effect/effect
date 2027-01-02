@@ -1,14 +1,14 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_UNBLOCK, attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
+import { attemptGit, gapUsage, isCodeHarness, valueOp } from '@better-effect/zf-model';
 import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
 import { homeOf } from '@better-effect/zf-model';
+import { slotOf } from '@better-effect/zf-state';
 import type { WiringContext } from './loop-context.ts';
-import { endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
-import { intakeOf } from '@better-effect/zf-process-rules';
+import { becomeCodeSlot, endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
 import { isSamePath, removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
 import { instanceOf } from './wiring-leftovers.ts';
 import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
@@ -55,12 +55,29 @@ function clearRoom(
   });
 }
 
+function endWithChange(
+  c: WiringContext,
+  session: SessionDeps,
+  slot: string,
+): Op<EndOutcome, StateError> {
+  return op<{ errors: StateError }>('wiring-job-end-session')(async (ctx) => {
+    const next = c.memory.pending.get(slot);
+    const ended = await ctx.use(
+      endSession(session, { slot, next, deadline: undefined, coreId: c.memory.coreID }),
+    );
+    if (next === undefined || !isCodeHarness(next.harness)) return ended;
+    const record = slotOf(c.cell.get(), slot);
+    if (ended === 'ended' || record?.terminal === null) {
+      await ctx.use(becomeCodeSlot(session, slot, next));
+    }
+    return ended;
+  });
+}
+
 function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('wiring-job-end')(async (ctx) => {
-    const ended = await ctx.use(
-      endSession(session, { slot, next: undefined, deadline: undefined, coreId: c.memory.coreID }),
-    );
-    const runID = c.cell.get().slots.find((record) => record.slot === slot)?.run?.runId ?? '';
+    const ended = await ctx.use(endWithChange(c, session, slot));
+    const runID = slotOf(c.cell.get(), slot)?.run?.runId ?? '';
     if (runID === '') return ended;
     c.memory.watch.delete(runID);
     const path = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, runID);
@@ -106,7 +123,7 @@ function lateDepsOf(c: WiringContext): LateDeps {
 }
 
 function jobUsageOf(c: WiringContext, input: JobUsageInput): Op<Usage> {
-  const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+  const record = slotOf(c.cell.get(), input.slot);
   if (record === undefined) {
     return valueOp(gapUsage('no-slot', c.plan.pricesChecked));
   }
@@ -121,7 +138,7 @@ function jobUsageOf(c: WiringContext, input: JobUsageInput): Op<Usage> {
 
 function observeJob(c: WiringContext, kit: JobKit, slot: string): Op<PassView, StateError> {
   return op<{ errors: StateError }>('wiring-job-observe')(async (ctx) => {
-    const record = c.cell.get().slots.find((each) => each.slot === slot);
+    const record = slotOf(c.cell.get(), slot);
     const runID = record?.run?.runId;
     const now = c.deps.clock.now();
     const outcome = await ctx.use(
@@ -144,14 +161,8 @@ export function jobFollowUpOf(input: Parameters<JobPorts['nudge']>[0]): FollowUp
     : { kind: 'refused', runId: input.runId, round: input.nudge, file: input.problemsFile };
 }
 
-function unblockOf(c: WiringContext): Pick<JobPorts, 'unblock'> {
-  const { enabled, perPass } = c.plan.config.stall?.unblock ?? DEFAULT_UNBLOCK;
-  if (!enabled) return {};
-  return { unblock: { perPass, stalledAt: () => c.memory.candidates.stall.said?.at } };
-}
-
 export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
-  const intervals = jobIntervals(c.knowledge.limitsText);
+  const intervals = jobIntervals(c.knowledge.limitsText, c.deps.jobPlugins);
   return {
     state: c.cell,
     tracker: c.tracker,
@@ -167,15 +178,17 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       workerReport: ['node', SOURCE_CONDITION, c.deps.tools.worker],
       otelReport: ['node', SOURCE_CONDITION, c.deps.tools.otel],
       hostRules: c.core.workerRules,
-      ...(c.plan.config.intake === undefined ? {} : { intake: c.plan.config.intake }),
     },
     core: c.core,
-    intake: {
-      board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker).board,
-      limits: intakeOf(c.knowledge.limitsText),
-      mayPlan: (slot) => slot.role === 'worker' && (c.plan.flags.states?.includes('plan') ?? true),
+    board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker).board,
+    facts: {
+      repository: c.plan.repository,
+      limitsText: c.knowledge.limitsText,
+      config: c.plan.config,
+      flags: c.plan.flags,
     },
-    ...unblockOf(c),
+    signals: { stalledAt: () => c.memory.candidates.stall.said?.at },
+    plugins: c.deps.jobPlugins,
     intervals,
     parkPolicy: tuningOf(c).jobPark,
     failedPasses: tuningOf(c).failedPasses,

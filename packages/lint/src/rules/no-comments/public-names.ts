@@ -1,6 +1,7 @@
 import type { Comment, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, identifierName, isRecord, rangeOf } from '../../kit/ast.ts';
+import { asNode, asRecord, identifierName, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { patternNames } from '../../kit/declared-names.ts';
 import { listOf } from '../../kit/node-guards.ts';
 import { isDocBlock } from './doc-shape.ts';
 import type { NoCommentsOptions } from './options.ts';
@@ -26,12 +27,9 @@ export function publicNamesOf(options: NoCommentsOptions, filename: string): Rea
 
 function namesOfDeclaration(node: NodeRecord): readonly string[] {
   if (node['type'] === 'VariableDeclaration') {
-    const declarations = node['declarations'];
-    const list: readonly unknown[] = Array.isArray(declarations) ? declarations : [];
-    return list.flatMap((declarator) => {
-      const name = isRecord(declarator) ? identifierName(declarator['id']) : undefined;
-      return name === undefined ? [] : [name];
-    });
+    const names = new Set<string>();
+    for (const declarator of nodesOf(node['declarations'])) patternNames(declarator['id'], names);
+    return [...names];
   }
   const name = NAMED_DECLARATION_KINDS.has(String(node['type']))
     ? identifierName(node['id'])

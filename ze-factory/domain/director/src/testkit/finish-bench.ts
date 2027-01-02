@@ -55,16 +55,26 @@ import { attempt, NO_DENIED, valueOp } from '@better-effect/zf-model';
 import type { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import type { EndOutcome } from '@better-effect/zf-sessions';
-import { PLAN_BASE_GUIDE, PLAN_BASE_RULE, PLAN_BASE_TOOL, SELF_RULE } from './plan-base-rules.ts';
+import { benchText, besideOf, flagsOf, remoteOf } from './finish-seed.ts';
 
 export const WORKTREE = '/work/wt';
-export {
-  PLAN_BASE_GUIDE,
-  PLAN_BASE_PASS,
-  PLAN_BASE_RULE,
-  PLAN_BASE_TOOL,
-  SELF_RULE,
-} from './plan-base-rules.ts';
+
+const PLAN_BASE_WORDS: readonly string[] = Object.freeze(
+  DEFAULT_PLAN_BASE.map((word) => word.replaceAll('{mainClone}', SAMPLE_MAIN_CLONE)),
+);
+export const PLAN_BASE_TOOL = PLAN_BASE_WORDS[2] ?? '';
+export const PLAN_BASE_GUIDE = PLAN_BASE_WORDS[4] ?? '';
+export const PLAN_BASE_PASS =
+  'plan-base-check: no listed file changed on main since the plan base 1.';
+export const PLAN_BASE_RULE: ExecRule = Object.freeze({
+  match: Object.freeze(['node', '--conditions=@better-effect/source', PLAN_BASE_TOOL]),
+  output: Object.freeze({ code: 0, stdout: PLAN_BASE_PASS }),
+});
+export const SELF_RULE: ExecRule = Object.freeze({
+  match: Object.freeze(['node', '--conditions=@better-effect/source']),
+  output: Object.freeze({ code: 0, stdout: 'worker-report: clean' }),
+});
+
 export interface FinishSeed extends BenchSeed {
   readonly rules?: readonly ExecRule[];
   readonly usage?: Usage;
@@ -146,26 +156,6 @@ export function recordingQueue(queued: HeavyRequest[]): HeavyQueue {
   };
 }
 
-function flagsOf(seed: FinishSeed): { stopped: boolean; stopping: boolean; capCut: boolean } {
-  return {
-    stopped: seed.stoppedFlag ?? false,
-    stopping: false,
-    capCut: seed.capCutFlag ?? false,
-  };
-}
-
-function remoteOf(seed: FinishSeed): Readonly<Record<string, string>> {
-  const remote = seed.git?.remote ?? {
-    [`issue-${String(SAMPLE_ISSUE)}`]: SAMPLE_SHA,
-    main: SAMPLE_SHA,
-  };
-  const tracked = Object.entries(remote).map(([branch, sha]): [string, string] => [
-    `origin/${branch}`,
-    sha,
-  ]);
-  return { ...Object.fromEntries(tracked), ...remote };
-}
-
 function gitSeedOf(seed: FinishSeed): NonNullable<BenchSeed['git']> {
   return {
     worktrees:
@@ -177,13 +167,6 @@ function gitSeedOf(seed: FinishSeed): NonNullable<BenchSeed['git']> {
       ...seed.git?.ranges,
     },
     marks: seed.git?.marks ?? { [WORKTREE]: SAMPLE_RUN },
-  };
-}
-
-function besideOf(seed: FinishSeed): Pick<GateRuntime, 'lanes' | 'lintParts'> {
-  return {
-    ...(seed.gateLanes === undefined ? {} : { lanes: seed.gateLanes }),
-    ...(seed.lintParts === undefined ? {} : { lintParts: seed.lintParts }),
   };
 }
 
@@ -353,12 +336,6 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     running,
     state,
   };
-}
-
-function benchText(file: string): string | undefined {
-  if (file.endsWith('/.modules.yaml')) return 'layout: bench';
-  if (file.endsWith('/repository.log')) return '✔  nx run tools:changed-lint';
-  return undefined;
 }
 
 export const GREEN_HANDOFF: readonly ResultEffect[] = Object.freeze([

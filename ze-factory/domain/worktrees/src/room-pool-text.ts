@@ -1,7 +1,7 @@
-import { settleSync } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { agentIDOf, runIDOf } from '@better-effect/zf-model';
-import { MANIFEST_PATHS } from './ahead-text.ts';
+import { isManifest } from './ahead-text.ts';
 import { PREPARE_STEPS } from './prepare.ts';
 
 export const POOL_SLOT = 'pool';
@@ -40,11 +40,6 @@ export function isPoolMark(mark: string | undefined): boolean {
   return mark !== undefined && POOL_MARK.test(mark);
 }
 
-function recordOf(text: string | undefined): Record<string, unknown> | undefined {
-  const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
-  return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : undefined;
-}
-
 function rootsOf(nodes: Record<string, unknown>): ReadonlyMap<string, string> {
   const roots = new Map<string, string>();
   for (const [name, node] of Object.entries(nodes)) {
@@ -76,7 +71,7 @@ function closureOf(
 }
 
 export function poolInputsOf(graph: string | undefined): PoolInputs {
-  const read = recordOf(graph);
+  const read = recordOfJSON(graph ?? '');
   const nodes = read?.['nodes'];
   const dependencies = read?.['dependencies'];
   if (!isRecord(nodes) || !isRecord(dependencies)) return NO_INPUTS;
@@ -108,7 +103,7 @@ function stepsIn(value: unknown): Readonly<Record<string, readonly string[]>> | 
 }
 
 export function parsePoolNote(text: string | undefined): PoolNote | undefined {
-  const read = recordOf(text);
+  const read = recordOfJSON(text ?? '');
   if (read === undefined) return undefined;
   const { sha, at, modules } = read;
   const projects = stringsOf(read['projects']);
@@ -118,12 +113,6 @@ export function parsePoolNote(text: string | undefined): PoolNote | undefined {
     return undefined;
   }
   return { sha, at, modules, projects, steps };
-}
-
-export function isManifest(path: string): boolean {
-  return MANIFEST_PATHS.some((form) =>
-    form.startsWith('*') ? path.endsWith(form.slice(1)) : path === form,
-  );
 }
 
 function ownerOfPath(projects: readonly string[], path: string): string | undefined {

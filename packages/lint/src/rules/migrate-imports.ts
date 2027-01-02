@@ -4,7 +4,6 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { collectEffectBindings } from '../kit/effect-bindings.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 import {
   additionFindings,
   blockEdit,
@@ -14,7 +13,12 @@ import {
   removalFindings,
 } from './migrate-imports/edits.ts';
 import { planAdditions } from './migrate-imports/plan.ts';
-import { scanDeclarations, scanManualMembers, scanUnresolved } from './migrate-imports/scan.ts';
+import {
+  reserveGate,
+  scanDeclarations,
+  scanManualMembers,
+  scanUnresolved,
+} from './migrate-imports/scan.ts';
 import type { ReferenceIDs } from './migrate-imports/scan.ts';
 import {
   DEFAULT_IMPORT_STYLE,
@@ -24,9 +28,6 @@ import {
 } from './migrate-imports/support.ts';
 import type { Finding, ImportStyle } from './migrate-imports/support.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
-
-export { DEFAULT_IMPORT_STYLE, PACKAGE_ORDER } from './migrate-imports/support.ts';
-export type { ImportStyle } from './migrate-imports/support.ts';
 
 function collectFindings(
   context: Context,
@@ -45,6 +46,7 @@ function collectFindings(
 
   const deadDeclarations = scanDeclarations(sourceCode, body, findings, referenceIDs);
   const firstUse = scanUnresolved(sourceCode, bindings, findings, referenceIDs);
+  reserveGate(sourceCode, referenceIDs, bindings, firstUse);
   scanManualMembers(context, referenceIDs, bindings, findings);
   reexportFindings(program, findings);
 
@@ -79,9 +81,7 @@ export const migrateImportsRule: YagniRule = Object.freeze(
         description: 'Move effect imports to the better-effect packages.',
         url: guideURL('imports'),
       },
-      messages: messagesOf('migrate-imports'),
     },
-    defaultOptions: [{ importStyle: DEFAULT_IMPORT_STYLE }],
     createOnce: (context) => {
       let style: ImportStyle = DEFAULT_IMPORT_STYLE;
       return {

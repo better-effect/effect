@@ -64,6 +64,9 @@ export function optionsOf(root: unknown): Outcome<BridgeOptions> {
     conditionalReads: flag('conditionalReads'),
     asyncToolHook: flag('asyncToolHook'),
   };
+  for (const key of Object.keys(given)) {
+    if (!Object.hasOwn(DEFAULT_OPTIONS, key)) wrong.push(`${OPTIONS_KEY}.${key} (an unknown key)`);
+  }
   return wrong.length === 0
     ? done(options)
     : failed(`the config file has no valid ${wrong.join(', ')}`);

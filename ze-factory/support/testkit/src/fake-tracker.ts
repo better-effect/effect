@@ -25,9 +25,9 @@ import {
   ownReview,
   pullLabelBook,
   conversationOf,
+  listReads,
 } from './fake-tracker-parts.ts';
 
-export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
 export const FIRST_COMMENT_ID = 1000;
 
 export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
@@ -95,6 +95,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   const reviewFake = fakeReviewMethods(seed, b, issues, pulls, now);
   return {
     ...reviewFake.methods,
+    ...listReads({ invoke: inv, seed, issues, authors }),
     calls: b.calls,
     before: (method, fn) => {
       b.before(method, fn);
@@ -166,6 +167,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok(refs.claims())),
+    questionRefs: () => inv('questionRefs', [], () => ok(refs.questions())),
     createRef: (ref, sha, after) =>
       inv('createRef', after === undefined ? [ref, sha] : [ref, sha, after], () =>
         ok(refs.create(ref)),
@@ -340,7 +342,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     queuePull: (pr, head) => inv('queuePull', [pr, head ?? null], () => done),
     enqueuePull: (pr, head) => inv('enqueuePull', [pr, head ?? null], () => done),
     updateBranch: (pr) => inv('updateBranch', [pr], () => done),
-    rerunVerdict: (pr) => inv('rerunVerdict', [pr], () => done),
+    rerunVerdict: (pr, head) => inv('rerunVerdict', [pr, head], () => done),
     rerunFailedJobs: (runID) => inv('rerunFailedJobs', [runID], () => done),
     dismissReview: (pr, review, message) => inv('dismissReview', [pr, review, message], () => done),
     pullLabels: (pr) =>

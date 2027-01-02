@@ -10,12 +10,12 @@ function githubOf(github: unknown): unknown {
   return found.kind === 'ok' ? found.value.github : undefined;
 }
 
-function messageOf(github: unknown): string | undefined {
+function configMessageOf(github: unknown): string | undefined {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), github }));
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key github: unit tests generated from this BDD description: Given the text of a config file with or without the key github, When the start decodes the config, Then a missing key gives no github field, a variable name, a user and a host are kept, and an odd value, two sources at once, an unknown key or a token in place of a name is refused by the name of its key alone', () => {
+describe('config key github', () => {
   it('[AD-CGH-01] a config with no github key gives no github field (valid)', () => {
     const found = decodeConfig(JSON.stringify(sampleConfig()));
     expect(found.kind === 'ok' ? 'github' in found.value : undefined).toBe(false);
@@ -47,14 +47,14 @@ describe('config key github: unit tests generated from this BDD description: Giv
       [{ user: '-octo' }, 'github.user'],
       [{ tokenEnv: 7 }, 'github.tokenEnv'],
       [{ tokenEnv: 'A', user: 'octo' }, 'github.tokenEnv'],
-      [{ token: 'x' }, 'github'],
+      [{ token: 'x' }, 'github.token (an unknown key)'],
       [{ client: 'curl' }, 'github.client'],
       [{ writes: true }, 'github.writes'],
       [{ itemReads: 'soap' }, 'github.itemReads'],
       [{ questionScan: 1 }, 'github.questionScan'],
     ];
     for (const [block, name] of bad) {
-      expect(messageOf(block)).toBe(`the config file has no valid ${name}`);
+      expect(configMessageOf(block)).toBe(`the config file has no valid ${name}`);
     }
   });
 
@@ -77,9 +77,11 @@ describe('config key github: unit tests generated from this BDD description: Giv
 
   it('[AD-CGH-04] a token written in place of a name is refused and is not in the message, and a block that is no object is refused (exceptional)', () => {
     const secret = ['ghp', 'A1b2C3d4E5f6G7h8I9'].join('_');
-    expect(messageOf({ tokenEnv: secret })).toBe('the config file has no valid github.tokenEnv');
+    expect(configMessageOf({ tokenEnv: secret })).toBe(
+      'the config file has no valid github.tokenEnv',
+    );
     for (const value of ['x', null, [], 5]) {
-      expect(messageOf(value)).toBe('the config file has no valid github');
+      expect(configMessageOf(value)).toBe('the config file has no valid github');
     }
   });
 
@@ -116,22 +118,28 @@ describe('config key github: unit tests generated from this BDD description: Giv
       [{ app: noKey, actsFor }, 'github.app.privateKeyFile'],
       [{ app: { ...app, privateKeyEnv: 'APP_KEY' }, actsFor }, 'github.app.privateKeyFile'],
       [{ app: { ...app, privateKeyFile: 'app.pem' }, actsFor }, 'github.app.privateKeyFile'],
-      [{ app: { ...app, key: 'x' }, actsFor }, 'github.app'],
+      [{ app: { ...app, key: 'x' }, actsFor }, 'github.app.key (an unknown key)'],
       [{ app: 5, actsFor }, 'github.app'],
       [{ app }, 'github.actsFor'],
       [{ app, actsFor: {} }, 'github.actsFor'],
-      [{ actsFor: { 'runner-app': 'octo' } }, 'github.actsFor'],
+      [{ actsFor: { 'runner-app': 'octo' } }, 'github.actsFor.runner-app (an unknown key)'],
+      [{ app, actsFor: { 'runner-app': 'octo' } }, 'github.actsFor.runner-app (an unknown key)'],
+      [{ app, actsFor: 5 }, 'github.actsFor'],
+      [
+        { actsFor: { 'runner-app': 'octo', 'other[bot]': 7 } },
+        'github.actsFor.runner-app (an unknown key), github.actsFor',
+      ],
       [{ actsFor: { 'runner-app[bot]': 7 } }, 'github.actsFor'],
     ];
     expect(privateKeyFile).toBe('/keys/app.pem');
     for (const [block, name] of bad) {
-      expect(messageOf(block)).toBe(`the config file has no valid ${name}`);
+      expect(configMessageOf(block)).toBe(`the config file has no valid ${name}`);
     }
   });
 
   it('[AD-CGH-08] a key written in place of a file name is refused and is not in the message (exceptional)', () => {
     const app = { appId: 11, installationId: 22, privateKeyFile: 'KEY TEXT\nsecret' };
-    const message = messageOf({ app, actsFor: { 'runner-app[bot]': 'octo' } });
+    const message = configMessageOf({ app, actsFor: { 'runner-app[bot]': 'octo' } });
     expect(message).toBe('the config file has no valid github.app.privateKeyFile');
   });
 });

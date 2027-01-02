@@ -6,7 +6,7 @@ import process from 'node:process';
 import { run as runOp } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { main } from '../../../packages/tools/global-changes/src/index.ts';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import {
   createFixtureRoot,
   removeFixtureRoots,
@@ -122,7 +122,7 @@ afterEach(() => {
 });
 
 async function gate(root: string, args: readonly string[] = []): Promise<Run> {
-  const code = valueOf(await runOp(main([...PACKAGES_ARGS, ...args], root)));
+  const code = assertOk(await runOp(main([...PACKAGES_ARGS, ...args], root)));
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
@@ -328,7 +328,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       'usage: check-built-globals.ts --packages <folder of the packages>',
     );
     expect(result.err).not.toContain('leakedByBuild');
-    const bare = valueOf(await runOp(main([], createFixtureRoot({ alpha: built(LEAK) }))));
+    const bare = assertOk(await runOp(main([], createFixtureRoot({ alpha: built(LEAK) }))));
     expect(bare).toBe(2);
   });
 

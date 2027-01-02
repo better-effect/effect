@@ -16,7 +16,7 @@ import type {
   TrackerPort,
 } from '@better-effect/zf-ports';
 import { githubChanges } from './github-changes.ts';
-import { githubCiRuns } from './github-ci-runs.ts';
+import { githubCiCancel, githubCiRuns } from './github-ci-runs.ts';
 import { githubCiTexts } from './github-ci-texts.ts';
 import { githubClaimRefs } from './github-claim-refs.ts';
 import type { ClaimRefsContext, RemoteRefs } from './github-claim-refs.ts';
@@ -87,7 +87,12 @@ function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
       repository: input.repository,
       trust: trustOf(input),
     });
-  return { ...readsAt('may'), must: readsAt('must') };
+  const cancelRun = githubCiCancel({
+    run,
+    repository: input.repository,
+    trust: trustOf(input),
+  });
+  return { ...readsAt('may'), must: readsAt('must'), cancelRun };
 }
 
 function ciTextsOf(input: TrackerInput, run: GhRun): CiTextsPort {

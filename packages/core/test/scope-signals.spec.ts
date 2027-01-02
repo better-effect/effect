@@ -15,7 +15,7 @@ import {
   untilAborted,
 } from '../../kernel/test/support/ops.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
-import { watcher, failingAs, sleeper, started } from './support/scope.ts';
+import { watcher, failingAs, sleeper, started } from '../../kernel/test/support/scope.ts';
 
 describe('core/scope', () => {
   const signalTriggers: readonly (readonly [string, unknown])[] = [

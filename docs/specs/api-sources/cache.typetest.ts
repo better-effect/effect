@@ -65,7 +65,7 @@ memo(loadUser, { persist: { store: asMap, namespace: "users", value: z.object({ 
 
 // ── batch: per-key Results, inferred V and E ────────────────────────────────
 declare const db: Db;
-const getUserB = batch(async (ids: readonly string[], signal) => {
+const getUserB = batch(async (ids: readonly string[], { signal }) => {
   const rows = await db.users(ids, { signal });
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids.map((id) => (byId.has(id) ? ok(byId.get(id)!) : err(new NotFound({ id }))));
@@ -74,7 +74,7 @@ expectType<Op<User, NotFound, {}>>()(getUserB("u1"));
 
 // op-shaped loader: run(...) output is a loader result as it stands
 declare const loadMany: (ids: readonly string[]) => Op<Result<User, NotFound>[], DbError, { db: Db }>;
-const getUserC = batch<string, User, NotFound | DbError>((ids, signal) => run(loadMany(ids), { db }, { signal }));
+const getUserC = batch<string, User, NotFound | DbError>((ids, context) => run(loadMany(ids), { db }, context));
 expectType<Op<User, NotFound | DbError, {}>>()(getUserC("u1"));
 
 // @ts-expect-error a loader returns Results, not bare values

@@ -23,6 +23,7 @@
     "docs/specs/**",
     "docs/migration/effect-to-better-effect.md",
     "tools/lint-fixtures/violations/**",
+    "**/.nx-cache/**",
     "ai-plans/**"
   ]
 }

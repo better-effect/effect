@@ -1,8 +1,7 @@
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import ts, { createSourceFile } from 'typescript';
-import { attempt } from './airlocks/attempt.ts';
 import type { Fs } from './ports.ts';
 import { isArray, propertyOf } from '@better-effect/kernel/guards';
 
@@ -153,10 +152,11 @@ export function checkSideEffects(file: string, manifest: unknown): readonly Dist
 }
 
 const orRefuse = <Value>(call: () => Promise<Value>, failure: string) =>
-  op('orRefuse')(async (): Promise<Value> => {
-    const outcome = await attempt(call);
-    if (outcome.kind === 'ok') return outcome.value;
-    return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: causeOf(outcome) }));
+  op('orRefuse')(async (ctx): Promise<Value> => {
+    const scanned = await ctx.use(settle(op('scanCall')(call)));
+    if (scanned.kind === 'aborted') return panic(scanned.reason);
+    if (scanned.kind === 'ok') return scanned.value;
+    return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: causeOf(scanned) }));
   });
 
 interface Place {

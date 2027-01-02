@@ -71,11 +71,12 @@ export function skippedStop(
   stop: { readonly slot: SlotRecord; readonly line: Pick; readonly skip: Skip },
 ): { readonly kind: 'next' } {
   const { slot, line, skip } = stop;
-  if (told.has(slot.slot)) {
+  const key = `${slot.slot}:${skip.why}`;
+  if (told.has(key)) {
     countSkip(ports.memory, slot.slot, skip.code);
     return { kind: 'next' };
   }
-  told.add(slot.slot);
+  told.add(key);
   return skipped(ports, slot, line, skip);
 }
 

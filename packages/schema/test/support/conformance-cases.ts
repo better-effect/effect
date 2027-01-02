@@ -1,4 +1,5 @@
 import { ok } from 'node:assert/strict';
+import { isRecord } from '@better-effect/kernel/guards';
 import type { StandardSchema } from '../../src/index.ts';
 
 export type Family = 'zod' | 'zod-mini' | 'valibot';
@@ -24,10 +25,6 @@ export interface Manifest {
 }
 
 export const VALIBOT_VERSION = '1.5.0';
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function readSection(text: string, name: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(text);

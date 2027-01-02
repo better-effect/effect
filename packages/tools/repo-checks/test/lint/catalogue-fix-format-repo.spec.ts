@@ -38,6 +38,9 @@ describe('strict-boolean-expressions preset', () => {
       presets: ['strict-type-checked'],
     });
     expect(Object.keys(row?.messages ?? {})).toStrictEqual(['found']);
+    expect(row?.messages['found']?.what).toBe(
+      'A condition relies on truthiness and can mistake an empty string or zero for a missing value, while nullable booleans and objects are allowed',
+    );
     expect(row?.messages['found']?.fix).toContain('if (items.length > 0)');
     const rows = [row].filter((entry) => entry !== undefined);
     expect(rows).toHaveLength(1);

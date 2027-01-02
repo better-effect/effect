@@ -1,4 +1,4 @@
-import { configs, filterByCompilerFlags } from '@better-effect/lint';
+import plugin, { filterByCompilerFlags } from '@better-effect/lint';
 import type { LeftOutRule } from '@better-effect/lint';
 import { readCompilerFlags } from './compiler-flags.ts';
 import type { CompilerFlagsRead } from './compiler-flags.ts';
@@ -29,7 +29,7 @@ function readEvidence(read: CompilerFlagsRead, directory: string): readonly stri
 export function planStrictLintConfig(directory: string): StrictLintConfigPlan {
   const read = readCompilerFlags(directory);
   const flags = read.kind === 'found' ? read.flags : {};
-  const { entries, leftOut } = filterByCompilerFlags(configs.strict, flags);
+  const { entries, leftOut } = filterByCompilerFlags(plugin.configs.strict, flags);
   const rules = Object.fromEntries(entries.flatMap((entry) => Object.entries(entry.rules)));
   return {
     tier: TIER,

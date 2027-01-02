@@ -5,8 +5,7 @@ import {
   REQUEST_EXECUTOR_KINDS,
 } from '@better-effect/zf-model';
 import type { RequestExecutorConfig } from '@better-effect/zf-model';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 const KEY = 'requestExecutor';
 const WORKFLOW_FILE: Readonly<RegExp> = Object.freeze(

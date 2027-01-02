@@ -10,12 +10,12 @@ function careOf(cloneCare: unknown) {
   return found.kind === 'ok' ? found.value.cloneCare : undefined;
 }
 
-function messageOf(cloneCare: unknown): string | undefined {
+function configMessageOf(cloneCare: unknown): string | undefined {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), cloneCare }));
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key cloneCare: unit tests generated from this BDD description: Given the text of a config file with or without the key cloneCare, When the start decodes the config, Then a missing key gives no care, an empty section gives zero hours, no pattern and 7 days, given values are kept, and the file of the repository gives 6 hours and no pattern (AD-CCC-01), a value of a wrong type or a pattern that git could read as an option names its key (AD-CCC-02), and zero hours are valid and an unknown inner key is ignored (AD-CCC-03)', () => {
+describe('config key cloneCare', () => {
   it('[AD-CCC-01] a missing key, an empty section, given values and the file of the repository (valid)', () => {
     const bare = Object.fromEntries(
       Object.entries(sampleConfig()).filter(([key]) => key !== 'cloneCare'),
@@ -36,19 +36,22 @@ describe('config key cloneCare: unit tests generated from this BDD description: 
 
   it('[AD-CCC-02] a wrong section, number or pattern names its key (invalid)', () => {
     for (const value of [3, 'yes', null, []]) {
-      expect(messageOf(value)).toBe('the config file has no valid cloneCare');
+      expect(configMessageOf(value)).toBe('the config file has no valid cloneCare');
     }
-    expect(messageOf({ everyHours: -1, mergedBranchDays: 0 })).toBe(
+    expect(configMessageOf({ everyHours: -1, mergedBranchDays: 0 })).toBe(
       'the config file has no valid cloneCare.everyHours, cloneCare.mergedBranchDays',
     );
     for (const mergedBranches of ['issue-*', [1], [''], ['--all'], ['a b'], ['*'], ['a*b']]) {
-      expect(messageOf({ mergedBranches })).toBe(
+      expect(configMessageOf({ mergedBranches })).toBe(
         'the config file has no valid cloneCare.mergedBranches',
       );
     }
   });
 
-  it('[AD-CCC-03] zero hours turn the care off and are valid, and an unknown inner key is ignored (exceptional)', () => {
-    expect(careOf({ everyHours: 0, other: 1 })).toStrictEqual(DEFAULT_CLONE_CARE);
+  it('[AD-CCC-03] zero hours turn the care off and are valid, and an unknown inner key is refused and named (exceptional)', () => {
+    expect(careOf({ everyHours: 0 })).toStrictEqual(DEFAULT_CLONE_CARE);
+    expect(configMessageOf({ everyHours: 0, other: 1 })).toBe(
+      'the config file has no valid cloneCare.other (an unknown key)',
+    );
   });
 });

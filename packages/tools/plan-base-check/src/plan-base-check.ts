@@ -28,7 +28,7 @@ export const LINE_PREFIX = 'plan-base-check:';
 export const DEFAULT_REPOSITORY = 'better-effect/effect';
 export const SHORT_SHA_LENGTH = 8;
 export const USAGE =
-  'usage: plan-base-check --guide <path> (--file <path> | --issue <n>) [--repo <owner/name>] [--cwd <dir>] [--measures <note|off>] [--decisions <path>] [--workspace <path>]';
+  'usage: plan-base-check --guide <path> (--file <path> | --issue <n> [--repo <owner/name>]) [--cwd <dir>] [--measures <note|off>] [--decisions <path>] [--workspace <path>]';
 export const FIX_LINE =
   'Fix: read each file on origin/main, update its block in the plan, then set "Base:" to the new sha.';
 export const NO_BASE_LINE = `${LINE_PREFIX} the plan has no "Base:" line.`;
@@ -49,7 +49,7 @@ const OPTION_NAMES: readonly string[] = Object.freeze([
 const MEASURE_MODES: readonly string[] = Object.freeze(['note', 'off']);
 const ISSUE_NUMBER: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/);
 
-export type PlanInput =
+type PlanInput =
   | { readonly kind: 'file'; readonly path: string }
   | { readonly kind: 'issue'; readonly number: number; readonly repository: string };
 
@@ -115,13 +115,14 @@ export const SOURCE: PlanSource = (options) =>
     : issueSource(options.input.number, options.input.repository);
 
 function inputOf(values: ReadonlyMap<string, string>): PlanInput | undefined {
+  const repository = values.get('--repo');
   const file = values.get('--file');
   const issue = values.get('--issue');
   if ((file === undefined) === (issue === undefined)) return undefined;
+  if (file !== undefined && repository !== undefined) return undefined;
   if (file !== undefined) return { kind: 'file', path: file };
   if (issue === undefined || !ISSUE_NUMBER.test(issue)) return undefined;
-  const repository = values.get('--repo') ?? DEFAULT_REPOSITORY;
-  return { kind: 'issue', number: Number(issue), repository };
+  return { kind: 'issue', number: Number(issue), repository: repository ?? DEFAULT_REPOSITORY };
 }
 
 function optionsOf(values: ReadonlyMap<string, string>): Options | undefined {

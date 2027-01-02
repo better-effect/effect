@@ -1,4 +1,5 @@
-import { argv } from 'node:process';
-import { main } from './banned-words.ts';
+import { runTool } from '@better-effect/tools-entry';
+import { checkBannedWords } from './banned-words.ts';
+import { EXIT_CODES } from './errors.ts';
 
-process.exitCode = main(argv.slice(2), process.cwd());
+runTool(checkBannedWords, EXIT_CODES);

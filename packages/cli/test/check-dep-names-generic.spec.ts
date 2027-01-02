@@ -13,7 +13,7 @@ import {
 } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 import { PACKAGES_STYLE } from './support/templates-sql-cases.ts';
-import { textOf } from './support/templates-transaction-fixture.ts';
+import { guardText, textOf } from './support/templates-transaction-fixture.ts';
 
 const TSCONFIG = JSON.stringify({
   compilerOptions: {
@@ -78,7 +78,11 @@ const TEMPLATE_FILES = {
 async function runTemplates(
   files: Readonly<Record<string, string>>,
 ): Promise<readonly CheckFinding[]> {
-  const dir = await makeProject({ ...TEMPLATE_FILES, ...files });
+  const dir = await makeProject({
+    ...TEMPLATE_FILES,
+    'airlocks/transaction-guard.ts': guardText(),
+    ...files,
+  });
   await linkWorkspace(dir, ['core']);
   return checkDepNames(await projectInfo(dir), realPorts);
 }

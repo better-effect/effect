@@ -15,9 +15,10 @@ import {
 } from '@better-effect/zf-model';
 import { flowLimitOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
-import type { FinishDeps, UsageInput } from './finish-types.ts';
+import type { FinishDeps, UsageInput, WipMemory } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
+import { wipPushOf } from './wiring-order-tuning.ts';
 import { orderChanged } from './order-seal.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { tableOf } from '@better-effect/zf-effects';
@@ -26,18 +27,14 @@ import {
   writeRoundFollowUp,
   parseWorkOrder,
   RUNNER_FILE_MAX,
-  questionNumbersOf,
+  reservedNumbersOf,
 } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
-import {
-  privateDirOf,
-  recordOf,
-  requestContextOf,
-  runFilesFor,
-  telemetryOf,
-} from './wiring-deps.ts';
+import { privateDirOf, requestContextOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
+import { keptFor } from './kept.ts';
 import { tuningOf } from './wiring-tuning.ts';
+import { slotOf } from '@better-effect/zf-state';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
 
@@ -91,7 +88,7 @@ export function orderOfRun(
 function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
   return (input) =>
     op<{ errors: StateError }>('wiring-gate-follow-up')(async (ctx) => {
-      const run = recordOf(c, input.slot)?.run;
+      const run = slotOf(c.cell.get(), input.slot)?.run;
       const order =
         run === null || run === undefined ? undefined : await ctx.use(orderOfRun(c, run));
       if (run === null || run === undefined || order === undefined) {
@@ -131,11 +128,17 @@ function finishTailOf(
   };
 }
 
+const wipMemoryFor = Object.freeze(
+  keptFor((): WipMemory => ({ faults: new Map(), spent: new Map() })),
+);
+
 function questionNumbersIn(c: WiringContext): Pick<FinishDeps, 'questionNumbers'> {
   const { decide, orderSpeed, questionQueue } = c.plan.config;
   if (decide.numberQuestions !== true) return {};
   const waitMs = orderSpeed?.nextQuestionWaitMs ?? 0;
-  return { questionNumbers: questionNumbersOf(c.urgent ?? c.tracker, questionQueue, waitMs) };
+  const tracker = c.urgent ?? c.tracker;
+  const desk = { tracker, git: c.git, queue: questionQueue, waitMs };
+  return { questionNumbers: reservedNumbersOf(desk) };
 }
 
 export function finishDepsOf(
@@ -183,6 +186,7 @@ export function finishDepsOf(
     ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
     ...finishPoolOf(c),
     ...finishTailOf(c.plan.config),
+    ...(wipPushOf(c.plan.config) ? { wip: wipMemoryFor(c.memory) } : {}),
     usageUnknown: c.memory.usageUnknown,
     unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
@@ -201,7 +205,7 @@ export function finishDepsOf(
     mergedTree: ({ slot, path: tree, head }) =>
       mergedTreePrepared(requestContextOf(c, slot, { aborted: false }), {
         path: tree,
-        runDir: recordOf(c, slot)?.run?.runDir ?? '',
+        runDir: slotOf(c.cell.get(), slot)?.run?.runDir ?? '',
         head,
       }),
     gating: gatingOf(c),

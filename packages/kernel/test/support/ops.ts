@@ -5,6 +5,7 @@ import { run } from '../../src/run.ts';
 import type { Result } from '../../src/result.ts';
 import type { Op, RunContext } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
+import { settledProbe } from './unhandled.ts';
 
 export async function flush(): Promise<void> {
   return new Promise((resolve) => {
@@ -23,7 +24,7 @@ export function throwNow(thrown: unknown): never {
 }
 
 export function early<P extends Promise<unknown>>(pending: P): P {
-  void pending.catch(() => undefined);
+  settledProbe(pending);
   return pending;
 }
 
@@ -90,20 +91,6 @@ export function keysOf(value: unknown): string[] {
 
 export function suppressedOf(outcome: Result<unknown, unknown>): readonly unknown[] | undefined {
   return 'errors' in outcome ? outcome.errors : undefined;
-}
-
-export function valueOf<A, E>(outcome: Result<A, E>): A {
-  if (outcome.kind !== 'ok') {
-    return panic(new Error(`expected an ok outcome, got ${outcome.kind}`));
-  }
-  return outcome.value;
-}
-
-export function failureOf<A, E>(outcome: Result<A, E>): E {
-  if (outcome.kind !== 'failure') {
-    return panic(new Error(`expected a failure outcome, got ${outcome.kind}`));
-  }
-  return outcome.error;
 }
 
 export function defectOf(outcome: Result<unknown, unknown>): unknown {

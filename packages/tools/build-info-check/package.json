@@ -1,0 +1,19 @@
+{
+  "name": "@better-effect/tools-build-info-check",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The build-info-check tool removes a build info file whose declaration files are missing, before the compiler runs.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

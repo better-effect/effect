@@ -3,8 +3,9 @@ import { beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { NAMING_OPTIONS as ACTUAL_NAMING_OPTIONS } from '../src/catalogue/rows/naming.ts';
-import { borrowed, configs } from '../src/presets.ts';
+import { configs } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 
 const ROW_ID = 'naming-convention';
 const RULE_ID = '@typescript-eslint/naming-convention';
@@ -150,6 +151,12 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     const found = rowOf(ROW_ID)?.messages['found'];
     expect(found?.what ?? '').toContain('`Url`');
     expect(found?.fix ?? '').toContain('`baseURL`');
+  });
+
+  it('[NCB-16] the note of the preset rule gives baseURL and not userID as its initialism example [DL-513]', () => {
+    const note = borrowed.typed.find((rule) => rule.id === RULE_ID)?.note ?? '';
+    expect(note).toContain('`baseURL`');
+    expect(note).not.toContain('`userID`');
   });
 
   it('[NCB-5] borrowed.typed holds the rule at error with the options and a note, right before no-unsafe-type-assertion (main #1929 keeps that rule last); each type-checked tier holds it at error and the options in its TypeScript-only entry', () => {

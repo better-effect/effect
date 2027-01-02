@@ -1,6 +1,16 @@
+import { TOOLS } from './tool-names.ts';
+import { JOB_NAMES } from '@better-effect/zf-registry';
+
 export const USAGE: string = Object.freeze(
   [
     'Usage: pnpm contribute [flags]',
+    '',
+    '  In a terminal, starting the factory offers to install missing tools and open needed logins.',
+    '  --doctor                     check local tools and sign-in state without changing them',
+    '  --install [tools]            install missing tools and check logins, then exit',
+    '  --update [tools]             review updates to installed tools, then exit',
+    '  Omit tools for the full inventory or list names separated by commas, e.g. hc,codex.',
+    `  Tools: ${TOOLS.join(', ')}`,
     '',
     '  --setup                      ask again which harnesses, models and workers to run',
     '  --dry-run                    run the checks and the pick; write nothing and start no session',
@@ -21,7 +31,7 @@ export const USAGE: string = Object.freeze(
     '  --first <n,n>                work the listed items first',
     '  --only <n,n>                 work only the listed items',
     '  --states <name,name>         claim only the listed stages: plan, plan-review, red, red-review, green, code-review, merge, decide',
-    '  --jobs <name,name>           also run the single-job slots: sweep, watch, polish, heal, triage',
+    `  --jobs <name,name>           also run the single-job slots: ${JOB_NAMES.join(', ')}`,
     '  --hc "<command>"             the command that reaches herdr-core (default: hc connect)',
     '  --space <id>                 the Herdr space where the slot terminals show as tabs (default: AGENT_DIRECTOR_SPACE, or the space of this terminal, or the name of the repository)',
     '  --base-ref <ref>             the ref of the process files and the code (default origin/main)',

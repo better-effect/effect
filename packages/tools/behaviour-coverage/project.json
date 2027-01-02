@@ -17,6 +17,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "inputs": ["default", "^production", "{workspaceRoot}/docs/specs/behaviour-ledger-all.jsonl"],
       "options": {
         "command": "rstest run",

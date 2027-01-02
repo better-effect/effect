@@ -29,6 +29,8 @@ const REPORTED_ON_THE_IMPORT_LINE: Readonly<Record<string, readonly string[]>> =
   'migrate-imports/autoRemoveSpecifier': ['autoRemoveSpecifier', 'autoAddImport'],
   'migrate-imports/fallbackImportShape': ['fallbackImportShape'],
   'migrate-imports/fallbackModule': ['fallbackModule'],
+  'migrate-run/autoPluginImport': ['autoPluginImport'],
+  'migrate-run/autoPluginTest': ['autoPluginImport'],
 };
 
 const REPORTED_IN_A_TYPE: Readonly<Record<string, readonly string[]>> = {

@@ -1,8 +1,9 @@
 import { taskTextOf } from './gate-task-lines.ts';
 import path from 'node:path';
-import { op, settleSync } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { attempt } from '@better-effect/zf-model';
 import type { Gate, Ran } from './gate-run.ts';
 import { PREFLIGHT_LOG_DIR, failedTasksOf, groupLogOf } from './gate-parse.ts';
@@ -35,8 +36,7 @@ function affectedLogOf(g: Gate, ran: Ran): Op<string> {
 }
 
 export function rootsOfGraph(text: string | undefined): ReadonlyMap<string, string> {
-  const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
-  const nodes = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['nodes'] : undefined;
+  const nodes = recordOfJSON(text ?? '')?.['nodes'];
   const roots = new Map<string, string>();
   for (const [name, node] of Object.entries(isRecord(nodes) ? nodes : {})) {
     const data = isRecord(node) ? node['data'] : undefined;

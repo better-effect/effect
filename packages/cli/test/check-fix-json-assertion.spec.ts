@@ -110,7 +110,7 @@ describe('check --fix: type assertions on JSON.parse', () => {
       const original = sourceOf(body);
       const observed = await observe(TEST_FILE, original);
       expect(observed.text).toBe(original);
-      expect(observed.siteLines).toEqual([
+      expect(observed.siteLines).toStrictEqual([
         `check --fix: ${TEST_FILE}:${String(SITE_LINE)} ${RULE}: ${LEFT_JSON}`,
       ]);
     });
@@ -125,7 +125,7 @@ describe('check --fix: type assertions on JSON.parse', () => {
     ]);
     const observed = await observe(TEST_FILE, original);
     expect(observed.text).toBe(original);
-    expect(observed.siteLines).toEqual([
+    expect(observed.siteLines).toStrictEqual([
       `check --fix: ${TEST_FILE}:${String(SITE_LINE)} ${RULE}: ${LEFT_JSON}`,
       `check --fix: ${TEST_FILE}:${String(SITE_LINE + 1)} ${RULE}: ${LEFT_JSON}`,
     ]);
@@ -136,7 +136,7 @@ describe('check --fix: type assertions on JSON.parse', () => {
       const original = sourceOf(body);
       const observed = await observe(file, original);
       expect(observed.text).toBe(original);
-      expect(observed.siteLines).toEqual([]);
+      expect(observed.siteLines).toStrictEqual([]);
     });
   }
 
@@ -148,7 +148,7 @@ describe('check --fix: type assertions on JSON.parse', () => {
     ]);
     const observed = await observe(TEST_FILE, original);
     expect(observed.text).toBe(original);
-    expect(observed.siteLines).toEqual([
+    expect(observed.siteLines).toStrictEqual([
       `check --fix: ${TEST_FILE}:${String(SITE_LINE + 1)} ${RULE}: ${LEFT_JSON}`,
     ]);
   });

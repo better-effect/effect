@@ -26,7 +26,7 @@ export interface FakeClock extends Clock {
   readonly monotonic: () => number;
   readonly advance: (ms: number) => Promise<void>;
   readonly setTime: (time: number) => Promise<void>;
-  readonly pending: readonly number[];
+  readonly pending: () => number[];
 }
 
 interface Timer {
@@ -38,14 +38,29 @@ declare const setImmediate: ((callback: () => void) => unknown) | undefined;
 
 const immediate = typeof setImmediate === 'function' ? setImmediate : undefined;
 
+function onNextSettle(callback: () => void): void {
+  if (immediate !== undefined) {
+    immediate(callback);
+    return;
+  }
+  const { port1, port2 } = new MessageChannel();
+  port1.addEventListener(
+    'message',
+    () => {
+      port1.close();
+      port2.close();
+      callback();
+    },
+    { once: true },
+  );
+  port1.start();
+  port2.postMessage(undefined);
+}
+
 // eslint-disable-next-line @typescript-eslint/promise-function-async -- return the host turn directly so each timer settles before the next wake
 function settle(): Promise<void> {
   return new Promise((resolve) => {
-    if (immediate !== undefined) {
-      immediate(resolve);
-    } else {
-      setTimeout(resolve, 0);
-    }
+    onNextSettle(resolve);
   });
 }
 
@@ -64,6 +79,32 @@ function insertTimer(timers: readonly Timer[], timer: Timer): Timer[] {
   return [...timers.slice(0, index), timer, ...timers.slice(index)];
 }
 
+async function abortableWait(
+  signal: AbortSignal | null | undefined,
+  arm: (wake: () => void) => () => void,
+): Promise<void> {
+  signal?.throwIfAborted();
+  const aborted = await new Promise<boolean>((resolve) => {
+    const onAbort = (): void => {
+      disarm();
+      resolve(true);
+    };
+    const disarm = arm(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(false);
+    });
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  if (aborted) {
+    signal?.throwIfAborted();
+  }
+}
+
+function armSettleTurn(wake: () => void): () => void {
+  onNextSettle(wake);
+  return () => undefined;
+}
+
 /**
  * Makes a `FakeClock` with virtual sleeps, which wake when the test moves the time, or with real sleeps.
  * @see https://better-effect.dev/api/test/fakeClock
@@ -75,34 +116,25 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   const realStart = performance.now();
   let timers: Timer[] = [];
 
-  async function virtualSleep(ms: number, signal: AbortSignal | null | undefined): Promise<void> {
-    signal?.throwIfAborted();
-    const aborted = await new Promise<boolean>((resolve) => {
-      const onAbort = (): void => {
-        timers = timers.filter((other) => other !== timer);
-        resolve(true);
-      };
-      const timer: Timer = {
-        at: time + ms,
-        wake: () => {
-          signal?.removeEventListener('abort', onAbort);
-          resolve(false);
-        },
-      };
+  function armTimer(ms: number): (wake: () => void) => () => void {
+    return (wake) => {
+      const timer: Timer = { at: time + ms, wake };
       timers = insertTimer(timers, timer);
-      signal?.addEventListener('abort', onAbort, { once: true });
-    });
-    if (aborted) {
-      signal?.throwIfAborted();
-    }
+      return () => {
+        timers = timers.filter((other) => other !== timer);
+      };
+    };
   }
 
   // eslint-disable-next-line @typescript-eslint/promise-function-async -- forward the clock promise without another microtask
   function sleep(ms: number, sleepOptions?: SleepOptions): Promise<void> {
+    if (!real && ms === 0) {
+      return abortableWait(sleepOptions?.signal, armSettleTurn);
+    }
     if (real || !(ms > 0)) {
       return DEFAULT_CLOCK.sleep(ms > 0 ? ms : 0, sleepOptions);
     }
-    return virtualSleep(ms, sleepOptions?.signal);
+    return abortableWait(sleepOptions?.signal, armTimer(ms));
   }
 
   async function moveTo(target: number): Promise<void> {
@@ -137,8 +169,6 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
     advance,
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid times must throw synchronously
     setTime: (next) => moveTo(toMillis(next, 'setTime')),
-    get pending() {
-      return timers.map((timer) => timer.at);
-    },
+    pending: () => timers.map((timer) => timer.at),
   };
 }

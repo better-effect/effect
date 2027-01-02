@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
-import { detachedJobsIn } from '../src/cli-config-detached.ts';
+import { readSection } from '../src/cli-config-sections.ts';
 
 function jobsOf(patch: Record<string, unknown>): unknown {
   const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
@@ -19,7 +19,7 @@ describe('config key detachedJobs: unit tests generated from this BDD descriptio
   it('[CFDJ-01] a config with no detachedJobs key has no field, and an empty section gives enabled false (valid)', () => {
     expect(jobsOf({})).toBeUndefined();
     expect(jobsOf({ detachedJobs: {} })).toStrictEqual({ enabled: false });
-    expect(detachedJobsIn({}, [])).toStrictEqual({});
+    expect(readSection({}, 'detachedJobs', [])).toStrictEqual({});
   });
 
   it('[CFDJ-02] the flag enabled is kept as written (valid)', () => {
@@ -40,7 +40,9 @@ describe('config key detachedJobs: unit tests generated from this BDD descriptio
       );
     }
     const problems: string[] = [];
-    expect(detachedJobsIn({ detachedJobs: { enabled: 'yes' } }, problems)).toStrictEqual({});
+    expect(
+      readSection({ detachedJobs: { enabled: 'yes' } }, 'detachedJobs', problems),
+    ).toStrictEqual({});
     expect(problems).toStrictEqual(['detachedJobs.enabled']);
   });
 

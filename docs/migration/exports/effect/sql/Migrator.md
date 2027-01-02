@@ -52,7 +52,7 @@ A migration runner inside the effect system, so that `CREATE TABLE` can have a r
 
 ### Recipe: a migrate script (Kysely), run by the deploy pipeline
 
-```ts
+```ts reference
 // scripts/migrate.ts: `node scripts/migrate.ts` (Node type stripping, no build)
 import { promises as fs } from 'node:fs';
 import path from 'node:path';

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { main } from '../src/main.ts';
 import type { Io } from '../src/ports.ts';
-import { parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { PACKAGES_DIR } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
@@ -13,7 +13,7 @@ const USAGE_TEXT = [
   '',
   'Commands:',
   '  upgrade   migrate Effect code to better-effect',
-  '              [--only <glob>] [--no-bench] [--report-dir <dir>]',
+  '              [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]',
   '  check     verify a migrated tree',
   '              [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]',
   '',
@@ -23,7 +23,7 @@ const USAGE_TEXT = [
 ].join('\n');
 
 const UPGRADE_USAGE =
-  'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]';
+  'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]';
 const CHECK_USAGE_START =
   'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]';
 const ALLOWED_COMMANDS: readonly string[] = ['upgrade', 'check'];
@@ -32,6 +32,8 @@ const ALLOWED_FLAGS: readonly string[] = [
   '--only',
   '--no-bench',
   '--report-dir',
+  '--plan',
+  '--json',
   '--format',
   '--batch-size',
   '--fix',
@@ -122,8 +124,8 @@ describe('the public surface of the cli', () => {
   it('[AC9][regression] upgrade with no flags keeps the options its defaults gave', () => {
     const parsed = parseUpgradeArgs([]);
 
-    expect(parsed.ok).toBe(true);
-    expect(parsed.ok ? parsed.options : {}).toMatchObject({
+    expect(parsed.kind).toBe('ok');
+    expect(parsed.kind === 'ok' ? parsed.options : {}).toMatchObject({
       install: true,
       bench: true,
       reportDir: 'be-migration',

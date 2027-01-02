@@ -16,7 +16,7 @@ describe('wire options are read once at the call (PC-019)', () => {
       options,
     );
     Reflect.set(options, 'signal', AbortSignal.abort(new Error('late signal')));
-    expect(await run(app)).toEqual({ kind: 'ok', value: { value: 1 } });
+    expect(await run(app)).toStrictEqual({ kind: 'ok', value: { value: 1 } });
     expect(runs).toBe(1);
   });
 
@@ -35,7 +35,7 @@ describe('wire options are read once at the call (PC-019)', () => {
     );
     Reflect.set(options, 'onBuildFailure', 'keep');
     expect((await run(app)).kind).toBe('defect');
-    expect(await run(app)).toEqual({ kind: 'ok', value: { value: 2 } });
+    expect(await run(app)).toStrictEqual({ kind: 'ok', value: { value: 2 } });
     expect(runs).toBe(2);
   });
 });

@@ -15,6 +15,35 @@ const NUMBER_FILLS: readonly string[] = Object.freeze(['0', '1']);
 
 const BIGINT_FILLS: readonly string[] = Object.freeze(['0']);
 
+const MAX_KEY_STATES = 4000;
+
+const SAMPLE_LETTERS: readonly string[] = Object.freeze(['0', '1', 'x', 'X', '_']);
+
+const NUMBER_START =
+  /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d*)?(?:e[+-]?\d*)?|0x[\da-f]*|0b[01]*|0o[0-7]*)$/i;
+
+const BIGINT_START = /^-?(?:(?:0|[1-9]\d*)?|0x[\da-f]*|0b[01]*|0o[0-7]*)$/i;
+
+const BIGINT_TEXT = /^-?(?:\d+|0[box][\da-f]+)$/i;
+
+const PREFIXED_DIGITS = /^(?<prefix>\s*-?0[box])[\da-f]+/i;
+
+interface KeyPattern {
+  readonly texts: readonly string[];
+  readonly fills: readonly ts.Type[];
+}
+
+interface KeyPlace {
+  readonly segment: number;
+  readonly before: string;
+  readonly seen: string;
+}
+
+interface KeyState {
+  readonly key: string;
+  readonly places: readonly (KeyPlace | undefined)[];
+}
+
 function isConditional(type: ts.Type): type is ts.ConditionalType {
   return (type.flags & ts.TypeFlags.Conditional) !== 0;
 }
@@ -76,7 +105,22 @@ function admits(checker: ts.TypeChecker, member: ts.Type, property: ts.Symbol): 
   return keys === undefined || keys.some((key) => checker.isTypeAssignableTo(key, member));
 }
 
+function isTemplate(type: ts.Type): type is ts.TemplateLiteralType {
+  return (type.flags & ts.TypeFlags.TemplateLiteral) !== 0;
+}
+
+function isNumericTemplate(type: ts.Type): boolean {
+  if (!isTemplate(type) || type.types.length !== 1) return false;
+  const bare = type.texts.every((text) => text === '');
+  return bare && type.types.every(({ flags }) => (flags & ts.TypeFlags.Number) !== 0);
+}
+
+function readsAsNumber(member: ts.Type, info: ts.IndexInfo): boolean {
+  return (info.keyType.flags & ts.TypeFlags.Number) !== 0 && isNumericTemplate(member);
+}
+
 function appliesToKey(checker: ts.TypeChecker, member: ts.Type, info: ts.IndexInfo): boolean {
+  if (readsAsNumber(member, info)) return true;
   if (checker.isTypeAssignableTo(member, info.keyType)) return true;
   if (checker.isTypeAssignableTo(info.keyType, member)) return true;
   const numberKey = (member.flags & ts.TypeFlags.NumberLike) !== 0;
@@ -87,18 +131,26 @@ function isPlainString(info: ts.IndexInfo): boolean {
   return (info.keyType.flags & ts.TypeFlags.String) !== 0;
 }
 
+function yieldsTo(
+  checker: ts.TypeChecker,
+  member: ts.Type,
+  info: ts.IndexInfo,
+  other: ts.IndexInfo,
+): boolean {
+  if (checker.isTypeAssignableTo(member, other.keyType)) {
+    return isPlainString(info) || (readsAsNumber(member, info) && !isPlainString(other));
+  }
+  return isPlainString(info) && readsAsNumber(member, other);
+}
+
 function decisive(
   checker: ts.TypeChecker,
   member: ts.Type,
   applicable: readonly ts.IndexInfo[],
 ): readonly ts.IndexInfo[] {
-  const narrower = (info: ts.IndexInfo): boolean =>
-    applicable.some((other) => other !== info && checker.isTypeAssignableTo(member, other.keyType));
-  return applicable.filter((info) => !(isPlainString(info) && narrower(info)));
-}
-
-function isTemplate(type: ts.Type): type is ts.TemplateLiteralType {
-  return (type.flags & ts.TypeFlags.TemplateLiteral) !== 0;
+  return applicable.filter(
+    (info) => !applicable.some((other) => other !== info && yieldsTo(checker, member, info, other)),
+  );
 }
 
 function borrowedFrom(other: ts.Type): readonly string[] {
@@ -142,9 +194,123 @@ function sharedKeys(checker: ts.TypeChecker, member: ts.Type, keyType: ts.Type):
   });
 }
 
+function patternOf(type: ts.Type): KeyPattern | undefined {
+  if (isTemplate(type)) return { texts: type.texts, fills: type.types };
+  const mapped = (type.flags & ts.TypeFlags.StringMapping) !== 0;
+  return mapped ? { texts: ['', ''], fills: [type] } : undefined;
+}
+
+function isFreeText(fill: ts.Type): boolean {
+  return (fill.flags & (ts.TypeFlags.String | ts.TypeFlags.Any)) !== 0;
+}
+
+function fits(checker: ts.TypeChecker, fill: ts.Type | undefined, text: string): boolean {
+  if (fill === undefined) return text === '';
+  if (isFreeText(fill)) return true;
+  if ((fill.flags & ts.TypeFlags.Number) !== 0) return text !== '' && Number.isFinite(Number(text));
+  if ((fill.flags & ts.TypeFlags.BigInt) !== 0) return BIGINT_TEXT.test(text);
+  return checker.isTypeAssignableTo(checker.getStringLiteralType(text), fill);
+}
+
+function shortened(text: string): string {
+  return text
+    .replace(PREFIXED_DIGITS, '$<prefix>1')
+    .replaceAll(/\d{2,}|[2-9]/g, '1')
+    .replaceAll(/\s+/g, ' ');
+}
+
+function grown(
+  checker: ts.TypeChecker,
+  fill: ts.Type | undefined,
+  text: string,
+): string | undefined {
+  if (fill === undefined) return text === '' ? text : undefined;
+  if (isFreeText(fill)) return '';
+  if ((fill.flags & ts.TypeFlags.Number) !== 0) {
+    return NUMBER_START.test(text.trim()) ? shortened(text) : undefined;
+  }
+  if ((fill.flags & ts.TypeFlags.BigInt) !== 0) {
+    return BIGINT_START.test(text) ? shortened(text) : undefined;
+  }
+  return fits(checker, fill, text) ? text.slice(0, 1) : undefined;
+}
+
+function overlapOf(read: string, written: string): string {
+  const endings = Array.from({ length: read.length }, (_, index) => read.slice(index));
+  return endings.find((ending) => written.startsWith(ending)) ?? '';
+}
+
+function startOf({ texts }: KeyPattern): KeyPlace {
+  const segment = texts.length > 1 && texts[0] === '' ? 1 : 0;
+  return { segment, before: '', seen: '' };
+}
+
+function placeAfter(
+  checker: ts.TypeChecker,
+  { texts, fills }: KeyPattern,
+  place: KeyPlace | undefined,
+  letter: string,
+): KeyPlace | undefined {
+  if (place === undefined) return undefined;
+  const { segment } = place;
+  const written = texts[segment] ?? '';
+  const fill = fills[segment - 1];
+  const read = `${place.seen}${letter}`;
+  const seen = overlapOf(read, written);
+  const passed = read.slice(0, read.length - seen.length);
+  const before = grown(checker, fill, `${place.before}${passed}`);
+  if (before === undefined) return undefined;
+  if (segment === texts.length - 1 || seen !== written) return { segment, before, seen };
+  return fits(checker, fill, before) ? { segment: segment + 1, before: '', seen: '' } : undefined;
+}
+
+function isComplete(
+  checker: ts.TypeChecker,
+  { texts, fills }: KeyPattern,
+  place: KeyPlace | undefined,
+): boolean {
+  if (place?.segment !== texts.length - 1) return false;
+  return place.seen === texts.at(-1) && fits(checker, fills.at(-1), place.before);
+}
+
+function isNumericName(key: string): boolean {
+  return String(Number(key)) === key;
+}
+
+function sharesKey(
+  checker: ts.TypeChecker,
+  shared: readonly KeyPattern[],
+  taken: readonly KeyPattern[],
+  proves: (key: string) => boolean,
+): boolean {
+  const patterns = [...shared, ...taken];
+  const text = patterns.flatMap(({ texts }) => texts).join('');
+  const written = Array.from({ length: text.length }, (_, index) => text.charAt(index));
+  const letters = new Set([...SAMPLE_LETTERS, ...written]);
+  const states: KeyState[] = [{ key: '', places: patterns.map(startOf) }];
+  const marks = new Set<string>();
+  for (const { key, places } of states) {
+    const ends = patterns.map((pattern, index) => isComplete(checker, pattern, places[index]));
+    const alone = ends.every((end, index) => end === index < shared.length);
+    if (alone && proves(key)) return true;
+    if (states.length > MAX_KEY_STATES) return false;
+    for (const letter of letters) {
+      const next = `${key}${letter}`;
+      const moved = patterns.map((pattern, index) =>
+        placeAfter(checker, pattern, places[index], letter),
+      );
+      const mark = JSON.stringify([isNumericName(next), moved]);
+      if (marks.has(mark) || moved.slice(0, shared.length).includes(undefined)) continue;
+      marks.add(mark);
+      states.push({ key: next, places: moved });
+    }
+  }
+  return false;
+}
+
 function takesKey(checker: ts.TypeChecker, keyType: ts.Type, key: string): boolean {
   if (checker.isTypeAssignableTo(checker.getStringLiteralType(key), keyType)) return true;
-  return (keyType.flags & ts.TypeFlags.Number) !== 0 && String(Number(key)) === key;
+  return (keyType.flags & ts.TypeFlags.Number) !== 0 && isNumericName(key);
 }
 
 function reachesAlone(
@@ -153,14 +319,25 @@ function reachesAlone(
   info: ts.IndexInfo,
   member: ts.Type,
 ): boolean {
-  if (!isTemplate(member)) return false;
   const others = checker
     .getIndexInfosOfType(object)
     .filter((other) => other !== info && (other.keyType.flags & ts.TypeFlags.String) === 0);
-  return sharedKeys(checker, member, info.keyType).some((key) => {
-    if (checker.getPropertyOfType(object, key) !== undefined) return false;
-    return others.every((other) => !takesKey(checker, other.keyType, key));
-  });
+  const reaches = (key: string): boolean =>
+    checker.getPropertyOfType(object, key) === undefined &&
+    others.every((other) => !takesKey(checker, other.keyType, key));
+  if (sharedKeys(checker, member, info.keyType).some((key) => reaches(key))) return true;
+  const left = patternOf(member);
+  const right = patternOf(info.keyType);
+  if (left === undefined || right === undefined) return false;
+  const isShared = (key: string): boolean =>
+    takesKey(checker, member, key) && takesKey(checker, info.keyType, key);
+  const names = checker.getPropertiesOfType(object).map((property) => property.getName());
+  const named = names.filter(isShared).map((name) => ({ texts: [name], fills: [] }));
+  const rivals = others.flatMap((other) => patternOf(other.keyType) ?? []);
+  const proves = (key: string): boolean => isShared(key) && reaches(key);
+  return [[], [...named, ...rivals]].some((taken) =>
+    sharesKey(checker, [left, right], taken, proves),
+  );
 }
 
 function signatureValues(walk: Walk, object: ts.Type, member: ts.Type): readonly ts.Type[] {
@@ -169,7 +346,7 @@ function signatureValues(walk: Walk, object: ts.Type, member: ts.Type): readonly
   const [only, ...rest] = decisive(walk.checker, member, applicable);
   const alone = only !== undefined && rest.length === 0 ? [only] : [];
   const overlapping = infos.filter(
-    (info) => !applicable.includes(info) && reachesAlone(walk.checker, object, info, member),
+    (info) => !alone.includes(info) && reachesAlone(walk.checker, object, info, member),
   );
   return [...alone, ...overlapping].map((info) => {
     noteAliases(walk, writtenType(info.declaration));

@@ -23,6 +23,7 @@ import type { LiveTracing, TracingInput } from '@better-effect/zf-tracing';
 import { describe, expect, it } from '@rstest/core';
 import { otelOf, runPlan, traceSwitch } from '../src/contribute-run.ts';
 import type { GoEnd } from '../src/contribute-run.ts';
+import { JOBS } from '@better-effect/zf-registry';
 
 const ON: OtelConfig = Object.freeze({ ...DEFAULT_OTEL, enabled: true });
 
@@ -43,6 +44,7 @@ function depsOf(over: Partial<LoopDeps> = {}): LoopDeps {
     host: { pid: FAKE_PID, hostName: 'mbp', userHome: '/home/octo' },
     env: {},
     harnesses: fakeHarnesses({}),
+    jobPlugins: JOBS,
     steps: unused,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
     attempts: () => attempts,

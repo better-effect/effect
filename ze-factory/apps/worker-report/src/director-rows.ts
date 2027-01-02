@@ -1,6 +1,5 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { settleSync } from '@better-effect/kernel';
 import {
   isArray,
   isBoolean,
@@ -8,6 +7,7 @@ import {
   isRecord,
   isString,
 } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
 import type { DirectorFiles } from './airlocks/director-state.ts';
 import type { DirectorFacts, RecordedRun } from './model.ts';
@@ -85,10 +85,9 @@ function recordedOf(slot: UnknownRecord, alive: boolean): RecordedRun | undefine
 
 export function directorFactsOf(files: DirectorFiles): DirectorFacts | undefined {
   if (files.state === undefined) return undefined;
-  const text = files.state;
-  const parsed = settleSync((): unknown => JSON.parse(text));
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { version, slots } = parsed.value;
+  const parsed = recordOfJSON(files.state);
+  if (parsed === undefined) return undefined;
+  const { version, slots } = parsed;
   if (typeof version !== 'number' || !STATE_VERSIONS.includes(version) || !isArray(slots))
     return undefined;
   const listed = slots.filter((slot): slot is UnknownRecord => isRecord(slot));

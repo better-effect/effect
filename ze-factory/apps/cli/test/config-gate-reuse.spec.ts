@@ -83,4 +83,16 @@ describe('config key gateReuse: unit tests generated from this BDD description: 
     expect(repositoryIgnores('vocabulary')('packages/kernel/etc/kernel.api.md')).toBe(true);
     expect(repositoryIgnores('clean-room')('ze-factory/domain/gates/src/gates.ts')).toBe(false);
   });
+
+  it('[CGRU-06] the clean-room gate reads the doc pages and the API reports of a package (valid)', () => {
+    const ignored = repositoryIgnores('clean-room');
+    const files = [
+      'packages/test/docs/fake-clock.md',
+      'packages/kernel/etc/kernel.api.md',
+      'docs/naming/vocabulary-table.md',
+    ];
+    expect(files.filter((file) => ignored(file))).toStrictEqual([
+      'docs/naming/vocabulary-table.md',
+    ]);
+  });
 });

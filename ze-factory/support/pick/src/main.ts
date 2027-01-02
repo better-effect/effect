@@ -1,18 +1,20 @@
-import { argv } from 'node:process';
-import { NamedError, op, runMain } from '@better-effect/kernel';
-import { EXIT_PASS, pick } from './pick.ts';
+import { DEFAULT_SIGNALS, NamedError, op } from '@better-effect/kernel';
+import { runTool } from '@better-effect/tools-entry';
+import type { ToolInput } from '@better-effect/tools-entry';
+import { EXIT_FAILURE, EXIT_PASS, EXIT_USAGE, pick } from './pick.ts';
 
-class PickExit extends NamedError('PickExit')<{ readonly code: number }> {}
+class PickUsageError extends NamedError('PickUsageError') {}
+class PickFailedError extends NamedError('PickFailedError') {}
 
-runMain(
-  op<{ errors: PickExit }>('pick-entry')(async (ctx) => {
-    const outcome = await ctx.use(pick(argv.slice(2)));
+runTool(
+  op<{ deps: ToolInput; errors: PickUsageError | PickFailedError }>('pick-entry')(async (ctx) => {
+    const outcome = await ctx.use(pick(ctx.deps.args));
     const print = outcome.code === EXIT_PASS ? console.log : console.error;
     print(outcome.lines.join('\n'));
     for (const note of outcome.notes ?? []) console.error(note);
-    return outcome.code === EXIT_PASS
-      ? outcome.code
-      : ctx.fail(new PickExit({ code: outcome.code }));
+    if (outcome.code === EXIT_PASS) return outcome.code;
+    return ctx.fail(outcome.code === EXIT_USAGE ? new PickUsageError() : new PickFailedError());
   }),
-  { exitCode: (failure) => failure.code, report: false },
+  { PickUsageError: EXIT_USAGE, PickFailedError: EXIT_FAILURE },
+  { signals: DEFAULT_SIGNALS, report: false },
 );

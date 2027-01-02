@@ -90,7 +90,7 @@ describe('bin better-effect', () => {
     const c = capture();
     expect(await valueOfOp(main(['upgrade', '--frobnicate'], c.io))).toBe(2);
     expect(c.err.join('')).toContain(
-      'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]',
+      'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>] [--plan [--json]]',
     );
   });
 

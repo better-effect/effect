@@ -69,6 +69,8 @@ export type {
   MergeCheck,
   MergeMode,
   MergedCommit,
+  KeptCommitAsk,
+  KeptFile,
   TreeCommit,
   TreeCommitAsk,
   ProcessEntry,
@@ -78,9 +80,9 @@ export type {
   WorktreeAdd,
   WorktreeEntry,
 } from './git.ts';
-export type { IssueTrackerPort, NewIssue } from './issue-tracker-port.ts';
+export type { IssueTrackerPort, LabelledIssue, NewIssue } from './issue-tracker-port.ts';
 export type { Log, LogEvent } from './log.ts';
-export type { MergeQueuePort } from './merge-queue-port.ts';
+export type { MergeGroupRun, MergeQueuePort } from './merge-queue-port.ts';
 export type { Prompter } from './prompter.ts';
 export type { LabelChange, PullLabels, PullRequestPort } from './pull-request-port.ts';
 export type { ReviewThreadPort } from './review-thread-port.ts';
@@ -102,7 +104,7 @@ export {
   TRACKER_METHODS,
 } from './tracker-concerns.ts';
 export type { TrackerConcern } from './tracker-concerns.ts';
-export { heldAtOf, heldOf, mayOf, sharedOf, watchedOf } from './tracker.ts';
+export { heldAtOf, heldOf, isPacingMember, mayOf, sharedOf, watchedOf } from './tracker.ts';
 export type { HeldItem, HeldItems, ItemsOptions } from './held-items.ts';
 export { flushTracker, freshComments, freshItem, prefetchItems } from './fresh-items.ts';
 export type { FreshItem } from './fresh-items.ts';

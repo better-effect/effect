@@ -1,5 +1,6 @@
 import { settleSync } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 
 export interface ReportFailure {
   readonly path: string;
@@ -70,8 +71,8 @@ function countsOf(lines: readonly string[]): ReportCounts | undefined {
   const open = start < 0 ? -1 : lines.findIndex((line, at) => at > start && line.startsWith(FENCE));
   const close = open < 0 ? -1 : lines.findIndex((line, at) => at > open && line.startsWith(FENCE));
   if (close < 0) return undefined;
-  const parsed = settleSync((): unknown => JSON.parse(lines.slice(open + 1, close).join('\n')));
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
+  const parsed = settleSync(() => recordOfJSON(lines.slice(open + 1, close).join('\n')));
+  if (parsed.kind !== 'ok' || parsed.value === undefined) return undefined;
   const { counts } = parsed.value;
   if (!isRecord(counts)) return undefined;
   const number = (value: unknown): number => (typeof value === 'number' ? value : 0);

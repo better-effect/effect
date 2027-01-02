@@ -83,7 +83,7 @@ Nothing to install: `node:dns/promises`.
 
 The failure class, the classifier and the cancellation wrapper that every DNS page in this guide refers to, in one piece. `toDnsError(hostname)` reads Node's error code; `toDnsError(hostname, DENO_DNS_ERROR_KIND, readDenoDnsName)` reads Deno's error name. `queryDns` hands the op's `signal` to the resolver and keeps a cancelled query an abort, not a failure:
 
-```ts
+```ts reference
 import { NamedError } from '@better-effect/core';
 
 type DnsErrorKind = 'NotFound' | 'Timeout' | 'Refused' | 'Temporary' | 'Unknown';

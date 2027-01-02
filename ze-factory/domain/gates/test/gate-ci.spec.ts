@@ -30,6 +30,8 @@ function failing(command: readonly string[], stdout: string): NonNullable<Setup[
 const LINT = 'tools:changed-lint';
 const SPEC_LINE = 'packages/cli/test/pending.spec.ts:100:3 local/exact-message-assertion Assert it';
 const SOURCE_LINE = 'packages/cli/src/deps.ts:48:3 local/no-param Rename it';
+const CLOCK_LINE = '15:29:24 [content] Syncing content';
+const SYNC_LINES = `${CLOCK_LINE}\n15:29:24 [types] Generated 405ms`;
 
 const summaryOf = (count: number): string => `changed-lint: 3 files, ${String(count)} findings`;
 const SWEEP_LINE =
@@ -161,5 +163,22 @@ describe('gates of the CI jobs: unit tests generated from this BDD description: 
       expect(whyOf(result)).toContain(SWEEP_LINE);
       expect(whyOf(result)).not.toContain('deps.ts');
     }
+  });
+
+  it('[GCI-11] a clock line of website:sync is no finding, so a finding for GREEN stays a note (valid)', async () => {
+    const stdout = logOf([LINT], {
+      'website:sync': SYNC_LINES,
+      [LINT]: `${SOURCE_LINE}\n${summaryOf(1)}`,
+    });
+    const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
+    expect(result.kind === 'pass' ? result.notes.join(' ') : '').toContain('GREEN repairs them');
+  });
+
+  it('[GCI-12] a clock line does not stand in for a lost finding line, which stays a fault of the runner (exceptional)', async () => {
+    const stdout = logOf([LINT], {
+      'website:sync': CLOCK_LINE,
+      [LINT]: `${SOURCE_LINE}\n${summaryOf(2)}`,
+    });
+    expect(await redCause(stdout)).toContain('gate-tool-fault: red-repository');
   });
 });

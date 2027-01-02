@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import type { TrackerError } from '@better-effect/zf-model';
-import type { CiJob, CiRun, CiRunReads, CiStep } from '@better-effect/zf-ports';
+import type { CiJob, CiRun, CiRunReads, CiRunsPort, CiStep } from '@better-effect/zf-ports';
 import { logLineOf } from './failed-log.ts';
 import { ghTools } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
@@ -10,6 +10,7 @@ import { decodeAll } from './tracker-decode.ts';
 
 const PAGE = 100;
 const COMPLETED = 'completed';
+const STARTED: readonly string[] = Object.freeze(['in_progress', COMPLETED]);
 
 function toCiRun(row: unknown): CiRun | undefined {
   if (!isRecord(row)) return undefined;
@@ -44,7 +45,14 @@ function toCiJob(row: unknown): CiJob | undefined {
   if (id === undefined || headSha === undefined || status === undefined || steps === undefined) {
     return undefined;
   }
-  return { id, headSha, done: status === COMPLETED, steps };
+  const started = STARTED.includes(status);
+  return { id, headSha, started, done: status === COMPLETED, steps };
+}
+
+export function githubCiCancel(context: GhContext): NonNullable<CiRunsPort['cancelRun']> {
+  const { api, call, done } = ghTools(context);
+  return (runID) =>
+    done(call(['api', '-X', 'POST', `${api}/actions/runs/${String(runID)}/cancel`]));
 }
 
 export function githubCiRuns(context: GhContext): CiRunReads {

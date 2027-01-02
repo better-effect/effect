@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { ApiFinding } from '../lint-api.ts';
+import type { ApiFinding } from '../lint-api-types.ts';
 import { publicNames } from '../lint-api-casing-names.ts';
 import { TAGGED } from './support/lint-api-mirrors-tag.ts';
 import {

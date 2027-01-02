@@ -1,9 +1,8 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context, Node } from '@oxlint/plugins';
-import { messagesOf } from '../catalogue.ts';
 import { causeOf, panic } from '@better-effect/kernel';
 import { findBorder } from '../airlocks/border-search.ts';
-import { AIRLOCK_DIRS_DESCRIPTION, isInBorder } from '../kit/airlock-border.ts';
+import { BORDER_DOOR_OPTIONS_SCHEMA, isInBorder } from '../kit/airlock-border.ts';
 import type { Border } from '../kit/airlock-border.ts';
 import { asNode, asRecord, identifierName, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -152,27 +151,12 @@ function fallibleReturnsResult(): YagniRule {
     name: RULE_NAME,
     meta: {
       type: 'problem',
-      schema: [
-        {
-          type: 'object',
-          properties: {
-            airlockDirs: {
-              type: 'array',
-              items: { type: 'string', minLength: 1 },
-              description: AIRLOCK_DIRS_DESCRIPTION,
-            },
-            airlockModules: { type: 'array', items: { type: 'string', minLength: 1 } },
-          },
-          additionalProperties: false,
-        },
-      ],
+      schema: [BORDER_DOOR_OPTIONS_SCHEMA],
       docs: {
         description:
           'Require an exported function that can fail, and every function of an airlock file, to declare a Result or an op as its return type, and report one-line wrappers in airlock files.',
       },
-      messages: messagesOf(RULE_NAME),
     },
-    defaultOptions: [DEFAULT_FALLIBLE_RETURNS_RESULT_OPTIONS],
     createOnce: (context) => {
       let options = DEFAULT_FALLIBLE_RETURNS_RESULT_OPTIONS;
       return {

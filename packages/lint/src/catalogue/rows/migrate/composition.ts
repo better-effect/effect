@@ -174,9 +174,17 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The ambient clock is `now()` in the op context',
           'Use `now()` instead of `Clock.currentTimeMillis`; see `#time`',
         ],
+        autoRandom: [
+          'Random numbers come from `random()` in the op context',
+          'Use `random()` instead of `Random.next`, with plain arithmetic for a range; see `#time`',
+        ],
         autoFakeClock: [
           'A pinned clock layer is a fake clock passed to the run',
           "Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`",
+        ],
+        autoFakeRandom: [
+          'A seed is a fake random passed to the run, and it draws other values than Effect did',
+          'Use `run(op, deps, { random: fakeRandom({ seed }) })` and update the expected values; see `#time`',
         ],
         autoClockMover: [
           'TestClock moves with async mover calls',
@@ -193,6 +201,10 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         fallbackClock: [
           'This clock use has no automatic rewrite',
           'Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`',
+        ],
+        fallbackRandom: [
+          'This random use has no automatic rewrite',
+          'Write it by hand over `random()` from the op context; see `#time`',
         ],
         pendingInner: [
           'The clock is provided to a runner that is not migrated yet',

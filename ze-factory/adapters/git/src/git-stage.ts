@@ -207,7 +207,7 @@ export function stageMethods(input: StageInput): StageMethods {
             gitFailure(['hash-object'], '', 'the count of hashes is not the count of files'),
           );
     });
-  const checkAttributes: GitPort['checkAttributes'] = (cwd, paths, source) =>
+  const checkAttributes: GitPort['checkAttributes'] = (cwd, paths, source, names) =>
     call(
       cwd,
       [
@@ -215,7 +215,7 @@ export function stageMethods(input: StageInput): StageMethods {
         '-z',
         '--stdin',
         ...(source === undefined ? [] : [`--source=${source}`]),
-        ...CONVERSION_ATTRIBUTES,
+        ...(names ?? CONVERSION_ATTRIBUTES),
       ],
       { stdin: paths.map((each) => `${each}\0`).join('') },
     );

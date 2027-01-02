@@ -604,4 +604,21 @@ describe('workspace proxy', () => {
     expect((await proxy.handle(request('/api/catalog'))).status).toBe(503);
     expect(rig.calls).toEqual([]);
   });
+
+  it('[PRX-15] a workspace reader that rejects rejects the request, and is answered neither as unavailable nor as an empty timer (exceptional)', async () => {
+    const bug = new TypeError('a bug in the reader');
+    const broken = async (): Promise<undefined> => Promise.reject(bug);
+    const proxy = await startProxy({
+      ...rigOf(),
+      files: new Map(),
+      port: () => PORT,
+      workspace: { timer: broken, history: broken, catalog: broken, queue: broken },
+    });
+    expect(proxy.kind).toBe('ok');
+    if (proxy.kind !== 'ok') return;
+    await expect(proxy.handle(request('/api/timer'))).rejects.toBe(bug);
+    await expect(proxy.handle(request('/api/catalog'))).rejects.toBe(bug);
+    await expect(proxy.handle(request('/api/history?number=7'))).rejects.toBe(bug);
+    await expect(proxy.handle(request('/api/queue?worker=x&model=y'))).rejects.toBe(bug);
+  });
 });

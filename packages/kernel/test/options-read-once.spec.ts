@@ -20,7 +20,7 @@ describe('kernel options are read once at the call (PC-019)', () => {
       return await Promise.resolve('body');
     }, options);
     Reflect.set(options, 'onExit', 'abort');
-    expect(await run(target)).toEqual({ kind: 'ok', value: 'body' });
+    expect(await run(target)).toStrictEqual({ kind: 'ok', value: 'body' });
     expect(seen.finished).toBe(true);
   });
 
@@ -29,7 +29,7 @@ describe('kernel options are read once at the call (PC-019)', () => {
     const wrapped = airlock(options);
     Reflect.set(options, 'classify', () => new RangeError('second'));
     const outcome = await run(wrapped(async () => await Promise.reject(new Error('boom'))));
-    expect(outcome).toEqual({ kind: 'failure', error: new RangeError('first') });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: new RangeError('first') });
   });
 
   it('[PC-019:5] [regression] fakeClock keeps the now it was called with', () => {

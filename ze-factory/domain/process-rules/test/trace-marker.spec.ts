@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { gapUsage, noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 import type { Usage } from '@better-effect/zf-model';
-import { parseMarker, traceText } from '../src/markers.ts';
+import { parseMarker } from '../src/markers.ts';
+import { traceText } from '../src/trace-marker.ts';
 import { tracePassesOf, traceStepsOf } from '../src/trace-record.ts';
 import { SAMPLE_RECORD, sampleTraceFields } from '../src/testkit/trace-fixtures.ts';
 
@@ -32,7 +33,7 @@ const TAIL =
   'issue=3611 stage=green round=2 harness=claude stage-since=2026-12-21T17:58:40Z claimed=2026-12-21T18:15:02Z ended=2026-12-21T18:41:37Z agent-s=1210 gates-s=244 heavy-wait-s=95 class=none gate=clean-room';
 const OLD_LINE = `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=completed off-path=1 tokens=5 cost=0`;
 
-describe('trace marker: unit tests generated from this BDD description: Given trace fields or a trace comment, When the first line is printed or parsed, Then every field is printed in its order, a trace of today parses with the new fields absent, a bad new field is dropped alone, and cost=unpriced parses', () => {
+describe('trace marker', () => {
   it('[ADMK-31] prints the tokens by kind, the cost with four decimals, the price date and the usage word after the fields of today (valid)', () => {
     expect(bodyOf().split('\n')).toStrictEqual([
       `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=1843210 tokens-in=40211 tokens-cached=1790034 tokens-out=12965 cost=0.3891 price=2026-12-21 usage=reported ${TAIL}`,

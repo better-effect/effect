@@ -71,7 +71,7 @@ A typed migration framework for a database that lives in a browser tab and can b
 
 The four upstream modules in one file with Dexie (table, version, database with a migration, queries, a transaction):
 
-```ts
+```ts reference
 import { Dexie, liveQuery, type EntityTable } from "dexie";
 import { z } from 'zod/mini';
 

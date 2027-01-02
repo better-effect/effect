@@ -25,6 +25,7 @@ interface BoardPullSignals {
   readonly conflict: boolean | undefined;
 }
 export interface BoardPull {
+  readonly baseBranch?: string;
   readonly signals?: BoardPullSignals;
   readonly number: number;
   readonly trusted: boolean;
@@ -51,16 +52,20 @@ export interface Board {
   readonly now: number;
 }
 
-export interface Details {
+export interface Details extends BlockerReads {
   readonly comments: (
     issue: number,
     pull: number | undefined,
     fresh?: boolean,
   ) => Op<readonly BoardComment[]>;
   readonly checksDone: (sha: string) => Op<boolean>;
-  readonly blockers: (issue: number) => Op<readonly Blocker[]>;
   readonly knownBlockers?: (issue: number) => readonly Blocker[] | undefined;
   readonly conflicted?: (pull: BoardPull) => Op<boolean>;
+}
+
+interface BlockerReads {
+  readonly blockers: (issue: number) => Op<readonly Blocker[]>;
+  readonly confirmBlockers?: (issue: number) => Op<readonly Blocker[] | undefined>;
 }
 
 export type BoardFailure =

@@ -3,6 +3,7 @@ import { DEFAULT_CLOCK } from '../../src/clock.ts';
 import { NamedError, TimeoutLimitError } from '../../src/named-error.ts';
 import { op } from '../../src/op.ts';
 import { panic } from '../../src/panic.ts';
+import { signalScenarios } from './run-main-signal-scenarios.ts';
 import { contextScenarios } from './run-main-context-scenarios.ts';
 import type { Result } from '../../src/result.ts';
 import { runMain } from '../../src/run-main.ts';
@@ -389,6 +390,7 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = Object.freeze({
   hung: (argument) => {
     startHungDisposal(argument === 'report-throws');
   },
+  ...signalScenarios(emit, listeners),
   ...contextScenarios({ emit, listeners, nameOf, report }),
 });
 

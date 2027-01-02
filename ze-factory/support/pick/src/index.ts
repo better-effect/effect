@@ -47,6 +47,9 @@ export type { GhFailure } from './gh-support.ts';
 export { CACHE_FOLDER_NAME, cacheFile, cacheFolder, fileStore } from './file-store.ts';
 export { BOARD_MAX_AGE, LOCK_POLL, LOCK_STALE, LOCK_WAIT, openCache, statsLine } from './cache.ts';
 export type { Cache, CacheStats, Store, StoredValue } from './cache.ts';
+export { PERSON_BUILT_LABEL } from './person-built.ts';
+export { pullLinkOf } from './pull-link.ts';
+export type { PullLink } from './pull-link.ts';
 export {
   AUTHOR_STATES,
   DECIDE_STATE,
@@ -67,6 +70,7 @@ export {
   DEFAULT_PRIORITY,
   isModelDecision,
   issueOfPull,
+  linesOutsideCode,
   LATE_ROUND,
   APPROVED_HINT,
   OWN_HINT,
@@ -141,6 +145,7 @@ export type {
   Worker,
 } from './model.ts';
 export { choose, chooseWhole } from './choose.ts';
+export { startedOrder } from './choose-started.ts';
 export { pickableIn } from './pickable.ts';
 export {
   EXIT_FAILURE,

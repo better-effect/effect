@@ -91,7 +91,7 @@ export const signUp = (email: string) =>
   );
 
 // ── K4. After-commit work is the next line; invalidation keys are returned, then published ──
-const invalidations = topic<string>({ capacity: 1_000, overflow: "drop" });
+const invalidations = topic<string>(1_000, { overflow: "drop" });
 
 export const renameUser = (id: number, email: string) =>
   op<{ errors: DbFailure; deps: { db: Db } }>("renameUser")(async ({ use }) => {
@@ -121,7 +121,7 @@ export async function handleRequest(tenant: string, id: number, signal: AbortSig
 
 // ── K6. Database failures on the wire: plain data, checked on the way in (D-24) ──
 const DbFailureWire = z.discriminatedUnion("name", [
-  z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
+  z.object({ name: z.enum(["ConnectionFailed", "CommitOutcomeUnknown", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
   z.object({ name: z.enum(["UniqueViolation", "ConstraintViolation"]), message: z.string(), code: z.optional(z.string()), constraint: z.optional(z.string()) }),
 ]);
 export const readRemoteFailure = (body: unknown) =>

@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { expect } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { hostRunProblems, runLintHost } from '../../../scripts/lint-host-run.ts';
-import type { HostExpectation, HostRunResult } from '../../../scripts/lint-host-run.ts';
+import { hostRunProblems, runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
+import type { HostExpectation, HostRunResult } from '@better-effect/tools-lint-rules/lint-host-run';
 
 export type HostName = 'oxlint' | 'eslint';
 export type Folder = 'violations' | 'clean';
@@ -13,8 +14,7 @@ interface Finding {
   readonly rule: string;
 }
 
-const WARNING_ONLY_RULES =
-  /kernel-boundary|no-comments|suggest-extract|no-io-outside-op|naming-convention/;
+const WARNING_ONLY_RULES = /kernel-boundary|no-comments|suggest-extract|naming-convention/;
 
 export function blockingFindings(findings: readonly Finding[]): readonly Finding[] {
   return findings.filter(({ rule }) => !WARNING_ONLY_RULES.test(rule));
@@ -55,9 +55,6 @@ export const fixturesRoot = 'tools/lint-fixtures';
 export const HOSTS: readonly HostName[] = ['oxlint', 'eslint'];
 export const TYPED_HOSTS: readonly HostName[] = ['eslint'];
 export const FOLDERS: readonly Folder[] = ['violations', 'clean'];
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const readString = (record: Record<string, unknown>, key: string): string | undefined => {
   const value = record[key];
@@ -243,5 +240,5 @@ export const ownedViolation = (expectation: HostRow): OwnershipVerdict => ({
 });
 
 export const expectRowReported = (row: HostRow): void => {
-  expect(ownershipVerdict(row, violationRuns())).toEqual(ownedViolation(row));
+  expect(ownershipVerdict(row, violationRuns())).toStrictEqual(ownedViolation(row));
 };

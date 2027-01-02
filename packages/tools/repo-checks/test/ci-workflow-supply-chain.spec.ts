@@ -20,7 +20,10 @@ import type { Step } from './support/ci-workflow-test-support.ts';
 
 const PROCESS_FILE = 'ai-sdlc/repository/setup/upstream.md';
 
-const CLONE = /^git clone [^;|]* ai-plans\/upstream\/effect-src$/;
+const CLONE = /^git clone(?: --[\w-]+(?:=[^\s;|&]+)?)* (\S+) ai-plans\/upstream\/effect-src$/;
+
+const REFERENCE =
+  /git clone(?: --[\w-]+(?:=[^\s;|&]+)?)* ([^\s;|&]+) ai-plans\/upstream\/effect-src\b/;
 
 const CHECKOUT = /^git -C ai-plans\/upstream\/effect-src checkout ([0-9a-f]{40})$/;
 
@@ -36,12 +39,31 @@ const FULL_SHA = /^[0-9a-f]{40}$/;
 
 const OTHER_SHA = '0'.repeat(40);
 
+const OTHER_URL = 'https://example.invalid/reference.git';
+
+const FILTER = '--filter=blob:none';
+
+const CHECKOUT_ACTION = 'actions/checkout@';
+
+const checkoutStep = (keys: readonly string[] = []): readonly string[] => [
+  `      - uses: ${CHECKOUT_ACTION}${OTHER_SHA}`,
+  ...keys.map((key) => `        ${key}`),
+];
+
 function pinOf(text: string): string | undefined {
   return PIN.exec(text)?.[1];
 }
 
+function referenceURL(text: string = readRepoFile(PROCESS_FILE)): string {
+  return REFERENCE.exec(text)?.[1] ?? '';
+}
+
+function checkoutsOf(text: string): readonly Step[] {
+  return stepsOf(text).filter((step) => step.enforced && step.uses.startsWith(CHECKOUT_ACTION));
+}
+
 function fetchKind(command: string): string {
-  if (CLONE.test(command)) return 'clone';
+  if (CLONE.exec(command)?.[1] === referenceURL()) return 'clone';
   return CHECKOUT.test(command) ? 'checkout' : '';
 }
 
@@ -83,7 +105,7 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
 
     expect(fetchTimeline(steps)).toStrictEqual(FETCH_ORDER);
 
-    const clone = 'git clone https://example.invalid/reference.git ai-plans/upstream/effect-src';
+    const clone = `git clone ${referenceURL()} ai-plans/upstream/effect-src`;
     const checkout = `git -C ai-plans/upstream/effect-src checkout ${OTHER_SHA}`;
     const gate = sampleStep('gate', [TOOLS_COMMAND]);
     const timelineOf = (...lists: readonly (readonly string[])[]): readonly string[] =>
@@ -111,6 +133,55 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     expect(pinOf('git clone https://example.invalid/reference.git')).toBeUndefined();
   });
 
+  it('[CI-709-2] a clone of another repository is no fetch of the clean-room reference', () => {
+    const action = setupAction();
+    expect(fetchTimeline(setupStepsOf(action))).toStrictEqual(['clone', 'checkout']);
+    const others = [OTHER_URL, `${referenceURL()}.invalid`].map((url) =>
+      fetchTimeline(setupStepsOf(action.replaceAll(referenceURL(), url))),
+    );
+    expect(others).toStrictEqual([[], []]);
+  });
+
+  it('[CI-709-3] [regression] a clone that a shell separator ends early is no fetch of the reference', () => {
+    const checkout = `git -C ai-plans/upstream/effect-src checkout ${OTHER_SHA}`;
+    const cloneWith = (options: string, url: string = referenceURL()): string =>
+      `git clone ${options}${url} ai-plans/upstream/effect-src`;
+    const stepsWith = (clone: string): readonly Step[] =>
+      stepsOf(sampleJob([sampleStep('fetch', [`${clone} && ${checkout}`])]));
+
+    const validOptions = [
+      '',
+      '--quiet ',
+      `${FILTER} `,
+      '--filter=blob:limit=1m ',
+      '--quiet --no-checkout ',
+    ];
+    const valid = validOptions.map((options) => cloneWith(options));
+    expect({
+      timelines: valid.map((clone) => fetchTimeline(stepsWith(clone))),
+      pins: valid.map((clone) => fetchedPins(stepsWith(clone))),
+      urls: valid.map((clone) => referenceURL(clone)),
+    }).toStrictEqual({
+      timelines: valid.map(() => ['clone', 'checkout']),
+      pins: valid.map(() => [OTHER_SHA]),
+      urls: valid.map(() => referenceURL()),
+    });
+
+    const ended = [';', '|', ';echo', '|echo', '||', '&', '; --quiet'].map((tail) =>
+      cloneWith(`${FILTER}${tail} `),
+    );
+    const broken = [...ended, cloneWith('', `${referenceURL()};`)];
+    expect({
+      timelines: broken.map((clone) => fetchTimeline(stepsWith(clone))),
+      pins: broken.map((clone) => fetchedPins(stepsWith(clone))),
+      urls: broken.map((clone) => referenceURL(clone)),
+    }).toStrictEqual({
+      timelines: broken.map(() => []),
+      pins: broken.map(() => []),
+      urls: broken.map(() => ''),
+    });
+  });
+
   it('[CI-06] every action is pinned to a commit and names its version', () => {
     const text = `${workflow()}\n${setupAction()}`;
     expect(usesOf(text).length).toBeGreaterThan(0);
@@ -131,12 +202,22 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     expect(ownKeys(filters)).toStrictEqual(['branches']);
     expect(valueOf(filters, 'branches')).toBe('[main]');
     expect(valueOf(under(triggers, 'merge_group'), 'types')).toBe('[checks_requested]');
-    const checkouts = stepsOf(text).filter((step) => step.uses.startsWith('actions/checkout@'));
+    const checkouts = checkoutsOf(text);
     const setups = stepsOf(text).filter((step) => step.uses.startsWith('./.github/actions/setup'));
     expect(checkouts.length).toBeGreaterThan(1);
     expect(checkouts).toHaveLength(setups.length);
     expect(
       checkouts.map((step) => valueOf(under(step.lines, 'with'), 'fetch-depth')),
     ).toStrictEqual(checkouts.map(() => '0'));
+  });
+
+  it('[CI-709-1] a checkout that can be skipped or can fail unseen is no checkout', () => {
+    expect(checkoutsOf(sampleJob([checkoutStep()]))).toHaveLength(1);
+    const idle = [
+      sampleJob([checkoutStep(['if: false'])]),
+      sampleJob([checkoutStep(['continue-on-error: true'])]),
+      sampleJob([checkoutStep()], ['if: false']),
+    ];
+    expect(idle.map((text) => checkoutsOf(text).length)).toStrictEqual([0, 0, 0]);
   });
 });

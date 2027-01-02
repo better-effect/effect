@@ -33,20 +33,19 @@
         "command": "node --conditions=@better-effect/source tools/scripts/size-check.ts kit"
       },
       "dependsOn": ["build", "^build"],
-      "inputs": [
-        "production",
-        "^production",
-        "{workspaceRoot}/packages/core/package.json",
-        "{workspaceRoot}/packages/core/src/**/*",
-        "{workspaceRoot}/packages/kernel/package.json",
-        "{workspaceRoot}/packages/kernel/src/**/*",
-        "{workspaceRoot}/tools/scripts/size-check.ts",
-        "{workspaceRoot}/tools/scripts/size-check-error.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
-        "{workspaceRoot}/packages/tools/io/src/**/*",
-        "{workspaceRoot}/tools/scripts/size-budgets.json",
-        "{workspaceRoot}/pnpm-lock.yaml"
-      ]
+      "inputs": ["production", "^production", "sizeCheckFiles"]
+    },
+    "api-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts kit"
+      }
+    },
+    "api-report-write": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts kit --write"
+      }
     },
     "dist-scan": {
       "executor": "nx:run-commands",

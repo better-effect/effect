@@ -121,11 +121,11 @@ function merged(cwd: string, commits: MergeCommits): SyncResult<TreeMerge, GitEr
   const ran = gitRunSync(cwd, args);
   if (ran.kind !== 'ok') return ran;
   const { status, stdout, stderr } = ran.value;
-  if (status !== STATUS_YES && status !== STATUS_NO) {
+  const [tree = '', ...names] = stdout.toString('utf8').split('\0');
+  if ((status !== STATUS_YES && status !== STATUS_NO) || tree === '') {
     const reason = stderr === '' ? `ended with status ${String(status)}` : stderr;
     return err(new GitError({ message: `git merge-tree: ${reason}` }));
   }
-  const [tree = '', ...names] = stdout.toString('utf8').split('\0');
   const firstBreak = names.indexOf('');
   const conflicted = firstBreak === -1 ? names : names.slice(0, firstBreak);
   return ok({ tree, conflicted });

@@ -30,7 +30,6 @@ import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
 import { LAYER_MERGE_MEMBERS, layerCallMember } from './migrate-services/layers.ts';
 import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
-import { messagesOf } from '../catalogue.ts';
 import { lineIndent } from '../kit/text.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
 
@@ -116,9 +115,7 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
           'Replace Effect log calls and logger layers with the declared logger dependency.',
         url: guideURL('logging'),
       },
-      messages: messagesOf('migrate-logging'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let groups = new WeakMap<object, GroupPlan>();

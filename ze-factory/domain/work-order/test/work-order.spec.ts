@@ -28,6 +28,7 @@ import {
 } from '@better-effect/zf-process-rules';
 import type { Claimed } from '@better-effect/zf-claims';
 import { PACK_PROBLEM } from '../src/order-pack.ts';
+import { newQuestionRows } from '../src/question-rows.ts';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
@@ -1505,13 +1506,19 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     expect(out.kind === 'ordered' ? out.order.worktree : null).not.toHaveProperty('steps');
   });
 
-  it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same tracker reads no question number and gets the next free one (valid)', async () => {
+  it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same loop reads no question number and gets the next free one (valid)', async () => {
     const first = bed({ state: 'plan' });
     const second = bed({ state: 'plan' });
     const speed = { nextQuestionCacheMs: 60_000, upfrontScratch: true };
+    const questionRows = newQuestionRows();
     const numbers: unknown[] = [];
     for (const one of [first, second]) {
-      const context: PrepareContext = { ...one.context, tracker: first.tracker, orderSpeed: speed };
+      const context: PrepareContext = {
+        ...one.context,
+        tracker: first.tracker,
+        orderSpeed: speed,
+        questionRows,
+      };
       await run(prepareOrder(context, one.claimed));
       const text = one.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/next-question.json`) ?? '{}';
       numbers.push(JSON.parse(text));
@@ -1521,6 +1528,20 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
       { newest: 0, next: 1 },
       { newest: 0, next: 2 },
     ]);
+  });
+
+  it('[ADWO-119] with wip on and a branch wip/<issue> on the remote the order lists the input that names the fetched branch, and with wip off it reads nothing of it (valid, invalid)', async () => {
+    const git = { remote: { 'origin/main': HEAD, [`wip/${String(ISSUE)}`]: SAMPLE_SHA } };
+    for (const wip of [true, false]) {
+      const b = bed({ state: 'red', comments: PLAN_OK, git });
+      const out = valueOf(await run(prepareOrder({ ...b.context, wip }, b.claimed)));
+      const names = out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
+      expect(names.includes('wip-branch.md')).toBe(wip);
+      const text = b.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/wip-branch.md`) ?? '';
+      expect(text.includes(`origin/wip/${String(ISSUE)}`)).toBe(wip);
+      const fetched = b.git.calls.filter((call) => call.args.includes(`wip/${String(ISSUE)}`));
+      expect(fetched.map((call) => call.method)).toStrictEqual(wip ? ['remoteHead', 'fetch'] : []);
+    }
   });
 
   it('[ORDT-01] an order with a meter has the place of its snapshot, its steps, its tree, its inputs and its write, and one that stops early has only the first (valid, exceptional)', async () => {

@@ -1,11 +1,10 @@
-import { op, panic } from '@better-effect/core';
+import { op, panic, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { createHash } from 'node:crypto';
 import { delimiter, join } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
-import { PolishLaunchError } from '../polish.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../polish.ts';
 import type { Ports } from '../ports.ts';
+import { PolishLaunchError } from './errors.ts';
 
 export const HARNESS_ORDER: readonly HarnessName[] = Object.freeze([
   'claude-code',
@@ -50,7 +49,11 @@ const HEADLESS: Readonly<Record<HarnessName, (prompt: string) => readonly string
     gemini: (prompt) => ['-p', '--approval-mode', 'auto_edit', prompt],
   });
 
-export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
+export function launcherFor(
+  name: HarnessName,
+  ports: Ports,
+  argsOf: (prompt: string) => readonly string[] = HEADLESS[name],
+): PolishHarness {
   const program = HARNESS_PROGRAM[name];
   const run = async (
     args: readonly string[],
@@ -77,18 +80,21 @@ export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
     version: async () => (await run(['--version'], '.')).trim(),
     fix: async (request) => {
       const { signal } = request;
-      await run(HEADLESS[name](promptOf(request)), request.repo, signal);
+      await run(argsOf(promptOf(request)), request.repo, signal);
     },
   };
 }
 
 const isInstalled = (ports: Ports, env: DetectEnv, name: HarnessName) =>
-  op('isInstalled')(async (): Promise<boolean> => {
+  op('isInstalled')(async (ctx): Promise<boolean> => {
     const folders = (env['PATH'] ?? '').split(delimiter).filter((folder) => folder !== '');
     for (const folder of folders) {
-      const probed = await attempt(async () =>
-        ports.fs.exists(join(folder, HARNESS_PROGRAM[name])),
+      const probed = await ctx.use(
+        settle(
+          op('probeProgram')(async () => ports.fs.exists(join(folder, HARNESS_PROGRAM[name]))),
+        ),
       );
+      if (probed.kind === 'aborted') return panic(probed.reason);
       if (probed.kind === 'ok' && probed.value) return true;
     }
     return false;

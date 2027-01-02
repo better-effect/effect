@@ -1,5 +1,4 @@
 import type { Definition, Node } from '@oxlint/plugins';
-import { messagesOf } from '../catalogue.ts';
 import { asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -74,9 +73,7 @@ export const noGenericErrorRule: YagniRule = Object.freeze(
         description:
           'Report a bare Error built in non-test code, and a class that extends a platform error class; declare a NamedError class instead.',
       },
-      messages: messagesOf('no-generic-error'),
     },
-    defaultOptions: [DEFAULT_NO_GENERIC_ERROR_OPTIONS],
     createOnce: (context) => {
       let exempt = false;
       let kernel = false;

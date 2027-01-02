@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -20,25 +19,7 @@ import { gitPort } from '@better-effect/zf-git';
 import type { PatchSink, ScratchSaved } from '@better-effect/zf-worktrees';
 import { nestedGitReason, saveThenRemoveScratch } from '@better-effect/zf-worktrees';
 import type { GitPort } from '@better-effect/zf-ports';
-
-const ENVIRONMENT = Object.freeze({
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.test',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.test',
-});
-
-function sh(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: ENVIRONMENT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-}
+import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 
 describe('scratch save on real git, round two: unit tests generated from this BDD description. Given a main clone with a tracked symlink and a tracked text file and a detached scratch worktree with real git. When the runner saves the changes of the scratch and removes it with force. Then a type change from a symlink to a regular file under an ident rule keeps the scratch, and a CRLF edit that a new text=auto rule would fold into an unchanged blob comes back byte for byte from a patch that applies in a fresh worktree, a rule in info/attributes keeps the scratch, a nested path named .GIT or .Git in any letter case keeps the scratch, a reverse apply never fails on whitespace rules of the config.', () => {
   let root = '';
@@ -88,7 +69,7 @@ describe('scratch save on real git, round two: unit tests generated from this BD
     sh(main, 'commit', '-m', 'first');
     sh(main, 'remote', 'add', 'origin', origin);
     sh(main, 'push', '-u', 'origin', 'main');
-    git = gitPort({ mainClone: main, exec: execOf(ENVIRONMENT) });
+    git = gitPort({ mainClone: main, exec: execOf(GIT_ENVIRONMENT) });
   });
 
   afterEach(() => {

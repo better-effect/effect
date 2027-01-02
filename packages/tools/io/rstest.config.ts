@@ -1,10 +1,4 @@
 import { defineConfig } from '@rstest/core';
+import { toolTestConfig } from '@better-effect/tools-test-support/rstest';
 
-export default defineConfig({
-  include: ['test/**/*.spec.ts'],
-  testEnvironment: 'node',
-  testTimeout: 60_000,
-  pool: { execArgv: ['--conditions=@better-effect/source'] },
-  passWithNoTests: true,
-  resolve: { conditionNames: ['@better-effect/source', 'import', 'default'] },
-});
+export default defineConfig(toolTestConfig(60_000));

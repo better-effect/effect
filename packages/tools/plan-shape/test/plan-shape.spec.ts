@@ -162,6 +162,7 @@ describe('planShape', () => {
       ['--guide', GUIDE, '--file', 'a'],
       ['--guide', GUIDE, '--block-guide', '', '--file', 'a'],
       [...GUIDE_ARGS, '--file', 'a', '--block-guide'],
+      [...GUIDE_ARGS, '--file', 'a', '--repo', 'owner/name'],
     ];
     for (const args of invalid) {
       const spy = counted(fakeSource(BASE));

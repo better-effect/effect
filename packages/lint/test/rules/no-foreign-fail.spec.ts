@@ -258,6 +258,26 @@ const invalid: InvalidCase[] = [
     ),
     errors: [foreignUse(4, 41, 'outer', 'inner')],
   },
+  {
+    name: '[NFF-11] [regression] the outer use renamed to step inside an inline sub-op is reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use: step }) => {",
+      "  return await step(op('inner')(async () => step(failure)));",
+      '});',
+    ),
+    errors: [foreignUse(4, 45, 'outer', 'inner')],
+  },
+  {
+    name: '[NFF-12] [regression] the outer fail renamed to stop inside an inline sub-op is reported @DL-333',
+    code: lines(
+      HEADER,
+      "export const outer = op('outer')(async ({ use, fail: stop }) => {",
+      "  return await use(op('inner')(async () => stop(failure)));",
+      '});',
+    ),
+    errors: [foreign(4, 44, 'outer', 'inner')],
+  },
 ];
 
 runRuleCases(

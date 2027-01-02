@@ -18,18 +18,15 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import { directorFiles, EVENTS_ROTATED_FILE } from '../src/airlocks/files.ts';
+import { directorFiles } from '../src/director-files.ts';
+import { EVENTS_ROTATED_FILE } from '../src/home-tidy.ts';
 import { StateError, HOME_FILES } from '@better-effect/zf-model';
-import { sampleAnswer, sampleSlot, sampleState } from '@better-effect/zf-testkit';
+import { sampleAnswer, sampleSlot, sampleState, valueOf } from '@better-effect/zf-testkit';
 
 const OWN_PID = 4242;
 const OTHER_PID = 4343;
 const DEAD_PID = 999_999;
 const RUN_ID = 'octo/mbp/mbp-worker-1@20261218T100000Z';
-
-function valueOf<A, E>(result: Result<A, E>): A {
-  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
-}
 
 function errorOf<A, E>(result: Result<A, E>): E {
   return result.kind === 'failure'
@@ -216,10 +213,11 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     const second = path.join(home, 'events.2.jsonl');
     writeFileSync(events, 'x'.repeat(100));
     writeFileSync(rotated, 'old');
-    expect(valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 1000).state.lock()))).toBe('locked');
+    const files = filesOf(OWN_PID, [OWN_PID], 1000);
+    expect(valueOf(await runOp(files.state.lock()))).toBe('locked');
     expect(readFileSync(events, 'utf8')).toBe('x'.repeat(100));
     expect(readFileSync(rotated, 'utf8')).toBe('old');
-    valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 1000).state.unlock()));
+    valueOf(await runOp(files.state.unlock()));
     expect(valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 50).state.lock()))).toBe('locked');
     expect(existsSync(events)).toBe(false);
     expect(readFileSync(rotated, 'utf8')).toBe('x'.repeat(100));

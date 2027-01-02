@@ -11,7 +11,7 @@ describe('[polish]', () => {
     expect(f.commits).toHaveLength(1);
     expect(f.discards).toHaveLength(1);
     expect(result.stoppedBecause).toBe('fence-violated');
-    expect(result.rounds.map((r) => r.round)).toEqual([1, 2]);
+    expect(result.rounds.map((r) => r.round)).toStrictEqual([1, 2]);
   });
 
   it('[DL-56] a test marked as tied to the old library may be rewritten and is listed', async () => {
@@ -39,7 +39,7 @@ describe('[polish]', () => {
     ]) {
       const f = fake({ initial: 1, scripts: [testRound(after, file)], marked: new Set([file]) });
       const { result, exitCode } = await outcomeOf(ON, f);
-      expect(f.commits).toEqual([]);
+      expect(f.commits).toStrictEqual([]);
       expect(result.stoppedBecause).toBe('fence-violated');
       expect(exitCode).toBe(4);
     }
@@ -61,7 +61,7 @@ describe('[polish]', () => {
     });
     const { result, testsRewritten } = await outcomeOf(ON, f);
     expect(f.commits).toHaveLength(1);
-    expect(testsRewritten).toEqual([]);
+    expect(testsRewritten).toStrictEqual([]);
     expect(result.assertionsUnchanged).toBe(true);
   });
 
@@ -74,7 +74,7 @@ describe('[polish]', () => {
     });
     const { result, exitCode } = await outcomeOf(ON, f);
     expect(f.discards).toHaveLength(1);
-    expect(f.commits).toEqual([]);
+    expect(f.commits).toStrictEqual([]);
     expect(result.stoppedBecause).toBe('fence-violated');
     expect(exitCode).toBe(1);
   });

@@ -1,1 +1,1 @@
-export const ready = (flag: boolean | undefined): string => (flag ? 'yes' : 'no');
+export const ready = (name: string | undefined): string => (name ? 'yes' : 'no');

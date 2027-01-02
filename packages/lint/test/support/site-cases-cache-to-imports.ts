@@ -3,6 +3,26 @@ import type { SiteCase } from './site-case.ts';
 export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   {
     rule: 'migrate-cache',
+    messageId: 'autoBatch',
+    code: "import { Effect, Request, RequestResolver } from 'effect';\nconst Users = RequestResolver.makeBatched((requests: User[]) => Effect.forEach(requests, (r) => Request.completeEffect(r, load(r))));",
+  },
+  {
+    rule: 'migrate-cache',
+    messageId: 'autoBatchCall',
+    code: "import { Effect } from 'effect';\nconst Users = batch(loader);\nEffect.request(key, Users);",
+  },
+  {
+    rule: 'migrate-cache',
+    messageId: 'fallbackRequestCall',
+    code: "import { Effect } from 'effect';\nEffect.request(key, Users);",
+  },
+  {
+    rule: 'migrate-cache',
+    messageId: 'fallbackResolver',
+    code: "import { RequestResolver } from 'effect';\nRequestResolver.makeBatched(load);",
+  },
+  {
+    rule: 'migrate-cache',
     messageId: 'autoCacheGet',
     code: "import { Cache, Duration, Effect, Exit } from 'effect';\nCache.get(cache, 'active');",
   },
@@ -61,6 +81,11 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
     rule: 'migrate-concurrency',
     messageId: 'autoAll',
     code: "import { Duration, Effect, Fiber } from 'effect';\nEffect.all([a, b]);",
+  },
+  {
+    rule: 'migrate-concurrency',
+    messageId: 'autoGate',
+    code: "import { op } from '@better-effect/core';\nimport { Latch } from 'effect';\nconst g = Latch.makeUnsafe(true);\ng.openUnsafe();",
   },
   {
     rule: 'migrate-concurrency',

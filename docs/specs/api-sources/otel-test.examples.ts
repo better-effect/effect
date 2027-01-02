@@ -8,7 +8,7 @@ import { withSpan } from "./otel.js";
 import { runMain } from "./recipe-node.js";
 import { fakeClock, seeded, fakeDeps, Unimplemented, assertOk, assertFailure } from "./test.js";
 import { decode } from "./schema.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { SpanKind, ROOT_CONTEXT, propagation, trace, metrics } from "@opentelemetry/api";
 import type { Histogram } from "@opentelemetry/api";
 
@@ -114,7 +114,7 @@ test("gives up after 30 s", async () => {
   const clock = fakeClock();
   const p = run(timeout(loadUser("u1"), 30_000), { db: slowDb }, { clock });
   await clock.advance(29_999);
-  expect(clock.pending).toEqual([30_000]);
+  expect(clock.pending()).toEqual([30_000]);
   await clock.advance(1);
   expect(assertFailure(await p, "TimeoutLimitError").ms).toBe(30_000);
 });

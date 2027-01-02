@@ -2,7 +2,6 @@ import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, stringTextOf } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_ALIASES: readonly string[] = Object.freeze([]);
 
@@ -56,9 +55,7 @@ export const noEffectImportRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report every way a file can still import Effect.' },
-      messages: messagesOf('no-effect-import'),
     },
-    defaultOptions: [{ aliases: DEFAULT_ALIASES }],
     createOnce: (context) => {
       let aliases: readonly string[] = DEFAULT_ALIASES;
 

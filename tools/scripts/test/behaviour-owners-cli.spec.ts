@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { main } from '../behaviour-owners.ts';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import {
   DEFAULT_LEDGER,
   writeFiles,
@@ -74,7 +74,7 @@ describe('behaviour-owners cli', () => {
     const root = treeWith({ [LEDGER_NAME]: TREE_LEDGER, [RULES_NAME]: TREE_RULES });
     const code = await main(['--ledger', LEDGER_NAME, '--rules', RULES_NAME, '--json'], root);
     expect(code).toBe(0);
-    const printed = recordOf(valueOf(await parseJson(linesText(), 'stdout')));
+    const printed = recordOf(assertOk(await parseJson(linesText(), 'stdout')));
     expect(Object.keys(printed)).toStrictEqual(['537', '538', '578']);
     expect(printed['537']).toStrictEqual(['B-core-list-02']);
     expect(printed['538']).toStrictEqual(['B-cache-demo-01']);

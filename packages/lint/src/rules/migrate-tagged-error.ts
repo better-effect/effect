@@ -8,7 +8,6 @@ import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { isComparedRead, isTagKey, renameTagRead } from '../kit/failure-provenance.ts';
 import { plainClassRewrite } from './migrate-tagged-error/data-class.ts';
@@ -101,9 +100,7 @@ export const migrateTaggedErrorRule: YagniRule = Object.freeze(
           'Replace Effect tagged error and data classes with NamedError and plain classes.',
         url: guideURL('tagged-errors'),
       },
-      messages: messagesOf('migrate-tagged-error'),
     },
-    defaultOptions: [DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS],
     createOnce: (context) => {
       let closeTagSwitch = false;
       let universe: TagUniverse = EMPTY_UNIVERSE;

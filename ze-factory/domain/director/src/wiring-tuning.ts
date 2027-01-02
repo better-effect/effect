@@ -15,6 +15,7 @@ export interface Tuning {
     readonly stepMs: Readonly<Record<string, number>>;
     readonly attempts: number;
     readonly dropEmptyHooks?: boolean;
+    readonly skipMatchedInstall?: boolean;
   };
 }
 
@@ -42,6 +43,7 @@ export function tuningOf(c: WiringContext): Tuning {
       stepMs: limits.prepareStepMs,
       attempts: limits.prepareAttempts,
       ...(config.dropEmptyHooks === true ? { dropEmptyHooks: true } : {}),
+      ...(config.skipMatchedInstall === true ? { skipMatchedInstall: true } : {}),
     },
   };
 }

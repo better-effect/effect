@@ -1,35 +1,18 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
 import { frozenPaths } from '@better-effect/zf-gates';
 import type { GateStep } from '@better-effect/zf-gates';
 import { gitPort } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
-import { DEFAULT_FROZEN_PATHS } from '@better-effect/zf-model';
+import { DEFAULT_FROZEN_PATHS, ExecError, isHostFault } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
+import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 
-const ENVIRONMENT = Object.freeze({
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.test',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.test',
-});
 const SPEC = 'tools/test/x.spec.ts';
 const CASE_MS = 180_000;
-
-function sh(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: ENVIRONMENT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-}
 
 function put(cwd: string, file: string, text: string): void {
   mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
@@ -72,8 +55,32 @@ function mainMoves(w: World, file: string, text: string): void {
   sh(w.main, 'checkout', '-q', 'issue-1');
 }
 
-async function frozen(w: World): Promise<GateStep> {
-  const git = gitPort({ mainClone: w.main, exec: execOf(ENVIRONMENT) });
+const SCRATCH = 'tools/test/zz-scratch.spec.ts';
+
+function scratchAddedAndRemoved(w: World): void {
+  commitFile(w.main, SCRATCH, 'scratch\n');
+  sh(w.main, 'rm', '-q', SCRATCH);
+  sh(w.main, 'commit', '-q', '-m', 'remove the scratch spec');
+}
+
+const LATE = 'git: no end after 60000 ms';
+
+function lateOn(word: string): Exec {
+  const real = execOf(GIT_ENVIRONMENT);
+  const error = new ExecError({ message: LATE, command: ['git'], reason: 'timeout' });
+  const late = op<{ errors: ExecError }>('git-late')(async (ctx) =>
+    Promise.resolve(ctx.fail(error)),
+  );
+  let merged = false;
+  return (input) => {
+    if (input.args.includes('merge-tree')) merged = true;
+    const hit = input.args.includes(word) && (word !== 'diff' || merged);
+    return hit ? late : real(input);
+  };
+}
+
+async function frozen(w: World, exec: Exec = execOf(GIT_ENVIRONMENT)): Promise<GateStep> {
+  const git = gitPort({ mainClone: w.main, exec });
   const site = {
     d: { git },
     i: {
@@ -87,7 +94,7 @@ async function frozen(w: World): Promise<GateStep> {
   return result.kind === 'ok' ? result.value : { kind: 'failed', cause: result.kind };
 }
 
-describe('the frozen-paths gate on a real repository: unit tests generated from this BDD description: Given a temporary repository with a RED commit on the issue branch and a GREEN branch, When GREEN merges main and the gate reads the merge commit through the real git port, Then a clean merge of main passes (GFR-01), a conflict in the spec that was resolved by hand passes (GFR-02), a hand edit of a spec inside a merge is a follow-up (GFR-03), and an own commit that edits a spec is a follow-up (GFR-04)', () => {
+describe('the frozen-paths gate on a real repository: unit tests generated from this BDD description: Given a temporary repository with a RED commit on the issue branch and a GREEN branch, When GREEN merges main and the gate reads the merge commit through the real git port, Then a clean merge of main passes (GFR-01), a conflict in the spec that was resolved by hand passes (GFR-02), a hand edit of a spec inside a merge is a follow-up (GFR-03), an own commit that edits a spec is a follow-up (GFR-04), a spec that own commits added and removed passes (GFR-05), and a compare with no common commit or with a git call past its time limit is a runner fault with the reason (GFR-06, GFR-07)', () => {
   let root = '';
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'zf-frozen-real-')));
@@ -146,6 +153,48 @@ describe('the frozen-paths gate on a real repository: unit tests generated from 
       const step = await frozen(w);
       expect(step.kind).toBe('follow-up');
       expect(step.kind === 'follow-up' ? step.findings[0]?.what : '').toContain(SPEC);
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[GFR-05] [regression] a spec that one own commit added and a later one removed passes, with main merged after it (valid)',
+    async () => {
+      const w = world(root);
+      scratchAddedAndRemoved(w);
+      mainMoves(w, 'src/b.ts', 'b\n');
+      sh(w.main, 'merge', '--no-ff', '-q', '-m', 'merge main', 'main');
+      expect(await frozen(w)).toStrictEqual({ kind: 'ok' });
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[GFR-06] a removed spec that cannot be compared, because main shares no commit with the branch, is a runner fault that says so (exceptional)',
+    async () => {
+      const w = world(root);
+      scratchAddedAndRemoved(w);
+      const tree = sh(w.main, 'rev-parse', 'HEAD^{tree}');
+      const foreign = sh(w.main, 'commit-tree', tree, '-m', 'foreign');
+      sh(w.main, 'update-ref', 'refs/remotes/origin/main', foreign);
+      expect(await frozen(w)).toStrictEqual({
+        kind: 'failed',
+        cause: `gate-tool-fault: frozen-paths: cannot compare ${SCRATCH} with the RED commit plus main: the branch and origin/main have no common commit`,
+      });
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[GFR-07] a compare whose merge base, merge check or diff runs past the time limit is a runner fault that keeps the reason, so the runner sees a host fault (exceptional)',
+    async () => {
+      const w = world(root);
+      scratchAddedAndRemoved(w);
+      const cause = `gate-tool-fault: frozen-paths: cannot compare ${SCRATCH} with the RED commit plus main: timed out: ${LATE}`;
+      for (const word of ['merge-base', 'merge-tree', 'diff']) {
+        expect(await frozen(w, lateOn(word))).toStrictEqual({ kind: 'failed', cause });
+      }
+      expect(isHostFault(cause)).toBe(true);
     },
     CASE_MS,
   );

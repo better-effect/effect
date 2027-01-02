@@ -1,8 +1,10 @@
+import type { ExecFileException } from 'node:child_process';
 import type { Stats } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { errorCode } from '@better-effect/kernel/guards';
 import type { EntryKind } from './dist-scan.ts';
+import type { ExecResult } from './ports.ts';
 
 const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
 
@@ -22,4 +24,8 @@ export async function makeParent(path: string): Promise<void> {
 export function kindOf(stats: Stats): EntryKind {
   if (stats.isFile()) return 'file';
   return stats.isDirectory() ? 'directory' : 'other';
+}
+
+export function stoppedBy(error: ExecFileException | null): Pick<ExecResult, 'stopped'> {
+  return error?.killed === true ? { stopped: 'timeout' } : {};
 }

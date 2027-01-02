@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { LEASE_CAP_FACTOR } from '@better-effect/tools-pick/lease';
 import { LEASE_MS, isoOf, tried } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
-import { LEASE_CAP_FACTOR } from '@better-effect/zf-process-rules';
 import { leasesOf } from './job-lease.ts';
 import type { JobLease, LeaseMemory, LeasePorts } from './job-lease.ts';
 

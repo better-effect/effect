@@ -144,4 +144,40 @@ describe('check-red-scope on a list entry appended to a JSON file (DL-288)', () 
     expectEnding(result, 1, headerLine(repo.redSha));
     expect(listedFiles(result)).toEqual([LIST_FILE]);
   });
+
+  it('[RL-2686-1] [regression] @DL-288 an item appended to an inner JSON array is not listed (valid)', () => {
+    const repo = makeRepo({
+      base: { [LIST_FILE]: '[\n  [\n    "a"\n  ]\n]\n' },
+      red: { [LIST_FILE]: '[\n  [\n    "a",\n    "b"\n  ]\n]\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 0, passedLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([]);
+  });
+
+  it('[RL-2686-2] [regression] @DL-288 an item appended to a deeply nested JSON list beside a stable sibling is not listed (valid)', () => {
+    const repo = makeRepo({
+      base: {
+        [LIST_FILE]:
+          '{\n  "groups": [\n    {},\n    {\n      "include": [\n        "a"\n      ]\n    }\n  ]\n}\n',
+      },
+      red: {
+        [LIST_FILE]:
+          '{\n  "groups": [\n    {},\n    {\n      "include": [\n        "a",\n        "b"\n      ]\n    }\n  ]\n}\n',
+      },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 0, passedLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([]);
+  });
+
+  it('[RL-2686-3] [regression] @DL-288 an appended JSON list item with a trailing comment is listed (invalid)', () => {
+    const repo = makeRepo({
+      base: { [LIST_FILE]: listText(['a']) },
+      red: { [LIST_FILE]: '{\n  "include": [\n    "a",\n    "b" // comment\n  ]\n}\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([LIST_FILE]);
+  });
 });

@@ -66,7 +66,7 @@ const run = async (before: Sizes, after: Sizes | undefined) =>
 describe('[bench-gate-miss-numbers]', () => {
   it('[bench-gate-miss-numbers] only the minified size grows: one min miss with the min numbers', async () => {
     const result = await run({ min: 1034, minGzip: 624 }, { min: 1038, minGzip: 565 });
-    expect(result.gateMisses).toEqual([
+    expect(result.gateMisses).toStrictEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'min', before: 1034, after: 1038, limit: 1034 },
     ]);
     expect(result.exitCode).toBe(0);
@@ -74,14 +74,14 @@ describe('[bench-gate-miss-numbers]', () => {
 
   it('[bench-gate-miss-numbers] only the min+gzip size grows: one minGzip miss', async () => {
     const result = await run({ min: 1034, minGzip: 624 }, { min: 1000, minGzip: 630 });
-    expect(result.gateMisses).toEqual([
+    expect(result.gateMisses).toStrictEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'minGzip', before: 624, after: 630, limit: 624 },
     ]);
   });
 
   it('[bench-gate-miss-numbers] both sizes grow: two misses, each with its own numbers', async () => {
     const result = await run({ min: 1000, minGzip: 600 }, { min: 1100, minGzip: 650 });
-    expect(result.gateMisses).toEqual([
+    expect(result.gateMisses).toStrictEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'min', before: 1000, after: 1100, limit: 1000 },
       { gate: 'bundle', entry: 'lambda', measure: 'minGzip', before: 600, after: 650, limit: 600 },
     ]);
@@ -90,13 +90,13 @@ describe('[bench-gate-miss-numbers]', () => {
 
   it('[bench-gate-miss-numbers] neither size grows: no misses', async () => {
     const result = await run({ min: 1000, minGzip: 600 }, { min: 900, minGzip: 600 });
-    expect(result.gateMisses).toEqual([]);
+    expect(result.gateMisses).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
   it('[bench-gate-miss-numbers] an entry missing after is not judged', async () => {
     const result = await run({ min: 1000, minGzip: 600 }, undefined);
-    expect(result.gateMisses).toEqual([]);
+    expect(result.gateMisses).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 });

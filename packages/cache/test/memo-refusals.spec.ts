@@ -87,7 +87,7 @@ describe('cache/memo-refusals', () => {
   it('[s2-only] [regression] a call with an aborted signal ends aborted with that reason and loads nothing', async () => {
     const source = loader<string, number, never>(always(succeed(1)));
     const memoized = memo(source.factory, { key: id });
-    expect(await call(memoized('k'), { signal: AbortSignal.abort('early') })).toEqual({
+    expect(await call(memoized('k'), { signal: AbortSignal.abort('early') })).toStrictEqual({
       kind: 'aborted',
       reason: 'early',
     });
@@ -122,7 +122,7 @@ describe('cache/memo-refusals', () => {
     });
     const outcome = await call(memoized('k'));
     expect(outcome.kind === 'defect' ? outcome.defect : undefined).toBe(boom);
-    expect(await call(memoized('k'))).toEqual(outcome);
+    expect(await call(memoized('k'))).toStrictEqual(outcome);
     expect(source.loads).toHaveLength(2);
   });
 
@@ -135,8 +135,8 @@ describe('cache/memo-refusals', () => {
       });
     const caller: RunContext = { attempt: CALLER_ATTEMPT, random: () => CALLER_RANDOM };
     const read = { kind: 'ok', value: 'read' };
-    expect(await run(memo(reading)(), {}, caller)).toEqual(read);
-    expect(await run(memo(reading, { inFlight: 'separate' })(), {}, caller)).toEqual(read);
+    expect(await run(memo(reading)(), {}, caller)).toStrictEqual(read);
+    expect(await run(memo(reading, { inFlight: 'separate' })(), {}, caller)).toStrictEqual(read);
     expect(seen).toStrictEqual([
       [1, CALLER_RANDOM],
       [CALLER_ATTEMPT, CALLER_RANDOM],
@@ -172,7 +172,7 @@ describe('cache/memo-refusals', () => {
       {},
       { clock },
     );
-    expect(outcomes).toEqual({
+    expect(outcomes).toStrictEqual({
       kind: 'ok',
       value: [
         { kind: 'aborted', reason: 'first' },
@@ -198,11 +198,11 @@ describe('cache/memo-refusals', () => {
       {},
       { clock },
     );
-    expect(aborted).toEqual({ kind: 'ok', value: { kind: 'aborted', reason: 'stop' } });
+    expect(aborted).toStrictEqual({ kind: 'ok', value: { kind: 'aborted', reason: 'stop' } });
     const next = call(memoized('k'), { clock });
     await flush();
     await clock.advance(HOUR_MS);
-    expect(await next).toEqual({ kind: 'ok', value: 'slow' });
+    expect(await next).toStrictEqual({ kind: 'ok', value: 'slow' });
     expect(source.loads).toHaveLength(2);
   });
 
@@ -249,7 +249,7 @@ describe('cache/memo-refusals', () => {
       ),
     );
     expect(ended.kind).toBe('ok');
-    expect(await call(memoized('k'))).toEqual({ kind: 'ok', value: 1 });
+    expect(await call(memoized('k'))).toStrictEqual({ kind: 'ok', value: 1 });
     expect(source.loads).toHaveLength(1);
   });
 });

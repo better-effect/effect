@@ -3,7 +3,7 @@ import type { BreakerConfig, StateError } from '@better-effect/zf-model';
 import type { PendingPorts } from '@better-effect/zf-claims';
 import type { SignalPort, StateStore, StopFilePort } from '@better-effect/zf-ports';
 import type { EndInput, EndOutcome } from '@better-effect/zf-sessions';
-import type { EndLineInput, EndLineResult } from '@better-effect/zf-jobs';
+import type { EndLineInput, EndLineResult } from '@better-effect/zf-team-log';
 import type { FinishInput, FinishOutcome } from './steps.ts';
 
 export interface StopMemory {

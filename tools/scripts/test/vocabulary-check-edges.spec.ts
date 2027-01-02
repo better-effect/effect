@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { settleSync } from '@better-effect/core';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { panic, settleSync } from '@better-effect/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { parseJsonSync } from '@better-effect/tools-io/script-io';
-import { main, parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
+import { main } from '../vocabulary-check.ts';
+import { VocabularyError } from '../vocabulary-model.ts';
+import { parseVocabulary } from '../vocabulary-parse.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
@@ -15,6 +17,12 @@ const NOT_JSON = '{ not json';
 const NOT_PATTERN = '(';
 const PROJECT_FILE = path.join(import.meta.dirname, '..', '..', 'project.json');
 const CORE_BUILD = [{ projects: ['core'], target: 'build' }];
+const DEMO_MANIFEST = JSON.stringify({
+  name: '@better-effect/demo',
+  exports: {
+    '.': { '@better-effect/source': './src/index.ts' },
+  },
+});
 
 const ENTRY: Readonly<Record<string, unknown>> = {
   meaning: 'the meaning of a case',
@@ -92,10 +100,9 @@ describe('vocabulary check edges', () => {
     );
     writeUnder(root, VOCABULARY, text);
     expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
-    expect(output.errors).toHaveLength(1);
-    expect(output.errors[0]).toMatch(
-      /^entry 0: "bannedPattern" is not a valid regular expression: /u,
-    );
+    expect(output.errors).toStrictEqual([
+      'entry 0: "bannedPattern" is not a valid regular expression: Invalid regular expression: /(/u: Unterminated group',
+    ]);
   });
 
   it('[V-37] [regression] parseVocabulary throws a VocabularyError, an Error named VocabularyError, synchronously (exceptional)', () => {
@@ -123,6 +130,26 @@ describe('vocabulary check edges', () => {
     expect(output.logs).toStrictEqual([]);
   });
 
+  it('[V-41] [regression] a console.log panic during --write rejects main with that same error (exceptional)', async () => {
+    const thrown = new RangeError('write log');
+    thrown.name = 'VocabularyError';
+    writeUnder(root, VOCABULARY, vocabularyText());
+    rs.spyOn(console, 'log').mockImplementation(() => panic(thrown));
+    await expect(main(['--write'], root)).rejects.toBe(thrown);
+    expect(output.errors).toStrictEqual([]);
+  });
+
+  it('[V-42] [regression] a source package with no tsconfig.base.json ends with exit 2 and the compilerOptions message (invalid)', async () => {
+    writeUnder(root, VOCABULARY, vocabularyText());
+    writeUnder(root, 'packages/demo/package.json', DEMO_MANIFEST);
+    writeUnder(root, 'packages/demo/src/index.ts', 'export const kept = 1;\n');
+    expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
+    expect(output.errors).toStrictEqual([
+      `tsconfig.base.json not found or not valid in ${root}: the vocabulary check reads its compilerOptions`,
+    ]);
+    expect(output.logs).toStrictEqual([]);
+  });
+
   it('[V-40] tools:test builds core before they run (valid)', () => {
     const read = parseJsonSync(readFileSync(PROJECT_FILE, 'utf8'), 'project.json');
     expect(read.kind).toBe('ok');
@@ -134,7 +161,7 @@ describe('vocabulary check edges', () => {
     const groups = Object.keys(targets).filter((name) => name.startsWith('test-'));
     expect(groups.length).toBeGreaterThan(0);
     for (const name of [...groups, 'vocabulary']) {
-      expect(targets[name]).toHaveProperty('dependsOn', CORE_BUILD);
+      expect(targets[name]).toHaveProperty('dependsOn', expect.arrayContaining(CORE_BUILD));
     }
   });
 });

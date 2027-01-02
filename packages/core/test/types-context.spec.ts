@@ -65,7 +65,6 @@ describe('core/types', () => {
       const bad: RunContext = { span: 'x' };
       void bad;
     });
-    expect(true).toBe(true);
   });
 
   it('[types:OpContext] use only accepts ops whose failures and deps fit', () => {
@@ -146,7 +145,6 @@ describe('core/types', () => {
         s.size = 1;
       });
     });
-    expect(true).toBe(true);
   });
 
   it('[types:Resource] a resource is async-disposable', () => {
@@ -160,7 +158,6 @@ describe('core/types', () => {
         r.value = 2;
       });
     });
-    expect(true).toBe(true);
   });
 
   it('[types:NamedErrorConstructor] tagged constructor argument rules', () => {

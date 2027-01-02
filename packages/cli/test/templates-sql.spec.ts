@@ -29,7 +29,7 @@ describe('cli/templates-sql', () => {
       for (const id of [FAILURES_ID, moduleId(module)]) {
         const template = sqlTemplate(id === FAILURES_ID ? 'sql-failures' : module);
         expect(await readFileText(dir, id)).toBe(
-          `// better-effect template ${CLI_VERSION}\n${template.text(PACKAGES_STYLE)}`,
+          `// better-effect template ${id} ${CLI_VERSION}\n${template.text(PACKAGES_STYLE)}`,
         );
       }
     }
@@ -95,7 +95,7 @@ describe('cli/templates-sql', () => {
     for (const template of Object.values(TEMPLATES)) {
       if (!EXISTING_IDS.includes(template.path)) continue;
       const line = template.path.startsWith('airlocks/')
-        ? `// better-effect template ${CLI_VERSION}\n`
+        ? `// better-effect template ${template.path} ${CLI_VERSION}\n`
         : '';
       expect(await readFileText(dir, template.path)).toBe(
         `${line}${template.text(PACKAGES_STYLE)}`,

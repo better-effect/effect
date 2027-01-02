@@ -148,6 +148,142 @@ describe('catalogue fix format: guide link form', () => {
   });
 });
 
+describe('catalogue fix format: a guide link that is a full address', () => {
+  it('[FF-34] [regression] one address at the end has no finding @DL-456', () => {
+    expect(findingsOf('Write `x`. Guide: https://example.com/guide#a-b')).toStrictEqual([]);
+  });
+
+  it('[FF-35] [regression] an address in the middle of the fix is reported @DL-456', () => {
+    expect(reasonsOf('Write `x`. Guide: https://example.com/a. Then add `y`')).toStrictEqual([
+      'guide-not-last',
+    ]);
+  });
+
+  it('[FF-36] [regression] a dot after the address is reported @DL-456', () => {
+    expect(reasonsOf('Write `x`. Guide: https://example.com/a.')).toStrictEqual(['guide-not-last']);
+  });
+
+  it('[FF-37] [regression] two links are reported, also when one is an anchor @DL-456', () => {
+    expect(
+      reasonsOf(
+        'Write `x`. Guide: https://example.com/a Guide: https://example.com/b',
+        'Write `x`. Guide: https://example.com/a; see `#b`',
+      ),
+    ).toStrictEqual(['guide-not-last', 'guide-not-last']);
+  });
+
+  it('[FF-38] [regression] the word or inside an address is not a choice @DL-456', () => {
+    expect(findingsOf('Write `x`. Guide: https://example.com/this-or-that')).toStrictEqual([]);
+  });
+
+  it('[FF-39] [regression] an address inside a code span is not a guide link @DL-456', () => {
+    expect(findingsOf('Write `Guide: https://example.com/a` in the page, add `y`')).toStrictEqual(
+      [],
+    );
+  });
+});
+
+describe('catalogue fix format: the edges of a full address', () => {
+  it('[FF-40] [regression] a second link that touches the first address is reported @DL-456', () => {
+    expect(
+      reasonsOf(
+        'Write `x`. Guide: https://example.com/a—Guide: https://example.com/b',
+        'Write `x`. Guide: https://example.com/a,Guide: https://example.com/b',
+        'Write `x`. Guide: http://example.com/a;Guide: https://example.com/b',
+      ),
+    ).toStrictEqual(['guide-not-last', 'guide-not-last', 'guide-not-last']);
+  });
+
+  it('[FF-41] [regression] code between the label and the address makes no guide link @DL-456', () => {
+    expect(findingsOf('Write `x`. Guide:`y`https://example.com/a then add `z`')).toStrictEqual([]);
+  });
+
+  it('[FF-42] [regression] an address before a code span that holds an address is reported @DL-456', () => {
+    const fix = 'Write `x`. Guide: https://example.com/a, then add `Guide: https://example.com/b`';
+    expect(reasonsOf(fix)).toStrictEqual(['guide-not-last']);
+  });
+
+  it('[FF-43] [regression] code that touches the end of the address is reported @DL-456', () => {
+    expect(reasonsOf('Write `x`. Guide: https://example.com/a`y`')).toStrictEqual([
+      'guide-not-last',
+    ]);
+  });
+
+  it('[FF-44] [regression] the word or in an address after code is a choice @DL-456', () => {
+    expect(reasonsOf('Write `x`. Guide:`y`https://example.com/this-or-that')).toStrictEqual(['or']);
+  });
+
+  it('[FF-45] [regression] the word or inside a second address is not a choice @DL-456', () => {
+    const fix = 'Write `x`. Guide: https://example.com/a,Guide: https://example.com/this-or-that';
+    expect(reasonsOf(fix)).toStrictEqual(['guide-not-last']);
+  });
+
+  it('[FF-46] [regression] a choice before the address is reported @DL-456', () => {
+    expect(reasonsOf('Write `x` or `y`. Guide: https://example.com/a')).toStrictEqual(['or']);
+  });
+
+  it('[FF-47] [regression] a label with an address that has no host is reported @DL-456', () => {
+    expect(
+      reasonsOf('Write `x`. Guide: https://`host`/a', 'Write `x`. Guide: https://'),
+    ).toStrictEqual(['guide-not-last', 'guide-not-last']);
+  });
+
+  it('[FF-48] [regression] a bare address and another label are not a guide link @DL-456', () => {
+    expect(
+      findingsOf(
+        'Write `x` at https://example.com/a, then add `y`',
+        'Write `x`. MyGuide: https://example.com/a, then add `y`',
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it('[FF-49] [regression] a label that is glued to the first address is reported @DL-456', () => {
+    const fix = 'Write `x`. Guide: https://example.com/aGuide: https://example.com/b';
+    expect(reasonsOf(fix)).toStrictEqual(['guide-not-last']);
+  });
+
+  it('[FF-50] the word or in an address after a glued label is not a choice @DL-456', () => {
+    expect(
+      reasonsOf(
+        'Write `x`. Guide: https://example.com/aGuide: https://example.com/this-or-that',
+        'Write `x`. Guide: http://example.com/aGuide: http://example.com/either',
+        'Write `x`. Guide: https://example.com/1Guide: https://example.com/otherwise',
+        'Write `x`. Guide: https://example.com/aGuide: https://example.com/bGuide: https://example.com/or',
+      ),
+    ).toStrictEqual(['guide-not-last', 'guide-not-last', 'guide-not-last', 'guide-not-last']);
+  });
+
+  it('[FF-51] a query, fragment, path or port does not stand in for the host @DL-456', () => {
+    expect(
+      reasonsOf(
+        'Write `x`. Guide: https://?q=1',
+        'Write `x`. Guide: http://#anchor',
+        'Write `x`. Guide: https:///a',
+        'Write `x`. Guide: https://:443/a',
+        'Write `x`. Guide: https://user@/a',
+      ),
+    ).toStrictEqual([
+      'guide-not-last',
+      'guide-not-last',
+      'guide-not-last',
+      'guide-not-last',
+      'guide-not-last',
+    ]);
+  });
+
+  it('[FF-52] [regression] a host with a query, fragment, port or user has no finding @DL-456', () => {
+    expect(
+      findingsOf(
+        'Write `x`. Guide: https://example.com?q=1',
+        'Write `x`. Guide: http://example.com#anchor',
+        'Write `x`. Guide: https://example.com:443',
+        'Write `x`. Guide: https://user@example.com/a',
+        'Write `x`. Guide: http://[::1]:3000/a',
+      ),
+    ).toStrictEqual([]);
+  });
+});
+
 describe('catalogue fix format: exports that exist', () => {
   it('[DL-456][FF-18] [regression] a call of an exported name from a known package has no finding', () => {
     expect(findingsOf('Write `decode(schema)(input)` from `@better-effect/schema`')).toStrictEqual(

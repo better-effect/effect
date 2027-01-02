@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
+import { isRecordOrArray as isObject } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import {
   BORROWED_TYPESCRIPT_FILES,
   OXLINT_PRESET_FILES,
-  borrowed,
   buildPresets,
   configs,
   plugin,
   presets,
 } from '../src/presets.ts';
 import type { FlatConfigEntry, PresetRules } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import { PRESET_NAMES } from './support/preset-rows.ts';
 
 const RULES_LABEL = 'plugin.rules';
@@ -21,10 +22,6 @@ const OBJECT_NAME = 'extra';
 
 const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
 const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
-
-function isObject(value: unknown): value is object {
-  return typeof value === 'object' && value !== null;
-}
 
 function frozenProblems(value: unknown, label: string): readonly string[] {
   if (!isObject(value) || label === RULES_LABEL) return [];

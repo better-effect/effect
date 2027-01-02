@@ -4,7 +4,7 @@ import { describe, expect, it } from '@rstest/core';
 import { expectMutual, typeOnly } from '../../kernel/test/support/expect-type.ts';
 import { wire } from '../src/index.ts';
 import type { WireInputError } from '../src/index.ts';
-import { valueOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -21,7 +21,7 @@ describe('wire/ids-dep-wire', () => {
       // @ts-expect-error -- wire: these factories read a missing dep
       run(incomplete),
     ]);
-    const built = valueOf(await run(wire({ ids: () => cryptoIds, client })));
-    expect(valueOf(await run(built.client))).toMatch(UUID_V4);
+    const built = assertOk(await run(wire({ ids: () => cryptoIds, client })));
+    expect(assertOk(await run(built.client))).toMatch(UUID_V4);
   });
 });

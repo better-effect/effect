@@ -1,15 +1,16 @@
 import { fakeClock, op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { fakeTracker, SAMPLE_REPOSITORY, SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { fakeGit, fakeTracker, SAMPLE_REPOSITORY, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
+import { newQuestionRows } from '../src/question-rows.ts';
 import {
   lateText,
   nextQuestionText,
   questionCacheOf,
-  questionNumbersOf,
   questionWaitOf,
   withQuestionId,
 } from '../src/next-question.ts';
+import { reservedNumbersOf } from '../src/question-reserve.ts';
 
 const QUEUE = 730;
 const TTL = 600_000;
@@ -26,7 +27,7 @@ function reads(tracker: ReturnType<typeof fakeTracker>): number {
 }
 
 async function sleeping(clock: ReturnType<typeof fakeClock>, count: number): Promise<void> {
-  while (clock.pending.length < count) await Promise.resolve();
+  while (clock.pending().length < count) await Promise.resolve();
 }
 
 async function textOf(
@@ -39,7 +40,7 @@ async function textOf(
   return parsed;
 }
 
-describe('next-question: unit tests generated from this BDD description: Given a tracker with a newest question number, When the next question number is read for an order with no cache or with a cache that has a time to live, Then no cache reads the tracker on every call, a cache reads it once in its time and hands out a free number to each order, an expired entry is read again, a failed read is shown as an error and is never kept, and the cache of one tracker or queue is never used for another (ADNQ-01 to ADNQ-07), and with a wait an order never stands longer than that time on a slow scan and says so, while a wait of 0 waits for the end (ADNQ-08 to ADNQ-10), and with decide.numberQuestions the order gets the place Q<n> and the runner takes each number once (ADNQ-20 to ADNQ-23)', () => {
+describe('next-question: unit tests generated from this BDD description: Given a tracker with a newest question number, When the next question number is read for an order with no cache or with a cache that has a time to live, Then no cache reads the tracker on every call, a cache reads it once in its time and hands out a free number to each order, an expired entry is read again, a failed read is shown as an error and is never kept, and the cache of one loop or queue is never used for another and is no property of the tracker (ADNQ-01 to ADNQ-07, ADNQ-11, ADNQ-12), and with a wait an order never stands longer than that time on a slow scan and says so, while a wait of 0 waits for the end (ADNQ-08 to ADNQ-10), and with decide.numberQuestions the order gets the place Q<n> and the runner takes each number once (ADNQ-20 to ADNQ-23)', () => {
   it('[ADNQ-01] with no cache, or a time to live of 0, every call reads the tracker and gives newest and newest plus one (valid, regression)', async () => {
     const tracker = trackerOf();
     expect(await textOf(tracker)).toStrictEqual({ newest: 41, next: 42 });
@@ -52,7 +53,7 @@ describe('next-question: unit tests generated from this BDD description: Given a
 
   it('[ADNQ-02] with a time to live the tracker is read once and each call gets the next free number (valid)', async () => {
     const tracker = trackerOf();
-    const cache = { ttlMs: TTL, now: () => 1000 };
+    const cache = { ttlMs: TTL, now: () => 1000, rows: newQuestionRows() };
     const found = [
       await textOf(tracker, cache),
       await textOf(tracker, cache),
@@ -69,7 +70,7 @@ describe('next-question: unit tests generated from this BDD description: Given a
   it('[ADNQ-03] an entry older than the time to live is read again (valid)', async () => {
     const tracker = trackerOf();
     const time = { now: 0 };
-    const cache = { ttlMs: TTL, now: () => time.now };
+    const cache = { ttlMs: TTL, now: () => time.now, rows: newQuestionRows() };
     await textOf(tracker, cache);
     time.now = TTL - 1;
     await textOf(tracker, cache);
@@ -81,7 +82,7 @@ describe('next-question: unit tests generated from this BDD description: Given a
 
   it('[ADNQ-04] a failed read is shown as an error with null numbers and is not kept, so the next call reads again (exceptional)', async () => {
     const tracker = trackerOf();
-    const cache = { ttlMs: TTL, now: () => 5 };
+    const cache = { ttlMs: TTL, now: () => 5, rows: newQuestionRows() };
     tracker.failNext('newestQuestion', 'outage');
     const failed = JSON.stringify(await textOf(tracker, cache));
     expect(failed).toContain('"newest":null');
@@ -91,33 +92,63 @@ describe('next-question: unit tests generated from this BDD description: Given a
     expect(reads(tracker)).toBe(2);
   });
 
-  it('[ADNQ-05] two trackers and two queues keep their own entries (invalid sharing)', async () => {
-    const one = trackerOf(10);
-    const two = trackerOf(20);
-    const cache = { ttlMs: TTL, now: () => 7 };
-    expect(await textOf(one, cache)).toStrictEqual({ newest: 10, next: 11 });
-    expect(await textOf(two, cache)).toStrictEqual({ newest: 20, next: 21 });
-    expect(await textOf(one, cache, QUEUE + 1)).toStrictEqual({ newest: 10, next: 11 });
-    expect(reads(one)).toBe(2);
+  it('[ADNQ-05] two loops with rows of their own over one tracker, and two queues of one loop, keep their own entries (invalid sharing)', async () => {
+    const tracker = trackerOf(10);
+    const now = (): number => 7;
+    const one = { ttlMs: TTL, now, rows: newQuestionRows() };
+    const two = { ttlMs: TTL, now, rows: newQuestionRows() };
+    expect(await textOf(tracker, one)).toStrictEqual({ newest: 10, next: 11 });
+    expect(await textOf(tracker, two)).toStrictEqual({ newest: 10, next: 11 });
+    expect(await textOf(tracker, one, QUEUE + 1)).toStrictEqual({ newest: 10, next: 11 });
+    expect(reads(tracker)).toBe(3);
+    expect(await textOf(tracker, one)).toStrictEqual({ newest: 10, next: 12 });
+    expect(reads(tracker)).toBe(3);
   });
 
-  it('[ADNQ-06] questionCacheOf gives no cache for a missing section or a time of 0, and a cache for a time above 0 (valid)', () => {
+  it('[ADNQ-06] questionCacheOf gives no cache for a missing section, a time of 0 or a time with no rows, and a cache with the given rows for a time above 0 (valid, invalid)', () => {
     const now = (): number => 3;
-    expect(questionCacheOf({ now })).toStrictEqual({});
-    expect(
-      questionCacheOf({ now, orderSpeed: { nextQuestionCacheMs: 0, upfrontScratch: true } }),
-    ).toStrictEqual({});
-    expect(
-      questionCacheOf({ now, orderSpeed: { nextQuestionCacheMs: 9, upfrontScratch: true } }),
-    ).toStrictEqual({ questionCache: { ttlMs: 9, now } });
+    const questionRows = newQuestionRows();
+    const speedOf = (nextQuestionCacheMs: number) => ({
+      nextQuestionCacheMs,
+      upfrontScratch: true,
+    });
+    expect(questionCacheOf({ now, questionRows })).toStrictEqual({});
+    expect(questionCacheOf({ now, questionRows, orderSpeed: speedOf(0) })).toStrictEqual({});
+    expect(questionCacheOf({ now, orderSpeed: speedOf(9) })).toStrictEqual({});
+    const made = questionCacheOf({ now, questionRows, orderSpeed: speedOf(9) });
+    expect(made).toStrictEqual({ questionCache: { ttlMs: 9, now, rows: questionRows } });
+    expect(made.questionCache?.rows).toBe(questionRows);
   });
 
   it('[ADNQ-07] a time to live with no ceiling is kept as it is (exceptional)', () => {
     const now = (): number => 0;
     const huge = Number.MAX_SAFE_INTEGER;
+    const questionRows = newQuestionRows();
     expect(
-      questionCacheOf({ now, orderSpeed: { nextQuestionCacheMs: huge, upfrontScratch: true } }),
-    ).toStrictEqual({ questionCache: { ttlMs: huge, now } });
+      questionCacheOf({
+        now,
+        questionRows,
+        orderSpeed: { nextQuestionCacheMs: huge, upfrontScratch: true },
+      }),
+    ).toStrictEqual({ questionCache: { ttlMs: huge, now, rows: questionRows } });
+  });
+
+  it('[ADNQ-11] a frozen tracker gets the cache too: one read, and the next free number for each call (exceptional)', async () => {
+    const tracker = Object.freeze(trackerOf());
+    const cache = { ttlMs: TTL, now: () => 11, rows: newQuestionRows() };
+    expect(await textOf(tracker, cache)).toStrictEqual({ newest: 41, next: 42 });
+    expect(await textOf(tracker, cache)).toStrictEqual({ newest: 41, next: 43 });
+    expect(reads(tracker)).toBe(1);
+  });
+
+  it('[ADNQ-12] a cached read defines no property on the tracker (invalid)', async () => {
+    const tracker = trackerOf();
+    const before = Reflect.ownKeys(tracker);
+    const cache = { ttlMs: TTL, now: () => 12, rows: newQuestionRows() };
+    expect(await textOf(tracker, cache)).toStrictEqual({ newest: 41, next: 42 });
+    expect(await textOf(tracker, cache)).toStrictEqual({ newest: 41, next: 43 });
+    expect(reads(tracker)).toBe(1);
+    expect(Reflect.ownKeys(tracker)).toStrictEqual(before);
   });
 
   it('[ADNQ-08] a read that ends inside the wait gives its number, and the wait comes from the config (valid)', async () => {
@@ -176,7 +207,8 @@ describe('next-question: unit tests generated from this BDD description: Given a
 
   it('[ADNQ-21] each take gives a new number while the tracker still shows the old one, and a failed read gives none and loses none (valid, exceptional)', async () => {
     const tracker = trackerOf();
-    const numbers = questionNumbersOf(tracker, QUEUE, 0);
+    const git = fakeGit({ remote: { main: 'a'.repeat(40) } });
+    const numbers = reservedNumbersOf({ tracker, git, queue: QUEUE, waitMs: 0 });
     const take = async (): Promise<number | undefined> => valueOf(await run(numbers.take()));
     expect([await take(), await take()]).toStrictEqual([42, 43]);
     tracker.failNext('newestQuestion', 'outage');

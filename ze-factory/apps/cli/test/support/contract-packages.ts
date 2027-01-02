@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { settleSync } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import { probeHost } from '@better-effect/zf-registry';
 
@@ -37,9 +38,8 @@ function specGaps(root: string, folder: string): readonly string[] {
 function idOf(entry: PackageEntry): { readonly id: string } | { readonly gap: string } {
   const built = settleSync(() => entry.factory(probeHost()));
   if (built.kind === 'ok') return { id: built.value.id };
-  const { defect } = built;
   return {
-    gap: `${entry.name}: the factory throws when it is built: ${defect instanceof Error ? defect.message : String(defect)}`,
+    gap: `${entry.name}: the factory throws when it is built: ${errorMessage(built.defect)}`,
   };
 }
 

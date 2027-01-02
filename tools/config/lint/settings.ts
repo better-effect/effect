@@ -8,6 +8,7 @@ const SCOPED: ScopedSettings = scopedSettings({
   tooling: TOOLING_PACKAGES,
 });
 
+export const WARN_REASON = 'warn for the repository; enforced on touched files';
 export const { testOff } = SCOPED;
 export const SOURCES_ONLY = SCOPED.sourcesOnly;
 export const RUNTIME_SOURCES_ONLY = SCOPED.runtimeSourcesOnly;

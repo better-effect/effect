@@ -166,4 +166,4 @@ PICK option=<id> vendor=claude model=claude-sonnet-5-5 run=octo/mbp/mbp-worker-1
 The other outcomes:
 
 - The second result has no request. It holds the effects that come after the pick, or none, and ends the run.
-- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.
+- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, a `comment` with the marker `question`, or a `comment` with the marker `needs-a-person` and then `add-label` with `wait:owner`.

@@ -5,6 +5,7 @@ import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { ownedEnded } from './leftover-owner.ts';
 import type { LeftoverScope, PruneInput } from './leftover.ts';
 import { ROOM_FOLDER, removeRoom } from './room.ts';
+import { boundedTidy } from './tidy-bound.ts';
 import { noteTidy } from './tidy-note.ts';
 import type { TidyOutcome } from './tidy-note.ts';
 import { SCRATCH_SUBFOLDER } from './worktree-plan.ts';
@@ -57,7 +58,8 @@ export function pruneRooms(
     const pruned: Pruned[] = [];
     for (const entry of trees.ok ? trees.value : []) {
       if (!isRoomPath(input.root, entry.path) || input.keep.has(entry.path)) continue;
-      const gone = await ctx.use(pruneRoom(git, scope, entry));
+      const one = pruneRoom(git, scope, entry);
+      const gone = await ctx.use(boundedTidy(scope, entry.path, input.bound, one));
       if (gone !== undefined) pruned.push(gone);
     }
     return pruned;

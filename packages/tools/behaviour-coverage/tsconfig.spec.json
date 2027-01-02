@@ -9,5 +9,12 @@
     "rewriteRelativeImportExtensions": false
   },
   "include": ["test/**/*.ts", "rstest.config.ts"],
-  "references": [{ "path": "./tsconfig.lib.json" }]
+  "references": [
+    {
+      "path": "./tsconfig.lib.json"
+    },
+    {
+      "path": "../../kernel/tsconfig.spec.json"
+    }
+  ]
 }

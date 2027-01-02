@@ -5,7 +5,8 @@ import {
   isOxlintEntry,
   ruleOfEntry,
 } from '../changed-lint-sweep.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { CLEAN, MEMO, PROCESS_TIMEOUT_MS } from './support/changed-lint.ts';
 import {
   DOT,
@@ -290,10 +291,10 @@ describe('[changed-lint] the oxlint replay airlock', () => {
     async () => {
       const fixture = repository({ [MEMO]: SORT_BASE });
       const replay = createOxlintReplay(fixture.root, identity);
-      expect(valueOf(await replay.hasReplay(SORT))).toBe(true);
-      expect(valueOf(await replay.hasReplay(UNCONFIGURED))).toBe(false);
-      expect(valueOf(await replay.replayedText(MEMO, SORT, SORT_BASE))).toBe(SORT_SWEPT);
-      expect(valueOf(await replay.replayedText(MEMO, SORT, SORT_SWEPT))).toBe(SORT_SWEPT);
+      expect(assertOk(await replay.hasReplay(SORT))).toBe(true);
+      expect(assertOk(await replay.hasReplay(UNCONFIGURED))).toBe(false);
+      expect(assertOk(await replay.replayedText(MEMO, SORT, SORT_BASE))).toBe(SORT_SWEPT);
+      expect(assertOk(await replay.replayedText(MEMO, SORT, SORT_SWEPT))).toBe(SORT_SWEPT);
       expect(OXLINTRC.length).toBeGreaterThan(0);
     },
     PROCESS_TIMEOUT_MS,

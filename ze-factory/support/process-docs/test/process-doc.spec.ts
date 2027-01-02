@@ -37,7 +37,7 @@ const CONFIG = 'handbook/repository/config/models.md';
 const BUILD = 'handbook/repository/setup/build.md';
 const SWITCH = `<switch>\n\n- When the prompt asks for a run: read \`${TASK}\`.\n- Otherwise: read \`${TASK}\`.\n\n</switch>\n`;
 const WORK_TEXT = `# Do\n\n<when>\n\n- Always.\n\n</when>\n\n<do>\n\n- Work.\n\n</do>\n\n<then>\n\n- Go back to your task.\n\n</then>\n\n<knowledge>\n\n- \`${FACT}\`\n\n</knowledge>\n`;
-const ROUTE_TEXT = `# Route\n\n<switch>\n\n- When the item is a rename: read \`${WORK}\`.\n- Otherwise: read \`${WORK}\`.\n\n</switch>\n`;
+const ROUTE_TEXT = `# Route: the kind of work\n\n<switch>\n\n- When the item is a rename: read \`${WORK}\`.\n- Otherwise: read \`${WORK}\`.\n\n</switch>\n`;
 const stepsFile = (steps: readonly string[]): string =>
   `# Task: do the steps of this repository\n\n<steps>\n\n${steps.map((step, index) => `${String(index + 1)}. \`${step}\``).join('\n')}\n\n</steps>\n`;
 const EXTENSIONS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -65,6 +65,21 @@ const SAMPLE: Readonly<Record<string, string>> = {
   [FACT]: `# Fact\n\n- \`queue\`: Queue the PR: <action>tracker:queue-pr</action>.\n\n<setup>\n\n- \`${TRACKER}\`\n\n</setup>\n`,
   [TRACKER]: '# Setup: the tracker\n\n<actions>\n\n- `queue-pr`: `gh pr merge`\n\n</actions>\n',
 };
+
+const JOBS = 'work/jobs';
+const JOB = `${JOBS}/heal`;
+const JOB_TASK = `${JOB}/docs/task.md`;
+const JOB_STEP = `${JOB}/docs/find.md`;
+const JOB_SIGNS = `${JOB}/docs/knowledge/signs.md`;
+const JOB_LAYOUT = Object.freeze({ ...LAYOUT, jobs: JOBS });
+const JOB_PLACES = placesOf(JOB_LAYOUT);
+const JOB_TREE: Readonly<Record<string, string>> = {
+  [ENTRY]: `# ${ENTRY}\n\n${SWITCH.replace('- Otherwise', `- When the prompt asks to heal: read \`${JOB_TASK}\`.\n- Otherwise`)}`,
+  [JOB_TASK]: `# Task: heal\n\n<steps>\n\n1. \`${JOB_STEP}\`\n\n</steps>\n`,
+  [JOB_STEP]: WORK_TEXT.replace(FACT, JOB_SIGNS),
+  [JOB_SIGNS]: '# Signs\n\n- A sign.\n',
+};
+const LINK_LINE = WORK_TEXT.split('\n').findIndex((line) => line.includes(FACT)) + 1;
 
 const withKnowledge = (file: string): string =>
   WORK_TEXT.replace(`- \`${FACT}\``, `- \`${FACT}\`\n- \`${file}\``);
@@ -131,7 +146,7 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
       failuresWith({
         [TASK]: '# Task: run\n\n<steps>\n\n1. `handbook/tasks/gone.md`\n\n</steps>\n',
       })['links'],
-    ).toStrictEqual([`${TASK} names handbook/tasks/gone.md`]);
+    ).toStrictEqual([`${TASK}:5 names handbook/tasks/gone.md`]);
   });
 
   it('[PD-06] a file that no link reaches is reported as dead', () => {
@@ -387,7 +402,7 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
         [WORK]: withKnowledge(RULES),
         [RULES]: '# Rules\n\n- Read `handbook/repository/knowledge/gone.md`.\n',
       })['links'],
-    ).toStrictEqual([`${RULES} names handbook/repository/knowledge/gone.md`]);
+    ).toStrictEqual([`${RULES}:3 names handbook/repository/knowledge/gone.md`]);
     expect(failuresWith({ 'handbook/repository/config/alone.md': '# Alone\n' })).toStrictEqual({
       'dead-files': ['handbook/repository/config/alone.md is dead'],
     });
@@ -537,6 +552,125 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
     ).toStrictEqual([
       'w.md: unknown changes kind: run-stop',
       'w.md: unknown outputs kind: run-stop',
+    ]);
+  });
+
+  it('[PD-5272-1] a responsibility, a route or a task that only a knowledge section names is on no flow (invalid)', () => {
+    const alone = 'handbook/responsibilities/work/alone.md';
+
+    expect(failuresWith({ [WORK]: withKnowledge(alone), [alone]: WORK_TEXT })).toStrictEqual({
+      'off-flow': [`${alone} is on no flow from ${ENTRY}`],
+    });
+    for (const [file, text] of [
+      ['handbook/routes/alone.md', ROUTE_TEXT],
+      ['handbook/tasks/alone.md', SAMPLE[TASK] ?? ''],
+    ] as const) {
+      expect(failuresWith({ [WORK]: withKnowledge(file), [file]: text })['off-flow']).toStrictEqual(
+        [`${file} is on no flow from ${ENTRY}`],
+      );
+    }
+  });
+
+  it('[PD-5272-2] a table, a flow tag, a gone path and a second title are reported in each kind of file they stand in, and the inbox is not read (invalid, valid)', () => {
+    const faults = '\n| a | b |\n\n<do>\n\n- x\n\n</do>\n\n- See `handbook/gone`.\n';
+
+    expect(failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}${faults}` })).toStrictEqual({
+      form: [`${FACT}:11 is a table row`],
+      knowledge: [`${FACT}: a knowledge file has do tags`],
+      paths: [`${FACT}:19 names handbook/gone`],
+    });
+    expect(failuresWith({ 'handbook/inbox/Note_1.md': `# Note\n${faults}` })).toStrictEqual({});
+
+    const work = failuresWith({
+      [WORK]: WORK_TEXT.replace('- Work.', '- Work.\n- See `handbook/gone`.\n| a | b |\n# Again'),
+    });
+    expect(work['paths']).toStrictEqual([`${WORK}:12 names handbook/gone`]);
+    expect([...(work['form'] ?? [])].toSorted()).toStrictEqual(
+      [`${WORK}:13 is a table row`, `${WORK}:14 is a second title`].toSorted(),
+    );
+    expect(
+      failuresWith({ [WORK]: withKnowledge(RULES), [RULES]: '# Rules\n\n<do>\n\n- x\n\n</do>\n' }),
+    ).toStrictEqual({ knowledge: [`${RULES}: a knowledge file has do tags`] });
+  });
+
+  it('[PD-5272-3] the check reports a wrong route title, a wrong step number, an empty do section, a second title and a wrong file name (invalid)', () => {
+    const route = 'handbook/routes/in-red-review-by-kind-of-work.md';
+    const name = 'handbook/common-knowledge/a--b.md';
+    const failures = failuresWith({
+      [route]: ROUTE_TEXT.replace('# Route: the kind of work', '# Routes: x'),
+      [TASK]: (SAMPLE[TASK] ?? '').replace('\n2. ', '\n7. '),
+      [WORK]: WORK_TEXT.replace('- Work.', 'Work.'),
+      [FACT]: `${SAMPLE[FACT] ?? ''}\n# Again\n\n- See \`${name}\`.\n`,
+      [name]: '# A\n',
+    });
+
+    expect(failures['routes']).toStrictEqual([`${route}:1 does not start with "Route:"`]);
+    expect(failures['tasks']).toStrictEqual([`${TASK}: step 2 has the number 7`]);
+    expect(failures['responsibilities']).toStrictEqual([`${WORK}: the do section has no step`]);
+    expect([...(failures['form'] ?? [])].toSorted()).toStrictEqual(
+      [`${name} is not in lower case with hyphens`, `${FACT}:11 is a second title`].toSorted(),
+    );
+  });
+
+  it('[PD-5295-1] a tree with a job package reads its docs folder: the task, the step and the knowledge pass, and no other file of the package is read (valid)', () => {
+    const root = sampleTree();
+    const extra = { [`${JOB}/README.md`]: '# x', [`${JOBS}/README.md`]: '# x' };
+    for (const [file, text] of Object.entries({ ...JOB_TREE, ...extra })) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    }
+    mkdirSync(path.join(root, JOBS, 'code-only', 'src'), { recursive: true });
+    const docs = readProcessDocs(root, JOB_LAYOUT);
+    expect(docs.kind).toBe('ok');
+    const found = docs.kind === 'ok' ? docs.value : new Map<string, string>();
+    expect([...found.keys()].filter((file) => file.startsWith(JOBS))).toStrictEqual([
+      JOB_STEP,
+      JOB_SIGNS,
+      JOB_TASK,
+    ]);
+    expect(problemsOf(checkProcessDocs(found, JOB_PLACES))).toStrictEqual({});
+    expect(run([...LAYOUT_ARGS, '--jobs', JOBS], root).code).toBe(EXIT_PASS);
+    expect(run([...LAYOUT_ARGS, '--jobs', 'gone'], sampleTree()).code).toBe(EXIT_PASS);
+  });
+
+  it('[PD-5295-2] a job page is held to the rules of its kind: a dead step, a gone link, a wrong form, a product name and a wrong folder are each named (invalid)', () => {
+    const lost = `${JOB}/docs/lost.md`;
+    const gone = 'handbook/repository/knowledge/gone.md';
+    const loose = `${JOB}/docs/steps/x.md`;
+    const found = problemsOf(
+      checkProcessDocs(
+        sampleWith({
+          ...JOB_TREE,
+          [lost]: WORK_TEXT,
+          [loose]: '# X\n',
+          [JOB_STEP]: WORK_TEXT.replace('- Work.', '- Work with Codex.').replace(FACT, gone),
+          [JOB_TASK]: `# Heal\n\n<steps>\n\n1. \`${JOB_STEP}\`\n\n</steps>\n`,
+        }),
+        JOB_PLACES,
+      ),
+    );
+    expect(found).toStrictEqual({
+      links: [`${JOB_STEP}:${String(LINK_LINE)} names ${gone}`],
+      tasks: [`${JOB_TASK}: no task title`],
+      folders: [`${loose} is no task, responsibility or knowledge file of a job`],
+      'off-flow': [`${lost} is on no flow from ${ENTRY}`],
+      'dead-files': [`${lost} is dead`, `${JOB_SIGNS} is dead`],
+      'setup-words': [`${JOB_STEP} names a product or a model`],
+      'extension-points': [`${JOB_STEP} names ${gone}, which is no extension point`],
+    });
+  });
+
+  it('[PD-5295-3] a line of the entry may name the task of a job, and not a step of it (valid, invalid)', () => {
+    const line = (file: string) => `- When the prompt asks to heal: read \`${file}\`.\n- Otherwise`;
+    const entryWith = (file: string) =>
+      `# ${ENTRY}\n\n${SWITCH.replace('- Otherwise', line(file))}`;
+    const agentsOf = (file: string) =>
+      problemsOf(
+        checkProcessDocs(sampleWith({ ...JOB_TREE, [ENTRY]: entryWith(file) }), JOB_PLACES),
+      )['agents'];
+    expect(agentsOf(JOB_TASK)).toBeUndefined();
+    expect(agentsOf(JOB_STEP)).toStrictEqual([
+      `${ENTRY}: no task: - When the prompt asks to heal: read \`${JOB_STEP}\`.`,
     ]);
   });
 });

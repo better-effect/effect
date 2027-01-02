@@ -3,7 +3,9 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { reportProblems, reportedPackages } from '../api-report-inventory.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
+import { hasRootExport, rootlessCliReport } from '../api-report-settings.ts';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import {
   CHECK_TIMEOUT_MS,
   DEMO_MANIFEST,
@@ -14,8 +16,9 @@ import {
   read,
   tempDir,
   useApiReportSandbox,
-  write,
 } from './support/api-report-fixtures.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 interface Target {
   readonly executor: string;
@@ -32,6 +35,8 @@ interface GateTree {
   readonly writeDefault?: object;
   readonly tracked?: boolean;
   readonly privateRootEntry?: boolean;
+  readonly manifest?: string;
+  readonly noReport?: boolean;
 }
 
 const PROJECT = 'packages/demo/project.json';
@@ -43,6 +48,32 @@ const OLD_COMMAND = 'node tools/scripts/api-report.ts demo';
 const CHECK_COMMAND = SOURCE_COMMAND;
 
 const CHECK_TARGET: Target = { executor: 'nx:run-commands', options: { command: CHECK_COMMAND } };
+
+const CLI_ROOTLESS_MANIFEST = JSON.stringify({
+  name: '@better-effect/cli',
+  exports: { './package.json': './package.json' },
+  publishConfig: { exports: { './package.json': './package.json' } },
+  bin: { 'better-effect': './dist/main.js' },
+});
+
+const ROOTLESS_DEMO_MANIFEST = JSON.stringify({
+  name: '@better-effect/demo',
+  exports: { './package.json': './package.json' },
+  publishConfig: { exports: { './package.json': './package.json' } },
+});
+
+const KIT_MANIFEST = 'packages/kit/package.json';
+
+const ROOTLESS_KIT_EXPORTS = {
+  './demo': { types: './dist/demo.d.ts', import: './dist/demo.js' },
+  './package.json': './package.json',
+};
+
+const ROOTLESS_KIT_MANIFEST = JSON.stringify({
+  name: '@better-effect/kit',
+  exports: ROOTLESS_KIT_EXPORTS,
+  publishConfig: { exports: ROOTLESS_KIT_EXPORTS },
+});
 
 const WRITE_TARGET: Target = {
   executor: 'nx:run-commands',
@@ -71,7 +102,22 @@ const CHECK_NAMED = /api-report(?!-write)/;
 const WRITE_NAMED = /api-report-write/;
 
 function field(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+  return isRecordOrArray(value) ? value[key] : undefined;
+}
+
+function keysOf(value: unknown): readonly string[] {
+  return isRecordOrArray(value) ? Object.keys(value) : [];
+}
+
+async function cliReportChecks(manifest: string) {
+  const root = tempDir('cli-report-checks');
+  writeTree(root, { 'packages/cli/package.json': manifest });
+  const parsed: unknown = JSON.parse(manifest);
+  return {
+    hasRoot: hasRootExport(parsed),
+    folders: assertOk(await reportedPackages(root)),
+    shortcut: await rootlessCliReport(root, 'cli', 'check'),
+  };
 }
 
 function git(root: string, ...args: readonly string[]): void {
@@ -93,20 +139,21 @@ function secretManifest(tree: GateTree): string {
 function gateTree(tree: GateTree = {}): string {
   const root = tempDir('gate');
   const project = projectText(tree);
-  write(root, {
+  writeTree(root, {
     'nx.json': JSON.stringify({
       targetDefaults: {
         'api-report': tree.checkDefault ?? { cache: true, dependsOn: BUILT },
         'api-report-write': tree.writeDefault ?? { cache: false, dependsOn: BUILT },
       },
     }),
-    [MANIFEST]: DEMO_MANIFEST,
+    [MANIFEST]: tree.manifest ?? DEMO_MANIFEST,
     'packages/secret/package.json': secretManifest(tree),
     ...(project === null ? {} : { [PROJECT]: project }),
   });
   git(root, 'init', '-q', '-b', 'main');
   git(root, 'add', '--all');
-  write(root, { [REPORT]: '## API Report File for "@better-effect/demo"\n' });
+  if (tree.noReport ?? false) return root;
+  writeTree(root, { [REPORT]: '## API Report File for "@better-effect/demo"\n' });
   if (tree.tracked ?? true) {
     git(root, 'add', '--', REPORT);
   }
@@ -116,7 +163,7 @@ function gateTree(tree: GateTree = {}): string {
 function isReportable(manifest: unknown): boolean {
   const published = field(field(manifest, 'publishConfig'), 'exports');
   return (
-    field(manifest, 'private') !== true ||
+    (field(manifest, 'private') !== true && field(manifest, 'name') !== '@better-effect/cli') ||
     field(field(manifest, 'exports'), '.') !== undefined ||
     field(published, '.') !== undefined
   );
@@ -134,10 +181,50 @@ useApiReportSandbox();
 
 describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () => {
   it('[AR-09] every published package and every private package with a root entry takes part in the report gate (valid)', async () => {
-    const reported = valueOf(await reportedPackages(REPOSITORY_ROOT));
+    const reported = assertOk(await reportedPackages(REPOSITORY_ROOT));
     expect(reported).toStrictEqual(reportableFolders());
     expect(reported).toContain('kernel');
-    expect(valueOf(await reportProblems(REPOSITORY_ROOT))).toEqual([]);
+    expect(reported).toContain('kit');
+    expect(assertOk(await reportProblems(REPOSITORY_ROOT))).toEqual([]);
+
+    const manifest: unknown = JSON.parse(read(REPOSITORY_ROOT, KIT_MANIFEST));
+    expect(field(manifest, 'name')).toBe('@better-effect/kit');
+    const exports = field(manifest, 'exports');
+    const published = field(field(manifest, 'publishConfig'), 'exports');
+    const keys = keysOf(exports);
+    expect(keysOf(published)).toStrictEqual(keys);
+    expect(keys).toEqual(expect.arrayContaining(['./core', './schedule', './package.json']));
+    for (const key of keys.filter((name) => name !== './package.json')) {
+      expect(key).toMatch(/^\.\/[a-z][a-z0-9-]*$/);
+      const folder = key.slice(2);
+      const dist = {
+        types: `./dist/${folder}.d.ts`,
+        import: `./dist/${folder}.js`,
+        default: `./dist/${folder}.js`,
+      };
+      expect(reported).toContain(folder);
+      expect(field(field(manifest, 'dependencies'), `@better-effect/${folder}`)).toBe(
+        'workspace:^',
+      );
+      expect(field(exports, key)).toStrictEqual({
+        '@better-effect/source': `./src/${folder}.ts`,
+        ...dist,
+      });
+      expect(field(published, key)).toStrictEqual(dist);
+    }
+  });
+
+  it('[AR-2142-1] [regression] a public rootless kit needs both report targets and a tracked report (invalid)', async () => {
+    const root = gateTree();
+    writeTree(root, { [KIT_MANIFEST]: ROOTLESS_KIT_MANIFEST });
+    const command = `node ${SOURCE_CONDITION} tools/scripts/api-report.ts kit`;
+    const noTarget = '@better-effect/kit: packages/kit/project.json has no';
+    expect(assertOk(await reportedPackages(root))).toStrictEqual(['demo', 'kit']);
+    expect(assertOk(await reportProblems(root))).toStrictEqual([
+      `${noTarget} "api-report" target: add it with the command "${command}"`,
+      `${noTarget} "api-report-write" target: add it with the command "${command} --write"`,
+      '@better-effect/kit: packages/kit/etc/kit.api.md is not in git: run pnpm nx run kit:api-report-write and add the report',
+    ]);
   });
 
   for (const [what, tree, named] of [
@@ -172,8 +259,8 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     ],
   ] as const) {
     it(`[AR-10] a package that leaves the report gate is a problem: ${what} (invalid)`, async () => {
-      expect(valueOf(await reportProblems(gateTree()))).toEqual([]);
-      const problems = valueOf(await reportProblems(gateTree(tree)));
+      expect(assertOk(await reportProblems(gateTree()))).toEqual([]);
+      const problems = assertOk(await reportProblems(gateTree(tree)));
       expect(problems).toHaveLength(1);
       expect(problems[0]?.startsWith('@better-effect/demo:')).toBe(true);
       expect(problems[0]).toMatch(named);
@@ -181,7 +268,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
   }
 
   it('[AR-11] a package without project.json has one problem per target (exceptional)', async () => {
-    const problems = valueOf(await reportProblems(gateTree({ projectText: null })));
+    const problems = assertOk(await reportProblems(gateTree({ projectText: null })));
     expect(problems).toHaveLength(2);
     expect(problems.filter((problem) => problem.startsWith('@better-effect/demo:'))).toHaveLength(
       2,
@@ -197,7 +284,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
   });
 
   it('[AR-17] a private package with a root entry takes part in the report gate (invalid)', async () => {
-    const problems = valueOf(await reportProblems(gateTree({ privateRootEntry: true })));
+    const problems = assertOk(await reportProblems(gateTree({ privateRootEntry: true })));
     expect(problems).toHaveLength(3);
     expect(problems.filter((problem) => problem.startsWith('@better-effect/secret:'))).toHaveLength(
       3,
@@ -211,11 +298,101 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
 
   it('[AR-18] [regression] a private package with no root entry stays out (valid)', async () => {
     const root = gateTree();
-    expect(valueOf(await reportedPackages(root))).toStrictEqual(['demo']);
-    expect(valueOf(await reportProblems(root))).toStrictEqual([]);
+    expect(assertOk(await reportedPackages(root))).toStrictEqual(['demo']);
+    expect(assertOk(await reportProblems(root))).toStrictEqual([]);
   });
 
-  it('[AR-19] the kernel is published and the kit package stays private (valid)', () => {
+  it('[AR-1538-4] [regression] a published non-CLI package with no root export stays in the report gate (valid)', async () => {
+    const root = gateTree({ manifest: ROOTLESS_DEMO_MANIFEST });
+    expect(assertOk(await reportedPackages(root))).toStrictEqual(['demo']);
+    expect(assertOk(await reportProblems(root))).toStrictEqual([]);
+  });
+
+  it('[AR-1538-5] a rootless package is identified by name in either folder @DL-268', async () => {
+    const other = JSON.stringify({
+      name: '@better-effect/other',
+      exports: { './package.json': './package.json' },
+    });
+    const otherLikeCli = CLI_ROOTLESS_MANIFEST.replaceAll(
+      '@better-effect/cli',
+      '@better-effect/other',
+    );
+    for (const folder of ['cli', 'demo']) {
+      const root = tempDir('identity');
+      const manifest = `packages/${folder}/package.json`;
+      writeTree(root, { [manifest]: CLI_ROOTLESS_MANIFEST });
+      expect(assertOk(await reportedPackages(root))).toStrictEqual([]);
+      writeTree(root, { [manifest]: other });
+      expect(assertOk(await reportedPackages(root))).toStrictEqual([folder]);
+      writeTree(root, { [manifest]: otherLikeCli });
+      expect(assertOk(await reportedPackages(root))).toStrictEqual([folder]);
+    }
+  });
+
+  it('[AR-3400-1] [regression] a local root export participates and skips the CLI shortcut', async () => {
+    const checks = await cliReportChecks(
+      JSON.stringify({
+        name: '@better-effect/cli',
+        exports: { '.': './index.js' },
+      }),
+    );
+    expect(checks).toStrictEqual({ hasRoot: true, folders: ['cli'], shortcut: undefined });
+  });
+
+  it('[AR-3400-2] [regression] a published root export participates and skips the CLI shortcut', async () => {
+    const checks = await cliReportChecks(
+      JSON.stringify({
+        name: '@better-effect/cli',
+        exports: { './package.json': './package.json' },
+        publishConfig: { exports: { '.': './index.js' } },
+      }),
+    );
+    expect(checks).toStrictEqual({ hasRoot: true, folders: ['cli'], shortcut: undefined });
+  });
+
+  it('[AR-3400-3] [regression] a null root entry counts in either export map', async () => {
+    const local = await cliReportChecks(
+      JSON.stringify({
+        name: '@better-effect/cli',
+        exports: { '.': null },
+      }),
+    );
+    const published = await cliReportChecks(
+      JSON.stringify({
+        name: '@better-effect/cli',
+        exports: { './package.json': './package.json' },
+        publishConfig: { exports: { '.': null } },
+      }),
+    );
+    expect(local).toStrictEqual({ hasRoot: true, folders: ['cli'], shortcut: undefined });
+    expect(published).toStrictEqual({ hasRoot: true, folders: ['cli'], shortcut: undefined });
+  });
+
+  it('[AR-3400-4] [regression] package subpaths without a root leave the CLI shortcut active', async () => {
+    const checks = await cliReportChecks(CLI_ROOTLESS_MANIFEST);
+    expect(checks).toStrictEqual({
+      hasRoot: false,
+      folders: [],
+      shortcut: {
+        kind: 'ok',
+        value: {
+          packageName: '@better-effect/cli',
+          reportPath: 'packages/cli/etc/cli.api.md',
+          status: 'unchanged',
+          diff: [],
+          messages: [],
+        },
+      },
+    });
+  });
+
+  it('[AR-26] [regression] a rootless CLI package stays out of the report gate (valid)', async () => {
+    const root = gateTree({ manifest: CLI_ROOTLESS_MANIFEST, noReport: true });
+    expect(assertOk(await reportedPackages(root))).toStrictEqual([]);
+    expect(assertOk(await reportProblems(root))).toStrictEqual([]);
+  });
+
+  it('[AR-19] the kernel and the kit package are published (valid)', () => {
     const privacy = ['kernel', 'kit'].map((folder) => {
       const manifest: unknown = JSON.parse(
         read(REPOSITORY_ROOT, `packages/${folder}/package.json`),
@@ -224,7 +401,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     });
     expect(privacy).toStrictEqual([
       ['kernel', undefined],
-      ['kit', true],
+      ['kit', false],
     ]);
   });
 

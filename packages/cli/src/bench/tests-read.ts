@@ -1,8 +1,8 @@
 import { relative, sep } from 'node:path';
 import { NamedError, op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
+import { settledRealPath } from './search-benches.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 class RunnerOutputError extends NamedError('RunnerOutputError')<{ readonly message: string }> {}
@@ -88,7 +88,7 @@ function statusOf(raw: unknown): TestStatus {
   return 'skipped';
 }
 
-function parseJson(text: string): unknown {
+function parseJSON(text: string): unknown {
   const whole = settleSync((): unknown => JSON.parse(text));
   if (whole.kind === 'ok') return whole.value;
   const start = text.indexOf('{');
@@ -100,8 +100,9 @@ function parseJson(text: string): unknown {
 }
 
 export const rootsOf = (path: string, ports: Ports): Op<readonly string[]> =>
-  op('rootsOf')(async (): Promise<readonly string[]> => {
-    const real = await attempt(async () => (await ports.fs.realpath?.(path)) ?? path);
+  op('rootsOf')(async (ctx): Promise<readonly string[]> => {
+    const real = await ctx.use(settledRealPath(ports, path));
+    if (real.kind === 'aborted') return panic(real.reason);
     return real.kind === 'ok' && real.value !== path ? [path, real.value] : [path];
   });
 
@@ -231,7 +232,7 @@ export function readOutput(
   root: readonly string[],
 ): Map<string, Observed> {
   if (runner === 'node-test') return readTap(stdout);
-  const data = parseJson(stdout);
+  const data = parseJSON(stdout);
   if (!isRecord(data)) {
     return panic(new RunnerOutputError({ message: 'the result is not a JSON object' }));
   }

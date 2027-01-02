@@ -5,7 +5,8 @@ import { DISPOSED_MESSAGE, WIRE_DEFAULTS, wire } from '../src/wire.ts';
 import type { FactoryContext, Wiring } from '../src/wire.ts';
 import { abortSource } from './support/abort.ts';
 import { early, flush, gate, watch } from './support/async.ts';
-import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
+import { defectOf, reasonOf } from './support/outcomes.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 import { expectMutual } from './support/types.ts';
 
@@ -38,11 +39,11 @@ const expectDefect = (outcome: Result<unknown, unknown>): void => {
 };
 
 const expectFailure = (outcome: Result<unknown, unknown>): void => {
-  expect(failureOf(outcome)).toBe(settingsMissing);
+  expect(assertFailure(outcome)).toBe(settingsMissing);
 };
 
 const expectReady = (outcome: Result<unknown, unknown>): void => {
-  expect(valueOf(outcome)).toEqual({ a: 'ready' });
+  expect(assertOk(outcome)).toStrictEqual({ a: 'ready' });
 };
 
 const EAGER_ROWS: readonly EagerRow[] = [
@@ -97,11 +98,14 @@ describe('wire/wiring-handle', () => {
       },
     });
     expect(typeof app).toBe('function');
-    expect(await run(app)).toEqual({ kind: 'ok', value: { a: 1 } });
+    expect(await run(app)).toStrictEqual({ kind: 'ok', value: { a: 1 } });
     const live = await abortSource();
-    expect(await run(app, {}, { signal: live.signal })).toEqual({ kind: 'ok', value: { a: 1 } });
+    expect(await run(app, {}, { signal: live.signal })).toStrictEqual({
+      kind: 'ok',
+      value: { a: 1 },
+    });
     const reads = op('reads')(async (ctx) => (await ctx.use(app)).a);
-    expect(await run(reads)).toEqual({ kind: 'ok', value: 1 });
+    expect(await run(reads)).toStrictEqual({ kind: 'ok', value: 1 });
     expect(calls).toBe(1);
   });
 
@@ -118,8 +122,8 @@ describe('wire/wiring-handle', () => {
     const misconfigured = (): unknown =>
       // @ts-expect-error -- eager takes a boolean
       wire({ a: () => 1 }, { eager: 'yes' });
-    expect([asOp, asDisposable]).toEqual([app, app]);
-    expect([typeof assign, typeof misconfigured]).toEqual(['function', 'function']);
+    expect([asOp, asDisposable]).toStrictEqual([app, app]);
+    expect([typeof assign, typeof misconfigured]).toStrictEqual(['function', 'function']);
     const flag = Object.getOwnPropertyDescriptor(app, 'built');
     expect(typeof flag?.get).toBe('function');
     expect(flag).toMatchObject({ set: undefined, enumerable: false });
@@ -127,7 +131,11 @@ describe('wire/wiring-handle', () => {
   });
 
   it('[WH-03] the named defaults are lazy and retry a failed build', () => {
-    expect(WIRE_DEFAULTS).toEqual({ eager: false, onBuildFailure: 'retry' });
+    expect(WIRE_DEFAULTS).toStrictEqual({
+      eager: false,
+      onBuildFailure: 'retry',
+      backgroundDeadline: 30_000,
+    });
   });
 
   it('[WH-04] the built flag is true only while a completed build is current', async () => {
@@ -146,7 +154,7 @@ describe('wire/wiring-handle', () => {
     await flush();
     expect(app.built).toBe(false);
     opening.resolve();
-    expect(valueOf(await first)).toEqual({ a: 1 });
+    expect(assertOk(await first)).toStrictEqual({ a: 1 });
     expect(app.built).toBe(true);
     const disposing = app[Symbol.asyncDispose]();
     expect(app.built).toBe(false);
@@ -166,7 +174,7 @@ describe('wire/wiring-handle', () => {
       message: 'unreachable: first call',
     });
     expect(app.built).toBe(false);
-    expect(valueOf(await run(app))).toEqual({ a: 2 });
+    expect(assertOk(await run(app))).toStrictEqual({ a: 2 });
     expect(app.built).toBe(true);
   });
 
@@ -180,13 +188,13 @@ describe('wire/wiring-handle', () => {
     };
     const eager = wire(factories, { eager: true });
     expect(calls).toBe(1);
-    expect(valueOf(await run(eager))).toEqual({ a: 1 });
+    expect(assertOk(await run(eager))).toStrictEqual({ a: 1 });
     expect(calls).toBe(1);
     const unset = wire(factories);
     const lazy = wire(factories, { eager: false });
     expect(calls).toBe(1);
-    expect(valueOf(await run(unset))).toEqual({ a: 1 });
-    expect(valueOf(await run(lazy))).toEqual({ a: 1 });
+    expect(assertOk(await run(unset))).toStrictEqual({ a: 1 });
+    expect(assertOk(await run(lazy))).toStrictEqual({ a: 1 });
     expect(calls).toBe(3);
   });
 
@@ -225,9 +233,9 @@ describe('wire/wiring-handle', () => {
     await flush();
     await leaver.abort();
     expect(reasonOf(await leaving)).toBe(leaver.signal.reason);
-    expect(seen.map((signal) => signal.aborted)).toEqual([false]);
+    expect(seen.map((signal) => signal.aborted)).toStrictEqual([false]);
     opening.resolve();
-    expect(valueOf(await run(app))).toEqual({ a: 1 });
+    expect(assertOk(await run(app))).toStrictEqual({ a: 1 });
     expect(seen).toHaveLength(1);
   });
 
@@ -249,12 +257,12 @@ describe('wire/wiring-handle', () => {
     await flush();
     const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     const disposal = watch(disposing);
-    expect(seen.map((signal) => signal.aborted)).toEqual([true]);
+    expect(seen.map((signal) => signal.aborted)).toStrictEqual([true]);
     await flush();
     expect(disposal.isDone()).toBe(false);
     opening.resolve();
     await disposing;
-    expect(log).toEqual(['acquire held', 'release held']);
+    expect(log).toStrictEqual(['acquire held', 'release held']);
     expectDisposed(await run(app));
     expect(seen).toHaveLength(1);
   });

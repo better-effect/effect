@@ -3,7 +3,8 @@ import { op, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { early, flush, flushAll } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
-import { defectOf, valueOf } from './support/outcomes.ts';
+import { defectOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 
 describe('wire/build', () => {
@@ -21,8 +22,8 @@ describe('wire/build', () => {
       const deps = await ctx.use(app);
       return { name: deps.name, deps };
     });
-    const first = valueOf(await run(reading, {}));
-    const second = valueOf(await run(reading, {}));
+    const first = assertOk(await run(reading, {}));
+    const second = assertOk(await run(reading, {}));
     expect(probes).toBe(1);
     expect(first.name).toBe('test');
     expect(second.name).toBe('test');
@@ -43,11 +44,11 @@ describe('wire/build', () => {
     };
     const a = wire(map);
     const b = wire(map);
-    expect(counts).toEqual({ x: 0, y: 0 });
-    const fromA = valueOf(await run(a));
-    expect(counts).toEqual({ x: 1, y: 1 });
-    const fromB = valueOf(await run(b));
-    expect(counts).toEqual({ x: 2, y: 2 });
+    expect(counts).toStrictEqual({ x: 0, y: 0 });
+    const fromA = assertOk(await run(a));
+    expect(counts).toStrictEqual({ x: 1, y: 1 });
+    const fromB = assertOk(await run(b));
+    expect(counts).toStrictEqual({ x: 2, y: 2 });
     expect(fromA.x).not.toBe(fromB.x);
     expect(fromA.y).not.toBe(fromB.y);
   });
@@ -79,14 +80,14 @@ describe('wire/build', () => {
     const two = wire(map);
     const three = wire(map);
     const [r1, r2] = await Promise.all([run(one), run(two)]);
-    const built1 = valueOf(r1);
-    const built2 = valueOf(r2);
-    const built3 = valueOf(await run(three));
-    expect([built1.id, built2.id, built3.id].toSorted((left, right) => left - right)).toEqual([
-      1, 2, 3,
-    ]);
+    const built1 = assertOk(r1);
+    const built2 = assertOk(r2);
+    const built3 = assertOk(await run(three));
+    expect([built1.id, built2.id, built3.id].toSorted((left, right) => left - right)).toStrictEqual(
+      [1, 2, 3],
+    );
     for (const built of [built1, built2, built3]) {
-      expect(built.list).toEqual([]);
+      expect(built.list).toStrictEqual([]);
       expect(built.user.migrated).toBe(true);
     }
     expect(built1.list).not.toBe(built2.list);
@@ -124,7 +125,7 @@ describe('wire/build', () => {
     expect(log).toContain('b start 0');
     expect(log).not.toContain('c start 0');
     await clock.advance(50);
-    const deps = valueOf(await pending);
+    const deps = assertOk(await pending);
     expect(clock.now()).toBe(50);
     expect(log).toContain('a done 50');
     expect(log).toContain('b done 50');
@@ -152,14 +153,14 @@ describe('wire/build', () => {
       jobs: ({ db }: { readonly db: { readonly url: string } }) => ({ db }),
     };
     const app = wire(map);
-    const deps = valueOf(await run(app));
-    expect(order).toEqual(['config', 'db', 'repo']);
+    const deps = assertOk(await run(app));
+    expect(order).toStrictEqual(['config', 'db', 'repo']);
     expect(dbBuilds).toBe(1);
     expect(deps.repo.db).toBe(deps.db);
     expect(deps.jobs.db).toBe(deps.db);
     const doubled = wire({ ...map, ...map });
-    const again = valueOf(await run(doubled));
-    expect(Object.keys(again).toSorted()).toEqual(Object.keys(deps).toSorted());
+    const again = assertOk(await run(doubled));
+    expect(Object.keys(again).toSorted()).toStrictEqual(Object.keys(deps).toSorted());
   });
 
   it('[Q-RP-05] reading an unbuilt key parks the factory until that key is built', async () => {
@@ -185,8 +186,8 @@ describe('wire/build', () => {
     const pending = early(run(app, {}, { clock }));
     await flushAll();
     await clock.advance(50);
-    const deps = valueOf(await pending);
-    expect(log).toEqual(['a start']);
+    const deps = assertOk(await pending);
+    expect(log).toStrictEqual(['a start']);
     expect(deps.a).toBe('a:B');
     expect(bBuilds).toBe(1);
     expect(cStarts).toBe(1);
@@ -218,12 +219,12 @@ describe('wire/build', () => {
       return acquire(log, `r${String(next)}`);
     };
     const app = wire({ a: make, b: make });
-    valueOf(await run(app));
+    assertOk(await run(app));
     await app[Symbol.asyncDispose]();
     expect(log.filter((line) => line.startsWith('acquire'))).toHaveLength(2);
     expect(log.filter((line) => line.startsWith('release'))).toHaveLength(2);
     const acquired = log.filter((line) => line.startsWith('acquire')).map((l) => l.slice(8));
     const released = log.filter((line) => line.startsWith('release')).map((l) => l.slice(8));
-    expect(released).toEqual([...acquired].toReversed());
+    expect(released).toStrictEqual([...acquired].toReversed());
   });
 });

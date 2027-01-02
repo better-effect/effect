@@ -43,6 +43,10 @@ export function skippedLine(count: number): string {
   return `RED scope (Q42, Q43): GREEN commits on the branch: ${String(count)}`;
 }
 
+export function untypedLine(sha: string, title: string): string {
+  return `RED scope (DL-611): GREEN commit with no conventional type: ${sha} ${JSON.stringify(title)}`;
+}
+
 export function runRedScope(
   repo: Pick<Repo, 'cwd'>,
   args: readonly string[],

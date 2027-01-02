@@ -1,6 +1,7 @@
 export {
   appendTextFile,
   createWithText,
+  fileEntryOf,
   listFolder,
   modifiedAtOf,
   newestChangeOf,
@@ -41,7 +42,7 @@ export {
   WAKE_SIGNAL,
 } from './signal-listener.ts';
 export type { SignalHooks, SignalTarget, SupervisorSignals } from './signal-listener.ts';
-export { SPAWN_FAILED, spawnSelf } from './airlocks/spawn-self.ts';
-export type { ChildEnd, SpawnedSelf, SpawnSelfInput } from './airlocks/spawn-self.ts';
+export { ProcessLaunchFailed, SPAWN_FAILED, spawnProcess } from './airlocks/spawn-process.ts';
+export type { ChildEnd, SpawnedProcess, SpawnProcessInput } from './airlocks/spawn-process.ts';
 export { startOfPid } from './process-start.ts';
 export { terminalPrompter } from './terminal-prompter.ts';

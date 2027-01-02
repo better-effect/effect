@@ -5,7 +5,6 @@ import { sectionRecordIn } from './cli-config-section.ts';
 const KEY = 'claims';
 const FIELD = 'refsBy';
 const CREATE = 'createBy';
-const FIELDS: readonly string[] = Object.freeze([FIELD, CREATE]);
 
 function isRefsBy(value: unknown): value is ClaimRefsBy {
   return value === 'api' || value === 'git';
@@ -14,7 +13,6 @@ function isRefsBy(value: unknown): value is ClaimRefsBy {
 export function claimsIn(root: unknown, problems: string[]): { readonly claims?: ClaimsConfig } {
   const section = sectionRecordIn(root, KEY, problems);
   if (section === undefined) return {};
-  if (Object.keys(section).some((key) => !FIELDS.includes(key))) problems.push(KEY);
   const pathOf = (field: string): ClaimRefsBy | undefined => {
     if (!Object.hasOwn(section, field)) return undefined;
     const value = section[field];

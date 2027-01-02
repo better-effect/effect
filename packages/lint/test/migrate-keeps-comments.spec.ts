@@ -112,6 +112,22 @@ const SCHEMA_BESIDE_DIVISION: Fixture = {
   code: "import { Schema } from 'effect';\nconst check = Schema.makeFilter<string>((value) => 1n / 0n === 1n || 'invalid');",
 };
 
+const RANDOM_DRAW: Fixture = {
+  rule: 'migrate-time',
+  code: "import { Random } from 'effect';\nconst draw = Random.nextIntBetween(1, 6);",
+};
+
+const RANDOM_SEED: Fixture = {
+  rule: 'migrate-time',
+  code: "import { Random } from 'effect';\nrun(Random.withSeed(program, 42), {});",
+  filename: 'src/sample.test.ts',
+};
+
+const LATCH: Fixture = {
+  rule: 'migrate-concurrency',
+  code: "import { op } from '@better-effect/core';\nimport { Latch } from 'effect';\nconst g = Latch.makeUnsafe(true);\nconst work = op()(async ({ use }) => {\n  await use(g.release);\n  await use(g.await);\n  if (Latch.isOpen(g)) g.openUnsafe();\n});",
+};
+
 function linted(
   plugins: Record<string, ESLint.Plugin>,
   rules: Linter.RulesRecord,
@@ -241,5 +257,17 @@ describe('migrate rules keep comments', () => {
       unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, blockComment),
       unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, lineComment),
     ]).toStrictEqual([[], []]);
+  });
+
+  it('[MK-362-1] migrate-time keeps its fix and the comment in a random draw and a seed', () => {
+    const lost = [RANDOM_DRAW, RANDOM_SEED].flatMap((fixture) =>
+      [blockComment, lineComment].map((comment) => unfixed(sweptRules, fixture, comment)),
+    );
+    expect(lost).toStrictEqual([[], [], [], []]);
+  });
+
+  it('[MK-354-1] migrate-concurrency keeps a comment from every position of a latch', () => {
+    const lost = [blockComment, lineComment].map((comment) => sweep(sweptRules, LATCH, comment));
+    expect(lost).toStrictEqual([[], []]);
   });
 });

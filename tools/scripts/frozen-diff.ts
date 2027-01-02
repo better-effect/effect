@@ -10,8 +10,6 @@ export const FROZEN_PATTERNS: readonly RegExp[] = [
   /^tools\/lint-fixtures\//,
 ];
 
-export const LEGACY_FEATURE_FILES = /^ai-plans\/bdd\/.+\.feature\.md$/u;
-
 export class RawDiffError extends NamedError('RawDiffError')<{ readonly message: string }> {}
 
 export interface DiffRecord {
@@ -41,9 +39,6 @@ const UNREADABLE_RECORD = 'unreadable raw diff record';
 const ZERO_ID = /^0+$/u;
 
 export function isFrozenPath(filePath: string): boolean {
-  if (LEGACY_FEATURE_FILES.test(filePath)) {
-    return false;
-  }
   return FROZEN_PATTERNS.some((pattern) => pattern.test(filePath));
 }
 

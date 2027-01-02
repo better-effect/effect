@@ -54,7 +54,7 @@ describe('[init-compiler-flags] the effective compiler flags of a project folder
   it('[IF-5] a folder with no tsconfig gives missing', async () => {
     const dir = await makeProject(SOURCE);
     await rm(join(dir, TSCONFIG));
-    expect(readCompilerFlags(dir)).toEqual({ kind: 'missing' });
+    expect(readCompilerFlags(dir)).toStrictEqual({ kind: 'missing' });
   });
 
   it('[IF-6] a tsconfig with invalid JSON gives unreadable with a message and does not throw', async () => {
@@ -90,7 +90,7 @@ describe('[init-compiler-flags] the effective compiler flags of a project folder
       [TSCONFIG]: config({ strict: true }),
       'sub/src/a.ts': 'export const a = 1;\n',
     });
-    expect(readCompilerFlags(join(parent, 'sub'))).toEqual({ kind: 'missing' });
+    expect(readCompilerFlags(join(parent, 'sub'))).toStrictEqual({ kind: 'missing' });
   });
 
   it('[IF-10] a project with no strict flag gives strictNullChecks off, not unset', async () => {
@@ -106,6 +106,6 @@ describe('[init-compiler-flags] the effective compiler flags of a project folder
 
   it('[IF-12] reading the same folder twice gives the same result', async () => {
     const dir = await makeProject({ ...SOURCE, [TSCONFIG]: config({ strict: true }) });
-    expect(readCompilerFlags(dir)).toEqual(readCompilerFlags(dir));
+    expect(readCompilerFlags(dir)).toStrictEqual(readCompilerFlags(dir));
   });
 });

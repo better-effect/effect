@@ -13,7 +13,7 @@ import type {
   SourceFile,
 } from 'typescript';
 import type { ToolingChange } from './types.ts';
-import { escapeRegExp } from './upgrade/portable.ts';
+import { escapeRegExp } from './upgrade/portable-paths.ts';
 
 export const TOOLING_BINARIES: Readonly<Record<string, readonly string[]>> = Object.freeze({
   '@effect/language-service': Object.freeze(['effect-language-service']),

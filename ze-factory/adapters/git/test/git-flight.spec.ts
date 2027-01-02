@@ -5,16 +5,18 @@ import { GitError } from '@better-effect/zf-model';
 import { joinNext, keyedOp, sharedOp } from '../src/git-flight.ts';
 
 interface Gate {
-  readonly wait: Promise<void>;
+  readonly wait: Promise<undefined>;
   readonly open: () => void;
 }
 
 function gate(): Gate {
-  let open: () => void = () => undefined;
-  const wait = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { wait, open };
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return {
+    wait: promise,
+    open: () => {
+      resolve(undefined);
+    },
+  };
 }
 
 function failure(message: string): GitError {
@@ -33,6 +35,41 @@ function gatedOp(label: string, started: string[], gates: Gate[]): Op<string, Gi
 
 async function settle(): Promise<void> {
   for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+}
+
+async function mostFlightsAtOnce(firstRejects: boolean): Promise<number> {
+  const gates: Gate[] = [];
+  let starts = 0;
+  let active = 0;
+  let most = 0;
+  const join = joinNext(async () => {
+    starts += 1;
+    active += 1;
+    most = Math.max(most, active);
+    const own = starts;
+    const turn = gate();
+    gates.push(turn);
+    await turn.wait;
+    active -= 1;
+    return firstRejects && own === 1 ? panic(new Error('lost')) : own;
+  });
+  const again: Promise<number>[] = [];
+  const asksAgain = async (): Promise<number> => {
+    try {
+      return await join();
+    } finally {
+      again.push(join());
+    }
+  };
+  const first = run(op('first')(asksAgain));
+  const queued = join();
+  for (let round = 0; round < 4; round += 1) {
+    await settle();
+    for (const each of gates) each.open();
+  }
+  await settle();
+  await Promise.all([first, queued, ...again]);
+  return most;
 }
 
 describe('git flights: unit tests generated from this BDD description: Given a call that costs a process or a network round trip and many callers that ask for it at the same time, When the callers join one flight, Then a caller that arrives while the call runs waits for one fresh call that starts after its arrival and that every caller of that moment shares (ZGV-01), a caller that arrives with nothing running starts a call at once and the idle hook runs when the flights end (ZGV-02), a failure ends only the flight that had it, and the callers that waited share the next clean flight (ZGV-03), a call that throws leaves no stuck flight (ZGV-04), a key has its own flight (ZGV-05) a panic is not turned into a failure (ZGV-06) and a settled value or failure passes through unchanged (ZGV-07)', () => {
@@ -153,5 +190,10 @@ describe('git flights: unit tests generated from this BDD description: Given a c
     const good = sharedOp('shared', () => async () => Promise.resolve(ok('value')));
     const value = await run(good());
     expect(value.kind === 'ok' ? value.value : value.kind).toBe('value');
+  });
+
+  it('[ZGV-08] [regression] a direct caller that gets its answer and asks again at once starts no flight beside the queued one, also when the first flight rejects (valid and exceptional)', async () => {
+    expect(await mostFlightsAtOnce(false)).toBe(1);
+    expect(await mostFlightsAtOnce(true)).toBe(1);
   });
 });

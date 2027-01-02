@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import { idempotentCalls } from '../src/idempotent-marks.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
-import type { MigrationReport, ReportParts } from '../src/report.ts';
+import type { MigrationReport, ReportParts } from '../src/report-model.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions } from '../src/upgrade.ts';
 import type { IdempotentMark } from '../src/types.ts';

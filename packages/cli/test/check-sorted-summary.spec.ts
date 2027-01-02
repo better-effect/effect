@@ -19,6 +19,7 @@ import {
   cleanupProjects,
   makeProject,
   projectInfo,
+  quietTscPorts,
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
@@ -136,7 +137,7 @@ describe('check sorted output and summary', () => {
         'package.json',
       ]);
       expect(result.warnings.map((warning) => warning.rule)).toStrictEqual(['CK-03']);
-      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), quietTscPorts));
       expect(outcome.lines[0]).toMatch(/^package\.json: CK-02: /);
       expect(outcome.lines[1]).toMatch(/^src\/late\.ts:1: @better-effect\/no-effect-import: /);
       expect(outcome.lines[2]).toMatch(/^warning: pnpm-lock\.yaml: CK-03: /);
@@ -168,7 +169,7 @@ describe('check sorted output and summary', () => {
     async () => {
       const dir = await makeProject(LATE_PROJECT);
       const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
-      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), quietTscPorts));
       expect(outcome.lines.slice(-2)).toStrictEqual([
         `1 of ${String(result.progress.files)} files still use Effect`,
         '1 errors, 0 warnings, 0 autofixable.',
@@ -185,7 +186,7 @@ describe('check sorted output and summary', () => {
       expect(result.findings.map((found) => found.rule)).toStrictEqual([
         '@better-effect/no-underscore-tag',
       ]);
-      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), quietTscPorts));
       expect(outcome.lines.slice(-2)).toStrictEqual([
         `0 of ${String(result.progress.files)} files still use Effect`,
         '1 errors, 0 warnings, 1 autofixable. Next: better-effect check --fix',
@@ -198,7 +199,7 @@ describe('check sorted output and summary', () => {
     '[CS-04] a clean project prints the progress line and an empty summary',
     async () => {
       const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), quietTscPorts));
       expect(outcome).toStrictEqual({
         exitCode: 0,
         lines: [
@@ -230,7 +231,7 @@ describe('check sorted output and summary', () => {
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
       const outcome = await valueOfOp(
-        runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
+        runCheckCommand(['--format=json'], await projectInfo(dir), quietTscPorts),
       );
       expect(parseFindings(outcome.lines[0]).map((found) => found.file)).toStrictEqual([
         'package.json',
@@ -246,7 +247,7 @@ describe('check sorted output and summary', () => {
       const dir = await makeProject(UNORDERED_PROJECT);
       const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       const outcome = await valueOfOp(
-        runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
+        runCheckCommand(['--format=json'], await projectInfo(dir), quietTscPorts),
       );
       expect(outcome.lines).toHaveLength(1);
       expect(asSet(parseFindings(outcome.lines[0]))).toStrictEqual(asSet(result.findings));
@@ -327,7 +328,7 @@ describe('check sorted output and summary', () => {
       const dir = await makeProject(UNORDERED_PROJECT);
       const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       const outcome = await valueOfOp(
-        runCheckCommand(['--format=agent'], await projectInfo(dir), realPorts),
+        runCheckCommand(['--format=agent'], await projectInfo(dir), quietTscPorts),
       );
       expect(outcome.lines).toStrictEqual([
         ...result.findings.map(formatFinding).toSorted(),

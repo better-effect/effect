@@ -26,6 +26,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/not-implemented.ts`       | `notImplemented`                  | a          |
 | `src/internal/context.ts`      | abort plumbing                    | a, b       |
 | `src/internal/abandon.ts`      | abandoned runs                    | b          |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`                     | a, b       |
 | `src/internal/cancellation.ts` | `cancellation`                    | b          |
 | `src/clock.ts`                 | the default clock                 | b, c       |
 | `src/defaults.ts`              | default values                    | b          |
@@ -38,7 +39,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/settle-sync.ts`           | `settleSync`                      | a, e       |
 | `src/run.ts`                   | `run`                             | a          |
 | `src/run-main.ts`              | `runMain`                         | a, b, c, e |
-| `src/airlock.ts`               | `airlock`                         | a, e       |
+| `src/airlock.ts`               | `airlock`                         | a, b, e    |
 | `src/airlock-sync.ts`          | `airlockSync`                     | e          |
 | `src/scope.ts`                 | `scope`                           | a, b, c, f |
 | `src/panic.ts`                 | `panic`                           | a          |
@@ -53,6 +54,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | File                           | Declaration        | Primitive               | Count | Reason | Why                                                                                                       |
 | ------------------------------ | ------------------ | ----------------------- | ----- | ------ | --------------------------------------------------------------------------------------------------------- |
 | `src/airlock.ts`               | `airlock`          | `try`                   | 1     | e      | catches whatever the foreign call throws and classifies it into a typed failure or a defect               |
+| `src/airlock.ts`               | `airlock`          | `Promise.resolve`       | 1     | e      | makes one promise of the foreign value or thenable before the abort wait races it                         |
 | `src/defaults.ts`              | `DEFAULT_SIGNAL`   | `new AbortController`   | 1     | b      | the shared signal that never aborts, used when no caller signal exists                                    |
 | `src/clock.ts`                 | `DEFAULT_CLOCK`    | `Date.now`              | 1     | c      | the real clock reads the host wall time                                                                   |
 | `src/clock.ts`                 | `sleepOnce`        | `.addEventListener`     | 1     | b      | one host timer listens to the abort signal so an abort stops the wait                                     |
@@ -60,16 +62,22 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/clock.ts`                 | `sleepOnce`        | `clearTimeout`          | 1     | c      | an abort cancels the pending host timer                                                                   |
 | `src/clock.ts`                 | `sleepOnce`        | `new Promise`           | 1     | c      | wraps one host timer as a promise, the only sleep primitive of the real clock                             |
 | `src/clock.ts`                 | `sleepOnce`        | `setTimeout`            | 1     | c      | starts the host timer for one wait                                                                        |
-| `src/fake-clock.ts`            | `fakeClock`        | `.addEventListener`     | 1     | b      | a virtual sleep listens to its abort signal so an abort removes the timer                                 |
-| `src/fake-clock.ts`            | `fakeClock`        | `.removeEventListener`  | 1     | b      | a timer that fires first removes its abort listener again                                                 |
-| `src/fake-clock.ts`            | `fakeClock`        | `new Promise`           | 1     | c      | a virtual sleep is a promise woken by the fake timer queue instead of the host scheduler                  |
+| `src/fake-clock.ts`            | `abortableWait`    | `.addEventListener`     | 1     | b      | a virtual sleep listens to its abort signal so an abort ends the wait                                     |
+| `src/fake-clock.ts`            | `abortableWait`    | `.removeEventListener`  | 1     | b      | a wait that wakes first removes its abort listener again                                                  |
+| `src/fake-clock.ts`            | `abortableWait`    | `new Promise`           | 1     | c      | a virtual sleep is a promise woken by the fake timer queue or by the next settle turn                     |
+| `src/fake-clock.ts`            | `onNextSettle`     | `.addEventListener`     | 1     | c      | starts the settle turn on a message channel when the runtime has no setImmediate                          |
 | `src/fake-clock.ts`            | `settle`           | `new Promise`           | 1     | c      | waits for one host turn so woken sleepers can run before advance returns                                  |
-| `src/fake-clock.ts`            | `settle`           | `setTimeout`            | 1     | c      | falls back to a host timer when the runtime has no setImmediate                                           |
+| `src/internal/context.ts`      | `linkAbort`        | `AbortSignal.any`       | 1     | b      | follows the parent even if a listener stops its abort event and ignores events sent by hand               |
 | `src/internal/context.ts`      | `linkAbort`        | `.addEventListener`     | 1     | b      | forwards the parent abort to the child controller of the cancellation graph                               |
 | `src/internal/context.ts`      | `linkAbort`        | `.removeEventListener`  | 1     | b      | unlinks the child from its parent once the child is done                                                  |
+| `src/internal/context.ts`      | `onAborted`        | `.addEventListener`     | 1     | b      | keeps listening until the signal is really aborted, then runs the callback of another package             |
+| `src/internal/context.ts`      | `onAborted`        | `.removeEventListener`  | 1     | b      | removes the listener on a real abort or when the caller stops listening                                   |
 | `src/internal/abandon.ts`      | `startAbandonable` | `.then`                 | 1     | b      | answers when the run ends, unless it was abandoned first                                                  |
 | `src/internal/abandon.ts`      | `startAbandonable` | `Promise.withResolvers` | 1     | b      | the answer that the deadline settles when it abandons the run                                             |
 | `src/internal/abandon.ts`      | `startAbandonable` | `new AbortController`   | 1     | b      | the own signal of the run, aborted when it is abandoned                                                   |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `Promise.race`          | 1     | b      | ends at the abort or at the answer; the abort stands first, so it wins when both are settled              |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `Promise.withResolvers` | 1     | b      | the promise that the abort listener settles                                                               |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `try`                   | 1     | a      | removes the listener however the wait ends                                                                |
 | `src/internal/cancellation.ts` | `cancellation`     | `new AbortController`   | 1     | b      | the one controller behind the abortable signal that other packages ask the kernel for                     |
 | `src/internal/invoke.ts`       | `depth`            | `let`                   | 1     | d      | counts synchronous nesting of calls; it is shared by every call on the thread                             |
 | `src/internal/invoke.ts`       | `invoke`           | `.then`                 | 2     | a, c   | continues one call in a microtask turn, so the stack stays bounded, and maps its outcome                  |

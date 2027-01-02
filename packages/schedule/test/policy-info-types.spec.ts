@@ -54,18 +54,11 @@ export interface Fail {
   readonly name: 'Fail';
 }
 
-export const seen: unknown[] = [];
-
 export function patient(target: Op<string, Fail>) {
   return retry(target, {
     times: 2,
     policy: (info) =>
       'value' in info && info.value !== undefined ? info.value.length : info.attempt * 100,
-    onAttempt: (info) => {
-      if ('error' in info) {
-        seen.push(info.error);
-      }
-    },
   });
 }
 `;
@@ -138,7 +131,7 @@ function compileNamed(fileName: string, source: string): CompileResult {
 }
 
 function expectClean(result: CompileResult): void {
-  expect(result).toEqual({
+  expect(result).toStrictEqual({
     spawnError: undefined,
     timedOut: false,
     status: 0,
@@ -151,12 +144,13 @@ function expectOnly(result: CompileResult, fileName: string, codes: readonly str
   expect(result.spawnError).toBeUndefined();
   expect(result.timedOut).toBe(false);
   expect(result.status).toBeGreaterThan(0);
-  expect(result.diagnostics).not.toEqual([]);
-  expect(result.unparsed).toEqual([]);
+  expect(result.diagnostics).not.toStrictEqual([]);
+  expect(result.diagnostics.length).toBeGreaterThan(0);
+  expect(result.unparsed).toStrictEqual([]);
   const strays = result.diagnostics.filter(
     ({ file, code }) => file?.endsWith(fileName) !== true || !codes.includes(code),
   );
-  expect(strays).toEqual([]);
+  expect(strays).toStrictEqual([]);
 }
 
 function missingMembers(result: CompileResult): readonly string[] {
@@ -179,7 +173,11 @@ describe('schedule/policy-info-types', () => {
     () => {
       const result = compileNamed('retired.ts', RETIRED_SOURCE);
       expectOnly(result, 'retired.ts', ['TS2305', 'TS2724']);
-      expect(missingMembers(result)).toEqual(['RetryFailureInfo', 'RetryInfo', 'RetryValueInfo']);
+      expect(missingMembers(result)).toStrictEqual([
+        'RetryFailureInfo',
+        'RetryInfo',
+        'RetryValueInfo',
+      ]);
     },
     COMPILE_TIMEOUT_MS,
   );

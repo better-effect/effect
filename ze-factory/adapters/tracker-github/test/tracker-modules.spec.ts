@@ -167,6 +167,20 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(git.seen).toStrictEqual(['refs/heads/claim/*']);
   });
 
+  it('[ADTG-119] the claim refs module lists the question refs by their own pattern, and a failed read is a TrackerError (valid, exceptional)', async () => {
+    const git = refsOf(['refs/heads/question/21', 'refs/heads/question/22']);
+    const port = githubClaimRefs({ ...context(scripted([]).run), remoteRefs: git.read });
+    expect(await settled(port.questionRefs())).toBe(
+      'ok:["refs/heads/question/21","refs/heads/question/22"]',
+    );
+    expect(git.seen).toStrictEqual(['refs/heads/question/*']);
+    const lost = githubClaimRefs({
+      ...context(scripted([]).run),
+      remoteRefs: refsFailing('fatal: unable to access: Connection timed out'),
+    });
+    expect(await settled(lost.questionRefs())).toBe('failure:outage');
+  });
+
   it('[ADTG-07] a failed git read of the claims reaches the caller as a TrackerError of the class that its text names, and nothing is listed (invalid, exceptional)', async () => {
     const lost = githubClaimRefs({
       ...context(scripted([]).run),

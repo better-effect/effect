@@ -2,7 +2,7 @@ import { orElse, run } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
-import { failureOf, valueOf } from './support/outcomes.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 import type { Res } from './support/resources.ts';
 
@@ -45,7 +45,7 @@ describe('wire/shared entry', () => {
       log.length = 0;
       {
         await using app = wire(factories);
-        const deps = valueOf(await run(app));
+        const deps = assertOk(await run(app));
         for (const name of ['a', 'b', 'c'] as const) {
           expect(deps[name].shared).toBe(deps.shared);
         }
@@ -64,7 +64,7 @@ describe('wire/shared entry', () => {
     const log: string[] = [];
     const { counter, res } = flakyResource(log);
     const app = wire({ res });
-    const deps = valueOf(await run(orElse(app, () => app)));
+    const deps = assertOk(await run(orElse(app, () => app)));
     expect(counter.builds).toBe(2);
     expect(deps.res.live).toBe(true);
     expect(log).toStrictEqual(['acquire res']);
@@ -73,11 +73,11 @@ describe('wire/shared entry', () => {
     expect(log).toStrictEqual(['acquire res', 'release res']);
   });
 
-  it('[B-LayerRef-coreconc02-01] [regression] with keep the second use ends with the same failure and builds nothing', async () => {
+  it('[WSE-01] [regression] B-LayerRef-coreconc02-01: with keep the second use ends with the same failure and builds nothing', async () => {
     const log: string[] = [];
     const { counter, res } = flakyResource(log);
     const app = wire({ res }, { onBuildFailure: 'keep' });
-    expect(failureOf(await run(orElse(app, () => app)))).toBe('transient');
+    expect(assertFailure(await run(orElse(app, () => app)))).toBe('transient');
     expect(counter.builds).toBe(1);
     expect(log).toStrictEqual([]);
   });

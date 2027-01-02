@@ -25,7 +25,7 @@
  * - Core scopes register no cleanup (Q-P3-29 closed): resources use `await using`.
  */
 
-import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
+import type { Clock, Op, Resource, Result, NamedError } from "./core.js";
 // Pass 4: `lazy` and `keyed` take `FactoryContext<E>` (declared below) instead of a bare signal.
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,8 +34,7 @@ import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
 
 /**
  * Every default of this package, by name; durations are in ms. Values marked "proposed" are not decided.
- * - `backgroundCapacity`: running background tasks at most (⚑ D-05; 1 000 proposed).
- * - `backgroundDeadline`: how long disposal waits for background tasks before aborting them (⚑ D-05; 30 000 proposed).
+ * - `backgroundDeadline`: how long disposal waits for detached work before aborting it (DL-142, DL-505).
  * - `leaseDrainDeadline`: how long handle disposal waits for outstanding leases (⚑ D-40 / Q-B-coreconc02-09; 30 000 proposed).
  * - `keyedCapacity`: entries of a `keyed` handle (⚑ Q-API-wire-04; 1 000 proposed).
  * - `keyedIdleTtl`: 0, an entry is disposed when its last lease ends (⚑ D-40 / Q-B-coreconc03-05).
@@ -44,7 +43,6 @@ import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
  * - `onBuildFailure`: `'retry'`, a failed build is not kept (DL-61).
  */
 export declare const WIRE_DEFAULTS: {
-  readonly backgroundCapacity: 1000;
   readonly backgroundDeadline: 30000;
   readonly leaseDrainDeadline: 30000;
   readonly keyedCapacity: 1000;
@@ -150,38 +148,16 @@ export interface WireOptions {
    * ⚑ D-42). Default `false`.
    */
   readonly trace?: boolean;
-  /** The background scope (⚑ D-05). */
+  /** Detached work of the wiring (DL-102, DL-547). */
   readonly background?: BackgroundOptions;
   /** Errors from background tasks and late disposals. Default: `reportError` where present, else `console.error`. */
   readonly onError?: ErrorReporter;
 }
 
-/** Options of the background scope (⚑ D-05 / Q-C08-04). */
+/** Options for detached work (DL-505, DL-547). */
 export interface BackgroundOptions {
-  /** Running tasks at most. Default `WIRE_DEFAULTS.backgroundCapacity`. */
-  readonly capacity?: number;
-  /** Ms that disposal waits before aborting the tasks still running. Default `WIRE_DEFAULTS.backgroundDeadline`. */
+  /** Ms, 0 or more, that disposal waits before it aborts the work still running; `Infinity` waits for all of it. Default `WIRE_DEFAULTS.backgroundDeadline`. */
   readonly deadline?: number;
-}
-
-/**
- * Application-lifetime scope owned by the composition root: work that must outlive the op that
- * starts it ("respond now, finish later"). Internal since 1 Dec (DL-102): user code reaches it
- * only through `waitUntil(op)` on the op context; its capacity and shutdown deadline are the
- * named defaults below.
- *
- * - `spawn` runs the op with the wired deps and the background scope's own signal; aborting
- *   the op that called `spawn` does not abort the task.
- * - A task's typed failure or defect goes to `onError` and to its `done`; it never aborts
- *   other tasks (the background scope is not fail-fast).
- * - At capacity, `spawn` starts nothing and `done` resolves `aborted` with a `DOMException`
- *   named `QuotaExceededError` (⚑ Q-API-wire-05).
- * - An inbound airlock recipe hands `task.done` to the host's `waitUntil`.
- */
-export interface Background<R = {}> {
-  spawn<A, E>(op: Op<A, E, R>, options?: { readonly key?: PropertyKey }): Task<A, E>;
-  /** Tasks still running. */
-  readonly size: number;
 }
 
 /** The deps object a wiring builds: the built values. Disposal is on the `Wiring` handle.
@@ -205,6 +181,14 @@ export type WiredDeps<F> = Wired<F>;
 export interface Wiring<F> extends Op<WiredDeps<F>, BuildError<F>, {}>, AsyncDisposable {
   /** `true` once a build has completed and its deps are current. Never builds. */
   readonly built: boolean;
+  /**
+   * Takes detached work and never refuses it (DL-505, DL-547). A host passes it to each run with
+   * `shutdown`: `run(handler, built.value, { signal, waitUntil: app.waitUntil, shutdown: app.shutdown })`.
+   * Each error of the work goes to `onError` once.
+   */
+  readonly waitUntil: (work: Promise<Result<unknown, unknown>>) => void;
+  /** The signal of detached work. It aborts when the deadline of the disposal passes, or when the drain ends (DL-142, DL-505). */
+  readonly shutdown: AbortSignal;
 }
 
 /** What a call with a bad map returns instead of a wiring; running or disposing it is a type error naming the keys. */
@@ -240,8 +224,9 @@ export type WireResult<F> = [BadInputs<F> | Extract<keyof F, "background">] exte
  *   arrive, and nothing is cached: the next run builds again (B-05; DL-61 `onBuildFailure`,
  *   default `'retry'`; with `'keep'` the failed result is kept instead).
  * - Cleanup: a value that is `AsyncDisposable` or `Disposable` is disposed when the wiring is
- *   disposed, each once, in reverse order of build completion (⚑ D-40 / Q-U-P02-34). Background
- *   tasks are drained first. Disposing a wiring that never built disposes nothing.
+ *   disposed, each once, in reverse order of build completion (⚑ D-40 / Q-U-P02-34). Detached
+ *   work is drained first, up to `background.deadline`; the owner of the wiring awaits the disposal,
+ *   not a detached task (#5476). Disposing a wiring that never built disposes nothing.
  * - A cycle, or a read of an unbuilt key after the factory's first `await`, is a defect
  *   (`TypeError` naming the keys).
  * - Fail-fast boot of a long-running server: `wire(map, { eager: true })` and one

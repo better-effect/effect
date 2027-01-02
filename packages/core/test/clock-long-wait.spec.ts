@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { restOfWait } from '../../kernel/src/internal/context.ts';
+import { restOfWait } from '../../kernel/src/clock.ts';
 import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { op } from '../../kernel/src/op.ts';
 import type { Result } from '../../kernel/src/result.ts';

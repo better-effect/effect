@@ -8,7 +8,7 @@ import type {
   ApiRule,
   PublicApi,
   PublicSignature,
-} from '../../lint-api.ts';
+} from '../../lint-api-types.ts';
 import { createFixtureRoot } from '@better-effect/tools-test-support/lint-api-root';
 import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 import { isRecord } from '@better-effect/kernel/guards';
