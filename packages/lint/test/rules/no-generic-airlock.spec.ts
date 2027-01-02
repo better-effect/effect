@@ -94,6 +94,38 @@ const valid: readonly ValidCase[] = [
     'a member of a parameter is not the callback',
     lines(CORE, DOOR, 'export const start = (steps) => door(steps.run);'),
   ),
+  allowed(
+    'GBD-91',
+    '[regression] an arrow that spreads the arguments of the outer function is allowed',
+    lines(CORE, DOOR, 'export function attempt(call) { return door(() => call(...arguments)); }'),
+  ),
+  allowed(
+    'GBD-92',
+    '[regression] a function that passes its arguments object as one value is allowed',
+    lines(
+      CORE,
+      DOOR,
+      'export const attempt = (call) => door(function () { return call(arguments); });',
+    ),
+  ),
+  allowed(
+    'GBD-93',
+    '[regression] a spread of a property named arguments is allowed',
+    lines(
+      CORE,
+      DOOR,
+      'export const attempt = (call, x) => door(function () { return call(...x.arguments); });',
+    ),
+  ),
+  allowed(
+    'GBD-94',
+    '[regression] an outer value beside the spread arguments object is allowed',
+    lines(
+      CORE,
+      DOOR,
+      'export const attempt = (call, x) => door(function () { return call(x, ...arguments); });',
+    ),
+  ),
 ];
 
 const invalid: readonly InvalidCase[] = [
@@ -178,6 +210,17 @@ const invalid: readonly InvalidCase[] = [
     ),
     options: [{ airlockModules: ['src/doors'] }],
   },
+  reported(
+    'GBD-90',
+    'a function that only forwards its own arguments object is the callback',
+    lines(
+      CORE,
+      DOOR,
+      'export const attempt = (call) => door(function () { return call(...arguments); });',
+    ),
+    'attempt',
+    'call',
+  ),
 ];
 
 runRuleCases(
