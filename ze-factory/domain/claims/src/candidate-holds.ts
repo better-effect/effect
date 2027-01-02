@@ -6,10 +6,7 @@ import {
   vendorScopeOf,
 } from '@better-effect/zf-model';
 import type { DirectorState, HoldRecord, SlotRecord } from '@better-effect/zf-model';
-
-function holdsOf(state: DirectorState): readonly HoldRecord[] {
-  return state.holds ?? [];
-}
+import { holdsOf } from '@better-effect/zf-state';
 
 export function slotHeld(state: DirectorState, slot: SlotRecord): boolean {
   const holds = holdsOf(state);
