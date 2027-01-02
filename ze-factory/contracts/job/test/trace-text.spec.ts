@@ -63,7 +63,7 @@ describe('the text of a trace note: unit tests generated from the cases of #5290
     }
   });
 
-  it('[TRT-04] [regression] a nested wip folder is rejected before asking git (invalid)', async () => {
+  it('[TRT-05] [regression] a nested wip folder is rejected before asking git (invalid)', async () => {
     const git = gitWith();
     const body = `${HEAD}\n${WIP.replace(FOLDER, '.wip/a/b')}`;
     expect(await textOf(body, git)).toBeUndefined();

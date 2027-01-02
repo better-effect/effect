@@ -117,12 +117,14 @@ describe('the config keys jobRights and jobOptions', () => {
   });
 
   it('[JBC-09] the registry identifies a non-object polish block (invalid)', () => {
-    const problems: string[] = [];
-    jobOptionsIn({ jobOptions: { polish: null } }, problems);
-    expect(problems).toStrictEqual(['jobOptions.polish.<block> must be an object']);
+    for (const polish of [null, 7, 'x']) {
+      const problems: string[] = [];
+      jobOptionsIn({ jobOptions: { polish } }, problems);
+      expect(problems).toStrictEqual(['jobOptions.polish.<block> must be an object']);
+    }
   });
 
-  it('[JBC-10] the smallest polish count is accepted and another job keeps its own diagnostic (valid, invalid)', () => {
+  it('[JBC-10] [regression] the smallest polish count is accepted and another job keeps its own diagnostic (valid, invalid)', () => {
     const problems: string[] = [];
     const jobOptions = { polish: { waitingFixes: 1 }, heal: { weeklyPart: 2 } };
     expect(jobOptionsIn({ jobOptions }, problems)).toStrictEqual({ jobOptions });
