@@ -24,6 +24,7 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-gen/autoOpContext', 'Effect.gen'],
   ['migrate-imports/autoAddImport', 'Imports.add'],
   ['migrate-imports/autoRemoveSpecifier', 'Imports.remove'],
+  ['migrate-logging/autoCounter', 'Metric.counter'],
   ['migrate-pipe/autoPipe', 'Function.pipe'],
   ['migrate-pipe/manualPipeArg', 'Function.pipe'],
   ['migrate-pipe/manualPipeShape', 'Function.pipe'],

@@ -1,32 +1,24 @@
 import { notImplemented } from '@better-effect/kernel';
-import type { SourceCode } from '@oxlint/plugins';
 import type { NodeRecord } from '../../kit/ast.ts';
-import type { Edit } from '../../kit/edits.ts';
-import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import type { GateEnv } from '../migrate-concurrency/gate-bindings.ts';
+import type { GateEdit } from '../migrate-concurrency/gate.ts';
 
-export interface CounterEnv {
-  readonly sourceCode: SourceCode;
+export interface CounterEnv extends GateEnv {
   readonly filename: string;
-  readonly bindings: ReadonlyMap<string, EffectBinding>;
 }
 
 export type CounterMethod = 'createCounter' | 'createUpDownCounter';
 
 export type CounterPlan =
-  | { readonly messageId: 'pendingInner' }
-  | { readonly messageId: 'manualMetricUpdate'; readonly name: string }
+  | { readonly kind: 'auto'; readonly method: CounterMethod; readonly edits: readonly GateEdit[] }
+  | { readonly kind: 'pending' }
   | {
-      readonly messageId: 'manualCounter';
+      readonly kind: 'manual';
       readonly name: string;
       readonly reason: string;
-      readonly method: CounterMethod;
+      readonly method: CounterMethod | undefined;
     }
-  | { readonly messageId: 'manualCounterKind'; readonly name: string; readonly reason: string }
-  | {
-      readonly messageId: 'autoCounter';
-      readonly method: CounterMethod;
-      readonly edits: readonly Edit[];
-    };
+  | { readonly kind: 'stray'; readonly name: string };
 
 export const planCounter: (env: CounterEnv, call: NodeRecord) => CounterPlan | undefined =
   notImplemented;
