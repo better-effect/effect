@@ -9,7 +9,11 @@ import {
   fail,
   isRecord,
 } from './vocabulary-model.ts';
-import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
+import {
+  baseCompilerOptions,
+  programOf,
+  referenceTarget,
+} from '@better-effect/tools-io/typescript-source';
 import type { JSONValue, Occurrence, ScopeKind } from './vocabulary-model.ts';
 
 export interface Declared {
@@ -163,13 +167,6 @@ function record(reader: Reader, declared: Declared): void {
 
 function relativeFile(reader: Reader, node: ts.Node): string {
   return path.relative(reader.root, node.getSourceFile().fileName).split(path.sep).join('/');
-}
-
-function referenceTarget(node: ts.Node): ts.Node | undefined {
-  if (ts.isTypeReferenceNode(node)) return node.typeName;
-  if (ts.isExpressionWithTypeArguments(node)) return node.expression;
-  if (ts.isTypeQueryNode(node)) return node.exprName;
-  return ts.isImportTypeNode(node) ? node.qualifier : undefined;
 }
 
 function referenceName(node: ts.Node): ts.Node | undefined {
