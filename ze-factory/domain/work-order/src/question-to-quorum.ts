@@ -1,3 +1,4 @@
+import { WAIT_LABEL } from '@better-effect/tools-pick/model';
 import type { ResultEffect, ResultFile, WorkState } from '@better-effect/zf-model';
 
 type CommentEffect = Extract<ResultEffect, { kind: 'comment' }>;
@@ -15,7 +16,6 @@ export const NEVER_IDS: readonly string[] = Object.freeze([
 export const QUORUM_ISSUE_ID = 'quorum-decision';
 export const QUORUM_BODY_FILE = 'quorum-decision.md';
 
-const OWNER_WAIT = 'wait:owner';
 const DECIDED_BY_MODELS = 'decided-by:models';
 const TITLE_MAX = 200;
 const NEVER_LINE: Readonly<RegExp> = Object.freeze(/^Never:[ \t]*`?([a-z-]+)`?[ \t]*\r?$/mu);
@@ -105,7 +105,7 @@ export function questionOf(result: ResultFile, issue: number): QuestionAt | unde
 function isOwnWait(effect: ResultEffect, issue: number): boolean {
   return (
     effect.kind === 'add-label' &&
-    effect.label === OWNER_WAIT &&
+    effect.label === WAIT_LABEL &&
     (effect.issue === undefined || effect.issue === issue)
   );
 }

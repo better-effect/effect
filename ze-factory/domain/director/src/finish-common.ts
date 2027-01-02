@@ -13,7 +13,7 @@ import type { PushPlan } from '@better-effect/zf-effects';
 import type { Ending, FinishDeps, FinishResult } from './finish-types.ts';
 import { NO_LIMIT } from '@better-effect/zf-model';
 import { isKnownMark, noteStuck, roundMarkOf, withMark } from './progress.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import { RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 
 export interface Held {
@@ -26,7 +26,7 @@ export function timed(run: RunRecord, timing: RunTiming | undefined): RunRecord 
 }
 
 export function heldOf(d: FinishDeps, slot: string): Held | undefined {
-  const record = d.state.get().slots.find((item) => item.slot === slot);
+  const record = slotOf(d.state.get(), slot);
   return record?.run === null || record?.run === undefined
     ? undefined
     : { slot: record, run: record.run };
