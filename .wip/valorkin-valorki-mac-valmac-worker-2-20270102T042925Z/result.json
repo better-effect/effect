@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T042925Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 2 answers both findings. One shared guard keeps every migrate rule out of a ConfigProvider call that stays, and a comment sweep shows that the rewrite loses no comment. All notes are taken in. MCPR-77 is new and was not run.",
+  "verification": "User scenario, expected result and evidence stand for each criterion in the table of the plan. Read: the issue, the verdict, the rule code, and the reports of the director. inputs/plan-base-check.txt: exit 0, no listed file changed up to 2ed7585d50; main moved to 827afcf120 later, and I searched that tree for the main anchors of the planned source edits in lint and cli. inputs/test-report-r1.md: ten specs with the whole prototype, 0 failed (CLI 21, rule 124, keep-providers 12, keeps-comments 41, keep-comments 25, bare-member 88, migrate-imports 80, hostile-variants 691, mapping-frozen 8, mapping-table-repo 2). r2-1: lint:test with the guard alone, 19100 tests, 0 failed. r2-2: cli:test with the guard alone, 3209 tests, 0 failed. r2-3: changed-lint, 3 files, 0 findings; inputs/changed-lint.txt: 19 files, 0 findings. r3-1 and r3-2: typecheck and lint of the backbone, exit 0. r3-4: RED alone in cli, 17 of 3230 failed, each planned. r3-3: RED alone in lint failed as planned, but the log is cut and shows no total. Not run: the full targets with the whole prototype, its typecheck and lint, its split into two files, and MCPR-77 with its line in migrate-imports/plan.ts. The plan lists these gaps.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md"
+    ],
+    "offPath": []
+  }
+}
