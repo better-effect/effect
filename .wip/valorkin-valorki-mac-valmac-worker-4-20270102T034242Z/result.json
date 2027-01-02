@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20270102T034242Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "Plan gap: removing the resolve copy in doc-pages-exports.ts leaves a clone that jscpd counts as new, between tools-io typescript-source.ts and the unlisted tools/scripts/lint-api-signals.ts. The GREEN commit 877bfb8a stays in the worktree, not pushed.",
+  "verification": "Read logs/gate-1-green-repository.log: tools:jscpd found 734 clones, 1 new, marked [NEW] between packages/tools/io/src/typescript-source.ts 53-57 and tools/scripts/lint-api-signals.ts 234-238. Read both places by search. Before the merge, inputs/test-report-r1-6.md showed the 14 link label cases and 198 cases of 8 other specs with 0 failed; the issue records the bug as 12 of the 14 failing without the fix, and so does the red review verdict on the PR.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    { "kind": "convert-pr-to-draft" },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "plan",
+      "row": "green-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/pipeline/one-line-additions.md"],
+    "offPath": []
+  }
+}
