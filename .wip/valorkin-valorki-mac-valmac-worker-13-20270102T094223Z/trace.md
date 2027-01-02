@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-13 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-13@20270102T094223Z outcome=handed-off off-path=0 tokens=1886036 tokens-in=137672 tokens-cached=1728485 tokens-out=19879 cost=1.4316 price=2026-12-24 usage=reported issue=5776 stage=code-review round=1 harness=claude stage-since=2027-01-02T09:29:37Z claimed=2027-01-02T09:42:36Z ended=2027-01-02T09:46:56Z agent-s=161 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/review/critical-and-non-critical-findings.md common-knowledge/review/findings.md responsibilities/any-stage/request-changes.md common-knowledge/team-tools/work-order.md common-knowledge/review/reviews-and-verdicts.md
+steps: claim-an-item:28,review-code:232
+self-check: clean
+summary: Changes requested, 1 critical finding. A link with no label whose target goes on after the name, such as {@link Promise[]}, now shows as a label and a name. Main shows it correctly. The planned text of textOfPart causes it and no case covers it, so it is a plan gap and the issue goes to plan.

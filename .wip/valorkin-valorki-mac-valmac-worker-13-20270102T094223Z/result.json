@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T094223Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, 1 critical finding. A link with no label whose target goes on after the name, such as {@link Promise[]}, now shows as a label and a name. Main shows it correctly. The planned text of textOfPart causes it and no case covers it, so it is a plan gap and the issue goes to plan.",
+  "verification": "Reproduce the bug of the issue: the summary `Gives {@link add | the sum} back.` renders as `Gives {@link addthe sum} back.` at the RED commit 43f400bd69; 12 of 14 cases of doc-page-link-label.spec.ts and the 6 new cases of typescript-source.spec.ts fail there (RED review of round 2, inputs/pr-comments.json). After the fix both specs give 14 cases, 0 failed (GREEN READY marker), and the unit and tools test jobs of the head pass (inputs/pr-checks.json). The critical finding: inputs/test-report-r1.md (head b7a43a0ea0) shows 7 of 12 link targets fail, inputs/test-report-r1-2.md (origin/main 79af5149c0) shows 3 of 12 fail. Promise[], add[0], add/extra and add:one pass on main and fail on the head. I read inputs/diff.patch, the six changed source files that hold logic, buildLinkParts of the TypeScript compiler, inputs/frozen-diff.md (no frozen path changed), and the gate logs green-repository, lint-types-repository, vocabulary and clean-room, which pass. I ran nothing myself.",
+  "effects": [
+    { "kind": "review", "file": "bodies/review.json" },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 1 by claude-opus-5-6"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
