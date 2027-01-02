@@ -15,6 +15,7 @@ import { guideURL } from '../mapping.ts';
 import { isForkCall, planFork } from './migrate-concurrency/fork.ts';
 import { planOptions } from './migrate-concurrency/options.ts';
 import { planGate } from './migrate-concurrency/gate.ts';
+import { reportObservable } from './migrate-concurrency/observable-report.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -365,7 +366,7 @@ const createMigrateConcurrencyRule = (): YagniRule =>
 
       const check = (node: Node): void => {
         const record = asRecord(node);
-        if (migrateGate(record)) return;
+        if (migrateGate(record) || reportObservable(context, bindings, record)) return;
         const use = resolveCallee(record, bindings);
         if (use === undefined) return;
         if (use.module === 'Fiber') {

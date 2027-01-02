@@ -27,10 +27,10 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
   }),
   Object.freeze({
     module: 'SubscriptionRef',
-    disposition: 'open',
+    disposition: 'new-in-be',
     target:
-      'Q-C12-01: ship `@better-effect/sync` `observable<T>(initial)`, or document the three-line composition of a variable, `topic<T>({ replay: 1 })` (N-C10-02) and `…',
-    anchor: 'not-yet-covered',
+      '`topic(capacity, { replay: 1 })` of `@better-effect/sync`, with the value in a variable',
+    anchor: 'concurrency',
     source: 'C12:726',
   }),
   Object.freeze({

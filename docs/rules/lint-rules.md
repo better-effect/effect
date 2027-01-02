@@ -270,6 +270,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Run `migrate-imports` with `migrate-concurrency` to add `gate` in the configured style before rewriting the latch
 - The latch `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}
   - Fix: Rewrite each use of `{{name}}` by hand with `gate` from `@better-effect/sync`; see `#concurrency`
+- A `SubscriptionRef` is a variable and a topic that replays its last value
+  - Fix: Write `state.current = next`, then call `changes.tryPublish(next)` with no wait in between, and read the changes with `changes.subscribe()`; see `#concurrency`
+- The `SubscriptionRef` in `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}
+  - Fix: Rewrite each use of `{{name}}` by hand with a variable and `topic(capacity, { replay: 1 })` from `@better-effect/sync`; see `#concurrency`
 - The `orElse` fallback is not a plain value
   - Fix: Rewrite it by hand as `() => value`; see `#timeout`
 - This timeout has a shape without an automatic rewrite
