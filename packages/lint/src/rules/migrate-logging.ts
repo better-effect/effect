@@ -371,9 +371,9 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
 
       const checkCall = (node: Node): void => {
         const record = asRecord(node);
-        if (reportCounter(context, bindings, node, record)) return;
         const callee = record['callee'];
-        if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
+        if (!isRecord(callee) || reportCounter(context, bindings, node, record)) return;
+        if (callee['type'] !== 'MemberExpression') return;
         const use = resolveEffectMember(asNode(callee), bindings);
         if (use?.module === 'Logger') {
           loggerCall(node, record, use);
