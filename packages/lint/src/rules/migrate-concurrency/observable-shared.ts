@@ -7,11 +7,16 @@ import type { GateEnv } from './gate-bindings.ts';
 export interface ValueType {
   readonly isUnion: boolean;
   readonly mayBeUndefined: boolean;
+  readonly isAbsent: boolean;
+  readonly isOption: boolean;
 }
 
 export interface ObservableEnv extends GateEnv {
-  readonly valueTypeOf: (node: NodeRecord) => ValueType | undefined;
+  readonly valueTypeOf: (node: NodeRecord, isUpdater?: boolean) => ValueType | undefined;
 }
+
+export const UNDEFINED_VALUE = 'its value can be `undefined`, which a topic does not carry';
+export const OPTION_VALUE = 'its value is an `Option` of Effect, which has no automatic rewrite';
 
 export type Step =
   | { readonly kind: 'edits'; readonly edits: readonly GateEdit[] }
@@ -48,6 +53,10 @@ export const WRITES: ReadonlyMap<string, Write> = new Map<string, Write>([
   ['setAndGet', { applies: false, reads: 'after' }],
   ['updateAndGet', { applies: true, reads: 'after' }],
 ]);
+
+export function isWrittenUndefined(node: NodeRecord): boolean {
+  return nameOf(node) === 'undefined' || node['operator'] === 'void';
+}
 
 export const refused = (reason: string): Step => ({ kind: 'refused', reason });
 export const edited = (...edits: readonly GateEdit[]): Step => ({ kind: 'edits', edits });

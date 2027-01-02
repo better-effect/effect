@@ -43,14 +43,23 @@ export function split(
   whole: NodeRecord,
   kept: NodeRecord,
   texts: readonly [string, string],
+  carried?: readonly [number, number],
 ): readonly GateEdit[] {
   const [start, end] = rangeOf(whole);
   const [keptStart, keptEnd] = rangeOf(kept);
   const head: readonly [number, number] = [start, keptStart];
   const tail: readonly [number, number] = [keptEnd, end];
   const [open, close] = bracketsAt(env, whole, head);
+  const opening =
+    carried === undefined
+      ? preserveComments(env, head, texts[0])
+      : preserveComments(
+          env,
+          [start, carried[0]],
+          preserveComments(env, [carried[1], keptStart], texts[0]),
+        );
   return [
-    { range: head, text: `${open}${preserveComments(env, head, texts[0])}` },
+    { range: head, text: `${open}${opening}` },
     { range: tail, text: `${preserveComments(env, tail, texts[1])}${close}` },
   ];
 }

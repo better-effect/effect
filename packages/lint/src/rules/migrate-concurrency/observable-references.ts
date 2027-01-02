@@ -9,9 +9,12 @@ import {
   edited,
   isBlock,
   isCallOf,
+  isWrittenUndefined,
   memberOf,
   onlyDeclaration,
+  OPTION_VALUE,
   refused,
+  UNDEFINED_VALUE,
   WRITES,
 } from './observable-shared.ts';
 import type { Held, ObservableEnv, Step, Write } from './observable-shared.ts';
@@ -33,6 +36,7 @@ const NO_ARROW = 'its updater is not an inline arrow';
 interface Place {
   readonly statement: NodeRecord;
   readonly result: string;
+  readonly carried?: readonly [number, number];
 }
 
 function runsCode(node: NodeRecord): boolean {
@@ -47,7 +51,7 @@ function placeOf(env: ObservableEnv, awaited: NodeRecord, name: string): Place |
   if (declared === undefined) return undefined;
   const { statement, id } = declared;
   const target = `${String(statement['kind'])} ${env.sourceCode.getText(asNode(id))}`;
-  return { statement, result: `${target} = ${name}.current;` };
+  return { statement, result: `${target} = ${name}.current;`, carried: rangeOf(id) };
 }
 
 function secondArgument(call: NodeRecord): NodeRecord | undefined {
@@ -76,8 +80,8 @@ function writeEdits(
 ): readonly GateEdit[] {
   const [head, tail] = writeTexts(held, write, argument, place.result);
   return isBlock(parentOf(place.statement))
-    ? split(env, place.statement, argument, [head, tail])
-    : split(env, place.statement, argument, [`{ ${head}`, `${tail} }`]);
+    ? split(env, place.statement, argument, [head, tail], place.carried)
+    : split(env, place.statement, argument, [`{ ${head}`, `${tail} }`], place.carried);
 }
 
 const readInside = (member: string): string =>
@@ -100,6 +104,14 @@ function argumentReason(
   return result === '' ? undefined : resultReason(write, argument, member);
 }
 
+function writtenReason(env: ObservableEnv, write: Write, argument: NodeRecord): string | undefined {
+  const written = write.applies ? argument['body'] : argument;
+  if (isRecord(written) && isWrittenUndefined(written)) return UNDEFINED_VALUE;
+  const typed = env.valueTypeOf(argument, write.applies);
+  if (typed?.isOption === true) return OPTION_VALUE;
+  return typed?.isAbsent === true ? UNDEFINED_VALUE : undefined;
+}
+
 function writeStep(env: ObservableEnv, held: Held, call: NodeRecord, member: string): Step {
   const write = WRITES.get(member);
   if (write === undefined) return refused(`\`${member}\` has no automatic rewrite`);
@@ -111,7 +123,8 @@ function writeStep(env: ObservableEnv, held: Held, call: NodeRecord, member: str
   }
   const place = placeOf(env, awaited, held.name);
   if (place === undefined) return refused(readInside(member));
-  const reason = argumentReason(write, argument, member, place.result);
+  const reason =
+    argumentReason(write, argument, member, place.result) ?? writtenReason(env, write, argument);
   return reason === undefined
     ? edited(...writeEdits(env, held, write, argument, place))
     : refused(reason);
