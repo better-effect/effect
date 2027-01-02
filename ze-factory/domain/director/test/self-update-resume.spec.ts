@@ -13,7 +13,7 @@ import type { BaseStand } from '@better-effect/zf-worktrees';
 import { selfUpdateSignal } from '../src/self-update.ts';
 import type { CodeCheck } from '../src/self-update-check.ts';
 import type { Steps } from '../src/steps.ts';
-import { stopKind } from '../src/stop.ts';
+import { stopKind } from '../src/stop-policy.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { drive, TEXTS, WATCH_MEMORY } from './support/drive.ts';

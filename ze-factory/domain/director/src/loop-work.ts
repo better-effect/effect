@@ -15,11 +15,11 @@ import {
 } from '@better-effect/zf-model';
 import type { DirectorState, HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
 import { recoveredClaimed, slotReady } from '@better-effect/zf-claims';
-import { holdsOf, patchSlot } from '@better-effect/zf-state';
+import { holdsOf, patchSlot, slotOf } from '@better-effect/zf-state';
 import type { Claimed, ClaimTick } from '@better-effect/zf-claims';
 import { problemOf, stateBroken } from './loop-contain.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { prepareClaimed, recordOf, startBeatOf } from './loop-finish.ts';
+import { prepareClaimed, startBeatOf } from './loop-finish.ts';
 import { countOf } from './loop-run.ts';
 import { teamChanging, teamWaits } from './reload-team.ts';
 import { slotTask } from './loop-slot.ts';
@@ -99,7 +99,7 @@ function startJob(context: LoopContext, memory: LoopMemory, record: SlotRecord):
   memory.start(
     record.slot,
     op<{ errors: StateError }>('job-recover')(async (task) => {
-      const current = recordOf(context, record.slot);
+      const current = slotOf(context.cell.get(), record.slot);
       if (current === undefined) return;
       if (current.role !== record.role || current.harness !== record.harness) return;
       if (!canRecoverJob(context, memory, current)) return;
@@ -170,7 +170,7 @@ function launchClaimed(context: LoopContext, memory: LoopMemory): void {
 
 function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly string[]): void {
   for (const name of names) {
-    const record = recordOf(context, name);
+    const record = slotOf(context.cell.get(), name);
     if (record?.run === undefined || record.run === null || memory.beats.has(name)) continue;
     startBeatOf(context, memory, recoveredClaimed(record, record.run));
   }
