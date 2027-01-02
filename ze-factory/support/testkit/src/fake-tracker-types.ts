@@ -69,6 +69,7 @@ export function endedOf(list: readonly PullSnapshot[], repository: string): Ende
     .at(0);
   if (ended === undefined || ended.state === 'open') return undefined;
   return {
+    ...(ended.baseBranch === undefined ? {} : { baseBranch: ended.baseBranch }),
     number: ended.number,
     state: ended.state,
     closedAt: ended.closedAt ?? '',

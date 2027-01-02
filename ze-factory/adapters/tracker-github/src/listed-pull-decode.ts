@@ -4,6 +4,7 @@ import type { AuthorTrust } from '@better-effect/tools-pick';
 import { numberField, textField, textOrEmpty } from './row-fields.ts';
 
 export interface ListedPull {
+  readonly baseBranch?: string;
   readonly number: number;
   readonly state: 'open' | 'closed' | 'merged';
   readonly closedAt: string;
@@ -23,10 +24,12 @@ export function toListedPull(row: unknown, trust: AuthorTrust): ListedPull | und
   const number = numberField(row, 'number');
   const state = listedState(textField(row, 'state'));
   if (number === undefined || state === undefined) return undefined;
+  const baseBranch = textField(row, 'baseBranch');
   const merged = textField(row, 'mergedAt');
   return {
     number,
     state,
+    ...(baseBranch === undefined ? {} : { baseBranch }),
     closedAt: textOrEmpty(row, 'closedAt'),
     headRepository: textOrEmpty(row, 'headRepository'),
     trusted: isTrustedAuthor(

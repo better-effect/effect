@@ -14,7 +14,7 @@ import { decodeAll, toPullLabels, toThreadID, unreadable } from './tracker-decod
 export const FAILED_LOG_LINES = 400;
 export const OPEN_OWN_FILTER = '[.[] | select(.isCrossRepository == false)][0].number';
 const ENDED_FILTER =
-  '.[] | select(.head.repo.full_name == .base.repo.full_name) | {number, state: (if .merged_at != null then "MERGED" elif .state == "closed" then "CLOSED" else "OPEN" end), closedAt: .closed_at, mergedAt: .merged_at, headRepository: .head.repo.full_name, author: .user.login, association: .author_association}';
+  '.[] | select(.head.repo.full_name == .base.repo.full_name) | {number, baseBranch: .base.ref, state: (if .merged_at != null then "MERGED" elif .state == "closed" then "CLOSED" else "OPEN" end), closedAt: .closed_at, mergedAt: .merged_at, headRepository: .head.repo.full_name, author: .user.login, association: .author_association}';
 
 function ownerOf(repository: string): string {
   return repository.split('/')[0] ?? repository;
@@ -29,6 +29,7 @@ function endedOf(listed: readonly ListedPull[], repository: string): EndedPull |
     .at(0);
   if (newest === undefined || newest.state === 'open') return undefined;
   return {
+    ...(newest.baseBranch === undefined ? {} : { baseBranch: newest.baseBranch }),
     number: newest.number,
     state: newest.state,
     closedAt: newest.closedAt,

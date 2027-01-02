@@ -22,3 +22,5 @@ export function isOutsidePull(
       paths.length > 0 && !paths.some((named) => files.some((file) => samePath(named, file))),
   );
 }
+
+export const SHA: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{40}$/u);

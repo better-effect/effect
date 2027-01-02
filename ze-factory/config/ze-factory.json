@@ -1,4 +1,20 @@
 {
+  "jobOptions": {
+    "main-care": {
+      "personMerges": [
+        "^AGENTS\\.md$",
+        "^CLAUDE\\.md$",
+        "^ai-sdlc/",
+        "^\\.claude/",
+        "^\\.gemini/",
+        "^ze-factory/jobs/[^/]+/docs/",
+        "^\\.github/(workflows/|settings\\.)",
+        "^apps/website/(?:[^/]+\\.(?:toml|jsonc?|ya?ml)|astro\\.config\\.|deploy/)",
+        "^packages/core/src/internal/.*[Rr]egistr",
+        "(^|/)\\.env(?:$|\\.)"
+      ]
+    }
+  },
   "modelsFile": "ai-sdlc/repository/config/models.md",
   "repositoryFile": "ai-sdlc/repository/config/repository.md",
   "workOrderTask": "ai-sdlc/tasks/work-a-work-order.md",

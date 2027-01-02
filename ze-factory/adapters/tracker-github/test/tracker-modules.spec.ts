@@ -517,6 +517,28 @@ describe('github tracker modules: unit tests generated from this BDD description
     });
   });
 
+  it('[ADTG-36C] endedPullOf gives the base branch of the ended pull, and leaves it out when the answer does not name it (valid, exceptional)', async () => {
+    const row = {
+      number: 42,
+      state: 'MERGED',
+      closedAt: '2026-12-03T10:00:00Z',
+      mergedAt: '2026-12-03T10:00:00Z',
+      headRepository: REPOSITORY,
+      author: 'octo',
+      association: 'OWNER',
+    };
+    const named = scripted([['/pulls?head=', JSON.stringify({ ...row, baseBranch: 'release' })]]);
+    expect(await githubPullRequests(context(named.run)).endedPullOf('issue-7')({})).toMatchObject({
+      kind: 'ok',
+      value: { number: 42, baseBranch: 'release' },
+    });
+    expect(named.seen[0]?.args.join(' ')).toContain('baseBranch: .base.ref');
+    const bare = scripted([['/pulls?head=', JSON.stringify({ ...row, baseBranch: null })]]);
+    const found = await githubPullRequests(context(bare.run)).endedPullOf('issue-7')({});
+    expect(found).toMatchObject({ kind: 'ok', value: { number: 42 } });
+    expect(found).not.toHaveProperty('value.baseBranch');
+  });
+
   it('[ADTG-37] endedPullOf drops a pull whose head repository is another repository or unnamed, answers nothing for an empty list, and fails on a row it cannot read (exceptional)', async () => {
     const foreign = JSON.stringify({
       number: 5,

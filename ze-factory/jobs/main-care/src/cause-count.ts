@@ -158,3 +158,16 @@ export function sharedCausesOf({
   }
   return found.filter(({ pulls }) => pulls.length >= CAUSE_PULLS);
 }
+
+export function judgedKeysOf(
+  { runs, notes }: Pick<RunsInput, 'runs' | 'notes'>,
+  run: MergeGroupRun,
+): readonly NotedKey[] | undefined {
+  const note = notes.get(run.id);
+  if (
+    !note?.outside ||
+    inheritedBy(run, new Map(runs.map((r) => [r.headSha, r])), notes) === undefined
+  )
+    return undefined;
+  return note.keys;
+}
