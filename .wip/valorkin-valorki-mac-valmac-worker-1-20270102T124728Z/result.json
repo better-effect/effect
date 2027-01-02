@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270102T124728Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "Approved, no critical finding. The bug is reproduced at the tests commit (13 of 14 cases fail) and is gone at the head (79 of 79 heal cases pass). A probe with the full TRACE header passes too. Two findings that are not critical go into one follow-up issue.",
+  "verification": "Reproduced: failed runs whose newest note on the issue has only its first line and the wip: line. Expected: the hit has the cause of trace.md. Actual before the fix: an empty cause, or an older one with no word about the lost one. inputs/test-report-r1.md: causes.spec.ts at 94ea996ca1, 13 of 14 fail on assertions, the [regression] case passes. inputs/test-report-r1-2.md: at the head 765b634e03 causes 14, signs 14, hits 22, job 21 and evidence 8 pass, 0 fail. inputs/test-report-r1-3.md: a throwaway case with the full TRACE header of its own run passes at the head. inputs/frozen-diff.md: no frozen path changed. inputs/pr-checks.json: only Verdict and CI are red, and they wait for this verdict. inputs/pr-threads.json and inputs/pr-reviews.json: no thread and no review. I read the whole diff, the heal sources, traceText, wip-end.ts and the code that posts the trace, and compared them with the approved plan.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "one-trace-rule",
+      "title": "refactor(ze-factory): one place decides whether a trace note is on the wip branch",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 5719
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "success",
+      "description": "APPROVED round 1 by claude-opus-5-6"
+    },
+    {
+      "kind": "rerun-verdict"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md"
+    ],
+    "offPath": []
+  }
+}
