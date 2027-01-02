@@ -23,6 +23,7 @@ import {
   valueOp,
 } from '@better-effect/zf-model';
 import type {
+  Answer,
   HoldCause,
   DirectorState,
   HoldRecord,
@@ -32,17 +33,21 @@ import type {
 } from '@better-effect/zf-model';
 import { holdsOf, patchSlot } from '@better-effect/zf-state';
 import {
+  SAMPLE_MODEL,
   SAMPLE_REPOSITORY,
   SAMPLE_SWEEP_LOG,
   SAMPLE_TIME,
   fakeTracker,
   sampleKnowledge,
+  sampleAnswer,
   sampleRun,
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { LoopContext } from '../src/loop-context.ts';
+import { ownProbe } from '../src/hold-inspections.ts';
+import { probeAll } from '../src/hold-scheduling.ts';
 import { launchWork } from '../src/loop-work.ts';
 import type { Steps, StopSignal } from '../src/steps.ts';
 import { tickJobsOf } from '../src/wiring-jobs.ts';
@@ -106,6 +111,7 @@ interface Recovery {
   readonly holds?: readonly HoldRecord[];
   readonly plugins?: readonly JobPlugin[];
   readonly screen?: { readonly status: 'idle' | 'blocked'; readonly text: string };
+  readonly plan?: Parameters<typeof build>[3];
   readonly startsAfterMs?: number | 'never';
 }
 
@@ -132,6 +138,7 @@ function recovery(input: Recovery) {
     { retryStart, tickJobs: (asked) => jobs.tick(asked) },
     sampleState({ slots: [slot], holds }),
     [{ name: SLOT, slot: SLOT, kind: 'claude', status: screen.status, screen: screen.text }],
+    input.plan,
   );
   const world: JobWorld = {
     clock: parts.clock,
@@ -204,7 +211,98 @@ function scheduled(
     await value(step);
     memory.tasks.delete(slot.slot);
   };
-  return { base, memory, queued, tried, launch, runLast };
+  return { base, context, memory, queued, tried, launch, runLast };
+}
+
+const CODE_LINE: Answer['jobs'][number] = {
+  job: 'sweep',
+  harness: 'code',
+  model: 'none',
+  everyMinutes: 7,
+};
+
+async function probeJob(
+  slot: SlotRecord,
+  line: Answer['jobs'][number],
+  jobs: readonly string[] = ['sweep'],
+) {
+  const hold = parkOf('blocked-dialog');
+  const { context, memory } = scheduled(slot, [hold]);
+  const active: LoopContext = {
+    ...context,
+    core: testDeps({
+      terminals: [{ name: SLOT, slot: SLOT, kind: 'claude', status: 'idle', screen: '$ ' }],
+    }).core,
+    plan: { ...context.plan, answer: sampleAnswer({ jobs: [line] }), jobs },
+  };
+  const result = await value(ownProbe(active, memory, hold, SAMPLE_TIME));
+  return { result, slots: context.cell.get().slots };
+}
+
+const PROBED = [...SCREEN_CAUSES, 'harness-left-out', 'harness-no-exit', 'job-passes'] as const;
+const TOLD: readonly string[] = ['slot-unparked', 'hold-lifted', 'hold-probe', 'terminal-left'];
+
+function laterPark(cause: HoldCause): HoldRecord {
+  const since = isoOf(SAMPLE_TIME + MINUTE_MS);
+  return { ...parkOf(cause), since, nextProbeAt: isoOf(SAMPLE_TIME + 30 * MINUTE_MS) };
+}
+
+async function probeMoved(input: {
+  readonly cause: HoldCause;
+  readonly moved: (hold: HoldRecord) => readonly HoldRecord[];
+  readonly screen?: string;
+}) {
+  const hold = parkOf(input.cause);
+  const due = input.cause === 'job-passes' ? [parkOf('tracker-down', 'runner'), hold] : [hold];
+  const { base, context, memory } = scheduled(jobIn('needs-person'), due);
+  const { cell, deps, plan, steps } = context;
+  const move = async (): Promise<void> => {
+    await value(cell.update((state) => ({ ...state, holds: input.moved(hold) })));
+  };
+  const { core } = testDeps({
+    terminals: [
+      { name: SLOT, slot: SLOT, kind: 'claude', status: 'idle', screen: input.screen ?? '$ ' },
+    ],
+  });
+  const active: LoopContext = {
+    ...context,
+    deps: {
+      ...deps,
+      harnesses: deps.harnesses.map((each) => ({
+        ...each,
+        auth: {
+          ...each.auth,
+          loginKind: () => async (given, ctx) => {
+            await move();
+            return each.auth.loginKind()(given, ctx);
+          },
+        },
+      })),
+    },
+    core: {
+      ...core,
+      read: (name) => async (given, ctx) => {
+        await move();
+        return core.read(name)(given, ctx);
+      },
+    },
+    plan: { ...plan, answer: sampleAnswer({ jobs: [CODE_LINE] }), jobs: ['sweep'] },
+    steps: {
+      ...steps,
+      endSession: () => async (given, ctx) => {
+        await move();
+        return done('ended' as const)(given, ctx);
+      },
+      probeHold: () => async (given, ctx) => {
+        await move();
+        return done({ kind: 'passed' } as const)(given, ctx);
+      },
+    },
+  };
+  await value(probeAll(active, memory, due, [], SAMPLE_TIME));
+  const { holds, slots } = cell.get();
+  const told = base.log.events.map(({ event }) => event).filter((event) => TOLD.includes(event));
+  return { holds, slots, told };
 }
 
 describe('job recovery after a lifted hold', () => {
@@ -468,5 +566,121 @@ describe('job recovery after a lifted hold', () => {
     await value(patchSlot(moved.base.cell, SLOT, (record) => ({ ...record, phase: 'running' })));
     await moved.runLast();
     expect(moved.base.cell.get().slots).toStrictEqual([{ ...code, phase: 'running' }]);
+  });
+
+  it('[ADJRS-13] [regression] a parked job that lost its model takes its next pass on code after the probe, for each cause (valid)', async () => {
+    const parks = [...SCREEN_CAUSES, 'harness-left-out', 'harness-no-exit', 'job-passes'] as const;
+    for (const cause of parks) {
+      const bench = recovery({
+        slot: jobIn('needs-person'),
+        holds: [parkOf(cause)],
+        plan: { answer: sampleAnswer({ jobs: [CODE_LINE] }), jobs: ['sweep'] },
+        plugins: [{ name: 'sweep', fallbackMinutes: 7, prepare: () => valueOp(SUMMARY) }],
+      });
+      expect(await bench.driven.until(() => bench.passes().length > 0, 12), cause).toBe(true);
+      const left = bench.parts.log.events
+        .filter(({ event }) => event === 'terminal-left')
+        .map(({ detail }) => detail);
+      expect(
+        { tried: bench.tried(), sent: bench.sent(), left, passes: bench.passes() },
+        cause,
+      ).toStrictEqual({
+        tried: [],
+        sent: [],
+        left: [{ terminal: SLOT }],
+        passes: [{ outcome: 'completed', cause: null, summary: 'closed 3' }],
+      });
+      expect(bench.parts.cell.get().slots[0], cause).toMatchObject({
+        harness: 'code',
+        vendor: 'code',
+        model: 'none',
+        terminal: null,
+      });
+      await stopped(bench.driven);
+    }
+  });
+
+  it('[ADJRS-14] [regression] a job that kept its lease and lost its model is a code job after the probe (valid)', async () => {
+    const run = sampleRun({
+      state: 'job',
+      issue: SAMPLE_SWEEP_LOG,
+      claimRef: LEASE_REF('sweep'),
+      claimCommentId: 5000,
+      leaseUntil: inMinutes(30),
+    });
+    const slot = jobIn('needs-person', { run, terminal: null });
+    const { result, slots } = await probeJob(slot, CODE_LINE);
+    expect(result).toMatchObject({ kind: 'passed' });
+    expect(slots[0]).toMatchObject({
+      harness: 'code',
+      terminal: null,
+      session: { state: 'cleared' },
+      run,
+    });
+  });
+
+  it('[ADJRS-15] [regression] the probe keeps the harness of a busy job, of a run that is no job run, of a retired job and of a job with a model (invalid)', async () => {
+    const model = { ...CODE_LINE, harness: 'claude', model: SAMPLE_MODEL };
+    const rows = [
+      { slot: jobIn('needs-person', { phase: 'running' }), line: CODE_LINE, jobs: ['sweep'] },
+      { slot: jobIn('needs-person', { run: sampleRun() }), line: CODE_LINE, jobs: ['sweep'] },
+      { slot: jobIn('needs-person'), line: CODE_LINE, jobs: [] },
+      { slot: jobIn('needs-person'), line: model, jobs: ['sweep'] },
+    ];
+    for (const { slot, line, jobs } of rows) {
+      const { result, slots } = await probeJob(slot, line, jobs);
+      expect(result).toMatchObject({ kind: 'passed' });
+      const session = { ...slot.session, state: 'not-started', clearedAt: null, startedIn: null };
+      expect(slots).toStrictEqual([{ ...slot, session }]);
+    }
+  });
+
+  it('[ADJRS-16] a hold that replaced the probed one during the wait stays with its slot, for each cause (invalid)', async () => {
+    for (const cause of PROBED) {
+      const next = laterPark(cause === 'harness-no-exit' ? 'blocked-dialog' : 'harness-no-exit');
+      const after = await probeMoved({ cause, moved: () => [next] });
+      expect(after, cause).toStrictEqual({
+        holds: [next],
+        slots: [jobIn('needs-person')],
+        told: [],
+      });
+    }
+  });
+
+  it('[ADJRS-17] a newer hold of the same cause, a lifted hold and an added hold each end the probe with no change (invalid)', async () => {
+    const cause = 'blocked-dialog';
+    const newer = laterPark(cause);
+    const rows: readonly Omit<Parameters<typeof probeMoved>[0], 'cause'>[] = [
+      { moved: () => [newer] },
+      { moved: () => [newer], screen: DIALOG },
+      { moved: () => [] },
+      { moved: (hold) => [hold, laterPark('harness-no-exit')] },
+    ];
+    for (const row of rows) {
+      const after = await probeMoved({ cause, ...row });
+      expect(after).toStrictEqual({
+        holds: row.moved(parkOf(cause)),
+        slots: [jobIn('needs-person')],
+        told: [],
+      });
+    }
+  });
+
+  it('[ADJRS-18] [regression] a hold that only got new evidence or a new time is still the probed hold (valid)', async () => {
+    const nextProbeAt = isoOf(SAMPLE_TIME + 30 * MINUTE_MS);
+    const after = await probeMoved({
+      cause: 'blocked-dialog',
+      moved: (hold) => [{ ...hold, evidence: 'seen again', nextProbeAt }],
+    });
+    expect(after).toMatchObject({ holds: [], slots: [{ harness: 'code', terminal: null }] });
+  });
+
+  it('[ADJRS-19] a job whose other hold still stands keeps its harness when its job-passes hold lets a pass go (invalid)', async () => {
+    const next = laterPark('blocked-dialog');
+    const after = await probeMoved({ cause: 'job-passes', moved: (hold) => [hold, next] });
+    expect(after).toMatchObject({
+      holds: [{ cause: 'job-passes', probing: true }, next],
+      slots: [{ harness: 'claude' }],
+    });
   });
 });
