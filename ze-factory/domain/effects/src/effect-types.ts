@@ -47,6 +47,7 @@ export interface Eligibility {
   readonly independence: Independence | null;
 }
 export interface EffectDeps {
+  readonly classifyFrom?: number | undefined;
   readonly tracker: TrackerPort;
   readonly git: GitPort;
   readonly files: RunFolderPort;

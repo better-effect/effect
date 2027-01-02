@@ -319,3 +319,58 @@ describe('intake take: unit tests generated from this BDD description: Given the
     expect(writes(timed.tracker)).toHaveLength(7);
   });
 });
+
+describe('P3 intake', () => {
+  const edge = (number: number) => ({ number, open: true, labels: [] });
+  const parked = ['priority:P3'];
+  it('only a currently open dependent admits a parked issue, even with misleading board counts', async () => {
+    const snapshots = [
+      issueOf(1, parked),
+      issueOf(2, parked),
+      issueOf(3, parked),
+      issueOf(4, parked),
+      sampleIssue({ number: 5, state: 'closed' }),
+      issueOf(6, ['priority:P2']),
+    ];
+    const { tracker, ports } = rig(snapshots, {
+      blockers: { 3: [edge(99)], 5: [edge(2)], 6: [edge(4)] },
+    });
+    const pool = [1, 2, 3, 4].map((number) => boardIssue(number, parked, { blocking: 1 }));
+    await value(takeIntake(ports, { pool, room: 0 }));
+    expect(writes(tracker)).toEqual([4]);
+  });
+
+  it('ignores a stale P2 label and fails closed on a dependency read failure', async () => {
+    const { tracker, ports } = rig([issueOf(1, parked), issueOf(2, ['priority:P2'])]);
+    tracker.failNext('dependents', 'outage');
+    const pool = [1, 2].map((number) => boardIssue(number, ['priority:P2']));
+    await value(takeIntake(ports, { pool, room: 1 }));
+    expect(writes(tracker)).toEqual([2]);
+  });
+
+  it('keeps parked work out of the model handoff and attempt budget', async () => {
+    const snapshots = [
+      issueOf(1, parked, 'The owner builds it.'),
+      issueOf(2, parked),
+      issueOf(3, parked),
+      issueOf(4, ['priority:P2']),
+    ];
+    const { tracker, ports } = rig(snapshots);
+    const result = await value(takeIntake(ports, { pool: poolOf(snapshots), room: 1 }));
+    expect(writes(tracker)).toEqual([4]);
+    expect(result.deferred).toEqual([]);
+    expect(tracker.calls.some((call) => call.method === 'dependents')).toBe(false);
+  });
+});
+
+it('checks reverse links before deferring a P3 issue to the model', async () => {
+  const snapshots = [issueOf(1, ['priority:P3'], 'The owner builds it.')];
+  const { ports } = rig(snapshots);
+  const result = await value(
+    takeIntake(ports, {
+      pool: [boardIssue(1, ['priority:P3'], { blocking: 1, body: 'The owner builds it.' })],
+      room: 1,
+    }),
+  );
+  expect(result.deferred).toEqual([]);
+});

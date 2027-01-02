@@ -5,6 +5,7 @@ import {
   baseState,
   claimRef,
   priorityOf,
+  parkedP3,
   pullsByIssue,
 } from '@better-effect/tools-pick';
 import type { Board, Pick } from '@better-effect/tools-pick';
@@ -35,6 +36,7 @@ function readyPlansOf(board: Board): ReadonlyMap<string, number> {
   for (const issue of board.issues) {
     const waits =
       !issue.labels.includes('stage:red') ||
+      parkedP3(issue) ||
       issue.blockedBy > 0 ||
       board.claimRefs.has(claimRef('red', issue.number)) ||
       issue.labels.some((label) => NOT_COUNTED.includes(label));
@@ -56,7 +58,9 @@ export function flowLoadOf(board: Board, returnedPlans: ReadonlySet<number> = ne
     redClaims: new Set(claimed.map((issue) => issue.number)),
     approvedPlans: red.filter(
       (issue) =>
-        !claimed.includes(issue) && !issue.labels.some((label) => NOT_COUNTED.includes(label)),
+        !parkedP3(issue) &&
+        !claimed.includes(issue) &&
+        !issue.labels.some((label) => NOT_COUNTED.includes(label)),
     ).length,
     readyPlans: readyPlansOf(board),
     returnedPlans,

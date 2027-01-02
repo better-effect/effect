@@ -8,7 +8,7 @@ import type { Shared } from './candidate-walk.ts';
 import { flowChainOf } from './flow-chain.ts';
 import type { ChainRoot } from './flow-chain.ts';
 
-export const OWNER_REPEAT_MS = 3_600_000;
+export const OWNER_REPEAT_MS = HOUR_MS;
 
 export interface OwnerWait {
   readonly issue: number;

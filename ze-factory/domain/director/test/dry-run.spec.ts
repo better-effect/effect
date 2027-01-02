@@ -78,11 +78,11 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     expect(text).toContain('mbp-worker-2 has nothing to take');
   });
 
-  it('[ADDR-21] with flow.startedFirst a stopped P3 plan is named before a fresh P1 plan, and without the key after it (valid, invalid)', async () => {
+  it('[ADDR-21] with flow.startedFirst a stopped P2 plan is named before a fresh P1 plan, and without the key after it (valid, invalid)', async () => {
     const rig = candidateRig({
       issues: [
         redIssue(7, ['stage:plan', 'priority:P1']),
-        redIssue(8, ['stage:plan', 'priority:P3']),
+        redIssue(8, ['stage:plan', 'priority:P2']),
       ],
       numbers: [7, 8],
       comments: { 8: [comment(1, '2026-12-17T09:00:00Z', 'RELEASED stage=plan reason=stopped')] },

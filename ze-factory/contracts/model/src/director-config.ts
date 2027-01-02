@@ -287,6 +287,7 @@ export function holdPolicyOf(
 
 export interface DirectorConfig extends RunnerTuning {
   readonly modelsFile: string;
+  readonly labelsFile?: string;
   readonly repositoryFile: string;
   readonly workOrderTask: string;
   readonly telemetryCheck: Command;

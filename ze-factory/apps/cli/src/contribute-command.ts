@@ -9,7 +9,7 @@ import { TOOLS } from './tool-names.ts';
 import type { Tool } from './tool-names.ts';
 
 interface Command {
-  readonly mode: 'start' | 'doctor' | 'install' | 'update';
+  readonly mode: 'labels' | 'sync-labels' | 'start' | 'doctor' | 'install' | 'update';
   readonly targets: readonly Tool[];
   readonly flags: Flags;
 }
@@ -20,7 +20,12 @@ function refuse(message: string): OpResult<never, UsageError> {
 
 export function parseCommand(args: readonly string[]): OpResult<Command, UsageError> {
   const commands = args.filter(
-    (word) => word === '--doctor' || word === '--install' || word === '--update',
+    (word) =>
+      word === '--labels' ||
+      word === '--sync-labels' ||
+      word === '--doctor' ||
+      word === '--install' ||
+      word === '--update',
   );
   const mode = commands[0];
   if (mode === undefined) {
@@ -32,6 +37,8 @@ export function parseCommand(args: readonly string[]): OpResult<Command, UsageEr
 }
 
 const MODES = Object.freeze({
+  '--labels': 'labels',
+  '--sync-labels': 'sync-labels',
   '--install': 'install',
   '--doctor': 'doctor',
   '--update': 'update',
@@ -48,6 +55,8 @@ function maintenance(
       strict: true,
       options: {
         config: { type: 'string' },
+        labels: { type: 'boolean' },
+        'sync-labels': { type: 'boolean' },
         doctor: { type: 'boolean' },
         install: { type: 'boolean' },
         update: { type: 'boolean' },
@@ -59,7 +68,8 @@ function maintenance(
   const list = positionals[0];
   if (
     positionals.length > 1 ||
-    (list !== undefined && (mode === '--doctor' || args[args.indexOf(mode) + 1] !== list))
+    (list !== undefined &&
+      ((mode !== '--install' && mode !== '--update') || args[args.indexOf(mode) + 1] !== list))
   ) {
     return refuse('only --install and --update accept one comma-separated tool list');
   }

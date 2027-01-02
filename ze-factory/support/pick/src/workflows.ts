@@ -1,3 +1,10 @@
+export function parkedP3(issue: {
+  readonly labels: readonly string[];
+  readonly blocking: number;
+}): boolean {
+  return issue.labels.includes('priority:P3') && !(issue.blocking > 0);
+}
+
 export const DELIVERY = Object.freeze([
   'plan',
   'plan-review',

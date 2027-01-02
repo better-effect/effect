@@ -30,6 +30,7 @@ export interface IssueTrackerPort {
   issue: (n: number) => Op<IssueSnapshot, TrackerError>;
   comments: (n: number, since?: string) => Op<readonly TrackerComment[], TrackerError>;
   newestQuestion: (queue: number) => Op<number, TrackerError>;
+  dependents: (n: number) => Op<readonly Blocker[], TrackerError>;
   dependencies: (n: number) => Op<readonly Blocker[], TrackerError>;
   bodyHistory: (n: number) => Op<BodyHistory, TrackerError>;
   postComment: (

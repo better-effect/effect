@@ -1,7 +1,13 @@
 import { all, timeout } from '@better-effect/core';
 import { op, settle, panic, causeOf } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { issueOfPull, PERSON_BUILT_LABEL, SKIPPED_KINDS } from '@better-effect/tools-pick';
+import { staysParked } from './parking.ts';
+import {
+  parkedP3,
+  issueOfPull,
+  PERSON_BUILT_LABEL,
+  SKIPPED_KINDS,
+} from '@better-effect/tools-pick';
 import type { Board } from '@better-effect/tools-pick';
 import { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
 import { isUnsent } from '@better-effect/zf-model';
@@ -26,6 +32,7 @@ export const UNSTAGED_EXCLUDED_LABELS: readonly string[] = Object.freeze([
   PERSON_BUILT_LABEL,
   'release',
   WAIT_LABEL,
+  'wait:batch',
   'blocked',
 ]);
 function missing(labels: readonly string[]): boolean {
@@ -86,7 +93,7 @@ function restore(
       !missing(fresh.value.labels) ||
       fresh.value.body !== s.issue.body ||
       fresh.value.labels.join() !== s.issue.labels.join();
-    if (changed()) return undefined;
+    if (changed() || (await ctx.use(staysParked(ports.tracker, fresh.value)))) return undefined;
     const label = `${STAGE_PREFIX}${stage}`;
     const wrote = await ctx.use(
       tried(limitedOnce(ports), () => ports.tracker.addLabel(issue, label), false),
@@ -144,7 +151,7 @@ function pendingRead(
 
 function candidatesOf(ports: CandidatePorts, board: Board): readonly Candidate[] {
   const seen = ports.memory.issueStageChecks;
-  const pending = board.issues.filter((i) => missing(i.labels));
+  const pending = board.issues.filter((i) => !parkedP3(i) && missing(i.labels));
   const current = new Set(pending.map((i) => i.number));
   seen.forEach((_, n) => {
     if (!current.has(n)) seen.delete(n);

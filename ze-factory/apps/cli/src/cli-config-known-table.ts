@@ -82,6 +82,7 @@ export function knownKeys(): KeyTable {
       },
     },
     modelsFile: 'value',
+    labelsFile: 'value',
     repositoryFile: 'value',
     workOrderTask: 'value',
     telemetryCheck: 'value',

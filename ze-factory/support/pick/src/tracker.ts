@@ -44,16 +44,6 @@ import {
   toPull,
 } from './tracker-rows.ts';
 
-export {
-  COMMENT_FIELDS,
-  DEFAULT_REPOSITORY,
-  ISSUE_FIELDS,
-  PULL_FIELDS,
-  toPull,
-} from './tracker-rows.ts';
-export { GH_RATE_LIMIT_DELAY, GH_RATE_LIMIT_RETRIES, ghCallWithRetry } from './gh-retry.ts';
-export { withSignals } from './pull-signals.ts';
-
 function withHeads(
   repository: string,
   pulls: readonly PullRequest[],
@@ -277,6 +267,24 @@ export function trackerDetails(
   const noComments = op('no-comments')(async () => Promise.resolve<readonly Comment[]>([]));
   return {
     knownBlockers,
+    blocksOpen: (issue) =>
+      orValue(
+        map(
+          rowsOf(
+            read(
+              cache,
+              `${repository}/dependents-${String(issue)}`,
+              0,
+              `repos/${repository}/issues/${String(issue)}/dependencies/blocking?${PAGE}`,
+              BLOCKER_FIELDS,
+              access,
+              true,
+            ),
+          ),
+          (found) => found.some((row) => toBlocker(row).open),
+        ),
+        false,
+      ),
     ...(options.confirmBlockers === true ? { confirmBlockers } : {}),
     blockers: (issue) => map(orValue(blockersOf(issue), []), (found) => found.map(current)),
     comments: (issue, pull, fresh = false) =>

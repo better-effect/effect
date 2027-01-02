@@ -26,6 +26,7 @@ export {
   stageKeysOf,
 } from './stage-rebuild.ts';
 export type { StageDrift } from './stage-rebuild.ts';
+export { staysParked } from './parking.ts';
 export { PERSON_BUILT, UNSTAGED_EXCLUDED_LABELS } from './restore-stage.ts';
 export { STAGE_EVENT_KEYS } from './stage-history.ts';
 export { refIsIn, repairDependencyGap } from './claim-io.ts';

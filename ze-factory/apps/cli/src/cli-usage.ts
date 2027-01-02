@@ -12,6 +12,8 @@ export const USAGE: string = Object.freeze(
     '  Omit tools for the full inventory or list names separated by commas, e.g. hc,codex.',
     `  Tools: ${TOOLS.join(', ')}`,
     '',
+    '  --labels                      report repository label drift and exit nonzero on differences',
+    '  --sync-labels                 create and update catalog labels, preserve unknown labels',
     '  --setup                      ask again which harnesses, models and workers to run',
     '  --dry-run                    run the checks and the pick; write nothing and start no session',
     '  --once                       stop after one run for each slot',

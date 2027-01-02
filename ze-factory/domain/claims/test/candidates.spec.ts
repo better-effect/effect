@@ -613,7 +613,9 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       `failed 2 runs in 2 hours, pickable again at ${isoOf(SAMPLE_TIME + 3_600_000)}`,
     ]);
   });
+});
 
+describe('candidate recovery and fresh eligibility', () => {
   it('[ADCA-15I] a stage label that moved frees the item at once: the same stage keeps the skip, another stage claims, and a record with no stage follows the window (valid)', async () => {
     const record = (patch: Partial<Cooldown>): Cooldown => ({
       issue: 7,
@@ -1168,4 +1170,33 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       why: 'stage moved',
     });
   });
+});
+
+it('rechecks P3 blocking at claim time even when the board reports a dependent', async () => {
+  const parked = redIssue(7, ['stage:red', 'priority:P3']);
+  const input: CheckInput = {
+    line: line({ priority: 'priority:P3' }),
+    snapshot: sampleSnapshot({ issue: parked }),
+    worker: { agentId: SAMPLE_AGENT, model: SAMPLE_MODEL, vendor: 'claude' },
+    slotRunID: undefined,
+    policy: sampleVendorPolicy(),
+    deferral: undefined,
+    blocking: 1,
+    now: SAMPLE_TIME,
+    leaseMs: 1_800_000,
+    repository: SAMPLE_REPOSITORY,
+  };
+  const r = candidateRig({
+    issues: [parked, redIssue(8)],
+    blockers: { 8: [{ number: 7, labels: [], open: true }] },
+  });
+  const check = async () => {
+    const result = await checkLine(r.ports, input)({});
+    return result.kind === 'ok' ? result.value.kind : panic(result);
+  };
+  r.tracker.failNext('dependents', 'outage');
+  expect(await check()).toBe('skip');
+  expect(await check()).toBe('pass');
+  await r.tracker.closeIssue(8, 'completed')({});
+  expect(await check()).toBe('skip');
 });

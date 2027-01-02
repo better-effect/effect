@@ -5,7 +5,7 @@ import type { VendorRule } from './vendors.ts';
 import type { GhFailure } from './gh-support.ts';
 import { heldByPerson } from './person-built.ts';
 
-import { DELIVERY, STAGES, WORKFLOWS, workflowOf, TRACKING_LABELS } from './workflows.ts';
+import { parkedP3, DELIVERY, STAGES, WORKFLOWS, workflowOf, TRACKING_LABELS } from './workflows.ts';
 export const WORK_STATES: readonly string[] = DELIVERY;
 export const REVIEW_STATES: readonly string[] = Object.freeze(
   DELIVERY.filter((s) => STAGES[s]?.review === true),
@@ -117,6 +117,7 @@ export interface Board {
 }
 
 interface BlockerReads {
+  readonly blocksOpen?: (issue: number) => Op<boolean>;
   readonly blockers: (issue: number) => Op<readonly Blocker[]>;
   readonly confirmBlockers?: (issue: number) => Op<readonly Blocker[] | undefined>;
 }
@@ -318,13 +319,20 @@ function profileExclusion(
   }
   return decisionExclusion(issue, state, worker);
 }
+function waitingReason(issue: Issue): string | undefined {
+  if (issue.labels.includes(WAIT_LABEL)) return 'Waiting for owner';
+  if (issue.labels.includes('wait:batch')) return 'Waiting for batch';
+  if (parkedP3(issue)) return 'Parked P3';
+  return undefined;
+}
 export function exclusion(
   issue: Issue,
   state: string,
   worker: Worker | undefined,
 ): string | undefined {
   if (worker !== undefined && !takesState(worker, state)) return 'Stage outside worker profile';
-  if (issue.labels.includes(WAIT_LABEL)) return 'Waiting for owner';
+  const wait = waitingReason(issue);
+  if (wait !== undefined) return wait;
   if (issue.labels.some((name) => SKIPPED_KINDS.includes(name)))
     return 'Tracking, epic or process polish';
   if (heldByPerson(issue.labels, AUTHOR_STATES.includes(state))) return 'A person builds it';
@@ -338,7 +346,7 @@ export function exclusion(
 
 function counts(issue: Issue): boolean {
   return (
-    !issue.labels.includes(WAIT_LABEL) && !issue.labels.some((name) => SKIPPED_KINDS.includes(name))
+    waitingReason(issue) === undefined && !issue.labels.some((name) => SKIPPED_KINDS.includes(name))
   );
 }
 

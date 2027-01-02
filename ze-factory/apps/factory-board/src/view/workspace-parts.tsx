@@ -1,7 +1,8 @@
-import { WORKFLOWS } from '@better-effect/tools-pick/workflows';
+import { FLOWS, WORKFLOWS } from '@better-effect/tools-pick/workflows';
+import type { Flow } from '@better-effect/tools-pick/workflows';
 import type { ReactNode } from 'react';
-import { FLOWS, priorityOf } from '../model/workflow.ts';
-import type { Flow, Workspace, WorkRow } from '../model/workflow.ts';
+import { priorityOf } from '../model/workflow.ts';
+import type { Workspace, WorkRow } from '../model/workflow.ts';
 import { journeyLink, issueLink } from './runners.tsx';
 import { link, list, sinceAt, table } from './ui.tsx';
 

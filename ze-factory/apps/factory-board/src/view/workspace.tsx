@@ -1,7 +1,8 @@
+import { FLOWS } from '@better-effect/tools-pick/workflows';
 import type { ReactNode } from 'react';
 import { ruleTodo } from '../model/rules.ts';
 import type { FactoryBoardState } from '../model/types.ts';
-import { FLOWS, pressureOf, workRows } from '../model/workflow.ts';
+import { pressureOf, workRows } from '../model/workflow.ts';
 import type { Workspace, WorkRow } from '../model/workflow.ts';
 import { levelBadge } from './diagnostics.tsx';
 import type { BoardView } from './route.ts';

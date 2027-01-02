@@ -1,7 +1,8 @@
-import { WORKFLOWS, workflowCheck } from '@better-effect/tools-pick/workflows';
+import { FLOWS, KINDS, workflowCheck, WORKFLOWS } from '@better-effect/tools-pick/workflows';
+import type { Flow, WorkKind } from '@better-effect/tools-pick/workflows';
 import type { ReactNode } from 'react';
-import { FLOWS, KINDS, matchesKind, pressureOf, priorityOf } from '../model/workflow.ts';
-import type { Flow, WorkKind, Workspace, WorkRow } from '../model/workflow.ts';
+import { matchesKind, pressureOf, priorityOf } from '../model/workflow.ts';
+import type { Workspace, WorkRow } from '../model/workflow.ts';
 import { Sequence } from './canvas.tsx';
 import type { Point } from './canvas.tsx';
 import { detailLevels, detailOf } from './detail.ts';

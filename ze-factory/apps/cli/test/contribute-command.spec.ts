@@ -3,7 +3,7 @@ import { parseCommand } from '../src/contribute-command.ts';
 
 describe('contribute command: Given machine options, When parsing, Then setup and supervisor commands cannot mix', () => {
   it('keeps configuration and distinguishes an omitted target from explicit tools', () => {
-    for (const mode of ['doctor', 'install', 'update']) {
+    for (const mode of ['doctor', 'install', 'update', 'labels', 'sync-labels']) {
       expect(parseCommand(['--config', 'config.json', `--${mode}`])).toMatchObject({
         kind: 'ok',
         value: { mode, targets: [], flags: { config: 'config.json' } },
@@ -21,6 +21,9 @@ describe('contribute command: Given machine options, When parsing, Then setup an
 
   it('rejects invalid requests before any probe or installation', () => {
     for (const args of [
+      ['--labels', '--sync-labels'],
+      ['--sync-labels', 'extra'],
+      ['--sync-labels', '--dry-run'],
       ['--install', 'all'],
       ['--update', 'hc,hc'],
       ['--install', 'hc,'],

@@ -4,7 +4,8 @@ import type { Op } from '@better-effect/kernel';
 import type { Cache } from '../src/cache.ts';
 import { NO_TRUSTED_LOGINS, PickError } from '../src/index.ts';
 import type { Board, Issue } from '../src/index.ts';
-import { loadBoard, toPull, trackerDetails } from '../src/tracker.ts';
+import { toPull } from '../src/tracker-rows.ts';
+import { loadBoard, trackerDetails } from '../src/tracker.ts';
 import { valueOf } from './support/results.ts';
 
 function resolved<A>(value: A): Op<A> {

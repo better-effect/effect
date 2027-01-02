@@ -224,7 +224,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
   6. The fresh lines.
 - Two lines that are equal in this order keep the order of the pick keys: priority, stage, blocking, age.
 - A slot that can take no started line takes a fresh one in the same pick. So no slot stays idle because of this key.
-- The order is made before the list is cut into pages. So a returned P3 plan behind hundreds of fresh P1 plans is on the first page.
+- The order is made before the list is cut into pages. So a returned P3 plan that blocks open work can be on the first page ahead of hundreds of fresh P1 plans. Other P3 issues stay parked. The board count excludes them before the page cut. A fresh reverse dependency read confirms a positive count before a claim or a stage restoration.
 - The board holds the count of the comments of each issue. A plan with no comment is fresh and costs no read. The comments of each other plan, red and green are read once and kept until the issue changes, `claimWalk.warmWidth` at a time. A plan counts as fresh when its comments cannot be read, or when the kept board row has no count yet. The next full read of the board, at most an hour later, gives the count.
 - Only the marker of a trusted author counts.
 - The ahead pass and the dry run use the same order. The pick tool on the command line does not.

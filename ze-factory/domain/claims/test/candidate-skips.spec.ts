@@ -115,6 +115,11 @@ describe('candidate skips: unit tests generated from this BDD description: Given
         'waits for the owner',
       ],
       [
+        await checked({ snapshot: withIssue(['stage:red', 'wait:batch']) }),
+        'not-pickable',
+        'Waiting for batch',
+      ],
+      [
         await checked({ snapshot: withIssue(['stage:red'], { issueComments: [live] }) }),
         'live-claim',
         `live claim of ${OTHER_AGENT} in red`,

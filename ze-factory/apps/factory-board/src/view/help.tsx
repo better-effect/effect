@@ -189,7 +189,7 @@ const terms: readonly (readonly [string, string])[] = Object.freeze([
   ] as const),
   Object.freeze([
     'Priority',
-    'Hotfix is the most urgent, followed by P0 through P3. A missing priority counts as P2. The picker also checks how close work is to finishing.',
+    'Hotfix is the most urgent, followed by P0 through P3. P3 stays parked unless another open issue depends on it. A missing priority counts as P2. The picker also checks how close work is to finishing.',
   ] as const),
   Object.freeze([
     'Red and Green',

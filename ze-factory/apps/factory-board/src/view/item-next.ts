@@ -1,4 +1,4 @@
-import { workflow } from '../model/workflow.ts';
+import { workflow } from '@better-effect/tools-pick/workflows';
 import type { RecordItem } from '../model/history.ts';
 
 export interface NextInput {
@@ -33,6 +33,8 @@ function settledText({ entry }: NextInput): string | undefined {
 function holderText({ issue, claim }: NextInput): string | undefined {
   if (issue?.labels.includes('wait:owner') === true)
     return 'A person needs to answer the latest question on the issue.';
+  if (issue?.labels.includes('wait:batch') === true)
+    return 'Follow the batch issue. Individual work resumes if the batch releases this issue.';
   return claim === undefined || claim === ''
     ? undefined
     : `${claim} has the reservation. Watch for a handoff or a release.`;

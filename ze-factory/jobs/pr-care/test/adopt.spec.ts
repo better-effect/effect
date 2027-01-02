@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import { cancellation } from '@better-effect/kernel/internal';
-import { SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { fakeGit, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { prCareJob } from '../src/job.ts';
 import {
   WRITTEN,
@@ -42,6 +42,37 @@ const RULED = [
 ].join('\n');
 
 describe('the adoption of an issue: unit tests generated from this BDD description: Given a PR whose open issue has no stage, When a pass runs, Then the job takes it into plan only when nothing on the issue is left to read, and else leaves it to a person and lists it', () => {
+  it('adopts only catalog-valid new work and preserves the pre-rollout path', async () => {
+    const labels = ['type:fix', 'from:person', 'scope:one', 'priority:P2'];
+    const catalog = labels
+      .map(
+        (name) =>
+          `| ${name} | triage | 123abc | Test | ${name.startsWith('scope:') ? 'one/' : '-'} |`,
+      )
+      .join('\n');
+    const r = rig({
+      pulls: [pullFor(7), pullFor(8), pullFor(9)],
+      issues: [
+        bare(7, { labels }),
+        bare(8, { labels: ['priority:P2'] }),
+        bare(9, { fresh: { createdAt: '2019-01-01T00:00:00Z' } }),
+      ],
+    });
+    const setup = {
+      ...r.ports.setup,
+      config: {
+        ...r.ports.setup.config,
+        labelsFile: 'labels.md',
+        jobOptions: { triage: { classifyFrom: '2020-01-01T00:00:00Z' } },
+      },
+    };
+    const source = fakeGit({ files: { 'origin/main:labels.md': catalog } });
+    await passOf({
+      ...r,
+      ports: { ...r.ports, setup, git: { ...r.git, showFile: source.showFile } },
+    });
+    expect(adopted(r)).toStrictEqual([7, 9]);
+  });
   it('[PCL-07] an issue with no stage, no comment and no such word gets the marker and then the label, once (valid)', async () => {
     const r = one();
     const plan = await passOf(r);
@@ -276,5 +307,37 @@ describe('the adoption of an issue: unit tests generated from this BDD descripti
       await passOf(r);
       expect(adopted(r)).toStrictEqual([7]);
     }
+  });
+});
+
+describe('P3 adoption', () => {
+  const parked = { labels: ['priority:P3'] };
+  function withDependent(closed: boolean): Rig {
+    return rig({
+      pulls: [pullFor(7)],
+      issues: [bare(7, parked), bare(8, { closed })],
+      blockers: { 8: [{ number: 7, labels: parked.labels, open: true }] },
+    });
+  }
+  it('leaves a newly parked issue untouched, even when the board priority was P2', async () => {
+    const r = one({ labels: ['priority:P2'], fresh: parked });
+    await passOf(r);
+    expect(writesOf(r)).toEqual([]);
+  });
+  it('keeps the issue parked if only closed issues depend on it', async () => {
+    const r = withDependent(true);
+    await passOf(r);
+    expect(writesOf(r)).toEqual([]);
+  });
+  it('makes no writes on a failed reverse read and adopts when the dependent is confirmed open', async () => {
+    const r = withDependent(false);
+    r.tracker.failNext('dependents', 'outage');
+    await passOf(r);
+    expect(writesOf(r)).toEqual([]);
+    await passOf(r);
+    expect(writesOf(r)).toEqual([
+      { method: 'postComment', args: marker(7) },
+      { method: 'addLabel', args: [7, 'stage:plan'] },
+    ]);
   });
 });

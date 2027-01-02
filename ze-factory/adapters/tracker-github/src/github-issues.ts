@@ -277,6 +277,14 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         ],
         toBodyHistory,
       ),
+    dependents: (n) =>
+      pagedRows(
+        'dependents',
+        `${api}/issues/${String(n)}/dependencies/blocking?per_page=${String(COMMENT_PAGE)}`,
+        (lines) => decodeAll(lines, toBlocker),
+        '.[] | {number, state, labels: [.labels[].name]}',
+        COMMENT_PAGE,
+      ),
     dependencies: (n) =>
       pagedRows(
         'dependencies',

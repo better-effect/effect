@@ -24,6 +24,7 @@ export type OrderConfig = Pick<
   PrepareContext,
   | 'roomPrepareStages'
   | 'frozenPaths'
+  | 'labelsFile'
   | 'planBase'
   | 'orderSpeed'
   | 'sessionCheckCommand'
@@ -42,6 +43,7 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
   return {
     roomPrepareStages: config.roomPrepareStages,
     frozenPaths: config.frozenPaths,
+    labelsFile: config.labelsFile,
     planBase: config.planBase,
     ...(config.faults?.mergeMainInRun === true ? { mergeInRun: true } : {}),
     ...(config.decide.numberQuestions === true ? { numberQuestions: true } : {}),

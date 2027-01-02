@@ -9,7 +9,8 @@ const renderTabs = rendered(renderTabsNode);
 const limitAdvice = rendered(limitAdviceNode);
 const renderRunners = rendered(renderRunnersNode);
 const renderRuns = rendered(renderRunsNode);
-import { pressureOf, workRows, workflow } from '../src/model/workflow.ts';
+import { workflow } from '@better-effect/tools-pick/workflows';
+import { pressureOf, workRows } from '../src/model/workflow.ts';
 import { describe, expect, it } from '@rstest/core';
 import { pullViewOf, runViewOf } from '../src/index.ts';
 import type {
@@ -756,6 +757,16 @@ describe('workspace', () => {
         workflow,
       ),
     ).toEqual(['Process', 'System change', 'Decision', 'Delivery', 'Tracking', 'Unclassified']);
+  });
+  it('keeps a held member visible with the reason it cannot run', () => {
+    const issues = [issue(1, 'stage:red', 'wait:batch')];
+    const rows = workRows({ ...STATE, pulls: [] }, { ...catalog, issues });
+    expect(rows[0]?.reasons).toContain('Waiting for batch');
+  });
+  it('shows P3 as parked unless it is blocking open work', () => {
+    const issues = [issue(1, 'priority:P3'), { ...issue(2, 'priority:P3'), blocking: 1 }];
+    const rows = workRows({ ...STATE, pulls: [] }, { ...catalog, issues });
+    expect(rows.map((row) => row.reasons)).toEqual([['Parked P3'], []]);
   });
   it('distinguishes author work from reviews waiting on dependencies', () => {
     const issues = ['plan', 'red', 'green', 'plan-review', 'code-review'].map((stage, i) => ({

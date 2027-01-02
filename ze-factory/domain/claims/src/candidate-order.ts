@@ -1,4 +1,4 @@
-import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
+import { OWN_HINT, URGENT_PRIORITIES, parkedP3 } from '@better-effect/tools-pick';
 import type { Board, HeldLimits, Pick } from '@better-effect/tools-pick';
 import { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
@@ -11,6 +11,7 @@ import { slotHeld } from './candidate-holds.ts';
 
 export const NOT_COUNTED: readonly string[] = Object.freeze([
   WAIT_LABEL,
+  'wait:batch',
   'epic',
   'kind:tracking',
   'kind:process-polish',
@@ -58,7 +59,7 @@ export function heldLimitsOf(wip: Wip): HeldLimits {
 
 function countIn(board: Board, stages: readonly string[]): number {
   return board.issues.filter((issue) => {
-    if (issue.labels.some((label) => NOT_COUNTED.includes(label))) return false;
+    if (parkedP3(issue) || issue.labels.some((label) => NOT_COUNTED.includes(label))) return false;
     return stages.some((stage) => issue.labels.includes(`${STAGE_PREFIX}${stage}`));
   }).length;
 }

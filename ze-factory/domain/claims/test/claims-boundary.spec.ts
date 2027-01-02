@@ -31,6 +31,7 @@ const PURE_VALUES: readonly string[] = [
   'isModelDecision',
   'issueOfPull',
   'mayDecide',
+  'parkedP3',
   'priorityOf',
   'pullsByIssue',
   'startedOrder',

@@ -72,6 +72,8 @@ describe('pickable in a stage: unit tests generated from this BDD description: G
   it('[PKP-02] a wait:owner issue, an epic, a tracking page, a polish issue and an issue with two stage labels are not counted (invalid)', async () => {
     const board = boardOf([
       issue(1, ['stage:plan', 'wait:owner']),
+      { ...issue(7, ['stage:plan', 'priority:P3', 'wait:batch']), blocking: 1 },
+      issue(8, ['stage:plan', 'wait:batch']),
       issue(2, ['stage:plan', 'epic']),
       issue(3, ['stage:plan', 'kind:tracking']),
       issue(4, ['stage:plan', 'kind:process-polish']),

@@ -1,6 +1,7 @@
+import type { Flow } from '@better-effect/tools-pick/workflows';
 import { REQUIRED_INPUTS } from '@better-effect/zf-process-rules';
 import type { ReactNode } from 'react';
-import type { Flow, Workspace } from '../model/workflow.ts';
+import type { Workspace } from '../model/workflow.ts';
 import { forks } from './stages.tsx';
 import { list } from './ui.tsx';
 import { countText, FLOW_TEXT, pathOf } from './workspace-parts.tsx';

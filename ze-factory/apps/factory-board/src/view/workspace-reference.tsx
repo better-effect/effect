@@ -1,5 +1,5 @@
+import type { Flow } from '@better-effect/tools-pick/workflows';
 import { useState } from 'react';
-import type { Flow } from '../model/workflow.ts';
 import { Sequence } from './canvas.tsx';
 import { itemCount, pathOf } from './workspace-parts.tsx';
 

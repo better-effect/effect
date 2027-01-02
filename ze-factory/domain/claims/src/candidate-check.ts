@@ -1,3 +1,4 @@
+import { staysParked } from './parking.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -99,6 +100,8 @@ function kindCheck(input: CheckInput): Early {
   if (labels.includes(POLISH_LABEL)) {
     return { kind: 'skip', code: 'process-polish', why: 'process-polish issue' };
   }
+  if (labels.includes('wait:batch'))
+    return { kind: 'skip', code: 'not-pickable', why: 'Waiting for batch' };
   return labels.includes(WAIT_LABEL)
     ? { kind: 'skip', code: 'wait-owner', why: 'waits for the owner' }
     : undefined;
@@ -331,6 +334,8 @@ export function checkLine(ports: ClaimPorts, input: CheckInput): Op<LineCheck> {
     if (state === undefined) return { kind: 'skip', code: 'unknown', why: 'unknown state' };
     const early = earlyOf(input, markers, state);
     if (early !== undefined) return early;
+    if (await ctx.use(staysParked(ports.tracker, input.snapshot.issue)))
+      return { kind: 'skip', code: 'not-pickable', why: 'Parked P3' };
     const repaired = await ctx.use(
       repairDependencyGap(
         ports,
