@@ -2,7 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { RUN_FILES, endedText, holdPolicyOf, isoOf } from '@better-effect/zf-model';
 import type { HoldScope, StateError } from '@better-effect/zf-model';
-import { holdsOf, parkSlot, patchSlot } from '@better-effect/zf-state';
+import { holdsOf, parkSlot, patchSlot, slotOf } from '@better-effect/zf-state';
 import { holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { dropBeat } from './loop-memory.ts';
@@ -30,7 +30,7 @@ function abandonRun(
   problem: string,
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('slot-abandon')(async (task) => {
-    const run = context.cell.get().slots.find((slot) => slot.slot === key)?.run;
+    const run = slotOf(context.cell.get(), key)?.run;
     if (run === null || run === undefined) return;
     await task.use(
       patchSlot(context.cell, key, (record) => ({ ...record, run: null, phase: 'free' })),
@@ -93,7 +93,7 @@ export function contain(
   context: LoopContext,
 ): Op<void> {
   return op('slot-contain')(async (task) => {
-    const run = context.cell.get().slots.find((slot) => slot.slot === key)?.run;
+    const run = slotOf(context.cell.get(), key)?.run;
     const runID = run?.runId ?? key;
     const detail = { defect: problem };
     context.deps.log.event({ slot: key, runId: runID, event: 'slot-defect', detail });
