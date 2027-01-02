@@ -31,6 +31,8 @@ const EXTRA = 5;
 
 const PAIR = 'messageId -> messageID';
 
+const GENERATED_LINE = 'etc/*.api.md linguist-generated=true\n';
+
 const CREDITED = /Rename-only credit applied: [1-9]/u;
 
 interface Renamed {
@@ -268,5 +270,116 @@ describe('[pr-size] rename-only commits', () => {
     const outcome = run(repo);
     expectPass(outcome, SMALL);
     expect(outcome.output).not.toContain('Rename-only');
+  });
+
+  it('[PS-44] a rename commit with its regenerated report and a new changeset keeps the credit and counts the changeset', () => {
+    const repo = repository({
+      '.gitattributes': GENERATED_LINE,
+      'etc/a.api.md': usage(SMALL, 'messageId'),
+      'src/a.ts': usage(RENAMED, 'messageId'),
+    });
+    const sha = renameCommit(
+      repo,
+      {
+        '.changeset/rename.md': lines(EXTRA, 'note'),
+        'etc/a.api.md': lines(SMALL, 'report'),
+        'src/a.ts': usage(RENAMED, 'messageID'),
+      },
+      [PAIR],
+    );
+    const outcome = run(repo);
+    expectPass(outcome, EXTRA);
+    expect(outcome.output).toContain(verified(sha, RENAMED, 1));
+    expect(outcome.output).not.toContain(NO_RENAME_CLAIM);
+  });
+
+  it('[PS-45] a generated page that the rename moves to a new path does not refuse the commit', () => {
+    const repo = repository({
+      '.gitattributes': GENERATED_LINE,
+      'etc/old.api.md': lines(SMALL, 'report'),
+      'src/a.ts': usage(SMALL, 'messageId'),
+    });
+    git(repo, 'mv', 'etc/old.api.md', 'etc/new.api.md');
+    renameCommit(repo, { 'src/a.ts': usage(SMALL, 'messageID') }, [PAIR]);
+    const outcome = run(repo);
+    expectPass(outcome, 0);
+    expect(outcome.output).toContain(applied(SMALL));
+  });
+
+  it('[PS-46] [regression] a hand-written file that moves to a generated path still refuses the commit', () => {
+    const repo = repository({
+      '.gitattributes': GENERATED_LINE,
+      'etc/a.api.md': lines(SMALL, 'report'),
+      'src/a.ts': usage(SMALL, 'messageId'),
+      'src/b.ts': lines(EXTRA, 'kept'),
+    });
+    git(repo, 'mv', 'src/b.ts', 'etc/b.api.md');
+    const sha = renameCommit(repo, { 'src/a.ts': usage(SMALL, 'messageID') }, [PAIR]);
+    const outcome = run(repo);
+    expect(refusalOf(outcome, sha)).toContain('etc/b.api.md');
+    expectPass(outcome, SMALL);
+  });
+
+  it('[PS-47] [regression] an edit of an existing changeset in a rename commit still refuses it', () => {
+    const repo = repository({
+      '.changeset/kept.md': lines(EXTRA, 'kept'),
+      'src/a.ts': usage(SMALL, 'messageId'),
+    });
+    const sha = renameCommit(
+      repo,
+      { '.changeset/kept.md': lines(EXTRA, 'edited'), 'src/a.ts': usage(SMALL, 'messageID') },
+      [PAIR],
+    );
+    const outcome = run(repo);
+    expect(refusalOf(outcome, sha)).toContain('.changeset/kept.md');
+    expectPass(outcome, SMALL + EXTRA);
+  });
+
+  it('[PS-48] [regression] a path that only the branch marks as generated still refuses the commit', () => {
+    const repo = repository({
+      'etc/a.api.md': lines(EXTRA, 'report'),
+      'src/a.ts': usage(SMALL, 'messageId'),
+    });
+    commit(repo, { '.gitattributes': GENERATED_LINE });
+    const files = { 'etc/a.api.md': lines(EXTRA, 'edited'), 'src/a.ts': usage(SMALL, 'messageID') };
+    const sha = renameCommit(repo, files, [PAIR]);
+    const outcome = run(repo);
+    expect(refusalOf(outcome, sha)).toContain('etc/a.api.md');
+    expectPass(outcome, SMALL + EXTRA + 1);
+  });
+
+  it('[PS-49] [regression] an existing changeset that the trailers explain keeps its credit', () => {
+    const repo = repository({
+      '.changeset/kept.md': usage(EXTRA, 'messageId'),
+      'src/a.ts': usage(SMALL, 'messageId'),
+    });
+    renameCommit(
+      repo,
+      {
+        '.changeset/kept.md': usage(EXTRA, 'messageID'),
+        'src/a.ts': usage(SMALL, 'messageID'),
+      },
+      [PAIR],
+    );
+    const outcome = run(repo);
+    expectPass(outcome, 0);
+    expect(outcome.output).toContain(applied(SMALL + EXTRA));
+  });
+
+  it('[PS-50] a later rename commit that edits the new changeset does not take its lines out of the count', () => {
+    const repo = repository({ 'src/a.ts': usage(SMALL, 'messageId') });
+    renameCommit(
+      repo,
+      {
+        '.changeset/rename.md': usage(EXTRA, 'nowMs'),
+        'src/a.ts': usage(SMALL, 'messageID'),
+      },
+      [PAIR],
+    );
+    renameCommit(repo, { '.changeset/rename.md': usage(EXTRA, 'now') }, ['nowMs -> now']);
+    const outcome = run(repo);
+    expectPass(outcome, EXTRA);
+    expect(outcome.output).toContain(applied(SMALL));
+    expect(outcome.output).not.toContain(NO_RENAME_CLAIM);
   });
 });
