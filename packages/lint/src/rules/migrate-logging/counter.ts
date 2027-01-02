@@ -10,6 +10,7 @@ import {
 import type { NodeRecord } from '../../kit/ast.ts';
 import { nearestPackageName } from '../../airlocks/package-name.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
+import { importDeclarations } from '../../kit/imports.ts';
 import { declaredVariablesAt, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import { someOutsideFunctions } from '../../kit/scan.ts';
 import {
@@ -291,9 +292,7 @@ function visibleMetricsLocal(
 }
 
 function metricsImport(env: GateEnv, call: NodeRecord): MetricsImport | undefined {
-  const declarations = nodesOf(env.sourceCode.ast.body).filter(
-    (statement) => statement['type'] === 'ImportDeclaration',
-  );
+  const declarations = importDeclarations(env.sourceCode.ast);
   const visible = visibleMetricsLocal(env, call, declarations);
   if (visible !== undefined) return { local: visible, edits: [] };
   const last = declarations.at(-1);

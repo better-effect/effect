@@ -15,9 +15,13 @@ function nameIn(manifest: string): SyncResult<string | undefined, never> {
   return ok(typeof name === 'string' ? name : undefined);
 }
 
-function hasManifest(folder: string): SyncResult<boolean, never> {
-  const read = readProjectFile(posix.join(folder, MANIFEST));
-  return ok(read.kind === 'ok' && read.value !== undefined);
+type Hit = { readonly name: string | undefined } | undefined;
+
+function presentName(manifest: string): SyncResult<Hit, never> {
+  const read = readProjectFile(manifest);
+  if (read.kind !== 'ok' || read.value === undefined) return ok(undefined);
+  const named = nameIn(manifest);
+  return named.kind === 'ok' ? ok({ name: named.value }) : named;
 }
 
 type NameRead = SyncResult<string | undefined, BorderConfigError>;
@@ -29,26 +33,33 @@ function nameFrom(text: string, manifest: string): NameRead {
   return ok(typeof name === 'string' ? name : undefined);
 }
 
-export function nearestPackageName(file: string): NameRead {
+function manifestName(manifest: string): SyncResult<Hit, BorderConfigError> {
+  const read = readProjectFile(manifest);
+  if (read.kind !== 'ok') return read;
+  if (read.value === undefined) return ok(undefined);
+  const named = nameFrom(read.value, manifest);
+  return named.kind === 'ok' ? ok({ name: named.value }) : named;
+}
+
+function fromAncestors<Failure>(
+  file: string,
+  look: (manifest: string) => SyncResult<Hit, Failure>,
+): SyncResult<string | undefined, Failure> {
   let folder = posix.dirname(file.replaceAll('\\', '/'));
   for (;;) {
-    const manifest = posix.join(folder, MANIFEST);
-    const read = readProjectFile(manifest);
-    if (read.kind !== 'ok') return read;
-    if (read.value !== undefined) return nameFrom(read.value, manifest);
+    const found = look(posix.join(folder, MANIFEST));
+    if (found.kind !== 'ok') return found;
+    if (found.value !== undefined) return ok(found.value.name);
     const parent = posix.dirname(folder);
     if (parent === folder) return ok(undefined);
     folder = parent;
   }
 }
 
+export function nearestPackageName(file: string): NameRead {
+  return fromAncestors(file, manifestName);
+}
+
 export function packageNameOf(file: string): SyncResult<string | undefined, never> {
-  let folder = posix.dirname(file.replaceAll('\\', '/'));
-  for (;;) {
-    const found = hasManifest(folder);
-    if (found.kind === 'ok' && found.value) return nameIn(posix.join(folder, MANIFEST));
-    const parent = posix.dirname(folder);
-    if (parent === folder) return ok(undefined);
-    folder = parent;
-  }
+  return fromAncestors(file, presentName);
 }
