@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T135602Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-with-a-conflict",
+  "summary": "PR #6109 conflicts with main (merge state dirty, 3 commits behind 81a0382b89). Returned to green with MERGE CONFLICT on the issue. No verdict, and the code was not reviewed. A likely conflict is the mapping hash pin in packages/lint/test/mapping-frozen.spec.ts.",
+  "verification": "Conflict: inputs/pr.json shows mergeable false and mergeState dirty at head dbd9184d4f; inputs/branch.md shows 3 commits behind origin/main. The hash pin of mapping-frozen.spec.ts differs between the branch, its base (inputs/diff.patch) and the main clone. The code was not reviewed and no criterion is judged as met. Scenario, expected result and the evidence that exists, per criterion: (1) migrate a counter with an update in a generator: createCounter and sent.add(1); cases [MCC-01], [MCC-03]. (2) Migrate a counter with attributes: sent.add(1, { route: 'a' }); cases [MCC-02], [MEC-03] to [MEC-05]. (3) A metric with no correct rewrite: unchanged code and one report; cases [MCC-04] to [MCC-06], [MFN-01] to [MFN-03]. (4) A project with no metric: no new report, package or note; cases [MCC-07], [MCC-10], [MCN-02]. (5) The full check: not met, CI fails through Verdict and the merged tree has no run. A search found the MCC, MCN, MEC and MFN ids in the four specs of the head; I did not read their bodies. inputs/pr-checks.json shows Unit tests, CLI tests, CLI e2e, Tools tests, Static checks, Gates and Runtime smoke as success at this head, before a merge of main. These results must be made again on the merged head.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "conflict",
+      "bodyFile": "bodies/conflict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-conflict"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
