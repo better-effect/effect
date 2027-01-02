@@ -137,7 +137,7 @@ function isKnownType(checker: TypeChecker, getter: KnownTypeGetter, type: Type):
   return typeTestOf(checker, getter)?.(type) === true;
 }
 
-function isDeferred(type: Type): boolean {
+export function isDeferred(type: Type): boolean {
   return type.isTypeParameter() || 'checkType' in type || 'objectType' in type;
 }
 

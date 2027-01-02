@@ -323,7 +323,7 @@ function isSyncValueImport(statement: NodeRecord): boolean {
   return source === '@better-effect/sync' || source === '@better-effect/kit/sync';
 }
 
-function freshName(
+export function freshName(
   sourceCode: SourceCode,
   nameAt: (attempt: number) => string,
   avoid?: string,

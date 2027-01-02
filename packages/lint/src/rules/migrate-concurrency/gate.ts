@@ -138,7 +138,7 @@ function awaitedHolder(call: NodeRecord): NodeRecord | undefined {
     : undefined;
 }
 
-function sameNode(left: unknown, right: NodeRecord): boolean {
+export function sameNode(left: unknown, right: NodeRecord): boolean {
   return left === right || (isRecord(left) && sameRange(left, right));
 }
 
@@ -159,7 +159,7 @@ interface AwaitedUse {
   readonly awaited: NodeRecord;
 }
 
-function awaitedUseOf(env: GateEnv, node: NodeRecord): AwaitedUse | undefined {
+export function awaitedUseOf(env: GateEnv, node: NodeRecord): AwaitedUse | undefined {
   const call = parentOf(node);
   if (call?.['type'] !== 'CallExpression') return undefined;
   if (!isSoleAwaitedArgument(node, call)) return undefined;
@@ -572,7 +572,11 @@ function makerReplacementRange(call: NodeRecord): readonly [number, number] {
   return isRecord(value) ? rangeOf(value) : rangeOf(call);
 }
 
-function preserveComments(env: GateEnv, range: readonly [number, number], text: string): string {
+export function preserveComments(
+  env: GateEnv,
+  range: readonly [number, number],
+  text: string,
+): string {
   const source = env.sourceCode.text;
   const startOfLine = source.lastIndexOf('\n', range[0] - 1) + 1;
   const before = source.slice(startOfLine, range[0]);
@@ -856,9 +860,8 @@ function gateImportPlan(env: GateEnv, call: NodeRecord, name: string): GateImpor
     : { kind: 'ready', local: visible, edits: [] };
 }
 
-function addedImportPlan(env: GateEnv, name: string): GateImportPlan {
-  const local = freshGateLocal(env.sourceCode);
-  const specifier = local === 'gate' ? 'gate' : `gate as ${local}`;
+export function syncImportEdit(env: GateEnv, name: string, local: string): GateEdit | undefined {
+  const specifier = local === name ? name : `${name} as ${local}`;
   const declarations = nodesOf(env.sourceCode.ast.body).filter(
     (statement) => statement['type'] === 'ImportDeclaration',
   );
@@ -866,13 +869,21 @@ function addedImportPlan(env: GateEnv, name: string): GateImportPlan {
   const named = target === undefined ? undefined : nodesOf(target['specifiers']).at(-1);
   if (named !== undefined) {
     const end = rangeOf(named)[1];
-    return { kind: 'ready', local, edits: [{ range: [end, end], text: `, ${specifier}` }] };
+    return { range: [end, end], text: `, ${specifier}` };
   }
   const style = styleForMaker(declarations);
   const last = declarations.at(-1);
-  if (style === undefined || last === undefined) return { kind: 'pending-import', name, local };
+  if (style === undefined || last === undefined) return undefined;
   const end = rangeOf(last)[1];
   const source = sourceFor('@better-effect/sync', style);
   const text = `${lineEnding(env.sourceCode.text)}import { ${specifier} } from '${source}';`;
-  return { kind: 'ready', local, edits: [{ range: [end, end], text }] };
+  return { range: [end, end], text };
+}
+
+function addedImportPlan(env: GateEnv, name: string): GateImportPlan {
+  const local = freshGateLocal(env.sourceCode);
+  const edit = syncImportEdit(env, 'gate', local);
+  return edit === undefined
+    ? { kind: 'pending-import', name, local }
+    : { kind: 'ready', local, edits: [edit] };
 }

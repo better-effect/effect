@@ -5,6 +5,7 @@ import {
   isHostNode,
   isRecord,
   nameOrValueOf,
+  nodesOf,
   parentOf,
   rangeOf,
   stringTextOf,
@@ -92,6 +93,7 @@ const MEMBER_CALL_WRAPPERS: ReadonlySet<string> = new Set([
   'TSAsExpression',
   'TSSatisfiesExpression',
 ]);
+const ADDED_BY_OWNER: ReadonlySet<string> = new Set(['gate', 'topic']);
 
 const TYPE_POSITION_PARENTS: ReadonlySet<string> = new Set([
   'TSTypeQuery',
@@ -129,6 +131,30 @@ function isBareImport(specifier: NodeRecord, source: string): boolean {
   );
 }
 
+function isDroppable(sourceCode: SourceCode, specifier: NodeRecord, source: string): boolean {
+  if (isBareImport(specifier, source)) return true;
+  return (
+    source === 'effect' &&
+    specifier['type'] === 'ImportSpecifier' &&
+    importedName(specifier) === 'Stream' &&
+    isSubscriptionRefRewritten(sourceCode)
+  );
+}
+
+function isSubscriptionRefRewritten(sourceCode: SourceCode): boolean {
+  return nodesOf(sourceCode.ast.body)
+    .filter((statement) => statement['type'] === 'ImportDeclaration')
+    .filter((statement) => stringValue(statement['source']) === 'effect')
+    .flatMap((statement) => specifiersOf(statement))
+    .some(
+      (specifier) =>
+        importedName(specifier) === 'SubscriptionRef' &&
+        declaredVariablesAt(sourceCode, specifier).every(
+          (variable) => variable.references.length === 0,
+        ),
+    );
+}
+
 function scanDeclaration(
   sourceCode: SourceCode,
   statement: NodeRecord,
@@ -142,7 +168,7 @@ function scanDeclaration(
     const references = declaredVariablesAt(sourceCode, specifier).flatMap(
       (variable) => variable.references,
     );
-    const bareAndDead = references.length === 0 && isBareImport(specifier, source);
+    const bareAndDead = references.length === 0 && isDroppable(sourceCode, specifier, source);
     const finding = bareAndDead ? undefined : shapeFinding(specifier, source);
     if (finding !== undefined) {
       findings.push(finding);
@@ -201,7 +227,7 @@ function isUnboundEffectModule(name: string, bindings: Bindings): boolean {
 function isImportableName(identifier: NodeRecord, name: string): boolean {
   return (
     isZodNamespaceUse(identifier, name) ||
-    (knownFor(name)?.name !== 'gate' &&
+    (!ADDED_BY_OWNER.has(knownFor(name)?.name ?? '') &&
       (knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
       !isNamespaceUse(identifier, name))
   );
@@ -397,15 +423,18 @@ function directModuleUse(
 ): { readonly module: string; readonly node: NodeRecord } | undefined {
   const binding = bindings.get(String(identifier['name']));
   if (binding === undefined || !isEffectSource(binding.source)) return undefined;
-  if (binding.module === 'Latch') return directNamedLatchUse(identifier);
+  if (binding.module === 'Latch' || binding.module === 'SubscriptionRef') {
+    return directNamedUse(identifier, binding.module);
+  }
   return directRootNamespaceLatchUse(identifier, binding.module, binding.shape);
 }
 
-function directNamedLatchUse(
+function directNamedUse(
   identifier: NodeRecord,
+  module: string,
 ): { readonly module: string; readonly node: NodeRecord } | undefined {
   if (isRepeatedByAssertion(identifier)) return undefined;
-  return { module: 'Latch', node: moduleExpression(identifier) };
+  return { module, node: moduleExpression(identifier) };
 }
 
 function typeQueryExpression(node: NodeRecord): NodeRecord | undefined {
@@ -499,6 +528,16 @@ export function scanManualMembers(
     scanManualReference(context, identifier, bindings, findings);
 }
 
+function isHandledAtCall(
+  context: Context,
+  use: { readonly node: NodeRecord; readonly module: string },
+  bindings: Bindings,
+): boolean {
+  const call = makerCallOf(use.node);
+  if (call === undefined) return false;
+  return isLayerListProvide(context, call, bindings) || use.module === 'SubscriptionRef';
+}
+
 function scanManualReference(
   context: Context,
   identifier: NodeRecord,
@@ -515,8 +554,7 @@ function scanManualReference(
     findings.push(...telemetryModuleFindings(identifier, bindings));
     return;
   }
-  const call = makerCallOf(use.node);
-  if (call !== undefined && isLayerListProvide(context, call, bindings)) return;
+  if (isHandledAtCall(context, use, bindings)) return;
   const entry = lookup(use.module, use.member);
   if (isLeftToOwner(context, entry, use.node, bindings)) return;
   const fate = fateOf(use.module);

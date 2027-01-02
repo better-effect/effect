@@ -17,13 +17,13 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [ai](#ai) | 52 | 440 | 6 | 88 | 98 | 246 | 2 |
 | [atom](#atom) | 9 | 51 | 0 | 1 | 8 | 42 | 0 |
 | [chat](#chat) | 14 | 108 | 0 | 32 | 15 | 60 | 1 |
-| [effect](#effect) | 464 | 10086 | 1158 | 4068 | 2301 | 2243 | 312 |
+| [effect](#effect) | 464 | 10086 | 1160 | 4068 | 2301 | 2243 | 310 |
 | [opentelemetry](#opentelemetry) | 7 | 41 | 0 | 33 | 7 | 0 | 1 |
 | [platform](#platform) | 127 | 569 | 37 | 273 | 128 | 125 | 6 |
 | [sql](#sql) | 43 | 373 | 14 | 5 | 75 | 223 | 56 |
 | [tools](#tools) | 63 | 345 | 1 | 59 | 78 | 37 | 170 |
 | [vitest](#vitest) | 2 | 35 | 4 | 17 | 7 | 0 | 7 |
-| **total** | 781 | 12048 | 1220 | 4576 | 2717 | 2976 | 555 |
+| **total** | 781 | 12048 | 1222 | 4576 | 2717 | 2976 | 553 |
 
 ## ai
 
@@ -241,7 +241,7 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [Stream](effect/Stream.md) | 248 | 84 | 103 | 42 | 0 | 19 | package → `@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `mapOp`, `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil`, `splitLines`; terminals `collect`, `forEach`, `drain`), async generators for everything else |
 | [String](effect/String.md) | 67 | 0 | 59 | 1 | 7 | 0 | platform → `String.prototype` methods, template literals and the built-in `Capitalize` / `Uppercase` types; a case-conversion utility for the `fooCase` family |
 | [Struct](effect/Struct.md) | 23 | 0 | 17 | 6 | 0 | 0 | platform → object spread, rest destructuring, `Object.entries` / `Object.fromEntries`, and the built-in `Pick` / `Omit` types |
-| [SubscriptionRef](effect/SubscriptionRef.md) | 26 | 19 | 2 | 2 | 0 | 3 | open → Q-C12-01: ship `@better-effect/sync` `observable<T>(initial)`, or document the three-line composition of a variable, `topic<T>({ replay: 1 })` (N-C10-02) and `semaphore(1)`; today's answer is the composition |
+| [SubscriptionRef](effect/SubscriptionRef.md) | 26 | 21 | 2 | 2 | 0 | 1 | new-in-be → `topic(capacity, { replay: 1 })` of `@better-effect/sync`, with the value in a variable, and `semaphore(1)` for an update that awaits |
 | [Supervisor](effect/Supervisor.md) | 4 | 0 | 0 | 4 | 0 | 0 | not-needed → no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `traced` are the lifecycle record |
 | [Symbol](effect/Symbol.md) | 1 | 0 | 1 | 0 | 0 | 0 | platform → `typeof x === "symbol"` |
 | [SynchronizedRef](effect/SynchronizedRef.md) | 24 | 11 | 13 | 0 | 0 | 0 | package → a `{ current: T }` holder guarded by `@better-effect/sync` `semaphore(1)` for updates that span an `await` |

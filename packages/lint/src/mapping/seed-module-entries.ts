@@ -7,6 +7,9 @@ const BATCH_ROW = Object.freeze(
 const GATE_ROW = Object.freeze(
   moduleRow('@better-effect/sync', 'gate', 'migrate-concurrency', 'concurrency'),
 );
+const OBSERVABLE_ROW = Object.freeze(
+  moduleRow('@better-effect/sync', 'topic', 'migrate-concurrency', 'concurrency'),
+);
 
 function moduleRow(
   target: TargetPackage,
@@ -84,6 +87,30 @@ function moduleEntries(): readonly MappingEntry[] {
       replacement: '`gate({ startOpen })`',
       source: 'C09',
     }),
+    build('SubscriptionRef', 'make', {
+      ...OBSERVABLE_ROW,
+      replacement: '`{ current }` and `topic(capacity, { replay: 1 })`',
+      source: 'C12:737',
+    }),
+    build('SubscriptionRef', 'changes', {
+      ...OBSERVABLE_ROW,
+      replacement: '`changes.subscribe()`',
+      source: 'C12:738',
+    }),
+    ...many('SubscriptionRef', ['get', 'getUnsafe'], {
+      ...OBSERVABLE_ROW,
+      replacement: '`state.current`',
+      source: 'C12:739-740',
+    }),
+    ...many(
+      'SubscriptionRef',
+      ['set', 'update', 'getAndSet', 'getAndUpdate', 'setAndGet', 'updateAndGet'],
+      {
+        ...OBSERVABLE_ROW,
+        replacement: '`state.current = next` and `changes.tryPublish(next)`',
+        source: 'C12:741-754',
+      },
+    ),
     build(E, 'sleep', {
       replacement: 'ctx.sleep(ms)',
       introduces: ['sleep'],
