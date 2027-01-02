@@ -7,6 +7,9 @@ const BATCH_ROW = Object.freeze(
 const GATE_ROW = Object.freeze(
   moduleRow('@better-effect/sync', 'gate', 'migrate-concurrency', 'concurrency'),
 );
+const SEMAPHORE_ROW = Object.freeze(
+  moduleRow('@better-effect/sync', 'semaphore', 'migrate-concurrency', 'concurrency'),
+);
 
 function moduleRow(
   target: TargetPackage,
@@ -83,6 +86,32 @@ function moduleEntries(): readonly MappingEntry[] {
       ...GATE_ROW,
       replacement: '`gate({ startOpen })`',
       source: 'C09',
+    }),
+    build('Semaphore', 'makeUnsafe', {
+      ...SEMAPHORE_ROW,
+      replacement: '`semaphore(capacity)`',
+      source: 'C11:4014',
+    }),
+    build('Semaphore', 'make', {
+      ...SEMAPHORE_ROW,
+      replacement: '`semaphore(capacity)`',
+      source: 'C11:4016',
+    }),
+    build('Semaphore', 'withPermits', {
+      ...SEMAPHORE_ROW,
+      replacement:
+        '`using permit = await sem.acquire({ permits, signal }); return await use(work);`',
+      source: 'C11:4018',
+    }),
+    build('Semaphore', 'withPermit', {
+      ...SEMAPHORE_ROW,
+      replacement: '`using permit = await sem.acquire({ signal }); return await use(work);`',
+      source: 'C11:4020',
+    }),
+    build('Effect', 'makeSemaphore', {
+      ...SEMAPHORE_ROW,
+      replacement: '`semaphore(capacity)`',
+      source: 'C11',
     }),
     build(E, 'sleep', {
       replacement: 'ctx.sleep(ms)',

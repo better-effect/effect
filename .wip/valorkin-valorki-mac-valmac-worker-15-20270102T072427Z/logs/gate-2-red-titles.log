@@ -1,2 +1,0 @@
-HEAD:packages/cli/test/codemod-semaphore.spec.ts
-HEAD:packages/lint/test/migrate-keeps-comments.spec.ts

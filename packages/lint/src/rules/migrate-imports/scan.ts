@@ -40,6 +40,8 @@ import {
   makerOwnsCall,
   unwrapGateValue,
 } from '../migrate-concurrency/gate-bindings.ts';
+import { isSemaphoreMaker } from '../migrate-concurrency/semaphore-follow.ts';
+import { ownsSemaphoreUse, planSemaphore } from '../migrate-concurrency/semaphore.ts';
 import {
   isTelemetrySource,
   telemetryModuleFindings,
@@ -199,10 +201,12 @@ function isUnboundEffectModule(name: string, bindings: Bindings): boolean {
 }
 
 function isImportableName(identifier: NodeRecord, name: string): boolean {
+  const known = knownFor(name)?.name;
   return (
     isZodNamespaceUse(identifier, name) ||
-    (knownFor(name)?.name !== 'gate' &&
-      (knownFor(name) !== undefined || GENERATED_BY_NAME.has(name)) &&
+    (known !== 'gate' &&
+      known !== 'semaphore' &&
+      (known !== undefined || GENERATED_BY_NAME.has(name)) &&
       !isNamespaceUse(identifier, name))
   );
 }
@@ -252,17 +256,36 @@ export function reserveGate(
   }
 }
 
+function isConcurrencyModule(moduleName: string): boolean {
+  return moduleName === 'Latch' || moduleName === 'Effect' || moduleName === 'Semaphore';
+}
+
+function pendingImportLocal(
+  plan:
+    | {
+        readonly kind: string;
+        readonly local?: string;
+      }
+    | undefined,
+): string | undefined {
+  if (plan === undefined || plan.kind !== 'pending-import') return undefined;
+  return plan.local;
+}
+
 function reservesGate(
   sourceCode: SourceCode,
   identifier: NodeRecord,
   bindings: Bindings,
 ): string | undefined {
   const use = useAt(identifier, bindings);
-  if (use?.module !== 'Latch' && use?.module !== 'Effect') return undefined;
+  if (use === undefined || !isConcurrencyModule(use.module)) return undefined;
   const parent = makerCallOf(use.node);
-  if (parent === undefined || !isLatchMaker(parent, bindings)) return undefined;
-  const plan = planGate({ sourceCode, bindings }, parent);
-  return plan?.kind === 'pending-import' ? plan.local : undefined;
+  if (parent === undefined) return undefined;
+  if (isLatchMaker(parent, bindings)) {
+    return pendingImportLocal(planGate({ sourceCode, bindings }, parent));
+  }
+  if (!isSemaphoreMaker(parent, bindings)) return undefined;
+  return pendingImportLocal(planSemaphore({ sourceCode, bindings }, parent));
 }
 
 function makerCallOf(node: NodeRecord): NodeRecord | undefined {
@@ -333,8 +356,10 @@ function isLatchEntry(entry: MappingEntry | undefined): boolean {
   if (entry?.rule !== 'migrate-concurrency') return false;
   return (
     entry.module === 'Latch' ||
+    entry.module === 'Semaphore' ||
     entry.key === 'Effect.makeLatch' ||
-    entry.key === 'Effect.unsafeMakeLatch'
+    entry.key === 'Effect.unsafeMakeLatch' ||
+    entry.key === 'Effect.makeSemaphore'
   );
 }
 
@@ -359,7 +384,11 @@ function isGateCallLeftToOwner(context: Context, node: NodeRecord, bindings: Bin
   if (call === undefined) return false;
   const env = { sourceCode: context.sourceCode, bindings };
   return (
-    planGate(env, call) !== undefined || isLatchMaker(call, bindings) || makerOwnsCall(call, env)
+    planSemaphore(env, call) !== undefined ||
+    ownsSemaphoreUse(call, env) ||
+    planGate(env, call) !== undefined ||
+    isLatchMaker(call, bindings) ||
+    makerOwnsCall(call, env)
   );
 }
 
@@ -397,15 +426,18 @@ function directModuleUse(
 ): { readonly module: string; readonly node: NodeRecord } | undefined {
   const binding = bindings.get(String(identifier['name']));
   if (binding === undefined || !isEffectSource(binding.source)) return undefined;
-  if (binding.module === 'Latch') return directNamedLatchUse(identifier);
+  if (binding.module === 'Latch' || binding.module === 'Semaphore') {
+    return directNamedLatchUse(identifier, binding.module);
+  }
   return directRootNamespaceLatchUse(identifier, binding.module, binding.shape);
 }
 
 function directNamedLatchUse(
   identifier: NodeRecord,
+  module: string,
 ): { readonly module: string; readonly node: NodeRecord } | undefined {
   if (isRepeatedByAssertion(identifier)) return undefined;
-  return { module: 'Latch', node: moduleExpression(identifier) };
+  return { module, node: moduleExpression(identifier) };
 }
 
 function typeQueryExpression(node: NodeRecord): NodeRecord | undefined {
@@ -435,14 +467,19 @@ function directRootNamespaceLatchUse(
   if (member === undefined || repeatsNamespaceQuery(member, String(identifier['name']))) {
     return undefined;
   }
-  return { module: 'Latch', node: member };
+  const found = syncModuleName(member);
+  return found === undefined ? undefined : { module: found, node: member };
+}
+
+function isSyncModuleName(name: string | undefined): boolean {
+  return name === 'Latch' || name === 'Semaphore';
 }
 
 function namespaceLatchMember(identifier: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(identifier);
   if (parent?.['type'] === 'TSQualifiedName' && parent['left'] === identifier) {
     const right = parent['right'];
-    return isRecord(right) && nameOrValueOf(right) === 'Latch' ? parent : undefined;
+    return isRecord(right) && isSyncModuleName(nameOrValueOf(right)) ? parent : undefined;
   }
   if (parent?.['type'] !== 'MemberExpression' || parent['object'] !== identifier) return undefined;
   return isStaticLatchProperty(parent) ? parent : undefined;
@@ -450,26 +487,46 @@ function namespaceLatchMember(identifier: NodeRecord): NodeRecord | undefined {
 
 function isStaticLatchProperty(member: NodeRecord): boolean {
   const property = member['property'];
-  if (member['computed'] === true) return stringTextOf(property) === 'Latch';
-  return nameOrValueOf(property) === 'Latch';
+  if (member['computed'] === true) return isSyncModuleName(stringTextOf(property));
+  return isSyncModuleName(nameOrValueOf(property));
+}
+
+function syncModuleName(member: NodeRecord): string | undefined {
+  if (member['type'] === 'TSQualifiedName') {
+    const right = member['right'];
+    const name = isRecord(right) ? nameOrValueOf(right) : undefined;
+    return isSyncModuleName(name) ? name : undefined;
+  }
+  if (member['type'] !== 'MemberExpression') return undefined;
+  const property = member['property'];
+  const name = member['computed'] === true ? stringTextOf(property) : nameOrValueOf(property);
+  return isSyncModuleName(name) ? name : undefined;
 }
 
 function repeatsNamespaceQuery(member: NodeRecord, namespace: string): boolean {
   const asserted = typeQueryExpression(member);
   if (asserted === undefined) return false;
-  return sameNamespaceLatch(unwrapGateValue(asserted), namespace);
+  return sameNamespaceLatch(unwrapGateValue(asserted), namespace, syncModuleName(member));
 }
 
-function sameNamespaceLatch(value: NodeRecord, namespace: string): boolean {
+function sameNamespaceLatch(
+  value: NodeRecord,
+  namespace: string,
+  moduleName: string | undefined,
+): boolean {
+  if (moduleName === undefined) return false;
   const object = value['type'] === 'TSQualifiedName' ? value['left'] : value['object'];
   if (!isRecord(object) || object['type'] !== 'Identifier' || object['name'] !== namespace) {
     return false;
   }
   if (value['type'] === 'TSQualifiedName') {
     const right = value['right'];
-    return isRecord(right) && nameOrValueOf(right) === 'Latch';
+    return isRecord(right) && nameOrValueOf(right) === moduleName;
   }
-  return value['type'] === 'MemberExpression' && isStaticLatchProperty(value);
+  if (value['type'] !== 'MemberExpression') return false;
+  const property = value['property'];
+  const found = value['computed'] === true ? stringTextOf(property) : nameOrValueOf(property);
+  return found === moduleName;
 }
 
 function moduleExpression(identifier: NodeRecord): NodeRecord {
