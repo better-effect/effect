@@ -1,7 +1,7 @@
 import type { InitialOrder } from '@better-effect/zf-job-contract';
 import type { TrackerComment } from '@better-effect/zf-model';
 import type { Evidence } from './history.ts';
-import type { Window } from './windows.ts';
+import type { LearningWindow as Window } from '@better-effect/zf-process-rules';
 import { evidenceOf, latestOf } from './history.ts';
 
 export function inWindow(

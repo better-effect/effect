@@ -32,7 +32,7 @@ import { openRound, plainRound } from './requests-done.ts';
 import type { OpenRound } from './requests-done.ts';
 import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.ts';
 import { treeStampOf } from './tree-stamp.ts';
-import { writeFollowUp } from './work-order.ts';
+import { writeFollowUp } from './order-write.ts';
 import type { FollowUpCause } from './follow-up-text.ts';
 import { gatherFor } from './gather-input.ts';
 

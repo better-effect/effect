@@ -31,7 +31,8 @@ import { PACK_PROBLEM } from '../src/order-pack.ts';
 import { newQuestionRows } from '../src/question-rows.ts';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
-import type { PrepareContext, Prepared } from '../src/work-order.ts';
+import type { PrepareContext } from '../src/order-build.ts';
+import type { Prepared } from '../src/prepared.ts';
 import {
   CODE_FIRST_RULE,
   orderRulesOf,

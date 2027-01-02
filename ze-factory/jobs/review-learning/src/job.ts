@@ -8,27 +8,20 @@ import type {
   PassPlan,
 } from '@better-effect/zf-job-contract';
 import { sayOnce } from '@better-effect/zf-job-contract';
-import { windowOf, reported } from './windows.ts';
+import {
+  learningWindowOf as windowOf,
+  learningReported as reported,
+} from '@better-effect/zf-process-rules';
 import { isoOf } from '@better-effect/zf-model';
 import { inWindow, earlierOrders } from './selection.ts';
 import { coverage, digest } from './history.ts';
-import { settings, optionProblems } from './options.ts';
-import type { Settings } from './options.ts';
+import {
+  learningSettings as settings,
+  learningPromptRevision as promptRevision,
+  learningOptionProblems as optionProblems,
+} from '@better-effect/zf-job-contract';
+import type { LearningSettings as Settings } from '@better-effect/zf-job-contract';
 
-function promptRevision(ports: JobPassPorts, options: Settings): Op<string | undefined, JobFault> {
-  return op<{ errors: JobFault }>('learning-prompt-revision')(async (ctx) => {
-    const contents: string[] = [];
-    const { baseRef } = ports.state();
-    for (const path of options.prompts) {
-      const body = await ctx.use(
-        ports.git.showFile(baseRef, `${ports.setup.config.processFolder}/${path}`),
-      );
-      if (body === undefined) return undefined;
-      contents.push(body);
-    }
-    return digest([options.since, options.prompts, contents]);
-  });
-}
 function quiet(summary: string): PassPlan {
   return { kind: 'done', summary };
 }
