@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { notImplemented, ok } from '@better-effect/kernel';
+import { ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { isRecord } from '../kit/ast.ts';
 import type { BorderConfigError } from '../kit/border-config-error.ts';
@@ -20,9 +20,27 @@ function hasManifest(folder: string): SyncResult<boolean, never> {
   return ok(read.kind === 'ok' && read.value !== undefined);
 }
 
-export const nearestPackageName: (
-  file: string,
-) => SyncResult<string | undefined, BorderConfigError> = notImplemented;
+type NameRead = SyncResult<string | undefined, BorderConfigError>;
+
+function nameFrom(text: string, manifest: string): NameRead {
+  const parsed = parseJsonText(text, manifest);
+  if (parsed.kind !== 'ok') return parsed;
+  const name = isRecord(parsed.value) ? parsed.value['name'] : undefined;
+  return ok(typeof name === 'string' ? name : undefined);
+}
+
+export function nearestPackageName(file: string): NameRead {
+  let folder = posix.dirname(file.replaceAll('\\', '/'));
+  for (;;) {
+    const manifest = posix.join(folder, MANIFEST);
+    const read = readProjectFile(manifest);
+    if (read.kind !== 'ok') return read;
+    if (read.value !== undefined) return nameFrom(read.value, manifest);
+    const parent = posix.dirname(folder);
+    if (parent === folder) return ok(undefined);
+    folder = parent;
+  }
+}
 
 export function packageNameOf(file: string): SyncResult<string | undefined, never> {
   let folder = posix.dirname(file.replaceAll('\\', '/'));

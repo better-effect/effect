@@ -378,6 +378,14 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Use `traced('name', op)` for spans and `deps.log.child(attributes)` for annotations by hand; see `#logging`
 - This log call has a shape with no automatic rewrite
   - Fix: Write `deps.log.info(message)` by hand; see `#logging`
+- An Effect counter belongs to the metric registry of the Effect runtime
+  - Fix: Create it with `metrics.getMeter(name).{{method}}(...)` from `@opentelemetry/api` and write `counter.add(n)`; the meter has the package name where Effect used the service name, and the counter records nothing until the app registers an OpenTelemetry SDK; see `#rule-migrate-logging`
+- The counter `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}
+  - Fix: Create it by hand with `metrics.getMeter(name).{{method}}(...)` from `@opentelemetry/api` and write `counter.add(n, attributes)` for each update; it records nothing until the app registers an OpenTelemetry SDK; see `#rule-migrate-logging`
+- The counter `{{name}}` has computed options and no automatic rewrite: {{reason}}
+  - Fix: Create it by hand with `metrics.getMeter(name).createCounter(...)` from `@opentelemetry/api` when its `incremental` option is `true`, and with `metrics.getMeter(name).createUpDownCounter(...)` when it is not, then write `counter.add(n, attributes)` for each update; it records nothing until the app registers an OpenTelemetry SDK; see `#rule-migrate-logging`
+- This code uses the metric `{{name}}`, and the call that makes the metric cannot be followed
+  - Fix: Replace the metric with its instrument of `@opentelemetry/api`, then write `counter.add(n, attributes)` for a counter, `gauge.record(value, attributes)` with the new total for a gauge, and `histogram.record(value, attributes)` for a histogram; it records nothing until the app registers an OpenTelemetry SDK; see `#rule-migrate-logging`
 - An argument still holds an Effect call that another migration rule rewrites first
   - Fix: Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again
 

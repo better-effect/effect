@@ -40,6 +40,7 @@ import {
   makerOwnsCall,
   unwrapGateValue,
 } from '../migrate-concurrency/gate-bindings.ts';
+import { isOwnedMetricCall } from '../migrate-logging/counter.ts';
 import {
   isTelemetrySource,
   telemetryModuleFindings,
@@ -346,6 +347,7 @@ function isLeftToOwner(
 ): boolean {
   if (isLatchEntry(entry) && isTypeUse(node)) return false;
   if (isGateCallLeftToOwner(context, node, bindings)) return true;
+  if (isMetricCallLeftToOwner(context, node, bindings)) return true;
   if (entry === undefined || entry.fix === 'manual' || entry.rule === 'migrate-imports') {
     return false;
   }
@@ -361,6 +363,12 @@ function isGateCallLeftToOwner(context: Context, node: NodeRecord, bindings: Bin
   return (
     planGate(env, call) !== undefined || isLatchMaker(call, bindings) || makerOwnsCall(call, env)
   );
+}
+
+function isMetricCallLeftToOwner(context: Context, node: NodeRecord, bindings: Bindings): boolean {
+  const call = calledMemberCall(node);
+  if (call === undefined) return false;
+  return isOwnedMetricCall({ sourceCode: context.sourceCode, bindings }, call);
 }
 
 function calledMemberCall(node: NodeRecord): NodeRecord | undefined {

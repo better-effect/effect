@@ -178,6 +178,9 @@ const spansNoteOf = (run: Run, inputs: ReportInputs): Op<string | undefined> =>
     return undefined;
   });
 
+const METRICS_NOTE =
+  'Each migrated counter belongs to an OpenTelemetry meter with the name of its package, where Effect used the service name; it records nothing until the app registers an OpenTelemetry SDK with a metric reader.';
+
 const sitesAtReport = (run: Run, inputs: ReportInputs): Op<CodemodResult> =>
   op('sitesAtReport')(async (ctx): Promise<CodemodResult> => {
     const { codemod, codemodTexts } = inputs;
@@ -232,6 +235,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       repairRounds: inputs.repaired.rounds,
       ...(repairNote === undefined ? {} : { repairNote }),
       ...(spansNote === undefined ? {} : { spansNote }),
+      ...(codemod.hasNewMeters === true ? { metricsNote: METRICS_NOTE } : {}),
       idempotentMarks: inputs.codemod.idempotentMarks ?? [],
       check: inputs.checked,
       ...(polished === undefined

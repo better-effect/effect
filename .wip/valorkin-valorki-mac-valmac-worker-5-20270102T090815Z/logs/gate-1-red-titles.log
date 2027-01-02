@@ -1,4 +1,0 @@
-HEAD:packages/cli/test/codemod-metric-counter.spec.ts
-HEAD:packages/cli/test/upgrade-metric-counter.spec.ts
-HEAD:packages/lint/test/airlocks-package-name.spec.ts
-HEAD:packages/tools/repo-checks/test/cli/otel-range-repo.spec.ts

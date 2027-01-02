@@ -86,13 +86,17 @@ export interface DependencyRecord {
   readonly effectFree: true;
 }
 
-interface ReportNotes {
+interface SharedReportFields {
+  readonly check: CheckResult;
+  readonly harness?: Readonly<Record<string, unknown>>;
+  readonly polish?: PolishResult;
   readonly repairNote?: string;
   readonly spansNote?: string;
   readonly metricsNote?: string;
+  readonly testsRewritten?: readonly TestRewrite[];
 }
 
-export interface MigrationReport extends ReportNotes {
+export interface MigrationReport extends SharedReportFields {
   readonly schemaVersion: 1;
   readonly tool: {
     readonly name: '@better-effect/cli';
@@ -141,16 +145,12 @@ export interface MigrationReport extends ReportNotes {
     readonly policies?: string;
   };
   readonly files: readonly FileRecord[];
-  readonly check: CheckResult;
-  readonly harness?: Readonly<Record<string, unknown>>;
-  readonly polish?: PolishResult;
-  readonly testsRewritten?: readonly TestRewrite[];
   readonly idempotentMarks: readonly IdempotentMark[];
   readonly problems: readonly string[];
   readonly exitCode: number;
 }
 
-export interface ReportParts extends ReportNotes {
+export interface ReportParts extends SharedReportFields {
   readonly tool: { readonly version: string; readonly mappingsHash: string };
   readonly startedAt: string;
   readonly finishedAt: string;
@@ -169,10 +169,6 @@ export interface ReportParts extends ReportNotes {
   readonly dependencies: MigrationReport['dependencies'];
   readonly generated: MigrationReport['generated'];
   readonly repairRounds: number;
-  readonly check: CheckResult;
-  readonly harness?: Readonly<Record<string, unknown>>;
-  readonly polish?: PolishResult;
-  readonly testsRewritten?: readonly TestRewrite[];
   readonly idempotentMarks?: readonly IdempotentMark[];
 }
 

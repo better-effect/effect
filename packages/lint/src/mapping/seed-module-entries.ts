@@ -7,6 +7,12 @@ const BATCH_ROW = Object.freeze(
 const GATE_ROW = Object.freeze(
   moduleRow('@better-effect/sync', 'gate', 'migrate-concurrency', 'concurrency'),
 );
+const COUNTER_ROW = Object.freeze({
+  target: 'platform',
+  fix: 'auto',
+  rule: 'migrate-logging',
+  anchor: 'rule-migrate-logging',
+} satisfies Partial<Parameters<typeof build>[2]>);
 
 function moduleRow(
   target: TargetPackage,
@@ -393,6 +399,21 @@ function moduleEntries(): readonly MappingEntry[] {
       rule: 'migrate-logging',
       anchor: 'logging',
       source: 'C09:2102-2116',
+    }),
+    build('Metric', 'counter', {
+      ...COUNTER_ROW,
+      replacement: '`metrics.getMeter(name).createCounter(...)`',
+      source: 'C10:281',
+    }),
+    ...many('Metric', ['update', 'modify'], {
+      ...COUNTER_ROW,
+      replacement: '`counter.add(n, attributes)`',
+      source: 'C10:289-290',
+    }),
+    build('Metric', 'withAttributes', {
+      ...COUNTER_ROW,
+      replacement: 'the second argument of `counter.add(n, attributes)`',
+      source: 'C10:321',
     }),
     build('Function', 'pipe', {
       replacement: 'nested data-first calls',

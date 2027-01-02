@@ -30,6 +30,7 @@ import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
 import { LAYER_MERGE_MEMBERS, layerCallMember } from './migrate-services/layers.ts';
 import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
+import { reportCounter } from './migrate-logging/counter-report.ts';
 import { lineIndent } from '../kit/text.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
 
@@ -370,6 +371,7 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
 
       const checkCall = (node: Node): void => {
         const record = asRecord(node);
+        if (reportCounter(context, bindings, node, record)) return;
         const callee = record['callee'];
         if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
         const use = resolveEffectMember(asNode(callee), bindings);
