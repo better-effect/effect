@@ -10,7 +10,7 @@ import {
   ownIssueText,
   reviewFileLines,
 } from '../src/code-order-lines.ts';
-import { redFlagExits } from '../src/follow-up-text.ts';
+import { redFlagExits, renderFollowUp } from '../src/follow-up-text.ts';
 import { sessionCheckRuleOf } from '../src/session-check-rule.ts';
 
 const WORKTREE = {
@@ -25,7 +25,7 @@ function linesOf(patch: Parameters<typeof sampleOrder>[0]): string {
   return codeOrderLines(sampleOrder({ worktree: WORKTREE, ...patch })).join('\n');
 }
 
-describe('the lines of a code order: unit tests generated from this BDD description: Given a work order of a state, When its answer part is made, Then a red order asks for one wrong implementation per case (COL-01), a red and a green order say where a run request runs and ask for typecheck and lint before the change (COL-01, COL-02), an order with the session check drops that last line and an order of another state or with no worktree has no line (COL-03), an order that may review shows the exact keys of the review file (COL-04), the gate names are those of the config (COL-05), and the notes on the own issue and on the Base line fit the state (COL-06), and a failure of red-proof names the exit of a forgotten flag while another gate does not (COL-07), and that exit takes the head of the director as the base (COL-08)', () => {
+describe('the lines of a code order: unit tests generated from this BDD description: Given a work order of a state, When its answer part is made, Then a red order asks for one wrong implementation per case (COL-01), a red and a green order say where a run request runs and ask for typecheck and lint before the change (COL-01, COL-02), an order with the session check drops that last line and an order of another state or with no worktree has no line (COL-03), an order that may review shows the exact keys of the review file (COL-04), the gate names are those of the config (COL-05), and the notes on the own issue and on the Base line fit the state (COL-06), and a failure of red-proof names the exit of a forgotten flag while another gate does not (COL-07), and that exit takes the head of the director as the base (COL-08), and a passing review refinement gets a same-head retry with explicit false while preserving its proof (COL-09)', () => {
   it('[COL-01] a red order holds the case rule, the place of a run and the static check, and the PR body line only with a PR (valid)', () => {
     const red = linesOf({ state: 'red', pull: null });
     expect(red).toContain('`<case id>: rejects <wrong implementation>`');
@@ -85,5 +85,35 @@ describe('the lines of a code order: unit tests generated from this BDD descript
     const text = redFlagExits('red-proof').join('');
     expect(text).toContain('set `base` to the head that the director named');
     expect(text).not.toContain('old `base`');
+  });
+
+  it('[COL-09] a passing review refinement gets a same-head retry with explicit false while preserving its proof (valid, exceptional)', () => {
+    const head = 'd'.repeat(40);
+    const text = renderFollowUp(sampleOrder({ state: 'red', worktree: WORKTREE }), 2, {
+      kind: 'gate',
+      gate: 'red-proof',
+      round: 1,
+      head,
+      effectsDone: 0,
+      findings: [
+        {
+          what: 'the changed specs pass or failed only in old cases',
+          logs: ['/run/logs/red-proof.log'],
+          exit: undefined,
+        },
+      ],
+    });
+    const falseCorrection = text
+      .split('\n')
+      .filter((line) => line.includes('"expectedRedFailures": false'));
+    expect(falseCorrection).toStrictEqual([
+      'When a review edit strengthens an existing `[regression]` case, the plan expects the repair to pass, and every changed spec passes: when the only problem is that `expectedRedFailures` was `true`, edit no file, and send the same result again with `"expectedRedFailures": false`. Keep the same `message`, set `base` to the head that the director named, and send no `patch`. Keep the assertion and evidence against the wrong implementation; an old case that fails still counts as a failure. This correction is exempt from the general rule below about a result with no new change.',
+    ]);
+    expect(text).toContain(
+      `The director committed your change. The head of the worktree is now \`${head}\``,
+    );
+    expect(text).toContain(
+      '- the changed specs pass or failed only in old cases. Logs: `/run/logs/red-proof.log`.',
+    );
   });
 });

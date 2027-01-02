@@ -123,6 +123,7 @@ export function redFlagExits(gate: string): readonly string[] {
   return gate === 'red-proof'
     ? [
         'When the failures are your new RED cases and only the field `expectedRedFailures` was missing or `false`: edit no file, and send the same result again with `"expectedRedFailures": true`. When that result held a `change`, keep it with the same `message` and no `patch`, and set `base` to the head that the director named, although you changed no file. The gates then run again on the commit that they already have. The rule below about a result with no new change does not hold for it.',
+        'When a review edit strengthens an existing `[regression]` case, the plan expects the repair to pass, and every changed spec passes: when the only problem is that `expectedRedFailures` was `true`, edit no file, and send the same result again with `"expectedRedFailures": false`. Keep the same `message`, set `base` to the head that the director named, and send no `patch`. Keep the assertion and evidence against the wrong implementation; an old case that fails still counts as a failure. This correction is exempt from the general rule below about a result with no new change.',
       ]
     : [];
 }
