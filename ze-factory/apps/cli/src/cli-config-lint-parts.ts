@@ -18,8 +18,8 @@ export function lintPartsIn(
   const found = sectionRecordIn(root, KEY, problems);
   if (found === undefined) return {};
   const count = problems.length;
-  const beside = found.beside;
-  const alone = found.alone;
+  const beside = found['beside'];
+  const alone = found['alone'];
   const lintParts = LINT_PARTS.read(
     {
       beside: beside === undefined ? DEFAULT_LINT_PARTS.beside : beside,
