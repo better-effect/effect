@@ -12,6 +12,7 @@ import { NO_PAGE, pagesOf, wireOf } from './wire.ts';
 import type { Page, Wire } from './wire.ts';
 
 interface Gathered {
+  readonly truncated: boolean;
   readonly kind: 'ok';
   readonly comments: readonly BoardComment[];
   readonly etag: EtagMemory | undefined;
@@ -89,6 +90,7 @@ async function gather(
   const etag = page.etag === undefined ? undefined : { url, etag: page.etag };
   const comments = mergeComments(memory.comments, page.comments, memory.sweepLog, now);
   const kept: Gathered = {
+    truncated: page.next !== undefined || (!full && memory.truncated === true),
     kind: 'ok',
     comments,
     etag,
@@ -109,16 +111,27 @@ function graphPartOf(
   memory: ReaderMemory,
   graph: GraphAnswer | undefined,
   now: number,
-): Pick<ReaderMemory, 'pulls' | 'issues' | 'questionsWaiting' | 'pullsTotal' | 'lastGraphAt'> {
+): Pick<
+  ReaderMemory,
+  'pulls' | 'issues' | 'questionsWaiting' | 'pullsTotal' | 'lastGraphAt' | 'flow'
+> {
   if (graph === undefined) {
     const { pulls, issues, questionsWaiting, pullsTotal, lastGraphAt } = memory;
-    return { pulls, issues, questionsWaiting, pullsTotal, lastGraphAt };
+    return {
+      pulls,
+      issues,
+      questionsWaiting,
+      pullsTotal,
+      lastGraphAt,
+      ...(memory.flow ? { flow: memory.flow } : {}),
+    };
   }
   const { pulls, issues, questionsWaiting } = graph;
   return {
     pulls,
     issues,
     questionsWaiting,
+    ...(graph.flow ? { flow: graph.flow } : {}),
     pullsTotal: graph.pullsTotal ?? pulls.length,
     lastGraphAt: now,
   };
@@ -132,6 +145,7 @@ function gatheredAt(memory: ReaderMemory, got: Gathered, full: boolean, now: num
       : failedAt(memory, failure).status;
   return {
     ...graphPartOf(memory, got.graph, now),
+    ...(got.truncated ? { truncated: true } : {}),
     comments: got.comments,
     sweepLog: got.sweepLog,
     etag: got.etag,

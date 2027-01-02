@@ -1,8 +1,20 @@
+import type { ReviewAnalytics } from './review-analytics.ts';
 import type { CapReading } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
 import type { JobName, RunOutcome } from '@better-effect/zf-model';
 
+export interface Flow {
+  readonly opened: number;
+  readonly closed: number;
+  readonly p3: number;
+  readonly oldest: string | undefined;
+  readonly since: string;
+  readonly completed: readonly number[];
+  readonly totalCompleted: number;
+}
 export interface BoardComment {
+  readonly provenance?: { readonly login: string; readonly association: string };
+  readonly trusted?: boolean;
   readonly id: number;
   readonly issue: number;
   readonly author: string;
@@ -41,6 +53,8 @@ export interface PullFacts {
 }
 
 export interface BoardInput {
+  readonly truncated?: boolean;
+  readonly flow?: Flow;
   readonly comments: readonly BoardComment[];
   readonly pulls: readonly PullFacts[];
   readonly issues: readonly IssueFacts[];
@@ -243,6 +257,7 @@ export interface StageRow {
 }
 
 export interface FactoryBoardState {
+  readonly reviewAnalytics?: ReviewAnalytics;
   readonly head: BoardHead;
   readonly runners: readonly RunnerCard[];
   readonly jobs: readonly JobRow[];

@@ -3,16 +3,18 @@ import {
   isBoolean,
   isNumber,
   isRecord,
-  isRecordOrArray,
+  propertyOf,
   isString,
 } from '@better-effect/kernel/guards';
+import { isTrustedAuthor } from '@better-effect/tools-pick/author-trust';
 import { actingLogin } from '@better-effect/tools-pick/acting-login';
 import { SWEEP_LOG_WINDOW_MS } from '@better-effect/zf-model';
 import { BOARD_CONFIG } from '../config.ts';
 import { firstDiff, timeOf } from '../model/order.ts';
-import type { BoardComment, CheckState, IssueFacts, PullFacts } from '../model/types.ts';
+import type { BoardComment, Flow, CheckState, IssueFacts, PullFacts } from '../model/types.ts';
 
 export interface GraphAnswer {
+  readonly flow?: Flow;
   readonly kind: 'ok';
   readonly pulls: readonly PullFacts[];
   readonly issues: readonly IssueFacts[];
@@ -36,8 +38,7 @@ const PASSED_CONCLUSIONS: readonly string[] = Object.freeze(['SUCCESS', 'NEUTRAL
 const RUNNING_STATES: readonly string[] = Object.freeze(['PENDING', 'EXPECTED']);
 
 function stepOf(current: unknown, key: string): unknown {
-  const found: unknown = isRecordOrArray(current) ? Reflect.get(current, key) : undefined;
-  return found;
+  return propertyOf(current, key, (value): value is unknown => value !== undefined);
 }
 
 function at<T>(
@@ -79,6 +80,15 @@ function issueNumberOf(url: string): number | undefined {
   return Number.isSafeInteger(number) && number > 0 && String(number) === last ? number : undefined;
 }
 
+function trustedComment(value: unknown) {
+  const login = at(value, ['user', 'login'], isString) ?? '';
+  const association = textOf(value, 'author_association') ?? 'NONE';
+  const trusted = isTrustedAuthor(
+    { login, association },
+    { trustedLogins: [], actsFor: BOARD_CONFIG.actsFor },
+  );
+  return trusted ? { trusted: true, provenance: { login, association } } : {};
+}
 function commentOf(value: unknown): BoardComment | undefined {
   const id = at(value, ['id'], isNumber);
   const issue = issueNumberOf(textOf(value, 'issue_url') ?? '');
@@ -92,7 +102,17 @@ function commentOf(value: unknown): BoardComment | undefined {
   if (id === undefined || issue === undefined) return undefined;
   if (body === undefined || createdAt === undefined) return undefined;
   if (updatedAt === undefined || url === undefined) return undefined;
-  return { id, issue, author: loginOf(value, 'user'), createdAt, updatedAt, url, body };
+  const trusted = trustedComment(value);
+  return {
+    id,
+    issue,
+    author: loginOf(value, 'user'),
+    createdAt,
+    updatedAt,
+    url,
+    body,
+    ...trusted,
+  };
 }
 
 export function commentsOf(value: unknown): readonly BoardComment[] | undefined {
@@ -186,7 +206,9 @@ function storedOf(value: unknown): BoardComment | undefined {
   if (id === undefined || issue === undefined || author === undefined) return undefined;
   if (createdAt === undefined || updatedAt === undefined) return undefined;
   if (url === undefined || body === undefined) return undefined;
-  return { id, issue, author, createdAt, updatedAt, url, body };
+  const user = stepOf(value, 'provenance');
+  const trust = trustedComment({ user, author_association: stepOf(user, 'association') });
+  return { id, issue, author, createdAt, updatedAt, url, body, ...trust };
 }
 
 export function storedComments(value: unknown): readonly BoardComment[] {
@@ -217,27 +239,56 @@ function aliasIssues(repository: unknown, numbers: readonly number[]): readonly 
   );
 }
 
+function repositoryOf(value: unknown, numbers: readonly number[]) {
+  return failureOf(value, numbers) ?? at(value, ['data', 'repository'], isRecord);
+}
+
 export function issuesOf(
   value: unknown,
   numbers: readonly number[],
 ): readonly IssueFacts[] | string {
-  const failure = failureOf(value, numbers);
-  if (failure !== undefined) return failure;
-  const repository = at(value, ['data', 'repository'], isRecord);
+  const repository = repositoryOf(value, numbers);
+  if (typeof repository === 'string') return repository;
   return repository === undefined
     ? 'GraphQL answer has no repository'
     : aliasIssues(repository, numbers);
 }
 
-export function graphOf(value: unknown, numbers: readonly number[]): GraphAnswer | string {
-  const failure = failureOf(value, numbers);
-  if (failure !== undefined) return failure;
-  const repository = at(value, ['data', 'repository'], isRecord);
+function flowOf(value: unknown, since: string | undefined): Flow | undefined {
+  const count = (name: string) => at(value, ['data', name, 'issueCount'], isNumber);
+  const opened = count('opened');
+  const closed = count('closed');
+  const p3 = count('parked');
+  const totalCompleted = count('done');
+  const oldest = at(value, ['data', 'parked', 'nodes', '0', 'createdAt'], isString);
+  const nodes = at(value, ['data', 'done', 'nodes'], isArray) ?? [];
+  const completed = nodes
+    .map((node: unknown) => at(node, ['number'], isNumber))
+    .filter((n) => n !== undefined);
+  if (
+    since === undefined ||
+    opened === undefined ||
+    closed === undefined ||
+    p3 === undefined ||
+    totalCompleted === undefined
+  )
+    return undefined;
+  return { opened, closed, p3, oldest, since, completed, totalCompleted };
+}
+export function graphOf(
+  value: unknown,
+  numbers: readonly number[],
+  since?: string,
+): GraphAnswer | string {
+  const repository = repositoryOf(value, numbers);
+  if (typeof repository === 'string') return repository;
+  const flow = flowOf(value, since);
   const pulls = listOf(at(repository, ['pullRequests', 'nodes'], isArray), pullOf);
   if (pulls === undefined) return 'GraphQL answer has no pull requests';
   return {
     kind: 'ok',
     pulls,
+    ...(flow ? { flow } : {}),
     issues: aliasIssues(repository, numbers),
     sweepLog: at(repository, ['sweepLog', 'nodes', '0', 'number'], isNumber),
     questionsWaiting: at(value, ['data', 'waiting', 'issueCount'], isNumber),

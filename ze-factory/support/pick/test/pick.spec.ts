@@ -23,7 +23,8 @@ import {
   vendorRulesOf,
 } from '../src/index.ts';
 import { isConflicted } from '../src/model.ts';
-import { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from '../src/author-trust.ts';
+import { NO_TRUSTED_LOGINS } from '../src/acting-login.ts';
+import { isTrustedAuthor, TRUSTED_ASSOCIATIONS } from '../src/author-trust.ts';
 import { loadBoard, trackerDetails } from '../src/tracker.ts';
 import { COMMENT_FIELDS, PULL_FIELDS, toPull } from '../src/tracker-rows.ts';
 import { withSignals } from '../src/pull-signals.ts';
