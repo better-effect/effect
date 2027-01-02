@@ -21,6 +21,7 @@ interface Acquired {
   readonly options?: string;
   readonly guarded?: string;
   readonly permit?: string;
+  readonly use?: string;
 }
 
 const CORE = "import { op } from '@better-effect/core';";
@@ -51,13 +52,16 @@ const signalled = (body: string, context = '{ use, signal }', name = 'work'): st
 const inGenerator = (body: string): string =>
   `export const task = Effect.gen(function* () { ${body} });`;
 
-const held = ({
+const block = ({
   work = 'job',
   options = 'signal',
   guarded = 'guarded',
   permit = 'permit',
+  use = 'use',
 }: Acquired = {}): string =>
-  `await (async () => { const ${guarded} = ${work}; using ${permit} = await sem.acquire({ ${options} }); return await use(${guarded}); })()`;
+  `(async () => { const ${guarded} = ${work}; using ${permit} = await sem.acquire({ ${options} }); return await ${use}(${guarded}); })()`;
+
+const held = (acquired: Acquired = {}): string => `await ${block(acquired)}`;
 
 const two = held({ options: 'permits: 2, signal' });
 
@@ -385,6 +389,57 @@ const REWRITES: readonly Rewrite[] = [
       'const sem = semaphoreOp(2);',
       oneHeld,
     ],
+  },
+  {
+    name: '[MSEM-125] the block calls the renamed use of the op',
+    before: [CORE, SEM, MADE, inOp('await run(sem.withPermit(job));', '{ use: run }')],
+    after: [CORE, SEM, SYNC, NEW, signalled(`${held({ use: 'run' })};`, '{ use: run, signal }')],
+  },
+  {
+    name: '[MSEM-126] the block calls the renamed use of a nested op',
+    before: [
+      CORE,
+      SEM,
+      MADE,
+      inOp('await use(op()(async ({ use: use2 }) => { await use2(sem.withPermit(job)); }));'),
+    ],
+    after: [
+      CORE,
+      SEM,
+      SYNC,
+      NEW,
+      inOp(`await use(op()(async ({ use: use2, signal }) => { ${held({ use: 'use2' })}; }));`),
+    ],
+  },
+  {
+    name: '[MSEM-127] a line comment after return await stays behind the await',
+    before: [CORE, SEM, MADE, inOp('return await // why\nuse(sem.withPermit(job));')],
+    after: [CORE, SEM, SYNC, NEW, signalled(`return await // why\n${block()};`)],
+  },
+  {
+    name: '[MSEM-128] a block comment of two lines after return await stays behind the await',
+    before: [CORE, SEM, MADE, inOp('return await /* why\nnot */ use(sem.withPermit(job));')],
+    after: [CORE, SEM, SYNC, NEW, signalled(`return await /* why\nnot */ ${block()};`)],
+  },
+  {
+    name: '[MSEM-129] a line comment after throw await stays behind the await',
+    before: [CORE, SEM, MADE, inOp('throw await // why\nuse(sem.withPermit(job));')],
+    after: [CORE, SEM, SYNC, NEW, signalled(`throw await // why\n${block()};`)],
+  },
+  {
+    name: '[MSEM-130] a guarded result is an argument of a call',
+    before: [CORE, SEM, MADE, inOp('send(await use(sem.withPermit(job)));')],
+    after: [CORE, SEM, SYNC, NEW, signalled(`send(${held()});`)],
+  },
+  {
+    name: '[MSEM-131] a guarded result is read as an object',
+    before: [CORE, SEM, MADE, inOp('return (await use(sem.withPermit(job))).id;')],
+    after: [CORE, SEM, SYNC, NEW, signalled(`return (${held()}).id;`)],
+  },
+  {
+    name: '[MSEM-132] a guarded result is called',
+    before: [CORE, SEM, MADE, inOp('return (await use(sem.withPermit(job)))();')],
+    after: [CORE, SEM, SYNC, NEW, signalled(`return (${held()})();`)],
   },
 ];
 
