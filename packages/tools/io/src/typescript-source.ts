@@ -62,6 +62,13 @@ export function isTypeReference(type: ts.Type): type is ts.TypeReference {
   return isObjectType(type) && (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
 }
 
+export function referenceTarget(node: ts.Node): ts.Node | undefined {
+  if (ts.isTypeReferenceNode(node)) return node.typeName;
+  if (ts.isExpressionWithTypeArguments(node)) return node.expression;
+  if (ts.isTypeQueryNode(node)) return node.exprName;
+  return ts.isImportTypeNode(node) ? node.qualifier : undefined;
+}
+
 export interface BuiltinImport {
   readonly specifier: string;
   readonly file: string;

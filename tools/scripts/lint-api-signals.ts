@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { referenceTarget, unaliasedSymbol } from '@better-effect/tools-io/typescript-source';
 import type { ApiEntry, PublicApi } from './lint-api-types.ts';
 import {
   MAX_RECURSIVE_EXPANSIONS,
@@ -21,9 +22,6 @@ import type {
   SiteShape,
   Walk,
 } from './lint-api-signals-sites.ts';
-
-export { MAX_RECURSIVE_EXPANSIONS } from './lint-api-signals-sites.ts';
-export type { SignalParameter, SignatureSite, SiteShape } from './lint-api-signals-sites.ts';
 
 function visitSignature(
   walk: Walk,
@@ -224,17 +222,6 @@ function visitContainer(walk: Walk, place: Place, node: Container): void {
   }
 }
 
-function referenceOf(node: ts.Node): ts.Node | undefined {
-  if (ts.isTypeReferenceNode(node)) return node.typeName;
-  if (ts.isExpressionWithTypeArguments(node)) return node.expression;
-  if (ts.isTypeQueryNode(node)) return node.exprName;
-  return ts.isImportTypeNode(node) ? node.qualifier : undefined;
-}
-
-function resolved(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol {
-  return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol);
-}
-
 function isFirstVisit(walk: Walk, declaration: ts.Declaration, binding: Binding): boolean {
   const key = [binding.packageName, binding.subpath, binding.exportName].join(' ');
   const bindings = walk.visited.get(declaration) ?? new Set<string>();
@@ -254,7 +241,7 @@ function reach(walk: Walk, place: Place, declaration: ts.Declaration): void {
 function follow(walk: Walk, place: Place, reference: ts.Node): void {
   const symbol = walk.checker.getSymbolAtLocation(reference);
   if (symbol === undefined) return;
-  const declarations = resolved(walk.checker, symbol).declarations ?? [];
+  const declarations = unaliasedSymbol(walk.checker, symbol).declarations ?? [];
   for (const declaration of withoutImplementations(declarations)) reach(walk, place, declaration);
 }
 
@@ -267,7 +254,7 @@ function visitChildren(walk: Walk, place: Place, node: ts.Node): void {
 function visit(walk: Walk, shown: Place, node: ts.Node): void {
   if (isSkipped(node)) return;
   const place = withInstantiated(walk, shown, node);
-  const reference = referenceOf(node);
+  const reference = referenceTarget(node);
   if (reference !== undefined) follow(walk, place, reference);
   if (ts.isVariableDeclaration(node)) visitVariable(walk, place, node);
   else if (ts.isPropertyDeclaration(node)) visitProperty(walk, place, node);
@@ -284,7 +271,7 @@ function exportsOf(program: ts.Program, entry: ApiEntry): readonly Exported[] {
   const { packageName, subpath } = entry;
   return checker.getExportsOfModule(moduleSymbol).map((symbol) => ({
     binding: { packageName, subpath, exportName: symbol.name },
-    declarations: resolved(checker, symbol).declarations ?? [],
+    declarations: unaliasedSymbol(checker, symbol).declarations ?? [],
   }));
 }
 

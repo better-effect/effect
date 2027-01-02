@@ -159,14 +159,19 @@ function firstSentenceOfPage(summary: string): string {
 }
 
 const SUMMARY_TOKEN =
-  /\\[!-/:-@[-`{-~]|(`+)(?!`).*?[^`]\1(?!`)|`+|\{@link(?:code|plain)?\s+([^\s{}|`]+)\s*\}|(<)(?=[A-Za-z/!?])|./gsu;
+  /\\[!-/:-@[-`{-~]|(`+)(?!`).*?[^`]\1(?!`)|`+|\{@link(?:code|plain)?\s+(?:([^\s{}|`]+)\s*(?:\|\s*([^{}|]*?)\s*)?|([^\s{}|`<]+)\s+([^{}|]+?)\s*)\}|(<)(?=[A-Za-z/!?])|./gsu;
 const BACKTICKS_ONLY = /^`+$/u;
 
+function encodeLink(name: string, label = ''): string {
+  const code = `\`${name}\``;
+  return label === '' ? code : `${encodeSummary(label)} (${code})`;
+}
+
 function encodeToken(match: RegExpExecArray): string {
-  const target = match[2];
-  const opener = match[3];
+  const name = match[2] ?? match[4];
+  const opener = match[6];
   if (opener !== undefined) return `\\${opener}`;
-  if (target !== undefined) return `\`${target}\``;
+  if (name !== undefined) return encodeLink(name, match[3] ?? match[5]);
   return BACKTICKS_ONLY.test(match[0]) ? match[0].replaceAll('`', '\\`') : match[0];
 }
 

@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { propertyOf } from '@better-effect/kernel/guards';
-import { isTypeReference } from '@better-effect/tools-io/typescript-source';
+import { isTypeReference, referenceTarget } from '@better-effect/tools-io/typescript-source';
 import type { ApiEntry, PublicApi } from '../lint-api-types.ts';
 import { isHidden, publicEntryExports } from '../lint-api-symbols.ts';
 
@@ -78,9 +78,7 @@ export const ALIAS_CARRIERS: readonly ((node: ts.Node) => readonly ts.Node[])[] 
 ]);
 
 function referencedName(node: ts.Node): ts.Node | undefined {
-  if (ts.isTypeReferenceNode(node)) return node.typeName;
-  if (ts.isExpressionWithTypeArguments(node)) return node.expression;
-  return ts.isImportTypeNode(node) ? node.qualifier : undefined;
+  return ts.isTypeQueryNode(node) ? undefined : referenceTarget(node);
 }
 
 function writtenArguments(node: ts.Node): readonly ts.Node[] {
