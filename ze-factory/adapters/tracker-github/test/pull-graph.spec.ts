@@ -222,6 +222,22 @@ describe('the pull read in one GraphQL query', () => {
     expect(graph?.workModel).toBeDefined();
   });
 
+  it('[GQP-13] the base branch is the same through GraphQL and REST, and is left out when the answer does not name it (valid, exceptional)', async () => {
+    const based: unknown = JSON.parse(REST['pull'] ?? '{}');
+    const rest = {
+      ...REST,
+      pull: JSON.stringify(Object.assign({}, based, { base: { ref: 'release' } })),
+    };
+    const pull = await settled(restPull(context(runOf(undefined, rest).run))(9));
+    const graph = graphPullOf(graphAnswer(graphRow({ baseRefName: 'release' })), NO_TRUSTED_LOGINS);
+    expect(pull).toMatchObject({ number: 9, baseBranch: 'release' });
+    expect(graph).toStrictEqual(pull);
+    expect(pullQuery(9)).toContain(' baseRefName ');
+    const bare = graphPullOf(graphAnswer(graphRow()), NO_TRUSTED_LOGINS);
+    expect(bare).toMatchObject({ number: 9 });
+    expect(bare).not.toHaveProperty('baseBranch');
+  });
+
   it('[GQP-02] the pull read sends one GraphQL query and no REST read when the answer is whole (valid)', async () => {
     const { run, calls } = runOf(graphAnswer(graphRow()));
     const pull = await settled(graphFirstPull(context(run))(9));

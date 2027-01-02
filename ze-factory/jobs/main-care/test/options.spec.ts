@@ -52,22 +52,31 @@ describe('the options of the main-care job: unit tests generated from this BDD d
     ]);
   });
 
-  it('[RQO-04] the block of the repository file has no problem and matches the six kinds of path (valid)', () => {
+  it('[RQO-04] the block of the repository file has no problem, each kind of path that a person merges matches, each near miss does not, and no pattern is without a path (valid, invalid)', () => {
     const block = repositoryBlock();
     expect(optionProblems(block)).toStrictEqual([]);
     const patterns = optionsOf(block).personMerges.map((pattern) => new RegExp(pattern, 'u'));
     const forPerson = (file: string): boolean => patterns.some((pattern) => pattern.test(file));
     const mine = [
       'AGENTS.md',
-      'apps/website/wrangler.toml',
-      '.github/workflows/publish-benchmarks.yml',
       'CLAUDE.md',
       'ai-sdlc/tasks/a.md',
       '.claude/settings.json',
       '.gemini/settings.json',
       'ze-factory/jobs/polish/docs/a.md',
+      '.github/workflows/publish-benchmarks.yml',
+      '.github/settings.yml',
+      'apps/website/wrangler.toml',
+      'apps/website/astro.config.ts',
+      'apps/website/deploy/a.sh',
+      'packages/core/src/internal/operation-registry.ts',
+      '.env',
+      'apps/demo/.env.local',
     ];
     expect(mine.filter((file) => !forPerson(file))).toStrictEqual([]);
+    expect(patterns.filter((pattern) => !mine.some((file) => pattern.test(file)))).toStrictEqual(
+      [],
+    );
     const others = [
       'docs/AGENTS.md',
       'AGENTSxmd',
@@ -77,6 +86,14 @@ describe('the options of the main-care job: unit tests generated from this BDD d
       'docs/.gemini/a',
       'ze-factory/jobs/polish/src/docs/a.ts',
       'ze-factory/docs/runner/jobs.md',
+      '.github/actions/setup/action.yml',
+      'docs/.github/workflows/a.yml',
+      'apps/website/src/pages/a.json',
+      'apps/website/README.md',
+      'packages/core/src/internal/fiber.ts',
+      'packages/core/src/registry.ts',
+      'src/.envoy.ts',
+      'docs/env.md',
     ];
     expect(others.filter((file) => forPerson(file))).toStrictEqual([]);
   });

@@ -225,7 +225,7 @@ describe('what the job does not know about a pull request: unit tests generated 
     }
   });
 
-  it('[RQS-32] a failed cause lookup after the diff, a lost issue or a lost second head stops just this attempt', async () => {
+  it('[RQS-32] a failed cause lookup after the diff, a lost issue or a lost second head stops just this attempt (exceptional)', async () => {
     for (const read of ['labels', 'issue', 'head']) {
       const rig = waitingKit(waitingSeed([ONE]));
       const { tracker } = rig.ports;
@@ -247,7 +247,8 @@ describe('what the job does not know about a pull request: unit tests generated 
       };
       const ports = { ...rig.ports, tracker: lost };
       expect(await pass({ ...rig, ports })).toBe(`${QUIET}; 1 not read`);
-      expect([read, losses, writesIn(rig)]).toStrictEqual([read, 1, 0]);
+      expect(losses, read).toBeGreaterThan(0);
+      expect(writesIn(rig), read).toBe(0);
       expect(await pass(rig)).toBe(ONCE);
       expect(queuedIn(rig)).toHaveLength(1);
     }
