@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T094955Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 3: approved, no critical finding. The plan answers the four findings of code review round 1 and closes the plan gap. Three notes for RED and GREEN, and one follow-up issue for Effect.fnUntraced and the guide text. AC 4 stays open for GREEN: the full pnpm check is not shown yet.",
+  "verification": "Read: the plan in inputs/issue.md, all earlier verdicts and answers, inputs/plan-proof.patch, the source and the two semaphore specs in inputs/diff.patch, and gate.ts, gate-bindings.ts, body-renderer.ts and packages/sync/src/semaphore.ts in the scratch worktree at 79af5149. Reports: inputs/plan-base-check.txt exit 0, no listed file changed since the base. inputs/changed-lint.txt 18 files, 0 findings. inputs/plan-proof.md, the patch on 06911d8a. AC 1, a developer migrates guarded jobs, also with a renamed use, a comment after return await, or the result in a call: expected semaphore(n) with one using block for each call; rule spec 334 of 334, CLI spec 28 of 28. AC 2, a use with no correct rewrite: expected unchanged text and one manualSemaphore; the refusal cases pass in the same specs, MSEM-99 to 101 included. AC 3, other files and latches: expected no change; gate rule 254, gate CLI 41, comments 41, hostile variants 686, 0 failed. AC 4, the full check: frozen mapping 8 and migration guide 25 passed; the full suites and pnpm check did not run with the new edits, so GREEN and CI must show them. I asked for no new run.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "untraced",
+      "title": "feat(lint): migrate semaphores in Effect.fnUntraced generators and name unrecognised handles in the guide",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 5809
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
