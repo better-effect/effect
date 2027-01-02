@@ -34,18 +34,14 @@ const AUTHOR_KEYS: readonly string[] = Object.freeze([
 ]);
 const SHORT_FORM: Readonly<RegExp> = Object.freeze(/^not needed:/imu);
 const LONG_FORM: Readonly<RegExp> = Object.freeze(
-  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed(?!\s*[*_`~]*(?:until|when|yet|if|unless|before|for)\b)(?=[ \t]*(?:\n\n|[.!]|any more\b|(?![\s\S])))/imu,
+  /^(?:#+ )?(?:(?:plan )?conclusion:? (?:this issue is )?|this issue is )not needed\b(?!(?:\s+any\s?more\b)?[ \t*_`~,;:()–—-]*\n?[ \t*_`~]*(?:until|when|yet|if|unless|before|for)(?![\p{L}\p{N}]))/imu,
+);
+const WORK_LINE: Readonly<RegExp> = Object.freeze(
+  /^ {0,3}(?:[-*+] (?:\*\*)?What\b|#{3,6}[ \t].*(?:[`/]|\w\.\w))/iu,
 );
 
-function hasWork(text: string): boolean {
-  return text
-    .split(/\r?\n/u)
-    .some(
-      (line) =>
-        /^ {0,3}[-*+] (?:\*\*)?What\b/iu.test(line) ||
-        (/^ {0,3}#{3,6}[ \t]+/u.test(line) && !LONG_FORM.test(line.trim())),
-    );
-}
+const hasWork = (text: string): boolean =>
+  text.split(/\r?\n/u).some((line) => WORK_LINE.test(line));
 
 export interface SettledItem {
   readonly number: number;
