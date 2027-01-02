@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T045753Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two counted picks of two worker ids name package-name, and the pick of this run is the newer one. The decision is agreed and moves to approval for the review of the owner. The issue already holds the label decided-by:models, so no effect adds it.",
+  "verification": "Read inputs/issue-comments.json and inputs/markers.txt: two pick markers, of valmac-worker-13 (2027-01-02T03:48:30Z) and valmac-worker-2 (2027-01-02T04:59:18Z), both with option=package-name on the top model family opus. The asker in inputs/issue.md is valmac-worker-1, so neither picker asked. The evidence files of both picks are in the main clone at 8c3e5ba5c9805658f986eeb1216d8f19a785621d (read with the file tools, no git command run), and #5813 is in inputs/linked-issues/5813.md. The question meets no line of what-models-never-decide.md. The owner has not decided yet: the approval is open. No test was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "decided-by-models",
+      "bodyFile": "bodies/decided.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "decide",
+      "to": "approval",
+      "row": "agreed-pick"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md",
+        "missing": "the fields of the effect swap-state-label; the work order gives no example swap for this state"
+      }
+    ]
+  }
+}
