@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270102T041610Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 1: two critical findings and eight notes. 1) Other migrate rules rewrite the callback of a provider that stays, against criterion 3: 4 of 6 forms changed in a throwaway run. 2) The fix replaces the whole Config.schema(...).parse(...) call, but the plan checks comments only inside the provider call.",
+  "verification": "Criterion 3: inputs/test-report-r1.md and its log show packages/cli/test/probe-manual-provider.spec.ts on origin/main 2ed7585d50 with the planned ConfigProvider.make row: 6 tests, 4 failed, each on changed text. Criteria 1 and 2: inputs/plan-proof.md shows the cases fail on assertions before the rewrite, and the target texts MCPR-57 and MCPR-59 are not among its failed cases. The comment finding is a reading of the plan: no patch holds the rewrite, so it did not run. Criterion 4: inputs/plan-proof.md lists no failure of MCPR-58 or MCPR-62, and MCPR-61 fails with the data rows alone, as the plan says. Criterion 5 is not measured before GREEN. inputs/plan-base-check.txt: exit code 0, no listed file changed on main. inputs/changed-lint.txt: exit code 0, 19 files, 0 findings. Read on origin/main: kit/ownership.ts, kit/emitted-names.ts, kit/effect-bindings.ts, migrate-combinators.ts, migrate-gen.ts, migrate-services.ts, migrate-imports.ts with scan.ts, plan.ts, support.ts and bare-calls.ts, migrate-concurrency/gate.ts, migrate-keeps-comments.spec.ts and the sources of packages/config.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/claiming/what-you-may-work.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
