@@ -1,14 +1,7 @@
-import {
-  enclosing,
-  isRecord,
-  keyTextOf,
-  nameOrValueOf,
-  nodesOf,
-  parentOf,
-  stringTextOf,
-} from '../../kit/ast.ts';
+import { enclosing, isRecord, keyTextOf, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
+import { keyName } from '../../kit/failure-provenance.ts';
 import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import { returnedExpressions, someOutsideFunctions } from '../../kit/scan.ts';
 import { unwrapGateValue } from '../migrate-concurrency/gate-bindings.ts';
@@ -32,6 +25,13 @@ interface Source {
 
 type Reader = (walk: Walk, node: NodeRecord, path: Path) => Values;
 
+interface Step {
+  readonly key: string;
+  readonly rest: Path;
+}
+
+type KeyReader = (walk: Walk, node: NodeRecord, step: Step) => Values;
+
 const UNKNOWN: Values = Object.freeze([Object.freeze({ type: 'Unknown' })]);
 const MAX_PATH = 16;
 const MEMBERS: ReadonlySet<string> = new Set([
@@ -42,7 +42,7 @@ const MEMBERS: ReadonlySet<string> = new Set([
 ]);
 const CLASSES: ReadonlySet<string> = new Set(['ClassDeclaration', 'ClassExpression']);
 const READERS: ReadonlyMap<string, Reader> = new Map<string, Reader>([
-  ['ArrayExpression', readArray],
+  ['ArrayExpression', keyed(readArray)],
   ['AssignmentExpression', (walk, node, path) => valueOf(walk, node['right'], path)],
   ['CallExpression', readCall],
   ['ChainExpression', (walk, node, path) => valueOf(walk, node['expression'], path)],
@@ -54,7 +54,7 @@ const READERS: ReadonlyMap<string, Reader> = new Map<string, Reader>([
   ['LogicalExpression', readLogical],
   ['MemberExpression', readMember],
   ['NewExpression', readNew],
-  ['ObjectExpression', readObject],
+  ['ObjectExpression', keyed(readObject)],
   [
     'SequenceExpression',
     (walk, node, path) => valueOf(walk, nodesOf(node['expressions']).at(-1), path),
@@ -187,11 +187,13 @@ function storedInto(name: NodeRecord, path: Path): readonly Source[] {
 
 function memberKey(member: NodeRecord): string | undefined {
   const property = member['property'];
-  if (!isRecord(property)) return undefined;
-  if (property['type'] === 'PrivateIdentifier') return `#${String(property['name'])}`;
-  if (member['computed'] !== true) return nameOrValueOf(property);
-  const value = property['value'];
-  return typeof value === 'number' ? String(value) : stringTextOf(property);
+  if (isRecord(property) && property['type'] === 'PrivateIdentifier') {
+    return `#${String(property['name'])}`;
+  }
+  const isIndex = member['computed'] === true && isRecord(property);
+  return isIndex && typeof property['value'] === 'number'
+    ? String(property['value'])
+    : keyName(member);
 }
 
 function readMember(walk: Walk, node: NodeRecord, path: Path): Values {
@@ -208,12 +210,17 @@ function readLogical(walk: Walk, node: NodeRecord, path: Path): Values {
   return node['operator'] === '&&' ? right : [...valueOf(walk, node['left'], path), ...right];
 }
 
-function readObject(walk: Walk, node: NodeRecord, path: Path): Values {
-  const [key, ...rest] = path;
-  if (key === undefined) return [node];
+function keyed(read: KeyReader): Reader {
+  return (walk, node, path) => {
+    const [key, ...rest] = path;
+    return key === undefined ? [node] : read(walk, node, { key, rest });
+  };
+}
+
+function readObject(walk: Walk, node: NodeRecord, { key, rest }: Step): Values {
   for (const item of nodesOf(node['properties']).toReversed()) {
     if (item['type'] === 'SpreadElement') {
-      const spread = valueOf(walk, item['argument'], path);
+      const spread = valueOf(walk, item['argument'], [key, ...rest]);
       if (spread.length > 0) return spread;
     } else if (keyTextOf(item) === key || numberKey(item) === key) {
       return heldValues(walk, item, rest);
@@ -234,9 +241,7 @@ function heldValues(walk: Walk, holder: NodeRecord, path: Path): Values {
   return isRecord(value) ? valuesAt(walk, value, path) : [];
 }
 
-function readArray(walk: Walk, node: NodeRecord, path: Path): Values {
-  const [key, ...rest] = path;
-  if (key === undefined) return [node];
+function readArray(walk: Walk, node: NodeRecord, { key, rest }: Step): Values {
   const elements: unknown = node['elements'];
   const index = Number(key);
   if (!Array.isArray(elements) || !Number.isInteger(index)) return UNKNOWN;
