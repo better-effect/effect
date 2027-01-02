@@ -71,7 +71,7 @@ function source(lines: readonly string[]): Source | undefined {
   };
 }
 
-function visibleLines(body: string): string[] {
+export function visibleLines(body: string): string[] {
   const lines: string[] = [];
   let fence = '';
   for (const line of body.split(/\r?\n/u)) {

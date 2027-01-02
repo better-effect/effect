@@ -4,6 +4,7 @@ import { fingerprint, resolvedRow, sameResolution } from './migration-resolution
 import { recordOfJSON } from '@better-effect/tools-io';
 import { request } from './label-sync.ts';
 import { ContributeExit } from './exit-report.ts';
+import { visibleFindingLines } from '@better-effect/zf-process-rules';
 import { evidence, available, reviewSource, migrationRow, parseIssue } from './migration-plan.ts';
 import type { MigrationPolicy, MigrationRow, OpenIssue } from './migration-plan.ts';
 
@@ -35,14 +36,7 @@ type References = Map<number, ReadonlySet<number>>;
 
 function filedNumbers(body: string): number[] {
   const targets: number[] = [];
-  let fence = '';
-  for (const line of body.split(/\r?\n/u)) {
-    if (fence !== '') {
-      if (line.trim().startsWith(fence) && line.trim().replaceAll(fence.charAt(0), '') === '')
-        fence = '';
-      continue;
-    }
-    fence = /^\s*(`{3,}|~{3,})/u.exec(line)?.[1] ?? '';
+  for (const line of visibleFindingLines(body)) {
     const list = /^Follow-up filed:[ \t]+(#[1-9]\d*(?:[ \t]*,[ \t]*#[1-9]\d*)*)/u.exec(line)?.[1];
     if (list === undefined) continue;
     for (const hit of list.matchAll(/#(\d+)/gu)) targets.push(Number(hit[1]));
