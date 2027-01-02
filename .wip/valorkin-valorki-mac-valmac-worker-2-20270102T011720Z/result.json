@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T011720Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, one critical finding. The cases and titles are sound and proven on main, but the plan adopts PR #6069, which also carries the unmerged #5276 source (changes requested) and the #5687 cases (no reviewed plan). Fix: deliver the isolated 8-file patch on a branch issue-5662 from main.",
+  "verification": "How the result meets the request: the plan was checked against the eight criteria and the steps of plan review. Read: the issue body, job.ts, failed-run.ts, the title line of cause-issue.ts, the rig, main-care.spec.ts and the fixture log on the main clone, and the parts of inputs/diff.patch for the changed main-care specs and the rig. inputs/plan-base-check.txt: exit 0, no listed file changed since de9f4a9a. inputs/changed-lint.txt: exit 0, 8 files, 0 findings. inputs/plan-proof.md: 7 specs, 95 tests, 0 failed with inputs/plan-proof.patch, which matches the file list, ids and titles of the plan. The critical finding rests on inputs/branch.md (14 commits ahead of main, 43 changed files), inputs/linked-issues.json (#5276 in stage:red, #5754 with VERDICT: CHANGES_REQUESTED, #5687 in stage:plan with no marker) and inputs/pr.json (the body closes #5662 and #5687). No rerun was requested. The full pnpm check was not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/routes/in-red.md",
+      "ai-sdlc/responsibilities/red-review/review-tests.md",
+      "ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/common-knowledge/tracker/derived-views.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/scope/one-issue-one-branch-one-pull-request.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/pipeline/green-carries-red-commits.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/plan-review/check-the-shape.md",
+        "missing": "what to do when a plan adopts a PR that is stacked on another open PR"
+      }
+    ]
+  }
+}
