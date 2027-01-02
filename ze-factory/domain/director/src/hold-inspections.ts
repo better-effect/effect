@@ -2,10 +2,11 @@ import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CHECK_LIMIT_MS, messageOf } from '@better-effect/zf-model';
-import type { HoldCause, HoldRecord, StateError } from '@better-effect/zf-model';
+import type { DirectorState, HoldCause, HoldRecord, StateError } from '@better-effect/zf-model';
 import { holdsOf, unparkSlot } from '@better-effect/zf-state';
 import { showsDialog } from '@better-effect/zf-sessions';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { holdStands, resumption, scopeHolds } from './hold-state.ts';
 import { jobsOfPlan, poolPlanOf } from './pool-plan.ts';
 import type { ProbeResult } from './steps.ts';
 
@@ -17,12 +18,16 @@ const SCREEN_CAUSES: readonly HoldCause[] = Object.freeze([
 const SCREEN_WAITING: readonly string[] = Object.freeze(['blocked', 'unknown']);
 const FIRST_LINE_MAX = 120;
 
+export type OwnResult = ProbeResult | { readonly kind: 'stale' };
+
+const STALE: OwnResult = Object.freeze({ kind: 'stale' });
+
 export function ownProbe(
   context: LoopContext,
   memory: LoopMemory,
   record: HoldRecord,
   now: number,
-): Op<ProbeResult, unknown> {
+): Op<OwnResult, unknown> {
   if (record.cause === 'core-down') return coreProbe(context, memory);
   if (record.cause === 'state-unwritable') return stateProbe(context);
   if (record.cause === 'team-stop') return teamStopProbe(context, now);
@@ -107,20 +112,52 @@ function screenOf(context: LoopContext, slot: string): Op<Screen | undefined> {
   });
 }
 
-function screenProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, StateError> {
-  return op<{ errors: StateError }>('holds-screen-probe')(async (task) => {
-    const slot = slotOf(record);
-    const screen = await task.use(screenOf(context, slot));
-    if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
-    if (!screen.gone) return { kind: 'failed', evidence: screen.line };
-    await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
+function resumeSlot(
+  context: LoopContext,
+  record: HoldRecord,
+  seen: readonly HoldRecord[],
+  session: 'not-started' | 'cleared',
+): Op<OwnResult, StateError> {
+  return op<{ errors: StateError }>('holds-resume-slot')(async (task): Promise<OwnResult> => {
+    const { resume, told } = resumption(context);
+    const live = { stands: false };
+    const still = (state: DirectorState): boolean => {
+      const held = scopeHolds(state, record);
+      live.stands = held.length === seen.length && held.every((each) => holdStands(seen, each));
+      return live.stands;
+    };
+    await task.use(unparkSlot(context.cell, { slot: slotOf(record), session, resume, still }));
+    if (!live.stands) return STALE;
+    told();
     return { kind: 'passed' };
   });
 }
 
-function leftOutProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, StateError> {
-  return op<{ errors: StateError }>('holds-left-out-probe')(async (task) => {
+function standingScope(
+  context: LoopContext,
+  record: HoldRecord,
+): readonly HoldRecord[] | undefined {
+  const seen = scopeHolds(context.cell.get(), record);
+  if (!holdStands(seen, record)) return undefined;
+  return seen;
+}
+
+function screenProbe(context: LoopContext, record: HoldRecord): Op<OwnResult, StateError> {
+  return op<{ errors: StateError }>('holds-screen-probe')(async (task): Promise<OwnResult> => {
+    const seen = scopeHolds(context.cell.get(), record);
+    if (!holdStands(seen, record)) return STALE;
+    const screen = await task.use(screenOf(context, slotOf(record)));
+    if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
+    if (!screen.gone) return { kind: 'failed', evidence: screen.line };
+    return task.use(resumeSlot(context, record, seen, 'not-started'));
+  });
+}
+
+function leftOutProbe(context: LoopContext, record: HoldRecord): Op<OwnResult, StateError> {
+  return op<{ errors: StateError }>('holds-left-out-probe')(async (task): Promise<OwnResult> => {
     const slot = slotOf(record);
+    const seen = standingScope(context, record);
+    if (seen === undefined) return STALE;
     const harness = context.cell.get().slots.find((each) => each.slot === slot)?.harness;
     const plugin = context.deps.harnesses.find((each) => each.id === harness);
     if (plugin === undefined) return { kind: 'failed', evidence: 'the harness is not known' };
@@ -131,8 +168,7 @@ function leftOutProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult,
         evidence: `${plugin.id} login is ${kind.kind === 'ok' ? kind.value : 'not readable'}`,
       };
     }
-    await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
-    return { kind: 'passed' };
+    return task.use(resumeSlot(context, record, seen, 'not-started'));
   });
 }
 
@@ -155,12 +191,13 @@ function exitProbe(
   context: LoopContext,
   memory: LoopMemory,
   record: HoldRecord,
-): Op<ProbeResult, StateError> {
-  return op<{ errors: StateError }>('holds-exit-probe')(async (task) => {
-    const slot = slotOf(record);
+): Op<OwnResult, StateError> {
+  return op<{ errors: StateError }>('holds-exit-probe')(async (task): Promise<OwnResult> => {
+    const seen = standingScope(context, record);
+    if (seen === undefined) return STALE;
     const ended = await task.use(
       context.steps.endSession({
-        slot,
+        slot: slotOf(record),
         next: undefined,
         deadline: undefined,
         coreId: memory.coreID,
@@ -169,7 +206,6 @@ function exitProbe(
     if (ended === 'needs-person' || ended === 'deferred') {
       return { kind: 'failed', evidence: 'the harness does not exit' };
     }
-    await task.use(unparkSlot(context.cell, { slot, session: 'cleared' }));
-    return { kind: 'passed' };
+    return task.use(resumeSlot(context, record, seen, 'cleared'));
   });
 }

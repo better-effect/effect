@@ -169,6 +169,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     {
+      id: 'local/no-overload-callback-copy',
+      host: OXLINT,
+      internal: [on(CHANGED_SOURCES), { ...CHANGED_ON, files: CHANGED_SOURCES }],
+    },
+    {
       id: 'local/no-constant-copy',
       host: OXLINT,
       internal: [
