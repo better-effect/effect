@@ -33,6 +33,8 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'mergeGroupRuns',
     'issuesWithLabel',
     'issueStanding',
+    'finishedParents',
+    'subIssues',
     'unresolvedThreads',
     'reviewThreads',
     'bodyHistory',
@@ -200,4 +202,21 @@ export function conversationOf(
 ): readonly TrackerComment[] {
   const known = new Set(seeded.map((comment) => comment.id));
   return [...seeded, ...(posted ?? []).filter((comment) => !known.has(comment.id))];
+}
+
+export function parentReads({
+  seed,
+  invoke,
+  issues,
+}: ListSource): Pick<TrackerPort, 'finishedParents' | 'subIssues'> {
+  return {
+    finishedParents: () =>
+      invoke('finishedParents', [], () =>
+        ok((seed.finishedParents ?? []).filter((row) => issues.get(row.number)?.state === 'open')),
+      ),
+    subIssues: (n) =>
+      invoke('subIssues', [n], () =>
+        issues.has(n) ? ok(seed.subIssues?.[n] ?? []) : err(notFound(`issue #${String(n)}`, false)),
+      ),
+  };
 }

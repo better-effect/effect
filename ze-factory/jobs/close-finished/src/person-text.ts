@@ -10,6 +10,10 @@ import {
 
 const ASKED: readonly string[] = Object.freeze(['question', 'needs-a-person']);
 const JOB_FORMS: readonly Readonly<RegExp>[] = Object.freeze([
+  /^Finished: all [1-9]\d* sub-issues of this epic are closed\.(?:\n- (?:[\w-]+\/[\w.-]+)?#[1-9]\d* \((?:completed|not planned|duplicate)\))+$/u,
+  /^All [1-9]\d* sub-issues of this issue are closed, and it still has a stage\. The job close-finished leaves it open\.$/u,
+  /^All [1-9]\d* sub-issues of this epic are closed\. The job close-finished leaves it open for a person\.\nOpen: `[^`\n]{1,200}`$/u,
+  /^All [1-9]\d* sub-issues of this epic are closed, and open issues stand below them\. The job close-finished leaves it open for a person\.\nBelow: (?:[\w-]+\/[\w.-]+)?#[1-9]\d* \([1-9]\d*\)(?:, (?:[\w-]+\/[\w.-]+)?#[1-9]\d* \([1-9]\d*\))*$/u,
   /^(?:(?:Verified|Not needed): https:\/\/\S+|Follow-up filed: #\d+)$/u,
   /^Happened: .+\n(?:Head: [0-9a-f]{40}\nCheck:(?: \S+)?|Commit: [0-9a-f]{40}\nLine \d+ of .+)$/u,
 ]);

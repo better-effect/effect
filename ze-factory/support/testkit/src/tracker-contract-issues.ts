@@ -23,6 +23,20 @@ function issueReadFault(
 export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
   return [
     {
+      id: 'ADTK-5278-1',
+      title: 'subIssues lists the children of an issue with none',
+      kind: 'valid',
+      run: async ({ port, known }) =>
+        same((await valueOfOp(port.subIssues(known.issue))).length, 0),
+    },
+    {
+      id: 'ADTK-5278-2',
+      title: 'subIssues of an unknown issue fails',
+      kind: 'invalid',
+      run: async ({ port, known }) =>
+        same(await failureOfOp(port.subIssues(known.missing)), 'tracker-error'),
+    },
+    {
       id: 'ADTK-11',
       title: 'login answers a name that is not empty',
       kind: 'valid',

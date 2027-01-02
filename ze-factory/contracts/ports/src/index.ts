@@ -85,6 +85,8 @@ export type {
   IssueTrackerPort,
   LabelledIssue,
   NewIssue,
+  ParentIssue,
+  SubIssue,
 } from './issue-tracker-port.ts';
 export type { Log, LogEvent } from './log.ts';
 export type { MergeGroupRun, MergeQueuePort } from './merge-queue-port.ts';

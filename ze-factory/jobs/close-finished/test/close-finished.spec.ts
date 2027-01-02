@@ -76,12 +76,20 @@ describe('the close-finished job: unit tests generated from this BDD description
     expect(methods(hostile)).toStrictEqual(methods(plain));
   });
 
-  it('[CFB-07] a pass calls only the six methods of the tracker (valid)', async () => {
+  it('[CFB-07] a pass calls only the seven methods of the tracker (valid)', async () => {
     const rig = rigOf(one);
     await rig.pass();
     const used = [...new Set(rig.tracker.calls.map(({ method }) => method))].toSorted();
     expect(used).toStrictEqual(
-      ['closeIssue', 'comments', 'issue', 'issueStanding', 'postComment', 'pull'].toSorted(),
+      [
+        'closeIssue',
+        'comments',
+        'finishedParents',
+        'issue',
+        'issueStanding',
+        'postComment',
+        'pull',
+      ].toSorted(),
     );
   });
 

@@ -1,3 +1,4 @@
+import { subIssueReads } from './github-sub-issues.ts';
 import { err, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -332,6 +333,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         withBody(['issue', 'edit', String(n), '-R', repository, '--body-file', BODY_FILE], body),
       ),
     addSubIssue,
+    ...subIssueReads(context),
     closeIssue: (n, reason) =>
       done(call(['issue', 'close', String(n), '-R', repository, '--reason', reason])),
   };
