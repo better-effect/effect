@@ -1,6 +1,7 @@
 import {
   asNode,
   isRecord,
+  keyTextOf,
   nameOrValueOf,
   nodesOf,
   parentOf,
@@ -103,30 +104,67 @@ function pipedReceiver(call: NodeRecord): NodeRecord | undefined {
 }
 
 function metricOperand(call: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(call);
+  if (parent?.['type'] === 'CallExpression' && parent['callee'] === call) {
+    const args = nodesOf(parent['arguments']);
+    return args.length === 1 ? args[0] : undefined;
+  }
   const args = nodesOf(call['arguments']);
   return args.length === 1 ? (pipedReceiver(call) ?? args[0]) : args[0];
 }
 
-function isMetricBinding(env: GateEnv, identifier: NodeRecord): boolean {
-  const variable = visibleVariable(scopeAt(env.sourceCode, identifier), String(identifier['name']));
-  return (
-    variable?.defs.some((definition) => {
-      const node: unknown = definition.node;
-      const init =
-        isRecord(node) && node['type'] === 'VariableDeclarator' ? node['init'] : undefined;
-      return isRecord(init) && metricMember(env, init) !== undefined;
-    }) === true
-  );
+type Binding = NonNullable<ReturnType<typeof visibleVariable>>;
+
+function readValue(env: GateEnv, node: NodeRecord, seen: Set<Binding>): NodeRecord | undefined {
+  const value = unwrapGateValue(node);
+  if (value['type'] === 'Identifier') return readBinding(env, value, seen);
+  return value['type'] === 'MemberExpression' ? readMember(env, value, seen) : value;
+}
+function readMember(env: GateEnv, node: NodeRecord, seen: Set<Binding>): NodeRecord | undefined {
+  const key = memberKey(node);
+  const object = node['object'];
+  if (key === undefined || !isRecord(object)) return undefined;
+  const owner = readValue(env, object, seen);
+  if (owner === undefined || metricMember(env, owner) !== undefined) return undefined;
+  const found = fieldsOf(owner).find((item) => keyTextOf(item) === key);
+  const field = found?.['value'];
+  return isRecord(field) ? readValue(env, field, seen) : undefined;
+}
+function memberKey(member: NodeRecord): string | undefined {
+  const property = member['property'];
+  if (!isRecord(property) || property['type'] === 'PrivateIdentifier') return undefined;
+  return member['computed'] === true ? stringTextOf(property) : nameOrValueOf(property);
+}
+function readBinding(env: GateEnv, node: NodeRecord, seen: Set<Binding>): NodeRecord | undefined {
+  const variable = visibleVariable(scopeAt(env.sourceCode, node), String(node['name']));
+  if (variable === undefined || seen.has(variable)) return undefined;
+  seen.add(variable);
+  const init = variable.defs.map((definition) => definedValue(definition.node)).find(isRecord);
+  return init === undefined ? undefined : readValue(env, init, seen);
+}
+
+function definedValue(node: unknown): NodeRecord | undefined {
+  if (!isRecord(node)) return undefined;
+  const init = node['init'];
+  if (node['type'] === 'VariableDeclarator') return isRecord(init) ? init : undefined;
+  const type = node['type'];
+  return type === 'ClassDeclaration' || type === 'ClassExpression' ? node : undefined;
+}
+
+function fieldsOf(owner: NodeRecord): readonly NodeRecord[] {
+  if (owner['type'] === 'ObjectExpression') return nodesOf(owner['properties']);
+  const body = owner['body'];
+  const isClass = owner['type'] === 'ClassDeclaration' || owner['type'] === 'ClassExpression';
+  if (!isRecord(body) || !isClass) return [];
+  return nodesOf(body['body']).filter((item) => item['static'] === true);
 }
 
 export function isOwnedMetricCall(env: GateEnv, call: NodeRecord): boolean {
   if (metricMember(env, call) === undefined) return false;
   const argument = metricOperand(call);
   if (argument === undefined) return false;
-  const operand = unwrapGateValue(argument);
-  return operand['type'] === 'Identifier'
-    ? isMetricBinding(env, operand)
-    : metricMember(env, operand) !== undefined;
+  const given = readValue(env, argument, new Set<Binding>());
+  return given !== undefined && metricMember(env, given) !== undefined;
 }
 
 interface TaggedCounter {
