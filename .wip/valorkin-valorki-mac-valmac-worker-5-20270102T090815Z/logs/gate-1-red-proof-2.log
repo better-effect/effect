@@ -1,0 +1,3751 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T09:31:30.784Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5813/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 4,
+    "failedFiles": 4,
+    "tests": 186,
+    "failedTests": 113,
+    "passedTests": 73,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 626,
+    "build": 45,
+    "tests": 581
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+Truncated failures: showing full details for first 50 of 113 failures.
+For failures beyond 50, only minimal fields are shown in the failure list. Use the repro command to rerun a specific failure for full details.
+
+### Failure List
+
+- [F01] test/airlocks-package-name.spec.ts :: [package-name] nearestPackageName stops at the nearest package.json > [MFN-01] a named manifest gives its name and a manifest with no name gives none
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/airlocks-package-name.spec.ts' --testNamePattern '\[package-name\] nearestPackageName stops at the nearest package\.json > \[MFN-01\] a named manifest gives its name and a manifest with no name gives none'
+- [F02] test/airlocks-package-name.spec.ts :: [package-name] nearestPackageName stops at the nearest package.json > [MFN-02] exceptional: a manifest that cannot be read fails and gives no name of a parent
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/airlocks-package-name.spec.ts' --testNamePattern '\[package-name\] nearestPackageName stops at the nearest package\.json > \[MFN-02\] exceptional: a manifest that cannot be read fails and gives no name of a parent'
+- [F03] test/airlocks-package-name.spec.ts :: [package-name] nearestPackageName stops at the nearest package.json > [MFN-03] exceptional: a manifest with broken JSON fails
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'test/airlocks-package-name.spec.ts' --testNamePattern '\[package-name\] nearestPackageName stops at the nearest package\.json > \[MFN-03\] exceptional: a manifest with broken JSON fails'
+- [F04] test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main
+  - type: AssertionError
+  - message: expected '659343d967b48d4afc401645e5a6296474515…' to be 'dfcf96ce188f6822a23c7851ab100ea647cd9…' // Object.is equality
+  - expected: dfcf96ce188f6822a23c7851ab100ea647cd9f73aedb24904ec89c887c228284
+  - actual: 659343d967b48d4afc401645e5a6296474515c3223edd8310cba070381462728
+  - repro: pnpm exec rstest 'test/mapping-frozen.spec.ts' --testNamePattern 'mapping tables are deeply frozen > \[FM-08\] MAPPING_HASH is the hash of the entries on main'
+- [F05] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-01] an incremental counter becomes a counter and each update becomes add
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-01\] an incremental counter becomes a counter and each update becomes add'
+- [F06] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-02] a counter that is not incremental becomes an up-down counter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-02\] a counter that is not incremental becomes an up-down counter'
+- [F07] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-03] the description stays an option and the attributes move to add
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-03\] the description stays an option and the attributes move to add'
+- [F08] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-04] the attributes of withAttributes become attributes of add
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-04\] the attributes of withAttributes become attributes of add'
+- [F09] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-05] an attribute of the update wins over the same attribute of the counter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-05\] an attribute of the update wins over the same attribute of the counter'
+- [F10] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-06] a comment inside the update stays
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-06\] a comment inside the update stays'
+- [F11] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-07] a taken name metrics gives an import alias
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-07\] a taken name metrics gives an import alias'
+- [F12] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-08] an import of the OpenTelemetry API gains the name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-08\] an import of the OpenTelemetry API gains the name'
+- [F13] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-27] a called amount with constant attributes keeps its order
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-27\] a called amount with constant attributes keeps its order'
+- [F14] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-32] a parameter with the name metrics gives an import alias
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-32\] a parameter with the name metrics gives an import alias'
+- [F15] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-33] a type-only import of metrics stays beside the value import
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-33\] a type-only import of metrics stays beside the value import'
+- [F16] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-34] an empty name, empty options and empty attributes
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-34\] an empty name, empty options and empty attributes'
+- [F17] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-35] an update that is the body of an if
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-35\] an update that is the body of an if'
+- [F18] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-45] called attributes of two calls keep their order
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-45\] called attributes of two calls keep their order'
+- [F19] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-46] a called attribute that replaces a constant runs in its own place
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-46\] a called attribute that replaces a constant runs in its own place'
+- [F20] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-47] a comment inside a constant attribute stays once
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-47\] a comment inside a constant attribute stays once'
+- [F21] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-57] an amount in parentheses
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-57\] an amount in parentheses'
+- [F22] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-58] the report of an up-down counter names its method
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-58\] the report of an up-down counter names its method'
+- [F23] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-09] an exported counter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-09\] an exported counter'
+- [F24] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-10] a counter in a let
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-10\] a counter in a let'
+- [F25] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-11] a unit in the attributes
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-11\] a unit in the attributes'
+- [F26] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-12] a bigint counter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-12\] a bigint counter'
+- [F27] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-15] a counter that is passed on
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-15\] a counter that is passed on'
+- [F28] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-16] an update in a callback that is no op body
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-16\] an update in a callback that is no op body'
+- [F29] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-17] an update whose result is read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-17\] an update whose result is read'
+- [F30] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-18] a read of the value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-18\] a read of the value'
+- [F31] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-19] attributes in a variable
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-19\] attributes in a variable'
+- [F32] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-26] called attributes before a called amount
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-26\] called attributes before a called amount'
+- [F33] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-36] a next line that calls the result
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-36\] a next line that calls the result'
+- [F34] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-37] a counter behind a type assertion
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-37\] a counter behind a type assertion'
+- [F35] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-38] an update of a counter with a non-null mark
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-38\] an update of a counter with a non-null mark'
+- [F36] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-39] a type query
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-39\] a type query'
+- [F37] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-40] an export list
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-40\] an export list'
+- [F38] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-41] an update through pipe
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-41\] an update through pipe'
+- [F39] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-42] an update with no amount
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-42\] an update with no amount'
+- [F40] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-43] an optional chain
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-43\] an optional chain'
+- [F41] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-48] a called attribute that a second call replaces
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-48\] a called attribute that a second call replaces'
+- [F42] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-49] a comma expression as the amount
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-49\] a comma expression as the amount'
+- [F43] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-50] a comma expression as the description
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-50\] a comma expression as the description'
+- [F44] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-51] a comma expression as the name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-51\] a comma expression as the name'
+- [F45] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-52] an exported counter that can go down
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-52\] an exported counter that can go down'
+- [F46] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-56] a description that is given twice
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-56\] a description that is given twice'
+- [F47] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-13] options in a variable
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-13\] options in a variable'
+- [F48] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-14] a computed incremental flag
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-14\] a computed incremental flag'
+- [F49] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-53] an exported counter with options in a variable
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-53\] an exported counter with options in a variable'
+- [F50] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-54] arguments that are spread
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-54\] arguments that are spread'
+- [F51] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-20] a counter of another file
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-20\] a counter of another file'
+- [F52] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-55] a gauge of another file
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-55\] a gauge of another file'
+- [F53] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-24] a counter with an update in a generator waits for that generator
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-24\] a counter with an update in a generator waits for that generator'
+- [F54] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-25] a named import from the Metric subpath is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-25\] a named import from the Metric subpath is followed'
+- [F55] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-28] a renamed import is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-28\] a renamed import is followed'
+- [F56] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-29] a namespace import of the Metric subpath is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-29\] a namespace import of the Metric subpath is followed'
+- [F57] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-30] a namespace import of the package is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-30\] a namespace import of the package is followed'
+- [F58] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-31] a quoted member is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-31\] a quoted member is followed'
+- [F59] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-01] an incremental counter becomes a counter and each update becomes add
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-01\] an incremental counter becomes a counter and each update becomes add'
+- [F60] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-02] a counter that is not incremental becomes an up-down counter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-02\] a counter that is not incremental becomes an up-down counter'
+- [F61] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-03] the description stays an option and the attributes move to add
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-03\] the description stays an option and the attributes move to add'
+- [F62] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-04] the attributes of withAttributes become attributes of add
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-04\] the attributes of withAttributes become attributes of add'
+- [F63] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-05] an attribute of the update wins over the same attribute of the counter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-05\] an attribute of the update wins over the same attribute of the counter'
+- [F64] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-06] a comment inside the update stays
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-06\] a comment inside the update stays'
+- [F65] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-07] a taken name metrics gives an import alias
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-07\] a taken name metrics gives an import alias'
+- [F66] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-08] an import of the OpenTelemetry API gains the name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-08\] an import of the OpenTelemetry API gains the name'
+- [F67] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-27] a called amount with constant attributes keeps its order
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-27\] a called amount with constant attributes keeps its order'
+- [F68] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-32] a parameter with the name metrics gives an import alias
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-32\] a parameter with the name metrics gives an import alias'
+- [F69] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-33] a type-only import of metrics stays beside the value import
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-33\] a type-only import of metrics stays beside the value import'
+- [F70] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-34] an empty name, empty options and empty attributes
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-34\] an empty name, empty options and empty attributes'
+- [F71] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-35] an update that is the body of an if
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-35\] an update that is the body of an if'
+- [F72] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-45] called attributes of two calls keep their order
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-45\] called attributes of two calls keep their order'
+- [F73] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-46] a called attribute that replaces a constant runs in its own place
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-46\] a called attribute that replaces a constant runs in its own place'
+- [F74] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-47] a comment inside a constant attribute stays once
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-47\] a comment inside a constant attribute stays once'
+- [F75] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-57] an amount in parentheses
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-57\] an amount in parentheses'
+- [F76] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-58] the report of an up-down counter names its method
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-58\] the report of an up-down counter names its method'
+- [F77] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-09] an exported counter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-09\] an exported counter'
+- [F78] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-10] a counter in a let
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-10\] a counter in a let'
+- [F79] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-11] a unit in the attributes
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-11\] a unit in the attributes'
+- [F80] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-12] a bigint counter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-12\] a bigint counter'
+- [F81] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-15] a counter that is passed on
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-15\] a counter that is passed on'
+- [F82] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-16] an update in a callback that is no op body
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-16\] an update in a callback that is no op body'
+- [F83] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-17] an update whose result is read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-17\] an update whose result is read'
+- [F84] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-18] a read of the value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-18\] a read of the value'
+- [F85] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-19] attributes in a variable
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-19\] attributes in a variable'
+- [F86] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-26] called attributes before a called amount
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-26\] called attributes before a called amount'
+- [F87] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-36] a next line that calls the result
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-36\] a next line that calls the result'
+- [F88] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-37] a counter behind a type assertion
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-37\] a counter behind a type assertion'
+- [F89] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-38] an update of a counter with a non-null mark
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-38\] an update of a counter with a non-null mark'
+- [F90] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-39] a type query
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-39\] a type query'
+- [F91] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-40] an export list
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-40\] an export list'
+- [F92] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-41] an update through pipe
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-41\] an update through pipe'
+- [F93] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-42] an update with no amount
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-42\] an update with no amount'
+- [F94] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-43] an optional chain
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-43\] an optional chain'
+- [F95] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-48] a called attribute that a second call replaces
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-48\] a called attribute that a second call replaces'
+- [F96] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-49] a comma expression as the amount
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-49\] a comma expression as the amount'
+- [F97] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-50] a comma expression as the description
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-50\] a comma expression as the description'
+- [F98] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-51] a comma expression as the name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-51\] a comma expression as the name'
+- [F99] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-52] an exported counter that can go down
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-52\] an exported counter that can go down'
+- [F100] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-56] a description that is given twice
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-56\] a description that is given twice'
+- [F101] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-13] options in a variable
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-13\] options in a variable'
+- [F102] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-14] a computed incremental flag
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-14\] a computed incremental flag'
+- [F103] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-53] an exported counter with options in a variable
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-53\] an exported counter with options in a variable'
+- [F104] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-54] arguments that are spread
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-54\] arguments that are spread'
+- [F105] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-20] a counter of another file
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-20\] a counter of another file'
+- [F106] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-55] a gauge of another file
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-55\] a gauge of another file'
+- [F107] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-24] a counter with an update in a generator waits for that generator
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-24\] a counter with an update in a generator waits for that generator'
+- [F108] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-25] a named import from the Metric subpath is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-25\] a named import from the Metric subpath is followed'
+- [F109] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-28] a renamed import is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-28\] a renamed import is followed'
+- [F110] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-29] a namespace import of the Metric subpath is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-29\] a namespace import of the Metric subpath is followed'
+- [F111] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-30] a namespace import of the package is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-30\] a namespace import of the package is followed'
+- [F112] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (oxlint) > invalid > [MEC-31] a quoted member is followed
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(oxlint\) > invalid > \[MEC-31\] a quoted member is followed'
+- [F113] test/site-keys.spec.ts :: MESSAGE_KEYS (T-1272) > [MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)
+  - type: AssertionError
+  - message: expected [ [ …(2) ], [ …(2) ], [ …(2) ], …(56) ] to strictly equal [ [ …(2) ], [ …(2) ], [ …(2) ], …(57) ]
+  - expected: Array [\n Array [\n "migrate-cache/autoBatch",\n "RequestResolver.makeBatched",\n ],\n Array [\n "migrate-cache/autoBatchCall",\n "Effect.request",\n ],\n Array [\n "migrate-cache/autoC... [truncated]
+  - actual: Array [\n Array [\n "migrate-cache/autoBatch",\n "RequestResolver.makeBatched",\n ],\n Array [\n "migrate-cache/autoBatchCall",\n "Effect.request",\n ],\n Array [\n "migrate-cache/autoC... [truncated]
+  - repro: pnpm exec rstest 'test/site-keys.spec.ts' --testNamePattern 'MESSAGE_KEYS \(T-1272\) > \[MS-05\] MESSAGE_KEYS keeps its entries and is frozen \(valid\)'
+
+### Failure Details (first 50)
+
+### [F01] test/airlocks-package-name.spec.ts :: [package-name] nearestPackageName stops at the nearest package.json > [MFN-01] a named manifest gives its name and a manifest with no name gives none
+
+repro:
+
+```bash
+pnpm exec rstest 'test/airlocks-package-name.spec.ts' --testNamePattern '\[package-name\] nearestPackageName stops at the nearest package\.json > \[MFN-01\] a named manifest gives its name and a manifest with no name gives none'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/airlocks-package-name.spec.ts",
+  "project": "rstest",
+  "fullName": "[package-name] nearestPackageName stops at the nearest package.json > [MFN-01] a named manifest gives its name and a manifest with no name gives none",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-5813/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "nearestPackageName"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-5813/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/airlocks-package-name.spec.ts",
+      "line": 59
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F02] test/airlocks-package-name.spec.ts :: [package-name] nearestPackageName stops at the nearest package.json > [MFN-02] exceptional: a manifest that cannot be read fails and gives no name of a parent
+
+repro:
+
+```bash
+pnpm exec rstest 'test/airlocks-package-name.spec.ts' --testNamePattern '\[package-name\] nearestPackageName stops at the nearest package\.json > \[MFN-02\] exceptional: a manifest that cannot be read fails and gives no name of a parent'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/airlocks-package-name.spec.ts",
+  "project": "rstest",
+  "fullName": "[package-name] nearestPackageName stops at the nearest package.json > [MFN-02] exceptional: a manifest that cannot be read fails and gives no name of a parent",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-5813/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "nearestPackageName"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-5813/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/airlocks-package-name.spec.ts",
+      "line": 64
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F03] test/airlocks-package-name.spec.ts :: [package-name] nearestPackageName stops at the nearest package.json > [MFN-03] exceptional: a manifest with broken JSON fails
+
+repro:
+
+```bash
+pnpm exec rstest 'test/airlocks-package-name.spec.ts' --testNamePattern '\[package-name\] nearestPackageName stops at the nearest package\.json > \[MFN-03\] exceptional: a manifest with broken JSON fails'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/airlocks-package-name.spec.ts",
+  "project": "rstest",
+  "fullName": "[package-name] nearestPackageName stops at the nearest package.json > [MFN-03] exceptional: a manifest with broken JSON fails",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-5813/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "nearestPackageName"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-5813/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/airlocks-package-name.spec.ts",
+      "line": 68
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F04] test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main
+
+repro:
+
+```bash
+pnpm exec rstest 'test/mapping-frozen.spec.ts' --testNamePattern 'mapping tables are deeply frozen > \[FM-08\] MAPPING_HASH is the hash of the entries on main'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/mapping-frozen.spec.ts",
+  "project": "rstest",
+  "fullName": "mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected '659343d967b48d4afc401645e5a6296474515…' to be 'dfcf96ce188f6822a23c7851ab100ea647cd9…' // Object.is equality",
+      "topFrame": {
+        "file": "test/mapping-frozen.spec.ts",
+        "line": 55,
+        "column": 26,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/mapping-frozen.spec.ts",
+      "line": 55
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- dfcf96ce188f6822a23c7851ab100ea647cd9f73aedb24904ec89c887c228284
++ 659343d967b48d4afc401645e5a6296474515c3223edd8310cba070381462728
+```
+
+codeFrame (error 1):
+
+```text
+53 | 
+54 |   it('[FM-08] MAPPING_HASH is the hash of the entries on main', () => {
+55 |     expect(MAPPING_HASH).toBe(MAPPING_HASH_ON_MAIN);
+   |                          ^
+56 |   });
+57 | });
+```
+
+### [F05] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-01] an incremental counter becomes a counter and each update becomes add
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-01\] an incremental counter becomes a counter and each update becomes add'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-01] an incremental counter becomes a counter and each update becomes add",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F06] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-02] a counter that is not incremental becomes an up-down counter
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-02\] a counter that is not incremental becomes an up-down counter'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-02] a counter that is not incremental becomes an up-down counter",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F07] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-03] the description stays an option and the attributes move to add
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-03\] the description stays an option and the attributes move to add'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-03] the description stays an option and the attributes move to add",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F08] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-04] the attributes of withAttributes become attributes of add
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-04\] the attributes of withAttributes become attributes of add'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-04] the attributes of withAttributes become attributes of add",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F09] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-05] an attribute of the update wins over the same attribute of the counter
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-05\] an attribute of the update wins over the same attribute of the counter'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-05] an attribute of the update wins over the same attribute of the counter",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F10] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-06] a comment inside the update stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-06\] a comment inside the update stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-06] a comment inside the update stays",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F11] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-07] a taken name metrics gives an import alias
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-07\] a taken name metrics gives an import alias'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-07] a taken name metrics gives an import alias",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F12] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-08] an import of the OpenTelemetry API gains the name
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-08\] an import of the OpenTelemetry API gains the name'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-08] an import of the OpenTelemetry API gains the name",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F13] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-27] a called amount with constant attributes keeps its order
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-27\] a called amount with constant attributes keeps its order'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-27] a called amount with constant attributes keeps its order",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F14] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-32] a parameter with the name metrics gives an import alias
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-32\] a parameter with the name metrics gives an import alias'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-32] a parameter with the name metrics gives an import alias",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F15] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-33] a type-only import of metrics stays beside the value import
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-33\] a type-only import of metrics stays beside the value import'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-33] a type-only import of metrics stays beside the value import",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F16] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-34] an empty name, empty options and empty attributes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-34\] an empty name, empty options and empty attributes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-34] an empty name, empty options and empty attributes",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F17] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-35] an update that is the body of an if
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-35\] an update that is the body of an if'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-35] an update that is the body of an if",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F18] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-45] called attributes of two calls keep their order
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-45\] called attributes of two calls keep their order'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-45] called attributes of two calls keep their order",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F19] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-46] a called attribute that replaces a constant runs in its own place
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-46\] a called attribute that replaces a constant runs in its own place'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-46] a called attribute that replaces a constant runs in its own place",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F20] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-47] a comment inside a constant attribute stays once
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-47\] a comment inside a constant attribute stays once'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-47] a comment inside a constant attribute stays once",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F21] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-57] an amount in parentheses
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-57\] an amount in parentheses'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-57] an amount in parentheses",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F22] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-58] the report of an up-down counter names its method
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-58\] the report of an up-down counter names its method'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-58] the report of an up-down counter names its method",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F23] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-09] an exported counter
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-09\] an exported counter'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-09] an exported counter",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F24] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-10] a counter in a let
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-10\] a counter in a let'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-10] a counter in a let",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F25] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-11] a unit in the attributes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-11\] a unit in the attributes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-11] a unit in the attributes",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F26] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-12] a bigint counter
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-12\] a bigint counter'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-12] a bigint counter",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F27] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-15] a counter that is passed on
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-15\] a counter that is passed on'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-15] a counter that is passed on",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F28] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-16] an update in a callback that is no op body
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-16\] an update in a callback that is no op body'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-16] an update in a callback that is no op body",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F29] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-17] an update whose result is read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-17\] an update whose result is read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-17] an update whose result is read",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F30] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-18] a read of the value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-18\] a read of the value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-18] a read of the value",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F31] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-19] attributes in a variable
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-19\] attributes in a variable'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-19] attributes in a variable",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F32] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-26] called attributes before a called amount
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-26\] called attributes before a called amount'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-26] called attributes before a called amount",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F33] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-36] a next line that calls the result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-36\] a next line that calls the result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-36] a next line that calls the result",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F34] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-37] a counter behind a type assertion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-37\] a counter behind a type assertion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-37] a counter behind a type assertion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F35] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-38] an update of a counter with a non-null mark
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-38\] an update of a counter with a non-null mark'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-38] an update of a counter with a non-null mark",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F36] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-39] a type query
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-39\] a type query'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-39] a type query",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F37] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-40] an export list
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-40\] an export list'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-40] an export list",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F38] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-41] an update through pipe
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-41\] an update through pipe'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-41] an update through pipe",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F39] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-42] an update with no amount
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-42\] an update with no amount'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-42] an update with no amount",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F40] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-43] an optional chain
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-43\] an optional chain'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-43] an optional chain",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F41] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-48] a called attribute that a second call replaces
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-48\] a called attribute that a second call replaces'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-48] a called attribute that a second call replaces",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F42] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-49] a comma expression as the amount
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-49\] a comma expression as the amount'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-49] a comma expression as the amount",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F43] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-50] a comma expression as the description
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-50\] a comma expression as the description'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-50] a comma expression as the description",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F44] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-51] a comma expression as the name
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-51\] a comma expression as the name'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-51] a comma expression as the name",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F45] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-52] an exported counter that can go down
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-52\] an exported counter that can go down'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-52] an exported counter that can go down",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F46] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-56] a description that is given twice
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-56\] a description that is given twice'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-56] a description that is given twice",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F47] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-13] options in a variable
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-13\] options in a variable'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-13] options in a variable",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F48] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-14] a computed incremental flag
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-14\] a computed incremental flag'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-14] a computed incremental flag",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F49] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-53] an exported counter with options in a variable
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-53\] an exported counter with options in a variable'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-53] an exported counter with options in a variable",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F50] test/rules/migrate-logging-counter.spec.ts :: migrate-logging (eslint) > invalid > [MEC-54] arguments that are spread
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-logging-counter.spec.ts' --testNamePattern 'migrate-logging \(eslint\) > invalid > \[MEC-54\] arguments that are spread'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-logging-counter.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-logging (eslint) > invalid > [MEC-54] arguments that are spread",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
