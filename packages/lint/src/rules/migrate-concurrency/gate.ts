@@ -87,9 +87,11 @@ const SYNC_SOURCES: readonly string[] = Object.freeze([
   '@better-effect/kit/sync',
 ]);
 
-const AS_VALUE = 'it is used as a value';
+export const AS_VALUE = 'it is used as a value';
 const NO_CONST = 'no plain `const` holds it';
-const NOT_SIGNAL = '`signal` is not the signal of the op at its wait';
+export const NOT_SIGNAL = '`signal` is not the signal of the op at its wait';
+
+export type GateVariable = NonNullable<ReturnType<typeof visibleVariable>>;
 
 const needsUse = (member: string): string =>
   `\`${member}\` needs the \`await use(...)\` of an op body around it`;
@@ -113,7 +115,7 @@ function memberPathName(node: NodeRecord): string {
   return `${base}.${key}`;
 }
 
-function variableOf(env: GateEnv, declaration: NodeRecord, name: string) {
+function variableOf(env: GateEnv, declaration: NodeRecord, name: string): GateVariable | undefined {
   return (
     declaredVariablesAt(env.sourceCode, declaration).find((candidate) => candidate.name === name) ??
     visibleVariable(scopeAt(env.sourceCode, declaration), name)
@@ -149,17 +151,31 @@ function sameRange(left: unknown, right: unknown): boolean {
   return leftRange[0] === rightRange[0] && leftRange[1] === rightRange[1];
 }
 
+export function delegatedYield(node: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(node);
+  return parent?.['type'] === 'YieldExpression' &&
+    parent['delegate'] === true &&
+    sameNode(parent['argument'], node)
+    ? parent
+    : undefined;
+}
+
+function delegatedInitializer(call: NodeRecord): NodeRecord | undefined {
+  const yielded = delegatedYield(call);
+  return yielded === undefined ? undefined : variableHolder(yielded);
+}
+
 function holderOf(call: NodeRecord): NodeRecord | undefined {
   return variableHolder(call) ?? awaitedHolder(call);
 }
 
-interface AwaitedUse {
+export interface AwaitedUse {
   readonly range: readonly [number, number];
   readonly body: NodeRecord;
   readonly awaited: NodeRecord;
 }
 
-function awaitedUseOf(env: GateEnv, node: NodeRecord): AwaitedUse | undefined {
+export function awaitedUseOf(env: GateEnv, node: NodeRecord): AwaitedUse | undefined {
   const call = parentOf(node);
   if (call?.['type'] !== 'CallExpression') return undefined;
   if (!isSoleAwaitedArgument(node, call)) return undefined;
@@ -251,11 +267,11 @@ function isBindingIdentifier(node: NodeRecord): boolean {
   return node['type'] === 'Identifier' || node['type'] === 'BindingIdentifier';
 }
 
-type SignalBinding =
+export type SignalBinding =
   | { readonly name: string; readonly edit?: GateEdit }
   | { readonly reason: string };
 
-function signalEdit(env: GateEnv, wrapped: AwaitedUse, receiver: string): SignalBinding {
+export function signalEdit(env: GateEnv, wrapped: AwaitedUse, receiver: string): SignalBinding {
   const param = nodesOf(wrapped.body['params'])[0];
   if (!isRecord(param) || param['type'] !== 'ObjectPattern' || isRecord(param['typeAnnotation'])) {
     return { reason: 'the context at its wait has a type' };
@@ -566,13 +582,17 @@ function simpleMakerEdit(env: GateEnv, maker: NodeRecord, gateName: string): Gat
   return { range: makerReplacementRange(maker), text };
 }
 
-function makerReplacementRange(call: NodeRecord): readonly [number, number] {
+export function makerReplacementRange(call: NodeRecord): readonly [number, number] {
   const holder = holderOf(call);
   const value = holder?.['init'];
   return isRecord(value) ? rangeOf(value) : rangeOf(call);
 }
 
-function preserveComments(env: GateEnv, range: readonly [number, number], text: string): string {
+export function preserveComments(
+  env: GateEnv,
+  range: readonly [number, number],
+  text: string,
+): string {
   const source = env.sourceCode.text;
   const startOfLine = source.lastIndexOf('\n', range[0] - 1) + 1;
   const before = source.slice(startOfLine, range[0]);
@@ -602,12 +622,12 @@ function otherLatchPlan(env: GateEnv, call: NodeRecord): GatePlan | undefined {
   return { kind: 'manual', name, reason: 'the call that makes it cannot be followed' };
 }
 
-interface MakerHolder {
+export interface MakerHolder {
   readonly holder: NodeRecord;
   readonly id: NodeRecord;
   readonly declaration: NodeRecord;
   readonly name: string;
-  readonly variable: NonNullable<ReturnType<typeof variableOf>>;
+  readonly variable: GateVariable;
 }
 
 function makerPlan(env: GateEnv, call: NodeRecord): GatePlan {
@@ -620,12 +640,12 @@ function makerPlan(env: GateEnv, call: NodeRecord): GatePlan {
   }
   const reason = makerReason(env, call);
   if (reason !== undefined) return { kind: 'manual', name: makerName(call), reason };
-  const held = makerHolder(env, call);
+  const held = makerHolder(env, call, isEffectfulMaker(call, env.bindings));
   if ('kind' in held) return held;
   return rewriteHolder(env, call, held);
 }
 
-function generatorUse(env: GateEnv, variable: NonNullable<ReturnType<typeof variableOf>>): boolean {
+export function generatorUse(env: GateEnv, variable: GateVariable): boolean {
   return variable.references.some((reference) => referenceInGenerator(env, reference));
 }
 
@@ -636,12 +656,10 @@ function referenceInGenerator(env: GateEnv, reference: { readonly identifier: un
   );
 }
 
-function receiverBinding(
+export function receiverBinding(
   env: GateEnv,
   call: NodeRecord,
-):
-  | { readonly name: string; readonly variable: NonNullable<ReturnType<typeof variableOf>> }
-  | undefined {
+): { readonly name: string; readonly variable: GateVariable } | undefined {
   const value = outwardValue(call);
   const parent = parentOf(value);
   if (parent === undefined) return undefined;
@@ -665,14 +683,14 @@ function makerReason(env: GateEnv, call: NodeRecord): string | undefined {
   return needsUse(resolvedCallMember(call, env.bindings)?.member ?? 'make');
 }
 
-function makerName(call: NodeRecord): string {
+export function makerName(call: NodeRecord, fallback = 'latch'): string {
   const value = outwardValue(call);
   const parent = parentOf(value);
-  if (parent === undefined) return 'latch';
+  if (parent === undefined) return fallback;
   if (isMatchingDeclarator(parent, value)) {
-    return bindingName(parent['id']) ?? 'latch';
+    return bindingName(parent['id']) ?? fallback;
   }
-  return assignedName(parent, value);
+  return assignedName(parent, value, fallback);
 }
 
 function isMatchingDeclarator(parent: NodeRecord, value: NodeRecord): boolean {
@@ -698,22 +716,22 @@ function assignmentBindingName(parent: NodeRecord, value: NodeRecord): string | 
   return bindingName(parent['left']);
 }
 
-function assignedName(parent: NodeRecord, value: NodeRecord): string {
+function assignedName(parent: NodeRecord, value: NodeRecord, fallback: string): string {
   if (
     (parent['type'] === 'PropertyDefinition' || parent['type'] === 'Property') &&
     sameNode(parent['value'], value)
   ) {
-    return keyTextOf(parent) ?? 'latch';
+    return keyTextOf(parent) ?? fallback;
   }
   if (
     parent['type'] !== 'AssignmentExpression' ||
     !sameNode(parent['right'], value) ||
     !isRecord(parent['left'])
   ) {
-    return 'latch';
+    return fallback;
   }
   const name = nameOf(parent['left']);
-  return name !== '' ? name : 'latch';
+  return name !== '' ? name : fallback;
 }
 
 function outwardValue(call: NodeRecord): NodeRecord {
@@ -752,25 +770,56 @@ function isAwaitedCall(call: NodeRecord): boolean {
   return awaited?.['type'] === 'AwaitExpression' && sameNode(awaited['argument'], awaitedValue);
 }
 
-function makerHolder(env: GateEnv, call: NodeRecord): MakerHolder | GatePlan {
-  const holder = isEffectfulMaker(call, env.bindings) ? awaitedHolder(call) : variableHolder(call);
-  const id = holder?.['id'];
-  if (!isPlainConstHolder(holder, id) || !isRecord(id)) {
-    return { kind: 'manual', name: makerName(call), reason: NO_CONST };
-  }
-  const declaration = parentOf(holder);
-  if (declaration === undefined) return { kind: 'manual', name: makerName(call), reason: NO_CONST };
-  const name = String(id['name']);
-  if (isExported(declaration)) {
-    return { kind: 'manual', name, reason: 'it is exported' };
-  }
-  if (holder['definite'] === true) return { kind: 'manual', name, reason: NO_CONST };
+function holderOf(call: NodeRecord, effectful: boolean): NodeRecord | undefined {
+  const direct = effectful ? awaitedHolder(call) : variableHolder(call);
+  return direct ?? delegatedInitializer(call);
+}
+
+function heldVariable(
+  env: GateEnv,
+  holder: NodeRecord,
+  name: string,
+  id: NodeRecord,
+): GateVariable | string {
+  if (holder['definite'] === true) return NO_CONST;
   const variable = variableOf(env, holder, name);
-  if (variable === undefined) return { kind: 'manual', name, reason: NO_CONST };
-  if (hasExtraWrite(variable, id)) {
-    return { kind: 'manual', name, reason: AS_VALUE };
+  if (variable === undefined) return NO_CONST;
+  if (hasExtraWrite(variable, id)) return AS_VALUE;
+  return variable;
+}
+
+function plainHolder(
+  env: GateEnv,
+  call: NodeRecord,
+  holder: NodeRecord,
+  id: NodeRecord,
+  fallback: string,
+): MakerHolder | GatePlan {
+  const declaration = parentOf(holder);
+  if (declaration === undefined) {
+    return { kind: 'manual', name: makerName(call, fallback), reason: NO_CONST };
   }
+  const name = String(id['name']);
+  if (isExported(declaration)) return { kind: 'manual', name, reason: 'it is exported' };
+  const variable = heldVariable(env, holder, name, id);
+  if (typeof variable === 'string') return { kind: 'manual', name, reason: variable };
   return { holder, id, declaration, name, variable };
+}
+
+function manualConst(call: NodeRecord, fallback: string): GatePlan {
+  return { kind: 'manual', name: makerName(call, fallback), reason: NO_CONST };
+}
+
+export function makerHolder(
+  env: GateEnv,
+  call: NodeRecord,
+  effectful: boolean,
+  fallback = 'latch',
+): MakerHolder | GatePlan {
+  const holder = holderOf(call, effectful);
+  const id = holder?.['id'];
+  if (!isPlainConstHolder(holder, id) || !isRecord(id)) return manualConst(call, fallback);
+  return plainHolder(env, call, holder, id, fallback);
 }
 
 function isPlainConstHolder(holder: NodeRecord | undefined, id: unknown): holder is NodeRecord {
@@ -788,10 +837,7 @@ function isExported(declaration: NodeRecord): boolean {
   return parentOf(declaration)?.['type'] === 'ExportNamedDeclaration';
 }
 
-function hasExtraWrite(
-  variable: NonNullable<ReturnType<typeof variableOf>>,
-  id: NodeRecord,
-): boolean {
+function hasExtraWrite(variable: GateVariable, id: NodeRecord): boolean {
   return variable.references.some(
     (reference) => reference.isWrite() && !sameRange(reference.identifier, id),
   );
@@ -820,14 +866,17 @@ function rewriteHolder(env: GateEnv, call: NodeRecord, held: MakerHolder): GateP
   return { kind: 'auto', name, edits };
 }
 
-function editsOverlap(edits: readonly GateEdit[], initializer: readonly [number, number]): boolean {
+export function editsOverlap(
+  edits: readonly GateEdit[],
+  initializer: readonly [number, number],
+): boolean {
   const ranges = [initializer, ...edits.map((edit) => edit.range)];
   return ranges.some((left, index) =>
     ranges.some((right, other) => other > index && left[0] < right[1] && right[0] < left[1]),
   );
 }
 
-function addUniqueEdit(edits: GateEdit[], candidate: GateEdit): void {
+export function addUniqueEdit(edits: GateEdit[], candidate: GateEdit): void {
   if (
     edits.some(
       (edit) =>
@@ -840,15 +889,20 @@ function addUniqueEdit(edits: GateEdit[], candidate: GateEdit): void {
   edits.push(candidate);
 }
 
-type GateImportPlan =
+export type GateImportPlan =
   | { readonly kind: 'ready'; readonly local: string; readonly edits: readonly GateEdit[] }
   | Extract<GatePlan, { kind: 'pending-import' }>
   | Extract<GatePlan, { kind: 'manual' }>;
 
-function gateImportPlan(env: GateEnv, call: NodeRecord, name: string): GateImportPlan {
-  const imported = importedGateLocals(env.sourceCode);
+export function gateImportPlan(
+  env: GateEnv,
+  call: NodeRecord,
+  name: string,
+  factory = 'gate',
+): GateImportPlan {
+  const imported = importedGateLocals(env.sourceCode, factory);
   const [first] = imported;
-  if (first === undefined) return addedImportPlan(env, name);
+  if (first === undefined) return addedImportPlan(env, name, factory);
   const scope = scopeAt(env.sourceCode, call);
   const visible = imported.find((local) => visibleGateImport(scope, local));
   return visible === undefined
@@ -856,9 +910,9 @@ function gateImportPlan(env: GateEnv, call: NodeRecord, name: string): GateImpor
     : { kind: 'ready', local: visible, edits: [] };
 }
 
-function addedImportPlan(env: GateEnv, name: string): GateImportPlan {
-  const local = freshGateLocal(env.sourceCode);
-  const specifier = local === 'gate' ? 'gate' : `gate as ${local}`;
+function addedImportPlan(env: GateEnv, name: string, factory: string): GateImportPlan {
+  const local = freshGateLocal(env.sourceCode, factory);
+  const specifier = local === factory ? factory : `${factory} as ${local}`;
   const declarations = nodesOf(env.sourceCode.ast.body).filter(
     (statement) => statement['type'] === 'ImportDeclaration',
   );
