@@ -204,7 +204,7 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoCacheMember: [
         'Cache maintenance is a member of the memoised function',
-        'Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`',
+        'Call `cache.invalidate(key)` for one entry and `cache.invalidateAll()` for all entries; see `#cache-memo`',
       ],
       fallbackTtl: [
         'This TTL reads more than the Result of the load',

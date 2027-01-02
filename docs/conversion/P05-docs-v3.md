@@ -749,14 +749,14 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 
 - `const getUser = memo(loadUser, { key: (id) => id, ttl: () => 60_000, capacity: 1000 })`
 - Concurrent callers share one in-flight call
-- Methods: `invalidate`, `clear`, `refresh`, `peek`, `set` (N-C08-01)
+- Methods: `invalidate`, `invalidateAll`, `refresh`, `peek`, `set` (N-C08-01)
 
 ## Upstream APIs mentioned → better-effect
 
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | `Duration.DurationInput (ttl)` | platform | milliseconds |  |
-| `Cache.get / refresh / invalidate / contains / size` | package | handle methods from N-C08-01 (`peek`, `refresh`, `invalidate`, `clear`) |  |
+| `Cache.get / refresh / invalidate / contains / size` | package | handle methods from N-C08-01 (`peek`, `refresh`, `invalidate`, `invalidateAll`) |  |
 | `Cache.make` | package | `memo(op, { key, ttl: () => ms, capacity })` | Fixed TTL is the constant-function case |
 | `Duration.infinity` | platform | `Infinity` |  |
 | `Effect.all` | core | `await use(all([a, b], { concurrency: 1 }))` (migration keeps Effect's sequential default, DL-59); `await use(all([a, b]))` runs in parallel; `all({ user, orders }, { concurrency: 4 })` | G1 parity table |
