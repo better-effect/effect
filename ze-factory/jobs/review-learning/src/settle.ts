@@ -53,7 +53,11 @@ function completed(
   const key = header.split(' ').at(-1) ?? '';
   const orders = lines.find((line) => line.startsWith('Orders '));
   if (orders === undefined) return undefined;
-  const id = reported(notes, header, key);
+  const id = reported(
+    notes.filter((n) => n.id >= note.id),
+    header,
+    key,
+  );
   const report = notes.find((n) => n.id === id);
   if (!report || report.id <= note.id) return undefined;
   return [
@@ -79,5 +83,34 @@ export function settle(
       return written ? lines[1] : 'Coverage interrupted';
     }
     return undefined;
+  });
+}
+
+export function beginWindow(
+  ports: JobPassPorts,
+  pass: JobPass,
+  pending: Pending,
+  lines: readonly string[],
+): Op<string | undefined, JobFault> {
+  return op<{ errors: JobFault }>('begin-learning-window')(async (ctx) => {
+    const legacy = lines
+      .slice(
+        0,
+        lines.findIndex((line) => line.startsWith('Orders ')),
+      )
+      .join('\n')
+      .trimEnd();
+    const original = pending.notes.find(
+      (n) => n.trusted && pending.ids.has(n.id) && n.body.trimEnd() === legacy,
+    );
+    if (original) {
+      const coverage = completed(pending.notes, { ...original, body: lines.join('\n') });
+      if (coverage) {
+        const written = await ctx.use(publish(ports, pass, pending.tracking, coverage));
+        return written ? coverage[1] : 'Coverage interrupted';
+      }
+    }
+    const written = await ctx.use(publish(ports, pass, pending.tracking, lines));
+    return written ? undefined : 'Window publication interrupted';
   });
 }

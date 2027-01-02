@@ -1,6 +1,6 @@
 import { handoff } from './trials.ts';
-import { publish, canPublish } from './records.ts';
-import { settle, sealedWindow } from './settle.ts';
+import { canPublish } from './records.ts';
+import { settle, sealedWindow, beginWindow } from './settle.ts';
 import { inspectTargets, targetCounts, withKnownTargets } from './targets.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -112,8 +112,10 @@ function learn(
       `Targets ${stamps.join(' ')}`,
       orderLine,
     ]);
-    if (!(await ctx.use(publish(ports, pass, tracking, windowLines))))
-      return quiet('Window publication interrupted');
+    const resumed = await ctx.use(
+      beginWindow(ports, pass, { notes, ids: prior.pendingIds, tracking }, windowLines),
+    );
+    if (resumed !== undefined) return quiet(resumed);
     if (!pass.mayGoOn()) return quiet('Lease ended after collecting evidence');
     if (empty)
       await ctx.use(

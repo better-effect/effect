@@ -279,3 +279,29 @@ describe('paged learning records', () => {
     }
   });
 });
+
+describe('learning window upgrades', () => {
+  it('settles an interrupted legacy report with matching inputs without posting another window', async () => {
+    const { review, settle, notes, tracker } = rig(true);
+    await review([order]);
+    const current = notes()[0];
+    const legacy = current?.body.split('\nOrders ')[0] ?? '';
+    await tracker.editComment(current?.id ?? 0, legacy)({});
+    await settle([order]);
+    expect(notes()).toHaveLength(3);
+    expect(await review([order])).toMatchObject(done);
+    expect(notes()).toHaveLength(3);
+  });
+  it('uses the newer report for a duplicate header when an older report predates the pending window', async () => {
+    const { review, settle, notes, tracker } = rig();
+    await review([order]);
+    const current = notes()[0]?.body ?? '';
+    const key = current.split('\n')[0]?.split(' ').at(-1) ?? '';
+    await tracker.postComment(5, `LEARNING REPORT ${key}\nEvidence: prior report`)({});
+    await tracker.postComment(5, current)({});
+    await settle([order]);
+    expect(notes()).toHaveLength(5);
+    expect(notes().at(-1)?.body).toContain(`report=${String(notes()[3]?.id)}`);
+    expect(await review([order])).toMatchObject(done);
+  });
+});
