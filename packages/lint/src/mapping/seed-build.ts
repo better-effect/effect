@@ -179,6 +179,11 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     deviations: [],
     semantics: [],
   };
+  const counter: Partial<Meta> = {
+    outcome: 'inferred',
+    decisions: ['DL-34', 'DL-39', 'DL-56'],
+    deviations: [],
+  };
   return {
     'Effect.forEach': {
       outcome: 'defaulted',
@@ -229,6 +234,10 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Latch.isOpen': latch,
     'Effect.makeLatch': latch,
     'Effect.unsafeMakeLatch': latch,
+    'Metric.counter': counter,
+    'Metric.update': counter,
+    'Metric.modify': counter,
+    'Metric.withAttributes': counter,
     'Effect.fn': { deviations: ['DV-12', 'DV-13', 'DV-37'] },
     'Effect.runPromise': { deviations: ['DV-01', 'DV-03', 'DV-36'], testOnly: ['assertOk'] },
     'Effect.runPromiseExit': { deviations: ['DV-01', 'DV-02', 'DV-03'], testOnly: ['assertOk'] },

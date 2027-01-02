@@ -120,7 +120,7 @@ function variableOf(env: GateEnv, declaration: NodeRecord, name: string) {
   );
 }
 
-function variableHolder(value: NodeRecord): NodeRecord | undefined {
+export function variableHolder(value: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(value);
   return parent?.['type'] === 'VariableDeclarator' && sameNode(parent['init'], value)
     ? parent
@@ -138,11 +138,11 @@ function awaitedHolder(call: NodeRecord): NodeRecord | undefined {
     : undefined;
 }
 
-function sameNode(left: unknown, right: NodeRecord): boolean {
+export function sameNode(left: unknown, right: NodeRecord): boolean {
   return left === right || (isRecord(left) && sameRange(left, right));
 }
 
-function sameRange(left: unknown, right: unknown): boolean {
+export function sameRange(left: unknown, right: unknown): boolean {
   if (!isRecord(left) || !isRecord(right)) return false;
   const leftRange = rangeOf(left);
   const rightRange = rangeOf(right);
@@ -153,13 +153,13 @@ function holderOf(call: NodeRecord): NodeRecord | undefined {
   return variableHolder(call) ?? awaitedHolder(call);
 }
 
-interface AwaitedUse {
+export interface AwaitedUse {
   readonly range: readonly [number, number];
   readonly body: NodeRecord;
   readonly awaited: NodeRecord;
 }
 
-function awaitedUseOf(env: GateEnv, node: NodeRecord): AwaitedUse | undefined {
+export function awaitedUseOf(env: GateEnv, node: NodeRecord): AwaitedUse | undefined {
   const call = parentOf(node);
   if (call?.['type'] !== 'CallExpression') return undefined;
   if (!isSoleAwaitedArgument(node, call)) return undefined;
@@ -572,7 +572,11 @@ function makerReplacementRange(call: NodeRecord): readonly [number, number] {
   return isRecord(value) ? rangeOf(value) : rangeOf(call);
 }
 
-function preserveComments(env: GateEnv, range: readonly [number, number], text: string): string {
+export function preserveComments(
+  env: GateEnv,
+  range: readonly [number, number],
+  text: string,
+): string {
   const source = env.sourceCode.text;
   const startOfLine = source.lastIndexOf('\n', range[0] - 1) + 1;
   const before = source.slice(startOfLine, range[0]);
@@ -773,7 +777,10 @@ function makerHolder(env: GateEnv, call: NodeRecord): MakerHolder | GatePlan {
   return { holder, id, declaration, name, variable };
 }
 
-function isPlainConstHolder(holder: NodeRecord | undefined, id: unknown): holder is NodeRecord {
+export function isPlainConstHolder(
+  holder: NodeRecord | undefined,
+  id: unknown,
+): holder is NodeRecord {
   if (!isRecord(id) || !isBindingIdentifier(id)) return false;
   if (id['typeAnnotation'] !== undefined && id['typeAnnotation'] !== null) return false;
   const declaration = holder === undefined ? undefined : parentOf(holder);
@@ -784,7 +791,7 @@ function isPlainConstHolder(holder: NodeRecord | undefined, id: unknown): holder
   );
 }
 
-function isExported(declaration: NodeRecord): boolean {
+export function isExported(declaration: NodeRecord): boolean {
   return parentOf(declaration)?.['type'] === 'ExportNamedDeclaration';
 }
 
@@ -820,7 +827,10 @@ function rewriteHolder(env: GateEnv, call: NodeRecord, held: MakerHolder): GateP
   return { kind: 'auto', name, edits };
 }
 
-function editsOverlap(edits: readonly GateEdit[], initializer: readonly [number, number]): boolean {
+export function editsOverlap(
+  edits: readonly GateEdit[],
+  initializer: readonly [number, number],
+): boolean {
   const ranges = [initializer, ...edits.map((edit) => edit.range)];
   return ranges.some((left, index) =>
     ranges.some((right, other) => other > index && left[0] < right[1] && right[0] < left[1]),

@@ -11,7 +11,15 @@ import type {
   DepSource,
   UsedImport,
 } from './deps-types.ts';
-import { isZodSpecifier, PACKAGE_JSON, VITEST_RANGE, ZOD_RANGE } from './deps-types.ts';
+import {
+  isOtelSpecifier,
+  isZodSpecifier,
+  OTEL_API,
+  OTEL_API_RANGE,
+  PACKAGE_JSON,
+  VITEST_RANGE,
+  ZOD_RANGE,
+} from './deps-types.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, TOOLING_BINARIES } from './tooling-cleanup.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
@@ -36,6 +44,7 @@ const RUNNER = 'vitest';
 
 export const THIRD_PARTY_ADDITIONS: Readonly<Record<string, string>> = Object.freeze({
   zod: ZOD_RANGE,
+  [OTEL_API]: OTEL_API_RANGE,
 });
 
 type DependencyField = DependencyChange['field'];
@@ -120,7 +129,7 @@ function neededPackages(
 ): Map<string, boolean> {
   const production = new Map<string, boolean>();
   for (const used of usedImports) {
-    if (isZodSpecifier(used.specifier)) continue;
+    if (isZodSpecifier(used.specifier) || isOtelSpecifier(used.specifier)) continue;
     const name = project.importStyle === 'kit' ? KIT_PACKAGE : packageOf(used.specifier);
     if (name === undefined) continue;
     production.set(name, (production.get(name) ?? false) || used.production);
@@ -187,37 +196,54 @@ export function majorOf(spec: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
-function planZod(
+interface ThirdParty {
+  readonly name: string;
+  readonly isImport: (specifier: string) => boolean;
+  readonly spec: string;
+  readonly need: string;
+}
+
+const ZOD: ThirdParty = Object.freeze({
+  name: 'zod',
+  isImport: isZodSpecifier,
+  spec: ZOD_RANGE,
+  need: 'the migrated schemas need zod ^4.1.0 (the peer range of `@better-effect/schema`)',
+});
+
+const OTEL: ThirdParty = Object.freeze({
+  name: OTEL_API,
+  isImport: isOtelSpecifier,
+  spec: OTEL_API_RANGE,
+  need: `the meters that the codemod writes need ${OTEL_API} ${OTEL_API_RANGE}`,
+});
+
+function isOlderMajor(version: string, spec: string): boolean {
+  const major = majorOf(version);
+  const pinned = majorOf(spec);
+  return major !== undefined && pinned !== undefined && major < pinned;
+}
+
+function planThirdParty(
   project: ProjectInfo,
   usedImports: readonly UsedImport[],
+  { name, isImport, spec, need }: ThirdParty,
 ): { readonly changes: DependencyChange[]; readonly notes: string[]; readonly byo: ByoKept[] } {
-  const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
-  if (zodImports.length === 0) return { changes: [], notes: [], byo: [] };
-  const existing = DECLARING_FIELDS.flatMap((field) =>
-    entriesOf(project.packageJSON, field).filter(([name]) => name === 'zod'),
-  );
-  const first = existing[0];
-  if (first !== undefined) {
-    const major = majorOf(first[1]);
-    const area = byoAreaOf('zod');
-    const notes =
-      major !== undefined && major < 4
-        ? [
-            `deps: zod ${first[1]} is kept, but the migrated schemas need zod ^4.1.0 (the peer range of \`@better-effect/schema\`); upgrade zod`,
-          ]
-        : [];
+  const imports = usedImports.filter((used) => isImport(used.specifier));
+  if (imports.length === 0) return { changes: [], notes: [], byo: [] };
+  const version = DECLARING_FIELDS.flatMap((field) =>
+    entriesOf(project.packageJSON, field).filter(([declared]) => declared === name),
+  )[0]?.[1];
+  if (version !== undefined) {
+    const area = byoAreaOf(name);
+    const note = `deps: ${name} ${version} is kept, but ${need}; upgrade ${name}`;
     return {
       changes: [],
-      notes,
-      byo: area === undefined ? [] : [{ area, name: 'zod', version: first[1] }],
+      notes: isOlderMajor(version, spec) ? [note] : [],
+      byo: area === undefined ? [] : [{ area, name, version }],
     };
   }
-  const field = zodImports.some((used) => used.production) ? 'dependencies' : 'devDependencies';
-  return {
-    changes: [{ name: 'zod', field, action: 'added', spec: ZOD_RANGE }],
-    notes: [],
-    byo: [],
-  };
+  const field = imports.some((used) => used.production) ? 'dependencies' : 'devDependencies';
+  return { changes: [{ name, field, action: 'added', spec }], notes: [], byo: [] };
 }
 
 function planRunner(
@@ -267,8 +293,10 @@ export function planDependencies(
   const { kept, changes } = planRemovals(project, new Set(options?.stillImported ?? []));
   const production = productionFlags(project, usedImports, options?.projectImports ?? []);
   changes.push(...packageAdditions(project, source, production));
-  const zod = planZod(project, usedImports);
-  changes.push(...zod.changes);
+  const parties = [ZOD, OTEL].map((party) => planThirdParty(project, usedImports, party));
+  changes.push(...parties.flatMap((party) => party.changes));
+  const byo = parties.flatMap((party) => party.byo);
+  const notes = parties.flatMap((party) => party.notes);
   changes.push(...planRunner(project, changes));
   const cleanup = planToolingCleanup(project, changes);
   return {
@@ -277,8 +305,8 @@ export function planDependencies(
     install: options?.install ?? true,
     ...(kept.size === 0 ? {} : { kept: [...kept].toSorted() }),
     ...cleanup,
-    ...(zod.byo.length === 0 ? {} : { byo: zod.byo }),
-    ...(zod.notes.length === 0 ? {} : { notes: zod.notes }),
+    ...(byo.length === 0 ? {} : { byo }),
+    ...(notes.length === 0 ? {} : { notes }),
   };
 }
 

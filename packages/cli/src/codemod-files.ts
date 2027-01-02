@@ -8,7 +8,7 @@ import type { Ports } from './ports.ts';
 import { readOrEmpty, textReadOf } from './project.ts';
 import type { MissingOptionCounts } from './report-model.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
-import type { CodemodFormat } from './codemod.ts';
+import type { CodemodFormat, CodemodResult } from './codemod.ts';
 import type { FormatOutcome } from './tidy.ts';
 import type { IdempotentMark } from './types.ts';
 
@@ -72,7 +72,7 @@ export const readSources = (
     return texts;
   });
 
-export function callsBefore(
+function callsBefore(
   texts: ReadonlyMap<string, string>,
   unread: ReadonlyMap<string, unknown>,
 ): ReadonlyMap<string, number> {
@@ -80,7 +80,7 @@ export function callsBefore(
   return new Map(read.map(([file, text]) => [file, idempotentCalls(text).length]));
 }
 
-export function missingOptionsBefore(
+function missingOptionsBefore(
   texts: ReadonlyMap<string, string>,
   unread: ReadonlyMap<string, unknown>,
 ): ReadonlyMap<string, MissingOptionCounts> {
@@ -91,6 +91,23 @@ export function missingOptionsBefore(
       return counts === undefined ? [] : [[file, counts] as const];
     }),
   );
+}
+
+const meterCalls = (text: string): number => text.split('.getMeter(').length - 1;
+
+export function textFacts(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+  unread: ReadonlyMap<string, unknown>,
+): Pick<CodemodResult, 'idempotentCallsBefore' | 'missingOptionsBefore' | 'hasNewMeters'> {
+  const hasNewMeters = [...after].some(
+    ([file, text]) => meterCalls(text) > meterCalls(before.get(file) ?? ''),
+  );
+  return {
+    idempotentCallsBefore: callsBefore(before, unread),
+    missingOptionsBefore: missingOptionsBefore(before, unread),
+    ...(hasNewMeters ? { hasNewMeters } : {}),
+  };
 }
 
 export const readMarks = (
