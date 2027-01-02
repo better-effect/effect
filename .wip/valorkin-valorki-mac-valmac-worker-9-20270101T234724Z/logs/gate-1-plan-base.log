@@ -1,0 +1,5 @@
+plan-base-check: no listed file changed on main since the plan base de9f4a9a.
+plan-measures: 0 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+plan-readers: 8 changed files have 2 readers that the plan does not list.
+  ze-factory/adapters/tracker-github/tsconfig.spec.json (names ze-factory/adapters/tracker-github/test/**/*.ts)
+  ze-factory/jobs/main-care/tsconfig.spec.json (names ze-factory/jobs/main-care/test/**/*.ts)

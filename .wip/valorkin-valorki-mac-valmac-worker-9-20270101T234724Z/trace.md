@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-9 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-9@20270101T234724Z outcome=handed-off off-path=0 tokens=3230026 tokens-in=115682 tokens-cached=3099235 tokens-out=15109 cost=2.7510 price=2026-12-24 usage=reported issue=5662 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T23:47:35Z ended=2027-01-02T00:15:48Z agent-s=329 gates-s=0 heavy-wait-s=434 class=none gate=none
+read: common-knowledge/planning/plan-sections.md common-knowledge/places/decision-log.md common-knowledge/scope/one-issue-one-branch-one-pull-request.md common-knowledge/pipeline/5w1h.md common-knowledge/pipeline/test-repair.md repository/knowledge/planning.md repository/knowledge/migration.md common-knowledge/tracker/labels.md common-knowledge/commands/commit-messages.md repository/knowledge/checks.md repository/knowledge/code.md
+steps: claim-an-item:93,in-plan:1601
+self-check: no worktree
+summary: Plan #5662 as a RED-only test repair on adopted PR #6069. Cover mixed jobs, a shared gate, changed-lint and names-only diffs, and shorten seven suite titles. Keep the #5276 stack and #5687 cases separate.
+worktree kept: <clone>/.worktrees/scratch/valorkin-valorki-mac-valmac-worker-9@20270101T234724Z/plan-5662-scratch-3 (commits are not pushed)

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20270101T234724Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #5662 as a RED-only test repair on adopted PR #6069. Cover mixed jobs, a shared gate, changed-lint and names-only diffs, and shorten seven suite titles. Keep the #5276 stack and #5687 cases separate.",
+  "verification": "Read #5662, #5264, #5687, PRs #5650, #5754 and #6069, branch and diff, the rig, specs, log fixtures, job, key parsing, cause counting, filing and pull classification on Base. inputs/plan-base-check.txt exited 1 for the missing Base line, now supplied from inputs/measurements.md. Initial changed-lint skipped. Decision searches in D1 and inputs/search-1.json and search-2.json disclosed no conflicting decision. At de9f4a9aa4461f17d3d26b0021db0251ddb92abd, target logs r1-1/2 passed helper typecheck and lint. Reports r1-3 through r1-6 caught all five defects (1/22 and 2/14 failures, then 1/22 each), r1-7 passed 95/95. Project logs r2-1/2/3 passed 86/477/1112. r2-4 at 5abe7bd60552969747cd1e64f4f258b9e8f11ccd found 0 in 8. r2-5 baseline 90/90, r2-6 dash-only failure 1/14, r2-7 adopted branch with empty aggregate logs 22/22, r2-8 isolated 95/95. Final issue-qualified IDs at Base in inputs/test-report-r3.md caught passed-log reads (1/22) and first error (2/14 incl QFK-12), r3-2/3/4 caught first job only, generic title and full diff (1/22 each), r3-5 caught dash-only parsing (1/14). All failed on assertions. r3-10 control 95/95 across seven specs. Final targets on 5abe7bd60552969747cd1e64f4f258b9e8f11ccd in inputs/target-runs r3-6 through r3-9 passed 86 main-care, 477 tracker, 1115 repo checks and changed-lint 8 files, 0 findings. Full pnpm check remains outstanding.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/scope/one-issue-one-branch-one-pull-request.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
