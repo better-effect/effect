@@ -148,4 +148,18 @@ describe('the slot of a job with no session', () => {
       expect(touched(rig)).toBe(0);
     }
   });
+
+  it('[CSL-08] [regression] a cleared slot without a terminal still changes its harness and keeps its lease', async () => {
+    const rig = rigOf([{ ...REAL_SLOT, terminal: null, session: CLEARED }]);
+    await ensure(rig, CODE);
+    expect(rig.cell.get().slots[0]).toMatchObject({
+      harness: 'code',
+      model: 'none',
+      vendor: 'code',
+      run: LEASE_RUN,
+      terminal: null,
+      session: { state: 'cleared' },
+    });
+    expect(touched(rig)).toBe(0);
+  });
 });
