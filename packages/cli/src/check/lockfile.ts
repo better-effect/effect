@@ -100,17 +100,37 @@ export function nodeOf(id: string, children: readonly string[]): GraphNode {
 
 const PNPM_ALIAS = Object.freeze(/^(?!\d+\.\d+\.\d+)[^:(]+@/);
 
-export function pnpmEdgeId(name: string, version: string): string {
+const PNPM_BARE_FORMAT = Object.freeze(/^[56](?:\.|$)/);
+const PNPM_BARE_KEY = Object.freeze(/^[^/].*[/:]/);
+const PNPM_PLAIN_VERSION = Object.freeze(/^\d[\w.+-]*$/);
+const PACKAGE_NAME = Object.freeze(/^(?:@[\w-][\w.-]*\/)?[\w-][\w.-]*$/);
+
+export const isPackageName = (text: string): boolean => PACKAGE_NAME.test(text);
+
+export const isPnpmBareKey = (lockfileVersion: string, key: string): boolean =>
+  PNPM_BARE_FORMAT.test(lockfileVersion) && PNPM_BARE_KEY.test(key);
+
+const pnpmBareId = (key: string): string => `/${key}`;
+
+function pnpmBareNode(entry: YamlNode, children: readonly string[]): GraphNode {
+  const name = child(entry, 'name')?.value ?? '';
+  if (!isPackageName(name)) return nodeOf(entry.key, children);
+  const version = child(entry, 'version')?.value ?? '';
+  return { name, version: PNPM_PLAIN_VERSION.test(version) ? version : entry.key, children };
+}
+
+export function pnpmEdgeId(name: string, version: string, bareKeys: ReadonlySet<string>): string {
+  if (bareKeys.has(version)) return pnpmBareId(version);
   if (version.startsWith('/')) return pnpmId(version);
   return PNPM_ALIAS.test(version) ? version : `${name}@${version}`;
 }
 
-function pnpmDeps(block: YamlNode | undefined): readonly string[] {
+function pnpmDeps(block: YamlNode | undefined, bareKeys: ReadonlySet<string>): readonly string[] {
   const ids: string[] = [];
   for (const section of DEP_SECTIONS) {
     for (const dep of child(block, section)?.children ?? []) {
       const version = child(dep, 'version')?.value ?? dep.value;
-      ids.push(pnpmEdgeId(dep.key, version));
+      ids.push(pnpmEdgeId(dep.key, version, bareKeys));
     }
   }
   return ids;
@@ -129,21 +149,30 @@ export function pnpmDocuments(text: string): readonly string[] {
     .map((lines) => lines.join('\n'));
 }
 
-export function pnpmGraph(text: string): Graph {
+interface PnpmGraph extends Graph {
+  readonly bareKeys: ReadonlySet<string>;
+}
+
+export function pnpmGraph(text: string): PnpmGraph {
   const tree = parseYaml(text);
-  const top = (key: string): YamlNode | undefined => tree.find((node) => node.key === key);
+  const childrenOf = (key: string): readonly YamlNode[] =>
+    tree.find((node) => node.key === key)?.children ?? [];
+  const format = tree.find((node) => node.key === 'lockfileVersion')?.value ?? '';
+  const entries = [...childrenOf('packages'), ...childrenOf('snapshots')];
+  const keys = entries.map((entry) => entry.key);
+  const bareKeys = new Set(keys.filter((key) => isPnpmBareKey(format, key)));
   const nodes = new Map<string, GraphNode>();
-  for (const sectionName of ['packages', 'snapshots']) {
-    for (const entry of top(sectionName)?.children ?? []) {
-      const id = pnpmId(entry.key);
-      const children = pnpmDeps(entry);
-      const known = nodes.get(id);
-      if (known === undefined || children.length > 0) nodes.set(id, nodeOf(id, children));
-    }
+  for (const entry of entries) {
+    const bare = bareKeys.has(entry.key);
+    const id = bare ? pnpmBareId(entry.key) : pnpmId(entry.key);
+    const children = pnpmDeps(entry, bareKeys);
+    if (nodes.has(id) && children.length === 0) continue;
+    nodes.set(id, bare ? pnpmBareNode(entry, children) : nodeOf(id, children));
   }
-  const roots: string[] = [...pnpmDeps({ key: '', value: '', children: [...tree] })];
-  for (const importer of top('importers')?.children ?? []) roots.push(...pnpmDeps(importer));
-  return { nodes, roots };
+  const root: YamlNode = { key: '', value: '', children: [...tree] };
+  const blocks = [root, ...childrenOf('importers')];
+  const roots = blocks.flatMap((block) => pnpmDeps(block, bareKeys));
+  return { nodes, roots, bareKeys };
 }
 
 export const MODULES = 'node_modules/';
@@ -235,6 +264,8 @@ export function yarnToken(text: string): { token: string; rest: string } {
 interface YarnBlock {
   readonly descriptors: string[];
   version: string;
+  resolution: string;
+  resolutionCount: number;
   readonly deps: { name: string; range: string; optional: boolean }[];
 }
 
@@ -243,10 +274,12 @@ const yarnValue = (rest: string): string => unquote(rest.replace(/^:?\s*/, '').t
 const isDepsHeader = (token: string, rest: string): boolean =>
   (token === 'dependencies' || token === 'optionalDependencies') && rest.trim() === ':';
 
+const YARN_SEPARATOR = Object.freeze(/,\s+/);
+
 export function yarnDescriptors(header: string): string[] {
   return header
     .replace(/:$/, '')
-    .split(',')
+    .split(YARN_SEPARATOR)
     .map((part) => part.trim().replace(/^["']/, '').replace(/["']$/, ''));
 }
 
@@ -259,6 +292,23 @@ function yarnBlockName(descriptor: string): string {
   return at > 0 ? descriptor.slice(0, at) : descriptor;
 }
 
+const YARN_LOCATOR = '::locator=';
+
+export const isBoundDescriptor = (descriptor: string): boolean => descriptor.includes(YARN_LOCATOR);
+
+export function yarnName({ descriptors, resolution }: YarnBlock): string | undefined {
+  if (!descriptors.some(isBoundDescriptor)) return yarnBlockName(descriptors[0] ?? '');
+  const name = /^(@?[^@]+)@/.exec(resolution)?.[1] ?? '';
+  return isPackageName(name) ? name : undefined;
+}
+
+function readYarnField(block: YarnBlock, token: string, rest: string): void {
+  if (token === 'version') block.version = yarnValue(rest);
+  if (token !== 'resolution') return;
+  block.resolution = yarnValue(rest);
+  block.resolutionCount += 1;
+}
+
 export function parseYarnBlocks(text: string): readonly YarnBlock[] {
   const blocks: YarnBlock[] = [];
   let current: YarnBlock | undefined;
@@ -269,7 +319,8 @@ export function parseYarnBlocks(text: string): readonly YarnBlock[] {
     const indent = raw.length - raw.trimStart().length;
     const body = raw.trim();
     if (indent === 0) {
-      current = { descriptors: yarnDescriptors(body), version: '', deps: [] };
+      const descriptors = yarnDescriptors(body);
+      current = { descriptors, version: '', resolution: '', resolutionCount: 0, deps: [] };
       blocks.push(current);
       inDeps = false;
       continue;
@@ -279,7 +330,7 @@ export function parseYarnBlocks(text: string): readonly YarnBlock[] {
     if (indent === 2) {
       inDeps = isDepsHeader(token, rest);
       optional = token === 'optionalDependencies';
-      if (token === 'version') current.version = yarnValue(rest);
+      readYarnField(current, token, rest);
     } else if (inDeps && indent >= 4) {
       current.deps.push({ name: token, range: yarnValue(rest), optional });
     }
@@ -287,11 +338,17 @@ export function parseYarnBlocks(text: string): readonly YarnBlock[] {
   return blocks;
 }
 
-export const yarnDepTarget = (
+export function yarnDepTarget(
   byDescriptor: ReadonlyMap<string, string>,
+  resolution: string,
   dep: { readonly name: string; readonly range: string },
-): string | undefined =>
-  byDescriptor.get(`${dep.name}@${dep.range}`) ?? byDescriptor.get(`${dep.name}@npm:${dep.range}`);
+): string | undefined {
+  const own = `${dep.name}@${dep.range}`;
+  const unbound = byDescriptor.get(own) ?? byDescriptor.get(`${dep.name}@npm:${dep.range}`);
+  if (unbound !== undefined) return unbound;
+  if (resolution === '' || !resolution.isWellFormed()) return undefined;
+  return byDescriptor.get(`${own}${YARN_LOCATOR}${encodeURIComponent(resolution)}`);
+}
 
 function yarnGraph(text: string): Graph {
   const blocks = parseYarnBlocks(text);
@@ -305,13 +362,13 @@ function yarnGraph(text: string): Graph {
     const first = idOf(block);
     const children: string[] = [];
     for (const dep of block.deps) {
-      const target = yarnDepTarget(byDescriptor, dep);
+      const target = yarnDepTarget(byDescriptor, block.resolution, dep);
       if (target === undefined) continue;
       children.push(target);
       referenced.add(target);
     }
     nodes.set(first, {
-      name: yarnBlockName(first),
+      name: yarnName(block) ?? yarnBlockName(first),
       version: block.version,
       children,
     });

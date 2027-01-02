@@ -1,4 +1,11 @@
-import { parseYarnBlocks, yarnDepTarget, yarnDescriptors, yarnToken } from './lockfile.ts';
+import {
+  isBoundDescriptor,
+  parseYarnBlocks,
+  yarnDepTarget,
+  yarnDescriptors,
+  yarnName,
+  yarnToken,
+} from './lockfile.ts';
 import { firstProblem, OPTIONAL_DEPENDENCIES, onContent } from './lockfile-checks.ts';
 
 const YARN_METADATA_VERSIONS: readonly string[] = Object.freeze(['4', '5', '6', '7', '8']);
@@ -83,6 +90,29 @@ function yarnMetadataProblem(text: string): string | undefined {
   return `__metadata version ${metadata.version} is not supported (4 to 8)`;
 }
 
+type YarnBlock = ReturnType<typeof parseYarnBlocks>[number];
+
+function yarnClaimProblem(
+  claimed: Set<string>,
+  descriptors: readonly string[],
+): string | undefined {
+  const bound = new Set(descriptors.filter(isBoundDescriptor));
+  const taken = [...bound].find((descriptor) => claimed.has(descriptor));
+  for (const descriptor of bound) claimed.add(descriptor);
+  return taken === undefined ? undefined : `descriptor ${taken} is in more than one block`;
+}
+
+function yarnBlockProblem(block: YarnBlock, claimed: Set<string>): string | undefined {
+  const [first = ''] = block.descriptors;
+  if (first === YARN_METADATA) return undefined;
+  if (block.version === '') return `block ${first} has no version`;
+  if (block.resolutionCount > 1) return `block ${first} has more than one resolution`;
+  if (yarnName(block) === undefined) {
+    return `block ${first} has no package name in its resolution`;
+  }
+  return yarnClaimProblem(claimed, block.descriptors);
+}
+
 export function yarnProblem(text: string): string | undefined {
   const lines = text.split(/\r?\n/);
   const classic = lines.some((line) => line.trim() === YARN_CLASSIC_HEADER);
@@ -91,10 +121,8 @@ export function yarnProblem(text: string): string | undefined {
   const scope: YarnScope = { classic, block: false, key: undefined, section: false, sub: false };
   const problem = firstProblem(lines, (raw, index) => yarnLineProblem(scope, raw, index + 1));
   if (problem !== undefined) return problem;
-  return firstProblem(parseYarnBlocks(text), ({ descriptors, version }) => {
-    const [first = ''] = descriptors;
-    return first === YARN_METADATA || version !== '' ? undefined : `block ${first} has no version`;
-  });
+  const claimed = new Set<string>();
+  return firstProblem(parseYarnBlocks(text), (block) => yarnBlockProblem(block, claimed));
 }
 
 export function yarnGapProblem(text: string): string | undefined {
@@ -104,8 +132,10 @@ export function yarnGapProblem(text: string): string | undefined {
       descriptors.map((descriptor) => [descriptor, descriptors[0] ?? ''] as const),
     ),
   );
-  return firstProblem(blocks, ({ descriptors, deps }) => {
-    const gap = deps.find((dep) => !dep.optional && yarnDepTarget(byDescriptor, dep) === undefined);
+  return firstProblem(blocks, ({ descriptors, resolution, deps }) => {
+    const gap = deps.find(
+      (dep) => !dep.optional && yarnDepTarget(byDescriptor, resolution, dep) === undefined,
+    );
     if (gap === undefined) return undefined;
     return `block ${descriptors[0] ?? ''} depends on ${gap.name}@${gap.range}, which no block provides`;
   });

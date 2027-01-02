@@ -1,6 +1,8 @@
 import {
   DEP_SECTIONS,
   isDocumentMarker,
+  isPackageName,
+  isPnpmBareKey,
   nodeOf,
   pnpmDocuments,
   pnpmEdgeId,
@@ -19,7 +21,15 @@ const PNPM_ENTRY_MAPS: readonly string[] = Object.freeze(['packages', 'snapshots
 const PNPM_MAJORS: readonly string[] = Object.freeze(['5', '6', '9']);
 const PNPM_BLOCK_HEADER = Object.freeze(/: [|>][1-9+-]{0,2}$/);
 
+interface PnpmFormat {
+  version: string;
+  readonly names: Map<string, string>;
+}
+
+const newFormat = (): PnpmFormat => ({ version: '', names: new Map() });
+
 interface PnpmLine {
+  readonly format: PnpmFormat;
   readonly line: number;
   readonly indent: number;
   readonly path: readonly string[];
@@ -30,6 +40,7 @@ interface PnpmLine {
 }
 
 interface PnpmScope {
+  format: PnpmFormat;
   open: PnpmLine[];
   keys: Set<string>;
   textBelow: number | undefined;
@@ -51,7 +62,7 @@ function pnpmMapping(scope: PnpmScope, raw: string, line: number): PnpmLine | st
   const block = PNPM_BLOCK_HEADER.test(raw.trimEnd());
   const indent = indentOf(raw);
   const found = { line, indent, path, value: mapping.value, block, keys: new Set<string>() };
-  const added: PnpmLine = { ...found, children: [] };
+  const added: PnpmLine = { ...found, format: scope.format, children: [] };
   parent?.children.push(added);
   scope.open.push(added);
   return added;
@@ -77,17 +88,27 @@ function pnpmLine(scope: PnpmScope, raw: string, line: number): PnpmLine | strin
   if (isBlockText(scope, raw)) return undefined;
   scope.textBelow = undefined;
   if (!isDocumentMarker(raw)) return pnpmContent(scope, raw, line);
-  Object.assign(scope, { open: [], keys: new Set() });
+  Object.assign(scope, { format: newFormat(), open: [], keys: new Set() });
   return undefined;
+}
+
+function noteFormat({ format }: PnpmScope, { path, value }: PnpmLine): void {
+  if (path.length === 1 && path[0] === 'lockfileVersion') format.version = value;
 }
 
 function pnpmLines(text: string): readonly PnpmLine[] | string {
   const lines: PnpmLine[] = [];
-  const scope: PnpmScope = { open: [], keys: new Set(), textBelow: undefined };
+  const scope: PnpmScope = {
+    format: newFormat(),
+    open: [],
+    keys: new Set(),
+    textBelow: undefined,
+  };
   for (const [index, raw] of text.split(/\r?\n/).entries()) {
     const found = pnpmLine(scope, raw, index + 1);
     if (typeof found === 'string') return found;
     if (found === undefined) continue;
+    noteFormat(scope, found);
     lines.push(found);
     if (found.block) scope.textBelow = found.indent;
   }
@@ -127,16 +148,31 @@ function pnpmDependencyProblem(entry: PnpmLine): string | undefined {
 const isNotMap = ({ path, value, block }: PnpmLine): boolean =>
   isPnpmMap(path) && (block || (value !== '' && value !== '{}'));
 
+function pnpmNameConflict(entry: PnpmLine, key: string, name: string): string | undefined {
+  const { names } = entry.format;
+  const known = names.get(key) ?? name;
+  names.set(key, known);
+  if (known === name) return undefined;
+  return `line ${String(entry.line)}: package key ${key} is named ${known} and ${name}`;
+}
+
+function pnpmKeyProblem(entry: PnpmLine): string | undefined {
+  const key = entry.path.at(-1) ?? '';
+  const at = `line ${String(entry.line)}: package key ${key}`;
+  if (!isPnpmBareKey(entry.format.version, key)) {
+    return nodeOf(pnpmId(key), []).version === '' ? `${at} has no version` : undefined;
+  }
+  const name = entry.children.find((line) => line.path.at(-1) === 'name')?.value ?? '';
+  return isPackageName(name) ? pnpmNameConflict(entry, key, name) : `${at} has no name`;
+}
+
 function pnpmShapeProblem(entry: PnpmLine): string | undefined {
   const { path, line } = entry;
-  const [map = '', key = ''] = path;
+  const [map = ''] = path;
   if (isNotMap(entry)) {
     return `line ${String(line)}: ${path.join(' > ')} is not a map`;
   }
-  const isPackage = path.length === 2 && PNPM_ENTRY_MAPS.includes(map);
-  if (isPackage && nodeOf(pnpmId(key), []).version === '') {
-    return `line ${String(line)}: package key ${key} has no version`;
-  }
+  if (path.length === 2 && PNPM_ENTRY_MAPS.includes(map)) return pnpmKeyProblem(entry);
   return isPnpmSection(path.slice(0, -1)) ? pnpmDependencyProblem(entry) : undefined;
 }
 
@@ -180,12 +216,12 @@ function pnpmSources(tree: readonly YamlNode[]): readonly PnpmSource[] {
 }
 
 function pnpmDocumentGap(document: string, index: number): string | undefined {
-  const { nodes } = pnpmGraph(document);
+  const { nodes, bareKeys } = pnpmGraph(document);
   return firstProblem(pnpmSources(parseYaml(document)), ({ from, block, sections }) => {
     const edges = sections.flatMap((section) => child(block, section)?.children ?? []);
     return firstProblem(edges, (dependency) => {
       const version = child(dependency, 'version')?.value ?? dependency.value;
-      const id = pnpmEdgeId(dependency.key, version);
+      const id = pnpmEdgeId(dependency.key, version, bareKeys);
       if (version.startsWith('link:') || nodes.has(id)) return undefined;
       return `document ${String(index + 1)}: ${from} depends on ${id}, which has no entry in packages or snapshots`;
     });
