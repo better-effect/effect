@@ -3,26 +3,37 @@ import { asNode } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { GatePlan } from './gate.ts';
 
+interface ReportIds {
+  readonly manual: 'manualGate' | 'manualSemaphore';
+  readonly pending: 'pendingGateImport' | 'pendingSemaphoreImport';
+  readonly auto: 'autoGate' | 'autoSemaphore';
+}
+
+export const GATE_IDS: ReportIds = Object.freeze({
+  manual: 'manualGate',
+  pending: 'pendingGateImport',
+  auto: 'autoGate',
+});
+
+export const SEMAPHORE_IDS: ReportIds = Object.freeze({
+  manual: 'manualSemaphore',
+  pending: 'pendingSemaphoreImport',
+  auto: 'autoSemaphore',
+});
+
 const toFixRange = (range: readonly [number, number]): [number, number] => [range[0], range[1]];
 
-function reportPlan(
-  context: Context,
-  record: NodeRecord,
-  plan: GatePlan,
-  manualId: 'manualGate' | 'manualSemaphore',
-  pendingId: 'pendingGateImport' | 'pendingSemaphoreImport',
-  autoId: 'autoGate' | 'autoSemaphore',
-): void {
+function send(context: Context, record: NodeRecord, plan: GatePlan, ids: ReportIds): void {
   if (plan.kind === 'manual') {
     context.report({
       node: asNode(record),
-      messageId: manualId,
+      messageId: ids.manual,
       data: { name: plan.name, reason: plan.reason },
     });
     return;
   }
   if (plan.kind === 'pending-import') {
-    context.report({ node: asNode(record), messageId: pendingId });
+    context.report({ node: asNode(record), messageId: ids.pending });
     return;
   }
   if (plan.kind === 'pending') {
@@ -31,28 +42,19 @@ function reportPlan(
   }
   context.report({
     node: asNode(record),
-    messageId: autoId,
+    messageId: ids.auto,
     fix: (fixer: Fixer) =>
       plan.edits.map((edit) => fixer.replaceTextRange(toFixRange(edit.range), edit.text)),
   });
 }
 
-export function reportSemaphore(
+export function reportPlan(
   context: Context,
   record: NodeRecord,
   plan: GatePlan | undefined,
+  ids: ReportIds,
 ): boolean {
   if (plan === undefined) return false;
-  reportPlan(context, record, plan, 'manualSemaphore', 'pendingSemaphoreImport', 'autoSemaphore');
-  return true;
-}
-
-export function reportGate(
-  context: Context,
-  record: NodeRecord,
-  plan: GatePlan | undefined,
-): boolean {
-  if (plan === undefined) return false;
-  reportPlan(context, record, plan, 'manualGate', 'pendingGateImport', 'autoGate');
+  send(context, record, plan, ids);
   return true;
 }

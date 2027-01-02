@@ -216,7 +216,9 @@ function assignmentRights(variable: MakerVariable): readonly NodeRecord[] | unde
   return values;
 }
 
-function writtenRight(reference: MakerVariable['references'][number]): NodeRecord | undefined {
+export function writtenRight(
+  reference: MakerVariable['references'][number],
+): NodeRecord | undefined {
   if (!isRecord(reference.identifier)) return undefined;
   const assignment = parentOf(reference.identifier);
   if (!isRecord(assignment) || assignment['type'] !== 'AssignmentExpression') return undefined;

@@ -14,7 +14,7 @@ import { getTypedServices } from '../kit/typed.ts';
 import { guideURL } from '../mapping.ts';
 import { isForkCall, planFork } from './migrate-concurrency/fork.ts';
 import { planOptions } from './migrate-concurrency/options.ts';
-import { reportGate, reportSemaphore } from './migrate-concurrency/dispatch.ts';
+import { GATE_IDS, SEMAPHORE_IDS, reportPlan } from './migrate-concurrency/dispatch.ts';
 import { planGate } from './migrate-concurrency/gate.ts';
 import { planSemaphore } from './migrate-concurrency/semaphore.ts';
 
@@ -332,15 +332,15 @@ const createMigrateConcurrencyRule = (): YagniRule =>
         else if (member === 'timeoutOrElse') migrateTimeoutOrElse(record);
       };
 
-      const migrateSemaphore = (record: NodeRecord): boolean =>
-        reportSemaphore(
-          context,
-          record,
-          planSemaphore({ sourceCode: context.sourceCode, bindings }, record),
-        );
+      const migrateSemaphore = (record: NodeRecord): boolean => {
+        const plan = planSemaphore({ sourceCode: context.sourceCode, bindings }, record);
+        return reportPlan(context, record, plan, SEMAPHORE_IDS);
+      };
 
-      const migrateGate = (record: NodeRecord): boolean =>
-        reportGate(context, record, planGate({ sourceCode: context.sourceCode, bindings }, record));
+      const migrateGate = (record: NodeRecord): boolean => {
+        const plan = planGate({ sourceCode: context.sourceCode, bindings }, record);
+        return reportPlan(context, record, plan, GATE_IDS);
+      };
 
       const check = (node: Node): void => {
         const record = asRecord(node);
