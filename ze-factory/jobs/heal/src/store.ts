@@ -9,7 +9,18 @@ export interface Sent {
   readonly entries: ReadEntries;
 }
 
+export interface RecordEntry {
+  readonly updatedAt: string;
+  readonly pullUpdatedAt: string;
+  readonly stage: string;
+  readonly checkedAt?: number;
+  readonly unjudged?: boolean;
+  readonly retry?: boolean;
+  readonly since: number | null;
+  readonly label: string;
+}
 export interface HealStore {
+  readonly records: Readonly<Record<string, RecordEntry>>;
   readonly version: 1;
   readonly facts: Readonly<Record<string, IssueRecord>>;
   readonly sent: Sent | null;
@@ -21,6 +32,7 @@ export interface HealStore {
 
 export const EMPTY_STORE: HealStore = Object.freeze({
   version: 1,
+  records: Object.freeze({}),
   facts: Object.freeze({}),
   sent: null,
   read: Object.freeze({}),
@@ -58,10 +70,23 @@ const isSent = (value: unknown): boolean =>
     typeof value['at'] === 'number' &&
     allAre(value['entries'], isEntry));
 
+function isRecordEntry(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    ['updatedAt', 'pullUpdatedAt', 'stage', 'label'].every(
+      (key) => typeof value[key] === 'string',
+    ) &&
+    (value['retry'] === undefined || typeof value['retry'] === 'boolean') &&
+    (value['unjudged'] === undefined || typeof value['unjudged'] === 'boolean') &&
+    (value['checkedAt'] === undefined || Number.isFinite(value['checkedAt'])) &&
+    (value['since'] === null || Number.isFinite(value['since']))
+  );
+}
 function isStore(value: unknown): value is HealStore {
   return (
     isRecord(value) &&
     value['version'] === 1 &&
+    allAre(value['records'], isRecordEntry) &&
     allAre(value['facts'], isFacts) &&
     allAre(value['read'], isEntry) &&
     isSent(value['sent']) &&
@@ -71,5 +96,7 @@ function isStore(value: unknown): value is HealStore {
 }
 
 export function storeOf(value: unknown): HealStore {
-  return isStore(value) ? value : EMPTY_STORE;
+  const migrated =
+    isRecord(value) && value['records'] === undefined ? { ...value, records: {} } : value;
+  return isStore(migrated) ? migrated : EMPTY_STORE;
 }

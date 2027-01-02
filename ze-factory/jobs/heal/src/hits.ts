@@ -62,8 +62,14 @@ function commentOf(facts: IssueFacts, signs: readonly SignHit[]): HitComment | u
   return firstLine === undefined ? undefined : { firstLine, stands: missing === undefined };
 }
 
+function issueSigns(facts: IssueFacts, options: HealOptions) {
+  const signs = [...signsOf(facts, options)];
+  if (options.sendsLabelDiffers && facts.labelDiffers !== undefined)
+    signs.push({ sign: 'label-differs', step: 1, facts: facts.labelDiffers });
+  return signs;
+}
 function hitOf(facts: IssueFacts, options: HealOptions): Hit | undefined {
-  const signs = signsOf(facts, options);
+  const signs = issueSigns(facts, options);
   if (signs.length === 0) return undefined;
   const stage =
     signs.find((sign) => (sign.stage ?? '') !== '')?.stage ?? stagesOf(facts.labels)[0] ?? '';
@@ -83,11 +89,13 @@ function hitOf(facts: IssueFacts, options: HealOptions): Hit | undefined {
 const escalated = (hit: Hit): number =>
   hit.signs.some(({ sign }) => sign === 'escalation') ? 1 : 0;
 
+const ordinary = (hit: Hit): number => hit.signs.filter((s) => s.sign !== 'label-differs').length;
 function worstFirst(a: Hit, b: Hit): number {
   const order = [
+    Number(ordinary(a) === 0) - Number(ordinary(b) === 0),
     b.loopRuns - a.loopRuns,
     escalated(b) - escalated(a),
-    b.signs.length - a.signs.length,
+    ordinary(b) - ordinary(a),
     a.issue - b.issue,
   ];
   return order.find((gap) => gap !== 0) ?? 0;
@@ -98,6 +106,7 @@ export function hitsOf(all: readonly IssueFacts[], options: HealOptions): readon
 }
 
 const STATE_SIGNS: readonly string[] = Object.freeze([
+  'label-differs',
   'two-stage-labels',
   'marker-missing',
   'unknown-stage',
@@ -162,22 +171,36 @@ export function mergedRead(read: ReadEntries, sent: ReadEntries): ReadEntries {
 }
 
 interface Seen {
+  readonly unrecorded?: ReadonlySet<string>;
   readonly issues: ReadonlySet<string>;
   readonly unread: ReadonlySet<string>;
   readonly now: number;
 }
 
+function goneIssue(owner: string, issues: ReadonlySet<string>): boolean {
+  return owner.startsWith('issue:') && !issues.has(owner);
+}
+function missed(
+  sign: string,
+  owner: string,
+  missing: ReadonlySet<string>,
+  unread: ReadonlySet<string>,
+): boolean {
+  return sign === 'label-differs'
+    ? missing.has(owner)
+    : unread.has(owner) && NOT_JUDGED.includes(sign);
+}
 export function keptRead(
   read: ReadEntries,
   shown: ReadonlySet<string>,
-  { issues, unread, now }: Seen,
+  { issues, unread, now, unrecorded = new Set<string>() }: Seen,
 ): ReadEntries {
   return Object.fromEntries(
     Object.entries(read).flatMap(([key, entry]) => {
       if (shown.has(key)) return [[key, { ...entry, seenAt: now }] as const];
       const [owner = '', sign = ''] = key.split(' ');
-      if (unread.has(owner) && NOT_JUDGED.includes(sign)) return [[key, entry] as const];
-      const gone = owner.startsWith('issue:') && !issues.has(owner);
+      if (missed(sign, owner, unrecorded, unread)) return [[key, entry] as const];
+      const gone = goneIssue(owner, issues);
       const quiet = now - entry.seenAt >= WINDOW_HOURS * HOUR_MS;
       return gone || quiet || STATE_SIGNS.includes(sign) ? [] : [[key, entry] as const];
     }),

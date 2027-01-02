@@ -182,6 +182,12 @@ A hit that a completed pass had comes again when it has a new sign, a loop or fa
 
 With `jobOptions.heal.weeklyPart` true, the model also gets the weekly part once in 7 days. The option is off by default.
 
+The stage audit compares the single work stage on an open issue with its trusted issue and PR history. It reads up to 30 records per pass. New records come first, then changed records, then routine refreshes. The audit shares comments with the initial walk. It skips work with a live claim, a claim ref, an owner hold or an ambiguous PR. Missing evidence is reported separately. It never writes a label.
+
+A normal handoff gets an hour. An approved PR can keep the code-review label for 24 hours after approval while checks finish. A later stage answer gets its own hour. Known transitions for added plan files, a spec sync, a plan amendment and a settlement suppress a difference only while that exception is current. A closed decision blocker also excuses a return to plan.
+
+By default the summary gives the number of differences and up to ten issue numbers. The desk reviews a week of summaries after the initial scan has caught up. Set `jobOptions.heal.sendsLabelDiffers` to `true` only after that review. The option puts confirmed differences after ordinary hits. The job remembers each report across temporary holds and failed reads until the stages agree or the difference changes.
+
 ## The polish job
 
 Code reads the trace notes and counts them for each process page. The model gets only the pages with the most trouble, in `pages.json`. The code part writes nothing on GitHub and nothing in the repository. With no page no model session starts.
