@@ -19,6 +19,24 @@ import { noUncheckedPathRule } from '../../src/rules/no-unchecked-path.ts';
 
 const valid: ValidCase[] = [
   silent(
+    'NUP-5132-4',
+    '[regression] a field of a destructured params parameter is clean @DL-247',
+    lines(READ_FILE, 'export const load = ({ params }) => readFile(params.name);'),
+  ),
+  silent(
+    'NUP-5132-5',
+    '[regression] a request that the parameter pattern takes out is clean @DL-247',
+    lines(READ_FILE, 'export const load = ({ req }) => readFile(req.params.name);'),
+  ),
+  silent(
+    'NUP-5132-6',
+    '[regression] a query pattern of glob is clean @DL-247',
+    lines(
+      "import { glob } from 'node:fs/promises';",
+      'export const load = (req) => glob(req.query.pattern);',
+    ),
+  ),
+  silent(
     'NUP-11',
     'the awaited result of resolveWithin is clean',
     lines(
