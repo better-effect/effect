@@ -61,6 +61,7 @@ export interface CodemodResult {
   readonly errors: readonly CodemodWriteError[];
   readonly formatter?: FormatterName;
   readonly formatError?: string;
+  readonly hasNewMeters?: boolean;
 }
 
 class LintPluginMissingError extends NamedError('LintPluginMissingError')<{
