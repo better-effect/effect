@@ -34,6 +34,8 @@ import { gatesOf, longClaimOf } from './signs.ts';
 import type { IssueFacts } from './signs.ts';
 import { storeOf } from './store.ts';
 import type { HealStore } from './store.ts';
+import { readRecords } from './label-differs.ts';
+import type { Records } from './label-differs.ts';
 import { walk } from './walk.ts';
 import type { Walked } from './walk.ts';
 
@@ -178,6 +180,15 @@ function summaryOf({ walked, seen, waiting }: Quiet, closed: string): string {
   return `${String(walked.set.length)} issues, ${String(walked.read)} read, ${String(seen.hits.length)} with a sign, 0 sent${waits}${unread}${closed}`;
 }
 
+function recordSummary({ differs, failed }: Records): string {
+  const numbers = [...differs.keys()]
+    .toSorted((a, b) => a - b)
+    .slice(0, 10)
+    .map((n) => `#${String(n)}`);
+  const hits =
+    numbers.length > 0 ? `, label-differs: ${String(differs.size)} (${numbers.join(', ')})` : '';
+  return failed > 0 ? `${hits}, ${String(failed)} records not read` : hits;
+}
 function healPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
   return op<{ errors: JobFault }>('heal-pass')(async (ctx): Promise<PassPlan> => {
     const now = ports.clock.now();
@@ -186,7 +197,11 @@ function healPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
     const store = await ctx.use(settled(ports, storeOf(await ctx.use(ports.store.read()))));
     const walked = await ctx.use(walk(ports, { issues: board.issues, held: store.facts, pass }));
     const refs = refsOf(board, walked, store.loneRefs);
-    const all = factsOf(walked, refs, now);
+    const audit = await ctx.use(readRecords(ports, pass, { board, walked, held: store.records }));
+    const all = factsOf(walked, refs, now).map((f) => ({
+      ...f,
+      labelDiffers: audit.differs.get(f.number),
+    }));
     const seen: Found = {
       hits: hitsOf(all, options),
       gates: gatesOf(all),
@@ -195,7 +210,7 @@ function healPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
     const issues = new Set(walked.set.map((issue) => issueKey(issue.number)));
     const shown = new Set(marksOf(seen).map(({ key }) => key));
     const unread = new Set([...walked.unread].map((number) => issueKey(number)));
-    const read = keptRead(store.read, shown, { issues, unread, now });
+    const read = keptRead(store.read, shown, { issues, unread, now, unrecorded: audit.unjudged });
     const weeklyAt = options.weeklyPart ? (store.weeklyAt ?? now) : store.weeklyAt;
     const fresh = newOf(seen, read);
     const found: Sending = {
@@ -210,6 +225,7 @@ function healPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
     const sent = starts ? { runId: pass.runId, at: now, weekly: found.weekly, entries } : null;
     const next: HealStore = {
       version: 1,
+      records: audit.records,
       facts: recordsOf(walked),
       sent,
       read,
@@ -226,7 +242,7 @@ function healPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
     };
     return {
       kind: 'done',
-      summary: summaryOf(quiet, closedOf(board.pulls, board.issues)),
+      summary: summaryOf(quiet, closedOf(board.pulls, board.issues)) + recordSummary(audit),
     };
   });
 }

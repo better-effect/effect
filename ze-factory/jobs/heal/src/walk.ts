@@ -9,6 +9,7 @@ import type { IssueRecord } from './record.ts';
 import { stagesOf } from './signs.ts';
 
 export interface Walked {
+  readonly comments: ReadonlyMap<number, readonly TrackerComment[]>;
   readonly set: readonly BoardIssue[];
   readonly records: ReadonlyMap<number, IssueRecord>;
   readonly read: number;
@@ -48,6 +49,7 @@ export function walk(ports: JobPassPorts, input: WalkInput): Op<Walked, JobFault
     const set = input.issues.filter(
       (issue) => stagesOf(issue.labels).length > 0 && !(now - timeOf(issue) > TOUCHED_MS),
     );
+    const collected = new Map<number, readonly TrackerComment[]>();
     const records = new Map<number, IssueRecord>();
     for (const issue of set) {
       const held = input.held[String(issue.number)];
@@ -76,10 +78,11 @@ export function walk(ports: JobPassPorts, input: WalkInput): Op<Walked, JobFault
         }
         if (comments === undefined) continue;
         unread.delete(number);
+        collected.set(number, comments);
         const before = records.get(number);
         records.set(number, recordOf({ number, updatedAt, comments, before, now }));
       }
     }
-    return { set, records, read: stale.length - unread.size, unread };
+    return { set, records, comments: collected, read: stale.length - unread.size, unread };
   });
 }
