@@ -1,0 +1,58 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T05:46:00.395Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5378/ze-factory/apps/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 9,
+    "failedTests": 0,
+    "passedTests": 9,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 218,
+    "build": 127,
+    "tests": 91
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/code-jobs.spec.ts :: a job with no model in the start of the runner > [CJC-01] the flag of a code job asks nothing and writes the line with the harness code, and a saved line is not written again (valid)
+- test/code-jobs.spec.ts :: a job with no model in the start of the runner > [CJC-02] a line of a code job with a real harness reads as code, and the line of a model job stays (valid)
+- test/code-jobs.spec.ts :: a job with no model in the start of the runner > [CJC-05] the text of answer.json gives the line of a code job as code, and with the real list no line changes (valid)
+- test/code-jobs.spec.ts :: a job with no model in the start of the runner > [CJC-03] a code job starts with no usable harness, and a model job with the harness code is left out with the words that say what to do (valid, invalid)
+- test/code-jobs.spec.ts :: a job with no model in the start of the runner > [CJC-04] a line with the harness code needs no price, and a model with no price beside it is still refused (valid, invalid)
+- test/code-jobs.spec.ts :: a job with no model in the start of the runner > [CJC-06] [regression] an explicit job flag cannot start a model on its old code line
+- test/code-jobs.spec.ts :: independent pairs of model jobs > [CJC-5378-1] a start or reload leaves out one job of each pair, and a flag turns only its own pair (valid)
+- test/code-jobs.spec.ts :: independent pairs of model jobs > [CJC-5378-2] a restart reports one omission of each pair in order, asks nothing and keeps the saved answer (valid)
+- test/code-jobs.spec.ts :: independent pairs of model jobs > [CJC-5378-3] a prompted start lets each pair correct its vendor after one repeated clash (valid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
