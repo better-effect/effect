@@ -240,6 +240,14 @@ The `questions` job rebuilds the issue named by `questionQueue` from open issues
 
 ### Reading the queue
 
+Above the owner questions the job reports three kinds of delay. These notices only change the queue body. A failed read leaves a warning. A lost lease stops the write. Times are UTC and do not advance with each pass.
+
+- **A runner is silent** names the latest start on each machine that has no ordinary end and whose last beat or start is older than 30 minutes and younger than seven days. A crash line leaves the start visible. The job reads all open sweep logs and those closed in the last seven days. When one cannot be read, it withholds the machine names.
+- **Workers take it and drop it** lists five or more consecutive claims that ended with `stopped` or `blocked`, regardless of run length. A normal release, handoff, verdict, stage change or end of a hold restarts the count.
+- **Waits for more than 4 hours** lists delivery stages after plan and model decisions. The wait starts at the latest stage label, release, claim expiry, end of an owner wait, blocker close or model agreement. A manual removal of a dependency without closing it has no close time to record. The pick and queue use the same blocker rule. Work behind an open blocker appears only after 24 hours in code review or merge and names the blockers. An agreed model decision no longer holds the item.
+
+Both work lists show the ten highest priorities, oldest first within a priority, plus any remaining P0 issues and the number omitted. The job caches issue and pull updates with blocker counts and decision labels. A change or unreadable entry causes a new read. No notice grants a right to act on a delay.
+
 The queue separates questions, actions for a person, merges, escalations, outside events, answered questions whose label stays, and issues without questions. Each part uses pick order. Questions about the same local gate appear together. A line shows each additional open question below the first. A decision issue without a question comment uses its title. A refused write asks a person to act. A wait for another issue names its question and shows whether it has an answer.
 
 Answer in a comment on the issue, for example `ANSWER Q46 on #7 (owner, 24 Dec): A`. The same number can occur on different issues. Ticks and notes in the queue have no effect on a decision. A tick stays while its line has the same text. The job compares each line with the eight-character SHA-256 marks it saved in the body. It moves changed or added text to **Your notes**, quoting the line above for context. If the marks are missing, it keeps the whole old body under **Text from before**. The job reads the body just before editing it. A concurrent edit between those two requests can still be lost.

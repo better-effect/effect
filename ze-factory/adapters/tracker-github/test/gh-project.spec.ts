@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEPENDENCY_ROWS, EVENT_ROWS, projectOf } from '../src/gh-project.ts';
+import { BLOCKER_ROWS, DEPENDENCY_ROWS, EVENT_ROWS, projectOf } from '../src/gh-project.ts';
 import { requestOf } from '../src/gh-request.ts';
 
 function shown(filter: string | undefined, value: unknown): string | undefined {
@@ -74,4 +74,19 @@ describe('the filters and the requests of the client in the process: unit tests 
     for (const args of refused) expect(requestOf(args)).toBeUndefined();
     expect(requestOf(['api', 'user'])?.url).toBe('https://api.github.com/user');
   });
+});
+
+it('[GHJ-08] blocker projection preserves a close time and accepts an open dependency', () => {
+  const closed_at = '2026-12-29T04:05:06Z';
+  const blocker = { number: 5, labels: [{ name: 'a' }], state: 'closed', closed_at };
+  expect(JSON.parse(shown(BLOCKER_ROWS, [blocker]) ?? '')).toEqual({
+    number: 5,
+    labels: ['a'],
+    state: 'closed',
+    closedAt: closed_at,
+  });
+  expect(
+    JSON.parse(shown(BLOCKER_ROWS, [{ ...blocker, state: 'open', closed_at: null }]) ?? ''),
+  ).toMatchObject({ closedAt: null });
+  expect(shown(BLOCKER_ROWS, [{ ...blocker, labels: [{}] }])).toBeUndefined();
 });

@@ -1,6 +1,6 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import type { AuthorTrust } from '@better-effect/tools-pick';
-import type { Blocker, TrackerComment } from '@better-effect/zf-model';
+import type { DatedBlocker, TrackerComment } from '@better-effect/zf-model';
 import type { HeldItem, HeldItems } from '@better-effect/zf-ports';
 import { toComment } from './author-decode.ts';
 import {
@@ -87,20 +87,26 @@ export function commentsOf(
   return comments?.length === total ? comments : undefined;
 }
 
-function blockerOf(node: unknown): Blocker | undefined {
+function blockerOf(node: unknown): DatedBlocker | undefined {
   if (!isRecord(node)) return undefined;
   const number = numberField(node, 'number');
   if (number === undefined) return undefined;
   const labels = namesOf(node, 'labels', 'name');
   if (labels === undefined) return undefined;
-  return { number, open: node['state'] === 'OPEN', labels };
+  const closedAt = textField(node, 'closedAt');
+  return {
+    number,
+    open: node['state'] === 'OPEN',
+    labels,
+    ...(closedAt === undefined ? {} : { closedAt }),
+  };
 }
 
-export function blockersOf(row: Row): readonly Blocker[] | undefined {
+export function blockersOf(row: Row): readonly DatedBlocker[] | undefined {
   const connection = recordField(row, 'blockedBy');
   const total = totalOf(connection);
   if (total === undefined || total > HELD_BLOCKERS) return undefined;
-  const blockers: Blocker[] = [];
+  const blockers: DatedBlocker[] = [];
   for (const node of nodesOf(connection)) {
     const blocker = blockerOf(node);
     if (blocker === undefined) return undefined;

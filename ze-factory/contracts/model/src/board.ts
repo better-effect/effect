@@ -6,6 +6,10 @@ export interface Blocker {
   readonly labels: readonly string[];
 }
 
+export interface DatedBlocker extends Blocker {
+  readonly closedAt?: string;
+}
+
 export interface BoardIssue {
   readonly number: number;
   readonly title: string;

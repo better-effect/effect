@@ -51,6 +51,7 @@ export { PERSON_BUILT_LABEL } from './person-built.ts';
 export { pullLinkOf } from './pull-link.ts';
 export type { PullLink } from './pull-link.ts';
 export {
+  MODEL_DECISION_LABELS,
   AUTHOR_STATES,
   DECIDE_STATE,
   mayDecide,
@@ -176,3 +177,4 @@ export {
 } from './gh-retry.ts';
 export { pickReport } from './report.ts';
 export type { PickReportRow } from './report.ts';
+export { blockReason, decisionHolds } from './block-rule.ts';

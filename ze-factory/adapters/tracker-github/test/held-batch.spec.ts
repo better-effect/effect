@@ -1,3 +1,4 @@
+import { heldItemsOf } from '../src/held-decode.ts';
 import { describe, expect, it } from '@rstest/core';
 import { timeout } from '@better-effect/core';
 import { err, ok, run, yieldNow } from '@better-effect/kernel';
@@ -6,7 +7,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { HeldItems, ItemsOptions } from '@better-effect/zf-ports';
 import { sampleIssue } from '@better-effect/zf-testkit';
 import { BATCH_ITEMS, batchedItems } from '../src/held-batch.ts';
-import { heldItemsOf, heldQuery } from '../src/held-items.ts';
+import { heldQuery } from '../src/held-items.ts';
 
 interface Asked {
   readonly numbers: readonly number[];

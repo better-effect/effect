@@ -1,3 +1,4 @@
+import { BLOCKER_ROWS } from './gh-project.ts';
 import { labelTimesOf } from './label-time.ts';
 import { err, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -288,7 +289,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         'dependencies',
         `${api}/issues/${String(n)}/dependencies/blocked_by?per_page=${String(COMMENT_PAGE)}`,
         (lines) => decodeAll(lines, toBlocker),
-        '.[] | {number, state, labels: [.labels[].name]}',
+        BLOCKER_ROWS,
         COMMENT_PAGE,
       ),
     issuesWithLabel: labelledIssuesOf(context),

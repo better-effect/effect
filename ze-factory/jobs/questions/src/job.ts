@@ -1,3 +1,6 @@
+import { readIdle } from './idle-read.ts';
+import { idleStoreOf } from './idle-store.ts';
+import { silentNotice } from './silent-machines.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { sayOnce } from '@better-effect/zf-job-contract';
@@ -7,7 +10,7 @@ import type { TrackerError } from '@better-effect/zf-model';
 import { OWNER_LABEL, freeVerdictOf, replyLine } from './free-verdict.ts';
 import type { FreeVerdict } from './free-verdict.ts';
 import { queueBodyOf, sameQueue } from './queue-body.ts';
-import type { QueuePart } from './queue-body.ts';
+import type { QueuePart, QueueNotice } from './queue-body.ts';
 import { storeOf } from './store.ts';
 import { inputOf, readWaits } from './waits.ts';
 import type { WaitFacts } from './waits.ts';
@@ -69,12 +72,13 @@ function writeQueue(
   ports: JobPassPorts,
   pass: JobPass,
   waits: readonly WaitFacts[],
+  notices: readonly QueueNotice[],
 ): Op<string, TrackerError> {
   return op<{ errors: TrackerError }>('questions-queue')(async (ctx): Promise<string> => {
     const { questionQueue, localGates } = ports.setup.config;
     const gates = [...new Set([...(localGates?.red ?? []), ...(localGates?.green ?? [])])];
     const { body: old } = await ctx.use(ports.tracker.issue(questionQueue));
-    const build = (at: string): string => queueBodyOf({ at, waits, gates, old });
+    const build = (at: string): string => queueBodyOf({ at, waits, gates, old, notices });
     if (sameQueue(old, build)) return 'queue unchanged';
     const body = build(isoOf(ports.clock.now()));
     if (body.length > GITHUB_BODY_MAX) return TOO_LONG;
@@ -94,7 +98,8 @@ function questionsPass(
 ): Op<{ readonly kind: 'done'; readonly summary: string }, JobFault> {
   return op<{ errors: JobFault }>('questions-pass')(async (ctx) => {
     const { board } = await ctx.use(ports.board(ports.clock.now()));
-    const stored = storeOf(await ctx.use(ports.store.read()));
+    const raw = await ctx.use(ports.store.read());
+    const stored = storeOf(raw);
     const read = await ctx.use(readWaits(ports, pass, board, stored));
     const { freed, retry } = await ctx.use(freeReady(ports, pass, read.complete ? read.ready : []));
     const waits = read.waits
@@ -103,9 +108,13 @@ function questionsPass(
     const kept = Object.fromEntries(
       Object.entries(read.kept).filter(([n]) => !freed.has(Number(n))),
     );
-    await ctx.use(ports.store.write({ version: 1, waits: kept }));
+    const idle = await ctx.use(readIdle(ports, pass, board, idleStoreOf(raw)));
+    await ctx.use(ports.store.write({ version: 1, waits: kept, idle: idle.kept }));
+    const notices = pass.mayGoOn() ? [await ctx.use(silentNotice(ports)), ...idle.notices] : [];
     const written =
-      read.complete && pass.mayGoOn() ? await ctx.use(writeQueue(ports, pass, waits)) : CUT;
+      read.complete && pass.mayGoOn()
+        ? await ctx.use(writeQueue(ports, pass, waits, notices))
+        : CUT;
     return { kind: 'done', summary: summaryOf(waits, freed.size, written) } as const;
   });
 }

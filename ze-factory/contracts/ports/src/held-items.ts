@@ -1,9 +1,9 @@
-import type { Blocker, IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
+import type { DatedBlocker, IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
 
 export interface HeldItem {
   readonly issue: IssueSnapshot;
   readonly comments: readonly TrackerComment[] | undefined;
-  readonly blockers?: readonly Blocker[];
+  readonly blockers?: readonly DatedBlocker[];
 }
 
 export type HeldItems = ReadonlyMap<number, HeldItem>;

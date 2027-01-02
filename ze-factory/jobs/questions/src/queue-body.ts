@@ -151,7 +151,15 @@ function entriesOf(
 const sizeOf = (text: string): number =>
   text.length + 2 + text.split('\n').length * (MARK_LENGTH + 1);
 
+export interface QueueNotice {
+  readonly heading: string;
+  readonly lines: readonly string[];
+}
+export function minuteOf(at: number): string {
+  return `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
 export function queueBodyOf(input: {
+  readonly notices?: readonly QueueNotice[];
   readonly at: string;
   readonly waits: readonly WaitFacts[];
 
@@ -165,6 +173,9 @@ export function queueBodyOf(input: {
     '',
     WRITTEN,
     ADVICE,
+    ...(input.notices ?? []).flatMap(({ heading, lines: body }) =>
+      body.length === 0 ? [] : [`\n## ${heading}\n`, ...body],
+    ),
   ];
   let size = sizeOf(lines.join('\n')) + old.notes.length;
   let shown = 0;

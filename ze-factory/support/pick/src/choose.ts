@@ -1,3 +1,4 @@
+import { blockReason, decisionHolds } from './block-rule.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -7,10 +8,8 @@ import {
   exclusion,
   claimRef,
   DECIDE_STATE,
-  DECISION_LABEL,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
-  isModelDecision,
   OWN_HINT,
   STALE_HINT,
   takesStage,
@@ -35,7 +34,6 @@ import {
   reviewDone,
   testsRefused,
   conflictFirst,
-  blockReason,
   confirmedPicks,
   pullReady,
 } from './choose-eligibility.ts';
@@ -103,7 +101,7 @@ export function blockedFor(candidate: Candidate, details: Details): Op<string | 
     if (candidate.issue.blockedBy === 0) return undefined;
     const found = await ctx.use(details.blockers(candidate.issue.number));
     if (found.length === 0) return 'Dependency details unavailable';
-    return blockReason(candidate, found);
+    return blockReason(candidate.state, found);
   });
 }
 
@@ -117,10 +115,7 @@ function waitsForDecision(
     const last = newestClaimOrRelease(markers);
     if (last?.word !== 'RELEASED' || last.fields.get('reason') !== BLOCKED_REASON) return false;
     const found = await ctx.use(details.blockers(candidate.issue.number));
-    return found.some(
-      (blocker) =>
-        blocker.open && blocker.labels.includes(DECISION_LABEL) && !isModelDecision(blocker),
-    );
+    return decisionHolds(candidate.state, last.fields.get('reason'), found);
   });
 }
 
