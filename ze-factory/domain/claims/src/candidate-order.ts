@@ -1,5 +1,6 @@
 import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
 import type { Board, HeldLimits, Pick } from '@better-effect/tools-pick';
+import { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { skipOf, skipWhyOf } from '@better-effect/zf-model';
 import type { Cooldown, FailureWindow } from '@better-effect/zf-model';
@@ -8,9 +9,8 @@ import { limitOf } from '@better-effect/zf-process-rules';
 import type { LimitRead } from '@better-effect/zf-process-rules';
 import { slotHeld } from './candidate-holds.ts';
 
-export { PICK_LIMIT } from '@better-effect/tools-pick';
 export const NOT_COUNTED: readonly string[] = Object.freeze([
-  'wait:owner',
+  WAIT_LABEL,
   'epic',
   'kind:tracking',
   'kind:process-polish',
@@ -59,7 +59,7 @@ export function heldLimitsOf(wip: Wip): HeldLimits {
 function countIn(board: Board, stages: readonly string[]): number {
   return board.issues.filter((issue) => {
     if (issue.labels.some((label) => NOT_COUNTED.includes(label))) return false;
-    return stages.some((stage) => issue.labels.includes(`stage:${stage}`));
+    return stages.some((stage) => issue.labels.includes(`${STAGE_PREFIX}${stage}`));
   }).length;
 }
 
