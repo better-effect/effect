@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T000733Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, 2 critical findings. (1) visibleLines gets block boundaries wrong: five bodies with the closing line in a real comment get an edit, a regression against main, and two code-block forms still get none. (2) The guard in linked drops the branch fallback and the lost-link comment when a body has any comment and a closing word. Three notes: scope, readers, the old RED-SHA line.",
+  "verification": "Read the plan in inputs/issue.md, inputs/diff.patch, inputs/plan-proof.patch and the source of pr-care and pull-link on main. The original bug: the plan reports Y-02 and Y-03 with no write on main and the exact edit with the fix; I did not rerun them. inputs/plan-proof.md: 51 of 51 cases passed with the patch. inputs/plan-base-check.txt: exit 0, no listed file changed. inputs/changed-lint.txt: 0 findings. I asked for a throwaway spec of 12 cases. inputs/test-report-r1.md (issue branch, b3ed41560aae50657ea832adaf8f95467c392edd): 10 of 12 failed. inputs/test-report-r1-2.md (origin/main, 5abe7bd60552969747cd1e64f4f258b9e8f11ccd): 4 of 12 failed. H1 to H5 expect no write and get editPullBody on the branch only. B1 (2 cases) and B2 expect a write, pass on main and get nothing on the branch. C1 and C2 fail on both. C3 and C4 fail on main and pass on the branch. No fix was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/commands/red-scope-check.md",
+      "ai-sdlc/responsibilities/plan/hand-off-a-plan.md",
+      "ai-sdlc/common-knowledge/scope/one-issue-one-branch-one-pull-request.md",
+      "ai-sdlc/responsibilities/plan/split-a-large-issue.md"
+    ],
+    "offPath": []
+  }
+}
