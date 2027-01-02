@@ -217,7 +217,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - `Cache.get` is a call of the memoised function
   - Fix: Call `cache(key)`; see `#cache-memo`
 - Cache maintenance is a member of the memoised function
-  - Fix: Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`
+  - Fix: Call `cache.invalidate(key)` for one entry and `cache.invalidateAll()` for all entries; see `#cache-memo`
 - This TTL reads more than the Result of the load
   - Fix: Write `ttl: (result, key) => ms` by hand and read `result.kind` first; see `#cache-memo`
 - `set` and `refresh` have no counterpart on `memo`
