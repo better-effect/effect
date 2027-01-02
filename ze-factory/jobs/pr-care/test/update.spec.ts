@@ -103,7 +103,6 @@ describe('the update of a branch in green: unit tests generated from this BDD de
       { conflict: true },
       { fork: true },
       { stranger: true },
-      { files: ['AGENTS.md'], branch: 'x' },
       { branch: 'sync/specs' },
       { base: 'next' },
       { remote: 'e'.repeat(40) },
@@ -111,7 +110,7 @@ describe('the update of a branch in green: unit tests generated from this BDD de
       { fresh: { state: 'merged' } },
       { fresh: { trusted: false } },
     ];
-    for (const change of pulls.filter((pull) => pull.files === undefined)) {
+    for (const change of pulls) {
       const r = beside(change);
       await passOf(r);
       expect(updated(r)).toStrictEqual([80]);
@@ -206,7 +205,7 @@ describe('the update of a branch in green: unit tests generated from this BDD de
     }
   });
 
-  it('[PCL-30] a pass that may not go on after its reads updates nothing (exceptional)', async () => {
+  it('[PCL-30] no second update runs after mayGoOn turns false (exceptional)', async () => {
     const r = beside({});
     let asked = 0;
     const mayGoOn = (): boolean => {
@@ -215,5 +214,23 @@ describe('the update of a branch in green: unit tests generated from this BDD de
     };
     await passOf(r, { ...r.pass, mayGoOn });
     expect(updated(r)).toStrictEqual([70]);
+  });
+});
+
+describe('lost answers when bringing branches up to date', () => {
+  it('[PCL-32] [regression] an update whose result cannot be read consumes one of the two attempts (exceptional)', async () => {
+    const r = rig({
+      pulls: [pullFor(7), pullFor(8), pullFor(9)],
+      issues: [green(7), green(8), green(9)],
+    });
+    r.tracker.failNext('updateBranch', 'outage', { applied: true });
+    let sent = false;
+    r.tracker.before('updateBranch', () => {
+      if (!sent) r.git.failNext('remoteHead', 'fatal: lost');
+      sent = true;
+    });
+    const plan = await passOf(r);
+    expect(updated(r)).toStrictEqual([70, 80]);
+    expect(summaryText(plan)).toContain('1 updated, 1 not read');
   });
 });

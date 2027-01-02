@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { linesOutsideCode } from '@better-effect/tools-pick';
+import { visibleLines, endsInComment } from './visible.ts';
 import type { JobFault, JobPassPorts } from '@better-effect/zf-job-contract';
 import { isSyncPull } from './pull-facts.ts';
 import type { PullFacts } from './pull-facts.ts';
@@ -41,36 +41,37 @@ function isExact(line: string, issue: number): boolean {
 }
 
 function exactAt(lines: readonly string[], issue: number, raw = lines): number {
-  return lines.findIndex(
-    (line, at) =>
-      isExact(line, issue) &&
-      isExact(raw[at] ?? '', issue) &&
-      linesOutsideCode(lines.slice(0, at + 1)).length > linesOutsideCode(lines.slice(0, at)).length,
-  );
+  return lines.findIndex((line, at) => isExact(line, issue) && isExact(raw[at] ?? '', issue));
 }
 
-const withoutComments = (body: string): string =>
-  body.replaceAll(/<!--[^]*?(?:-->|$)/gu, (found) => found.replaceAll(/[^\r\n]/gu, ''));
-
-const seenLines = (body: string): readonly string[] => withoutComments(body).split(/\r?\n/u);
-
 export function showsClosing(body: string, issue: number): boolean {
-  return exactAt(seenLines(body), issue) !== -1;
+  return exactAt(visibleLines(body), issue) !== -1;
 }
 
 const movesWith = (line: string | undefined): boolean =>
-  line !== undefined && line.startsWith(RED_SHA_LINE) && !/<!--(?![^]*?-->)/u.test(line);
+  line !== undefined && line.startsWith(RED_SHA_LINE) && !endsInComment(line);
 
 export function linkedBodyOf(body: string, issue: number): string {
-  const eol = body.includes('\r\n') ? '\r\n' : '\n';
-  const lines = body === '' ? [] : body.split(/\r?\n/u);
-  const at = exactAt(seenLines(body), issue, lines);
+  const closing = `Closes #${String(issue)}`;
+  if (body === '') return closing;
+  const lines = body.split(/\r?\n/u);
+  const at = exactAt(visibleLines(body), issue, lines);
   if (at === 0) return body;
-  if (at === -1) return [`Closes #${String(issue)}`, ...lines].join(eol);
-  const count = movesWith(lines[at + 1]) ? 2 : 1;
-  const rest = [...lines];
-  const moved = rest.splice(at, count);
-  return [...moved, ...rest].join(eol);
+  const separators = body.match(/\r?\n/gu) ?? [];
+  if (at === -1) return closing + (separators[0] ?? '\n') + body;
+  const end = at + (movesWith(lines[at + 1]) ? 2 : 1);
+  const chunks = lines.map((line, i) => line + (separators[i] ?? ''));
+  if (end === lines.length) {
+    const tail = lines[at - 1] ?? '';
+    return (
+      chunks.slice(at).join('') +
+      (separators[at - 1] ?? '\n') +
+      chunks.slice(0, at - 1).join('') +
+      tail
+    );
+  }
+  const moved = chunks.splice(at, end - at);
+  return [...moved, ...chunks].join('');
 }
 
 function startsClosing(body: string, issue: number): boolean {
@@ -78,7 +79,7 @@ function startsClosing(body: string, issue: number): boolean {
     `^(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \\t]+#${String(issue)}(?=[ \\t]*$|[.,;])`,
     'iu',
   );
-  return linesOutsideCode(body.split(/\r?\n/u)).some((line) => form.test(line));
+  return visibleLines(body).some((line) => form.test(line));
 }
 
 function namesIssue(body: string, issue: number): boolean {
@@ -95,14 +96,13 @@ function branchIssue({ input: { pull } }: PullFacts): number | undefined {
 
 function namedIssue(facts: PullFacts): number | undefined {
   const { link, input } = facts;
-  const seen = withoutComments(input.pull.body);
   switch (link.kind) {
     case 'linked':
       return showsClosing(input.pull.body, link.issue) ? link.issue : undefined;
     case 'other-form': {
       const [issue, ...others] = link.issues;
       if (issue === undefined || others.length > 0) return undefined;
-      return startsClosing(seen, issue) ? issue : undefined;
+      return startsClosing(input.pull.body, issue) ? issue : undefined;
     }
     case 'no-issue':
       return branchIssue(facts);
