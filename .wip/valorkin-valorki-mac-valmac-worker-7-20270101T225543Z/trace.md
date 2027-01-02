@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-7 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-7@20270101T225543Z outcome=handed-off off-path=0 tokens=17904742 tokens-in=236964 tokens-cached=17619737 tokens-out=48041 cost=10.8492 price=2026-12-24 usage=reported issue=5809 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T22:56:21Z ended=2027-01-02T00:54:53Z agent-s=1162 gates-s=0 heavy-wait-s=1615 class=none gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md repository/knowledge/migration.md repository/knowledge/planning.md common-knowledge/questions/follow-up-work.md repository/knowledge/stubs.md repository/knowledge/checks.md
+steps: claim-an-item:163,in-plan:6949
+self-check: no worktree
+summary: Plan #5809 for review. Extend migrate-concurrency with per-call disposable permits, whole-binding refusals, generator and import coordination, CLI runtime coverage and generated guides. File the post-merge sweep. Record the unrelated SSE timeout as a remaining full-check risk.
