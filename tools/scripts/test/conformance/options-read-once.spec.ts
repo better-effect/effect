@@ -107,7 +107,7 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     packageName: 'sync',
     exportName: 'channel',
     field: 'overflow, handOff',
-    provedIn: 'packages/sync/test/channel.spec.ts',
+    provedIn: 'packages/sync/test/channel-options-read-once.spec.ts',
   },
   {
     packageName: 'sync',

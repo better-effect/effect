@@ -260,4 +260,11 @@ describe('the pages of a pass: unit tests generated from the cases of #5290', ()
     for (const body of bodies) expect(heldOf([comment(body)], [], 'ai-sdlc').size).toBe(0);
     expect(heldOf([comment(`POLISH until=x\n${line}`)], [], 'ai-sdlc').size).toBe(1);
   });
+
+  it('[PPG-16] [regression] an edit 50 hours ago invalidates entries from 60 hours ago (invalid)', () => {
+    const page = 'tasks/a.md';
+    const entries = threeOf(page, 60);
+    expect(counted(entries)).toStrictEqual([page]);
+    expect(counted(entries, state({}, [{ page, hours: 50 }]))).toStrictEqual([]);
+  });
 });
