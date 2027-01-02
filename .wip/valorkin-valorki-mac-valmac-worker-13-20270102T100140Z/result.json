@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T100140Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 2 answers the three findings on main 0148d24d: explicit suffix pairs where the local plugin compiles globs, the missing specs and the module-state target, and oxlint directives in TSX. It also converts architecture.tsx, which fails the widened rules, and lets the side-table processor read JSX. With the whole patch 196 of 196 tests in 16 specs pass. test-changed-lint gave no result in 600 s, and pnpm check did not run.",
+  "verification": "Read: the issue, the verdict, inputs/plan-base-check.txt (exit 1 on the old body, 9 files) and the listed files at 0148d24d. Patched scratch runs, no PR check:\nAC1 A contributor adds document.title! to a view: no-non-null-assertion is reported. [LT-4583-1] fails in r3-4, passes in r4-5.\nAC2 Code moves from style.ts to ui.tsx: same rules in each host. [RC-4583-1], [RC-4583-2] fail in r3-4, pass in r4-5.\nAC3 A contributor changes ui.tsx: changed-lint selects it and honours inline disables. [CLF-1] passes in r4-5, [CO-4583-1] and [CO-4583-2] in r5-3.\nAC4 A contributor stages TSX: both linters get it, JSX and docs stay out. [HK-10] passes in r4-5, [SC-21] in r5-3.\nAC5 A model file imports a view that imports it back: import/no-cycle is reported. [LT-4583-2] fails in r3-4, passes in r4-5.\nAC6 A maintainer lints the board: no errors. Shown in parts: r2-5 (new .oxlintrc.json, old architecture.tsx) has no oxlint error and 4 ESLint errors, all in that view; r3-1 (converted view, old .oxlintrc.json) has 0. 323 tests pass in r3-2.\nAC7 A contributor works on .ts only: same rules, existing cases pass. r2-7: 1221 of 1222, the failure [MS-03] passes in r4-5 and r5-3. r2-1 72, r2-2 78, r2-3 219, r2-6 19102, r4-4 73 pass.\nAC8 A maintainer runs pnpm check: every gate passes. Not run, open until the PR.\nTotals: RED alone 46 of 196 fail on assertions (r3-4, r3-5). Whole patch 196 of 196 (r4-5, r5-3). changed-lint 20 files, 0 findings (r4-1). tools typecheck exit 0 (r5-1), tools lint 0 errors (r5-2).\nNo result: tools:test-changed-lint did not end in 600 s (r2-4); four of its specs pass 43 of 43 (r3-6). changed-lint-baseline.spec.ts did not run.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/team-tools/work-order.md",
+        "missing": "that the patch field takes the text of the diff, and that inputs/plan-proof.patch is the only file name it accepts"
+      },
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/plan/list-the-files.md",
+        "missing": "that a changed case which fails at RED loses its [regression] tag; only red/prove-the-tests-fail.md says it"
+      }
+    ]
+  }
+}
