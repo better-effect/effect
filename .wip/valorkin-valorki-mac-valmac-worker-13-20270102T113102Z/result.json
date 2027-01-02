@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T113102Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan round 7 of #5276 is approved in review round 6, with no critical finding and five notes. It settles all four points of the plan gap. The new cases pass on the PR head merged with main plus my patch, and the existing users of the changed files stay green.",
+  "verification": "Read: the plan, the earlier verdicts on the issue and the PR, the branch diff, and the sources of the personMerges patterns. inputs/plan-base-check.txt: exit 0, no listed file changed since the base. inputs/changed-lint.txt: 18 files, 0 findings. Representative run, inputs/test-report-r1.md, on the issue branch merged with main at 0adc4a0c1 with my patch: 5 of 5 new cases ([RQS-33], [RQS-35], [RQO-04], [GQP-13], [ADTG-36C]), 91 of 91 in the seven main-care specs of the branch, 12 of 12 in pull-graph.spec.ts. Existing users, inputs/target-runs/: zf-tracker-github 477 of 477, zf-job-pr-care 90 of 90, zf-process-rules 205 of 205, zf-testkit 136 of 136, zf-model 231 of 231, zf-cli typecheck exit 0. Not run: the local commits of round 7 and their RED failures, the 26 wrong versions, the zf-cli tests, the full gate, the real data and lost calls of round 6 on the new code.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
