@@ -6,6 +6,7 @@ import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
 import { homeOf } from '@better-effect/zf-model';
+import { slotOf } from '@better-effect/zf-state';
 import type { WiringContext } from './loop-context.ts';
 import { becomeCodeSlot, endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
 import { isSamePath, removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
@@ -65,7 +66,7 @@ function endWithChange(
       endSession(session, { slot, next, deadline: undefined, coreId: c.memory.coreID }),
     );
     if (next === undefined || !isCodeHarness(next.harness)) return ended;
-    const record = c.cell.get().slots.find((each) => each.slot === slot);
+    const record = slotOf(c.cell.get(), slot);
     if (ended === 'ended' || record?.terminal === null) {
       await ctx.use(becomeCodeSlot(session, slot, next));
     }
@@ -76,7 +77,7 @@ function endWithChange(
 function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('wiring-job-end')(async (ctx) => {
     const ended = await ctx.use(endWithChange(c, session, slot));
-    const runID = c.cell.get().slots.find((record) => record.slot === slot)?.run?.runId ?? '';
+    const runID = slotOf(c.cell.get(), slot)?.run?.runId ?? '';
     if (runID === '') return ended;
     c.memory.watch.delete(runID);
     const path = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, runID);
@@ -122,7 +123,7 @@ function lateDepsOf(c: WiringContext): LateDeps {
 }
 
 function jobUsageOf(c: WiringContext, input: JobUsageInput): Op<Usage> {
-  const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+  const record = slotOf(c.cell.get(), input.slot);
   if (record === undefined) {
     return valueOp(gapUsage('no-slot', c.plan.pricesChecked));
   }
@@ -137,7 +138,7 @@ function jobUsageOf(c: WiringContext, input: JobUsageInput): Op<Usage> {
 
 function observeJob(c: WiringContext, kit: JobKit, slot: string): Op<PassView, StateError> {
   return op<{ errors: StateError }>('wiring-job-observe')(async (ctx) => {
-    const record = c.cell.get().slots.find((each) => each.slot === slot);
+    const record = slotOf(c.cell.get(), slot);
     const runID = record?.run?.runId;
     const now = c.deps.clock.now();
     const outcome = await ctx.use(

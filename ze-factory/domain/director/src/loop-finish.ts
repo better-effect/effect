@@ -3,7 +3,7 @@ import { all } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { BEAT_EVERY_MS, withOrder } from '@better-effect/zf-model';
-import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
+import type { StateError, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { begunOf, dropPending, markSending, savePending } from './follow-pending.ts';
 import { followOf, keepFollow } from './loop-follow.ts';
@@ -13,7 +13,7 @@ import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf } from './loop-base.ts';
 import { timedStep } from './loop-meter.ts';
 import { dropBeat, noteFinished, pushLedger, startBeatFor } from './loop-memory.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import { stuckCountAfter } from './watch.ts';
 import type { StuckReason } from './watch.ts';
 import type { Claimed } from '@better-effect/zf-claims';
@@ -35,14 +35,10 @@ export interface Ending {
   readonly stuck?: StuckReason;
 }
 
-export function recordOf(context: LoopContext, slot: string): SlotRecord | undefined {
-  return context.cell.get().slots.find((candidate) => candidate.slot === slot);
-}
-
 export function endUsed(context: LoopContext, memory: LoopMemory, slot: string): Step {
   return op<{ errors: StateError }>('slot-end-used')(async (task) => {
     if (memory.signal.kind === 'now') return;
-    if (recordOf(context, slot)?.session.state !== 'used') return;
+    if (slotOf(context.cell.get(), slot)?.session.state !== 'used') return;
     await task.use(
       timedStep(
         memory,
@@ -270,7 +266,7 @@ function ordering(run: RunRecord, stageSince: string | null, round: number | nul
 }
 
 function claimIsFresh(context: LoopContext, slot: string): boolean {
-  const lease = Date.parse(recordOf(context, slot)?.run?.leaseUntil ?? '');
+  const lease = Date.parse(slotOf(context.cell.get(), slot)?.run?.leaseUntil ?? '');
   const left = lease - context.deps.clock.now();
   return left >= context.knowledge.limits.lease - BEAT_EVERY_MS;
 }
