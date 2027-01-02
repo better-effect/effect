@@ -1,3 +1,6 @@
+import { modelStoreOf, modelOf } from './model-store.ts';
+import type { ModelStore } from './model-store.ts';
+import type { ModelFacts } from './model-facts.ts';
 import { idleStoreOf } from './idle-store.ts';
 import type { IdleStore } from './idle-store.ts';
 import type { MissingPart } from './decisions.ts';
@@ -6,6 +9,8 @@ import type { NamedQuestion } from '@better-effect/zf-process-rules';
 import { QUEUE_PARTS } from './queue-body.ts';
 import type { QueuePart } from './queue-body.ts';
 export interface KeptFacts {
+  readonly model?: ModelFacts;
+  readonly cause?: string;
   readonly part: QueuePart;
   readonly said: string;
   readonly more: readonly string[];
@@ -20,9 +25,10 @@ export interface KeptWait {
 }
 export interface KeptDecision {
   readonly u: string;
+  readonly answeredAt?: string;
   readonly missing: MissingPart;
 }
-export interface QuestionsStore {
+export interface QuestionsStore extends ModelStore {
   readonly idle?: IdleStore;
   readonly decisions?: Readonly<Record<string, KeptDecision>>;
   readonly closing?: readonly number[];
@@ -38,6 +44,11 @@ function namedOf(value: unknown): Pick<KeptFacts, 'waitsFor'> {
   if (!isRecord(value)) return {};
   const { id, issue } = value;
   return isString(id) && isString(issue) ? { waitsFor: { id, issue } } : {};
+}
+function causeKey(raw: unknown): Pick<KeptFacts, 'cause'> {
+  return isString(raw) && /^[a-z0-9]+(?:-[a-z0-9]+){0,5}$/u.test(raw) && raw.length <= 60
+    ? { cause: raw }
+    : {};
 }
 function factsOf(value: Record<string, unknown>): KeptFacts | undefined {
   const { title, said, more, sha, again, waitsFor } = value;
@@ -60,6 +71,8 @@ function factsOf(value: Record<string, unknown>): KeptFacts | undefined {
     again: next,
     sha: isString(sha) ? sha : undefined,
     ...namedOf(waitsFor),
+    ...modelOf(value['model']),
+    ...causeKey(value['cause']),
   };
 }
 function idsOf(value: unknown): readonly number[] {
@@ -80,7 +93,12 @@ function decisionFacts(value: unknown): Readonly<Record<string, KeptDecision>> {
     const missing = (['reopened', 'answer', 'record', 'enforcement', 'later-word'] as const).find(
       (word) => word === fact['missing'],
     );
-    if (missing !== undefined) result[key] = { u: fact['u'], missing };
+    if (missing !== undefined)
+      result[key] = {
+        u: fact['u'],
+        missing,
+        ...(isString(fact['answeredAt']) ? { answeredAt: fact['answeredAt'] } : {}),
+      };
   }
   return result;
 }
@@ -101,6 +119,7 @@ export function storeOf(value: unknown): QuestionsStore {
   return {
     version: 1,
     waits,
+    ...modelStoreOf(value),
     ...(value['idle'] === undefined ? {} : { idle: idleStoreOf(value) }),
     ...(value['decisions'] === undefined ? {} : { decisions: decisionFacts(value['decisions']) }),
     ...(value['closed'] === undefined ? {} : { closed: idsOf(value['closed']) }),

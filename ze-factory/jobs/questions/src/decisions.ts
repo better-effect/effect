@@ -40,6 +40,7 @@ export interface DecisionInput {
   readonly comments: readonly TrackerComment[];
 }
 export interface DecisionsDone {
+  readonly answers: ReadonlyMap<number, string>;
   readonly closed: readonly number[];
   readonly failed: readonly number[];
   readonly ready: readonly number[];
@@ -178,6 +179,7 @@ interface Candidate {
 }
 type Action = 'unread' | 'ready' | 'closed' | 'failed';
 interface Outcome {
+  readonly answeredAt?: string;
   readonly end: Action | MissingPart;
   readonly keep?: boolean;
 }
@@ -313,6 +315,10 @@ function decide(ports: JobPassPorts, pass: JobPass, issue: BoardIssue): Op<Outco
       return { end: 'unread' };
     const input = first.value;
     const decision = judge(input);
+    if (decision === 'enforcement') {
+      const answeredAt = questionFactsOf(input.comments).replies.at(-1)?.at ?? issue.createdAt;
+      return { end: decision, keep: true, answeredAt };
+    }
     if (decision === 'not-open') return { end: 'unread' };
     if (typeof decision === 'string') return { end: decision, keep: decision !== 'dependents' };
     return ctx.use(finish(ports, pass, { input, decision }));
@@ -342,10 +348,31 @@ function finish(ports: JobPassPorts, pass: JobPass, candidate: Candidate): Op<Ou
 function keptOf(issue: BoardIssue, kept: KeptDecision | undefined): Outcome | undefined {
   if (!isCandidate(issue)) return { end: 'not-open' };
   if (kept === undefined || kept.u !== issue.updatedAt) return undefined;
-  return { end: kept.missing, keep: true };
+  if (kept.missing === 'enforcement' && kept.answeredAt === undefined) return undefined;
+  return {
+    end: kept.missing,
+    keep: true,
+    ...(kept.answeredAt === undefined ? {} : { answeredAt: kept.answeredAt }),
+  };
 }
 function action(end: Outcome['end']): end is Action {
   return end === 'ready' || end === 'unread' || end === 'closed' || end === 'failed';
+}
+function keepMissing(
+  issue: BoardIssue,
+  found: Outcome,
+  missing: MissingPart,
+  decisions: Record<string, KeptDecision>,
+  answers: Map<number, string>,
+): void {
+  if (missing === 'enforcement' && found.answeredAt !== undefined)
+    answers.set(issue.number, found.answeredAt);
+  if (found.keep === true && issue.updatedAt !== undefined)
+    decisions[String(issue.number)] = {
+      u: issue.updatedAt,
+      missing,
+      ...(found.answeredAt === undefined ? {} : { answeredAt: found.answeredAt }),
+    };
 }
 export function closeDecisions(
   ports: JobPassPorts,
@@ -356,6 +383,7 @@ export function closeDecisions(
     const stored = storeOf(await ctx.use(ports.store.read()));
     const decisions: Record<string, KeptDecision> = {};
     const missing = new Map<number, MissingPart>();
+    const answers = new Map<number, string>();
     const done: Record<Action, number[]> = { closed: [], failed: [], ready: [], unread: [] };
     for (const issue of board.issues) {
       if (!issue.labels.includes('kind:decision')) continue;
@@ -367,14 +395,13 @@ export function closeDecisions(
       if (action(end)) done[end].push(n);
       else {
         missing.set(n, end);
-        if (found.keep === true && issue.updatedAt !== undefined)
-          decisions[key] = { u: issue.updatedAt, missing: end };
+        keepMissing(issue, found, end, decisions, answers);
       }
     }
     if (Object.keys(decisions).length > 0 || stored.decisions !== undefined) {
       const latest = storeOf(await ctx.use(ports.store.read()));
       await ctx.use(ports.store.write({ ...latest, decisions }));
     }
-    return { ...done, missing };
+    return { ...done, missing, answers };
   });
 }

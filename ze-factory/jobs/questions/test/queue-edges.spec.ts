@@ -148,6 +148,7 @@ describe('the edges of the owner queue', () => {
       const facts = {
         part: 'Questions',
         said: 'the kept line',
+        model: { questions: [], hasAsk: false, needsPerson: false },
         more: [],
         title: '',
         again: 'never',

@@ -118,7 +118,17 @@
   },
   "prLines": { "everyMinutes": 15 },
   "stageViews": { "perPass": 0 },
+  "jobOptions": {
+    "questions": {
+      "pages": {
+        "open-question": "ai-sdlc/responsibilities/waiting-on-a-person/re-route-a-waiting-question.md",
+        "quorum": "ai-sdlc/responsibilities/decide/check-the-quorum-of-a-decision.md",
+        "enforcement": "ai-sdlc/responsibilities/waiting-on-a-person/file-the-enforcing-issue.md"
+      }
+    }
+  },
   "jobTasks": {
+    "questions": "ai-sdlc/responsibilities/waiting-on-a-person/re-route-a-waiting-question.md",
     "review-learning": "ze-factory/jobs/review-learning/docs/task.md",
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",

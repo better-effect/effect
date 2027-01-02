@@ -7,6 +7,7 @@ export interface NamedQuestion {
   readonly issue: string;
 }
 export interface AskFacts {
+  readonly text: string;
   readonly kind: 'question' | 'act' | 'merge';
   readonly at: string;
   readonly url: string;
@@ -71,7 +72,7 @@ export function questionProse(body: string): string {
     })
     .join('\n');
 }
-function neverOf(body: string): string | undefined {
+export function neverOf(body: string): string | undefined {
   let first: string | undefined;
   let person = false;
   for (const line of plainLinesOf(body)) {
@@ -134,14 +135,15 @@ function askOf(comment: TrackerComment): AskFacts | undefined {
 
   const kind = kindOf(first);
   if (kind === undefined) return undefined;
-  const title = kind === 'question' ? titleOf(body) : first;
+  const text = plainLinesOf(body).join('\n');
+  const title = kind === 'question' ? titleOf(text) : first;
   const id =
     kind === 'question'
-      ? FIRST_ID.exec(linesOf(body).slice(0, HEAD_LINES).join('\n'))?.[1]
+      ? FIRST_ID.exec(linesOf(text).slice(0, HEAD_LINES).join('\n'))?.[1]
       : undefined;
   const never = REFUSED.test(first) ? 'person-acts' : neverOf(body);
   const waitsFor = kind === 'act' ? namedIn(body) : undefined;
-  const facts = { kind, at: touchedAt(comment), url, title, id, never };
+  const facts = { kind, at: touchedAt(comment), url, title, id, never, text };
   return waitsFor === undefined ? facts : { ...facts, waitsFor };
 }
 
@@ -149,12 +151,22 @@ function asksOf(comment: TrackerComment): readonly AskFacts[] {
   const ask = askOf(comment);
   if (ask === undefined) return [];
   if (ask.kind !== 'question') return [ask];
-  const numbered = linesOf(comment.body)
-    .filter((line) => HEADING.test(line))
-    .map((line) => ({ ...ask, id: FIRST_ID.exec(line)?.[1], title: titleOf(line) }));
-  if (numbered.length === 0) return [ask];
-  const heads = new Set(numbered.map((q) => q.id));
-  return ask.id === undefined || heads.has(ask.id) ? numbered : [ask, ...numbered];
+  const numbered = new Map<string, AskFacts>();
+  const lines = linesOf(ask.text);
+  const starts = lines.flatMap((line, index) => (HEADING.test(line) ? [index] : []));
+  for (const [i, start] of starts.entries()) {
+    const heading = lines[start] ?? '';
+    const id = FIRST_ID.exec(heading)?.[1];
+    if (id === undefined) continue;
+    const text = lines.slice(start, starts[i + 1]).join('\n');
+    numbered.set(id, { ...ask, id, title: titleOf(heading), text });
+  }
+  if (numbered.size === 0) return [ask];
+  if (ask.id !== undefined && !numbered.has(ask.id)) {
+    const intro = lines.slice(0, starts[0]).join('\n');
+    return [{ ...ask, text: intro }, ...numbered.values()];
+  }
+  return [...numbered.values()];
 }
 
 const isSettled = (body: string): boolean => firstOf(body).startsWith('SETTLED by ');
@@ -221,16 +233,31 @@ export function endedQuestionOf({
 function endedBy({ body }: TrackerComment): string | undefined {
   return endedQuestionOf({ kind: isSettled(body) ? 'settled' : 'answer', body });
 }
+function openAfter(
+  comments: readonly TrackerComment[],
+  replies: readonly ReplyFacts[],
+  id: string,
+  at: number,
+): boolean {
+  const pattern = new RegExp(String.raw`\b(?:Q${id} stays open|reopen Q${id})\b`, 'iu');
+  const last = comments.findLast((c) => pattern.test(c.body));
+  const since = Math.max(at, last === undefined ? 0 : Date.parse(touchedAt(last)));
+  return !replies.some((r) => endedQuestionOf(r) === id && Date.parse(r.at) > since);
+}
+export function unansweredOf(
+  ids: readonly string[],
+  comments: readonly TrackerComment[],
+): readonly string[] {
+  const trusted = trustedOf(comments);
+  const { replies } = questionFactsOf(comments);
+  return ids.filter((id) => openAfter(trusted, replies, id, 0));
+}
 export function openQuestionsOf(comments: readonly TrackerComment[]): readonly AskFacts[] {
   const { asks, replies } = questionFactsOf(comments);
   const trusted = trustedOf(comments);
-  return asks.filter(({ id, at }) => {
-    if (id === undefined) return false;
-    const pattern = new RegExp(String.raw`\b(?:Q${id} stays open|reopen Q${id})\b`, 'iu');
-    const last = trusted.findLast((c) => pattern.test(c.body));
-    const since = Math.max(Date.parse(at), last === undefined ? 0 : Date.parse(touchedAt(last)));
-    return !replies.some((r) => endedQuestionOf(r) === id && Date.parse(r.at) > since);
-  });
+  return asks.filter(
+    ({ id, at }) => id !== undefined && openAfter(trusted, replies, id, Date.parse(at)),
+  );
 }
 interface End {
   readonly at: string;

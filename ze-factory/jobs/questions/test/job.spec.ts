@@ -204,10 +204,10 @@ describe('questions pass', () => {
     await w.run();
     expect(await w.queue()).toContain('Q46');
   });
-  it('[QJB-14] [regression] code-only job with a 15 minute interval', () => {
+  it('[QJB-14] [regression] optional model job with a 15 minute interval', () => {
     expect(questionsJob.name).toBe('questions');
     expect(questionsJob.fallbackMinutes).toBe(15);
-    expect(questionsJob.model).toBeUndefined();
+    expect(questionsJob.model).toEqual({ phrase: 'route the open questions' });
   });
   it('[QJB-15] independently gates removal and model settlement', async () => {
     for (const rights of [[], [FREE], [SETTLED], [FREE, SETTLED]]) {

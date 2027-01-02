@@ -236,13 +236,29 @@ Each close has one comment with its evidence. Right before it the job reads the 
 
 ## The questions job
 
-The `questions` job rebuilds the issue named by `questionQueue` from open issues with `wait:owner`. It runs in code every 15 minutes when selected with `--jobs questions` or the following entry in `answer.json`. It is off by default.
+The `questions` job rebuilds the issue named by `questionQueue` from open issues with `wait:owner`. It checks the queue every 15 minutes when selected with `--jobs questions` or the following entry in `answer.json`. It is off by default.
 
 ```json
-{ "job": "questions", "harness": "code", "model": "none", "everyMinutes": 15 }
+{ "job": "questions", "harness": "claude", "model": "claude-sonnet-5-6", "everyMinutes": 15 }
 ```
 
 ### Reading the queue
+
+Replace any previous `code` entry for this job with an available model and harness. The runner skips a `code` entry and logs `job-left-out`. Queue maintenance and decision checks still run without spending model tokens. Keep `route-questions` out of `jobRights.questions` until the process pages in #5270 are ready. Without that right, the summary counts pending work and the job starts no session.
+
+When enabled, the model gets up to ten items in `questions.json` after the queue and decision checks. Each kind needs its own file in `jobOptions.questions.pages`. The first three configured pages handle open questions, quorum and enforcement. The other two kinds need the pages in #5270. The job chooses at most one item per issue per kind, oldest issue first within each row.
+
+| Kind            | Work                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `open-question` | Route the first unhandled numbered question. Leave previously answered or reopened questions, human actions and questions with a `Never:` rule to the owner. |
+| `no-question`   | Explain an otherwise unexplained wait or ask a question. The job never routes its own questions.                                                             |
+| `quorum`        | Check a decision after 24 hours. A new quorum marker allows another look after one hour.                                                                     |
+| `enforcement`   | Find or file the enforcing issue for a recorded answer. Leave the final comment `Enforced by #<m>`. Only the code can close the decision.                    |
+| `cause`         | Group questions by the answer or repair they need. The only write is a trusted single-line comment of the form `Cause: <key> (Q<n>)`.                        |
+
+A cause key has one to six lowercase words or numbers separated by hyphens, at most 60 characters. Only the newest valid comment after the question counts. Each part of the queue groups matching keys while keeping each issue and tick separate. A gate in the title takes precedence. A matching `gate-<name>` key joins that group. A cause line alone never changes a label.
+
+The local store records the work sent to each run, completed inputs, attempts, stuck items and cached quorum markers. A new question edit, title, body, marker or answer can renew the relevant work. Label changes and unrelated comments do not. New work precedes retries. Failed items return one at a time, fewest attempts first. After three failures they wait for a change and appear under “A model could not finish this” except for cause keys. No session starts after an incomplete scan or without eligible work. Models must never remove `wait:owner` or speak for the owner.
 
 Above the owner questions the job reports four kinds of delay. These notices only change the queue body. A failed read leaves a warning. A lost lease stops the write. Times are UTC and do not advance with each pass.
 
