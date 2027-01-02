@@ -1,6 +1,6 @@
-import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
-import { WAIT_LABEL, claimRef, isModelDecision, pullsByIssue } from '@better-effect/tools-pick';
+import { claimRef, isModelDecision, pullsByIssue } from '@better-effect/tools-pick';
 import type { Blocker, Board, Issue } from '@better-effect/tools-pick';
+import { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
 import { DECISION_LABEL } from './candidate-check.ts';
 
 export type RootCode =

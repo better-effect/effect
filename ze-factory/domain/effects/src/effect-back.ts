@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { isString } from '@better-effect/kernel/guards';
 import { recordOfJSON } from '@better-effect/tools-io';
 import { isoOf, RUN_ID_TIME_PATTERN } from '@better-effect/zf-model';
+import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
 import type { PullCheck, TrackerError, TrackerReview } from '@better-effect/zf-model';
 import type { WriteJob } from './effect-types.ts';
 import {
@@ -13,7 +14,6 @@ import {
   isPullB,
   isThread,
   nothing,
-  STAGE,
   targetOf,
 } from './effect-kinds.ts';
 import type { Back, IssueA, IssueB, PullA, PullB } from './effect-kinds.ts';
@@ -138,8 +138,8 @@ function backIssueA(job: WriteJob, e: IssueA): Back {
       );
     case 'swap-state-label':
       return backIssue(job, own, (labels) => {
-        const stages = labels.filter((label) => label.startsWith(STAGE));
-        return stages.length === 1 && stages[0] === `${STAGE}${e.to}`;
+        const stages = labels.filter((label) => label.startsWith(STAGE_PREFIX));
+        return stages.length === 1 && stages[0] === `${STAGE_PREFIX}${e.to}`;
       });
     case 'add-label':
       return backIssue(job, targetOf(e.issue, job), (labels) => labels.includes(e.label));

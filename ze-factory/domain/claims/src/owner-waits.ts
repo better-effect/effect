@@ -1,7 +1,7 @@
-import { HOUR_MS } from '@better-effect/zf-model';
 import type { Board } from '@better-effect/tools-pick';
+import { WAIT_LABEL } from '@better-effect/tools-pick/model';
+import { HOUR_MS } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
-import { WAIT_LABEL } from '@better-effect/tools-pick';
 import { cooldownSkip, windowOf } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import type { Shared } from './candidate-walk.ts';

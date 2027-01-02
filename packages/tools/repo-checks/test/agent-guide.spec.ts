@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { globSync } from 'node:fs';
+import { globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { GENERATED_NAMES, MAPPING } from '@better-effect/lint/internal';
 import { docSampleSettingsOf } from '@better-effect/tools-doc-samples/settings';
-import { describe, expect, it } from '@rstest/core';
+import { assert, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { pathExists, readText } from '../../../kernel/test/support/files.ts';
-import { fencedBlocks } from '../../doc-samples/test/support/doc-sample-guide.ts';
+import { fencedBlocks, runDocSamples } from '../../doc-samples/test/support/doc-sample-guide.ts';
 import { flagValues, nxRunArgs, REPOSITORY_ROOT } from '../src/index.ts';
+import { CHECK_TIMEOUT_MS, checkedModules } from './support/checked-samples.ts';
 
 interface TaskRow {
   readonly task: string;
@@ -25,6 +27,8 @@ const TASK_HEADERS: readonly string[] = ['Task', 'Function', 'Package', 'Example
 const NAME_HEADERS: readonly string[] = ['Effect', 'better-effect', 'Note'];
 const DIVIDER_CELL = /^:?-+:?$/u;
 const CODE_SPAN = /^`([^`]+)`$/u;
+const PLACEMENT_FINDING =
+  /^oxlint @better-effect\((?:airlock-at-edges|fallible-returns-result)\)$/u;
 const PACKAGE_NAME = /^@better-effect\/[a-z-]+$/u;
 const REPORT_EXPORT = /^export (?:\{ (\w+) \}|(?:function|class|const) (\w+))/gmu;
 const REQUIRED_GLOBS: readonly string[] = [
@@ -257,7 +261,7 @@ function hasAirlockOptions(source: ts.SourceFile): boolean {
   return (
     classify !== undefined &&
     ts.isIdentifier(classify) &&
-    classify.text === 'toPostgresFailure' &&
+    classify.text === 'toDatabaseFailure' &&
     property('retryOnError')?.kind === ts.SyntaxKind.FalseKeyword
   );
 }
@@ -266,6 +270,37 @@ function samplesOf(text: string): readonly string[] {
   return fencedBlocks(text)
     .filter(({ info }) => info === 'ts')
     .map((block) => block.text);
+}
+
+function classifierSample(): string {
+  return samplesOf(sectionOf('Airlocks'))[0] ?? '';
+}
+
+function doorSample(): string {
+  return samplesOf(sectionOf('Airlocks')).at(-1) ?? '';
+}
+
+function problemsOf(code: string): readonly string[] {
+  const settings = docSampleSettingsOf(SETTINGS_FILE, REPOSITORY_ROOT)?.run;
+  assert(settings !== undefined, 'the doc sample settings did not load');
+  const pageRoot = mkdtempSync(path.join(tmpdir(), 'agent-guide-'));
+  try {
+    writeFileSync(path.join(pageRoot, 'page.md'), ['```ts', code, '```', ''].join('\n'));
+    const report = runDocSamples({
+      pageRoot,
+      workspace: REPOSITORY_ROOT,
+      settings: { ...settings, pages: ['page.md'] },
+    });
+    expect(report.samples).toBe(1);
+    return report.problems.map(({ message }) => message);
+  } finally {
+    rmSync(pageRoot, { recursive: true, force: true });
+  }
+}
+
+function placementFindings(file: string, code: string): readonly string[] {
+  const { findings } = checkedModules({ [file]: code });
+  return [...new Set(findings.filter((finding) => PLACEMENT_FINDING.test(finding)))].toSorted();
 }
 
 function exportsOf(packageName: string): readonly string[] {
@@ -314,9 +349,9 @@ describe('the agent guide', () => {
     );
   });
 
-  it('[AGD-02] each example is a whole line of one of the three runnable samples', () => {
+  it('[AGD-02] each example is a whole line of one of the four runnable samples', () => {
     const samples = samplesOf(guideText());
-    expect(samples).toHaveLength(3);
+    expect(samples).toHaveLength(4);
     const lines = new Set(samples.flatMap((sample) => sample.split('\n')));
     const missing = taskRows().filter(
       ({ example, name }) => !lines.has(example) || !callsNameInStatement(example, name),
@@ -369,22 +404,22 @@ describe('the agent guide', () => {
   it('[AGD-06] the airlock recipe has a typed classifier, both directions and the wording rules', () => {
     const recipe = sectionOf('Airlocks');
     const samples = samplesOf(recipe);
-    expect(samples).toHaveLength(1);
-    const sample = samples[0] ?? '';
-    const source = ts.createSourceFile(
-      'agent-guide-airlocks.ts',
-      sample,
-      ts.ScriptTarget.Latest,
+    expect(samples).toHaveLength(2);
+    const [classifier, door] = samples.map((sample) =>
+      ts.createSourceFile('agent-guide-airlocks.ts', sample, ts.ScriptTarget.Latest, true),
+    );
+    assert(classifier !== undefined && door !== undefined, 'the section has two samples');
+    expect(hasParseErrors(classifier), 'the classifier sample parses').toBe(false);
+    expect(hasParseErrors(door), 'the airlock sample parses').toBe(false);
+    expect(hasNamedErrorClass(classifier, 'UniqueViolation'), 'exports UniqueViolation').toBe(true);
+    expect(hasNamedErrorClass(classifier, 'DatabaseError'), 'exports DatabaseError').toBe(true);
+    expect(hasExportedFailureUnion(classifier), 'exports the complete PostgresFailure union').toBe(
       true,
     );
-    expect(hasParseErrors(source), 'Airlocks sample parses as TypeScript').toBe(false);
-    expect(hasNamedErrorClass(source, 'UniqueViolation'), 'exports UniqueViolation').toBe(true);
-    expect(hasNamedErrorClass(source, 'DatabaseError'), 'exports DatabaseError').toBe(true);
-    expect(hasExportedFailureUnion(source), 'exports the complete PostgresFailure union').toBe(
-      true,
-    );
-    expect(hasClassifierSignature(source), 'declares the typed classifier').toBe(true);
-    expect(hasAirlockOptions(source), 'configures the classifier and retryOnError').toBe(true);
+    expect(hasClassifierSignature(classifier), 'declares the typed classifier').toBe(true);
+    expect(hasAirlockOptions(door), 'configures the classifier and retryOnError').toBe(true);
+    expect(recipe).toContain('`src/postgres-failure.ts`');
+    expect(recipe).toContain('`src/airlocks/postgres.ts`');
     expect(recipe).toMatch(/^### Outbound calls\s*$/mu);
     expect(recipe).toMatch(/^### Inbound calls\s*$/mu);
     expect(recipe).toContain('`toDatabaseFailure`');
@@ -413,4 +448,102 @@ describe('the agent guide', () => {
       ).toStrictEqual([]);
     }
   });
+
+  it(
+    '[AGD-5531-1] the classifier module and the airlock file type-check and have no lint finding',
+    () => {
+      const checked = checkedModules({
+        'postgres-failure.ts': classifierSample(),
+        'airlocks/postgres.ts': doorSample(),
+      });
+      expect(checked).toStrictEqual({ typeErrors: '', findings: [] });
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[AGD-5531-2] [regression] the classifier reads 23505 as a unique violation and each other value as a database error',
+    () => {
+      const probe = [
+        'const noCode = {',
+        '  get code(): never {',
+        "    throw new Error('no code');",
+        '  },',
+        '};',
+        'assert.deepEqual(',
+        "  [{ code: '23505' }, { code: '40001' }, '23505', null, noCode].map(",
+        '    (thrown) => toPostgresFailure(thrown).name,',
+        '  ),',
+        "  ['UniqueViolation', 'DatabaseError', 'DatabaseError', 'DatabaseError', 'DatabaseError'],",
+        ');',
+      ];
+      expect(problemsOf([classifierSample(), ...probe].join('\n'))).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[AGD-5531-3] [regression] an abort during the driver call ends the run as aborted with its reason',
+    () => {
+      const probe = [
+        'const stop = new AbortController();',
+        'let seen: unknown;',
+        'const stopped = await run(',
+        '  db(async (signal) => {',
+        "    stop.abort('halt');",
+        '    seen = signal.reason;',
+        '    signal.throwIfAborted();',
+        "    return 'done';",
+        '  }),',
+        '  {},',
+        '  { signal: stop.signal },',
+        ');',
+        'assert.deepEqual(',
+        "  [seen, stopped.kind, stopped.kind === 'aborted' && stopped.reason],",
+        "  ['halt', 'aborted', 'halt'],",
+        ');',
+      ];
+      expect(problemsOf([doorSample(), ...probe].join('\n'))).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[AGD-5531-4] a lost connection is a transient failure and the driver is called once',
+    () => {
+      const probe = [
+        'let calls = 0;',
+        'const lost = await run(',
+        '  db(async () => {',
+        '    calls += 1;',
+        "    return Promise.reject(Object.assign(new Error('lost'), { code: '08006' }));",
+        '  }),',
+        ');',
+        'assert.deepEqual(',
+        '  [',
+        "    lost.kind === 'failure' && lost.error.name,",
+        "    lost.kind === 'failure' && 'transient' in lost.error && lost.error.transient,",
+        '    calls,',
+        '  ],',
+        "  ['ConnectionFailed', true, 1],",
+        ');',
+      ];
+      expect(problemsOf([doorSample(), ...probe].join('\n'))).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[AGD-5531-5] [regression] each module in the folder of the other one breaks the rule of that folder',
+    () => {
+      expect([
+        placementFindings('airlocks/postgres-failure.ts', classifierSample()),
+        placementFindings('postgres.ts', doorSample()),
+      ]).toStrictEqual([
+        ['oxlint @better-effect(fallible-returns-result)'],
+        ['oxlint @better-effect(airlock-at-edges)'],
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });

@@ -18,6 +18,7 @@ import type {
   PushPlan,
   ReleaseOutcome,
 } from '@better-effect/zf-effects';
+import { WAIT_LABEL } from '@better-effect/zf-process-rules';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
@@ -140,7 +141,7 @@ function ask(actInput: ActInput, held: Held, cause: string): Op<void> {
   return op('finish-ask')(async (ctx) => {
     const text = `QUESTION: the tracker refused a write of run ${held.run.runId} (${cause}). A person must look at the permissions.`;
     await ctx.use(attempt(actInput.d.tracker.postComment(held.run.issue, text)));
-    await ctx.use(attempt(actInput.d.tracker.addLabel(held.run.issue, 'wait:owner')));
+    await ctx.use(attempt(actInput.d.tracker.addLabel(held.run.issue, WAIT_LABEL)));
   });
 }
 

@@ -27,6 +27,7 @@ import {
   markerKeyOfLine,
   markerRoundOf,
   eventMarkersOf,
+  WAIT_LABEL,
 } from '@better-effect/zf-process-rules';
 import type { TransitionTable } from '@better-effect/zf-process-rules';
 import { checkClose, checkSwap, swapStart } from './transitions.ts';
@@ -171,7 +172,7 @@ function checkCloseIssue(e: EffectOf<'close-issue'>, env: CheckEnv): Verdict {
 function queueBlock(env: CheckEnv): string | undefined {
   const { labels } = env.g.facts;
   if (env.state !== 'merge') return 'a PR is queued in merge';
-  if (labels.includes('wait:owner')) return 'an item that waits on a person is not queued';
+  if (labels.includes(WAIT_LABEL)) return 'an item that waits on a person is not queued';
   return labels.includes('system-change') ? 'a system-change PR is not queued' : undefined;
 }
 

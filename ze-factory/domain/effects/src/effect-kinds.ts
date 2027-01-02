@@ -60,7 +60,6 @@ const THREAD: readonly EffectKind[] = Object.freeze([
   'resolve-thread',
   'reopen-thread',
 ]);
-export const STAGE = 'stage:';
 export const WRITE_KINDS: readonly EffectKind[] = Object.freeze([
   ...ISSUE_A,
   ...ISSUE_B,

@@ -1,7 +1,7 @@
 import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, messageOf, wipBranchOf } from '@better-effect/zf-model';
+import { attempt, messageOf, PUSH_TRACKING_FAILED, wipBranchOf } from '@better-effect/zf-model';
 import type { GitError, RunRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import { keptText } from './public-text.ts';
@@ -10,7 +10,6 @@ export const WIP_LIMIT_MS = 120_000;
 export const WIP_HURRY_MS = 10_000;
 const MOVED_TRIES = 4;
 const MOVED_WORD = 'remote-moved';
-const LANDED_WORD = 'push-tracking-failed';
 const WHY_MAX = 300;
 const WHY_READ_MAX = 200_000;
 const UNMASKED_WHY = 'the reason could not be masked';
@@ -75,7 +74,7 @@ export function appended(
       const sha = await ctx.use(next(tip));
       if (sha === tip) return sha;
       const pushed = await ctx.use(attempt(d.git.pushSha({ sha, branch })));
-      if (pushed.kind === 'ok' || pushed.error.message === LANDED_WORD) return sha;
+      if (pushed.kind === 'ok' || pushed.error.message === PUSH_TRACKING_FAILED) return sha;
       if (pushed.error.message !== MOVED_WORD || tries >= MOVED_TRIES) {
         return ctx.fail(pushed.error);
       }

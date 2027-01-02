@@ -4,10 +4,9 @@ import type { StateError, SlotRecord } from '@better-effect/zf-model';
 import type { HostTerminal } from '@better-effect/zf-session-host-contract';
 import { coreWhy, GO, notStarted, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
-import { recordOf } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, slotOf } from '@better-effect/zf-state';
 import { tried } from '@better-effect/zf-model';
 
 export const MISSING = 'the terminal is gone';
@@ -66,7 +65,7 @@ export function reopenTerminal(
 
 export function reopened(deps: SessionDeps, slot: string): Op<Mid, StateError> {
   return op<{ errors: StateError }>('session-reopened')(async (ctx) => {
-    const record = recordOf(deps, slot);
+    const record = slotOf(deps.book.get(), slot);
     if (record === undefined || record.terminal === null) return GO;
     const rows = await ctx.use(tried(deps.core.terminals()));
     if (!rows.ok) return GO;
