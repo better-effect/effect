@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20270102T012733Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The critical finding is accepted: the plan no longer adopts PR #6069. RED makes a new branch issue-5662 from origin/main with its own PR that holds only the eight test files. The cases and titles are unchanged. The full patch and the deliberate source mistakes are now stored in the issue body, and Base is 2a0b3483.",
+  "verification": "Request: cases for several failed jobs, a gate cause, the real changed-lint log and the names-only diff, and plain titles. AC1 to AC5 each map to one case of the plan, and AC6 to the seven titles. Finding checked: inputs/branch.md shows 14 commits and 43 files on feat/jobs-5259-maincases, and inputs/pr.json shows that #6069 also closes #5687. inputs/plan-base-check.txt: exit 0, no listed file changed since de9f4a9a. inputs/changed-lint.txt: 8 files, 0 findings at 2a0b3483. inputs/plan-proof.md: the patch on de9f4a9a gives 95 tests in 7 specs, 0 failed. The reports test-report-r3.md and r3-2 to r3-5 of run valmac-worker-9@20270101T234724Z show that each new case fails on a broken source. Read on the scratch worktree at 2a0b3483: job.ts and main-care-rig.ts, and by search the titles and last cases of the seven specs; the five new ids are free in .ts files. The patch in the body was compared with inputs/plan-proof.patch by line counts only. No spec was run again in this round, and the full pnpm check has not run.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/scope/one-issue-one-branch-one-pull-request.md",
+      "ai-sdlc/common-knowledge/tracker/derived-views.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
