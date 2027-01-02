@@ -20,9 +20,8 @@ interface Roots {
 
 function plannedOf(c: WiringContext, slot: string): Planned | undefined {
   const found = runRecordOf(c, slot);
-  if (found === undefined || found.record.role !== 'worker' || editsCode(found.run)) {
-    return undefined;
-  }
+  if (found?.record.role !== 'worker') return undefined;
+  if (editsCode(found.run)) return undefined;
   return found;
 }
 
