@@ -9,4 +9,6 @@
 - `ai-sdlc/setup/`: one file for each concrete tool or vendor.
 - `ai-sdlc/humans-readme/`: pages for people.
 - `ai-sdlc/inbox/`: what is not placed yet.
-- Every path in a file starts at the root: `ai-sdlc/...`.
+- `ze-factory/jobs/<job>/docs/`: the files that only one job of the runner uses. `task.md` is its task. Each other file beside it is a responsibility. `knowledge/` holds its knowledge files. Each file follows the schema of its kind.
+- A file that two tasks use stays under `ai-sdlc/`.
+- Every path in a file starts at the root: `ai-sdlc/...` or `ze-factory/jobs/...`.

@@ -8,6 +8,7 @@
 
 <do>
 
+- When the order names `inputs/hits.json`, take the signs of this kind from it. Skip the reads and the search below.
 - Read the open issues and PRs.
 - Look for each sign of an unknown state.
 - Note each sign that you find, with its items.
@@ -31,7 +32,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/team-tools/runner.md`
-- `ai-sdlc/common-knowledge/healing/signs.md`
+- `ze-factory/jobs/heal/docs/knowledge/signs.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/authorities.md`

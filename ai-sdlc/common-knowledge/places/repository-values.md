@@ -16,6 +16,7 @@
   - the config file of the repository.
 - A steps file that the core reaches from the end of a responsibility ends with the core step that follows. The steps file of green has no such step: a task names it as one step.
 - A setup file links to the config of the repository level, and to no other file of that level.
+- The pages of a job of the runner stand in the docs folder of its package. `AGENTS.md` names their task files. They belong to the core: they keep each rule of the core.
 - The core and the setup level hold no value of one repository: no model id, no slot name, no name of the owner and no path of the product.
 - No file of any level holds an issue or PR number, a question id, a decision id, a date or the story of a run.
 - A team page or an epic is found by its tracker label: `ai-sdlc/common-knowledge/tracker/tracking-issues.md`.

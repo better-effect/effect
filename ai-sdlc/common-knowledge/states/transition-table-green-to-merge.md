@@ -62,6 +62,7 @@ The rows of code review are in the order of the route. The first row whose guard
 - `code-conflict`: code review to green.
   - From: code review.
   - Entry: `in-code-review` "the PR conflicts with the main branch".
+  - Entry: the pr-care job, for an issue with no claim, when it has the right `return-code-review`.
   - Guards: the PR conflicts with main. This guard comes before each other guard of code review.
   - Event: <fact>tracker.markers:conflict</fact>, on the issue. No verdict.
   - To: green.
@@ -115,6 +116,7 @@ The rows of merge are in the order of the route. A new head wins over every othe
 - `merge-retry`: merge to merge.
   - From: merge.
   - Entry: `in-merge-after-an-ejection` "the cause is outside the PR".
+  - Entry: the main-care job, when the issue of the cause was closed by a merged PR and the job has the right `queue-again`. It is not bound to the first ejection of the head.
   - Guards: the queue state is "ejected", as `ai-sdlc/common-knowledge/review/queue-state.md` says. The cause is outside the PR. It is the first ejection of this head.
   - Event: <fact>tracker.markers:queue-retry</fact>, with the reason.
   - To: merge.
@@ -176,7 +178,7 @@ The rows of merge are in the order of the route. A new head wins over every othe
   - To: the label of that earlier review, for example plan review.
 - `broken-pr-return`: plan review to plan, or red review to red.
   - From: plan, plan review, red review.
-  - Entry: the sweep step that returns a broken PR before code review.
+  - Entry: the pr-care job, or the sweep step that returns a broken PR before code review.
   - Guards: a check on the open PR failed, or the PR conflicts with main. Red review returns only for a conflict. An issue with a tests-ready marker returns only for a conflict. Plan review keeps the item when a newer plan-ready marker already answers the conflict or the failed check.
   - Event: <fact>tracker.markers:failed-check</fact> or <fact>tracker.markers:conflict</fact>.
   - To: plan from plan or plan review. Red from red review.

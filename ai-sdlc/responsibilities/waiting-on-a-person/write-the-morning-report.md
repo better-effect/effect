@@ -8,6 +8,7 @@
 
 <do>
 
+- The questions job does this step with code. When the runner has that job, do nothing here.
 - Post the morning report at the top of the question queue.
 - Say what merged overnight and what is in flight.
 - List each item that waits on a person, with what it blocks.

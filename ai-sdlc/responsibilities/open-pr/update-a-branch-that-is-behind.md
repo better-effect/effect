@@ -17,7 +17,7 @@
 
 <do>
 
-- Update the branch of the PR.
+- Update the branch of the PR. The pr-care job does this step with code, for a PR in green that is more than 50 commits behind, once in 24 hours.
 
 </do>
 

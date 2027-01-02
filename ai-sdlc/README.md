@@ -12,7 +12,7 @@
 - The sweep only collects the state and keeps it in order: branches, states and notes. It reports on sessions and starts none.
 - A request that no line of `AGENTS.md` matches goes to the task for an unknown request. The agent plans the missing task and asks a person to approve it. It does not do the work first.
 - Sections are inside tags, such as `<when>` and `<steps>`. Every link is a path in backticks from the root.
-- The process heals itself: `ai-sdlc/tasks/heal-the-process.md`. An agent finds repeated patterns, deadlocks and items in an unknown state. It proposes a change. A person approves it.
+- The process heals itself: `ze-factory/jobs/heal/docs/task.md`. An agent finds repeated patterns, deadlocks and items in an unknown state. It proposes a change. A person approves it.
 - A tool checks the files: `ze-factory/support/process-docs`. Its spec is `ze-factory/support/process-docs/test/process-doc.spec.ts`. Every link works. No file is dead. No chain of links leads back to its start.
 
 ## Words
@@ -25,6 +25,7 @@
 ## Folders
 
 - `ai-sdlc/tasks/`
+- `ze-factory/jobs/<job>/docs/`: the task and the files that only one job of the runner uses.
 - `ai-sdlc/routes/`
 - `ai-sdlc/responsibilities/`
 - `ai-sdlc/common-knowledge/`: rules in general words. A rule names a tool action, such as <action>tracker:list-claims</action>. It holds no command.

@@ -118,7 +118,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - After: the issue holds a priority label.
 - `adopt-a-pr`: backlog to plan.
   - From: no stage label.
-  - Entry: the sweep step that gives an issue to a PR.
+  - Entry: the pr-care job, or the sweep step that gives an issue to a PR.
   - Guards: the open PR closes no issue, or its issue has no state. It is no returned sync PR and not the open process PR.
   - Event: <fact>tracker.markers:adopted-pr</fact>.
   - To: plan.
@@ -180,8 +180,9 @@ In these moves the route moves the label, but no stage marker records the move. 
   - To: closed, as rejected.
   - After: a new issue holds the change that the rejection needs. Each open item that used the decision takes the row `rejected-decision-replan`.
 - `decision-answer`: decide, waiting on a person, to closed.
-  - From: decide.
+  - From: decide, or a decision issue with no stage label and no wait for a person.
   - Entry: the question desk step that closes a decision issue.
+  - Entry: the questions job, for an answer that a person gave, when it has the right `close-decision`. Not for an issue that somebody opened again.
   - Guards: the answer settles the decision issue, and its enforcing issue exists.
   - Event: <fact>tracker.markers:answer</fact>.
   - To: closed.

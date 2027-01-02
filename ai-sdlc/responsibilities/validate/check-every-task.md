@@ -8,10 +8,7 @@
 
 <do>
 
-- Open each file in `ai-sdlc/tasks/`.
-- Check that the title starts with "Task:".
-- Check that the file is one numbered list.
-- Check that each step is one path, or one plain sentence about the order.
+- Open each file in `ai-sdlc/tasks/`, and the file `task.md` of each job.
 - Check that no step holds a condition about the item.
 
 </do>

@@ -147,19 +147,21 @@
       "pages": {
         "open-question": "ai-sdlc/responsibilities/waiting-on-a-person/re-route-a-waiting-question.md",
         "quorum": "ai-sdlc/responsibilities/decide/check-the-quorum-of-a-decision.md",
-        "enforcement": "ai-sdlc/responsibilities/waiting-on-a-person/file-the-enforcing-issue.md"
+        "enforcement": "ai-sdlc/responsibilities/waiting-on-a-person/file-the-enforcing-issue.md",
+        "no-question": "ze-factory/jobs/questions/docs/ask-for-a-wait-with-no-question.md",
+        "cause": "ze-factory/jobs/questions/docs/name-the-cause-of-a-question.md"
       }
     }
   },
   "jobTasks": {
-    "questions": "ai-sdlc/responsibilities/waiting-on-a-person/re-route-a-waiting-question.md",
+    "questions": "ze-factory/jobs/questions/docs/task.md",
     "review-learning": "ze-factory/jobs/review-learning/docs/task.md",
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
-    "polish": "ai-sdlc/tasks/polish-the-process.md",
+    "polish": "ze-factory/jobs/polish/docs/task.md",
     "test-care": "ze-factory/jobs/test-care/docs/task.md",
-    "heal": "ai-sdlc/tasks/heal-the-process.md",
-    "triage": "ai-sdlc/tasks/triage-the-backlog.md"
+    "heal": "ze-factory/jobs/heal/docs/task.md",
+    "triage": "ze-factory/jobs/triage/docs/task.md"
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": {

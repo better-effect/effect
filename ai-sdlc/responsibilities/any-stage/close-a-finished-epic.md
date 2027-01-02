@@ -9,6 +9,7 @@
 
 <do>
 
+- The job close-finished does this step with code. When the runner has that job, do nothing here: a person closes what the job leaves open.
 - Close the epic.
 
 </do>

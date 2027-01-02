@@ -1,6 +1,6 @@
 # Schema: a responsibility
 
-- A responsibility only does work. It is a file in `ai-sdlc/responsibilities/<folder>/`.
+- A responsibility only does work. It is a file in `ai-sdlc/responsibilities/<folder>/`, or a file in the docs folder of the one job that uses it.
 - The folder is the state in which the responsibility starts, or the area when no state fits.
 - The name starts with a verb and names one outcome.
 - Each section is inside a pair of tags. A section has no Markdown heading.

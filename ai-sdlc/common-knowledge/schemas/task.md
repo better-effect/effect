@@ -1,6 +1,6 @@
 # Schema: a task
 
-- A task only orders. It is a file in `ai-sdlc/tasks/`.
+- A task only orders. It is a file in `ai-sdlc/tasks/`, or the file `task.md` in the docs folder of a job.
 - The title is "Task:", then a verb phrase.
 - The steps are one numbered list inside the tags `<steps>` and `</steps>`.
 - Each step is one path: a responsibility, a route or another task.

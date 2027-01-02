@@ -2,7 +2,7 @@
 
 <when>
 
-- Once a week.
+- The `weekly` field of `inputs/hits.json` is exactly `true`. Skip this page if the field is absent or false. The runner sets it only when `weeklyPart` is on and the week is due.
 
 </when>
 

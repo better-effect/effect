@@ -8,6 +8,7 @@
 
 <do>
 
+- The questions job does this step with code. When the runner has that job, do nothing here.
 - List the open issues that wait on a person, in the pick order.
 - Write one line for each issue in the question queue: the link, the reason in one sentence, and the work that it blocks.
 - Write no line twice.
