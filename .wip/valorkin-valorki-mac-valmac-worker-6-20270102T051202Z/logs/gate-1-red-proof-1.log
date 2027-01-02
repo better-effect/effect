@@ -1,0 +1,1385 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T05:37:22.058Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5811/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 21,
+    "failedTests": 21,
+    "passedTests": 0,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 3384,
+    "build": 240,
+    "tests": 3144
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-50] reads and changes of a value made in a generator
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-50\] reads and changes of a value made in a generator'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-50] reads and changes of a value made in a generator",
+  "status": "fail",
+  "duration": 748,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(0));\n  await use(SubscriptionRef.set(count, 1));\n  await use(SubscriptionRef.update(count, (n) => n + 1));\n  const before = await use(SubscriptionRef.getAndUpdate(count, (n) => n + 1));\n  const after = await use(SubscriptionRef.setAndGet(count, before * 2));\n  return after + (await use(SubscriptionRef.get(count)));\n});\n: expected [ 'migrate-imports/fallbackModule' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 50,
+        "column": 26,
+        "method": "compiledText"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 50
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+48 | async function compiledText(source: string): Promise<string> {
+49 |   const { dir, options, residual, text } = await migrate(source);
+50 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+51 |   const args = [tscPath, '--noEmit', '--exactOptionalPropertyTypes', '-p', 'tsconfig.json'];
+52 |   const checked = await realPorts.exec.run(process.execPath, args, dir);
+```
+
+### [F02] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-51] a module value and a boolean type-check
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-51\] a module value and a boolean type-check'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-51] a module value and a boolean type-check",
+  "status": "fail",
+  "duration": 83,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Effect, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nconst ready = Effect.runSync(SubscriptionRef.make(false));\nexport const start = op('start')(async ({ use }) => {\n  await use(SubscriptionRef.set(ready, true));\n});\n: expected [ …(2) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 50,
+        "column": 26,
+        "method": "compiledText"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 50
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++   "migrate-run/fallbackRunSync",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+48 | async function compiledText(source: string): Promise<string> {
+49 |   const { dir, options, residual, text } = await migrate(source);
+50 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+51 |   const args = [tscPath, '--noEmit', '--exactOptionalPropertyTypes', '-p', 'tsconfig.json'];
+52 |   const checked = await realPorts.exec.run(process.execPath, args, dir);
+```
+
+### [F03] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-57] two values in one file share one import
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-57\] two values in one file share one import'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-57] two values in one file share one import",
+  "status": "fail",
+  "duration": 90,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Effect, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nconst a = Effect.runSync(SubscriptionRef.make(0));\nconst b = Effect.runSync(SubscriptionRef.make(0));\nexport const start = op('start')(async ({ use }) => {\n  await use(SubscriptionRef.set(a, 1));\n  await use(SubscriptionRef.set(b, 2));\n});\n: expected [ …(3) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 50,
+        "column": 26,
+        "method": "compiledText"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 50
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++   "migrate-run/fallbackRunSync",
++   "migrate-run/fallbackRunSync",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+48 | async function compiledText(source: string): Promise<string> {
+49 |   const { dir, options, residual, text } = await migrate(source);
+50 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+51 |   const args = [tscPath, '--noEmit', '--exactOptionalPropertyTypes', '-p', 'tsconfig.json'];
+52 |   const checked = await realPorts.exec.run(process.execPath, args, dir);
+```
+
+### [F04] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-60] a union that one function changes and another reads type-checks
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-60\] a union that one function changes and another reads type-checks'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-60] a union that one function changes and another reads type-checks",
+  "status": "fail",
+  "duration": 113,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Effect, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ninterface Job { readonly id: number }\ntype State = Job | null;\nconst job = Effect.runSync(SubscriptionRef.make<State>(null));\nexport const start = op('start')(async ({ use }) => {\n  await use(SubscriptionRef.set(job, { id: 1 }));\n});\nexport const read = op('read')(async ({ use }) => {\n  const now = await use(SubscriptionRef.get(job));\n  return now === null ? 0 : now.id;\n});\n: expected [ …(2) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 50,
+        "column": 26,
+        "method": "compiledText"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 50
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++   "migrate-run/fallbackRunSync",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+48 | async function compiledText(source: string): Promise<string> {
+49 |   const { dir, options, residual, text } = await migrate(source);
+50 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+51 |   const args = [tscPath, '--noEmit', '--exactOptionalPropertyTypes', '-p', 'tsconfig.json'];
+52 |   const checked = await realPorts.exec.run(process.execPath, args, dir);
+```
+
+### [F05] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-52] a subscriber after a change gets the current value first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-52\] a subscriber after a change gets the current value first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-52] a subscriber after a change gets the current value first",
+  "status": "fail",
+  "duration": 102,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Effect, Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nconst count = Effect.runSync(SubscriptionRef.make(0));\nexport const change = op('change')(async ({ use }) => {\n  await use(SubscriptionRef.update(count, (n) => n + 1));\n});\nexport const watch = (seen: number[]) => op('watch')(async ({ use }) => {\n  await use(Stream.runForEach(SubscriptionRef.changes(count), (n) => op('state_L7')(async () => { seen.push(n); })));\n});\n: expected [ …(3) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 68,
+        "column": 26,
+        "method": "expectPrinted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 68
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++   "migrate-imports/fallbackModule",
++   "migrate-run/fallbackRunSync",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+66 | ): Promise<string> {
+67 |   const { dir, residual, text } = await migrate(source);
+68 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+69 |   await writeTree(dir, { 'src/main.ts': lines(...main) });
+70 |   const args = ['--conditions=@better-effect/source', 'src/main.ts'];
+```
+
+### [F06] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-122] a line comment in a returned read keeps the returned value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-122\] a line comment in a returned read keeps the returned value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-122] a line comment in a returned read keeps the returned value",
+  "status": "fail",
+  "duration": 106,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ndeclare const show: (n: number) => void;\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(0));\n  return await use(SubscriptionRef.get(\n    count, // jobs\n  ));\n});\n: expected [ …(2) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 68,
+        "column": 26,
+        "method": "expectPrinted"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 68
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+66 | ): Promise<string> {
+67 |   const { dir, residual, text } = await migrate(source);
+68 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+69 |   await writeTree(dir, { 'src/main.ts': lines(...main) });
+70 |   const args = ['--conditions=@better-effect/source', 'src/main.ts'];
+```
+
+### [F07] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-53] a forked subscriber becomes an op with its own subscription
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-53\] a forked subscriber becomes an op with its own subscription'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-53] a forked subscriber becomes an op with its own subscription",
+  "status": "fail",
+  "duration": 138,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op, scope } from '@better-effect/core';\ndeclare const show: (n: number) => void;\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(0));\n  await use(scope(async (s) => {\n    s.spawn(Stream.runForEach(SubscriptionRef.changes(count), (n) => op('state_L7')(async () => show(n))));\n    await use(SubscriptionRef.set(count, 1));\n  }, { onExit: 'abort' }));\n});\n: expected [ …(2) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 50,
+        "column": 26,
+        "method": "compiledText"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 50
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+48 | async function compiledText(source: string): Promise<string> {
+49 |   const { dir, options, residual, text } = await migrate(source);
+50 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+51 |   const args = [tscPath, '--noEmit', '--exactOptionalPropertyTypes', '-p', 'tsconfig.json'];
+52 |   const checked = await realPorts.exec.run(process.execPath, args, dir);
+```
+
+### [F08] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-102] an updater and a callback with no parameter type-checks
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-102\] an updater and a callback with no parameter type-checks'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-102] an updater and a callback with no parameter type-checks",
+  "status": "fail",
+  "duration": 116,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ndeclare const show: (n: number) => void;\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(0));\n  await use(SubscriptionRef.update(count, () => 1));\n  await use(Stream.runForEach(SubscriptionRef.changes(count), () => op('state_L6')(async () => show(1))));\n});\n: expected [ …(2) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 50,
+        "column": 26,
+        "method": "compiledText"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 50
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+48 | async function compiledText(source: string): Promise<string> {
+49 |   const { dir, options, residual, text } = await migrate(source);
+50 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+51 |   const args = [tscPath, '--noEmit', '--exactOptionalPropertyTypes', '-p', 'tsconfig.json'];
+52 |   const checked = await realPorts.exec.run(process.execPath, args, dir);
+```
+
+### [F09] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-103] a type parameter that extends object type-checks
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-103\] a type parameter that extends object type-checks'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-103] a type parameter that extends object type-checks",
+  "status": "fail",
+  "duration": 85,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nexport const hold = <T extends object>(first: T, next: T) => op('hold')(async ({ use }) => {\n  const cell = await use(SubscriptionRef.make(first));\n  await use(SubscriptionRef.set(cell, next));\n});\n: expected [ 'migrate-imports/fallbackModule' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 50,
+        "column": 26,
+        "method": "compiledText"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 50
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+48 | async function compiledText(source: string): Promise<string> {
+49 |   const { dir, options, residual, text } = await migrate(source);
+50 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+51 |   const args = [tscPath, '--noEmit', '--exactOptionalPropertyTypes', '-p', 'tsconfig.json'];
+52 |   const checked = await realPorts.exec.run(process.execPath, args, dir);
+```
+
+### [F10] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-108] an updater of a literal union, a spread, and a union that a loop changes type-checks
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-108\] an updater of a literal union, a spread, and a union that a loop changes type-checks'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-108] an updater of a literal union, a spread, and a union that a loop changes type-checks",
+  "status": "fail",
+  "duration": 93,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Effect, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ntype Status = 'idle' | 'busy';\nconst status = Effect.runSync(SubscriptionRef.make<Status>('idle'));\nconst point = Effect.runSync(SubscriptionRef.make({ x: 0, y: 0 }));\nexport const turn = op('turn')(async ({ use }) => {\n  await use(SubscriptionRef.update(status, (s) => (s === 'idle' ? 'busy' : 'idle')));\n  await use(SubscriptionRef.update(point, (p) => ({ ...p, x: 1 })));\n});\nexport const cycle = op('cycle')(async ({ use }) => {\n  for (const next of ['busy', 'idle'] as const) await use(SubscriptionRef.set(status, next));\n});\n: expected [ …(3) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 50,
+        "column": 26,
+        "method": "compiledText"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 50
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "migrate-imports/fallbackModule",
++   "migrate-run/fallbackRunSync",
++   "migrate-run/fallbackRunSync",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+48 | async function compiledText(source: string): Promise<string> {
+49 |   const { dir, options, residual, text } = await migrate(source);
+50 |   expect(residual, text).toStrictEqual([]);
+   |                          ^
+51 |   const args = [tscPath, '--noEmit', '--exactOptionalPropertyTypes', '-p', 'tsconfig.json'];
+52 |   const checked = await realPorts.exec.run(process.execPath, args, dir);
+```
+
+### [F11] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-54] a modify keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-54\] a modify keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-54] a modify keeps each call and has one report",
+  "status": "fail",
+  "duration": 68,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ndeclare const show: (n: number) => void;\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(0));\n  return await use(SubscriptionRef.modify(count, (n) => [n, n + 1]));\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F12] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-55] an update that waits keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-55\] an update that waits keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-55] an update that waits keeps each call and has one report",
+  "status": "fail",
+  "duration": 75,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ndeclare const show: (n: number) => void;\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(0));\n  await use(SubscriptionRef.updateEffect(count, (n) => op('state_L5')(async () => n + 1)));\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F13] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-56] a value passed on keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-56\] a value passed on keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-56] a value passed on keeps each call and has one report",
+  "status": "fail",
+  "duration": 61,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ndeclare const show: (n: number) => void;\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(0));\n  return count;\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F14] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-58] a value whose type holds undefined keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-58\] a value whose type holds undefined keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-58] a value whose type holds undefined keeps each call and has one report",
+  "status": "fail",
+  "duration": 72,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ndeclare const find: () => number | undefined;\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(find()));\n  await use(SubscriptionRef.set(count, 1));\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F15] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-59] a named union that one function changes and reads keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-59\] a named union that one function changes and reads keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-59] a named union that one function changes and reads keeps each call and has one report",
+  "status": "fail",
+  "duration": 120,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ninterface Job { readonly id: number }\ntype State = Job | null;\nexport const program = op('program')(async ({ use }) => {\n  const job = await use(SubscriptionRef.make<State>(null));\n  await use(SubscriptionRef.set(job, null));\n  const now = await use(SubscriptionRef.get(job));\n  return now === null ? 0 : now.id;\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F16] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-88] a boolean that one function changes and reads keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-88\] a boolean that one function changes and reads keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-88] a boolean that one function changes and reads keeps each call and has one report",
+  "status": "fail",
+  "duration": 137,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nexport const program = op('program')(async ({ use }) => {\n  const ready = await use(SubscriptionRef.make(false));\n  await use(SubscriptionRef.set(ready, true));\n  return (await use(SubscriptionRef.get(ready))) === false;\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F17] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-104] a named union that one function reads twice keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-104\] a named union that one function reads twice keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-104] a named union that one function reads twice keeps each call and has one report",
+  "status": "fail",
+  "duration": 111,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ninterface Job { readonly id: number }\ntype State = Job | null;\nexport const program = op('program')(async ({ use }) => {\n  const job = await use(SubscriptionRef.make<State>(null));\n  if ((await use(SubscriptionRef.get(job))) !== null) return 0;\n  const now = await use(SubscriptionRef.get(job));\n  return now === null ? 0 : now.id;\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F18] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-105] a boolean that one function reads twice keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-105\] a boolean that one function reads twice keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-105] a boolean that one function reads twice keeps each call and has one report",
+  "status": "fail",
+  "duration": 105,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nexport const program = op('program')(async ({ use }) => {\n  const ready = await use(SubscriptionRef.make(false));\n  if ((await use(SubscriptionRef.get(ready))) === true) return 0;\n  return (await use(SubscriptionRef.get(ready))) === true ? 1 : 2;\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F19] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-106] a number that one function compares twice keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-106\] a number that one function compares twice keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-106] a number that one function compares twice keeps each call and has one report",
+  "status": "fail",
+  "duration": 94,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\ndeclare const show: (n: number) => void;\nexport const program = op('program')(async ({ use }) => {\n  const count = await use(SubscriptionRef.make(0));\n  if ((await use(SubscriptionRef.get(count))) !== 0) return 0;\n  return (await use(SubscriptionRef.get(count))) === 1 ? 1 : 2;\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F20] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-107] a type parameter with no constraint keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-107\] a type parameter with no constraint keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-107] a type parameter with no constraint keeps each call and has one report",
+  "status": "fail",
+  "duration": 84,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Stream, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nexport const hold = <T>(first: T, next: T) => op('hold')(async ({ use }) => {\n  const cell = await use(SubscriptionRef.make(first));\n  await use(SubscriptionRef.set(cell, next));\n});\n: expected [ …(2) ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "migrate-imports/fallbackModule",
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+
+### [F21] test/codemod-observable.spec.ts :: codemod over observable values > [OBV-123] an Option as the value keeps each call and has one report
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-observable.spec.ts' --testNamePattern 'codemod over observable values > \[OBV-123\] an Option as the value keeps each call and has one report'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over observable values > [OBV-123] an Option as the value keeps each call and has one report",
+  "status": "fail",
+  "duration": 89,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "import { Option, SubscriptionRef } from 'effect';\nimport { op } from '@better-effect/core';\nexport const program = op('program')(async ({ use }) => {\n  const cell = await use(SubscriptionRef.make(Option.some(1)));\n  await use(SubscriptionRef.set(cell, Option.none()));\n});\n: expected [ …(3) ] to strictly equal [ …(3) ]",
+      "topFrame": {
+        "file": "test/codemod-observable.spec.ts",
+        "line": 441,
+        "column": 30,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-observable.spec.ts",
+      "line": 441
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   "migrate-concurrency/manualObservable",
++   "migrate-imports/fallbackModule",
+    "migrate-option/fallbackRepresentation",
+    "migrate-option/fallbackRepresentation",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+439 |     async (_name, source, reports) => {
+440 |       const { residual, text } = await migrate(source);
+441 |       expect(residual, text).toStrictEqual(reports);
+    |                              ^
+442 |       expect(text).toContain(' = await use(SubscriptionRef.make');
+443 |       expect(text).not.toContain('tryPublish');
+```
+

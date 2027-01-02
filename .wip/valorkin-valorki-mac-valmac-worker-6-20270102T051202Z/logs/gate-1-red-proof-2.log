@@ -1,0 +1,4009 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2027-01-02T05:37:31.580Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-5811/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 3,
+    "failedFiles": 3,
+    "tests": 250,
+    "failedTests": 152,
+    "passedTests": 98,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2120,
+    "build": 57,
+    "tests": 2063
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+Truncated failures: showing full details for first 50 of 152 failures.
+For failures beyond 50, only minimal fields are shown in the failure list. Use the repro command to rerun a specific failure for full details.
+
+### Failure List
+
+- [F01] test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main
+  - type: AssertionError
+  - message: expected '904a95541c2fdbaaf0b071172a4a76538cf5a…' to be '740ee2c7f8db29869226ca1be51c06bb2534c…' // Object.is equality
+  - expected: 740ee2c7f8db29869226ca1be51c06bb2534c56c6b23ef6b7ec8c455fa0ce33b
+  - actual: 904a95541c2fdbaaf0b071172a4a76538cf5af94da9c7245d739fb852f7c9be4
+  - repro: pnpm exec rstest 'test/mapping-frozen.spec.ts' --testNamePattern 'mapping tables are deeply frozen > \[FM-08\] MAPPING_HASH is the hash of the entries on main'
+- [F02] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-01] a maker alone
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-01\] a maker alone'
+- [F03] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-02] a type argument types the holder
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-02\] a type argument types the holder'
+- [F04] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-03] a sequence keeps its parentheses
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-03\] a sequence keeps its parentheses'
+- [F05] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-04] a branch with no braces
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-04\] a branch with no braces'
+- [F06] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-05] a read inside the argument of a change
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-05\] a read inside the argument of a change'
+- [F07] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-06] getUnsafe and a comment in the call
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-06\] getUnsafe and a comment in the call'
+- [F08] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-07] names of the output that are taken
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-07\] names of the output that are taken'
+- [F09] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-08] the changes member of the value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-08\] the changes member of the value'
+- [F10] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-90] a callback with no parameter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-90\] a callback with no parameter'
+- [F11] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-78] a read inside the updater of a change
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-78\] a read inside the updater of a change'
+- [F12] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-89] an updater with no parameter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-89\] an updater with no parameter'
+- [F13] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-98] a number that is compared once and then set
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-98\] a number that is compared once and then set'
+- [F14] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-83] a comment in the maker
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-83\] a comment in the maker'
+- [F15] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-84] a type argument that starts with a bar
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-84\] a type argument that starts with a bar'
+- [F16] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-80] a comment in the type argument
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-80\] a comment in the type argument'
+- [F17] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-85] code with no semicolons before a bracket
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-85\] code with no semicolons before a bracket'
+- [F18] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-87] an optional chain on the module
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-87\] an optional chain on the module'
+- [F19] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-114] a line comment in a returned read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-114\] a line comment in a returned read'
+- [F20] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-115] a block comment with a line break in a returned read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-115\] a block comment with a line break in a returned read'
+- [F21] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-116] a line comment in a thrown read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-116\] a line comment in a thrown read'
+- [F22] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-117] a line comment in a returned subscriber
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-117\] a line comment in a returned subscriber'
+- [F23] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-118] a line comment in a read that a plain generator yields
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-118\] a line comment in a read that a plain generator yields'
+- [F24] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-119] a line comment in a read that does not start the returned value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-119\] a line comment in a read that does not start the returned value'
+- [F25] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-121] a method of the value in a test, and a second read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-121\] a method of the value in a test, and a second read'
+- [F26] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-61] a renamed import
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-61\] a renamed import'
+- [F27] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-62] a namespace import
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-62\] a namespace import'
+- [F28] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-63] a subpath namespace
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-63\] a subpath namespace'
+- [F29] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-64] a member of the subpath
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-64\] a member of the subpath'
+- [F30] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-65] a type-only import of topic
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-65\] a type-only import of topic'
+- [F31] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-67] an import of topic is used again
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-67\] an import of topic is used again'
+- [F32] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-66] an import from the sync package takes the name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-66\] an import from the sync package takes the name'
+- [F33] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-20] passed on
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-20\] passed on'
+- [F34] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-21] a second name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-21\] a second name'
+- [F35] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-22] exported later
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-22\] exported later'
+- [F36] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-23] typeof in a type
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-23\] typeof in a type'
+- [F37] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-24] exported
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-24\] exported'
+- [F38] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-25] a let
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-25\] a let'
+- [F39] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-26] undefined in the type argument
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-26\] undefined in the type argument'
+- [F40] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-27] an undefined value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-27\] an undefined value'
+- [F41] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-28] modify
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-28\] modify'
+- [F42] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-29] a change with no use
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-29\] a change with no use'
+- [F43] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-30] a result inside another expression
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-30\] a result inside another expression'
+- [F44] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-31] an argument that runs code after the old value is read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-31\] an argument that runs code after the old value is read'
+- [F45] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-32] another reader of the changes
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-32\] another reader of the changes'
+- [F46] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-33] a callback given by name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-33\] a callback given by name'
+- [F47] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-34] a callback whose op can fail
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-34\] a callback whose op can fail'
+- [F48] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-35] an imported value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-35\] an imported value'
+- [F49] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-71] a non-null mark
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-71\] a non-null mark'
+- [F50] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-72] a computed member
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-72\] a computed member'
+- [F51] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-73] a hidden Number
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-73\] a hidden Number'
+- [F52] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-74] a hidden import of topic
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-74\] a hidden import of topic'
+- [F53] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-75] no value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-75\] no value'
+- [F54] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-76] an assertion
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-76\] an assertion'
+- [F55] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-77] a union that one function changes and reads
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-77\] a union that one function changes and reads'
+- [F56] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-79] a read in the pattern that takes a result
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-79\] a read in the pattern that takes a result'
+- [F57] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-86] a const with its own type
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-86\] a const with its own type'
+- [F58] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-91] an updater given by name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-91\] an updater given by name'
+- [F59] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-92] an updater that is no arrow
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-92\] an updater that is no arrow'
+- [F60] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-93] a union that one function reads twice
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-93\] a union that one function reads twice'
+- [F61] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-94] a number that is compared and read again
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-94\] a number that is compared and read again'
+- [F62] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-95] a union that a function reads which is called at once
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-95\] a union that a function reads which is called at once'
+- [F63] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-96] a change that takes the value last
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-96\] a change that takes the value last'
+- [F64] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-97] a change in a pipe call
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-97\] a change in a pipe call'
+- [F65] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-109] a switch on a property and a second read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-109\] a switch on a property and a second read'
+- [F66] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-110] a negated test and a second read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-110\] a negated test and a second read'
+- [F67] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-120] a read that a tested call takes, and a second read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-120\] a read that a tested call takes, and a second read'
+- [F68] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-36] a value in a generator waits for the generator
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-36\] a value in a generator waits for the generator'
+- [F69] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-37] a file with no better-effect import
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-37\] a file with no better-effect import'
+- [F70] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-01] a maker alone
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-01\] a maker alone'
+- [F71] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-02] a type argument types the holder
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-02\] a type argument types the holder'
+- [F72] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-03] a sequence keeps its parentheses
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-03\] a sequence keeps its parentheses'
+- [F73] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-04] a branch with no braces
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-04\] a branch with no braces'
+- [F74] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-05] a read inside the argument of a change
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-05\] a read inside the argument of a change'
+- [F75] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-06] getUnsafe and a comment in the call
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-06\] getUnsafe and a comment in the call'
+- [F76] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-07] names of the output that are taken
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-07\] names of the output that are taken'
+- [F77] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-08] the changes member of the value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-08\] the changes member of the value'
+- [F78] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-90] a callback with no parameter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-90\] a callback with no parameter'
+- [F79] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-78] a read inside the updater of a change
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-78\] a read inside the updater of a change'
+- [F80] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-89] an updater with no parameter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-89\] an updater with no parameter'
+- [F81] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-98] a number that is compared once and then set
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-98\] a number that is compared once and then set'
+- [F82] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-83] a comment in the maker
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-83\] a comment in the maker'
+- [F83] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-84] a type argument that starts with a bar
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-84\] a type argument that starts with a bar'
+- [F84] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-80] a comment in the type argument
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-80\] a comment in the type argument'
+- [F85] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-85] code with no semicolons before a bracket
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-85\] code with no semicolons before a bracket'
+- [F86] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-87] an optional chain on the module
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-87\] an optional chain on the module'
+- [F87] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-114] a line comment in a returned read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-114\] a line comment in a returned read'
+- [F88] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-115] a block comment with a line break in a returned read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-115\] a block comment with a line break in a returned read'
+- [F89] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-116] a line comment in a thrown read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-116\] a line comment in a thrown read'
+- [F90] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-117] a line comment in a returned subscriber
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-117\] a line comment in a returned subscriber'
+- [F91] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-118] a line comment in a read that a plain generator yields
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-118\] a line comment in a read that a plain generator yields'
+- [F92] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-119] a line comment in a read that does not start the returned value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-119\] a line comment in a read that does not start the returned value'
+- [F93] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-121] a method of the value in a test, and a second read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-121\] a method of the value in a test, and a second read'
+- [F94] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-61] a renamed import
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-61\] a renamed import'
+- [F95] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-62] a namespace import
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-62\] a namespace import'
+- [F96] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-63] a subpath namespace
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-63\] a subpath namespace'
+- [F97] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-64] a member of the subpath
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-64\] a member of the subpath'
+- [F98] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-65] a type-only import of topic
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-65\] a type-only import of topic'
+- [F99] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-67] an import of topic is used again
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-67\] an import of topic is used again'
+- [F100] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-66] an import from the sync package takes the name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-66\] an import from the sync package takes the name'
+- [F101] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-20] passed on
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-20\] passed on'
+- [F102] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-21] a second name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-21\] a second name'
+- [F103] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-22] exported later
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-22\] exported later'
+- [F104] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-23] typeof in a type
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-23\] typeof in a type'
+- [F105] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-24] exported
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-24\] exported'
+- [F106] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-25] a let
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-25\] a let'
+- [F107] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-26] undefined in the type argument
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-26\] undefined in the type argument'
+- [F108] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-27] an undefined value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-27\] an undefined value'
+- [F109] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-28] modify
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-28\] modify'
+- [F110] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-29] a change with no use
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-29\] a change with no use'
+- [F111] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-30] a result inside another expression
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-30\] a result inside another expression'
+- [F112] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-31] an argument that runs code after the old value is read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-31\] an argument that runs code after the old value is read'
+- [F113] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-32] another reader of the changes
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-32\] another reader of the changes'
+- [F114] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-33] a callback given by name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-33\] a callback given by name'
+- [F115] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-34] a callback whose op can fail
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-34\] a callback whose op can fail'
+- [F116] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-35] an imported value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-35\] an imported value'
+- [F117] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-71] a non-null mark
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-71\] a non-null mark'
+- [F118] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-72] a computed member
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-72\] a computed member'
+- [F119] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-73] a hidden Number
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-73\] a hidden Number'
+- [F120] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-74] a hidden import of topic
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-74\] a hidden import of topic'
+- [F121] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-75] no value
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-75\] no value'
+- [F122] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-76] an assertion
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-76\] an assertion'
+- [F123] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-77] a union that one function changes and reads
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-77\] a union that one function changes and reads'
+- [F124] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-79] a read in the pattern that takes a result
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-79\] a read in the pattern that takes a result'
+- [F125] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-86] a const with its own type
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-86\] a const with its own type'
+- [F126] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-91] an updater given by name
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-91\] an updater given by name'
+- [F127] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-92] an updater that is no arrow
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-92\] an updater that is no arrow'
+- [F128] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-93] a union that one function reads twice
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-93\] a union that one function reads twice'
+- [F129] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-94] a number that is compared and read again
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-94\] a number that is compared and read again'
+- [F130] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-95] a union that a function reads which is called at once
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-95\] a union that a function reads which is called at once'
+- [F131] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-96] a change that takes the value last
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-96\] a change that takes the value last'
+- [F132] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-97] a change in a pipe call
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-97\] a change in a pipe call'
+- [F133] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-109] a switch on a property and a second read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-109\] a switch on a property and a second read'
+- [F134] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-110] a negated test and a second read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-110\] a negated test and a second read'
+- [F135] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-120] a read that a tested call takes, and a second read
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-120\] a read that a tested call takes, and a second read'
+- [F136] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-36] a value in a generator waits for the generator
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-36\] a value in a generator waits for the generator'
+- [F137] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (oxlint) > invalid > [OBV-37] a file with no better-effect import
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(oxlint\) > invalid > \[OBV-37\] a file with no better-effect import'
+- [F138] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency with types (eslint) > invalid > [OBV-99] a type parameter with no constraint
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency with types \(eslint\) > invalid > \[OBV-99\] a type parameter with no constraint'
+- [F139] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency with types (eslint) > invalid > [OBV-100] a type parameter whose constraint holds undefined
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency with types \(eslint\) > invalid > \[OBV-100\] a type parameter whose constraint holds undefined'
+- [F140] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency with types (eslint) > invalid > [OBV-111] a type parameter as the type argument
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency with types \(eslint\) > invalid > \[OBV-111\] a type parameter as the type argument'
+- [F141] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency with types (eslint) > invalid > [OBV-113] a union that holds a type parameter
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency with types \(eslint\) > invalid > \[OBV-113\] a union that holds a type parameter'
+- [F142] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency with types (eslint) > invalid > [OBV-112] a plain value in a file with types
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency with types \(eslint\) > invalid > \[OBV-112\] a plain value in a file with types'
+- [F143] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency with types (eslint) > invalid > [OBV-101] a type parameter that extends object
+  - type: AssertionError
+  - message: Should have 1 error but had 0: []\n\n0 !== 1\n
+  - expected: 1
+  - actual: 0
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency with types \(eslint\) > invalid > \[OBV-101\] a type parameter that extends object'
+- [F144] test/rules/migrate-concurrency-observable.spec.ts :: migrate-imports (eslint) > valid > [OBV-40] calls are left to their owner
+  - type: AssertionError
+  - message: Should have no errors but had 1: [\n {\n ruleId: 'rule-to-test/migrate-imports (eslint)',\n severity: 1,\n message: 'The effect module `SubscriptionRef` has no automatic path (open: Q-C... [truncated]
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-imports \(eslint\) > valid > \[OBV-40\] calls are left to their owner'
+- [F145] test/rules/migrate-concurrency-observable.spec.ts :: migrate-imports (eslint) > invalid > [OBV-42] a module alias keeps a report
+  - type: AssertionError
+  - message: messageId 'fallbackModule' does not match expected messageId 'fallbackMemberWithReplacement'.\n+ actual - expected\n\n+ 'fallbackModule'\n- 'fallbackMemberWithReplacement'\n ^\n
+  - expected: fallbackMemberWithReplacement
+  - actual: fallbackModule
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-imports \(eslint\) > invalid > \[OBV-42\] a module alias keeps a report'
+- [F146] test/rules/migrate-concurrency-observable.spec.ts :: migrate-imports (eslint) > invalid > [OBV-43] unused Stream and SubscriptionRef imports are removed together
+  - type: AssertionError
+  - message: messageId 'fallbackModule' does not match expected messageId 'autoRemoveSpecifier'.\n+ actual - expected\n\n+ 'fallbackModule'\n- 'autoRemoveSpecifier'\n
+  - expected: autoRemoveSpecifier
+  - actual: fallbackModule
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-imports \(eslint\) > invalid > \[OBV-43\] unused Stream and SubscriptionRef imports are removed together'
+- [F147] test/rules/migrate-concurrency-observable.spec.ts :: migrate-imports (eslint) > invalid > [OBV-82] a function of the module as a value keeps a report
+  - type: AssertionError
+  - message: messageId 'fallbackModule' does not match expected messageId 'fallbackMember'.\n+ actual - expected\n\n+ 'fallbackModule'\n- 'fallbackMember'\n ^\n
+  - expected: fallbackMember
+  - actual: fallbackModule
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-imports \(eslint\) > invalid > \[OBV-82\] a function of the module as a value keeps a report'
+- [F148] test/rules/migrate-concurrency-observable.spec.ts :: migrate-imports (oxlint) > valid > [OBV-40] calls are left to their owner
+  - type: AssertionError
+  - message: Should have no errors but had 1: [\n {\n ruleId: 'rule-to-test/migrate-imports (oxlint)',\n message: 'The effect module `SubscriptionRef` has no automatic path (open: Q-C12-01: ship `@b... [truncated]
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-imports \(oxlint\) > valid > \[OBV-40\] calls are left to their owner'
+- [F149] test/rules/migrate-concurrency-observable.spec.ts :: migrate-imports (oxlint) > invalid > [OBV-42] a module alias keeps a report
+  - type: AssertionError
+  - message: messageId 'fallbackModule' does not match expected messageId 'fallbackMemberWithReplacement'\n+ actual - expected\n\n+ 'fallbackModule'\n- 'fallbackMemberWithReplacement'\n ^\n
+  - expected: fallbackMemberWithReplacement
+  - actual: fallbackModule
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-imports \(oxlint\) > invalid > \[OBV-42\] a module alias keeps a report'
+- [F150] test/rules/migrate-concurrency-observable.spec.ts :: migrate-imports (oxlint) > invalid > [OBV-43] unused Stream and SubscriptionRef imports are removed together
+  - type: AssertionError
+  - message: messageId 'fallbackModule' does not match expected messageId 'autoRemoveSpecifier'\n+ actual - expected\n\n+ 'fallbackModule'\n- 'autoRemoveSpecifier'\n
+  - expected: autoRemoveSpecifier
+  - actual: fallbackModule
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-imports \(oxlint\) > invalid > \[OBV-43\] unused Stream and SubscriptionRef imports are removed together'
+- [F151] test/rules/migrate-concurrency-observable.spec.ts :: migrate-imports (oxlint) > invalid > [OBV-82] a function of the module as a value keeps a report
+  - type: AssertionError
+  - message: messageId 'fallbackModule' does not match expected messageId 'fallbackMember'\n+ actual - expected\n\n+ 'fallbackModule'\n- 'fallbackMember'\n ^\n
+  - expected: fallbackMember
+  - actual: fallbackModule
+  - repro: pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-imports \(oxlint\) > invalid > \[OBV-82\] a function of the module as a value keeps a report'
+- [F152] test/site-keys.spec.ts :: MESSAGE_KEYS (T-1272) > [MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)
+  - type: AssertionError
+  - message: expected [ [ …(2) ], [ …(2) ], [ …(2) ], …(56) ] to strictly equal [ [ …(2) ], [ …(2) ], [ …(2) ], …(57) ]
+  - expected: Array [\n Array [\n "migrate-cache/autoBatch",\n "RequestResolver.makeBatched",\n ],\n Array [\n "migrate-cache/autoBatchCall",\n "Effect.request",\n ],\n Array [\n "migrate-cache/autoC... [truncated]
+  - actual: Array [\n Array [\n "migrate-cache/autoBatch",\n "RequestResolver.makeBatched",\n ],\n Array [\n "migrate-cache/autoBatchCall",\n "Effect.request",\n ],\n Array [\n "migrate-cache/autoC... [truncated]
+  - repro: pnpm exec rstest 'test/site-keys.spec.ts' --testNamePattern 'MESSAGE_KEYS \(T-1272\) > \[MS-05\] MESSAGE_KEYS keeps its entries and is frozen \(valid\)'
+
+### Failure Details (first 50)
+
+### [F01] test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main
+
+repro:
+
+```bash
+pnpm exec rstest 'test/mapping-frozen.spec.ts' --testNamePattern 'mapping tables are deeply frozen > \[FM-08\] MAPPING_HASH is the hash of the entries on main'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/mapping-frozen.spec.ts",
+  "project": "rstest",
+  "fullName": "mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected '904a95541c2fdbaaf0b071172a4a76538cf5a…' to be '740ee2c7f8db29869226ca1be51c06bb2534c…' // Object.is equality",
+      "topFrame": {
+        "file": "test/mapping-frozen.spec.ts",
+        "line": 55,
+        "column": 26,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/mapping-frozen.spec.ts",
+      "line": 55
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 740ee2c7f8db29869226ca1be51c06bb2534c56c6b23ef6b7ec8c455fa0ce33b
++ 904a95541c2fdbaaf0b071172a4a76538cf5af94da9c7245d739fb852f7c9be4
+```
+
+codeFrame (error 1):
+
+```text
+53 | 
+54 |   it('[FM-08] MAPPING_HASH is the hash of the entries on main', () => {
+55 |     expect(MAPPING_HASH).toBe(MAPPING_HASH_ON_MAIN);
+   |                          ^
+56 |   });
+57 | });
+```
+
+### [F02] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-01] a maker alone
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-01\] a maker alone'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-01] a maker alone",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F03] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-02] a type argument types the holder
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-02\] a type argument types the holder'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-02] a type argument types the holder",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F04] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-03] a sequence keeps its parentheses
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-03\] a sequence keeps its parentheses'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-03] a sequence keeps its parentheses",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F05] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-04] a branch with no braces
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-04\] a branch with no braces'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-04] a branch with no braces",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F06] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-05] a read inside the argument of a change
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-05\] a read inside the argument of a change'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-05] a read inside the argument of a change",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F07] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-06] getUnsafe and a comment in the call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-06\] getUnsafe and a comment in the call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-06] getUnsafe and a comment in the call",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F08] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-07] names of the output that are taken
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-07\] names of the output that are taken'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-07] names of the output that are taken",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F09] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-08] the changes member of the value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-08\] the changes member of the value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-08] the changes member of the value",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F10] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-90] a callback with no parameter
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-90\] a callback with no parameter'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-90] a callback with no parameter",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F11] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-78] a read inside the updater of a change
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-78\] a read inside the updater of a change'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-78] a read inside the updater of a change",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F12] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-89] an updater with no parameter
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-89\] an updater with no parameter'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-89] an updater with no parameter",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F13] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-98] a number that is compared once and then set
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-98\] a number that is compared once and then set'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-98] a number that is compared once and then set",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F14] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-83] a comment in the maker
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-83\] a comment in the maker'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-83] a comment in the maker",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F15] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-84] a type argument that starts with a bar
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-84\] a type argument that starts with a bar'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-84] a type argument that starts with a bar",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F16] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-80] a comment in the type argument
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-80\] a comment in the type argument'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-80] a comment in the type argument",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F17] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-85] code with no semicolons before a bracket
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-85\] code with no semicolons before a bracket'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-85] code with no semicolons before a bracket",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F18] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-87] an optional chain on the module
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-87\] an optional chain on the module'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-87] an optional chain on the module",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F19] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-114] a line comment in a returned read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-114\] a line comment in a returned read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-114] a line comment in a returned read",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F20] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-115] a block comment with a line break in a returned read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-115\] a block comment with a line break in a returned read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-115] a block comment with a line break in a returned read",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F21] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-116] a line comment in a thrown read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-116\] a line comment in a thrown read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-116] a line comment in a thrown read",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F22] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-117] a line comment in a returned subscriber
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-117\] a line comment in a returned subscriber'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-117] a line comment in a returned subscriber",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F23] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-118] a line comment in a read that a plain generator yields
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-118\] a line comment in a read that a plain generator yields'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-118] a line comment in a read that a plain generator yields",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F24] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-119] a line comment in a read that does not start the returned value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-119\] a line comment in a read that does not start the returned value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-119] a line comment in a read that does not start the returned value",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F25] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-121] a method of the value in a test, and a second read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-121\] a method of the value in a test, and a second read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-121] a method of the value in a test, and a second read",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F26] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-61] a renamed import
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-61\] a renamed import'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-61] a renamed import",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F27] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-62] a namespace import
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-62\] a namespace import'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-62] a namespace import",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F28] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-63] a subpath namespace
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-63\] a subpath namespace'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-63] a subpath namespace",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F29] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-64] a member of the subpath
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-64\] a member of the subpath'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-64] a member of the subpath",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F30] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-65] a type-only import of topic
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-65\] a type-only import of topic'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-65] a type-only import of topic",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F31] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-67] an import of topic is used again
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-67\] an import of topic is used again'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-67] an import of topic is used again",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F32] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-66] an import from the sync package takes the name
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-66\] an import from the sync package takes the name'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-66] an import from the sync package takes the name",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F33] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-20] passed on
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-20\] passed on'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-20] passed on",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F34] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-21] a second name
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-21\] a second name'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-21] a second name",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F35] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-22] exported later
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-22\] exported later'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-22] exported later",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F36] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-23] typeof in a type
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-23\] typeof in a type'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-23] typeof in a type",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F37] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-24] exported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-24\] exported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-24] exported",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F38] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-25] a let
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-25\] a let'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-25] a let",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F39] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-26] undefined in the type argument
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-26\] undefined in the type argument'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-26] undefined in the type argument",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F40] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-27] an undefined value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-27\] an undefined value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-27] an undefined value",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F41] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-28] modify
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-28\] modify'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-28] modify",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F42] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-29] a change with no use
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-29\] a change with no use'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-29] a change with no use",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F43] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-30] a result inside another expression
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-30\] a result inside another expression'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-30] a result inside another expression",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F44] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-31] an argument that runs code after the old value is read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-31\] an argument that runs code after the old value is read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-31] an argument that runs code after the old value is read",
+  "status": "fail",
+  "duration": 6,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F45] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-32] another reader of the changes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-32\] another reader of the changes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-32] another reader of the changes",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F46] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-33] a callback given by name
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-33\] a callback given by name'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-33] a callback given by name",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F47] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-34] a callback whose op can fail
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-34\] a callback whose op can fail'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-34] a callback whose op can fail",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F48] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-35] an imported value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-35\] an imported value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-35] an imported value",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F49] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-71] a non-null mark
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-71\] a non-null mark'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-71] a non-null mark",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F50] test/rules/migrate-concurrency-observable.spec.ts :: migrate-concurrency (eslint) > invalid > [OBV-72] a computed member
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-concurrency-observable.spec.ts' --testNamePattern 'migrate-concurrency \(eslint\) > invalid > \[OBV-72\] a computed member'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-concurrency-observable.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-concurrency (eslint) > invalid > [OBV-72] a computed member",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+

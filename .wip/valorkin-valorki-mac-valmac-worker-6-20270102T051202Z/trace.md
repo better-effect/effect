@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-6 model=grok-4.7 run=valorkin/valorki-mac/valmac-worker-6@20270102T051202Z outcome=handed-off off-path=0 tokens=7222272 tokens-in=333348 tokens-cached=6775808 tokens-out=113116 cost=4.7333 price=2026-12-24 usage=reported issue=5811 stage=red round=1 harness=grok stage-since=2027-01-02T05:09:46Z claimed=2027-01-02T05:12:13Z ended=2027-01-02T05:38:51Z agent-s=1212 gates-s=139 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/commands/commit-messages.md responsibilities/red/open-the-draft-pr.md responsibilities/red/hand-off-failing-tests.md common-knowledge/tracker/pr-body-lines.md repository/knowledge/tracker.md
+steps: claim-an-item:23,in-red:1575
+self-check: clean
+summary: RED specs fail on today's code. Rule cases expect one report and get 0, except OBV-40, 42, 43 and 82, which get fallbackModule. Codemod residuals are non-empty or lack manualObservable. FM-08, MS-05 and the site-key guard fail on today's catalogue. The FORMS lint finding is repaired. No backbone.

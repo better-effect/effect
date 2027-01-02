@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20270102T051202Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED specs fail on today's code. Rule cases expect one report and get 0, except OBV-40, 42, 43 and 82, which get fallbackModule. Codemod residuals are non-empty or lack manualObservable. FM-08, MS-05 and the site-key guard fail on today's catalogue. The FORMS lint finding is repaired. No backbone.",
+  "verification": "Logs r1-1..r1-7 and r1-8-1..r1-8-7. r1-1, r1-3, r1-5 exit 0. r1-4: local/no-loop-only-expect\nat codemod-observable.spec.ts:338. r1-7 exits 1, one finding of that rule.\nexpect(parts).not.toHaveLength(0) is before the FORMS loop. It still fails on residual [].\nr1-8-1: 232 tests, 150 failed, 82 passed. AssertionError: expected 1 error, had 0.\nRewrites, refusals, typed OBV-99, 100, 101, 111-113. Main reports none of those messages.\nOBV-40 had 1 fallbackModule, expected 0. OBV-42, 43, 82: fallbackModule, not the planned messageId.\nOBV-42 wants fallbackMemberWithReplacement, OBV-43 autoRemoveSpecifier, OBV-82 fallbackMember.\nBoth hosts. No failed title has [regression]. Passed, tagged: OBV-10, 11, 12, 41, 44, 45, 68-70.\nr1-8-2: 21 failed, AssertionError, source still SubscriptionRef. Residuals are not empty.\nOBV-50: [fallbackModule]. OBV-51 and 60 add fallbackRunSync. OBV-57 and 108 add another.\nOBV-52 adds fallbackModule and fallbackRunSync. OBV-122, 53, 102: two fallbackModule. OBV-103: one.\nKEPT 54-56, 58, 59, 88, 104-107: want [fallbackModule, manualObservable], got two fallbackModule.\nOBV-123: want manualObservable then fallbackRepresentation twice; got fallbackModule first.\nFM-08: want 740ee2c7… got 904a9554…. MS-05: want 57 keys, got 56. Guard got autoObservable.\nPassed before: FM-08, MS-05, the guard. hostile-variants 686 passed. mapping-table 2 passed.\nAC1: {current} plus topic replay 1; rewrites fail today. AC2: OBV-52 fails before its print.\nAC3: one report, code stays; refusals had 0; KEPT lacks manualObservable. AC4: tagged cases passed.\nAC5: full check is later. AC2 print is [[0,1,2],[1,2],\"aborted\",\"aborted\"].",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "827afcf120c0d95b7da417271ebabb01e0e401e3",
+    "message": "test(lint): observable red"
+  },
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "open-pr",
+      "draft": true,
+      "bodyFile": "bodies/pr.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/responsibilities/red/open-the-draft-pr.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}
