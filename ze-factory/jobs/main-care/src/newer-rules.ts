@@ -209,8 +209,7 @@ function announce(
 }
 export function sayNewerRules(
   ports: JobPassPorts,
-  pass: JobPass,
-  seen: SeenRuns,
+  { pass, seen }: { readonly pass: JobPass; readonly seen: SeenRuns },
 ): Op<readonly string[], JobFault> {
   return op<{ errors: JobFault }>('main-care-lint')(async (ctx) => {
     if (!pass.mayGoOn()) return [];
