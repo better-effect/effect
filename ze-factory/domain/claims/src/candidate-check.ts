@@ -2,7 +2,6 @@ import { staysParked } from './parking.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
-  WAIT_LABEL,
   AUTHOR_STATES,
   OWN_HINT,
   REVIEW_STATES,
@@ -10,6 +9,7 @@ import {
   isModelDecision,
 } from '@better-effect/tools-pick';
 import type { Details, Pick } from '@better-effect/tools-pick';
+import { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
 import {
   eligibilityView,
   hasNoChecks,
@@ -30,7 +30,6 @@ import type {
 import { mayWork } from '@better-effect/zf-eligibility';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
 import {
-  STAGE_PREFIX,
   holderOf,
   itemMarkersOf,
   liveUntilOf,

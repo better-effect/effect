@@ -1,7 +1,7 @@
+import { WAIT_LABEL } from '@better-effect/tools-pick/model';
 import { ENVIRONMENT_PREFIX } from '@better-effect/zf-model';
 import type { ResultFile } from '@better-effect/zf-model';
 import type { ResultProblem } from './result.ts';
-import { WAIT_LABEL } from './route.ts';
 
 export function blockedProblems(result: ResultFile): readonly ResultProblem[] {
   if (result.outcome !== 'blocked') return [];

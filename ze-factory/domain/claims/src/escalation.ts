@@ -1,11 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { REVIEW_STATES } from '@better-effect/tools-pick';
+import { WAIT_LABEL } from '@better-effect/tools-pick/model';
 import type { ItemMarker, ParsedMarker, TraceMarker } from '@better-effect/zf-process-rules';
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import { tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import {
+  DAY_MS,
   NO_LIMIT,
   isUnsent,
   postedSince,
@@ -18,11 +20,10 @@ import { freshComments } from '@better-effect/zf-ports';
 
 export const ESCALATION_HEAD = 'NEEDS-HUMAN escalation';
 export const CONFLICT_HEAD = 'NEEDS-HUMAN stage-conflict';
-export const ESCALATION_LABEL = 'wait:owner';
+export const ESCALATION_LABEL = WAIT_LABEL;
 export const ESCALATION_NOTE = `Remove the label ${ESCALATION_LABEL} when the item may run again.`;
 export const ESCALATION_KEY = 'item-escalation';
 export const ROUNDS_KEY = 'review-rounds';
-export const DAY_MS = 86_400_000;
 const CAUSE_LINES = 10;
 
 export interface EscalationRule {

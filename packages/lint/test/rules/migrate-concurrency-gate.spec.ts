@@ -654,6 +654,15 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
+const KIT_IMPORTED = [LATCH, "import { gate } from '@better-effect/kit/sync';", MADE].join('\n');
+const ALIAS_IMPORTED = [
+  LATCH,
+  "import { gate as gateOp2 } from '@better-effect/sync';",
+  MADE,
+  'const h = Latch.makeUnsafe();',
+  'gate(); gateOp();',
+].join('\n');
+
 runRuleCases(
   'migrate-imports',
   migrateImportsRule,
@@ -676,6 +685,15 @@ runRuleCases(
         name: '[LTG-139] [regression] free gate calls with no imports get no diagnostic',
         code: 'gate(); gateOp();',
       },
+      {
+        name: '[LTG-5886-1] [regression] a file with the kit import gets no second import',
+        code: KIT_IMPORTED,
+        options: [{ importStyle: 'kit' }],
+      },
+      {
+        name: '[LTG-5886-2] [regression] a file with the package alias gets no second import',
+        code: ALIAS_IMPORTED,
+      },
     ],
     invalid: [
       {
@@ -683,19 +701,13 @@ runRuleCases(
         code: [LATCH, MADE].join('\n'),
         options: [{ importStyle: 'kit' }],
         errors: [report('autoAddImport')],
-        output: [LATCH, "import { gate } from '@better-effect/kit/sync';", MADE].join('\n'),
+        output: KIT_IMPORTED,
       },
       {
         name: '[LTG-136] two makers and two free names add one package alias',
         code: [LATCH, MADE, 'const h = Latch.makeUnsafe();', 'gate(); gateOp();'].join('\n'),
         errors: [report('autoAddImport')],
-        output: [
-          LATCH,
-          "import { gate as gateOp2 } from '@better-effect/sync';",
-          MADE,
-          'const h = Latch.makeUnsafe();',
-          'gate(); gateOp();',
-        ].join('\n'),
+        output: ALIAS_IMPORTED,
       },
     ],
   },
