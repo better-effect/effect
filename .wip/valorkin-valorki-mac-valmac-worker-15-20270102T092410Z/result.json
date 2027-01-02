@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20270102T092410Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "answer-review-findings",
+  "summary": "Unit tests failed in CI on facc561 with one case, [ZFPROC-02] (exit 130, expected 2), in a spec that the PR does not change. Asks for the one rerun of the failed jobs of run 53272869915. No file changed and nothing pushed.",
+  "verification": "Read inputs/failed-logs/53272869915.log: zf-cli:test has 1 failed and 1550 passed, the failure is [ZFPROC-02] at process-boundaries.spec.ts:59. Read that spec and inputs/branch.md: the spec is not a changed file of the PR. inputs/markers.txt shows one failed-check marker and no earlier rerun note. No test was run in this round, and the failure was not reproduced.",
+  "effects": [
+    {
+      "kind": "rerun-failed-jobs",
+      "run": 53272869915
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/rerun.md"
+    }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md"],
+    "offPath": []
+  }
+}
