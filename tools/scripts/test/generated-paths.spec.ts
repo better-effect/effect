@@ -49,6 +49,7 @@ const REAL_PATTERNS: readonly string[] = [
   '/packages/*/tsconfig.lib.json',
   'packages/*/docs/*.md',
   'docs/agent-guide/llms-migration.txt',
+  'tools/gates/effect-deny.mjs',
   'docs/site/nav/*.json',
 ];
 const SAMPLE_PATHS: readonly string[] = [
@@ -62,6 +63,7 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/core/tsconfig.lib.json',
   'packages/cache/docs/memo.md',
   'docs/agent-guide/llms-migration.txt',
+  'tools/gates/effect-deny.mjs',
   'docs/site/nav/guide.json',
 ];
 const temporary: string[] = [];
