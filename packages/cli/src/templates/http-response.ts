@@ -1,4 +1,5 @@
 import type { Template } from '../generate.ts';
+import type { ImportStyle } from '../types.ts';
 import { importLines } from './imports.ts';
 
 function moduleBody(): string {
@@ -208,12 +209,12 @@ export function isStatusFailure(thrown: unknown): thrown is HTTPUnavailable | HT
 `;
 }
 
+function httpResponseText(importStyle: ImportStyle): string {
+  const lines = importLines(importStyle, [{ from: 'core', values: ['NamedError'] }]);
+  return [...lines, '', moduleBody()].join('\n');
+}
+
 export const httpResponseTemplate: Template = Object.freeze<Template>({
   path: 'src/http-response.ts',
-  text: ({ importStyle }) =>
-    [
-      ...importLines(importStyle, [{ from: 'core', values: ['NamedError'] }]),
-      '',
-      moduleBody(),
-    ].join('\n'),
+  text: ({ importStyle }) => httpResponseText(importStyle),
 });
