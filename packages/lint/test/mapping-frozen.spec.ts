@@ -5,7 +5,7 @@ import { MODULE_FATES_TABLE } from '../src/mapping/module-fates.ts';
 import { SEED_ENTRIES } from '../src/mapping/seed.ts';
 import { MESSAGE_KEYS } from '../src/mapping/site-keys.ts';
 
-const MAPPING_HASH_ON_MAIN = '740ee2c7f8db29869226ca1be51c06bb2534c56c6b23ef6b7ec8c455fa0ce33b';
+const MAPPING_HASH_ON_MAIN = '659343d967b48d4afc401645e5a6296474515c3223edd8310cba070381462728';
 
 function nestedObjects(value: unknown): readonly object[] {
   if (typeof value !== 'object' || value === null) return [];
