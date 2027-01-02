@@ -13,6 +13,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { isReportedPipe } from '../migrate-pipe.ts';
+import { isLayerListProvide } from '../migrate-run/layer-list.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
 import type { GuideAnchor, MappingEntry } from '../../mapping/entry-types.ts';
 import {
@@ -514,6 +515,8 @@ function scanManualReference(
     findings.push(...telemetryModuleFindings(identifier, bindings));
     return;
   }
+  const call = makerCallOf(use.node);
+  if (call !== undefined && isLayerListProvide(context, call, bindings)) return;
   const entry = lookup(use.module, use.member);
   if (isLeftToOwner(context, entry, use.node, bindings)) return;
   const fate = fateOf(use.module);

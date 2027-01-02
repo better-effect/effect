@@ -1,11 +1,21 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { holdLifted, holdPolicyOf, isoOf, startedHold } from '@better-effect/zf-model';
+import {
+  CODE_HARNESS,
+  CODE_MODEL,
+  isCodeHarness,
+  holdLifted,
+  holdPolicyOf,
+  isoOf,
+  sameHold,
+  startedHold,
+} from '@better-effect/zf-model';
 import type {
   DirectorState,
   HoldKey,
   HoldRecord,
   RunnerHoldCause,
+  SlotRecord,
   StateError,
 } from '@better-effect/zf-model';
 import { holdsOf, updateHolds } from '@better-effect/zf-state';
@@ -14,6 +24,60 @@ import { countersCleared, failedRunsPassed } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
 import { heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext } from './loop-context.ts';
+import { jobsOfPlan } from './pool-plan.ts';
+
+function resumedSlot(context: LoopContext, slot: SlotRecord): SlotRecord {
+  if (
+    slot.role === 'worker' ||
+    slot.phase !== 'free' ||
+    (slot.run !== null && slot.run.state !== 'job') ||
+    isCodeHarness(slot.harness)
+  )
+    return slot;
+  const { plan } = context;
+  if (!jobsOfPlan(plan).includes(slot.role)) return slot;
+  const job = plan.answer.jobs.find((line) => line.job === slot.role);
+  if (job === undefined || !isCodeHarness(job.harness)) return slot;
+  return {
+    ...slot,
+    harness: CODE_HARNESS,
+    vendor: CODE_HARNESS,
+    model: CODE_MODEL,
+    terminal: null,
+    session: { state: 'cleared', startedIn: null, lastTryAt: null, clearedAt: null },
+  };
+}
+
+export interface Resumption {
+  readonly resume: (slot: SlotRecord) => SlotRecord;
+  readonly told: () => void;
+}
+
+export function resumption(context: LoopContext): Resumption {
+  const left: { readonly slot: string; readonly terminal: string }[] = [];
+  return {
+    resume: (slot) => {
+      const next = resumedSlot(context, slot);
+      if (next !== slot && slot.terminal !== null) {
+        left.push({ slot: slot.slot, terminal: slot.terminal.name });
+      }
+      return next;
+    },
+    told: () => {
+      for (const { slot, terminal } of left) {
+        context.deps.log.event({ slot, event: 'terminal-left', detail: { terminal } });
+      }
+    },
+  };
+}
+
+export function holdStands(holds: readonly HoldRecord[], record: HoldRecord): boolean {
+  return holds.some((each) => sameHold(each, record) && each.since === record.since);
+}
+
+export function scopeHolds(state: DirectorState, record: HoldRecord): readonly HoldRecord[] {
+  return holdsOf(state).filter((each) => each.scope === record.scope);
+}
 
 export function withStarts(
   state: DirectorState,

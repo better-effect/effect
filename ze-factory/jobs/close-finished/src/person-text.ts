@@ -14,12 +14,14 @@ const JOB_FORMS: readonly Readonly<RegExp>[] = Object.freeze([
   /^Happened: .+\n(?:Head: [0-9a-f]{40}\nCheck:(?: \S+)?|Commit: [0-9a-f]{40}\nLine \d+ of .+)$/u,
 ]);
 const SENTENCES: Readonly<RegExp> = Object.freeze(
-  /\n\s*\n|\n(?=\s*(?:[-*|#>]|\d+[.)]\s))|(?<=[.!?;])\s/u,
+  /\n\s*\n|\n(?=\s*(?:[|>]|(?:[-*]|#{1,6}|\d+[.)])\s))|(?<=[.!?])(?<!\b(?:[eE]\.g|[iI]\.e|etc|cf|vs|incl|approx|[nN]o|Mrs?|Ms|Dr|\p{Lu})\.)\s(?!\s*\p{Ll})/u,
 );
+const ANSWER_MAX = 2000;
+const LIST_SIGN: Readonly<RegExp> = Object.freeze(/^\s*(?:(?:[-*+]|\d+[.)])\s+)?/u);
 const REASONS: Readonly<RegExp> = Object.freeze(/\bnot (?:planned|needed)\b/iu);
 const OPEN: Readonly<RegExp> = Object.freeze(/\bopen\b/iu);
 const KEEP: Readonly<RegExp> = Object.freeze(
-  /\b(?:keep|kept|leav(?:e|es|ing)|left|stay\w*|remain\w*|hold)\b/iu,
+  /\b(?:keeps?|kept|leav(?:e|es|ing)|left|stay\w*|remain\w*|holds?)\b/iu,
 );
 const CLOSE: Readonly<RegExp> = Object.freeze(/\bclos(?:e|es|ed|ing|ure)\b/iu);
 const NOT_NOW: Readonly<RegExp> = Object.freeze(
@@ -70,33 +72,31 @@ function unmarked(text: string): string {
   return text
     .replaceAll(/<br\s*\/?>/giu, ' ')
     .replaceAll(/^ *(?:> *)+/gmu, '')
+    .replaceAll(/&(?:nbsp|#0*160|#x0*a0);/giu, ' ')
     .replaceAll(/&(?:#(?:x[\da-f]+|\d+)|[a-z]+);/giu, '')
     .replaceAll(/<[^<>\n]*>|[*_~\p{Cf}]/gu, '')
     .replaceAll(/:\s*\n\s*/gu, ': ');
 }
 
+function answersOf(plain: string): string[] {
+  const asked = plain.replaceAll('?', '?\n');
+  return [...asked.matchAll(/[^\n]+/gu)].flatMap(({ 0: line, index }) => {
+    if (!CLOSE.test(line) || /[.!]\s*$/u.test(line)) return [];
+    const rest = asked
+      .slice(index + line.length, index + line.length + ANSWER_MAX)
+      .replace(LIST_SIGN, '');
+    const end = rest.search(SENTENCES);
+    return [`${line.trim()} ${(end === -1 ? rest : rest.slice(0, end)).trim()}`];
+  });
+}
+
 function sentencesOf(text: string): string[] {
-  const parts: string[] = [];
-  for (const raw of readings(text)) {
-    const plain = unmarked(raw).replaceAll(/\b(?:i\.e|e\.g|Mr|[A-Z])\.(?=\s)/gu, (word) =>
-      word.slice(0, -1),
-    );
-    for (const form of [raw, plain]) {
-      for (const said of form.split(SENTENCES)) parts.push(said.replace(REASONS, ''));
-    }
-    const lines = plain
-      .replaceAll('?', '?\n')
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
-    for (const [index, line] of lines.entries()) {
-      if (CLOSE.test(line) && !/[.!;]$/u.test(line)) {
-        const answer = lines[index + 1] ?? '';
-        parts.push(`${line} ${answer}`.replace(REASONS, ''));
-      }
-    }
-  }
-  return parts;
+  return readings(text)
+    .flatMap((raw) => {
+      const plain = unmarked(raw);
+      return [...raw.split(SENTENCES), ...plain.split(SENTENCES), ...answersOf(plain)];
+    })
+    .map((said) => said.replace(REASONS, ''));
 }
 
 const keepsOpen = (said: string): boolean => OPEN.test(said) && KEEP.test(said);

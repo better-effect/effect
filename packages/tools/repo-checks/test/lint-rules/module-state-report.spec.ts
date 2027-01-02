@@ -10,7 +10,7 @@ const WORKSPACE = path.resolve(import.meta.dirname, '../../../../..');
 const SCRIPT = path.join(WORKSPACE, 'packages/tools/lint-rules/src/module-state-report.ts');
 const FIXTURES = path.join(WORKSPACE, 'tools/fixtures/module-state');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const GLOB = 'packages/*/src/**/*.ts';
+const GLOB = '{packages/*,packages/tools/*,ze-factory/*/*}/src/**/*.ts';
 const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts'];
 const ALPHA = 'packages/alpha/src/state.ts';
 const BETA = 'packages/beta/src/tables.ts';
@@ -29,6 +29,8 @@ const LITERAL_BASE =
 const FIRST = 'packages/alpha/src/one.ts';
 const SECOND = 'packages/beta/src/two.ts';
 const SPEC = 'packages/alpha/src/one.spec.ts';
+const TOOL = 'packages/tools/mu/src/mu.ts';
+const ZE_TOOL = 'ze-factory/support/nu/src/nu.ts';
 const EXPECTED: readonly string[] = [
   `${ALPHA}:1:5 moduleLet`,
   `${ALPHA}:2:25 unfrozenLiteral`,
@@ -150,10 +152,52 @@ describe('module-state-report', () => {
       cache: false,
       dependsOn: ['^build'],
       options: {
-        command:
-          "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
+        command: `node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --glob '${GLOB}' --ignore 'packages/*/src/**/test/**'`,
       },
     });
+  });
+
+  it('[MR-5750-1] --fix with a tool package file fixes that file only and ends with 0 @upstream:packages/tools/lint-rules/src/module-state-report.ts:163', () => {
+    const source = "export const NAMES = ['a'];\n";
+    for (const file of [TOOL, ZE_TOOL]) {
+      const files = { [FIRST]: source, [file]: source };
+      const root = temporaryTree(files);
+      const result = runScript(['--root', root, '--fix', file], WORKSPACE);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(linesOf(result.stdout)).toStrictEqual([`fixed: ${file}`, 'total: 0']);
+      expect(bytesOf(root, files)).toStrictEqual({
+        [FIRST]: source,
+        [file]: "export const NAMES = Object.freeze(['a']);\n",
+      });
+    }
+  });
+
+  it('[MR-5750-2] the report without a file reads the folders of the rule and no folder beside them @upstream:packages/tools/lint-rules/src/module-state-report.ts:209', () => {
+    const source = "export const NAMES = ['a'];\n";
+    const files = {
+      [FIRST]: source,
+      [TOOL]: source,
+      [ZE_TOOL]: source,
+      'packages/tools/mu/src/mu.spec.ts': source,
+      'packages/tools/mu/test/near.ts': source,
+      'packages/tools/group/mu/src/near.ts': source,
+      'ze-factory/nu/src/near.ts': source,
+      'tools/near.ts': source,
+    };
+    const root = temporaryTree(files);
+    const result = report(root);
+    expect(result.status, result.stderr).toBe(0);
+    expect(linesOf(result.stdout)).toStrictEqual([
+      `${FIRST}:1:22 unfrozenLiteral ${LITERAL_MESSAGE}`,
+      `${TOOL}:1:22 unfrozenLiteral ${LITERAL_MESSAGE}`,
+      `${ZE_TOOL}:1:22 unfrozenLiteral ${LITERAL_MESSAGE}`,
+      'alpha: 1',
+      'support: 1',
+      'tools: 1',
+      'total: 3',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual(files);
   });
 
   it('[MR-06] [regression] the report is not a check script and no root config file names the rule', () => {

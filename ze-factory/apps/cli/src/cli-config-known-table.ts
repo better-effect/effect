@@ -1,7 +1,14 @@
 import type { DirectorConfig } from '@better-effect/zf-model';
 import { JOBS } from '@better-effect/zf-registry';
 import type { KnownKeys } from './cli-config-known-keys.ts';
-import { QUEUE_AGE, QUEUE_LIMITS, ROOT_SECTIONS, STALL, UNBLOCK } from './cli-config-sections.ts';
+import {
+  CPU_TARGET,
+  ROOT_SECTIONS,
+  SHORT_BY_CORES,
+  STALL,
+  STARTS,
+  UNBLOCK,
+} from './cli-config-sections.ts';
 
 type KnownKeyEntry =
   | 'own-reader'
@@ -109,46 +116,9 @@ export function knownKeys(): KeyTable {
     jobOptions: 'own-reader',
     selfPaths: 'value',
     harnesses: 'value',
-    heavyQueue: {
-      keys: {
-        width: 'value',
-        shortWidth: 'value',
-        longGates: 'value',
-        slowWaitMinutes: 'value',
-        loadLimit: 'value',
-        staggerSeconds: 'value',
-        ...QUEUE_LIMITS.keys,
-        shortByCores: {
-          keys: {
-            loadPerCore: 'value',
-            minFreeMemoryPercent: 'value',
-            ownJobLanes: 'value',
-            widthEverySeconds: 'value',
-          },
-        },
-        machineLoadPerCore: 'value',
-        cpuTarget: {
-          keys: {
-            busyShare: 'value',
-            band: 'value',
-            everySeconds: 'value',
-            maxLanes: 'value',
-            minFreeMemoryPercent: 'value',
-            eventEverySeconds: 'value',
-          },
-        },
-        ...QUEUE_AGE.keys,
-        sharedLook: 'value',
-        upkeepLane: 'value',
-        keepPlacesMinutes: 'value',
-        prepareStepsApart: 'value',
-      },
-    },
     healMainClone: 'value',
     sandboxWorkOrders: 'value',
     permissionPrompts: { keys: { graceSeconds: 'value' } },
-    warmStart: { keys: { enabled: 'value', harnesses: 'value', reviewTrees: 'value' } },
-    profiles: { keys: { harnesses: 'value' } },
     decide: {
       keys: {
         excludedModels: 'value',
@@ -161,11 +131,20 @@ export function knownKeys(): KeyTable {
       },
     },
     ...ROOT_SECTIONS,
-    claims: { keys: { refsBy: 'value', createBy: 'value' } },
-    finish: { keys: { holdSlot: 'value', poolSize: 'value', carryFacts: 'value' } },
-    cloneCare: {
-      keys: { everyHours: 'value', mergedBranches: 'value', mergedBranchDays: 'value' },
+    heavyQueue: {
+      keys: {
+        ...ROOT_SECTIONS.heavyQueue.keys,
+        shortByCores: { keys: SHORT_BY_CORES.keys },
+        cpuTarget: { keys: CPU_TARGET.keys },
+      },
     },
+    orderSpeed: {
+      keys: {
+        ...ROOT_SECTIONS.orderSpeed.keys,
+        prepareSteps: 'own-reader',
+      },
+    },
+    claims: { keys: { refsBy: 'value', createBy: 'value' } },
     github: {
       keys: {
         host: 'value',
@@ -186,36 +165,7 @@ export function knownKeys(): KeyTable {
         actsFor: 'own-reader',
       },
     },
-    roomPool: {
-      keys: {
-        size: 'value',
-        everySeconds: 'value',
-        maxAgeMinutes: 'value',
-        minFreeGb: 'value',
-        parallel: 'value',
-        maxSize: 'value',
-        loadPerCore: 'value',
-        minFreeMemoryPercent: 'value',
-        mendFirst: 'value',
-        clone: 'value',
-        cloneOnAsk: 'value',
-      },
-    },
-    leanPnpm: 'value',
-    dropEmptyHooks: 'value',
-    skipMatchedInstall: 'value',
-    orderSpeed: {
-      keys: {
-        nextQuestionCacheMs: 'value',
-        upfrontScratch: 'value',
-        nextQuestionWaitMs: 'value',
-        lazyRoomHarnesses: 'value',
-        prepareSteps: 'own-reader',
-        parallelRuns: 'value',
-        requestSteps: 'value',
-        keepUntouchedBuild: 'value',
-      },
-    },
+    ...STARTS.keys,
     otel: {
       keys: {
         enabled: 'value',
@@ -284,7 +234,6 @@ export function knownKeys(): KeyTable {
     codeReview: { keys: { redChecks: 'value' } },
     redCaseJudge: { keys: { sharedIds: 'value' } },
     gateLanes: 'value',
-    lintParts: { keys: { beside: 'value', alone: 'value' } },
     commitAllow: 'own-reader',
     chatBridge: 'own-reader',
   } satisfies KnownKeys<DirectorConfig> & { readonly chatBridge: 'own-reader' };

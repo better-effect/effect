@@ -8,7 +8,9 @@ export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK
 
 ## Examples
 
-`MainSignal` is the union of the signal names that `runMain` can listen to: `'SIGINT'`, `'SIGTERM'`, `'SIGHUP'`, `'SIGQUIT'` and `'SIGBREAK'`. A signal from the `signals` option aborts the op, and the process exits with 128 plus the number of the signal.
+`MainSignal` is the union of the signal names that `runMain` can listen to: `'SIGINT'`, `'SIGTERM'`, `'SIGHUP'`, `'SIGQUIT'` and `'SIGBREAK'`.
+
+When a configured signal arrives, `runMain` requests cancellation. If the result after shutdown is `aborted` and reporting succeeds, `runMain` sets the exit code to 128 plus the number of the first signal it received. A shutdown defect or timeout sets the exit code to 1.
 
 ```ts
 import { op, runMain } from '@better-effect/core';
