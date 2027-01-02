@@ -24,10 +24,17 @@ function jobsWith(keepChildren: () => void): HeavyJobs {
 
 const RUNNING = sampleState({ slots: [sampleSlot({ phase: 'running', run: sampleRun() })] });
 
-function finishHangs(order: string[]): Steps['finishRun'] {
+function notesKeep(order: string[], signals: readonly AbortSignal[]): () => void {
+  return () => {
+    order.push(signals.some((signal) => signal.aborted) ? 'late-keep' : 'keep');
+  };
+}
+
+function finishHangs(order: string[], signals: AbortSignal[]): Steps['finishRun'] {
   return () =>
     op('hangs')(async (task) => {
       order.push('finish');
+      signals.push(task.signal);
       await once(task.signal, 'abort');
       order.push('aborted');
       return { kind: 'no-run' as const };
@@ -37,11 +44,12 @@ function finishHangs(order: string[]): Steps['finishRun'] {
 describe('stop seams: unit tests generated from this BDD description: Given the heavy jobs of the detach lane and the wake of the no-wait lane, When a resume stop or a self-update stop begins, Then the jobs are told to keep their children before a slot task is aborted (RSM-79, RSM-80), and no other stop tells them (RSM-81); When a signal comes, Then the tick is woken (RSM-82); When a lane is not there, Then nothing happens (RSM-83)', () => {
   it('[RSM-79] a resume stop keeps the children before it aborts the finish (valid)', async () => {
     const order: string[] = [];
+    const signals: AbortSignal[] = [];
     const parts = build(
-      { stopKind, watchSlot: endsOnce(), finishRun: finishHangs(order) },
+      { stopKind, watchSlot: endsOnce(), finishRun: finishHangs(order, signals) },
       RUNNING,
     );
-    const jobs = jobsWith(() => void order.push('keep'));
+    const jobs = jobsWith(notesKeep(order, signals));
     const driven = drive({ ...parts, deps: { ...parts.deps, jobs } });
     expect(await driven.until(() => order.includes('finish'))).toBe(true);
     parts.signals.send('SIGINT');
@@ -53,6 +61,7 @@ describe('stop seams: unit tests generated from this BDD description: Given the 
 
   it('[RSM-80] a self-update stop now keeps the children before it aborts the finish (valid)', async () => {
     const order: string[] = [];
+    const signals: AbortSignal[] = [];
     const signal: StopSignal = {
       kind: 'now',
       by: undefined,
@@ -62,12 +71,12 @@ describe('stop seams: unit tests generated from this BDD description: Given the 
     const parts = build(
       {
         watchSlot: endsOnce(),
-        finishRun: finishHangs(order),
+        finishRun: finishHangs(order, signals),
         selfUpdateDue: () => done(order.includes('finish') ? signal : undefined),
       },
       RUNNING,
     );
-    const jobs = jobsWith(() => void order.push('keep'));
+    const jobs = jobsWith(notesKeep(order, signals));
     const driven = drive({ ...parts, deps: { ...parts.deps, jobs } });
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
     expect(order.slice(0, 2)).toStrictEqual(['finish', 'keep']);
