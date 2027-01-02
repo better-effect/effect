@@ -41,7 +41,7 @@ The jobs of the runner do some writes of an observer with code. These need no ri
 - In a questions pass: write the body of the question queue.
 - In a questions pass: post one morning report a day on the question queue.
 
-Each line below is one of the nine rights proposed for the original job split. The separate `report-test-care` and `file-test-care` switches have no grant here. A job has the right only while its line stands here. The config of the runner turns it on, and it is off until a person merged the line:
+A job may use a right only after a person merges its line below and the runner config enables it. Removing the line revokes the right. The separate `report-test-care` and `file-test-care` switches have no grant here.
 
 - `clears-events`: In a triage pass: remove the plan label from an event issue that has no live claim, no claim ref and no open PR. Remove <fact>tracker.labels:waiting-on-a-person</fact> from that same issue only when its body holds a check command and no question for a person is open.
 - `file-p0`: In a main-care pass: file one issue with <fact>tracker.labels:priority-p0</fact> for a cause outside the pull requests that failed the queue runs of three of them, and comment on it. It turns no test off.
