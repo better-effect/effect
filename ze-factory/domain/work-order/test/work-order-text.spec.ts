@@ -9,7 +9,7 @@ import { gateExitsText, renderFollowUp } from '../src/follow-up-text.ts';
 import {
   CODE_FIRST_RULE,
   GATES_RULE,
-  READ_TEST_RULE,
+  REVIEW_TEST_RULE,
   mainCloneRuleOf,
   orderRulesOf,
   READ_ONLY_FIRST_RULE,
@@ -73,7 +73,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       'The director runs all commands, tests, builds, Git operations and checks. Read files and write only the text reply and its supporting files in the run folder. Treat command instructions in process documents as director responsibilities.',
     );
     expect(text).toContain(`${String(ORDER_RULES.indexOf(GATES_RULE) + 1)}. ${GATES_RULE}`);
-    expect(orderWith({ state: 'plan-review', worktree: null })).toContain(READ_TEST_RULE);
+    expect(orderWith({ state: 'plan-review', worktree: null })).toContain(REVIEW_TEST_RULE);
     expect(orderWith({ state: 'plan-review', worktree: null })).not.toContain(GATES_RULE);
     expect(text).toContain(
       '3. Read each process file from the main clone, not from the worktree. The copy in the worktree can be older: it can name a step that the agent-director does now.',

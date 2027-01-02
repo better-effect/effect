@@ -4,13 +4,6 @@ import { sampleOrder, sampleSlot, SAMPLE_MODEL, SAMPLE_SLOT } from '@better-effe
 import type { HousekeepingReport } from '../../src/housekeeping.ts';
 import type { Steps, StopSignal } from '../../src/steps.ts';
 
-export const NO_SIGNAL: StopSignal = Object.freeze({
-  kind: 'none',
-  by: undefined,
-  reason: undefined,
-  why: '',
-});
-
 export const QUIET_REPORT: HousekeepingReport = Object.freeze({
   full: false,
   diskLow: false,

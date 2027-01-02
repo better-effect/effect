@@ -14,7 +14,6 @@ import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import {
   fakeSignals,
-  SAMPLE_ISSUE,
   SAMPLE_SWEEP_LOG,
   sampleIssue,
   sampleRun,
@@ -156,5 +155,3 @@ export function stopRig(seed: StopSeed = {}): StopRig {
     behaviour,
   };
 }
-
-export { SAMPLE_ISSUE };

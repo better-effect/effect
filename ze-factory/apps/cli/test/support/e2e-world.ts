@@ -23,7 +23,6 @@ import {
   SAMPLE_SHA,
   SAMPLE_SWEEP_LOG,
   SAMPLE_TIME,
-  sampleIssue,
   sampleVendorPolicy,
   isDoubleOrder,
   modelDouble,
@@ -392,5 +391,3 @@ export function e2eWorld(options: WorldOptions): World {
     comments: (issue) => tracker.commentsOf(issue).map((comment) => comment.body),
   };
 }
-
-export { sampleIssue };

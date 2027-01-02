@@ -20,7 +20,7 @@ import { TEXTS } from './drive.ts';
 import { done, quietSteps } from './quiet-steps.ts';
 import { stopRig } from './stop-rig.ts';
 
-export { BURST_SLOT, RUN_MS, STEP_MS } from './alive-steps.ts';
+export { STEP_MS } from './alive-steps.ts';
 
 const FLUSHES = 6;
 const PLAIN = '$ ';
