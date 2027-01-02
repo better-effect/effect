@@ -1,5 +1,4 @@
 import { NamedError, panic } from '@better-effect/core';
-import { unaliasedSymbol } from '@better-effect/tools-io/typescript-source';
 import path from 'node:path';
 import ts from 'typescript';
 import { MISSING_SUMMARY } from './doc-pages-model.ts';
@@ -29,9 +28,6 @@ const PARENT_FOLDER = '..';
 const NODE_MODULES = 'node_modules';
 const POSIX_SEPARATOR = '/';
 const FIRST_LINE = 1;
-const LINK_NAME = 'linkName';
-const LINK_TEXT = 'linkText';
-const LABEL_MARK = '|';
 
 export class EntryReadError extends NamedError('EntryReadError')<{ readonly message: string }> {}
 
@@ -99,6 +95,10 @@ function problemLines(problems: readonly Located[]): readonly string[] {
   return [...new Set(lines)];
 }
 
+function resolve(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol {
+  return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol);
+}
+
 function aliasChain(checker: ts.TypeChecker, symbol: ts.Symbol): readonly ts.Symbol[] {
   const chain: ts.Symbol[] = [];
   let current: ts.Symbol | undefined = symbol;
@@ -162,7 +162,7 @@ function secondNames(reader: Reader, group: readonly ts.Symbol[], resolved: ts.S
 }
 
 function aliasProblems(reader: Reader, exported: readonly ts.Symbol[]): readonly string[] {
-  const groups = Map.groupBy(exported, (symbol) => unaliasedSymbol(reader.checker, symbol));
+  const groups = Map.groupBy(exported, (symbol) => resolve(reader.checker, symbol));
   const problems = [...groups.entries()]
     .filter(([, group]) => group.length > 1)
     .flatMap(([resolved, group]) => secondNames(reader, group, resolved));
@@ -192,22 +192,9 @@ function isTypeOnly(checker: ts.TypeChecker, symbol: ts.Symbol, resolved: ts.Sym
   );
 }
 
-function textOfPart(
-  part: ts.SymbolDisplayPart,
-  index: number,
-  parts: readonly ts.SymbolDisplayPart[],
-): string {
-  const isLabel = part.kind === LINK_TEXT && parts[index - 1]?.kind === LINK_NAME;
-  return isLabel && !part.text.trimStart().startsWith(LABEL_MARK)
-    ? ` ${LABEL_MARK} ${part.text}`
-    : part.text;
-}
-
 function summaryOf(checker: ts.TypeChecker, resolved: ts.Symbol): string {
-  const text = resolved
-    .getDocumentationComment(checker)
-    .map(textOfPart)
-    .join('')
+  const text = ts
+    .displayPartsToString(resolved.getDocumentationComment(checker))
     .replaceAll(WHITESPACE_PATTERN, ' ')
     .trim();
   const sentence = firstSentence(text);
@@ -255,7 +242,7 @@ function signatureOf(reader: Reader, resolved: ts.Symbol): readonly string[] {
 }
 
 function specOf(reader: Reader, symbol: ts.Symbol): PageSpec {
-  const resolved = unaliasedSymbol(reader.checker, symbol);
+  const resolved = resolve(reader.checker, symbol);
   return {
     name: symbol.name,
     kind: kindOf(reader.checker, resolved),
