@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { isoOf } from '@better-effect/zf-model';
 import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import {
   CAUSE,
+  HOUR,
   MERGED_AT,
   REMOVED_AT,
   approvedPull,
@@ -120,7 +122,7 @@ describe('the queue of a repaired pull request: unit tests generated from this B
     expect(postedIn(slow.tracker)).toHaveLength(1);
   });
 
-  it('[RQS-34] a lost marker after successful enqueue cannot repeat a slow queue write', async () => {
+  it('[RQS-34] a queue that shows a write late gets no second one: the local receipt is enough with no marker, and the marker with no store (exceptional)', async () => {
     const slow = waitingKit(waitingSeed([ONE]), { autoOnly: true });
     const ports = {
       ...slow.ports,
@@ -131,6 +133,14 @@ describe('the queue of a repaired pull request: unit tests generated from this B
     expect(await pass({ ...slow, ports })).toBe(QUIET);
     expect(queuedIn(slow)).toHaveLength(1);
     expect(callsOf(slow.tracker, 'enqueuePull')).toHaveLength(1);
+
+    const other = waitingKit(waitingSeed([ONE]), { autoOnly: true });
+    const late = { ...other.ports.tracker, enqueuePull: other.tracker.enqueuePull };
+    const elsewhere = { ...other, ports: { ...other.ports, tracker: late } };
+    expect(await pass(elsewhere)).toBe(ONCE);
+    other.kit.stored.value = undefined;
+    expect(await pass(elsewhere)).toBe(QUIET);
+    expect(queuedIn(other)).toHaveLength(1);
   });
 
   it('[RQS-05] a cut after queuePull queues nothing again and posts no second marker (exceptional)', async () => {
@@ -329,16 +339,29 @@ describe('the queue of a repaired pull request: unit tests generated from this B
     expect(said).toBe(`${QUIET_TWO}; queued 2 again after #5, #6`);
   });
 
-  it('[RQS-33] a retargeted pull, changed closing issue or repair off main cannot queue', async () => {
+  it('[RQS-33] a pull request that left main, one that closes another issue now, one with no known base and a repair that merged off main queue nothing (invalid, exceptional, valid)', async () => {
     const world = waitingSeed([ONE]);
-    for (const [number, over] of [
-      [70, { baseBranch: 'release' }],
-      [50, { baseBranch: 'release' }],
-      [70, { body: 'Closes #8' }],
+    expect(await ran(world)).toStrictEqual([ONCE, 2]);
+    for (const [number, over, said] of [
+      [70, { baseBranch: 'release' }, '1 not ready'],
+      [70, { body: 'Closes #8' }, '1 not ready'],
+      [70, { baseBranch: '' }, '1 not read'],
+      [50, { baseBranch: 'release' }, '1 with a cause closed with no merged pull request'],
     ] as const) {
       const pulls = world.seed.pulls.map((p) => (p.number === number ? { ...p, ...over } : p));
-      const [rig] = await run(world, { seed: { pulls } });
-      expect(writesIn(rig)).toBe(0);
+      expect(await ran(world, { seed: { pulls } })).toStrictEqual([`${QUIET}; ${said}`, 0]);
     }
+  });
+
+  it('[RQS-35] a receipt of an older removal and a broken one stop nothing and leave the store with the next write (valid, invalid)', async () => {
+    const rig = waitingKit(waitingSeed([ONE]));
+    const stored = rig.kit.stored.value;
+    const old = `70|${isoOf(Date.parse(REMOVED_AT) - 72 * HOUR)}`;
+    rig.kit.stored.value = {
+      ...(isRecord(stored) ? stored : {}),
+      retries: [old, '70|no time', '70', 7],
+    };
+    expect(await pass(rig)).toBe(ONCE);
+    expect(rig.kit.stored.value).toMatchObject({ retries: [`70|${REMOVED_AT}`] });
   });
 });
