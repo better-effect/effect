@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T053150Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan of #5813 now stands on d5cb376a, with the new mapping hash after #6060. migrate-logging rewrites a followable Effect counter to a counter of @opentelemetry/api and reports each other one; upgrade adds the package, or keeps and records the range of the app. Two follow-ups are filed, not searched for duplicates. The plan rests on #6089 and #6090, which models decided and the owner has not approved yet.",
+  "verification": "Read: the issue, #6089, #6090, #354, the decision rows, the code, and the files that #6060 changed. plan-base: gate-1 named 4 files; each edit still fits, only the hash pin changed; Base is now d5cb376a. Scenario: a developer upgrades an app with Metric.counter. AC1: it becomes getMeter(package).createCounter, each update becomes add(n), tsc is clean, a second run changes nothing: MCC-01, MCC-03, MEC-01, MEC-02. AC2: tags become the second argument of add: MCC-02, MEC-03 to MEC-05. AC3: an exported counter, a gauge or a package with no name keeps its text and gets one report: MCC-04 to MCC-06, MCC-08, MCC-09, MEC-09 to MEC-20. AC4: no metric means no report, package or note; zod as before: MCC-07, MCC-10, MCN-02, deps-byo. AC5: pnpm check did not run. At the base: r14-2 whole patch, 10 specs, all pass (124, 10, 11, 1, 26, 5, 8, 10, 20, 7); r14-1 cli:typecheck of all GREEN source exit 0; cli:test r11-4 exit 1: 3229 of 3230, SSE-03 timed out at 5000 ms, passed alone in r10-3. On the older main 827afcf1: RED r7-5, r11-1 assertion errors only; backbone typecheck and lint exit 0 (r7-1, r7-2, r9-1, r9-2); lint:test r7-6 exit 0, 19234 tests; changed-lint 0 findings (r6-1, r9-3; r11-3 at the base); tools-repo-checks r8-1: 6 of 1207 failed, 3 stale generated pages, 3 corrected and pass in r9-5; test-docs r10-1: 2 of 339, stale generated blocks; EM-13 stale page (r8-2). Not run: the generators, the lint targets on all of GREEN, pnpm check.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "instruments",
+      "title": "feat(lint): migrate Metric histograms to OpenTelemetry meters",
+      "bodyFile": "bodies/follow-up-instruments.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 5813
+    },
+    {
+      "kind": "file-issue",
+      "id": "applied-list",
+      "title": "fix(cli): the codemod result lists each applied fix of a pass",
+      "bodyFile": "bodies/follow-up-applied.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 5813
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-ups.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
