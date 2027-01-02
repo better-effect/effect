@@ -31,6 +31,8 @@
     "../../kernel/test/support/node-child.ts",
     "../../kernel/test/support/scratch-compile.ts",
     "../../../tools/scripts/changed-lint-public.ts",
+    "../../../tools/scripts/airlocks/doc-pages-io.ts",
+    "../../../tools/scripts/doc-pages.ts",
     "../../../tools/scripts/doc-pages-exports.ts",
     "../../../tools/scripts/doc-pages-model.ts",
     "../../../tools/scripts/doc-pages-render.ts",
@@ -46,6 +48,7 @@
     "../../../tools/scripts/lint-api-symbols.ts",
     "../../../tools/scripts/lint-api-types.ts",
     "../../../tools/scripts/lint-api/**/*.ts",
+    "../../../tools/scripts/package-exports.ts",
     "../../../tools/scripts/test/support/lint-api-entries.ts",
     "../../../tools/scripts/test/support/lint-api-sources.ts",
     "../../../tools/scripts/test/conformance/support/libraries.ts"
