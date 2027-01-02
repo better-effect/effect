@@ -27,6 +27,13 @@ export const EFFECT_PRESETS: readonly CheckPreset[] = Object.freeze([
 
 export const UPGRADE_PRESETS: readonly CheckPreset[] = Object.freeze([MIGRATE_PRESET]);
 
+export const POLISH_PRESET: CheckPreset = 'polish';
+
+export const POLISH_PRESETS: readonly CheckPreset[] = Object.freeze([
+  MIGRATE_PRESET,
+  POLISH_PRESET,
+]);
+
 const LEVEL_RANK: Readonly<Record<PresetLevel, number>> = Object.freeze({
   off: 0,
   warn: 1,
