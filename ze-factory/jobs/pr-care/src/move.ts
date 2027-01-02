@@ -1,6 +1,7 @@
 import { PERSON_BUILT_LABEL, WAIT_LABEL, issueOfPull } from '@better-effect/tools-pick';
 import type { MarkerKey } from '@better-effect/zf-process-rules';
-import { isSyncPull, markerForHead } from './pull-facts.ts';
+import { mayWriteOn } from './link.ts';
+import { markerForHead } from './pull-facts.ts';
 import type { NewestKey } from '@better-effect/zf-process-rules';
 import type { PullFacts } from './pull-facts.ts';
 
@@ -14,19 +15,14 @@ export interface Move {
 }
 
 const HELD_LABELS = Object.freeze([WAIT_LABEL, 'system-change', PERSON_BUILT_LABEL]);
-const REMOTE_PREFIX = 'origin/';
 const CUT_MS = 60_000;
 const PLAN_LISTENS: readonly NewestKey[] = Object.freeze([
   'plan-ready',
   'verdict-changes-requested',
 ]);
 
-function isOwnPull({ input: { pull, baseRef, issue } }: PullFacts): boolean {
-  return (
-    issueOfPull(pull) === issue?.number &&
-    !isSyncPull(pull) &&
-    pull.baseBranch === baseRef.replace(REMOTE_PREFIX, '')
-  );
+function isOwnPull(facts: PullFacts): boolean {
+  return mayWriteOn(facts) && issueOfPull(facts.input.pull) === facts.input.issue?.number;
 }
 
 function mayMove(facts: PullFacts): boolean {
@@ -34,9 +30,8 @@ function mayMove(facts: PullFacts): boolean {
   return (
     !morePulls &&
     !facts.waits &&
-    !facts.process &&
-    !facts.held &&
     isOwnPull(facts) &&
+    !facts.held &&
     facts.link.kind === 'linked' &&
     comments !== undefined &&
     issue?.labels.every((label) => !HELD_LABELS.includes(label)) === true
