@@ -1,7 +1,8 @@
 import { learningRecords, learningRecord } from '@better-effect/zf-job-contract';
-import { ok } from '@better-effect/kernel';
+import { ok, panic } from '@better-effect/kernel';
 import { jobPortsKit } from '@better-effect/zf-job-contract/testkit';
-import type { InitialOrder } from '@better-effect/zf-job-contract';
+import { digest } from '../src/history.ts';
+import type { InitialOrder, ComparisonPort } from '@better-effect/zf-job-contract';
 import { isoOf } from '@better-effect/zf-model';
 import { SAMPLE_REPOSITORY, SAMPLE_TIME, sampleIssue, fakeGit } from '@better-effect/zf-testkit';
 import { describe, it, expect } from '@rstest/core';
@@ -28,7 +29,7 @@ const order: InitialOrder = {
   fingerprint: 'b'.repeat(64),
 };
 const done = { value: { kind: 'done' } };
-function rig(filing = false) {
+function rig(filing = false, comparison?: ComparisonPort) {
   const { ports, pass, tracker, clock } = jobPortsKit({
     job: 'review-learning',
     options: { since: isoOf(SAMPLE_TIME - 60000), tracking: 5, prompts: ['self.md'] },
@@ -62,7 +63,7 @@ function rig(filing = false) {
     const initialOrders = (threads: ReadonlySet<number>) => async () =>
       Promise.resolve(ok(archive.filter((o) => threads.has(o.issue) || threads.has(o.pull ?? 0))));
     return reviewLearningJob.prepare(
-      { ...ports, git, initialOrders, tracker: { ...tracker, changes } },
+      { ...ports, comparison, git, initialOrders, tracker: { ...tracker, changes } },
       {
         ...pass,
         startedAt: clock.now(),
@@ -303,5 +304,90 @@ describe('learning window upgrades', () => {
     expect(notes()).toHaveLength(5);
     expect(notes().at(-1)?.body).toContain(`report=${String(notes()[3]?.id)}`);
     expect(await review([order])).toMatchObject(done);
+  });
+});
+
+describe('legacy comparison verification', () => {
+  it('retains the verified comparison from before link manifests existed', async () => {
+    const comparison: ComparisonPort = {
+      revision: 'legacy',
+      flip: () => false,
+      perform: () => async () =>
+        Promise.resolve(ok({ kind: 'done', output: 'content', environment: 'same' })),
+      evaluate: () => async () =>
+        Promise.resolve(
+          ok({
+            kind: 'judged',
+            first: 'omitted',
+            second: 'fixed',
+            winner: 'second',
+            reason: 'fixed',
+          }),
+        ),
+    };
+    const { review, tracker, notes } = rig(false, comparison);
+    await review([order]);
+    const window = notes()[0];
+    const key = window?.body.split('\n')[0]?.split(' ').at(-1) ?? '';
+    const trial = [
+      `LEARNING TRIAL ${key}`,
+      'Before: -',
+      'After: Is the evidence current?',
+      `Case: ${order.runId} | ${finding.url} | stale | Uses current evidence`,
+    ].join('\n');
+    await tracker.postComment(5, trial)({});
+    await review([order]);
+    const proof = notes().find((n) => n.body.startsWith('LEARNING COMPARISON '));
+    if (!proof || !window) return panic(new Error('Missing fixture evidence'));
+    const links = notes().find((n) => n.body.startsWith('LEARNING LINKS '));
+    if (links) await tracker.deleteComment(links.id)({});
+    await tracker.editComment(window.id, window.body.split('\nOrders ')[0] ?? '')({});
+    await tracker.postComment(
+      5,
+      `LEARNING REPORT ${key}\nEvidence: improved\nComparison: ${proof.url}\nRecommend: clarify evidence`,
+    )({});
+    expect(await review([order])).toMatchObject(done);
+    expect(notes().at(-1)?.body).toContain(`Comparison: ${proof.url} ${digest(proof.body)}`);
+  });
+});
+
+describe('overlapping discoveries and retries', () => {
+  it('keeps an earlier finding when a fresh finding and a previously missing order arrive together', async () => {
+    const { review, settle, clock, tracker } = rig();
+    await review([]);
+    await settle([]);
+    const next = {
+      ...finding,
+      id: 9,
+      createdAt: isoOf(clock.now() + 1),
+      updatedAt: isoOf(clock.now() + 1),
+      url: finding.url.replace('-8', '-9'),
+    };
+    tracker.addComment(3, next);
+    const plan = await review([order]);
+    expect(plan).toMatchObject({
+      value: {
+        kind: 'ask-model',
+        inputs: [{ value: { orders: [order], rows: [{ url: next.url }, { url: finding.url }] } }],
+      },
+    });
+    expect(await review([order])).toEqual(plan);
+    await settle([order]);
+    expect(await review([order])).toMatchObject(done);
+  });
+  it('settles an earlier confirmed report when a duplicate identical window has no newer report', async () => {
+    const { review, notes, tracker } = rig();
+    await review([order]);
+    const window = notes()[0]?.body ?? '';
+    const key = window.split('\n')[0]?.split(' ').at(-1) ?? '';
+    await tracker.postComment(5, `LEARNING REPORT ${key}\nEvidence: prior report`)({});
+    await tracker.postComment(5, window)({});
+    expect(await review([order])).toMatchObject(done);
+    expect(notes().at(-1)?.body).toContain(`report=${String(notes()[1]?.id)}`);
+    expect(await review([order])).toMatchObject(done);
+    expect(notes()).toHaveLength(4);
+    await tracker.postComment(5, `LEARNING REPORT ${key}\nEvidence: delayed report`)({});
+    expect(await review([order])).toMatchObject(done);
+    expect(notes()).toHaveLength(5);
   });
 });

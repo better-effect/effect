@@ -79,8 +79,7 @@ export function selectArchives(
       inputs.filter((s) => s.discovery),
     );
     const pending = candidates.filter(
-      (o) =>
-        !live.includes(o) && o.fingerprint !== undefined && !window.coveredOrders.has(digest(o)),
+      (o) => o.fingerprint !== undefined && !window.coveredOrders.has(digest(o)),
     );
     const prior = await ctx.use(pastFindings(ports, window, pending, active));
     const unseen = earlierOrders(pending, prior).filter(
@@ -89,7 +88,9 @@ export function selectArchives(
     const recovered = prior.filter((row) =>
       unseen.some((o) => o.issue === row.source || o.pull === row.source),
     );
-    const orders = [...live, ...unseen].filter((o) => o.started < firstDiscovery(o, recovered));
+    const orders = [...new Set([...live, ...unseen])].filter(
+      (o) => o.started < firstDiscovery(o, recovered),
+    );
     return { orders, recovered };
   });
 }

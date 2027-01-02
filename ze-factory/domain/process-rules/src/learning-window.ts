@@ -9,6 +9,7 @@ export interface Window {
   readonly pending: boolean;
 }
 interface Started {
+  readonly pendingId: number;
   readonly id: number;
   readonly until: string;
   readonly key: string;
@@ -40,6 +41,7 @@ function marker(c: TrackerComment, revision: string, since: string) {
     until,
     key: String(fields[5]),
     id: c.id,
+    pendingId: c.id,
     threads,
     report: fields[6] === undefined ? undefined : Number(fields[6]),
   };
@@ -95,6 +97,17 @@ function rememberOrders(body: string, coveredOrders: Set<string>): void {
       if (/^[a-f0-9]{64}$/u.test(key)) coveredOrders.add(key);
   }
 }
+function pendingStart(
+  notes: readonly TrackerComment[],
+  previous: Started | undefined,
+  current: Started,
+  body: string,
+): Started {
+  if (!previous || notes.find((n) => n.id === previous.id)?.body !== body) return current;
+  if (notes.some((n) => n.id > current.id && receipt(n, current.key)))
+    return { ...previous, pendingId: current.id };
+  return previous;
+}
 export function windowOf(
   comments: readonly TrackerComment[],
   revision: string,
@@ -121,7 +134,7 @@ export function windowOf(
     if (!fields) continue;
     if (fields.kind === 'WINDOW') {
       keepDiscoveries(c.body, earliest);
-      pending.set(fields.key, fields);
+      pending.set(fields.key, pendingStart(comments, pending.get(fields.key), fields, c.body));
       for (const n of fields.threads) threads.add(n);
     } else if (confirmed(comments, pending.get(fields.key), fields)) {
       rememberOrders(c.body, coveredOrders);
@@ -137,7 +150,7 @@ export function windowOf(
     threads,
     earliest,
     coveredOrders,
-    pendingIds: new Set([...pending.values()].map((v) => v.id)),
+    pendingIds: new Set([...pending.values()].map((v) => v.pendingId)),
     targets,
     reports,
     ...pendingState(pending, now),

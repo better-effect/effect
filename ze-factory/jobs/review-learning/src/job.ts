@@ -112,8 +112,21 @@ function learn(
       `Targets ${stamps.join(' ')}`,
       orderLine,
     ]);
+    const data = {
+      notes,
+      header,
+      tracking,
+      key,
+      revision,
+      orders,
+      sources: [
+        ...rows,
+        ...inspected.flatMap((t) => t.origins),
+        ...previousDiscoveries(window.earliest),
+      ],
+    };
     const resumed = await ctx.use(
-      beginWindow(ports, pass, { notes, ids: prior.pendingIds, tracking }, windowLines),
+      beginWindow(ports, pass, { ...data, ids: prior.pendingIds }, windowLines),
     );
     if (resumed !== undefined) return quiet(resumed);
     if (!pass.mayGoOn()) return quiet('Lease ended after collecting evidence');
@@ -130,25 +143,19 @@ function learn(
 
     const fresh = learningRecords(await ctx.use(tracker.comments(tracking)));
     if (!(await ctx.use(canPublish(pass)))) return quiet('Lease ended before handoff');
-    const data = {
-      notes: fresh,
-      header,
-      tracking,
-      key,
-      revision,
-      orders,
-      sources: [
-        ...rows,
-        ...inspected.flatMap((t) => t.origins),
-        ...previousDiscoveries(window.earliest),
-      ],
-    };
     const updated = windowOf(fresh, revision, options.since, pass.startedAt);
     const result = await ctx.use(
       settle(ports, pass, { notes: fresh, ids: updated.pendingIds, tracking }),
     );
     if (result !== undefined) return quiet(result);
-    return ctx.use(handoff(ports, pass, data, { since, until, summary, rows, targets: inspected }));
+    return ctx.use(
+      handoff(
+        ports,
+        pass,
+        { ...data, notes: fresh },
+        { since, until, summary, rows, targets: inspected },
+      ),
+    );
   });
 }
 function prepare(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {

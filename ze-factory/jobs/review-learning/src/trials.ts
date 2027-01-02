@@ -17,7 +17,7 @@ import { digest } from './history.ts';
 import { compareCase, parseTrial, firstDiscovery } from './comparison.ts';
 import type { Source, Trial, Comparison } from './comparison.ts';
 
-interface Data {
+export interface Data {
   readonly tracking: number;
   readonly key: string;
   readonly header: string;
@@ -193,7 +193,7 @@ export function handoff(
   });
 }
 
-function comparisonLines(data: Data, engine: JobPassPorts['comparison']): string[] {
+export function comparisonLines(data: Data, engine: JobPassPorts['comparison']): string[] {
   const start = data.notes.find((n) => n.trusted && n.body.startsWith(`${data.header}\n`));
   if (engine === undefined || !start) return [];
   const lines = new Set<string>();

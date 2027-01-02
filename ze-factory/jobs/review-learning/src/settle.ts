@@ -1,3 +1,5 @@
+import { comparisonLines } from './trials.ts';
+import type { Data } from './trials.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { JobPass, JobPassPorts, JobFault } from '@better-effect/zf-job-contract';
@@ -45,6 +47,7 @@ export function sealedWindow(lines: readonly string[]): readonly string[] {
 function completed(
   notes: readonly TrackerComment[],
   note: TrackerComment,
+  legacy?: { readonly data: Data; readonly engine: JobPassPorts['comparison'] },
 ): readonly string[] | undefined {
   const lines = note.body.split('\n');
   const signature = lines.pop();
@@ -65,7 +68,12 @@ function completed(
     summary,
     orders,
     `Report: ${digest(report.body)}`,
-    ...proofLinks(notes, key, note.id, report.id),
+    ...(legacy
+      ? comparisonLines(
+          { ...legacy.data, notes: notes.filter((n) => n.id < report.id) },
+          legacy.engine,
+        ).filter((line) => line.startsWith('Comparison: '))
+      : proofLinks(notes, key, note.id, report.id)),
   ];
 }
 
@@ -89,7 +97,7 @@ export function settle(
 export function beginWindow(
   ports: JobPassPorts,
   pass: JobPass,
-  pending: Pending,
+  pending: Pending & Data,
   lines: readonly string[],
 ): Op<string | undefined, JobFault> {
   return op<{ errors: JobFault }>('begin-learning-window')(async (ctx) => {
@@ -104,7 +112,11 @@ export function beginWindow(
       (n) => n.trusted && pending.ids.has(n.id) && n.body.trimEnd() === legacy,
     );
     if (original) {
-      const coverage = completed(pending.notes, { ...original, body: lines.join('\n') });
+      const coverage = completed(
+        pending.notes,
+        { ...original, body: lines.join('\n') },
+        { data: pending, engine: ports.comparison },
+      );
       if (coverage) {
         const written = await ctx.use(publish(ports, pass, pending.tracking, coverage));
         return written ? coverage[1] : 'Coverage interrupted';
