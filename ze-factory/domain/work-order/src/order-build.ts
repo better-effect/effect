@@ -1,4 +1,5 @@
 import { STAGES, workflowOf } from '@better-effect/tools-pick';
+import { STAGE_PREFIX } from '@better-effect/tools-pick/model';
 import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
@@ -27,7 +28,7 @@ import type {
 } from '@better-effect/zf-ports';
 import { failedChecksOf } from './failed-checks.ts';
 import { markerRowsOf } from './marker-lines.ts';
-import { RUNNING_EXCLUDED, STAGE_PREFIX } from './route.ts';
+import { RUNNING_EXCLUDED } from './route.ts';
 import {
   frozenOf,
   newestMarkerOf,

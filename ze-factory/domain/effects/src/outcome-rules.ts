@@ -1,7 +1,6 @@
 import type { ReleaseReason, ResultEffect, ResultFile, WorkState } from '@better-effect/zf-model';
-import { ALWAYS_MARKERS } from '@better-effect/zf-process-rules';
+import { ALWAYS_MARKERS, WAIT_LABEL } from '@better-effect/zf-process-rules';
 import type { RowRule, TransitionTable } from '@better-effect/zf-process-rules';
-import { WAIT_LABEL } from '@better-effect/zf-work-order';
 import type { ResultProblem } from '@better-effect/zf-work-order';
 import { planGapHandoff } from './plan-gap-handoff.ts';
 

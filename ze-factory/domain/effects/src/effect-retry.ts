@@ -8,10 +8,10 @@ import {
   TrackerError,
   withBudget,
 } from '@better-effect/zf-model';
+import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
 import type { Receipt } from '@better-effect/zf-state';
 import type { EffectOf, WriteFailure, WriteJob } from './effect-types.ts';
 import { detailOf } from './effect-detail.ts';
-import { STAGE } from './effect-kinds.ts';
 import { isFinalStale, lookBack } from './effect-look-back.ts';
 import type { Unread } from './effect-look-back.ts';
 import { ownershipGate, unknownCauseOf } from './effect-own.ts';
@@ -159,17 +159,17 @@ function swapStateOf(
   labels: readonly string[],
   sent: number,
 ): SwapState {
-  const stages = labels.filter((label) => label.startsWith(STAGE));
+  const stages = labels.filter((label) => label.startsWith(STAGE_PREFIX));
   if (stages.length === 0) return 'add-target';
-  if (stages.includes(`${STAGE}${effect.from}`)) return undefined;
-  if (stages.includes(`${STAGE}${effect.to}`)) {
+  if (stages.includes(`${STAGE_PREFIX}${effect.from}`)) return undefined;
+  if (stages.includes(`${STAGE_PREFIX}${effect.to}`)) {
     return stages.length === 1 ? { kind: 'ok', receipt: {} } : undefined;
   }
   return {
     kind: 'used-up',
     cls: 'invalid-transition',
     attempts: sent,
-    detail: `the label ${STAGE}${effect.from} is gone since the first try, so the swap is not sent again`,
+    detail: `the label ${STAGE_PREFIX}${effect.from} is gone since the first try, so the swap is not sent again`,
   };
 }
 
@@ -205,7 +205,7 @@ function targetLabel(job: WriteJob): Op<Receipt, WriteFailure> {
   return op<{ errors: WriteFailure }>('write-target-label')(async (ctx) => {
     const { effect, d, i } = job;
     if (effect.kind !== 'swap-state-label') return {};
-    await ctx.use(d.tracker.addLabel(i.order.issue.number, `${STAGE}${effect.to}`));
+    await ctx.use(d.tracker.addLabel(i.order.issue.number, `${STAGE_PREFIX}${effect.to}`));
     return {};
   });
 }
