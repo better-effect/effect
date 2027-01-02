@@ -206,7 +206,7 @@ function moduleEntries(): readonly MappingEntry[] {
       source: 'C08:874',
     }),
     build('Cache', 'invalidateAll', {
-      replacement: '`memoised.clear()`',
+      replacement: '`memoised.invalidateAll()`',
       target: '@better-effect/cache',
       introduces: ['memo'],
       fix: 'auto',
