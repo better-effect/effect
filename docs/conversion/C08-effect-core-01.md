@@ -874,7 +874,7 @@ Package fate: see package summary
 | `invalidate` | const | `new-in-be` | N-C08-01: `memoised.invalidate(key)` | Needed by R3 (drop a rejected secret) |
 | `invalidateWhen` | const | `new-in-be` | N-C08-01: `const r = memoised.peek(key); if (r?.kind === 'ok' && pred(r.value)) memoised.invalidate(key)` | Composition of two handle methods; no dedicated function |
 | `refresh` | const | `new-in-be` | N-C08-01: `memoised.refresh(key)` → `Op` that reloads and replaces the entry |  |
-| `invalidateAll` | const | `new-in-be` | N-C08-01: `memoised.clear()` |  |
+| `invalidateAll` | const | `new-in-be` | N-C08-01: `memoised.invalidateAll()` |  |
 | `size` | const | `open` | Q-C08-09: expose `size` on the memo handle? | Introspection question |
 | `keys` | const | `open` | Q-C08-09: expose iteration over live entries on the memo handle? | Introspection question |
 | `values` | const | `open` | Q-C08-09: expose iteration over live entries on the memo handle? | Introspection question |
@@ -887,7 +887,7 @@ Package fate: see package summary
 
 ## Notes and gaps
 - Covered by G1 parity row "Cache" and gap B-02 (result-dependent TTL, shared in-flight calls). Reading through the cache is simply calling the memoised op with `use`.
-- N-C08-01 (new-in-be): G2 describes `memo` only as a wrapper. Upstream also offers manual control. Proposal: the value returned by `memo` is the op function plus a small handle: `invalidate(key)`, `clear()`, `refresh(key)`, `peek(key)`, `set(key, value)`. Rationale: R3's router needs to drop a secret after a signature rejection; without `invalidate` the only way is a zero TTL trick.
+- N-C08-01 (new-in-be): G2 describes `memo` only as a wrapper. Upstream also offers manual control. Proposal: the value returned by `memo` is the op function plus a small handle: `invalidate(key)`, `invalidateAll()`, `refresh(key)`, `peek(key)`, `set(key, value)`. Rationale: R3's router needs to drop a secret after a signature rejection; without `invalidate` the only way is a zero TTL trick.
 - Q-C08-09 (open): should the memo handle expose introspection (`size`, key/value/entry iteration, `has`) for metrics and debugging, or stay opaque and report through `@better-effect/opentelemetry` only? Opaque keeps the surface small (QG-01); introspection eases cache-hit dashboards.
 - Sketch (example only): `const getSecret = memo(loadSecret, { key: (id: string) => id, ttl: (r) => (r.kind === 'ok' && r.value ? 300_000 : 0), inFlight: 'share', capacity: 100 }); const s = await use(getSecret(id)); getSecret.invalidate(id);`
 

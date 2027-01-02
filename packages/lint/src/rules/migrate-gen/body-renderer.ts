@@ -10,7 +10,6 @@ import {
 } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import { isLatchRead } from '../migrate-concurrency/gate-bindings.ts';
-import { semaphoreOperand } from '../migrate-concurrency/semaphore.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { durationToMs } from '../../kit/duration.ts';
@@ -276,16 +275,7 @@ export class Renderer {
       : undefined;
   }
 
-  private semaphoreText(call: NodeRecord): string | undefined {
-    const semaphore = semaphoreOperand(call, this.env);
-    if (semaphore?.kind === 'maker') return this.use(call, '', undefined);
-    if (semaphore?.kind === 'guard') return this.query(call, semaphore.work);
-    return undefined;
-  }
-
   private call(call: NodeRecord, parent: NodeRecord | undefined): string | undefined {
-    const held = this.semaphoreText(call);
-    if (held !== undefined) return held;
     const callee = call['callee'];
     if (isRecord(callee) && callee['type'] === 'CallExpression') return this.inlineOp(call, callee);
     const args = nodesOf(call['arguments']);

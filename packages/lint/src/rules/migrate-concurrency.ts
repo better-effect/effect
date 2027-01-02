@@ -14,9 +14,7 @@ import { getTypedServices } from '../kit/typed.ts';
 import { guideURL } from '../mapping.ts';
 import { isForkCall, planFork } from './migrate-concurrency/fork.ts';
 import { planOptions } from './migrate-concurrency/options.ts';
-import { reportGate, reportSemaphore } from './migrate-concurrency/dispatch.ts';
 import { planGate } from './migrate-concurrency/gate.ts';
-import { planSemaphore } from './migrate-concurrency/semaphore.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -332,19 +330,42 @@ const createMigrateConcurrencyRule = (): YagniRule =>
         else if (member === 'timeoutOrElse') migrateTimeoutOrElse(record);
       };
 
-      const migrateSemaphore = (record: NodeRecord): boolean =>
-        reportSemaphore(
-          context,
-          record,
-          planSemaphore({ sourceCode: context.sourceCode, bindings }, record),
-        );
+      const migrateGate = (record: NodeRecord): boolean => {
+        const plan = planGate({ sourceCode: context.sourceCode, bindings }, record);
+        if (plan === undefined) return false;
+        if (plan.kind === 'manual') {
+          context.report({
+            node: asNode(record),
+            messageId: 'manualGate',
+            data: { name: plan.name, reason: plan.reason },
+          });
+          return true;
+        }
+        if (plan.kind === 'pending-import') {
+          context.report({ node: asNode(record), messageId: 'pendingGateImport' });
+          return true;
+        }
+        if (plan.kind === 'pending') {
+          context.report({ node: asNode(record), messageId: 'pendingInner' });
+          return true;
+        }
+        context.report({
+          node: asNode(record),
+          messageId: 'autoGate',
+          fix: (fixer: Fixer) =>
+            plan.edits.map((edit) => fixer.replaceTextRange(toFixRange(edit.range), edit.text)),
+        });
+        return true;
+      };
 
-      const migrateGate = (record: NodeRecord): boolean =>
-        reportGate(context, record, planGate({ sourceCode: context.sourceCode, bindings }, record));
+      const toFixRange = (range: readonly [number, number]): [number, number] => [
+        range[0],
+        range[1],
+      ];
 
       const check = (node: Node): void => {
         const record = asRecord(node);
-        if (migrateSemaphore(record) || migrateGate(record)) return;
+        if (migrateGate(record)) return;
         const use = resolveCallee(record, bindings);
         if (use === undefined) return;
         if (use.module === 'Fiber') {

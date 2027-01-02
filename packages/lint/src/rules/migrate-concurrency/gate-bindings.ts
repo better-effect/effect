@@ -302,17 +302,17 @@ function initialUndefinedValue(sourceCode: SourceCode, first: NodeRecord): strin
   return (variable?.defs.length ?? 0) > 0 ? '(undefined) === true' : undefined;
 }
 
-export function importedGateLocals(sourceCode: SourceCode, factory = 'gate'): readonly string[] {
+export function importedGateLocals(sourceCode: SourceCode): readonly string[] {
   return nodesOf(sourceCode.ast.body)
     .filter(isSyncValueImport)
     .flatMap((statement) => nodesOf(statement['specifiers']))
-    .flatMap((specifier) => gateLocalOf(specifier, factory) ?? []);
+    .flatMap((specifier) => gateLocalOf(specifier) ?? []);
 }
 
-export function gateLocalOf(specifier: NodeRecord, factory = 'gate'): string | undefined {
+function gateLocalOf(specifier: NodeRecord): string | undefined {
   if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type')
     return undefined;
-  return nameOrValueOf(specifier['imported']) === factory
+  return nameOrValueOf(specifier['imported']) === 'gate'
     ? nameOrValueOf(specifier['local'])
     : undefined;
 }
@@ -323,7 +323,7 @@ function isSyncValueImport(statement: NodeRecord): boolean {
   return source === '@better-effect/sync' || source === '@better-effect/kit/sync';
 }
 
-export function freshName(
+function freshName(
   sourceCode: SourceCode,
   nameAt: (attempt: number) => string,
   avoid?: string,
@@ -343,10 +343,10 @@ export function freshName(
   return name;
 }
 
-export function freshGateLocal(sourceCode: SourceCode, factory = 'gate'): string {
+export function freshGateLocal(sourceCode: SourceCode): string {
   return freshName(sourceCode, (attempt) => {
-    if (attempt === 0) return factory;
-    return attempt === 1 ? `${factory}Op` : `${factory}Op${String(attempt)}`;
+    if (attempt === 0) return 'gate';
+    return attempt === 1 ? 'gateOp' : `gateOp${String(attempt)}`;
   });
 }
 

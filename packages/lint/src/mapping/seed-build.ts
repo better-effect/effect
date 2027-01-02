@@ -179,14 +179,6 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     deviations: [],
     semantics: [],
   };
-  const semaphore: Partial<Meta> = {
-    group: 'MG-04',
-    outcome: 'inferred',
-    confidence: 'medium',
-    decisions: ['DL-56', 'DL-172'],
-    deviations: [],
-    semantics: [],
-  };
   return {
     'Effect.forEach': {
       outcome: 'defaulted',
@@ -237,11 +229,6 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Latch.isOpen': latch,
     'Effect.makeLatch': latch,
     'Effect.unsafeMakeLatch': latch,
-    'Semaphore.makeUnsafe': semaphore,
-    'Semaphore.make': semaphore,
-    'Semaphore.withPermits': semaphore,
-    'Semaphore.withPermit': semaphore,
-    'Effect.makeSemaphore': semaphore,
     'Effect.fn': { deviations: ['DV-12', 'DV-13', 'DV-37'] },
     'Effect.runPromise': { deviations: ['DV-01', 'DV-03', 'DV-36'], testOnly: ['assertOk'] },
     'Effect.runPromiseExit': { deviations: ['DV-01', 'DV-02', 'DV-03'], testOnly: ['assertOk'] },

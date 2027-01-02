@@ -27,7 +27,6 @@ import { coreNames } from '../kit/core-ops.ts';
 import { paramsText } from '../kit/text.ts';
 import { printRef, raisesOneErrorClass } from './migrate-gen/typed-inline.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
-import { blockedBySemaphore } from './migrate-concurrency/semaphore.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { declaredVariablesAt, isProgramNode } from '../kit/node-guards.ts';
 
@@ -183,7 +182,6 @@ export const migrateGenRule: YagniRule = Object.freeze(
       };
 
       const reportSite = (node: Node, call: NodeRecord, site: GenSite): void => {
-        if (blockedBySemaphore({ sourceCode: context.sourceCode, bindings }, site.fn)) return;
         const syncText = syncFunctionTexts().get(call);
         if (syncText !== undefined) {
           const [syncStart, syncEnd] = rangeOf(call);

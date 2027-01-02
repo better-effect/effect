@@ -112,18 +112,6 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
           'A forked fiber is a child of a `scope`',
           "Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`",
         ],
-        autoSemaphore: [
-          'A semaphore permit must stay held until the guarded work settles',
-          'Write `using permit = await sem.acquire({ permits, signal })` in a block around `await use(work)`; see `#concurrency`',
-        ],
-        pendingSemaphoreImport: [
-          'This file has no import that selects the source of `semaphore`',
-          'Run `migrate-imports` with `migrate-concurrency` to select the sync import; see `#concurrency`',
-        ],
-        manualSemaphore: [
-          'The semaphore `{{name}}` cannot be migrated because {{reason}}',
-          'Rewrite the uses of `{{name}}` by hand with `semaphore(capacity)` from `@better-effect/sync`; see `#concurrency`',
-        ],
         autoGate: [
           'A latch is a gate with plain methods, where only the wait is async',
           'Write `gate({ startOpen })`, call its methods directly, and wait with `await g.wait({ signal })`; see `#concurrency`',
@@ -216,7 +204,7 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoCacheMember: [
         'Cache maintenance is a member of the memoised function',
-        'Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`',
+        'Call `cache.invalidate(key)` for one entry and `cache.invalidateAll()` for all entries; see `#cache-memo`',
       ],
       fallbackTtl: [
         'This TTL reads more than the Result of the load',

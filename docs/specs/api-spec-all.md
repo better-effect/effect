@@ -5305,7 +5305,7 @@ These statements belong to another package or to a docs recipe; they are listed 
 | B-Cache-coreconc01-15 | `keys()`, `values()`, `entries()` on the handle | `has` and `size` only | ⚑ D-23 / Q-C08-09 | re-based (final pass, 29 Nov) |
 | B-Request-coreother04-04 | Loader "ends aborted" on a signal of its own | Rejection is a defect unless the shared signal aborted | ⚑ Q-API-cache-08 | re-based (final pass, 29 Nov) |
 | B-Request-coreother04-20, B-Request-coreother04-21 | Loader runs with the first caller's deps | Loader closes over its deps; the batched function has no deps | ⚑ D-49 / Q-C20-02, D-40 / Q-B-coreconc03-12 | re-based (final pass, 29 Nov) |
-| B-Persistence-misc01-01 | `clear()` removes the memo's store entries | `clear()` is memory only; namespacing as stated | ⚑ Q-B-misc01-04 | re-based (final pass, 29 Nov) |
+| B-Persistence-misc01-01 | `clear()` removes the memo's store entries | `invalidateAll()` deletes the store key of each entry that memory holds, and no other. Namespacing as stated | ⚑ Q-B-misc01-04 | re-based (final pass, 29 Nov) |
 | B-PersistedCache-misc01-01 (shape only) | Stored as `{ ok: value }` / `{ failure: … }` | `StoredEntry` (`{ ok, value | error, expiresAt }`) | ⚑ D-24, Q-API-cache-04 | re-based (final pass, 29 Nov) |
 
 ## 5. Errors
