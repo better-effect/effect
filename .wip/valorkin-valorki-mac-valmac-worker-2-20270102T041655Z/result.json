@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T041655Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan approved in round 2 with no critical finding and 4 notes. The plan closes the gap on tools/scripts/lint-api-signals.ts with the shared referenceTarget and unaliasedSymbol. No follow-up issue.",
+  "verification": "Reproduce: the summary `Gives {@link add | the sum} back.` renders on main as `Gives {@link addthe sum} back.`; expected is the label, then the name as inline code. Before the fix, from the Measurements table of the plan (not rerun by me): doc-page-link-label.spec.ts 14 cases, 12 fail on an assertion; typescript-source.spec.ts 14 cases, the 6 new ones fail on the stub. After the fix, from the report in inputs/plan-proof.md on 2ed7585d509b017d1aae4e8d9e127f7dce878f38 with the whole change: 10 specs, 0 failed, the clone probe included. inputs/plan-base-check.txt: exit code 0, no listed file changed since the base. inputs/changed-lint.txt: 4 findings on main, each removed by the plan. I compared inputs/plan-proof.patch with the file list and the code blocks of the plan and with inputs/diff.patch, and read on main: typescript-source.ts, lint-api-signals.ts, bytes-walk.ts, doc-pages-exports.ts, the summary part of doc-pages-render.ts, check-red-scope.ts, red-scope-stubs.ts and buildLinkParts of the compiler. I asked for no new run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
