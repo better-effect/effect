@@ -28,7 +28,7 @@ An airlock connects an operation to outside code and makes the possible failures
 | Start background work that cannot outlive its parent | `scope`      | `@better-effect/core`     | `const joined = scope(async (group) => group.spawn(greet).done, { onExit: 'join' });`                 |
 | Pair a resource with its release step                | `resource`   | `@better-effect/core`     | `const opened = resource(greet, () => undefined);`                                                    |
 | Finish a step even when the caller aborts            | `shield`     | `@better-effect/core`     | `const uncancelled = shield(greet);`                                                                  |
-| Call a library or a platform                         | `airlock`    | `@better-effect/core`     | `const db: Airlock<PostgresFailure> = airlock({ classify: toPostgresFailure, retryOnError: false });` |
+| Call a library or a platform                         | `airlock`    | `@better-effect/core`     | `const db: Airlock<DatabaseFailure> = airlock({ classify: toDatabaseFailure, retryOnError: false });` |
 | Try again after a failure                            | `retry`      | `@better-effect/schedule` | `const retried = retry(greet, { times: 3, delay: 100 });`                                             |
 | Retry a safe operation after a timeout               | `idempotent` | `@better-effect/core`     | `const repeated = retry(idempotent(timeout(greet, 1_000)), { times: 2 });`                            |
 | Remember a result by key                             | `memo`       | `@better-effect/cache`    | `const remembered = memo((id: string) => op('lookup')(async () => id), { ttl: 60_000 });`             |
@@ -200,13 +200,14 @@ For another name, look up its module in the [migration reference](../migration/e
 
 1. Look for `airlocks/<library>.ts`. If it exists, call its operation through `use` and pass the signal to the library when supported.
 2. For Postgres, MySQL or SQLite, start with `toDatabaseFailure` from the generated `airlocks/sql-failures.ts` when the upgrade command supplies it. See [SQL transaction airlocks](../migration/sql-transaction-airlocks.md).
-3. For a new classifier, declare one named error per failure, export their union and return a member for every input. Keep the classifier in a sibling module outside `airlocks/`. Put the airlock itself in `airlocks/<library>.ts`. The example combines both parts so you can run it on its own.
+3. For a new classifier, declare one named error per failure, export their union and return a member for every input. Keep the classifier in a sibling module outside `airlocks/`. Put the airlock itself in `airlocks/<library>.ts`. Each example below is one of these two files and runs on its own.
 4. By default an airlock retries errors with `transient: true`. Mark a failure transient only when another attempt is safe and document why. Set `retryOnError: false` for a write that must run at most once.
+
+The classifier goes in a module of its own, such as `src/postgres-failure.ts`:
 
 ```ts
 import { strict as assert } from 'node:assert';
-import { airlock, NamedError, run, settleSync } from '@better-effect/core';
-import type { Airlock } from '@better-effect/core';
+import { NamedError, panic, settleSync } from '@better-effect/core';
 
 export class UniqueViolation extends NamedError('UniqueViolation')<{ readonly cause: unknown }> {
   readonly transient = false;
@@ -216,7 +217,7 @@ export class DatabaseError extends NamedError('DatabaseError')<{ readonly cause:
 }
 export type PostgresFailure = UniqueViolation | DatabaseError;
 
-function toPostgresFailure(thrown: unknown): PostgresFailure {
+export function toPostgresFailure(thrown: unknown): PostgresFailure {
   const code = settleSync(() => {
     if (typeof thrown === 'object' && thrown !== null && 'code' in thrown) return thrown.code;
     return undefined;
@@ -227,22 +228,39 @@ function toPostgresFailure(thrown: unknown): PostgresFailure {
   return new DatabaseError({ cause: thrown });
 }
 
-const db: Airlock<PostgresFailure> = airlock({ classify: toPostgresFailure, retryOnError: false });
-
-async function insertUser(signal: AbortSignal): Promise<string> {
-  signal.throwIfAborted();
-  throw Object.assign(new Error('duplicate key'), { code: '23505' });
-}
-
-const result = await run(db((signal) => insertUser(signal)));
-assert.equal(result.kind === 'failure' && result.error.name, 'UniqueViolation');
-assert.equal(toPostgresFailure(null).name, 'DatabaseError');
 const unreadable = {
   get code(): never {
-    throw new Error('unreadable');
+    return panic('unreadable');
   },
 };
+
+assert.equal(toPostgresFailure({ code: '23505' }).name, 'UniqueViolation');
+assert.equal(toPostgresFailure(null).name, 'DatabaseError');
 assert.equal(toPostgresFailure(unreadable).name, 'DatabaseError');
+```
+
+The airlock goes in `src/airlocks/postgres.ts`. This one classifies with `toDatabaseFailure`. To use your own classifier, import it from its module and pass it as `classify`. Replace `driver` with your database client and export `db`:
+
+```ts
+import { strict as assert } from 'node:assert';
+import { airlock, NamedError, run } from '@better-effect/core';
+import type { Airlock } from '@better-effect/core';
+import { toDatabaseFailure } from '@better-effect/sql-pg';
+import type { DatabaseFailure } from '@better-effect/sql-pg';
+
+const db: Airlock<DatabaseFailure> = airlock({ classify: toDatabaseFailure, retryOnError: false });
+
+class DriverError extends NamedError('DriverError')<{ readonly code: string }> {}
+
+const driver = {
+  insertUser: async ({ signal }: { readonly signal: AbortSignal }): Promise<string> => {
+    signal.throwIfAborted();
+    return Promise.reject(new DriverError({ code: '23505' }));
+  },
+};
+
+const result = await run(db(async (signal) => driver.insertUser({ signal })));
+assert.equal(result.kind === 'failure' && result.error.name, 'UniqueViolation');
 ```
 
 ### Postgres failures
