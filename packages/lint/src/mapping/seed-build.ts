@@ -172,6 +172,13 @@ const RULE_META: Readonly<Partial<Record<RuleID, Meta>>> = Object.freeze(
 
 function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
   const random: Partial<Meta> = { deviations: [], semantics: ['SP-26'] };
+  const latch: Partial<Meta> = {
+    group: 'MG-04',
+    outcome: 'inferred',
+    decisions: ['DL-56', 'DL-589'],
+    deviations: [],
+    semantics: [],
+  };
   return {
     'Effect.forEach': {
       outcome: 'defaulted',
@@ -211,6 +218,17 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
       decisions: ['D-03'],
       deviations: [],
     },
+    'Latch.makeUnsafe': latch,
+    'Latch.make': latch,
+    'Latch.open': latch,
+    'Latch.openUnsafe': latch,
+    'Latch.release': latch,
+    'Latch.await': latch,
+    'Latch.close': latch,
+    'Latch.closeUnsafe': latch,
+    'Latch.isOpen': latch,
+    'Effect.makeLatch': latch,
+    'Effect.unsafeMakeLatch': latch,
     'Effect.fn': { deviations: ['DV-12', 'DV-13', 'DV-37'] },
     'Effect.runPromise': { deviations: ['DV-01', 'DV-03', 'DV-36'], testOnly: ['assertOk'] },
     'Effect.runPromiseExit': { deviations: ['DV-01', 'DV-02', 'DV-03'], testOnly: ['assertOk'] },

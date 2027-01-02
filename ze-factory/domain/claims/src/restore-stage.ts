@@ -9,6 +9,7 @@ import {
   SKIPPED_KINDS,
 } from '@better-effect/tools-pick';
 import type { Board } from '@better-effect/tools-pick';
+import { STAGE_PREFIX, WAIT_LABEL } from '@better-effect/tools-pick/model';
 import { isUnsent } from '@better-effect/zf-model';
 import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
 import { holderOf } from '@better-effect/zf-process-rules';
@@ -30,12 +31,12 @@ export const UNSTAGED_EXCLUDED_LABELS: readonly string[] = Object.freeze([
   'kind:release',
   PERSON_BUILT_LABEL,
   'release',
-  'wait:owner',
+  WAIT_LABEL,
   'wait:batch',
   'blocked',
 ]);
 function missing(labels: readonly string[]): boolean {
-  return !labels.some((l) => l.startsWith('stage:') || UNSTAGED_EXCLUDED_LABELS.includes(l));
+  return !labels.some((l) => l.startsWith(STAGE_PREFIX) || UNSTAGED_EXCLUDED_LABELS.includes(l));
 }
 function closesIssue(pull: PullSnapshot, repository: string): number | undefined {
   return issueOfPull({
@@ -93,7 +94,7 @@ function restore(
       fresh.value.body !== s.issue.body ||
       fresh.value.labels.join() !== s.issue.labels.join();
     if (changed() || (await ctx.use(staysParked(ports.tracker, fresh.value)))) return undefined;
-    const label = `stage:${stage}`;
+    const label = `${STAGE_PREFIX}${stage}`;
     const wrote = await ctx.use(
       tried(limitedOnce(ports), () => ports.tracker.addLabel(issue, label), false),
     );
@@ -105,7 +106,7 @@ function restore(
     if (
       !back.ok ||
       back.value.state !== 'open' ||
-      back.value.labels.filter((l) => l.startsWith('stage:')).join() !== label
+      back.value.labels.filter((l) => l.startsWith(STAGE_PREFIX)).join() !== label
     )
       return undefined;
     ports.log.event({ event: 'issue-stage-restored', detail: { issue, label } });

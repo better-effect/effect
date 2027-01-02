@@ -1,198 +1,15 @@
 import { runRuleCases } from '../harness.ts';
-import type { InvalidCase, ValidCase } from '../harness.ts';
+import type { InvalidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
 import { transientFlagRule } from '../../src/rules/transient-flag.ts';
+import { lines, CORE, CORE_NS, lock } from '../support/transient-flag-sources.ts';
 
-const lines = (...rows: string[]): string => rows.join('\n');
-const CORE = "import { airlock, NamedError } from '@better-effect/core';";
-const CORE_NS = "import * as core from '@better-effect/core';";
 const undeclared = (name: string) => report('transientUndeclared', { name });
 const at = (line: number, column: number, name: string) =>
   reportAt('transientUndeclared', line, column, { name });
 const deadlock = (name: string) => report('transientDeadlock', { name });
 const deadlockAt = (line: number, column: number, name: string) =>
   reportAt('transientDeadlock', line, column, { name });
-const lock = (name: string, classify: string): string =>
-  `export const ${name} = airlock({ classify: ${classify} });`;
-
-const valid: ValidCase[] = [
-  {
-    name: '[TF-02] a returned class that declares a boolean transient field is not reported',
-    code: lines(
-      CORE,
-      'class Safe extends Error { readonly transient = true; }',
-      'class Fatal extends Error { readonly transient = false; }',
-      'class Mutable extends Error { transient = false; }',
-      'class Override extends Error { override readonly transient = true as const; }',
-      'class Satisfies extends Error { readonly transient = false satisfies boolean; }',
-      lock('lockSafe', '() => new Safe()'),
-      lock('lockFatal', '() => new Fatal()'),
-      lock('lockMutable', '() => new Mutable()'),
-      lock('lockOverride', '() => new Override()'),
-      lock('lockSatisfies', '() => new Satisfies()'),
-    ),
-  },
-  {
-    name: '[TF-08] a child that inherits a declared flag through skipped members is not reported',
-    code: lines(
-      CORE,
-      'class Base extends Error { readonly transient = false; }',
-      'class Child extends Base {}',
-      'class Narrow extends Base { declare readonly transient: false; }',
-      'abstract class Mid extends Base { abstract override readonly transient: boolean; }',
-      'class Last extends Mid {}',
-      lock('lockChild', '() => new Child()'),
-      lock('lockNarrow', '() => new Narrow()'),
-      lock('lockLast', '() => new Last()'),
-    ),
-  },
-  {
-    name: '[TF-09] an imported, member, mixin or ambient base is not reported',
-    code: lines(
-      CORE,
-      "import { Foreign } from 'elsewhere';",
-      'const errors = { Base: class Base extends Error {} };',
-      'declare function mixin(base: typeof Error): typeof Error;',
-      'class Mixed extends mixin(Error) {}',
-      'declare class Ambient extends Error {}',
-      'class FromImport extends Foreign {}',
-      'class FromMember extends errors.Base {}',
-      'class FromAmbient extends Ambient {}',
-      lock('lockForeign', '() => new Foreign()'),
-      lock('lockMember', '() => new errors.Base()'),
-      lock('lockMixed', '() => new Mixed()'),
-      lock('lockAmbient', '() => new Ambient()'),
-      lock('lockFromImport', '() => new FromImport()'),
-      lock('lockFromMember', '() => new FromMember()'),
-      lock('lockFromAmbient', '() => new FromAmbient()'),
-    ),
-  },
-  {
-    name: '[TF-10] a NamedError class that declares the flag is not reported',
-    code: lines(
-      CORE,
-      CORE_NS,
-      "class Held extends NamedError('Held')<{}> { readonly transient = false; }",
-      "class HeldNs extends core.NamedError('HeldNs')<{}> { readonly transient = false; }",
-      lock('lockHeld', '() => new Held()'),
-      lock('lockHeldNs', '() => new HeldNs()'),
-    ),
-  },
-  {
-    name: '[TF-11] imported, parameter, let, member, ambient, global, thrown, factory and non-literal options are not reported',
-    code: lines(
-      CORE,
-      "import { Imported, classify as importedClassify } from 'elsewhere';",
-      'declare const Ctor: typeof Error;',
-      'declare const thrown: unknown;',
-      'declare const options: { classify: () => Error };',
-      'const errors = { NotFound: class NotFound extends Error {} };',
-      'declare class Ambient extends Error {}',
-      'let Moving = class Moving extends Error {};',
-      'class NotFound extends Error { static from(value: unknown) { return new NotFound(); } }',
-      'export function fromParam(Ctor: typeof Error) {',
-      '  return airlock({ classify: () => new Ctor() });',
-      '}',
-      lock('lockImported', '() => new Imported()'),
-      lock('lockLet', '() => new Moving()'),
-      lock('lockMember', '() => new errors.NotFound()'),
-      lock('lockAmbient', '() => new Ambient()'),
-      lock('lockGlobal', "() => new Error('x')"),
-      lock('lockThrown', '() => thrown'),
-      lock('lockFactory', '() => NotFound.from(thrown)'),
-      'export const lockImportedFn = airlock({ classify: importedClassify });',
-      'export const lockSpreadOpts = airlock(options);',
-    ),
-  },
-  {
-    name: '[TF-12] an airlock from another module or a parameter named airlock is not reported',
-    code: lines(
-      "import { airlock as foreign } from 'elsewhere';",
-      'class Hidden extends Error {}',
-      'export const lockForeign = foreign({ classify: () => new Hidden() });',
-      'export function wrap(airlock: typeof foreign) {',
-      '  return airlock({ classify: () => new Hidden() });',
-      '}',
-    ),
-  },
-  {
-    name: '[TF-13] a self-call, a self-const and classes that extend each other finish without a report',
-    code: lines(
-      CORE,
-      'function loop(value: Error): Error { return loop(value); }',
-      'const a = a;',
-      'class Left extends Right {}',
-      'class Right extends Left {}',
-      lock('lockLoop', '() => loop(new Error())'),
-      lock('lockSelf', '() => a'),
-      lock('lockCycle', '() => new Left()'),
-    ),
-  },
-  {
-    name: '[TF-14] a parameter that shadows a flagless class name is not reported',
-    code: lines(
-      CORE,
-      'class Shadowed extends Error {}',
-      'export function wrap(Shadowed: typeof Error) {',
-      '  return airlock({ classify: () => new Shadowed() });',
-      '}',
-    ),
-  },
-  {
-    name: '[TF-18] a parameter that shadows NamedError or the core namespace is not reported',
-    code: lines(
-      "import { airlock, NamedError as Named } from '@better-effect/core';",
-      CORE_NS,
-      'export function withNamed(Named: typeof core.NamedError) {',
-      "  class Held extends Named('Held') {}",
-      "  const Lost = Named('Lost');",
-      '  return airlock({ classify: () => new Held() || Lost });',
-      '}',
-      'export function withCore(core: { NamedError: typeof Named }) {',
-      "  class HeldNs extends core.NamedError('HeldNs') {}",
-      "  const LostNs = core.NamedError('LostNs');",
-      '  return airlock({ classify: () => new HeldNs() || LostNs });',
-      '}',
-    ),
-  },
-  {
-    name: '[TF-19] a later spread, non-literal key or classify getter leaves classify unknown',
-    code: lines(
-      CORE,
-      'declare const overrides: object;',
-      'declare const key: string;',
-      'declare const other: () => Error;',
-      'class Hidden extends Error {}',
-      'export const lockSpread = airlock({ classify: () => new Hidden(), ...overrides });',
-      'export const lockKey = airlock({ classify: () => new Hidden(), [key]: other });',
-      'export const lockGetter = airlock({ classify: () => new Hidden(), get classify() { return other; } });',
-    ),
-  },
-  {
-    name: '[TF-23] [regression] a deadlock or serialization class that declares transient = false is not reported',
-    code: lines(
-      CORE,
-      "class DeadlockDetected extends NamedError('DeadlockDetected')<{}> { readonly transient = false; }",
-      "class SerializationFailure extends NamedError('SerializationFailure')<{}> { readonly transient = false; }",
-      lock('lockDeadlock', '() => new DeadlockDetected()'),
-      lock('lockSerialization', '() => new SerializationFailure()'),
-    ),
-  },
-  {
-    name: '[TF-25] [regression] an override with false, another name, an unreturned class and an imported class are not reported',
-    code: lines(
-      CORE,
-      "import { Deadlock } from 'elsewhere';",
-      'class Retryable extends Error { readonly transient = true; }',
-      'class LostDeadlock extends Retryable { override readonly transient = false; }',
-      'class Busy extends Error { readonly transient = true; }',
-      'export class UnusedDeadlock extends Error { readonly transient = true; }',
-      lock('lockLost', '() => new LostDeadlock()'),
-      lock('lockBusy', '() => new Busy()'),
-      lock('lockImported', '() => new Deadlock()'),
-    ),
-  },
-];
 
 const invalid: InvalidCase[] = [
   {
@@ -485,6 +302,6 @@ const invalid: InvalidCase[] = [
 runRuleCases(
   'transient-flag',
   transientFlagRule,
-  { valid, invalid },
+  { valid: [], invalid },
   { hosts: ['eslint', 'oxlint'] },
 );

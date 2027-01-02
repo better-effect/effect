@@ -20,6 +20,10 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         '`run` takes the deps as its second argument',
         'Write `run(op, deps)` instead of providing them with `Effect.provide`; see `#running`',
       ],
+      fallbackLayerList: [
+        'The layer list in `Effect.provide` cannot supply a deps object',
+        'Pass the built services by hand in `provide(op, { db, log })`; see `#running`',
+      ],
       autoRunSyncUnwrap: [
         'The operand of the synchronous runner is already a plain function',
         'Replace the synchronous runner call with a direct call, as in `fn()`; see `#running`',
@@ -108,6 +112,18 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
           'A forked fiber is a child of a `scope`',
           "Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`",
         ],
+        autoGate: [
+          'A latch is a gate with plain methods, where only the wait is async',
+          'Write `gate({ startOpen })`, call its methods directly, and wait with `await g.wait({ signal })`; see `#concurrency`',
+        ],
+        pendingGateImport: [
+          'This file has no import that selects the source of `gate`',
+          'Run `migrate-imports` with `migrate-concurrency` to add `gate` in the configured style before rewriting the latch',
+        ],
+        manualGate: [
+          'The latch `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}',
+          'Rewrite each use of `{{name}}` by hand with `gate` from `@better-effect/sync`; see `#concurrency`',
+        ],
         fallbackTimeoutFallback: [
           'The `orElse` fallback is not a plain value',
           'Rewrite it by hand as `() => value`; see `#timeout`',
@@ -188,7 +204,7 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoCacheMember: [
         'Cache maintenance is a member of the memoised function',
-        'Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`',
+        'Call `cache.invalidate(key)` for one entry and `cache.invalidateAll()` for all entries; see `#cache-memo`',
       ],
       fallbackTtl: [
         'This TTL reads more than the Result of the load',

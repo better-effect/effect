@@ -7,7 +7,7 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeOf } from '../kit/imports.ts';
-import { importRemoval } from './no-platform-duplicate/edits.ts';
+import { importRemovalFix } from './no-platform-duplicate/edits.ts';
 import type { PlatformPair } from './no-platform-duplicate/pairs.ts';
 import { DEFAULT_PAIRS, FIX_ARITY, OP_ONLY_PAIRS, pairKey } from './no-platform-duplicate/pairs.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -128,8 +128,8 @@ export const noPlatformDuplicateRule: YagniRule = Object.freeze(
             fixer.replaceTextRange(span(childOf(call, 'callee') ?? call), pair.platform),
           );
           if (removable) {
-            const range = importRemoval(declaration, specifier, context.sourceCode.text);
-            edits.push(fixer.removeRange([range[0], range[1]]));
+            const removal = importRemovalFix(declaration, specifier, context.sourceCode, fixer);
+            if (removal !== undefined) edits.push(removal);
           }
           return edits;
         };

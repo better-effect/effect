@@ -2,7 +2,7 @@
 
 <when>
 
-- A comment makes an explicit commitment, or an author and reviewer agree to independent work. A finding alone is no promise. No existing issue covers the same acceptance criteria.
+- A comment promises deferred or follow-up work, and no issue covers it.
 
 </when>
 

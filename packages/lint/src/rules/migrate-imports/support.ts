@@ -20,6 +20,7 @@ export const PACKAGE_ORDER: readonly string[] = Object.freeze([
   '@better-effect/schedule',
   '@better-effect/cache',
   '@better-effect/wire',
+  '@better-effect/sync',
   '@better-effect/test',
   '@better-effect/schema',
 ]);
@@ -41,6 +42,21 @@ export function sourceFor(pkg: string, style: ImportStyle): string {
     return style === 'packages' ? pkg : KIT_SOURCE;
   }
   return `${KIT_SOURCE}/${pkg.slice(PACKAGE_PREFIX.length)}`;
+}
+
+export function styleForMaker(declarations: readonly NodeRecord[]): ImportStyle | undefined {
+  for (const declaration of declarations) {
+    const source = stringValue(declaration['source']);
+    if (source === '@better-effect/kit' || source.startsWith('@better-effect/kit/')) return 'kit';
+    if (
+      PACKAGE_ORDER.includes(source) ||
+      source === '@better-effect/core' ||
+      /^@better-effect\/(?:config|sql-pg|kernel)(?:\/|$)/u.test(source)
+    ) {
+      return 'packages';
+    }
+  }
+  return undefined;
 }
 
 export const GENERATED_BY_NAME: ReadonlyMap<string, GeneratedName> = new Map(

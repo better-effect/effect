@@ -237,173 +237,58 @@ export {
 } from './wip-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
-export {
-  EVIDENCE_MAX,
-  HALF_OPEN_CAUSES,
-  RUNNER_HOLD_CAUSES,
-  SLOT_PARK_CAUSES,
-  VENDOR_HOLD_CAUSES,
-  boundedEvidence,
-  dueHolds,
-  holdLifted,
-  holdWaitMs,
-  probeFailed,
-  probeStarted,
-  runnerHeld,
-  sameHold,
-  sessionErrored,
-  slotParked,
-  startedHold,
-  vendorHeld,
-  vendorScopeOf,
-} from './hold-record.ts';
-export type {
-  HoldCause,
-  HoldKey,
-  HoldPolicy,
-  HoldRecord,
-  HoldScope,
-  RunnerHoldCause,
-  SlotParkCause,
-  VendorHoldCause,
-} from './hold-record.ts';
-export {
-  environmentHoldCauseOf,
-  isUncountedCause,
-  runEndClassOf,
-  uncountedClassesOf,
-} from './run-class.ts';
+export { EVIDENCE_MAX, HALF_OPEN_CAUSES, RUNNER_HOLD_CAUSES } from './hold-record.ts';
+export { SLOT_PARK_CAUSES, VENDOR_HOLD_CAUSES, boundedEvidence } from './hold-record.ts';
+export { dueHolds, holdLifted, holdWaitMs, probeFailed } from './hold-record.ts';
+export { probeStarted, runnerHeld, sameHold, sessionErrored } from './hold-record.ts';
+export { slotParked, startedHold, vendorHeld, vendorScopeOf } from './hold-record.ts';
+export type { HoldCause, HoldKey, HoldPolicy, HoldRecord } from './hold-record.ts';
+export type { HoldScope, RunnerHoldCause, SlotParkCause } from './hold-record.ts';
+export type { VendorHoldCause } from './hold-record.ts';
+export { environmentHoldCauseOf, isUncountedCause, runEndClassOf } from './run-class.ts';
+export { uncountedClassesOf } from './run-class.ts';
 export type { RunEndClass } from './run-class.ts';
+export { OWNER_UNKNOWN_PREFIX, OWNER_WAIT_CLASSES, ownerUnknownCause } from './owner-wait.ts';
+export { ownerWaitClassOf, ownerWaits } from './owner-wait.ts';
+export { DECIDE_MODEL_PATTERN, DEFAULT_DECIDE } from './director-config.ts';
+export { DEFAULT_QUESTIONS_TO_QUORUM, DEFAULT_UNSTAFFED_MINUTES } from './director-config.ts';
+export { DECIDE_QUORUM_NAMES, DEFAULT_DECIDE_QUORUM } from './director-config.ts';
+export { DEFAULT_HEAL_MAIN_CLONE, DEFAULT_HOT_RELOAD_WAIT_MINUTES } from './director-config.ts';
+export { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_PERMISSION_PROMPTS } from './director-config.ts';
+export { DEFAULT_SANDBOX_WORK_ORDERS, DEFAULT_HEAVY_QUEUE } from './director-config.ts';
 export {
-  OWNER_UNKNOWN_PREFIX,
-  OWNER_WAIT_CLASSES,
-  ownerUnknownCause,
-  ownerWaitClassOf,
-  ownerWaits,
-} from './owner-wait.ts';
-export {
-  DECIDE_MODEL_PATTERN,
-  DEFAULT_DECIDE,
-  DEFAULT_QUESTIONS_TO_QUORUM,
-  DEFAULT_UNSTAFFED_MINUTES,
-  DECIDE_QUORUM_NAMES,
-  DEFAULT_DECIDE_QUORUM,
-  DEFAULT_HEAL_MAIN_CLONE,
-  DEFAULT_HOT_RELOAD_WAIT_MINUTES,
-  DEFAULT_MAX_WAIT_MINUTES,
-  DEFAULT_PERMISSION_PROMPTS,
-  DEFAULT_SANDBOX_WORK_ORDERS,
-  DEFAULT_HEAVY_QUEUE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_PLAN_BASE,
   DEFAULT_ROOM_PREPARE_STAGES,
-  DEFAULT_PREFLIGHT,
-  DEFAULT_TRUSTED_LOGINS,
-  DEFAULT_GATE_TIMES,
-  DEFAULT_TUNING,
-  gateTimesOf,
-  gitExtrasOf,
-  holdPolicyOf,
 } from './director-config.ts';
-export {
-  BEAT_EVERY_MS,
-  BEAT_RETRY_MS,
-  CAP_DRAIN_MS,
-  CHECK_LIMIT_MS,
-  CORE_LABELS,
-  CORE_OWNER,
-  DEFAULT_BASE_REF,
-  FAILURE_CLASSES,
-  NO_LIMIT,
-  HEAL_EVERY_MS,
-  HEAVY_LANES_FOLDER,
-  HOME_FILES,
-  HANDOVER_VARIABLE,
-  HOME_VARIABLE,
-  BAD_COMMIT_VARIABLE,
-  EXIT,
-  RESTART_VARIABLE,
-  ITEM_COOLDOWN_MS,
-  ITEM_FAILURE_WINDOW_MS,
-  CODE_HARNESS,
-  CODE_MODEL,
-  JOB_NAME_PATTERN,
-  KILL_GRACE_MS,
-  LEASE_MS,
-  MACHINE_PATTERN,
-  MAX_GATE_ROUNDS,
-  MAX_INPUT_ROUNDS,
-  MAX_NUDGES,
-  MAX_PAUSED_ROUNDS,
-  NO_PUSH_URL,
-  PICK_WAIT_MS,
-  POLISH_EVERY_MS,
-  PREFIX_PATTERN,
-  RETRY_START_EVERY_MS,
-  RUN_FILES,
-  SLOT_NAME_PATTERN,
-  STATE_VERSION,
-  SLOT_VARIABLE,
-  SWEEP_LOG_WINDOW_MS,
-  TEAM_STOP_READ_EVERY_MS,
-  TELEMETRY_EVERY_MS,
-  TELEMETRY_STALE_MS,
-  USAGE_RETRY_MS,
-  DRY_START_PROBLEM,
-  TICK_MS,
-  WORK_STATE_NAMES,
-} from './constants.ts';
-export type {
-  Continuation,
-  EffectKind,
-  FollowUp,
-  GateFinding,
-  RoundGate,
-  CreatedIssue,
-  EndedPull,
-  IssueRef,
-  IssueSnapshot,
-  IssueTarget,
-  ItemSnapshot,
-  JobResult,
-  NewestMarker,
-  OffPath,
-  OrderEntry,
-  OrderFacts,
-  OrderInput,
-  OrderMarkerRow,
-  OrderPackSource,
-  OrderPointer,
-  PullCheck,
-  PullSnapshot,
-  GroupRun,
-  QueueEvent,
-  QueueState,
-  ResultEffect,
-  ResultFile,
-  ResultRequest,
-  TelemetryRow,
-  TrackerComment,
-  TrackerReview,
-  Usage,
-  UnpricedUse,
-  UsageGap,
-  UsageWord,
-  WorkOrder,
-} from './documents.ts';
-export {
-  agentMsOf,
-  freshTiming,
-  isoSecondsOf,
-  roundClosed,
-  roundOpened,
-  secondsOf,
-  stepSpansOf,
-  withGates,
-  withOrder,
-  withStep,
-  withWait,
-} from './run-timing.ts';
+export { DEFAULT_PREFLIGHT } from './director-config.ts';
+export { DEFAULT_TRUSTED_LOGINS, DEFAULT_GATE_TIMES, DEFAULT_TUNING } from './director-config.ts';
+export { gateTimesOf, gitExtrasOf, holdPolicyOf } from './director-config.ts';
+export { BEAT_EVERY_MS, BEAT_RETRY_MS, CAP_DRAIN_MS, CHECK_LIMIT_MS } from './constants.ts';
+export { CORE_LABELS, CORE_OWNER, DEFAULT_BASE_REF, FAILURE_CLASSES } from './constants.ts';
+export { NO_LIMIT, HEAL_EVERY_MS, HEAVY_LANES_FOLDER, HOME_FILES } from './constants.ts';
+export { HANDOVER_VARIABLE, HOME_VARIABLE, BAD_COMMIT_VARIABLE, EXIT } from './constants.ts';
+export { RESTART_VARIABLE, ITEM_COOLDOWN_MS, ITEM_FAILURE_WINDOW_MS } from './constants.ts';
+export { CODE_HARNESS, CODE_MODEL, JOB_NAME_PATTERN, KILL_GRACE_MS } from './constants.ts';
+export { LEASE_MS, MACHINE_PATTERN, MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from './constants.ts';
+export { MAX_NUDGES, MAX_PAUSED_ROUNDS, NO_PUSH_URL, PICK_WAIT_MS } from './constants.ts';
+export { POLISH_EVERY_MS, PREFIX_PATTERN, RETRY_START_EVERY_MS } from './constants.ts';
+export { RUN_FILES, SLOT_NAME_PATTERN, STATE_VERSION, SLOT_VARIABLE } from './constants.ts';
+export { SWEEP_LOG_WINDOW_MS, TEAM_STOP_READ_EVERY_MS, TELEMETRY_EVERY_MS } from './constants.ts';
+export { TELEMETRY_STALE_MS, USAGE_RETRY_MS, DRY_START_PROBLEM, TICK_MS } from './constants.ts';
+export { WORK_STATE_NAMES } from './constants.ts';
+export type { Continuation, EffectKind, FollowUp, GateFinding } from './documents.ts';
+export type { RoundGate, CreatedIssue, EndedPull, IssueRef } from './documents.ts';
+export type { IssueSnapshot, IssueTarget, ItemSnapshot, JobResult } from './documents.ts';
+export type { NewestMarker, OffPath, OrderEntry, OrderFacts } from './documents.ts';
+export type { OrderInput, OrderMarkerRow, OrderPackSource, OrderPointer } from './documents.ts';
+export type { PullCheck, PullSnapshot, GroupRun, QueueEvent } from './documents.ts';
+export type { QueueState, ResultEffect, ResultFile, ResultRequest } from './documents.ts';
+export type { TelemetryRow, TrackerComment, TrackerReview } from './documents.ts';
+export type { Usage, UnpricedUse, UsageGap, UsageWord, WorkOrder } from './documents.ts';
+export { agentMsOf, freshTiming, isoSecondsOf, roundClosed } from './run-timing.ts';
+export { roundOpened, secondsOf, stepSpansOf, withGates } from './run-timing.ts';
+export { withOrder, withStep, withWait } from './run-timing.ts';
 export type { RunTiming, StepMark, StepSpan } from './run-timing.ts';
 export { spansLength, withSpan } from './wait-spans.ts';
 export type { WaitSpan } from './wait-spans.ts';
@@ -412,102 +297,31 @@ export { PR_CAP_CAUSE, TRACE_CLASSES, traceClassOf } from './trace-class.ts';
 export type { CauseSource, TraceClass } from './trace-class.ts';
 export { costText, gapUsage, noSessionUsage, reportedUsage } from './usage.ts';
 export type { TokenKinds } from './usage.ts';
-export {
-  CORE_CODES,
-  CheckFailed,
-  CoreError,
-  Declined,
-  DirectorRunning,
-  ExecError,
-  GitError,
-  PromptError,
-  ResultInvalid,
-  StateError,
-  TrackerError,
-  UsageError,
-  WiringFault,
-  exitCodeOf,
-  failLine,
-  messageOf,
-} from './errors.ts';
-export {
-  CLEARED_TOKENS,
-  GH_EMPTY_FOLDER,
-  NO_DENIED,
-  deniedName,
-  deniedNamesOf,
-  guardVariables,
-  guardedEnv,
-  withoutDenied,
-} from './guarded-env.ts';
+export { CORE_CODES, CheckFailed, CoreError, Declined, DirectorRunning } from './errors.ts';
+export { ExecError, GitError, PromptError, ResultInvalid } from './errors.ts';
+export { StateError, TrackerError, UsageError, WiringFault } from './errors.ts';
+export { exitCodeOf, failLine, messageOf } from './errors.ts';
+export { CLEARED_TOKENS, GH_EMPTY_FOLDER, NO_DENIED, deniedName } from './guarded-env.ts';
+export { deniedNamesOf, guardVariables, guardedEnv, withoutDenied } from './guarded-env.ts';
 export type { DeniedVariables } from './guarded-env.ts';
 export { SCHEMA_KEYWORDS, checkSchema, frozenSchema } from './json-schema.ts';
 export { countOrNone, fieldsOf, firstLineOf, markerListOf, wordsOf } from './marker-fields.ts';
-export {
-  agentIDOf,
-  endedText,
-  homeOf,
-  jobFolderOf,
-  jobsRootOf,
-  privateFolderOf,
-  privateRootOf,
-  instanceIDOf,
-  isCodeHarness,
-  isHarnessID,
-  isJobName,
-  jobSlotPart,
-  ownValue,
-  isoOf,
-  leaseUntilOf,
-  runFolderOf,
-  runIDOf,
-  runIDOfFolder,
-  isRunID,
-  startIDOf,
-  startedAtOf,
-} from './model.ts';
-export type {
-  AgentStatus,
-  Answer,
-  AnswerLine,
-  Caps,
-  Counters,
-  Command,
-  DirectorState,
-  EndReason,
-  Environment,
-  ExitCode,
-  FailureClass,
-  Flags,
-  HarnessID,
-  HostInfo,
-  JSONValue,
-  JobChoice,
-  JobLine,
-  JobName,
-  Knowledge,
-  Limits,
-  LoginKind,
-  MarkerReleaseReason,
-  Outcome,
-  ReleaseReason,
-  ResultOutcome,
-  RetryBudget,
-  RunOutcome,
-  GenerateFailure,
-  RunRecord,
-  SessionRecord,
-  SlotPhase,
-  SlotRecord,
-  SlotRole,
-  StartPlan,
-  StopKind,
-  TerminalPlace,
-  TransitionRow,
-  VendorPolicy,
-  WorkState,
-  WorktreeRecord,
-} from './model.ts';
+export { agentIDOf, endedText, homeOf, jobFolderOf, jobsRootOf } from './model.ts';
+export { privateFolderOf, privateRootOf, instanceIDOf, isCodeHarness } from './model.ts';
+export { isHarnessID } from './model.ts';
+export { isJobName, jobSlotPart, ownValue, isoOf, leaseUntilOf } from './model.ts';
+export { runFolderOf, runIDOf, runIDOfFolder, isRunID } from './model.ts';
+export { startIDOf, startedAtOf } from './model.ts';
+export type { AgentStatus, Answer, AnswerLine, Caps, Counters, Command } from './model.ts';
+export type { DirectorState, EndReason, Environment, ExitCode } from './model.ts';
+export type { FailureClass, Flags, HarnessID, HostInfo, JSONValue } from './model.ts';
+export type { JobChoice, JobLine, JobName, Knowledge, Limits } from './model.ts';
+export type { LoginKind, MarkerReleaseReason, Outcome, ReleaseReason } from './model.ts';
+export type { ResultOutcome } from './model.ts';
+export type { RetryBudget, RunOutcome, GenerateFailure, RunRecord } from './model.ts';
+export type { SessionRecord, SlotPhase, SlotRecord, SlotRole, StartPlan } from './model.ts';
+export type { StopKind, TerminalPlace } from './model.ts';
+export type { TransitionRow, VendorPolicy, WorkState, WorktreeRecord } from './model.ts';
 export {
   DEFAULT_WAIT,
   TRACKER_WAIT_MS,
@@ -516,18 +330,8 @@ export {
   withReadBack,
   writeOrFound,
 } from './retry-budget.ts';
-export {
-  choice,
-  flag,
-  listOf,
-  only,
-  orNull,
-  orNullRecord,
-  record,
-  schemaOf,
-  text,
-  whole,
-} from './schema-kit.ts';
+export { choice, flag, listOf, only, orNull } from './schema-kit.ts';
+export { orNullRecord, record, schemaOf, text, whole } from './schema-kit.ts';
 export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-times.ts';
 export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';

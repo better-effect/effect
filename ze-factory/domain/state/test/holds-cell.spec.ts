@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { holdLifted, startedHold } from '@better-effect/zf-model';
-import type { HoldPolicy } from '@better-effect/zf-model';
+import type { HoldPolicy, SlotRecord } from '@better-effect/zf-model';
 import { fakeFiles, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { holdsOf, parkSlot, unparkSlot, updateHolds } from '../src/holds-cell.ts';
 import { stateCell } from '../src/state-cell.ts';
@@ -109,5 +110,87 @@ describe('holds cell: unit tests generated from this BDD description: Given a st
       'cleared',
       'needs-person',
     ]);
+  });
+
+  it('[ADDG-10] unparkSlot reads each field once, so an input that changes between two reads resumes its first slot only (invalid)', async () => {
+    for (const session of ['cleared', 'not-started'] as const) {
+      const cell = stateCell(fakeFiles().state, twoSlotState());
+      await parkSlot(cell, parkInput('mbp-worker-1'))({});
+      await parkSlot(cell, parkInput(SECOND))({});
+      const names = ['mbp-worker-1'];
+      const resumed: string[] = [];
+      const result = await unparkSlot(cell, {
+        session,
+        get slot() {
+          return names.shift() ?? SECOND;
+        },
+        resume: (record: SlotRecord) => {
+          resumed.push(record.slot);
+          return record;
+        },
+      })({});
+      expect(result.kind).toBe('ok');
+      expect({
+        resumed,
+        holds: holdsOf(cell.get()).map((record) => record.scope),
+        sessions: cell.get().slots.map((slot) => slot.session.state),
+      }).toStrictEqual({
+        resumed: ['mbp-worker-1'],
+        holds: [`slot:${SECOND}`],
+        sessions: [session, 'needs-person'],
+      });
+    }
+  });
+
+  it('[ADDG-11] [regression] an input that cannot be read or a resume that throws changes nothing, and the next update still runs (exceptional)', async () => {
+    const files = fakeFiles();
+    const cell = stateCell(files.state, twoSlotState());
+    await parkSlot(cell, parkInput(SECOND))({});
+    const before = cell.get();
+    const session = 'cleared';
+    const broken = [
+      unparkSlot(cell, {
+        session,
+        get slot() {
+          return panic(new Error('no slot'));
+        },
+      }),
+      unparkSlot(cell, { slot: SECOND, session, resume: () => panic(new Error('no resume')) }),
+      // @ts-expect-error -- the input is null at run time
+      unparkSlot(cell, null),
+    ];
+    for (const each of broken) await expect(each({})).rejects.toThrow();
+    expect(cell.get()).toBe(before);
+    expect(files.written).toHaveLength(1);
+    expect((await unparkSlot(cell, { slot: SECOND, session })({})).kind).toBe('ok');
+    expect(holdsOf(cell.get())).toStrictEqual([]);
+  });
+
+  it('[ADDG-12] unparkSlot asks still once with the live state, and false writes nothing and resumes nothing (valid, invalid)', async () => {
+    const files = fakeFiles();
+    const cell = stateCell(files.state, twoSlotState());
+    await parkSlot(cell, parkInput(SECOND))({});
+    const before = cell.get();
+    const asked: unknown[] = [];
+    const resumed: string[] = [];
+    const input = (answer: boolean): Parameters<typeof unparkSlot>[1] => ({
+      slot: SECOND,
+      session: 'cleared',
+      still: (state) => {
+        asked.push(state);
+        return answer;
+      },
+      resume: (record) => {
+        resumed.push(record.slot);
+        return record;
+      },
+    });
+    await unparkSlot(cell, input(false))({});
+    expect(cell.get()).toBe(before);
+    expect([files.written.length, asked.length, resumed.length]).toStrictEqual([1, 1, 0]);
+    expect(asked[0]).toBe(before);
+    await unparkSlot(cell, input(true))({});
+    expect(resumed).toStrictEqual([SECOND]);
+    expect(holdsOf(cell.get())).toStrictEqual([]);
   });
 });
