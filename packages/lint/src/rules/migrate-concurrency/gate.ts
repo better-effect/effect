@@ -770,7 +770,7 @@ function isAwaitedCall(call: NodeRecord): boolean {
   return awaited?.['type'] === 'AwaitExpression' && sameNode(awaited['argument'], awaitedValue);
 }
 
-function holderOf(call: NodeRecord, effectful: boolean): NodeRecord | undefined {
+function boundHolder(call: NodeRecord, effectful: boolean): NodeRecord | undefined {
   const direct = effectful ? awaitedHolder(call) : variableHolder(call);
   return direct ?? delegatedInitializer(call);
 }
@@ -816,7 +816,7 @@ export function makerHolder(
   effectful: boolean,
   fallback = 'latch',
 ): MakerHolder | GatePlan {
-  const holder = holderOf(call, effectful);
+  const holder = boundHolder(call, effectful);
   const id = holder?.['id'];
   if (!isPlainConstHolder(holder, id) || !isRecord(id)) return manualConst(call, fallback);
   return plainHolder(env, call, holder, id, fallback);
