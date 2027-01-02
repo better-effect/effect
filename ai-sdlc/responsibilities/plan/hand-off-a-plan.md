@@ -20,6 +20,8 @@
 - The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`).
 - Add the effect `swap-state-label` from `plan` to `plan-review`, with the row `plan-handoff`. It is the last effect of the list.
 
+- Repeat the line `Planned added lines: 120` from the plan in the handoff comment, using the same number. Keep the batch membership lines at the start of the issue when editing a batch plan.
+
 </do>
 
 <then>
