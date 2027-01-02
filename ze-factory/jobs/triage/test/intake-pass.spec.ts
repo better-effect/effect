@@ -1,8 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
+import { op } from '@better-effect/kernel';
+import type { HeldItem } from '@better-effect/zf-ports';
 import { isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { sampleIssue } from '@better-effect/zf-testkit';
-import type { BoardIssue, DirectorConfig, IssueSnapshot } from '@better-effect/zf-model';
+import type {
+  BoardIssue,
+  DirectorConfig,
+  IssueSnapshot,
+  TrackerError,
+} from '@better-effect/zf-model';
 import { tickJobs } from '@better-effect/zf-jobs';
 import {
   JOB_CONFIG,
@@ -74,6 +81,29 @@ function lastDeferred(node: JobNode): readonly number[] {
     : [];
 }
 
+function eventIssue(number: number): IssueSnapshot {
+  return sampleIssue({ number, title: 'event: CI completes', body: '', labels: ['priority:P2'] });
+}
+function onBoard(issue: IssueSnapshot): BoardIssue {
+  return boardIssue(issue.number, issue.labels, { title: issue.title, body: issue.body });
+}
+function batches(rig: SimRig, node: JobNode, omit = false) {
+  const asked: (readonly number[])[] = [];
+  const heldItems: NonNullable<typeof rig.ports.tracker.heldItems> = (numbers) =>
+    op('test-intake-groups')(async () => {
+      asked.push(numbers);
+      const items = new Map<number, HeldItem>();
+      if (!omit)
+        for (const n of numbers) {
+          const issue = node.world.tracker.issueOf(n);
+          if (issue !== undefined) items.set(n, { issue, comments: [], blockers: [] });
+        }
+      return Promise.resolve(items);
+    });
+  const tracker = { ...rig.ports.tracker, heldItems };
+  return { asked, rig: { ...rig, ports: { ...rig.ports, tracker } } };
+}
+
 describe('intake pass: a model reads an unchanged deferred issue once, and the pass sets the kind labels first', () => {
   it('[KPS-01] two passes over one unchanged deferred issue give one send (valid)', async () => {
     const { node, rig } = rigOf();
@@ -129,6 +159,106 @@ describe('intake pass: a model reads an unchanged deferred issue once, and the p
     expect(await pass(node, rig, board)).toBe(0);
     expect(world.tracker.labelsOf(6)).toStrictEqual(['priority:P2', 'kind:person-built']);
     expect(world.tracker.labelsOf(7)).toStrictEqual(['priority:P2', 'kind:tracking']);
+  });
+
+  it('[KPS-13] [regression] a fresh event title stops a take only with kind labels enabled', async () => {
+    const labels = ['priority:P2'];
+    const issue = sampleIssue({ number: 6, title: 'event: CI completes', body: '', labels });
+    const board = [boardIssue(6, labels, { title: 'Update docs', body: '' })];
+    for (const mode of ['single', 'batch', 'miss'] as const) {
+      for (const keys of [{}, { setsKinds: false }, { setsKinds: true }]) {
+        const batch = mode === 'single' ? 0 : 2;
+        const { world, node, rig } = rigOf([issue], { intake: { ...OFF.intake, ...keys, batch } });
+        const groups = batches(rig, node, mode === 'miss');
+        await pass(node, groups.rig, board);
+        expect(groups.asked).toStrictEqual(batch === 0 ? [] : [[6]]);
+        const issueReads = world.tracker.calls.filter(
+          (call) => call.method === 'issue' && call.args[0] === 6,
+        );
+        const file = recordOf(filesEndingIn(node, '/inputs/intake.json').at(-1)?.[1] ?? '');
+        const skip = keys.setsKinds === true;
+        expect(file['skipped']).toStrictEqual(skip ? [{ number: 6, why: 'changed' }] : []);
+        expect(file['taken']).toStrictEqual(skip ? [] : [{ number: 6 }]);
+        expect(
+          world.tracker.calls.filter((call) => call.method === 'addLabel').map((call) => call.args),
+        ).toStrictEqual(skip ? [] : [[6, 'stage:plan']]);
+        expect(issueReads).toHaveLength(Number(mode !== 'batch') + Number(!skip));
+      }
+    }
+  });
+
+  it('[KPS-14] [regression] a kind pass requests two events and then one', async () => {
+    const issues = [6, 7, 8].map(eventIssue);
+    const { node, rig, world } = rigOf(issues, { intake: { ...READS.intake, batch: 2 } });
+    const groups = batches(rig, node);
+    await pass(node, groups.rig, issues.map(onBoard));
+    expect(groups.asked).toStrictEqual([[6, 7], [8]]);
+    expect(issues.map((issue) => world.tracker.labelsOf(issue.number))).toStrictEqual(
+      issues.map(() => ['priority:P2', 'kind:tracking']),
+    );
+  });
+
+  it('[KPS-15] [regression] a kind write consuming the shared ten minutes stops both walks', async () => {
+    const normal = sampleIssue({
+      number: 8,
+      labels: ['priority:P2'],
+      title: 'Update docs',
+      body: '',
+    });
+    const issues = [eventIssue(6), eventIssue(7), normal];
+    const { world, rig } = rigOf(issues);
+    rig.sim.board.issues = issues.map(onBoard);
+    const { tracker } = rig.ports;
+    const addLabel: typeof tracker.addLabel = (number, label) =>
+      op<{ errors: TrackerError }>('test-slow-kind')(async (ctx) => {
+        if (number === 6) await world.clock.advance(10 * MINUTE);
+        return ctx.use(tracker.addLabel(number, label));
+      });
+    const ports = { ...rig.ports, tracker: { ...tracker, addLabel } };
+    for (let i = 0; i < TICKS_OF_A_PASS && rig.sim.board.reads === 0; i++) {
+      await value(tickJobs(ports, { memory: rig.memory, retiring: new Set() }));
+      await world.clock.advance(TICK);
+    }
+    expect(
+      world.tracker.calls.filter((call) => call.method === 'addLabel').map((call) => call.args),
+    ).toStrictEqual([[6, 'kind:tracking']]);
+    expect(
+      world.tracker.calls
+        .filter((call) => call.method === 'issue' && [6, 7, 8].includes(Number(call.args[0])))
+        .map((call) => call.args[0]),
+    ).toStrictEqual([6, 6]);
+  });
+
+  it('[KPS-16] [regression] a board failure leaves existing triage memory unread and unwritten', async () => {
+    const { node, rig } = rigOf();
+    await pass(node, rig, [deferred()]);
+    const memory = filesEndingIn(node, '/job-memory/triage.json');
+    expect(memory).toHaveLength(1);
+    const calls: string[] = [];
+    const { runs } = node.files;
+    const files = {
+      ...node.files,
+      runs: {
+        ...runs,
+        read: (dir: string, name: string) => {
+          if (name === 'triage.json') calls.push('read');
+          return runs.read(dir, name);
+        },
+        write: (dir: string, name: string, text: string) => {
+          if (name === 'triage.json') calls.push('write');
+          return runs.write(dir, name, text);
+        },
+      },
+    };
+    rig.sim.board.failure = 'board failed';
+    await pass(node, { ...rig, ports: { ...rig.ports, files } }, [deferred()]);
+    expect(
+      node.log.events
+        .filter((entry) => entry.event === 'intake-input-missing')
+        .map((entry) => entry.detail),
+    ).toStrictEqual([{ why: 'board failed' }]);
+    expect(calls).toStrictEqual([]);
+    expect(filesEndingIn(node, '/job-memory/triage.json')).toStrictEqual(memory);
   });
 
   it('[KPS-07] with room for one, a new deferred issue takes the place behind one that was read (valid)', async () => {

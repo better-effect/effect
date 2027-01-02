@@ -495,10 +495,10 @@
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
           "packages/wire/src/background.ts": ["BackgroundOptions"],
           "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
+          "packages/wire/src/start-build.ts": ["FactoryContext"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
-            "FactoryContext",
             "FactoryError",
             "FactoryRecord",
             "InputOf",
@@ -648,6 +648,7 @@
         "@better-effect/no-weakmap-side-table": "error",
         "@better-effect/no-io-outside-op": "error",
         "local/no-guard-copy": "error",
+        "local/no-overload-callback-copy": "error",
         "local/no-constant-copy": "warn"
       }
     },
@@ -1110,10 +1111,10 @@
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
               "packages/wire/src/background.ts": ["BackgroundOptions"],
               "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
+              "packages/wire/src/start-build.ts": ["FactoryContext"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
-                "FactoryContext",
                 "FactoryError",
                 "FactoryRecord",
                 "InputOf",

@@ -14,14 +14,17 @@ export type MainArgs<A, E, R> = {} extends R ? [
 
 ## Examples
 
-`MainArgs<A, E, R>` is the type of the arguments of `runMain` after the op. When the op needs no deps, the options are optional. When the op needs deps `R`, the options are required and must hold `deps`. Use it to forward the arguments of `runMain` from a function of your own.
+`MainArgs<Value, Failure, Dependencies>` is the type of the arguments that follow the op in a `runMain` call. If the op needs dependencies, pass an options object with `deps`. Otherwise, you can omit the options. The `start` function forwards these arguments to `runMain`.
 
 ```ts
 import { op, runMain } from '@better-effect/core';
 import type { MainArgs, Op } from '@better-effect/core';
 
-function start<Value, Failure, Dependencies>(main: Op<Value, Failure, Dependencies>, ...args: MainArgs<Value, Failure, Dependencies>): void {
-  runMain(main, ...args);
+function start<Value, Failure, Dependencies>(
+  main: Op<Value, Failure, Dependencies>,
+  ...mainArguments: MainArgs<Value, Failure, Dependencies>
+): void {
+  runMain(main, ...mainArguments);
 }
 
 const hello = op('hello')(async () => 'hello');

@@ -5,7 +5,7 @@ import { editsCode } from '@better-effect/zf-sessions';
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 import { reviewTreePathOf, slotRoomPathOf, worktreesRootOf } from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
-import { factsOf, gitDirOf, placeOfFacts, replyOrVerdict } from './wiring-place.ts';
+import { factsOf, gitDirOf, placeOfFacts, replyOrVerdict, runRecordOf } from './wiring-place.ts';
 
 interface Planned {
   readonly record: SlotRecord;
@@ -19,10 +19,10 @@ interface Roots {
 }
 
 function plannedOf(c: WiringContext, slot: string): Planned | undefined {
-  const record = c.cell.get().slots.find((each) => each.slot === slot);
-  const run = record?.run;
-  if (record === undefined || run === null || run === undefined) return undefined;
-  return record.role === 'worker' && !editsCode(run) ? { record, run } : undefined;
+  const found = runRecordOf(c, slot);
+  if (found?.record.role !== 'worker') return undefined;
+  if (editsCode(found.run)) return undefined;
+  return found;
 }
 
 function plannedRoomOf(c: WiringContext, slot: string, run: RunRecord): string {

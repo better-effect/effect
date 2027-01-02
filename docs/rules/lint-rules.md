@@ -217,7 +217,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - `Cache.get` is a call of the memoised function
   - Fix: Call `cache(key)`; see `#cache-memo`
 - Cache maintenance is a member of the memoised function
-  - Fix: Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`
+  - Fix: Call `cache.invalidate(key)` for one entry and `cache.invalidateAll()` for all entries; see `#cache-memo`
 - This TTL reads more than the Result of the load
   - Fix: Write `ttl: (result, key) => ms` by hand and read `result.kind` first; see `#cache-memo`
 - `set` and `refresh` have no counterpart on `memo`
@@ -264,6 +264,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Pass a number and, for a fallback, `{ orElse }`; see `#timeout`
 - A forked fiber is a child of a `scope`
   - Fix: Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`
+- A latch is a gate with plain methods, where only the wait is async
+  - Fix: Write `gate({ startOpen })`, call its methods directly, and wait with `await g.wait({ signal })`; see `#concurrency`
+- This file has no import that selects the source of `gate`
+  - Fix: Run `migrate-imports` with `migrate-concurrency` to add `gate` in the configured style before rewriting the latch
+- The latch `{{name}}` is used in a way that this rewrite cannot follow: {{reason}}
+  - Fix: Rewrite each use of `{{name}}` by hand with `gate` from `@better-effect/sync`; see `#concurrency`
 - The `orElse` fallback is not a plain value
   - Fix: Rewrite it by hand as `() => value`; see `#timeout`
 - This timeout has a shape without an automatic rewrite
@@ -463,6 +469,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Create the deps with `wire(map)` and run the op with them; see `#running`
 - `run` takes the deps as its second argument
   - Fix: Write `run(op, deps)` instead of providing them with `Effect.provide`; see `#running`
+- The layer list in `Effect.provide` cannot supply a deps object
+  - Fix: Pass the built services by hand in `provide(op, { db, log })`; see `#running`
 - The operand of the synchronous runner is already a plain function
   - Fix: Replace the synchronous runner call with a direct call, as in `fn()`; see `#running`
 - This use of the exit value has no automatic rewrite
