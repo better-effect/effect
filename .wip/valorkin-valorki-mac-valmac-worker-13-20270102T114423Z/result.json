@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T114423Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two counted picks, by valmac-worker-2 and valmac-worker-13, name handler-moves-out. This run holds the newer pick, so it records the agreement and moves the issue to approval for the owner.",
+  "verification": "Read inputs/issue-comments.json and inputs/markers.txt: two pick markers, from worker ids valmac-worker-2 (09:55:41Z) and valmac-worker-13 (11:46:42Z), both option=handler-moves-out on claude-opus-5-6. The body names valmac-worker-1 as the only asker. Each pick has a valid confidence and an evidence list; the cited files were found in the main clone at 8c3e5ba5c9805658f986eeb1216d8f19a785621d and the cited issues #5534 and #5469 in inputs/linked-issues. The question meets no line of what-models-never-decide.md. Both picks are from one vendor: rule 1 of the work order (quorum top-models) allows it and holds over other text, although the section 'What you do' asks for two different providers. inputs/issue.md shows the label decided-by:models already on the issue, so no effect adds it. The owner has not decided yet: the issue waits in approval. No lint, build or test was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "decided-by-models",
+      "bodyFile": "bodies/decided.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "decide",
+      "to": "approval",
+      "row": "agreed-pick"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
