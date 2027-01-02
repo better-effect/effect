@@ -106,7 +106,7 @@ function importedModule(env: GateEnv, object: NodeRecord): string | undefined {
 
 function parenthesizedKey(env: GateEnv, call: NodeRecord): string | undefined {
   const member = literalMember(call['callee']);
-  if (member === undefined || member.object['type'] !== 'ParenthesizedExpression') return undefined;
+  if (member?.object['type'] !== 'ParenthesizedExpression') return undefined;
   const moduleName = importedModule(env, member.object);
   return moduleName === undefined ? undefined : `${moduleName}.${member.property}`;
 }
@@ -119,7 +119,7 @@ export function isSemaphoreMaker(call: NodeRecord, bindings: GateBindings): bool
 export const isMaker = (env: GateEnv, call: NodeRecord): boolean => makerKey(fullKey(env, call));
 
 function assignedValue(reference: {
-  isWrite(): boolean;
+  readonly isWrite: () => boolean;
   readonly identifier: unknown;
 }): NodeRecord | undefined {
   if (!reference.isWrite() || !isRecord(reference.identifier)) return undefined;
@@ -313,7 +313,10 @@ export function isRewritten(env: GateEnv, node: NodeRecord): boolean {
 export function hidesSignal(env: GateEnv, site: NodeRecord): boolean {
   let scope = scopeAt(env.sourceCode, site);
   while (scope !== null) {
-    if (isGeneratorBoundary(scope.block, env)) return false;
+    if (isGeneratorBoundary(scope.block, env)) {
+      const local = scope.set.get('signal')?.defs.some((found) => found.type !== 'Parameter');
+      return local === true;
+    }
     if (scope.set.has('signal')) return true;
     scope = scope.upper;
   }

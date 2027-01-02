@@ -257,8 +257,9 @@ export function ownsSemaphoreUse(call: NodeRecord, env: GateEnv): boolean {
   const callee = call['callee'];
   if (!isRecord(callee)) return false;
   const method = methodOf(env, callee);
-  if (method === undefined) return false;
-  const receiver = method.module ? nodesOf(call['arguments'])[0] : method.object;
+  const moduleCall =
+    method?.module === true || fullKey(env, call)?.startsWith('Semaphore.') === true;
+  const receiver = moduleCall ? nodesOf(call['arguments'])[0] : method?.object;
   return (
     receiver !== undefined &&
     receiver['type'] !== 'SpreadElement' &&
