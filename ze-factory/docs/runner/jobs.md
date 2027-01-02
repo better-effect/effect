@@ -47,7 +47,7 @@ A job plugin with no `model` is a code-only job. Its slot has the harness `code`
 
 - Its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`. The flag `--jobs main-care` writes this line.
 - A pass of it has no main clone step, no order, no session to clear and no usage. It runs `prepare`, which must end with "done". "ask the model" is a `code-fault`.
-- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run.
+- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run. If a restart interrupted a code pass before its order, the terminal opens first. The interrupted pass ends with `resume`, then the next due pass uses the new harness. A parked job that changes to code keeps its hold until the probe allows a pass.
 - When the line of a job changes while the runner runs, a free slot that holds its lease has its next pass on the old model. It changes at the end of that pass.
 - A line with `code` may go into `answer.json` only when the runner of that machine has this code, and its last good commit too. An older runner finds no price for `none` and refuses its whole start.
 - A runner without this code refuses a config file that holds the key `jobRights` or `jobOptions`.
@@ -191,11 +191,11 @@ The entries are the lines `guess in`, `search in` and `stop in` of a trusted `TR
 The rule for a page:
 
 - A page that `issuesOfPage` issues name is taken. The page with the most issues is first. A pass takes at most `pagesInPass` pages.
-- An entry does not count when its page changed on main since the start of its day (24 hours back, 48 or 72).
+- The job divides `windowHours` into 24-hour periods counting back from the pass. It rounds the oldest period up to a full day. An entry does not count if its page changed on main since the start of its period. With the default 72 hours the job checks changes since 24, 48 and 72 hours ago.
 - A line `fix`, `watch`, `ask`, `not-process` or `dropped` of a trusted `POLISH` marker holds its page. So does a pass that completed. A hold ends when the page changes on main, or after `holdDays`.
-- With `waitingFixes` held pages whose newest line is `fix` no session starts. This is a brake on purpose: a person merges each process PR, and more open ones make that slower. It can last for days. It ends when a fix is on main, or when a line is older than `holdDays`. The summary says how many fixes wait, which one is the oldest and how many pages wait behind them.
+- At least `waitingFixes` held pages whose newest line is `fix` stop the job from starting another model session. A person merges each process PR. A fix stops counting when a merge changes its page on main, its line is older than `holdDays`, or a newer trusted `POLISH` line for the same page uses a different word. Closing the PR without a merge leaves the fix waiting until one of these happens. The summary gives the number of waiting fixes, the oldest fix and the number of pages waiting behind them.
 - `work-order-<n>.md`, the order of a later round, counts as `work-order.md`.
-- A page that is a file of the base has `process: true`. A page that is no file and that a commit of the last 96 hours changed is gone: it is counted and not given to the model. Each other page has `process: false`, and its cause is in code.
+- A file present at the base has `process: true`. For a missing file the job looks back `windowHours` plus 24 hours (96 hours by default). If a commit changed that path in this time, the job counts the page as gone and omits it from the model input. Each other missing page has `process: false`, and its cause is in code.
 
 The store holds the pages of the pass that was asked and the pages that were read. The pages of a pass that did not complete go to the model again.
 
