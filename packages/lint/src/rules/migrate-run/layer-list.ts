@@ -1,14 +1,48 @@
-import type { Context } from '@oxlint/plugins';
-import { childNodes, nodesOf, pushChildNodes } from '../../kit/ast.ts';
+import type { Context, Variable } from '@oxlint/plugins';
+import { childNodes, isRecord, nodesOf, pushChildNodes } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { calledEffectMember } from '../../kit/call-shapes.ts';
-import { localBindingOf, unwrapped } from '../../kit/local-binding.ts';
+import { unwrapped } from '../../kit/local-binding.ts';
+import { valueAt } from '../migrate-time/clock-binding.ts';
 import type { Bindings } from './run-env.ts';
 
 const FUNCTION_EXPRESSIONS: ReadonlySet<string> = new Set([
   'ArrowFunctionExpression',
   'FunctionExpression',
 ]);
+
+const VALUE_DEFINITIONS: ReadonlySet<string> = new Set(['ClassName', 'FunctionName', 'Variable']);
+
+function localBindingOf(
+  variable: Variable,
+): { readonly owner: NodeRecord; readonly value: NodeRecord } | undefined {
+  const definitions = variable.defs.flatMap((definition) => {
+    const node: unknown = definition.node;
+    return VALUE_DEFINITIONS.has(definition.type) && isRecord(node) ? [node] : [];
+  });
+  if (definitions.length !== 1) return undefined;
+  const [definition] = definitions;
+  if (definition === undefined) return undefined;
+  if (definition['type'] === 'VariableDeclarator') {
+    const declaration = definition['parent'];
+    const id = definition['id'];
+    const value = unwrapped(definition['init']);
+    return isRecord(declaration) &&
+      declaration['kind'] === 'const' &&
+      isRecord(id) &&
+      id['type'] === 'Identifier' &&
+      value !== undefined
+      ? { owner: definition, value }
+      : undefined;
+  }
+  if (definition['type'] === 'ClassDeclaration' && definition['declare'] !== true) {
+    return { owner: definition, value: definition };
+  }
+  if (definition['type'] === 'FunctionDeclaration' && isRecord(definition['body'])) {
+    return { owner: definition, value: definition };
+  }
+  return undefined;
+}
 
 function resultsOf(node: NodeRecord): readonly unknown[] {
   switch (node['type']) {
@@ -30,7 +64,9 @@ function isLayerList(context: Context, value: unknown): boolean {
     const current = unwrapped(stack.pop());
     if (current === undefined) continue;
     if (current['type'] === 'ArrayExpression') return true;
-    const binding = localBindingOf(context, current);
+    const name = current['type'] === 'Identifier' ? String(current['name']) : undefined;
+    const variable = name === undefined ? undefined : valueAt(context.sourceCode, current, name);
+    const binding = variable === undefined ? undefined : localBindingOf(variable);
     if (binding === undefined) {
       for (const result of resultsOf(current)) stack.push(result);
     } else if (!visited.has(binding.owner)) {
