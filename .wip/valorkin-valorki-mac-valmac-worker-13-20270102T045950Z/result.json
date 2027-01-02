@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20270102T045950Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 2: one critical finding and five notes. With the planned mapping rows, six uses of the ConfigProvider module itself (alias, destructuring, value, re-export, typeof, computed member) lose their only report. Both findings of round 1 are fixed in the plan.",
+  "verification": "Read: the plan, the round 1 verdict and its answers, the proof patch and its report, and the touched lint sources at 827afcf120. inputs/plan-base-check.txt: exit 0, no listed file changed. inputs/changed-lint.txt: 22 files, 0 findings. Criteria 1 and 2 (a finite make becomes a source function, a plain record becomes the source): inputs/plan-proof.md shows the planner's prototype at 2ed7585d50 with the CLI spec 21 of 21 and the rule spec 124 of 124. Criterion 3 (a provider with no source form keeps its code and gets one report) and criterion 4 (today's reports stay): not met. inputs/test-report-r1.md: the throwaway spec of six module uses on origin/main 827afcf120, 6 tests, 0 failed. inputs/test-report-r1-2.md: the same spec with only the two planned mapping rows and their metadata, 6 tests, 6 failed, each with 0 reports in place of 1. That the prototype adds no report for these forms is a reading, not a run. Criterion 5 (pnpm check) is for CI after GREEN. Not verified: inputs/test-report-r1-3.md, the rerun of the prototype on 827afcf120 was refused, because the patch does not apply at scan.ts:514.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/claiming/what-you-may-work.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/findings.md"
+    ],
+    "offPath": []
+  }
+}
