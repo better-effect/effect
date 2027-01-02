@@ -128,6 +128,11 @@ const LATCH: Fixture = {
   code: "import { op } from '@better-effect/core';\nimport { Latch } from 'effect';\nconst g = Latch.makeUnsafe(true);\nconst work = op()(async ({ use }) => {\n  await use(g.release);\n  await use(g.await);\n  if (Latch.isOpen(g)) g.openUnsafe();\n});",
 };
 
+const SEMAPHORE: Fixture = {
+  rule: 'migrate-concurrency',
+  code: "import { op } from '@better-effect/core';\nimport { Semaphore } from 'effect';\nconst sem = Semaphore.makeUnsafe(2);\nconst work = op()(async ({ use }) => {\n  await use(sem.withPermits(2)(job));\n  return await use(Semaphore.withPermits(sem, 2, job));\n});",
+};
+
 function linted(
   plugins: Record<string, ESLint.Plugin>,
   rules: Linter.RulesRecord,
@@ -268,6 +273,13 @@ describe('migrate rules keep comments', () => {
 
   it('[MK-354-1] migrate-concurrency keeps a comment from every position of a latch', () => {
     const lost = [blockComment, lineComment].map((comment) => sweep(sweptRules, LATCH, comment));
+    expect(lost).toStrictEqual([[], []]);
+  });
+
+  it('[MK-5809-1] migrate-concurrency keeps a comment from every position of a semaphore', () => {
+    const lost = [blockComment, lineComment].map((comment) =>
+      sweep(sweptRules, SEMAPHORE, comment),
+    );
     expect(lost).toStrictEqual([[], []]);
   });
 });
