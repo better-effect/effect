@@ -12,6 +12,7 @@ import { CLI_VERSION } from '../upgrade/run.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
 import { AIRLOCK_DIR } from './airlocks.ts';
 import type { MechanicalFixes } from './fix.ts';
+import { reachableText } from './unreadable-links.ts';
 
 const RULE = 'be/airlock-differs-from-template';
 const STYLES: readonly ImportStyle[] = Object.freeze(['packages', 'kit']);
@@ -97,8 +98,8 @@ export const checkAirlockTemplates = (
         ? `${placement.moduleFolder}/${path.slice(`${AIRLOCK_DIR}/`.length)}`
         : path;
       const target = join(project.cwd, targetPath);
-      if (!isAirlock(path) || !(await ports.fs.exists(target))) continue;
-      const text = await ports.fs.readText(target);
+      const text = isAirlock(path) ? await ctx.use(reachableText(ports, target)) : undefined;
+      if (text === undefined) continue;
       const version = templateVersionOf(text);
       if (version === undefined || matches(template, text, policiesImport)) continue;
       found.push({
