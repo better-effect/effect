@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20270102T095926Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, 2 critical findings. 1: a status failure made after the airlock callback can no longer be retried by the airlock, against DL-243 and DL-54; a rejection inside the callback keeps it. 2: the generator takes a user's own ./http-response import for the recipe and can write a file the user did not ask for. Both fixes stay in listed files.",
+  "verification": "Read the plan in inputs/issue.md, inputs/plan-proof.patch and the planned source files. Reproduction: the plan names http-recipe-lint.spec.ts, the expected result (no error) and the actual errors per rule. Its Measurements table says that the RED part alone fails 11 cases, each on an assertion; I did not see that log. inputs/plan-proof.md shows the whole patch: 10 specs, 167 tests, 0 failed, each exit code 0. The plan itself reports cli:test with exit 1 on SSE-03. inputs/plan-base-check.txt: exit code 0, no listed file changed on main since 79af5149. inputs/changed-lint.txt: exit code 0, 10 files, 0 findings. Finding 1 was read in packages/kernel/src/airlock.ts (only the catch of the loop retries), D1.md rows DL-54 and DL-243, and the migration guide. Finding 2 was read in generateAtPath, importedPaths and isModuleID of packages/cli/src/generate.ts on origin/main 0148d24d together with the patch. I asked for no run: both findings and both proposed fixes are marked as not run in the verdict.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
