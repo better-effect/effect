@@ -123,6 +123,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       'MAPPING_HASH',
       'MESSAGE_KEYS',
       'MESSAGE_KEY_WINS',
+      'NAME_LENGTH_RULE',
       'NAMING_OPTIONS',
       'PLUGIN_PREFIX',
       'STRICT_BOOLEAN_OPTIONS',

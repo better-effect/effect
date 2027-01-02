@@ -493,7 +493,7 @@ describe('upgrade when the version probe of the harness ends early', () => {
 
     const written = readJSON(w.files.get(RECORD) ?? '{}', isStored, 'upgrade.json');
     expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
-    expect(r.calls).toStrictEqual(['check', 'head', 'version']);
+    expect(r.calls).toStrictEqual(['check', 'head', 'version', 'check']);
     expect(written.exitCode).toBe(ExitCode.FINDINGS);
     expect(written.notes).toContain('Polish could not start codex: not logged in');
   });
@@ -547,7 +547,7 @@ describe('upgrade: the migration commit waits for the version probe', () => {
     });
 
     expect(ending).toStrictEqual({ resolved: ExitCode.FINDINGS });
-    expect(r.calls).toStrictEqual(['check', 'head', 'version']);
+    expect(r.calls).toStrictEqual(['check', 'head', 'version', 'check']);
     expect(r.state.pending).toStrictEqual([CHANGE]);
     const written = readJSON(w.files.get(RECORD) ?? '{}', isPolishRecord, 'upgrade.json');
     expect(written.exitCode).toBe(ExitCode.FINDINGS);

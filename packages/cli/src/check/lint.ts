@@ -9,9 +9,11 @@ import { loadDefaultPlugin } from '../codemod.ts';
 import { ROOT_AIRLOCKS } from '../init/placement.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
-import { detectPresets, mergedLevels, mergedOptions } from './presets.ts';
+import { TEST_PATH } from '../polish/fence.ts';
+import { POLISH_PRESET, detectPresets, mergedLevels, mergedOptions } from './presets.ts';
 import { unreadableLinkOf } from './unreadable-links.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { NAME_LENGTH_RULE } from '@better-effect/lint/internal';
 
 const NAMESPACE = '@better-effect';
 
@@ -100,6 +102,9 @@ function sourceRules(
     const args = libraryOptions(name, options.get(name) ?? [], library);
     rules[`${NAMESPACE}/${name}`] = ['error', ...args];
   }
+  if (presets.includes(POLISH_PRESET)) {
+    rules[NAME_LENGTH_RULE.id] = ['error', ...NAME_LENGTH_RULE.options];
+  }
   return rules;
 }
 
@@ -127,7 +132,8 @@ function fatalEntry(
 }
 
 function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string): CheckFinding {
-  return { rule: ruleId, file, line: message.line, message: message.message };
+  const fix = ruleId === NAME_LENGTH_RULE.id ? ` Fix: ${NAME_LENGTH_RULE.note}` : '';
+  return { rule: ruleId, file, line: message.line, message: `${message.message}${fix}` };
 }
 
 interface LinterSetup {
@@ -262,6 +268,7 @@ async function lintOutcomeOf(
         continue;
       }
       if (message.ruleId === null || !linted.has(message.ruleId)) continue;
+      if (message.ruleId === NAME_LENGTH_RULE.id && TEST_PATH.test(file)) continue;
       withEffect.add(file);
       findings.push(ruleFinding(file, message, message.ruleId));
     }
