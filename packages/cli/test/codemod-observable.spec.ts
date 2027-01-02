@@ -435,7 +435,7 @@ describe('codemod over observable values', () => {
   ];
 
   it.each(KEPT)(
-    '%s keeps each call and has one report',
+    '%s keeps each call and has one report of this rule',
     async (_name, source, reports) => {
       const { residual, text } = await migrate(source);
       expect(residual, text).toStrictEqual(reports);
