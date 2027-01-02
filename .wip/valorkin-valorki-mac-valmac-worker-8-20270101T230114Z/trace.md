@@ -1,6 +1,0 @@
-TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20270101T230114Z outcome=blocked off-path=0 tokens=777103 tokens-in=42949 tokens-cached=730485 tokens-out=3669 cost=0.7678 price=2026-12-24 usage=reported issue=5811 stage=plan round=1 harness=codex stage-since=unknown claimed=2027-01-01T23:01:29Z ended=2027-01-01T23:05:13Z agent-s=85 gates-s=0 heavy-wait-s=0 class=model-reported gate=none
-read: common-knowledge/places/decision-log.md repository/knowledge/sources.md common-knowledge/tracker/labels.md common-knowledge/decisions/model-decisions.md common-knowledge/tracker/templates.md common-knowledge/decisions/decision-policy.md common-knowledge/decisions/decision-quorum.md common-knowledge/decisions/what-models-never-decide.md
-steps: claim-an-item:85,in-plan:139
-self-check: no worktree
-cause: Issue #5811 requires asking if D-47 is still open. R5 D-47 and D-96 remain open, S-sync-34 marks the composition undecided, and neither D1 nor the eight tracker searches supplied in round 2 found a resolution or an existing decision issue.
-summary: Request a decision on the SubscriptionRef migration target and make #5811 depend on it. The choice determines whether generated code or @better-effect/sync coordinates the current value and replay.

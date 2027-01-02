@@ -129,13 +129,14 @@ export function kindTargetOf(
   const { labels } = issue;
   if (isEventTitle(issue.title)) {
     if (labels.includes('kind:decision')) return undefined;
-    const stages = labels.filter((l) => l.startsWith(STAGE_PREFIX));
+    const stages = labels.filter((label) => label.startsWith(STAGE_PREFIX));
     if (stages.length === 0) return { label: EVENT_LABEL, inPlan: false };
     return stages.length === 1 && stages[0] === 'stage:plan'
       ? { label: EVENT_LABEL, inPlan: true }
       : undefined;
   }
-  return unstaged(labels.filter((l) => l !== PERSON_BUILT_LABEL)) && saysPersonBuilds(issue.body)
+  return unstaged(labels.filter((label) => label !== PERSON_BUILT_LABEL)) &&
+    saysPersonBuilds(issue.body)
     ? { label: PERSON_BUILT_LABEL, inPlan: false }
     : undefined;
 }
