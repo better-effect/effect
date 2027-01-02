@@ -8,6 +8,7 @@
 
 <do>
 
+- When the order names `inputs/hits.json`, take the signs of this kind from it. Skip the reads and the search below.
 - Read the open issues and PRs, and the ones that closed since the last pass.
 - Look for each sign of a repeated pattern.
 - Note each sign that you find, with its items.
@@ -29,6 +30,6 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/healing/signs.md`
+- `ze-factory/jobs/heal/docs/knowledge/signs.md`
 
 </knowledge>

@@ -6,22 +6,19 @@ A repeated pattern:
 - Three issues ask the same question.
 - The same gate fails on three PRs for the same cause.
 - An agent does the same action on one item three times, and the item does not change.
-- Agents skip the same item in three sweeps.
+- One issue has more than 5 runs in one stage in 72 hours.
 - The claim on one item expires three times.
 - A person rejects two model decisions on the same topic.
 
 A deadlock:
 
-- Two items wait on each other.
 - One item goes between the same two states four times.
 - A claim is extended for two hours, with no new commit and no new comment. The run that beats it is stuck.
 - An item waits on a person, and no question is open on it.
 
 A path that the files do not give:
 
-- Two sessions read the same file off the path.
-- Two trace notes name a guess, a search or a stop in the same file.
-- A live file that no session read for a week.
+- The trace notes of three issues in 72 hours name a guess, a search or a stop in the same file. The polish job looks for this sign.
 
 An unknown state:
 

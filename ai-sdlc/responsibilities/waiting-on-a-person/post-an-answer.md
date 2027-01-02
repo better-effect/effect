@@ -11,7 +11,8 @@
 
 - Post the <fact>tracker.markers:answer</fact> marker on the work issue. Link the decision record.
 - When the answer names an issue that must close first, add it as a dependency of the work issue with <action>tracker:add-dependency</action>. The pick tool reads the dependencies, not the text of the answer.
-- Remove the wait on a person.
+- When the question has a number, the marker names it right after the colon, for example `Q<n> A`. One marker ends one question.
+- Remove the wait on a person. The marker then ends with the sentence <fact>tracker.labels:wait-removed</fact>.
 - Move the issue to the state that the answer names (<fact>tracker.labels:swap</fact>). This is the row `answer-moves`.
 
 </do>

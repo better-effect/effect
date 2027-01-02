@@ -14,6 +14,10 @@
 - `sweep`: The sweep runs every 5 minutes.
 - `watch`: The watch runs every 15 minutes. The sweep note must be younger than 20 minutes. The watch note must be younger than 45 minutes.
 - `triage`: The triage runs every 5 minutes.
+- `questions`: The questions job runs every 15 minutes.
+- `pr-care`: The pr-care job runs every 15 minutes.
+- `close-finished`: The close-finished job runs every 30 minutes.
+- `main-care`: The main-care job runs every 10 minutes.
 - `heal`: The heal pass runs every 60 minutes.
 - `polish`: The polish pass runs every 360 minutes.
 - `active-run`: An active run is stuck when it is older than 120 minutes and its slot holds no claim with a beat younger than the silence limit.

@@ -2,13 +2,13 @@
 
 <when>
 
-- `AGENTS.md` or a file under `ai-sdlc/` changes.
+- `AGENTS.md`, a file under `ai-sdlc/` or a page of a job changes.
 
 </when>
 
 <do>
 
-- Run the task suite when a file under `ai-sdlc/` or `AGENTS.md` changes.
+- Run the task suite when one of these files changes.
 - Report the pass rate against the last run.
 - Add a task for each incident that reached users.
 - Before a change of the text of a rule, add the fixture of each incident that the change cites.

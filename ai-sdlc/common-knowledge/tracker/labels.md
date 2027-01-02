@@ -13,6 +13,7 @@ The runner reads the catalog named by labelsFile. It lists every label, who sets
 - `code-review`: `stage:code-review`.
 - `merge`: `stage:merge`.
 - `waiting-on-a-person`: `wait:owner`.
+- `wait-removed`: "`wait:owner` is removed." These exact words end a marker that ends the wait, after a full stop. A sentence with a condition is another sentence.
 - `priority-hotfix`: `priority:hotfix`. It ranks above P0.
 - `priority-p0`: `priority:P0`.
 - `priority-p1`: `priority:P1`.
@@ -22,6 +23,7 @@ The runner reads the catalog named by labelsFile. It lists every label, who sets
 - `epic-name`: `epic:<name>`. It names one standing epic. The names are in `ai-sdlc/repository/knowledge/sources.md`. An epic that outgrows the limit of 100 sub-issues continues in a second issue with the same label.
 - `kind-decision`: `kind:decision`.
 - `kind-tracking`: `kind:tracking`.
+- `kind-person-built`: `kind:person-built`. A person builds this issue. No worker takes it in plan, red or green. Workers still review its PR.
 - `kind-process-polish`: `kind:process-polish`.
 - `decided-by-models`: `decided-by:models`.
 - `picked-by`: `picked-by:<vendor>`. One label for the vendor of each pick. It bars no worker.

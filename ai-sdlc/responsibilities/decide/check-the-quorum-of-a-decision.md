@@ -2,7 +2,7 @@
 
 <when>
 
-- A sweep runs.
+- A sweep runs, or an item of the questions job names this file.
 - A decision issue is in the state "decide", and it does not wait on a person.
 
 </when>

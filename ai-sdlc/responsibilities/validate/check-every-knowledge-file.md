@@ -8,8 +8,7 @@
 
 <do>
 
-- Open each file in `ai-sdlc/common-knowledge/`.
-- Check that it has no tag pair "when", "do" or "then".
+- Open each file in `ai-sdlc/common-knowledge/`, and each file in the folder `knowledge/` of the docs folder of a job.
 - Check that it names no file in `ai-sdlc/responsibilities/`, `ai-sdlc/tasks/` or `ai-sdlc/routes/`.
 
 </do>

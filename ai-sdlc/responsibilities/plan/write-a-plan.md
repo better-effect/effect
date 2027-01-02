@@ -29,7 +29,7 @@
 <do-not>
 
 - Do not edit the spec mirror (`docs/architecture/**`, see `ai-sdlc/repository/knowledge/sources.md`).
-- Do not put a process path (`AGENTS.md`, `CLAUDE.md`, `ai-sdlc/`, `.claude/`, `.gemini/`) into a product plan. That part is a separate process change: `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`.
+- Do not put a process path (`AGENTS.md`, `CLAUDE.md`, `ai-sdlc/`, `.claude/`, `.gemini/`, `ze-factory/jobs/<job>/docs/`) into a product plan. That part is a separate process change: `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`.
 - Do not decide a missing decision yourself. Ask a question.
 - Do not leave a template placeholder.
 
