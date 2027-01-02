@@ -1,5 +1,6 @@
 import { op, settle, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { ExitCode } from '../exit-codes.ts';
 import { execPolishGit } from '../polish.ts';
@@ -105,6 +106,7 @@ export function abortableStages(stages: UpgradeStages, signal: AbortSignal): Upg
     generate: checked(stages.generate),
     planDependencies: checked(stages.planDependencies),
     applyDependencies: checked(stages.applyDependencies),
+    lintConfig: notImplemented,
     repair: checked(stages.repair),
     check: checked(stages.check),
     polish: checked(stages.polish),

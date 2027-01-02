@@ -10,6 +10,7 @@ import { ExitCode } from '../src/exit-codes.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { DEFAULT_STAGES, upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
+import { OXLINT_FILE } from './support/lint-config.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { harnessResult } from './support/harness-result.ts';
 import { hasFields, isBoolean, isNumber, isStringList, readJSON } from './support/json-read.ts';
@@ -31,7 +32,16 @@ const STOP = new Error('stop now');
 const STOP_NOTE = 'aborted: stop now';
 const RESTORE_NOTE =
   'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).';
-const THROUGH_REPAIR = ['preflight', 'init', 'codemod', 'compose', 'generate', 'deps', 'repair'];
+const THROUGH_REPAIR = [
+  'preflight',
+  'init',
+  'codemod',
+  'compose',
+  'generate',
+  'deps',
+  'lintConfig',
+  'repair',
+];
 
 type StageName =
   | 'preflight'
@@ -40,6 +50,7 @@ type StageName =
   | 'compose'
   | 'generate'
   | 'deps'
+  | 'lintConfig'
   | 'repair'
   | 'check'
   | 'harness'
@@ -103,6 +114,10 @@ function fakes(hooks: Hooks = {}, results: StageResults = {}): Fakes {
     applyDependencies: async (_project, _plan, ports) => {
       step('deps', ports);
       return Promise.resolve(INSTALLED);
+    },
+    lintConfig: async (_input, ports) => {
+      step('lintConfig', ports);
+      return Promise.resolve({ outcomes: [], changedFiles: [], notes: [] });
     },
     repair: async (_project, ports) => {
       step('repair', ports);
@@ -222,6 +237,78 @@ describe('upgrade abort: entry and record', () => {
     expect(written.filesRewritten).toBe(true);
     expect(written.stages).toStrictEqual(THROUGH_REPAIR);
     expect(written.notes).toContain(RESTORE_NOTE);
+  });
+
+  it('[UPAB-2066-1] an abort in the lintConfig stage starts no repair and writes the abort record', async () => {
+    const w = formatterWorld([], []);
+    const controller = cancellation();
+    const f = fakes({
+      lintConfig: () => {
+        controller.abort(STOP);
+      },
+    });
+
+    const ending = await upgradeWith(w.ports, f, controller.signal);
+
+    const throughLintConfig = THROUGH_REPAIR.slice(0, -1);
+    expect(ending).toBe(STOP);
+    expect(f.log).toStrictEqual(throughLintConfig);
+    expect(stored(w).stages).toStrictEqual(throughLintConfig);
+    expectAbortRecord(w);
+  });
+
+  it('[UPAB-2066-2] an abort after the real lint stage creates its temp file starts no repair', async () => {
+    const w = formatterWorld([], []);
+    const original = '{ "extends": [] }\n';
+    w.files.set(
+      `${CWD}/package.json`,
+      JSON.stringify({
+        name: 'app',
+        dependencies: { '@better-effect/lint': '1.0.0' },
+        devDependencies: { eslint: '1.0.0', oxlint: '1.0.0', 'typescript-eslint': '1.0.0' },
+      }),
+    );
+    w.files.set(`${CWD}/${OXLINT_FILE}`, original);
+    const controller = cancellation();
+    const realWrite = w.ports.fs.writeText;
+    let lintTempWritten = false;
+    const targetRenames: string[] = [];
+    const ports = withFs(w.ports, {
+      writeText: async (path, content) => {
+        await realWrite(path, content);
+        if (path.includes(OXLINT_FILE) && path.includes(ATOMIC_TEMP_SUFFIX)) {
+          lintTempWritten = true;
+          controller.abort(STOP);
+        }
+      },
+      rename: async (from, to) => {
+        if (to.endsWith(OXLINT_FILE)) targetRenames.push(to);
+        await w.ports.fs.rename(from, to);
+      },
+    });
+    const f = fakes();
+    const stages: Partial<UpgradeStages> = {
+      ...f.stages,
+      lintConfig: async (input, stagePorts) => {
+        f.log.push('lintConfig');
+        return DEFAULT_STAGES.lintConfig(input, stagePorts);
+      },
+    };
+
+    const ending = await upgradeWith(ports, { log: f.log, stages }, controller.signal);
+
+    expect(ending).toBe(STOP);
+    expect(lintTempWritten).toBe(true);
+    expect(f.log).toContain('lintConfig');
+    expect(f.log).not.toContain('repair');
+    expect(targetRenames).toStrictEqual([]);
+    expect(w.files.get(`${CWD}/${OXLINT_FILE}`)).toBe(original);
+    expectAbortRecord(w);
+    expect(
+      [...w.files.keys()].some(
+        (path) => path.includes(OXLINT_FILE) && path.includes(ATOMIC_TEMP_SUFFIX),
+      ),
+    ).toBe(false);
   });
 
   it('[UPAB-3] a reason that is a string is the rejection value and stands in the note', async () => {
