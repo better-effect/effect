@@ -8,10 +8,10 @@ export function reportCounter(
   bindings: ReadonlyMap<string, EffectBinding>,
   node: Node,
   record: NodeRecord,
-): boolean {
+): void {
   const env = { sourceCode: context.sourceCode, bindings, filename: context.filename };
   const plan = planCounter(env, record);
-  if (plan === undefined) return false;
+  if (plan === undefined) return;
   if (plan.kind === 'pending') context.report({ node, messageId: 'pendingInner' });
   else if (plan.kind === 'stray') {
     context.report({ node, messageId: 'manualMetricUpdate', data: { name: plan.name } });
@@ -28,5 +28,4 @@ export function reportCounter(
       edits.map((edit) => fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text));
     context.report({ node, messageId: 'autoCounter', data: { method }, fix: replace });
   }
-  return true;
 }

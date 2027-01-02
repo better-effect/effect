@@ -7,38 +7,27 @@ import { parseJsonText, readProjectFile } from './project-files.ts';
 
 const MANIFEST = 'package.json';
 
-function nameIn(manifest: string): SyncResult<string | undefined, never> {
-  const read = readProjectFile(manifest);
-  if (read.kind !== 'ok' || read.value === undefined) return ok(undefined);
-  const parsed = parseJsonText(read.value, manifest);
-  const name = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['name'] : undefined;
-  return ok(typeof name === 'string' ? name : undefined);
-}
-
 type Hit = { readonly name: string | undefined } | undefined;
+type NameRead = SyncResult<string | undefined, BorderConfigError>;
+
+function hitIn(text: string, manifest: string): SyncResult<Hit, BorderConfigError> {
+  const parsed = parseJsonText(text, manifest);
+  if (parsed.kind !== 'ok') return parsed;
+  const name = isRecord(parsed.value) ? parsed.value['name'] : undefined;
+  return ok({ name: typeof name === 'string' ? name : undefined });
+}
 
 function presentName(manifest: string): SyncResult<Hit, never> {
   const read = readProjectFile(manifest);
   if (read.kind !== 'ok' || read.value === undefined) return ok(undefined);
-  const named = nameIn(manifest);
-  return named.kind === 'ok' ? ok({ name: named.value }) : named;
-}
-
-type NameRead = SyncResult<string | undefined, BorderConfigError>;
-
-function nameFrom(text: string, manifest: string): NameRead {
-  const parsed = parseJsonText(text, manifest);
-  if (parsed.kind !== 'ok') return parsed;
-  const name = isRecord(parsed.value) ? parsed.value['name'] : undefined;
-  return ok(typeof name === 'string' ? name : undefined);
+  const hit = hitIn(read.value, manifest);
+  return hit.kind === 'ok' ? hit : ok({ name: undefined });
 }
 
 function manifestName(manifest: string): SyncResult<Hit, BorderConfigError> {
   const read = readProjectFile(manifest);
   if (read.kind !== 'ok') return read;
-  if (read.value === undefined) return ok(undefined);
-  const named = nameFrom(read.value, manifest);
-  return named.kind === 'ok' ? ok({ name: named.value }) : named;
+  return read.value === undefined ? ok(undefined) : hitIn(read.value, manifest);
 }
 
 function fromAncestors<Failure>(

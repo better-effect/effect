@@ -372,8 +372,7 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
       const checkCall = (node: Node): void => {
         const record = asRecord(node);
         const callee = record['callee'];
-        if (!isRecord(callee) || reportCounter(context, bindings, node, record)) return;
-        if (callee['type'] !== 'MemberExpression') return;
+        if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return;
         const use = resolveEffectMember(asNode(callee), bindings);
         if (use?.module === 'Logger') {
           loggerCall(node, record, use);
@@ -384,6 +383,9 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
       };
 
       return {
+        'CallExpression:exit': (node: Node): void => {
+          reportCounter(context, bindings, node, asRecord(node));
+        },
         Program(program: Node): void {
           groups = new WeakMap();
           if (!isProgramNode(program)) return;
