@@ -101,4 +101,31 @@ describe('the config keys jobRights and jobOptions', () => {
       expect(read.jobOptions?.['plain']).toBe(1);
     }
   });
+
+  it('[JBC-07] the registry names a bad polish count once (invalid)', () => {
+    const problems: string[] = [];
+    jobOptionsIn({ jobOptions: { polish: { waitingFixes: 0 } } }, problems);
+    expect(problems).toStrictEqual([
+      'jobOptions.polish.waitingFixes needs a whole number from 1 up',
+    ]);
+  });
+
+  it('[JBC-08] the registry identifies an unknown polish key by its path (invalid)', () => {
+    const problems: string[] = [];
+    jobOptionsIn({ jobOptions: { polish: { pages: 2 } } }, problems);
+    expect(problems).toStrictEqual(['jobOptions.polish.pages is an unknown key']);
+  });
+
+  it('[JBC-09] the registry identifies a non-object polish block (invalid)', () => {
+    const problems: string[] = [];
+    jobOptionsIn({ jobOptions: { polish: null } }, problems);
+    expect(problems).toStrictEqual(['jobOptions.polish.<block> must be an object']);
+  });
+
+  it('[JBC-10] the smallest polish count is accepted and another job keeps its own diagnostic (valid, invalid)', () => {
+    const problems: string[] = [];
+    const jobOptions = { polish: { waitingFixes: 1 }, heal: { weeklyPart: 2 } };
+    expect(jobOptionsIn({ jobOptions }, problems)).toStrictEqual({ jobOptions });
+    expect(problems).toStrictEqual(['jobOptions.heal.weeklyPart is no boolean']);
+  });
 });
