@@ -221,7 +221,7 @@ export function ratio(fallback: number, bounds: RatioBounds): Field<number> {
 export function poolSize(fallback: PoolSize, max?: number): Field<PoolSize> {
   return (at, key) =>
     at.read(key, (found, path, problems) => {
-      if (found === undefined) return fallback;
+      if (!at.has(key)) return fallback;
       const size = sizeOf(found, max);
       if (size !== undefined) return size;
       problems.push(path);
