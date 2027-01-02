@@ -52,6 +52,9 @@ function issueJSON(issue: IssueRow): string {
     body: issue.body,
     created_at: '2026-12-18T10:00:00Z',
     assignees: [],
+    user: { login: 'octo' },
+    author_association: 'MEMBER',
+    state_reason: null,
   });
 }
 

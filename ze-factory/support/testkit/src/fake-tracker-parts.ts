@@ -9,7 +9,12 @@ import type {
   TrackerReview,
 } from '@better-effect/zf-model';
 import { TrackerError } from '@better-effect/zf-model';
-import type { LabelChange, LabelledIssue, TrackerPort } from '@better-effect/zf-ports';
+import type {
+  IssueStanding,
+  LabelChange,
+  LabelledIssue,
+  TrackerPort,
+} from '@better-effect/zf-ports';
 import type { TrackerSeed } from './fake-tracker-types.ts';
 
 export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
@@ -27,6 +32,7 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'groupRuns',
     'mergeGroupRuns',
     'issuesWithLabel',
+    'issueStanding',
     'unresolvedThreads',
     'reviewThreads',
     'bodyHistory',
@@ -120,9 +126,22 @@ function labelledOf(
   });
 }
 
+function standingOf(
+  { seed, authors }: ListSource,
+  { number, state }: IssueSnapshot,
+): IssueStanding {
+  const author = authors.get(number) ?? seed.login;
+  return {
+    open: state !== 'closed',
+    reopened: (seed.reopened ?? []).includes(number),
+    author,
+    trusted: !(seed.untrustedAuthors ?? []).includes(author),
+  };
+}
+
 export function listReads(
   source: ListSource,
-): Pick<TrackerPort, 'mergeGroupRuns' | 'issuesWithLabel'> {
+): Pick<TrackerPort, 'mergeGroupRuns' | 'issuesWithLabel' | 'issueStanding'> {
   return {
     mergeGroupRuns: (after) =>
       source.invoke('mergeGroupRuns', [after], () =>
@@ -134,6 +153,13 @@ export function listReads(
       source.invoke('issuesWithLabel', [label, closedSince], () =>
         since('the time of the close', closedSince, (at) => labelledOf(source, label, at)),
       ),
+    issueStanding: (n) =>
+      source.invoke('issueStanding', [n], () => {
+        const issue = source.issues.get(n);
+        return issue === undefined
+          ? err(notFound(`issue #${String(n)}`, false))
+          : ok(standingOf(source, issue));
+      }),
   };
 }
 
