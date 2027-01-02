@@ -1,13 +1,14 @@
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { DEFAULT_EDGE_DIRS } from '../../kit/edges.ts';
 import { importedNames } from '../../kit/imports.ts';
 import { listOf } from '../../kit/node-guards.ts';
 import { nameOfCallee, objectProperty } from '../../kit/options.ts';
 
 export const DEFAULT_ROUTE_FUNCTIONS: readonly string[] = Object.freeze(['opRoute', 'opHandler']);
 
-export const DEFAULT_RECIPE_DIRS: readonly string[] = Object.freeze(['airlocks']);
+export const DEFAULT_RECIPE_DIRS: readonly string[] = DEFAULT_EDGE_DIRS;
 
 export interface RecipeOptions {
   readonly routeFunctions: readonly string[];

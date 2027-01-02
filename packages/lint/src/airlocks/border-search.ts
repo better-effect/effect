@@ -2,7 +2,6 @@ import { isAbsolute, posix } from 'node:path';
 import { ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import {
-  BORDER_FOLDER,
   configuredRoot,
   foldersAbove,
   PACKAGE_MANIFEST,
@@ -11,7 +10,7 @@ import {
   withoutJsoncExtras,
 } from '../kit/airlock-border.ts';
 import type { Border, Unreadable } from '../kit/airlock-border.ts';
-import { absolutePath, resolvedPath } from '../kit/edges.ts';
+import { absolutePath, BORDER_FOLDER, resolvedPath } from '../kit/edges.ts';
 import { hasEntry, parseJsonText, readProjectFile } from './project-files.ts';
 
 type Settings = { readonly value: unknown } | { readonly unreadable: Unreadable };

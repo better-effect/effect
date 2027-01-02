@@ -9,10 +9,11 @@ import {
 } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { DEFAULT_EDGE_DIRS } from '../kit/edges.ts';
 import { isImportedCallee } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
-export const DEFAULT_AIRLOCK_DIRS: readonly string[] = Object.freeze(['airlocks']);
+export const DEFAULT_AIRLOCK_DIRS: readonly string[] = DEFAULT_EDGE_DIRS;
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 

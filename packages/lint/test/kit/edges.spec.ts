@@ -1,9 +1,25 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_EDGE_DIRS, isEdgeFile, isEdgeImport, matchesModule } from '../../src/kit/edges.ts';
+import { configs, PLUGIN_PREFIX } from '../../src/presets.ts';
+import { DEFAULT_AIRLOCK_DIRS as NESTED_RUN_DIRS } from '../../src/rules/no-nested-run.ts';
+import { DEFAULT_AIRLOCK_DIRS as RAW_CALL_DIRS } from '../../src/rules/no-raw-library-call.ts';
+import { DEFAULT_RECIPE_DIRS } from '../../src/rules/no-unmapped-failure.ts';
 
 describe('defaults', () => {
-  it('[EDG-01] names the edge directory', () => {
-    expect(DEFAULT_EDGE_DIRS).toStrictEqual(['airlocks']);
+  it('[EDG-01][regression] accepts the plural edge folder and rejects the singular one', () => {
+    expect(isEdgeFile('src/airlocks/send.ts', '/repo', DEFAULT_EDGE_DIRS)).toBe(true);
+    expect(isEdgeFile('src/airlock/send.ts', '/repo', DEFAULT_EDGE_DIRS)).toBe(false);
+  });
+
+  it('[EDG-15] shares one frozen default folder list with the rules and the preset', () => {
+    expect(Object.isFrozen(DEFAULT_EDGE_DIRS)).toBe(true);
+    expect(NESTED_RUN_DIRS).toBe(DEFAULT_EDGE_DIRS);
+    expect(RAW_CALL_DIRS).toBe(DEFAULT_EDGE_DIRS);
+    expect(DEFAULT_RECIPE_DIRS).toBe(DEFAULT_EDGE_DIRS);
+    const options: unknown = configs.strict[0]?.rules[`${PLUGIN_PREFIX}/airlock-at-edges`]?.[1];
+    assert(typeof options === 'object' && options !== null && 'airlockDirs' in options);
+    expect(options.airlockDirs).toBe(DEFAULT_EDGE_DIRS);
   });
 
   it('[ACL-12] kit/edges exports DEFAULT_EDGE_DIRS and isEdgeFile and no hard-deadline list', async () => {
